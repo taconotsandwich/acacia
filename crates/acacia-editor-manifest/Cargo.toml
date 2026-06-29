@@ -5,6 +5,7 @@ edition = "2021"
 
 [features]
 default = [
+    "editor-package-acacia-input",
     "editor-package-acacia-render",
     "editor-package-acacia-render2d",
     "editor-package-acacia-render3d",
@@ -16,11 +17,18 @@ default = [
     "editor-package-acacia-physics3d",
     "editor-package-acacia-cloth",
     "editor-package-acacia-animation",
+    "editor-package-acacia-timeline",
+    "editor-package-acacia-camera",
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
+    "editor-package-acacia-storage",
+    "editor-package-acacia-behavior",
     "editor-package-acacia-particles2d",
     "editor-package-acacia-particles3d",
+    "editor-package-acacia-net",
+    "editor-package-acacia-collections",
 ]
+editor-package-acacia-input = []
 editor-package-acacia-render = ["dep:acacia-render"]
 editor-package-acacia-render2d = [
     "dep:acacia-light2d",
@@ -43,9 +51,13 @@ editor-package-acacia-cloth = [
     "editor-package-acacia-physics3d",
     "editor-package-acacia-render3d",
 ]
-editor-package-acacia-animation = ["dep:acacia-animation"]
+editor-package-acacia-animation = ["dep:acacia-animation", "acacia-animation/runtime"]
+editor-package-acacia-timeline = []
+editor-package-acacia-camera = []
 editor-package-acacia-navigation2d = ["dep:acacia-navigation"]
 editor-package-acacia-navigation3d = ["dep:acacia-navigation"]
+editor-package-acacia-storage = []
+editor-package-acacia-behavior = []
 editor-package-acacia-particles2d = [
     "dep:acacia-vfx",
     "acacia-vfx/particles2d",
@@ -56,6 +68,8 @@ editor-package-acacia-particles3d = [
     "acacia-vfx/particles3d",
     "editor-package-acacia-render3d",
 ]
+editor-package-acacia-net = []
+editor-package-acacia-collections = []
 
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }

@@ -14,14 +14,27 @@ default = [
     "acacia-ui",
     "acacia-video",
 ]
-acacia-animation = ["dep:acacia-animation"]
-acacia-audio = ["dep:acacia-audio"]
-acacia-render = []
-acacia-render2d = ["dep:acacia-render2d", "dep:acacia-tilemap", "acacia-animation", "acacia-render"]
+acacia-animation = ["dep:acacia-animation", "acacia-animation/runtime"]
+acacia-audio = ["dep:acacia-audio", "dep:hound", "dep:lewton"]
+acacia-render = ["dep:acacia-image", "dep:ctt", "dep:image"]
+acacia-render2d = [
+    "dep:acacia-render2d",
+    "dep:acacia-tilemap",
+    "dep:asefile",
+    "dep:base64",
+    "dep:crunch",
+    "dep:earcutr",
+    "dep:flate2",
+    "dep:glob",
+    "dep:quick-xml",
+    "dep:zstd",
+    "acacia-animation",
+    "acacia-render",
+]
 acacia-render3d = ["dep:acacia-fbx", "dep:acacia-gltf"]
 acacia-terrain = []
 acacia-ui = []
-acacia-video = ["dep:acacia-video"]
+acacia-video = ["dep:acacia-video", "acacia-render"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
@@ -31,7 +44,7 @@ acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gltf = { path = "../acacia-gltf", optional = true }
 acacia-fbx = { path = "../acacia-fbx", optional = true }
-acacia-image = { path = "../acacia-image" }
+acacia-image = { path = "../acacia-image", optional = true }
 # Decode-only: no UI/world/audio surfaces needed to bake a clip.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader" }
@@ -45,21 +58,21 @@ thiserror.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 tracing.workspace = true
-zstd.workspace = true
-quick-xml = "=0.39.4"
-flate2 = "=1.1.9"
-base64 = "=0.22.1"
-asefile = "=0.3.8"
-ctt = { version = "=0.4.0", default-features = false, features = ["encoder-intel", "encoder-etcpak", "encoder-astcenc", "ispc-prebuilt"] }
-crunch = "=0.5.3"
-earcutr = "=0.5.0"
+zstd = { workspace = true, optional = true }
+quick-xml = { version = "=0.39.4", optional = true }
+flate2 = { version = "=1.1.9", optional = true }
+base64 = { version = "=0.22.1", optional = true }
+asefile = { version = "=0.3.8", optional = true }
+ctt = { version = "=0.4.0", default-features = false, features = ["encoder-intel", "encoder-etcpak", "encoder-astcenc", "ispc-prebuilt"], optional = true }
+crunch = { version = "=0.5.3", optional = true }
+earcutr = { version = "=0.5.0", optional = true }
 glam.workspace = true
-glob.workspace = true
+glob = { workspace = true, optional = true }
 flume.workspace = true
-image.workspace = true
+image = { workspace = true, optional = true }
 notify.workspace = true
-hound.workspace = true
-lewton.workspace = true
+hound = { workspace = true, optional = true }
+lewton = { workspace = true, optional = true }
 serde.workspace = true
 toml.workspace = true
 

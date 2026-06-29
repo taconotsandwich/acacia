@@ -1960,7 +1960,7 @@ public sealed class EditorApiSurfaceTests
           "value": {
             "Object": {
               "requested": { "List": [{ "String": "acacia-ui" }] },
-              "enabled": { "List": [{ "String": "acacia-core" }, { "String": "acacia-editor" }, { "String": "acacia-ui" }] },
+              "enabled": { "List": [{ "String": "acacia-core" }, { "String": "acacia-ui" }] },
               "packages": {
                 "List": [
                   {
@@ -2001,7 +2001,7 @@ public sealed class EditorApiSurfaceTests
           "value": {
             "Object": {
               "requested": { "List": [{ "String": "acacia-ui" }] },
-              "enabled": { "List": [{ "String": "acacia-core" }, { "String": "acacia-editor" }, { "String": "acacia-ui" }] }
+              "enabled": { "List": [{ "String": "acacia-core" }, { "String": "acacia-ui" }] }
             }
           },
           "error": null,

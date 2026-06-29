@@ -27,25 +27,45 @@
 //!   and initialized once; each editor play session loads its gameplay assembly
 //!   into a fresh collectible managed context and tears it down on Stop.
 
-use std::{collections::BTreeSet, path::Path};
+use std::path::Path;
+
+#[cfg(feature = "editor-package-acacia-input")]
+use std::collections::BTreeSet;
 
 use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_app::console_plugin::{LogReceiverResource, LogStoreResource};
 use acacia_app::{load_all_settings, App, ConsolePlugin, LayerSettings, MinimalPlugins};
 use acacia_console::{LogLevel, LogSource};
-use acacia_core::{AssetId, Entity};
+#[cfg(any(
+    feature = "editor-package-acacia-render",
+    feature = "editor-package-acacia-ui"
+))]
+use acacia_core::AssetId;
+use acacia_core::Entity;
+#[cfg(feature = "editor-package-acacia-render")]
+use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::{
-    DynamicFieldValue, DynamicScriptFields, GlobalTransform3D, LocalTransform2D, LocalTransform3D,
+    DynamicFieldValue, DynamicScriptFields, LocalTransform2D, LocalTransform3D,
     PendingScriptFields, ScriptTypeId, ScriptTypeMap, World,
 };
 use acacia_editor::play::{
     NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayLogLevel, PlayModeBackend,
     PlayStepResult, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
+#[cfg(feature = "editor-package-acacia-render")]
 use acacia_gpu::{read_texture_rgba8, GpuDevice, GpuPlugin, TextureStore};
+#[cfg(feature = "editor-package-acacia-input")]
 use acacia_input::{ControlId, InputResource};
-use acacia_loader::{AssetLoader, Handle, LoadContext};
+#[cfg(any(
+    feature = "editor-package-acacia-render",
+    feature = "editor-package-acacia-ui"
+))]
+use acacia_loader::Handle;
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_loader::{AssetLoader, LoadContext};
+#[cfg(feature = "editor-package-acacia-render")]
 use acacia_material::{MaterialStore, UnlitMaterial, UnlitPlugin};
+#[cfg(feature = "editor-package-acacia-render")]
 use acacia_mesh::{cube_mesh, Mesh};
 use acacia_node::file::{
     component_storage_key, decode_component_fields, encode_component_payload,
@@ -62,12 +82,16 @@ use acacia_node::{
 ))]
 use acacia_physics::PhysicsPlugin;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
+#[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
+#[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::frame_target::FrameTargetDescriptor;
+#[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::{RenderGraphPlugin, ScreenSize};
 use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
 use acacia_scripting::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::{init_log_collector, set_current_frame};
+#[cfg(feature = "editor-package-acacia-render")]
 use acacia_window::{CurrentRenderWindow, WindowCommands, WindowState, Windows, PRIMARY_WINDOW_ID};
 use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
@@ -79,9 +103,16 @@ const DEFAULT_PLAY_VIEWPORT_WIDTH: u32 = 1280;
 const DEFAULT_PLAY_VIEWPORT_HEIGHT: u32 = 720;
 
 #[derive(Clone)]
+#[cfg(feature = "editor-package-acacia-ui")]
 pub struct RuntimeUiCanvasSnapshot {
     pub node_id: Uuid,
     pub document: acacia_ui::UIDocument,
+}
+
+#[derive(Clone)]
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+pub struct RuntimeUiCanvasSnapshot {
+    pub node_id: Uuid,
 }
 
 /// A [`PlayModeBackend`] backed by a live headless engine `App`.
@@ -113,6 +144,7 @@ struct PlaySession {
     node_id: Uuid,
     node_name: String,
     entities: Vec<Entity>,
+    #[cfg(feature = "editor-package-acacia-input")]
     pending_input: PendingPlayInput,
     /// Frames advanced since `enter`, monotonic.
     frame: u64,
@@ -120,6 +152,7 @@ struct PlaySession {
     scripting: Option<ScriptingState>,
 }
 
+#[cfg(feature = "editor-package-acacia-input")]
 #[derive(Clone, Debug, Default, PartialEq)]
 struct PendingPlayInput {
     keyboard_held: BTreeSet<String>,
@@ -134,6 +167,7 @@ struct PendingPlayInput {
     mouse_position: Option<[f32; 2]>,
 }
 
+#[cfg(feature = "editor-package-acacia-input")]
 impl PendingPlayInput {
     fn queue_keyboard_held(&mut self, keys: &[String]) {
         let desired = keys.iter().cloned().collect::<BTreeSet<_>>();
@@ -247,14 +281,17 @@ impl PendingPlayInput {
     }
 }
 
+#[cfg(feature = "editor-package-acacia-input")]
 fn keyboard_control_id(input: &mut InputResource, key: &str) -> ControlId {
     ControlId(input.interner.intern(&format!("Keyboard/{key}")))
 }
 
+#[cfg(feature = "editor-package-acacia-input")]
 fn mouse_control_id(input: &mut InputResource, button: &str) -> ControlId {
     ControlId(input.interner.intern(&format!("Mouse/{button}")))
 }
 
+#[cfg(feature = "editor-package-acacia-input")]
 fn sorted_control_names<'a>(
     controls: impl IntoIterator<Item = &'a ControlId>,
     interner: &acacia_input::ControlPathInterner,
@@ -267,6 +304,7 @@ fn sorted_control_names<'a>(
     names
 }
 
+#[cfg(feature = "editor-package-acacia-input")]
 fn canonical_mouse_button_name(button: &str) -> Result<(), PlayError> {
     match button {
         "LeftButton" | "RightButton" | "MiddleButton" | "Button4" | "Button5" => Ok(()),
@@ -308,51 +346,65 @@ impl RuntimePlayBackend {
     }
 
     pub fn input_debug_state(&self) -> Result<RuntimeInputDebugState, PlayError> {
-        let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
-        let input = session
-            .app
-            .world
-            .get_resource::<InputResource>()
-            .ok_or_else(|| {
-                PlayError::backend(
+        #[cfg(not(feature = "editor-package-acacia-input"))]
+        {
+            let _ = self.session.as_ref().ok_or(PlayError::NotActive)?;
+            return Err(PlayError::backend(
+                "input state is not available in this editor build profile",
+            ));
+        }
+
+        #[cfg(feature = "editor-package-acacia-input")]
+        {
+            let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
+            let input = session
+                .app
+                .world
+                .get_resource::<InputResource>()
+                .ok_or_else(|| {
+                    PlayError::backend(
                     "this play session has no input state (only scripted sessions expose input)",
                 )
-            })?;
-        let keyboard_down = sorted_control_names(
-            input.raw_state.keyboard.down_this_frame.iter(),
-            &input.interner,
-        );
-        let keyboard_held =
-            sorted_control_names(input.raw_state.keyboard.held.iter(), &input.interner);
-        let keyboard_up = sorted_control_names(
-            input.raw_state.keyboard.up_this_frame.iter(),
-            &input.interner,
-        );
-        let mouse_down = sorted_control_names(
-            input.raw_state.mouse.down_this_frame.iter(),
-            &input.interner,
-        );
-        let mouse_held = sorted_control_names(input.raw_state.mouse.held.iter(), &input.interner);
-        let mouse_up =
-            sorted_control_names(input.raw_state.mouse.up_this_frame.iter(), &input.interner);
-        Ok(RuntimeInputDebugState {
-            keyboard_down,
-            keyboard_held,
-            keyboard_up,
-            keyboard_text: input.raw_state.keyboard.text_this_frame().to_string(),
-            mouse_down,
-            mouse_held,
-            mouse_up,
-            mouse_position: input.raw_state.mouse.position,
-            mouse_delta: input.raw_state.mouse.delta,
-            pending_events: session.pending_input.pending_event_count(),
-        })
+                })?;
+            let keyboard_down = sorted_control_names(
+                input.raw_state.keyboard.down_this_frame.iter(),
+                &input.interner,
+            );
+            let keyboard_held =
+                sorted_control_names(input.raw_state.keyboard.held.iter(), &input.interner);
+            let keyboard_up = sorted_control_names(
+                input.raw_state.keyboard.up_this_frame.iter(),
+                &input.interner,
+            );
+            let mouse_down = sorted_control_names(
+                input.raw_state.mouse.down_this_frame.iter(),
+                &input.interner,
+            );
+            let mouse_held =
+                sorted_control_names(input.raw_state.mouse.held.iter(), &input.interner);
+            let mouse_up =
+                sorted_control_names(input.raw_state.mouse.up_this_frame.iter(), &input.interner);
+            Ok(RuntimeInputDebugState {
+                keyboard_down,
+                keyboard_held,
+                keyboard_up,
+                keyboard_text: input.raw_state.keyboard.text_this_frame().to_string(),
+                mouse_down,
+                mouse_held,
+                mouse_up,
+                mouse_position: input.raw_state.mouse.position,
+                mouse_delta: input.raw_state.mouse.delta,
+                pending_events: session.pending_input.pending_event_count(),
+            })
+        }
     }
 
+    #[cfg(feature = "editor-package-acacia-render")]
     fn viewport_size(&self) -> (u32, u32) {
         (self.viewport_width.max(1), self.viewport_height.max(1))
     }
 
+    #[cfg(feature = "editor-package-acacia-render")]
     fn apply_viewport_size_to_world(world: &mut World, width: u32, height: u32, resized: bool) {
         let width = width.max(1);
         let height = height.max(1);
@@ -384,6 +436,7 @@ impl RuntimePlayBackend {
         world.resource_mut::<Windows>().sync_primary_state(&primary);
     }
 
+    #[cfg(feature = "editor-package-acacia-render")]
     fn clear_window_resize_flag(world: &mut World) {
         if let Some(state) = world.get_resource_mut::<WindowState>() {
             state.resized = false;
@@ -406,6 +459,7 @@ impl RuntimePlayBackend {
             feature = "editor-package-acacia-physics3d"
         ))]
         app.add_plugin(PhysicsPlugin);
+        #[cfg(feature = "editor-package-acacia-ui")]
         app.add_plugin(acacia_ui::UiPlugin);
         // Register the VideoPlayer component/descriptor so a non-scripted world
         // carrying one is not dropped during canonicalization. This physics-only
@@ -430,6 +484,7 @@ impl RuntimePlayBackend {
     /// pipeline). No winit/surface — frames are rendered to a texture and read
     /// back. Used by [`render_frame`](PlayModeBackend::render_frame) to produce a
     /// headless screenshot of a world.
+    #[cfg(feature = "editor-package-acacia-render")]
     fn build_render_app() -> App {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
@@ -445,6 +500,7 @@ impl RuntimePlayBackend {
         // clips into runtime textures.
         #[cfg(feature = "editor-package-acacia-video")]
         app.add_plugin(acacia_video::VideoPlugin);
+        #[cfg(feature = "editor-package-acacia-ui")]
         app.add_plugin(acacia_ui::UiPlugin);
         // After UiPlugin so the fullscreen cutscene splices before `ui_overlay`
         // (it draws over the rendered world, under the UI).
@@ -476,8 +532,11 @@ impl RuntimePlayBackend {
         // directly via `send_input`, acting as a virtual keyboard. Insert the
         // resource and register the settings provider so authored action maps
         // from ProjectSettings/input.acaciadata resolve in scripted PlayMode.
-        app.world.insert_resource(InputResource::new());
-        app.register_settings::<acacia_input::InputSettings>();
+        #[cfg(feature = "editor-package-acacia-input")]
+        {
+            app.world.insert_resource(InputResource::new());
+            app.register_settings::<acacia_input::InputSettings>();
+        }
         app
     }
 
@@ -502,58 +561,74 @@ impl RuntimePlayBackend {
     /// Apply runtime packages declared by the source project manifest before
     /// loading the authored world. This mirrors `acacia build`'s explicit
     /// `[engine.packages]` model for editor play.
-    fn apply_project_engine_packages(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+    fn apply_project_engine_packages(_app: &mut App, project_root: &Path) -> Result<(), PlayError> {
         let manifest = Self::load_project_manifest(project_root, "play mode")?;
         let packages = manifest.resolve_engine_packages().map_err(|err| {
             PlayError::backend(format!(
                 "failed to resolve engine packages for play mode: {err}"
             ))
         })?;
+        let _ = &packages;
         #[cfg(any(
             feature = "editor-package-acacia-physics2d",
             feature = "editor-package-acacia-physics3d"
         ))]
         if packages.contains("acacia-physics2d") || packages.contains("acacia-physics3d") {
-            app.add_plugin(PhysicsPlugin);
+            _app.add_plugin(PhysicsPlugin);
         }
-        #[cfg(feature = "editor-package-acacia-animation")]
+        #[cfg(all(
+            feature = "editor-package-acacia-animation",
+            not(feature = "editor-package-acacia-render3d")
+        ))]
         if packages.contains("acacia-animation") {
-            app.add_plugin(acacia_animation::AnimationPlugin);
+            _app.add_plugin(acacia_animation::AnimationRuntimePlugin);
+        }
+        #[cfg(all(
+            feature = "editor-package-acacia-animation",
+            feature = "editor-package-acacia-render3d"
+        ))]
+        if packages.contains("acacia-animation") {
+            if packages.contains("acacia-render3d") {
+                _app.add_plugin(acacia_animation::AnimationPlugin);
+            } else {
+                _app.add_plugin(acacia_animation::AnimationRuntimePlugin);
+            }
         }
         #[cfg(feature = "editor-package-acacia-audio")]
         if packages.contains("acacia-audio") {
-            app.add_plugin(acacia_audio::AudioPlugin::without_output());
+            _app.add_plugin(acacia_audio::AudioPlugin::without_output());
         }
         #[cfg(feature = "editor-package-acacia-camera")]
         if packages.contains("acacia-camera") {
-            app.add_plugin(acacia_tween::TweenPlugin::default());
+            _app.add_plugin(acacia_tween::TweenPlugin::default());
         }
+        #[cfg(feature = "editor-package-acacia-ui")]
         if packages.contains("acacia-ui") {
-            app.add_plugin(acacia_ui::UiPlugin);
+            _app.add_plugin(acacia_ui::UiPlugin);
         }
         #[cfg(feature = "editor-package-acacia-video")]
         if packages.contains("acacia-video") {
             // Register the VideoPlayer component so scripts can resolve/drive it
             // via the FFI (Play/Pause/seek/SetClip). This backend has no render
             // stack, so `video_world_system` early-returns.
-            app.add_plugin(acacia_video::VideoPlugin);
+            _app.add_plugin(acacia_video::VideoPlugin);
         }
         #[cfg(feature = "editor-package-acacia-render2d")]
         if packages.contains("acacia-render2d") {
             if let Some(angle) = manifest.rendering_2d.isometric_angle {
-                app.add_resource(acacia_render2d::IsometricProjection::from_angle_degrees(
+                _app.add_resource(acacia_render2d::IsometricProjection::from_angle_degrees(
                     angle,
                 ));
             }
-            app.add_plugin(acacia_render2d::SpritePlugin);
+            _app.add_plugin(acacia_render2d::SpritePlugin);
         }
         #[cfg(feature = "editor-package-acacia-physics2d")]
         if packages.contains("acacia-physics2d") {
-            app.add_plugin(acacia_physics2d::Physics2DPlugin);
+            _app.add_plugin(acacia_physics2d::Physics2DPlugin);
         }
         #[cfg(feature = "editor-package-acacia-render2d")]
         if packages.contains("acacia-render2d") {
-            app.add_plugin(acacia_tilemap::TilemapPlugin);
+            _app.add_plugin(acacia_tilemap::TilemapPlugin);
         }
 
         Ok(())
@@ -625,31 +700,40 @@ impl RuntimePlayBackend {
     }
 
     pub fn ui_canvas_snapshots(&self) -> Result<Vec<RuntimeUiCanvasSnapshot>, PlayError> {
-        let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
-        let Some(store) = session
-            .app
-            .world
-            .get_resource::<acacia_ui::UiDocumentStore>()
-        else {
+        #[cfg(not(feature = "editor-package-acacia-ui"))]
+        {
+            let _ = self.session.as_ref().ok_or(PlayError::NotActive)?;
             return Ok(Vec::new());
-        };
-        let mut snapshots = Vec::new();
-        for (entity, state) in store.iter() {
-            let node_id = session.app.world.get_entity_id(*entity).ok_or_else(|| {
-                PlayError::backend(format!(
-                    "live UICanvas entity {entity:?} has no node id for Game View mirroring"
-                ))
-            })?;
-            snapshots.push(RuntimeUiCanvasSnapshot {
-                node_id,
-                document: acacia_ui::UIDocument {
-                    dom: state.dom.clone(),
-                    stylesheets: state.stylesheets.clone(),
-                    css_hrefs: Vec::new(),
-                },
-            });
         }
-        Ok(snapshots)
+
+        #[cfg(feature = "editor-package-acacia-ui")]
+        {
+            let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
+            let Some(store) = session
+                .app
+                .world
+                .get_resource::<acacia_ui::UiDocumentStore>()
+            else {
+                return Ok(Vec::new());
+            };
+            let mut snapshots = Vec::new();
+            for (entity, state) in store.iter() {
+                let node_id = session.app.world.get_entity_id(*entity).ok_or_else(|| {
+                    PlayError::backend(format!(
+                        "live UICanvas entity {entity:?} has no node id for Game View mirroring"
+                    ))
+                })?;
+                snapshots.push(RuntimeUiCanvasSnapshot {
+                    node_id,
+                    document: acacia_ui::UIDocument {
+                        dom: state.dom.clone(),
+                        stylesheets: state.stylesheets.clone(),
+                        css_hrefs: Vec::new(),
+                    },
+                });
+            }
+            Ok(snapshots)
+        }
     }
 }
 
@@ -662,7 +746,10 @@ impl PlayModeBackend for RuntimePlayBackend {
         self.viewport_height = height;
         self.viewport_resized_pending |= changed;
         if let Some(session) = self.session.as_mut() {
+            #[cfg(feature = "editor-package-acacia-render")]
             Self::apply_viewport_size_to_world(&mut session.app.world, width, height, changed);
+            #[cfg(not(feature = "editor-package-acacia-render"))]
+            let _ = session;
         }
         Ok(())
     }
@@ -734,8 +821,16 @@ impl PlayModeBackend for RuntimePlayBackend {
             .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
         hydrate_ui_documents_from_project(&mut app.world, project_root);
 
-        let (viewport_width, viewport_height) = self.viewport_size();
-        Self::apply_viewport_size_to_world(&mut app.world, viewport_width, viewport_height, true);
+        #[cfg(feature = "editor-package-acacia-render")]
+        {
+            let (viewport_width, viewport_height) = self.viewport_size();
+            Self::apply_viewport_size_to_world(
+                &mut app.world,
+                viewport_width,
+                viewport_height,
+                true,
+            );
+        }
 
         let entity_count = load.all_entities.len();
         logs.push(PlayLog::info(format!(
@@ -768,6 +863,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             node_id: load.node_id,
             node_name: load.node_name,
             entities: load.all_entities,
+            #[cfg(feature = "editor-package-acacia-input")]
             pending_input: PendingPlayInput::default(),
             frame: 0,
             scripting,
@@ -782,15 +878,19 @@ impl PlayModeBackend for RuntimePlayBackend {
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
         for _ in 0..frames {
+            #[cfg(feature = "editor-package-acacia-render")]
             let (viewport_width, viewport_height) = self.viewport_size();
+            #[cfg(feature = "editor-package-acacia-render")]
             let resized = std::mem::take(&mut self.viewport_resized_pending);
             let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+            #[cfg(feature = "editor-package-acacia-render")]
             Self::apply_viewport_size_to_world(
                 &mut session.app.world,
                 viewport_width,
                 viewport_height,
                 resized,
             );
+            #[cfg(feature = "editor-package-acacia-input")]
             if let Some(input) = session.app.world.get_resource_mut::<InputResource>() {
                 session.pending_input.apply_to(input);
             }
@@ -812,6 +912,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                 )));
             }
             session.frame += 1;
+            #[cfg(feature = "editor-package-acacia-render")]
             Self::clear_window_resize_flag(&mut session.app.world);
         }
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
@@ -972,25 +1073,48 @@ impl PlayModeBackend for RuntimePlayBackend {
     }
 
     fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
-        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        // Raw keyboard state lives in the InputResource that `build_scripting_app`
-        // inserts; the physics-only tier has none (and runs no scripts to read it).
-        session
-            .app
-            .world
-            .get_resource::<InputResource>()
-            .ok_or_else(|| {
-                PlayError::backend(
+        #[cfg(not(feature = "editor-package-acacia-input"))]
+        {
+            let _ = keys;
+            let _ = self.session.as_mut().ok_or(PlayError::NotActive)?;
+            return Err(PlayError::backend(
+                "input injection is not available in this editor build profile",
+            ));
+        }
+
+        #[cfg(feature = "editor-package-acacia-input")]
+        {
+            let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+            // Raw keyboard state lives in the InputResource that `build_scripting_app`
+            // inserts; the physics-only tier has none (and runs no scripts to read it).
+            session
+                .app
+                .world
+                .get_resource::<InputResource>()
+                .ok_or_else(|| {
+                    PlayError::backend(
                     "this play session has no input state (only scripted sessions accept input)",
                 )
-            })?;
-        session.pending_input.queue_keyboard_held(keys);
-        Ok(())
+                })?;
+            session.pending_input.queue_keyboard_held(keys);
+            Ok(())
+        }
     }
 
     fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
-        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        session
+        #[cfg(not(feature = "editor-package-acacia-input"))]
+        {
+            let _ = text;
+            let _ = self.session.as_mut().ok_or(PlayError::NotActive)?;
+            return Err(PlayError::backend(
+                "text input injection is not available in this editor build profile",
+            ));
+        }
+
+        #[cfg(feature = "editor-package-acacia-input")]
+        {
+            let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+            session
             .app
             .world
             .get_resource::<InputResource>()
@@ -998,29 +1122,42 @@ impl PlayModeBackend for RuntimePlayBackend {
                 PlayError::backend(
                     "this play session has no input state (only scripted sessions accept text input)",
                 )
-            })?;
-        session.pending_input.queue_keyboard_text(text);
-        Ok(())
+        })?;
+            session.pending_input.queue_keyboard_text(text);
+            Ok(())
+        }
     }
 
     fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
-        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        for button in buttons {
-            canonical_mouse_button_name(button)?;
+        #[cfg(not(feature = "editor-package-acacia-input"))]
+        {
+            let _ = (x, y, buttons);
+            let _ = self.session.as_mut().ok_or(PlayError::NotActive)?;
+            return Err(PlayError::backend(
+                "pointer injection is not available in this editor build profile",
+            ));
         }
-        // Raw mouse state lives in the same InputResource as the keyboard; the
-        // physics-only tier has none (and runs no scripts to read it).
-        session
-            .app
-            .world
-            .get_resource::<InputResource>()
-            .ok_or_else(|| {
-                PlayError::backend(
+
+        #[cfg(feature = "editor-package-acacia-input")]
+        {
+            let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+            for button in buttons {
+                canonical_mouse_button_name(button)?;
+            }
+            // Raw mouse state lives in the same InputResource as the keyboard; the
+            // physics-only tier has none (and runs no scripts to read it).
+            session
+                .app
+                .world
+                .get_resource::<InputResource>()
+                .ok_or_else(|| {
+                    PlayError::backend(
                     "this play session has no input state (only scripted sessions accept input)",
                 )
-            })?;
-        session.pending_input.queue_pointer_held([x, y], buttons);
-        Ok(())
+                })?;
+            session.pending_input.queue_pointer_held([x, y], buttons);
+            Ok(())
+        }
     }
 
     fn render_frame(
@@ -1031,92 +1168,105 @@ impl PlayModeBackend for RuntimePlayBackend {
         height: u32,
         output: &Path,
     ) -> Result<RenderedFrame, PlayError> {
-        let width = width.max(1);
-        let height = height.max(1);
-
-        let mut app = Self::build_render_app();
-
-        // Translate authoring components into canonical descriptor form, then
-        // load into the live world. Scripts are dropped: a screenshot renders
-        // geometry as authored, not behavior. The world's own camera (if any)
-        // drives the view and clear color; with no camera the graph still does a
-        // default clear pass.
-        let (canonical, _logs) = {
-            let registry = app
-                .world
-                .get_resource::<NodeComponentRegistry>()
-                .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
-            canonicalize_world_node_file(node_file, registry, false, project_root)?
-        };
-        load_node_file_into_world(&mut app.world, &canonical)
-            .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
-        hydrate_ui_documents_from_project(&mut app.world, project_root);
-        Self::apply_viewport_size_to_world(&mut app.world, width, height, true);
-
-        // Editor preview: stand in a placeholder cube for any mesh that has not
-        // been imported yet, so a screenshot shows world structure rather than an
-        // empty frame.
-        inject_placeholder_geometry(&mut app.world);
-
-        // No GPU adapter (e.g. headless CI without a device) -> cannot render.
-        if app.world.get_resource::<GpuDevice>().is_none() {
+        #[cfg(not(feature = "editor-package-acacia-render"))]
+        {
+            let _ = (node_file, project_root, width, height, output);
             return Err(PlayError::backend(
-                "no GPU adapter is available for offscreen rendering",
+                "headless rendering is not available in this editor build profile",
             ));
         }
 
-        // Allocate an offscreen render target with COPY_SRC for readback. The
-        // descriptor borrows GpuDevice + TextureStore, so remove/reinsert them
-        // around the call (mirrors the render pipeline's own pattern).
-        let target = {
+        #[cfg(feature = "editor-package-acacia-render")]
+        {
+            let width = width.max(1);
+            let height = height.max(1);
+
+            let mut app = Self::build_render_app();
+
+            // Translate authoring components into canonical descriptor form, then
+            // load into the live world. Scripts are dropped: a screenshot renders
+            // geometry as authored, not behavior. The world's own camera (if any)
+            // drives the view and clear color; with no camera the graph still does a
+            // default clear pass.
+            let (canonical, _logs) = {
+                let registry = app
+                    .world
+                    .get_resource::<NodeComponentRegistry>()
+                    .ok_or_else(|| {
+                        PlayError::backend("node component registry is not registered")
+                    })?;
+                canonicalize_world_node_file(node_file, registry, false, project_root)?
+            };
+            load_node_file_into_world(&mut app.world, &canonical)
+                .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
+            hydrate_ui_documents_from_project(&mut app.world, project_root);
+            Self::apply_viewport_size_to_world(&mut app.world, width, height, true);
+
+            // Editor preview: stand in a placeholder cube for any mesh that has not
+            // been imported yet, so a screenshot shows world structure rather than an
+            // empty frame.
+            inject_placeholder_geometry(&mut app.world);
+
+            // No GPU adapter (e.g. headless CI without a device) -> cannot render.
+            if app.world.get_resource::<GpuDevice>().is_none() {
+                return Err(PlayError::backend(
+                    "no GPU adapter is available for offscreen rendering",
+                ));
+            }
+
+            // Allocate an offscreen render target with COPY_SRC for readback. The
+            // descriptor borrows GpuDevice + TextureStore, so remove/reinsert them
+            // around the call (mirrors the render pipeline's own pattern).
+            let target = {
+                let gpu = app
+                    .world
+                    .remove_resource::<GpuDevice>()
+                    .expect("GpuDevice present");
+                let mut textures = app
+                    .world
+                    .remove_resource::<TextureStore>()
+                    .ok_or_else(|| PlayError::backend("texture store is missing"))?;
+                let target = FrameTargetDescriptor::editor_viewport(width, height)
+                    .with_debug_readback()
+                    .create(&gpu, &mut textures);
+                app.world.insert_resource(gpu);
+                app.world.insert_resource(textures);
+                target
+            };
+
+            // The render pipeline consumes FrameTarget as a world resource.
+            app.world.insert_resource(target.clone());
+            app.update();
+
             let gpu = app
                 .world
-                .remove_resource::<GpuDevice>()
-                .expect("GpuDevice present");
-            let mut textures = app
+                .get_resource::<GpuDevice>()
+                .expect("GpuDevice present after render");
+            let textures = app
                 .world
-                .remove_resource::<TextureStore>()
-                .ok_or_else(|| PlayError::backend("texture store is missing"))?;
-            let target = FrameTargetDescriptor::editor_viewport(width, height)
-                .with_debug_readback()
-                .create(&gpu, &mut textures);
-            app.world.insert_resource(gpu);
-            app.world.insert_resource(textures);
-            target
-        };
+                .get_resource::<TextureStore>()
+                .expect("TextureStore present after render");
+            let texture = textures.texture(target.texture).map_err(|err| {
+                PlayError::backend(format!("render target texture missing: {err}"))
+            })?;
+            let pixels = read_texture_rgba8(gpu, texture, width, height);
 
-        // The render pipeline consumes FrameTarget as a world resource.
-        app.world.insert_resource(target.clone());
-        app.update();
+            let (non_blank, mean_luma) = summarize_pixels(&pixels);
 
-        let gpu = app
-            .world
-            .get_resource::<GpuDevice>()
-            .expect("GpuDevice present after render");
-        let textures = app
-            .world
-            .get_resource::<TextureStore>()
-            .expect("TextureStore present after render");
-        let texture = textures
-            .texture(target.texture)
-            .map_err(|err| PlayError::backend(format!("render target texture missing: {err}")))?;
-        let pixels = read_texture_rgba8(gpu, texture, width, height);
+            let image = image::RgbaImage::from_raw(width, height, pixels)
+                .ok_or_else(|| PlayError::backend("rendered pixel buffer size mismatch"))?;
+            image
+                .save(output)
+                .map_err(|err| PlayError::backend(format!("failed to write image: {err}")))?;
 
-        let (non_blank, mean_luma) = summarize_pixels(&pixels);
-
-        let image = image::RgbaImage::from_raw(width, height, pixels)
-            .ok_or_else(|| PlayError::backend("rendered pixel buffer size mismatch"))?;
-        image
-            .save(output)
-            .map_err(|err| PlayError::backend(format!("failed to write image: {err}")))?;
-
-        Ok(RenderedFrame {
-            path: output.to_path_buf(),
-            width,
-            height,
-            non_blank,
-            mean_luma,
-        })
+            Ok(RenderedFrame {
+                path: output.to_path_buf(),
+                width,
+                height,
+                non_blank,
+                mean_luma,
+            })
+        }
     }
 
     fn bake_navmesh(
@@ -1301,6 +1451,7 @@ fn stage_reload_pending_script_fields(
 /// Cheap content summary of a tightly packed RGBA8 buffer: whether any pixel
 /// differs from the first (so the frame is more than a flat clear color) and the
 /// mean luminance in `0.0..=1.0`.
+#[cfg(feature = "editor-package-acacia-render")]
 fn summarize_pixels(pixels: &[u8]) -> (bool, f32) {
     if pixels.len() < 4 {
         return (false, 0.0);
@@ -1570,6 +1721,7 @@ fn canonicalize_world_node_file(
     Ok((out, logs))
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn hydrate_ui_documents_from_project(world: &mut World, project_root: &Path) -> usize {
     let pending: std::collections::HashSet<AssetId> = world
         .iter_all_instances::<acacia_ui::UICanvas>()
@@ -1608,6 +1760,12 @@ fn hydrate_ui_documents_from_project(world: &mut World, project_root: &Path) -> 
     loaded
 }
 
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+fn hydrate_ui_documents_from_project(_world: &mut World, _project_root: &Path) -> usize {
+    0
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
 fn read_html_source_from_registry(project_root: &Path, id: AssetId) -> Option<Vec<u8>> {
     let registry_text = std::fs::read_to_string(project_root.join("assets.registry")).ok()?;
     let registry = acacia_asset::AssetRegistry::from_toml(&registry_text).ok()?;
@@ -1630,6 +1788,7 @@ fn read_html_source_from_registry(project_root: &Path, id: AssetId) -> Option<Ve
 /// Give every unresolved mesh renderer a placeholder cube and default material
 /// so offscreen editor screenshots show world structure instead of an empty
 /// frame. Renderers whose mesh and material already resolve are left untouched.
+#[cfg(feature = "editor-package-acacia-render")]
 fn inject_placeholder_geometry(world: &mut World) {
     let placeholder = Handle::<Mesh>::new(AssetId::new());
     placeholder.set_loading();

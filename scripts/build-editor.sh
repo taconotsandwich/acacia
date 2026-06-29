@@ -88,12 +88,12 @@ clean_rust() {
 }
 
 build_rust() {
-  local cargo_args=(build -p acacia-editor-shell)
+  local cargo_args=(build -p acacia-editor-shell --no-default-features)
   if [[ "$PROFILE" == "release" ]]; then
     cargo_args+=(--release)
   fi
   if [[ -n "$ACACIA_EDITOR_CARGO_FEATURES" ]]; then
-    cargo_args+=(--no-default-features --features "$ACACIA_EDITOR_CARGO_FEATURES")
+    cargo_args+=(--features "$ACACIA_EDITOR_CARGO_FEATURES")
   fi
   cargo "${cargo_args[@]}"
 }
@@ -131,7 +131,7 @@ clean_artifacts() {
 }
 
 editor_binary() {
-  printf '%s\n' "$ROOT_DIR/target/$PROFILE/acacia-editor-shell"
+  printf '%s\n' "${CARGO_TARGET_DIR:-$ROOT_DIR/target}/$PROFILE/acacia-editor-shell"
 }
 
 copy_dotnet_bundle() {

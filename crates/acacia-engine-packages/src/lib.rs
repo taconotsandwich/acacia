@@ -1,6 +1,7 @@
 use std::{
     collections::{BTreeSet, HashSet},
     path::{Path, PathBuf},
+    sync::OnceLock,
 };
 
 pub const REQUIRED_ENGINE_PACKAGE: &str = "acacia-core";
@@ -10,6 +11,13 @@ pub const EDITOR_BUILD_PROFILE_SCHEMA: u32 = 1;
 pub const EDITOR_BUILD_MANIFEST_SCHEMA: u32 = 1;
 pub const EDITOR_BUILD_MANIFEST_FILE: &str = "editor-package-build.json";
 pub const EDITOR_BUILD_PROFILE_DIR: &str = "crates/acacia-engine-packages/profiles/editor";
+
+const BUNDLED_EDITOR_BUILD_PROFILES: &[(&str, &str)] = &[
+    ("2d", include_str!("../profiles/editor/2d.toml")),
+    ("3d", include_str!("../profiles/editor/3d.toml")),
+    ("core", include_str!("../profiles/editor/core.toml")),
+    ("full", include_str!("../profiles/editor/full.toml")),
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnginePackageKind {
@@ -35,6 +43,13 @@ pub struct EnginePackageSpec {
     pub domain: EnginePackageDomain,
     pub requires: &'static [&'static str],
     pub runtime_features: &'static [&'static str],
+    pub editor_features: &'static [&'static str],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PackageResolutionContext {
+    Project,
+    EditorBuild,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -203,341 +218,118 @@ pub enum EnginePackageError {
     Cycle(String),
 }
 
-pub static CATALOG: &[EnginePackageSpec] = &[
-    EnginePackageSpec {
-        id: REQUIRED_ENGINE_PACKAGE,
-        display_name: "Acacia Core",
-        description: "General nodes, assets, serialization, scripting lifecycle, time, and debug services.",
-        kind: EnginePackageKind::Required,
-        domain: EnginePackageDomain::Core,
-        requires: &[],
-        runtime_features: &["acacia-core"],
-    },
-    EnginePackageSpec {
-        id: EDITOR_CORE_PACKAGE,
-        display_name: "Acacia Editor",
-        description: "Editor shell, inspector, hierarchy, viewport, asset browser, and editor plugin host.",
-        kind: EnginePackageKind::Required,
-        domain: EnginePackageDomain::Editor,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &[],
-    },
-    EnginePackageSpec {
-        id: "acacia-input",
-        display_name: "Input",
-        description: "Keyboard, mouse, pointer, touch, and gamepad input.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["acacia-input"],
-    },
-    EnginePackageSpec {
-        id: "acacia-render",
-        display_name: "Rendering",
-        description: "Shared renderer, viewport authoring view modes, render graph, GPU resources, meshes, materials, and images.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["acacia-render"],
-    },
-    EnginePackageSpec {
-        id: "acacia-render2d",
-        display_name: "2D Rendering",
-        description: "2D renderer, sprites, tilemaps, Camera2D, 2D materials, and 2D lighting.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &["acacia-render"],
-        runtime_features: &["acacia-render2d"],
-    },
-    EnginePackageSpec {
-        id: "acacia-render3d",
-        display_name: "3D Rendering",
-        description: "3D renderer, meshes, materials, lights, Camera3D, sky, and post effects.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &["acacia-render"],
-        runtime_features: &["acacia-render3d"],
-    },
-    EnginePackageSpec {
-        id: "acacia-terrain",
-        display_name: "Terrain",
-        description: "3D terrain components, terrain data, terrain tile streaming, CPU sampling, and terrain render features.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &["acacia-render3d"],
-        runtime_features: &["acacia-terrain"],
-    },
-    EnginePackageSpec {
-        id: "acacia-ui",
-        display_name: "UI",
-        description: "General-node UI documents, HTML/CSS layout, painting, and UI input routing.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &["acacia-input", "acacia-render"],
-        runtime_features: &["acacia-ui"],
-    },
-    EnginePackageSpec {
-        id: "acacia-audio",
-        display_name: "Audio",
-        description: "Audio clips, sources, listeners, mixer routing, and 2D/3D spatial audio.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["acacia-audio"],
-    },
-    EnginePackageSpec {
-        id: "acacia-video",
-        display_name: "Video",
-        description: "Video assets, playback components, video textures, UI output, world output, and audio routing.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &["acacia-ui", "acacia-audio"],
-        runtime_features: &["acacia-video"],
-    },
-    EnginePackageSpec {
-        id: "acacia-physics2d",
-        display_name: "2D Physics",
-        description: "2D colliders, rigid bodies, triggers, raycasts, queries, contacts, and joints.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["acacia-physics2d"],
-    },
-    EnginePackageSpec {
-        id: "acacia-physics3d",
-        display_name: "3D Physics",
-        description: "3D colliders, rigid bodies, triggers, raycasts, queries, contacts, and joints.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["acacia-physics3d"],
-    },
-    EnginePackageSpec {
-        id: "acacia-cloth",
-        display_name: "Cloth",
-        description: "3D cloth simulation, cloth mesh output, and cloth FFI editing APIs.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &["acacia-render3d", "acacia-physics3d"],
-        runtime_features: &["acacia-cloth"],
-    },
-    EnginePackageSpec {
-        id: "acacia-animation",
-        display_name: "Animation",
-        description: "Animation clips, curves, animation playback, and animated property binding.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["acacia-animation"],
-    },
-    EnginePackageSpec {
-        id: "acacia-timeline",
-        display_name: "Timeline",
-        description: "Timeline assets, tracks, clips, director runtime sequencing, and timeline editor windows.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &["acacia-animation", "acacia-audio"],
-        runtime_features: &["acacia-timeline"],
-    },
-    EnginePackageSpec {
-        id: "acacia-camera",
-        display_name: "Camera",
-        description: "Virtual cameras, follow cameras, camera rigs, blends, priorities, and constraints.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["acacia-camera"],
-    },
-    EnginePackageSpec {
-        id: "acacia-navigation2d",
-        display_name: "2D Navigation",
-        description: "2D navmesh/grid navigation, agents, obstacles, and path queries.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["acacia-navigation2d"],
-    },
-    EnginePackageSpec {
-        id: "acacia-navigation3d",
-        display_name: "3D Navigation",
-        description: "3D navmesh navigation, agents, obstacles, and path queries.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["acacia-navigation3d"],
-    },
-    EnginePackageSpec {
-        id: "acacia-net",
-        display_name: "Networking",
-        description: "Sessions, transports, replication-facing APIs, and network diagnostics.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["acacia-net"],
-    },
-    EnginePackageSpec {
-        id: "acacia-storage",
-        display_name: "Storage",
-        description: "Save/load, persistence policies, save slots, and project/user data paths.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["acacia-storage"],
-    },
-    EnginePackageSpec {
-        id: "acacia-behavior",
-        display_name: "Behavior",
-        description: "Behavior graph assets, behavior runners, leaf binding, and behavior authoring metadata.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["acacia-behavior"],
-    },
-    EnginePackageSpec {
-        id: "acacia-collections",
-        display_name: "Collections",
-        description: "Spatial collections, bounded containers, collection FFI handles, and native query helpers.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["acacia-collections"],
-    },
-    EnginePackageSpec {
-        id: "acacia-particles2d",
-        display_name: "2D Particles",
-        description: "2D particle emitters, shapes, materials, and simulation.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &["acacia-render2d"],
-        runtime_features: &["acacia-particles2d"],
-    },
-    EnginePackageSpec {
-        id: "acacia-particles3d",
-        display_name: "3D Particles",
-        description: "3D particle emitters, shapes, materials, and simulation.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Feature,
-        requires: &["acacia-render3d"],
-        runtime_features: &["acacia-particles3d"],
-    },
-    EnginePackageSpec {
-        id: PLATFORM_BUILD_PACKAGE,
-        display_name: "Platform Build",
-        description: "Shared build/export pipeline, artifact staging, diagnostics, and platform target registry.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::BuildFoundation,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &[],
-    },
-    EnginePackageSpec {
-        id: "acacia-platform-macos",
-        display_name: "macOS Platform",
-        description: "macOS app bundle export, runtime collection, plist/icon hooks, and local signing hooks.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Platform,
-        requires: &[PLATFORM_BUILD_PACKAGE],
-        runtime_features: &[],
-    },
-    EnginePackageSpec {
-        id: "acacia-platform-steamos",
-        display_name: "SteamOS Platform",
-        description: "SteamOS export profile, Steam Deck/controller defaults, and Linux runtime dependency validation.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Platform,
-        requires: &[PLATFORM_BUILD_PACKAGE],
-        runtime_features: &[],
-    },
-    EnginePackageSpec {
-        id: "acacia-platform-fedora",
-        display_name: "Fedora Platform",
-        description: "Fedora desktop export profile and runtime dependency validation.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Platform,
-        requires: &[PLATFORM_BUILD_PACKAGE],
-        runtime_features: &[],
-    },
-    EnginePackageSpec {
-        id: "acacia-platform-ubuntu",
-        display_name: "Ubuntu Platform",
-        description: "Ubuntu desktop export profile and runtime dependency validation.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Platform,
-        requires: &[PLATFORM_BUILD_PACKAGE],
-        runtime_features: &[],
-    },
-    EnginePackageSpec {
-        id: "acacia-platform-windows",
-        display_name: "Windows Platform",
-        description: "Windows desktop export profile and runtime dependency validation.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Platform,
-        requires: &[PLATFORM_BUILD_PACKAGE],
-        runtime_features: &[],
-    },
-    EnginePackageSpec {
-        id: "acacia-platform-linux",
-        display_name: "General Linux Platform",
-        description: "Generic Linux desktop export profile and runtime dependency validation.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Platform,
-        requires: &[PLATFORM_BUILD_PACKAGE],
-        runtime_features: &[],
-    },
-    EnginePackageSpec {
-        id: "acacia-platform-android",
-        display_name: "Android Platform",
-        description: "Android export profile, NDK toolchain probes, and APK/AAB staging.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Platform,
-        requires: &[PLATFORM_BUILD_PACKAGE],
-        runtime_features: &[],
-    },
-    EnginePackageSpec {
-        id: "acacia-platform-ios",
-        display_name: "iOS Platform",
-        description: "iOS device export profile, Xcode toolchain probes, and app bundle staging.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Platform,
-        requires: &[PLATFORM_BUILD_PACKAGE],
-        runtime_features: &[],
-    },
-    EnginePackageSpec {
-        id: "acacia-platform-ios-sim",
-        display_name: "iOS Simulator Platform",
-        description: "iOS Simulator export profile, Xcode toolchain probes, and simulator bundle staging.",
-        kind: EnginePackageKind::Optional,
-        domain: EnginePackageDomain::Platform,
-        requires: &[PLATFORM_BUILD_PACKAGE],
-        runtime_features: &[],
-    },
-];
+const CATALOG_TOML: &str = include_str!("../catalog/packages.toml");
+const ENGINE_PACKAGE_CATALOG_SCHEMA: u32 = 1;
 
-pub static DEFAULT_3D_PACKAGES: &[&str] = &[
-    "acacia-input",
-    "acacia-render3d",
-    "acacia-ui",
-    "acacia-physics3d",
-    "acacia-audio",
-    "acacia-animation",
-    "acacia-camera",
-    "acacia-storage",
-    PLATFORM_BUILD_PACKAGE,
-    "acacia-platform-macos",
-];
+#[derive(Debug, serde::Deserialize)]
+struct EnginePackageCatalogFile {
+    schema: u32,
+    packages: Vec<RawEnginePackageSpec>,
+}
 
-pub static GAME_2D_PACKAGES: &[&str] = &[
-    "acacia-input",
-    "acacia-render2d",
-    "acacia-ui",
-    "acacia-physics2d",
-    "acacia-audio",
-    "acacia-animation",
-    "acacia-camera",
-    "acacia-navigation2d",
-    "acacia-storage",
-    PLATFORM_BUILD_PACKAGE,
-    "acacia-platform-macos",
-];
+#[derive(Debug, serde::Deserialize)]
+struct RawEnginePackageSpec {
+    id: String,
+    display_name: String,
+    description: String,
+    kind: String,
+    domain: String,
+    #[serde(default)]
+    requires: Vec<String>,
+    #[serde(default)]
+    runtime_features: Vec<String>,
+    #[serde(default)]
+    editor_features: Vec<String>,
+}
+
+fn parsed_catalog() -> &'static [EnginePackageSpec] {
+    static CATALOG: OnceLock<&'static [EnginePackageSpec]> = OnceLock::new();
+    CATALOG.get_or_init(|| {
+        let file = toml::from_str::<EnginePackageCatalogFile>(CATALOG_TOML)
+            .unwrap_or_else(|err| panic!("failed to parse engine package catalog: {err}"));
+        assert_eq!(
+            file.schema, ENGINE_PACKAGE_CATALOG_SCHEMA,
+            "engine package catalog schema mismatch"
+        );
+        validate_raw_catalog(&file.packages);
+        let specs = file
+            .packages
+            .into_iter()
+            .map(|raw| EnginePackageSpec {
+                id: leak_string(raw.id),
+                display_name: leak_string(raw.display_name),
+                description: leak_string(raw.description),
+                kind: parse_package_kind(&raw.kind),
+                domain: parse_package_domain(&raw.domain),
+                requires: leak_string_slice(raw.requires),
+                runtime_features: leak_string_slice(raw.runtime_features),
+                editor_features: leak_string_slice(raw.editor_features),
+            })
+            .collect::<Vec<_>>();
+        Box::leak(specs.into_boxed_slice())
+    })
+}
+
+fn validate_raw_catalog(packages: &[RawEnginePackageSpec]) {
+    let mut ids = HashSet::new();
+    for package in packages {
+        assert!(
+            ids.insert(package.id.as_str()),
+            "duplicate engine package id {}",
+            package.id
+        );
+        assert!(
+            is_valid_package_id(&package.id),
+            "invalid engine package id {}",
+            package.id
+        );
+    }
+    for package in packages {
+        for dep in &package.requires {
+            assert!(
+                ids.contains(dep.as_str()),
+                "engine package {} requires unknown package {}",
+                package.id,
+                dep
+            );
+        }
+    }
+}
+
+fn leak_string(value: String) -> &'static str {
+    Box::leak(value.into_boxed_str())
+}
+
+fn leak_string_slice(values: Vec<String>) -> &'static [&'static str] {
+    let values = values.into_iter().map(leak_string).collect::<Vec<_>>();
+    Box::leak(values.into_boxed_slice())
+}
+
+fn parse_package_kind(value: &str) -> EnginePackageKind {
+    match value {
+        "required" => EnginePackageKind::Required,
+        "optional" => EnginePackageKind::Optional,
+        other => panic!("unknown engine package kind {other}"),
+    }
+}
+
+fn parse_package_domain(value: &str) -> EnginePackageDomain {
+    match value {
+        "core" => EnginePackageDomain::Core,
+        "editor" => EnginePackageDomain::Editor,
+        "feature" => EnginePackageDomain::Feature,
+        "build-foundation" => EnginePackageDomain::BuildFoundation,
+        "platform" => EnginePackageDomain::Platform,
+        other => panic!("unknown engine package domain {other}"),
+    }
+}
+
+fn is_valid_package_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .chars()
+            .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-')
+}
 
 pub static PLATFORM_BUILD_TARGETS: &[PlatformBuildTargetSpec] = &[
     PlatformBuildTargetSpec {
@@ -606,11 +398,11 @@ pub static PLATFORM_BUILD_TARGETS: &[PlatformBuildTargetSpec] = &[
 ];
 
 pub fn catalog() -> &'static [EnginePackageSpec] {
-    CATALOG
+    parsed_catalog()
 }
 
 pub fn package_spec(id: &str) -> Option<&'static EnginePackageSpec> {
-    CATALOG.iter().find(|spec| spec.id == id)
+    catalog().iter().find(|spec| spec.id == id)
 }
 
 pub fn runtime_cargo_features_for_package(id: &str) -> &'static [&'static str] {
@@ -620,29 +412,9 @@ pub fn runtime_cargo_features_for_package(id: &str) -> &'static [&'static str] {
 }
 
 pub fn editor_cargo_features_for_package(id: &str) -> &'static [&'static str] {
-    match id {
-        "acacia-input" => &["editor-package-acacia-input"],
-        "acacia-render" => &["editor-package-acacia-render"],
-        "acacia-render2d" => &["editor-package-acacia-render2d"],
-        "acacia-render3d" => &["editor-package-acacia-render3d"],
-        "acacia-terrain" => &["editor-package-acacia-terrain"],
-        "acacia-ui" => &["editor-package-acacia-ui"],
-        "acacia-audio" => &["editor-package-acacia-audio"],
-        "acacia-video" => &["editor-package-acacia-video"],
-        "acacia-physics2d" => &["editor-package-acacia-physics2d"],
-        "acacia-physics3d" => &["editor-package-acacia-physics3d"],
-        "acacia-cloth" => &["editor-package-acacia-cloth"],
-        "acacia-animation" => &["editor-package-acacia-animation"],
-        "acacia-camera" => &["editor-package-acacia-camera"],
-        "acacia-navigation2d" => &["editor-package-acacia-navigation2d"],
-        "acacia-navigation3d" => &["editor-package-acacia-navigation3d"],
-        "acacia-storage" => &["editor-package-acacia-storage"],
-        "acacia-particles2d" => &["editor-package-acacia-particles2d"],
-        "acacia-particles3d" => &["editor-package-acacia-particles3d"],
-        "acacia-net" => &["editor-package-acacia-net"],
-        "acacia-collections" => &["editor-package-acacia-collections"],
-        _ => &[],
-    }
+    package_spec(id)
+        .map(|spec| spec.editor_features)
+        .unwrap_or(&[])
 }
 
 pub fn editor_cargo_features_for_packages(packages: &ResolvedEnginePackages) -> Vec<String> {
@@ -689,12 +461,7 @@ pub fn load_editor_build_profile(
         path: path.display().to_string(),
         source,
     })?;
-    let profile: EditorBuildProfile =
-        toml::from_str(&text).map_err(|source| EditorBuildProfileError::Parse {
-            path: path.display().to_string(),
-            source,
-        })?;
-    validate_editor_build_profile(&profile)?;
+    let profile = parse_editor_build_profile(&text, &path.display().to_string())?;
     if let Some(expected) = path.file_stem().and_then(|stem| stem.to_str()) {
         if profile.id != expected {
             return Err(EditorBuildProfileError::FileIdMismatch {
@@ -705,6 +472,64 @@ pub fn load_editor_build_profile(
         }
     }
     Ok(profile)
+}
+
+fn parse_editor_build_profile(
+    text: &str,
+    path: &str,
+) -> Result<EditorBuildProfile, EditorBuildProfileError> {
+    let profile: EditorBuildProfile =
+        toml::from_str(text).map_err(|source| EditorBuildProfileError::Parse {
+            path: path.to_string(),
+            source,
+        })?;
+    validate_editor_build_profile(&profile)?;
+    Ok(profile)
+}
+
+pub fn load_bundled_editor_build_profile(
+    id: &str,
+) -> Result<EditorBuildProfile, EditorBuildProfileError> {
+    if !is_valid_editor_profile_id(id) {
+        return Err(EditorBuildProfileError::InvalidId(id.to_string()));
+    }
+    let Some((_, text)) = BUNDLED_EDITOR_BUILD_PROFILES
+        .iter()
+        .find(|(profile_id, _)| *profile_id == id)
+    else {
+        return Err(EditorBuildProfileError::MissingProfile(id.to_string()));
+    };
+    let profile =
+        parse_editor_build_profile(text, &format!("{EDITOR_BUILD_PROFILE_DIR}/{id}.toml"))?;
+    if profile.id != id {
+        return Err(EditorBuildProfileError::FileIdMismatch {
+            path: format!("{EDITOR_BUILD_PROFILE_DIR}/{id}.toml"),
+            id: profile.id,
+            expected: id.to_string(),
+        });
+    }
+    Ok(profile)
+}
+
+pub fn list_bundled_editor_build_profiles(
+) -> Result<Vec<EditorBuildProfile>, EditorBuildProfileError> {
+    let mut profiles = BUNDLED_EDITOR_BUILD_PROFILES
+        .iter()
+        .map(|(id, text)| {
+            let profile =
+                parse_editor_build_profile(text, &format!("{EDITOR_BUILD_PROFILE_DIR}/{id}.toml"))?;
+            if profile.id != *id {
+                return Err(EditorBuildProfileError::FileIdMismatch {
+                    path: format!("{EDITOR_BUILD_PROFILE_DIR}/{id}.toml"),
+                    id: profile.id,
+                    expected: (*id).to_string(),
+                });
+            }
+            Ok(profile)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    profiles.sort_by(|left, right| left.id.cmp(&right.id));
+    Ok(profiles)
 }
 
 pub fn load_named_editor_build_profile(
@@ -749,7 +574,23 @@ pub fn resolve_editor_build_profile(
     id: &str,
 ) -> Result<ResolvedEditorBuildProfile, EditorBuildProfileError> {
     let profile = load_named_editor_build_profile(profile_root, id)?;
-    let packages = resolve_engine_packages(expand_editor_profile_packages(&profile)?)?;
+    resolve_loaded_editor_build_profile(profile)
+}
+
+pub fn resolve_bundled_editor_build_profile(
+    id: &str,
+) -> Result<ResolvedEditorBuildProfile, EditorBuildProfileError> {
+    let profile = load_bundled_editor_build_profile(id)?;
+    resolve_loaded_editor_build_profile(profile)
+}
+
+fn resolve_loaded_editor_build_profile(
+    profile: EditorBuildProfile,
+) -> Result<ResolvedEditorBuildProfile, EditorBuildProfileError> {
+    let packages = resolve_engine_packages_for_context(
+        PackageResolutionContext::EditorBuild,
+        expand_editor_profile_packages(&profile)?,
+    )?;
     Ok(ResolvedEditorBuildProfile { profile, packages })
 }
 
@@ -760,12 +601,13 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
 {
-    resolve_engine_packages(packages).map_err(EditorBuildProfileError::from)
+    resolve_engine_packages_for_context(PackageResolutionContext::EditorBuild, packages)
+        .map_err(EditorBuildProfileError::from)
 }
 
 pub fn catalog_hash() -> String {
     let mut hash = 0xcbf29ce484222325_u64;
-    for spec in CATALOG {
+    for spec in catalog() {
         feed_hash(&mut hash, spec.id);
         feed_hash(&mut hash, spec.display_name);
         feed_hash(&mut hash, spec.description);
@@ -776,6 +618,10 @@ pub fn catalog_hash() -> String {
         }
         feed_hash(&mut hash, "|");
         for feature in spec.runtime_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.editor_features {
             feed_hash(&mut hash, feature);
         }
         feed_hash(&mut hash, "\n");
@@ -830,9 +676,12 @@ fn expand_editor_profile_packages(
                 profile_id: profile.id.clone(),
             });
         }
-        return Ok(CATALOG
+        return Ok(catalog()
             .iter()
-            .filter(|spec| spec.kind == EnginePackageKind::Optional)
+            .filter(|spec| {
+                spec.kind == EnginePackageKind::Optional
+                    && spec.domain != EnginePackageDomain::Editor
+            })
             .map(|spec| spec.id.to_string())
             .collect());
     }
@@ -877,6 +726,27 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
 {
+    resolve_engine_packages_for_context(PackageResolutionContext::Project, enabled)
+}
+
+pub fn resolve_editor_engine_packages<I, S>(
+    enabled: I,
+) -> Result<ResolvedEnginePackages, EnginePackageError>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    resolve_engine_packages_for_context(PackageResolutionContext::EditorBuild, enabled)
+}
+
+pub fn resolve_engine_packages_for_context<I, S>(
+    context: PackageResolutionContext,
+    enabled: I,
+) -> Result<ResolvedEnginePackages, EnginePackageError>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
     let mut requested = Vec::new();
     let mut seen_requested = HashSet::new();
     for id in enabled {
@@ -897,8 +767,9 @@ where
     }
 
     let mut enabled_set = BTreeSet::new();
-    enable_package(REQUIRED_ENGINE_PACKAGE, &mut enabled_set, &mut Vec::new())?;
-    enable_package(EDITOR_CORE_PACKAGE, &mut enabled_set, &mut Vec::new())?;
+    for root in context.required_roots() {
+        enable_package(root, &mut enabled_set, &mut Vec::new())?;
+    }
     for id in &requested {
         enable_package(id, &mut enabled_set, &mut Vec::new())?;
     }
@@ -907,6 +778,15 @@ where
         requested,
         enabled: enabled_set.into_iter().collect(),
     })
+}
+
+impl PackageResolutionContext {
+    fn required_roots(self) -> &'static [&'static str] {
+        match self {
+            Self::Project => &[REQUIRED_ENGINE_PACKAGE],
+            Self::EditorBuild => &[REQUIRED_ENGINE_PACKAGE, EDITOR_CORE_PACKAGE],
+        }
+    }
 }
 
 fn enable_package(
@@ -936,16 +816,82 @@ fn enable_package(
 mod tests {
     use super::*;
 
+    const ACACIA_EDITOR_CARGO_TOML: &str = include_str!("../../acacia-editor/Cargo.toml");
+    const ACACIA_EDITOR_MANIFEST_CARGO_TOML: &str =
+        include_str!("../../acacia-editor-manifest/Cargo.toml");
+    const ACACIA_EDITOR_RUNTIME_CARGO_TOML: &str =
+        include_str!("../../acacia-editor-runtime/Cargo.toml");
+    const ACACIA_EDITOR_SHELL_CARGO_TOML: &str =
+        include_str!("../../acacia-editor-shell/Cargo.toml");
+    const ACACIA_RUNTIME_CARGO_TOML: &str = include_str!("../../acacia-runtime/Cargo.toml");
+    const ACACIA_SCRIPTING_CARGO_TOML: &str = include_str!("../../acacia-scripting/Cargo.toml");
+    const ACACIA_SCRIPTING_FFI_CARGO_TOML: &str =
+        include_str!("../../acacia-scripting-ffi/Cargo.toml");
+
+    fn cargo_feature_names(manifest: &str) -> BTreeSet<String> {
+        let manifest = manifest.parse::<toml::Value>().unwrap();
+        manifest
+            .get("features")
+            .and_then(toml::Value::as_table)
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect()
+    }
+
+    fn cargo_feature_entries(manifest: &str, feature: &str) -> Vec<String> {
+        let manifest = manifest.parse::<toml::Value>().unwrap();
+        manifest
+            .get("features")
+            .and_then(toml::Value::as_table)
+            .and_then(|features| features.get(feature))
+            .and_then(toml::Value::as_array)
+            .unwrap_or_else(|| panic!("missing feature {feature}"))
+            .iter()
+            .map(|entry| {
+                entry
+                    .as_str()
+                    .unwrap_or_else(|| panic!("feature {feature} contains non-string entry"))
+                    .to_string()
+            })
+            .collect()
+    }
+
+    fn catalog_runtime_features() -> BTreeSet<&'static str> {
+        catalog()
+            .iter()
+            .flat_map(|spec| spec.runtime_features.iter().copied())
+            .collect()
+    }
+
+    fn catalog_editor_features() -> BTreeSet<&'static str> {
+        catalog()
+            .iter()
+            .flat_map(|spec| spec.editor_features.iter().copied())
+            .collect()
+    }
+
     #[test]
-    fn resolves_required_core_editor_and_transitive_dependencies() {
+    fn project_resolution_includes_core_and_transitive_dependencies() {
         let resolved = resolve_engine_packages(["acacia-ui"]).unwrap();
+        assert!(resolved.contains("acacia-core"));
+        assert!(!resolved.contains("acacia-editor"));
+        assert!(resolved.contains("acacia-ui"));
+        assert!(resolved.contains("acacia-input"));
+        assert!(resolved.contains("acacia-render"));
+        assert!(!resolved.contains("acacia-render2d"));
+        assert!(!resolved.contains("acacia-render3d"));
+    }
+
+    #[test]
+    fn editor_build_resolution_adds_editor_host_package() {
+        let resolved = resolve_editor_engine_packages(["acacia-ui"]).unwrap();
         assert!(resolved.contains("acacia-core"));
         assert!(resolved.contains("acacia-editor"));
         assert!(resolved.contains("acacia-ui"));
         assert!(resolved.contains("acacia-input"));
         assert!(resolved.contains("acacia-render"));
         assert!(!resolved.contains("acacia-render2d"));
-        assert!(!resolved.contains("acacia-render3d"));
     }
 
     #[test]
@@ -970,11 +916,9 @@ mod tests {
             err,
             EnginePackageError::RequiredListed("acacia-core".to_string())
         );
-        let err = resolve_engine_packages(["acacia-editor"]).unwrap_err();
-        assert_eq!(
-            err,
-            EnginePackageError::RequiredListed("acacia-editor".to_string())
-        );
+        assert!(resolve_engine_packages(["acacia-editor"])
+            .unwrap()
+            .contains("acacia-editor"));
     }
 
     #[test]
@@ -985,13 +929,18 @@ mod tests {
     }
 
     #[test]
-    fn default_presets_do_not_list_required_packages() {
-        assert!(!DEFAULT_3D_PACKAGES.contains(&REQUIRED_ENGINE_PACKAGE));
-        assert!(!DEFAULT_3D_PACKAGES.contains(&EDITOR_CORE_PACKAGE));
-        assert!(!GAME_2D_PACKAGES.contains(&REQUIRED_ENGINE_PACKAGE));
-        assert!(!GAME_2D_PACKAGES.contains(&EDITOR_CORE_PACKAGE));
-        resolve_engine_packages(DEFAULT_3D_PACKAGES.iter().copied()).unwrap();
-        resolve_engine_packages(GAME_2D_PACKAGES.iter().copied()).unwrap();
+    fn bundled_profiles_do_not_list_required_packages() {
+        for profile in list_bundled_editor_build_profiles().unwrap() {
+            if profile.packages == ["*"] {
+                continue;
+            }
+            assert!(!profile
+                .packages
+                .iter()
+                .any(|id| id == REQUIRED_ENGINE_PACKAGE));
+            assert!(!profile.packages.iter().any(|id| id == EDITOR_CORE_PACKAGE));
+            resolve_engine_packages(profile.packages.iter().map(String::as_str)).unwrap();
+        }
     }
 
     #[test]
@@ -1017,7 +966,7 @@ mod tests {
 
     #[test]
     fn editor_cargo_features_follow_resolved_package_set() {
-        let resolved = resolve_engine_packages(["acacia-ui", "acacia-render2d"]).unwrap();
+        let resolved = resolve_editor_engine_packages(["acacia-ui", "acacia-render2d"]).unwrap();
         let features = editor_cargo_features_for_packages(&resolved);
 
         assert!(features.contains(&"editor-package-acacia-input".to_string()));
@@ -1030,7 +979,7 @@ mod tests {
 
     #[test]
     fn ui_package_stays_render_dimension_neutral_for_editor_builds() {
-        let resolved = resolve_engine_packages(["acacia-ui"]).unwrap();
+        let resolved = resolve_editor_engine_packages(["acacia-ui"]).unwrap();
         let features = editor_cargo_features_for_packages(&resolved);
 
         assert!(resolved.contains("acacia-input"));
@@ -1043,6 +992,105 @@ mod tests {
         assert!(features.contains(&"editor-package-acacia-ui".to_string()));
         assert!(!features.contains(&"editor-package-acacia-render2d".to_string()));
         assert!(!features.contains(&"editor-package-acacia-render3d".to_string()));
+    }
+
+    #[test]
+    fn catalog_runtime_features_are_declared_and_forwarded_to_scripting() {
+        let runtime_manifest_features = cargo_feature_names(ACACIA_RUNTIME_CARGO_TOML);
+        let scripting_features = cargo_feature_names(ACACIA_SCRIPTING_CARGO_TOML);
+        let scripting_ffi_features = cargo_feature_names(ACACIA_SCRIPTING_FFI_CARGO_TOML);
+
+        for feature in catalog_runtime_features() {
+            assert!(
+                runtime_manifest_features.contains(feature),
+                "acacia-runtime must declare catalog runtime feature {feature}"
+            );
+            assert!(
+                scripting_features.contains(feature),
+                "acacia-scripting must declare catalog runtime feature {feature}"
+            );
+            assert!(
+                scripting_ffi_features.contains(feature),
+                "acacia-scripting-ffi must declare catalog runtime feature {feature}"
+            );
+
+            let runtime_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, feature);
+            assert!(
+                runtime_entries
+                    .iter()
+                    .any(|entry| entry == &format!("acacia-scripting/{feature}")),
+                "acacia-runtime feature {feature} must forward to acacia-scripting"
+            );
+
+            let scripting_entries = cargo_feature_entries(ACACIA_SCRIPTING_CARGO_TOML, feature);
+            assert!(
+                scripting_entries
+                    .iter()
+                    .any(|entry| entry == &format!("acacia-scripting-ffi/{feature}")),
+                "acacia-scripting feature {feature} must forward to acacia-scripting-ffi"
+            );
+        }
+    }
+
+    #[test]
+    fn catalog_editor_features_are_declared_across_editor_crates() {
+        let manifests = [
+            ("acacia-editor", ACACIA_EDITOR_CARGO_TOML),
+            ("acacia-editor-manifest", ACACIA_EDITOR_MANIFEST_CARGO_TOML),
+            ("acacia-editor-runtime", ACACIA_EDITOR_RUNTIME_CARGO_TOML),
+            ("acacia-editor-shell", ACACIA_EDITOR_SHELL_CARGO_TOML),
+        ];
+
+        for feature in catalog_editor_features() {
+            for (crate_name, manifest) in manifests {
+                let features = cargo_feature_names(manifest);
+                assert!(
+                    features.contains(feature),
+                    "{crate_name} must declare catalog editor feature {feature}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn editor_shell_forwards_catalog_editor_features_to_runtime_manifest_and_core() {
+        for feature in catalog_editor_features() {
+            let entries = cargo_feature_entries(ACACIA_EDITOR_SHELL_CARGO_TOML, feature);
+            for expected in [
+                format!("acacia-editor/{feature}"),
+                format!("acacia-editor-manifest/{feature}"),
+                format!("acacia-editor-runtime/{feature}"),
+            ] {
+                assert!(
+                    entries.iter().any(|entry| entry == &expected),
+                    "acacia-editor-shell feature {feature} must include {expected}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn editor_runtime_features_forward_catalog_runtime_features() {
+        for spec in catalog() {
+            for editor_feature in spec.editor_features {
+                let entries =
+                    cargo_feature_entries(ACACIA_EDITOR_RUNTIME_CARGO_TOML, editor_feature);
+                assert!(
+                    entries
+                        .iter()
+                        .any(|entry| entry == &format!("acacia-editor/{editor_feature}")),
+                    "acacia-editor-runtime feature {editor_feature} must forward to acacia-editor"
+                );
+                for runtime_feature in spec.runtime_features {
+                    assert!(
+                        entries
+                            .iter()
+                            .any(|entry| entry == &format!("acacia-runtime/{runtime_feature}")),
+                        "acacia-editor-runtime feature {editor_feature} must forward runtime feature {runtime_feature}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
@@ -1106,7 +1154,7 @@ mod tests {
         let defines = managed_engine_package_defines(&resolved);
         assert!(defines.contains("ACACIA_ENGINE_PACKAGE_FILTERED"));
         assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
-        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_EDITOR"));
+        assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_EDITOR"));
         assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
         assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
         assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D"));
@@ -1115,6 +1163,15 @@ mod tests {
             managed_engine_package_define("acacia-particles2d"),
             "ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D"
         );
+    }
+
+    #[test]
+    fn editor_build_managed_defines_include_editor_host_package() {
+        let resolved = resolve_editor_engine_packages(["acacia-ui"]).unwrap();
+        let defines = managed_engine_package_defines(&resolved);
+
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_EDITOR"));
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
     }
 
     #[test]
@@ -1133,16 +1190,13 @@ mod tests {
         assert_eq!(ids, ["2d", "3d", "core", "full"]);
 
         let core = resolve_editor_build_profile(&root, "core").unwrap();
-        assert_eq!(
-            core.packages.requested(),
-            &["acacia-ui".to_string(), "acacia-storage".to_string()] as &[String]
-        );
+        assert!(core.packages.requested().is_empty());
         assert!(core.packages.contains(REQUIRED_ENGINE_PACKAGE));
         assert!(core.packages.contains(EDITOR_CORE_PACKAGE));
-        assert!(core.packages.contains("acacia-input"));
-        assert!(core.packages.contains("acacia-render"));
-        assert!(core.packages.contains("acacia-storage"));
-        assert!(core.packages.contains("acacia-ui"));
+        assert!(!core.packages.contains("acacia-input"));
+        assert!(!core.packages.contains("acacia-render"));
+        assert!(!core.packages.contains("acacia-storage"));
+        assert!(!core.packages.contains("acacia-ui"));
         assert!(!core.packages.contains("acacia-render2d"));
         assert!(!core.packages.contains("acacia-render3d"));
 
@@ -1158,6 +1212,34 @@ mod tests {
     }
 
     #[test]
+    fn editor_profiles_list_only_requested_optional_roots() {
+        let root = editor_build_profile_root(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .as_path(),
+        );
+        for profile in list_editor_build_profiles(&root).unwrap() {
+            if profile.packages == ["*"] {
+                continue;
+            }
+            for package in &profile.packages {
+                let spec = package_spec(package).unwrap_or_else(|| {
+                    panic!(
+                        "editor profile {} lists unknown package {package}",
+                        profile.id
+                    )
+                });
+                assert_eq!(
+                    spec.kind,
+                    EnginePackageKind::Optional,
+                    "editor profile {} must not list required package {package}",
+                    profile.id
+                );
+            }
+        }
+    }
+
+    #[test]
     fn full_editor_profile_expands_all_optional_catalog_packages() {
         let root = editor_build_profile_root(
             Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -1166,18 +1248,27 @@ mod tests {
         );
         let full = resolve_editor_build_profile(&root, "full").unwrap();
 
-        for spec in CATALOG {
+        for spec in catalog() {
             assert!(
                 full.packages.contains(spec.id),
                 "full editor profile should include {}",
                 spec.id
             );
         }
+        assert!(full.packages.contains(EDITOR_CORE_PACKAGE));
+        assert!(!full
+            .packages
+            .requested()
+            .iter()
+            .any(|package| package == EDITOR_CORE_PACKAGE));
         assert_eq!(
             full.packages.requested().len(),
-            CATALOG
+            catalog()
                 .iter()
-                .filter(|spec| spec.kind == EnginePackageKind::Optional)
+                .filter(|spec| {
+                    spec.kind == EnginePackageKind::Optional
+                        && spec.domain != EnginePackageDomain::Editor
+                })
                 .count()
         );
     }

@@ -4,6 +4,7 @@ pub mod acaciadata_importer;
 pub mod aseprite_importer;
 #[cfg(feature = "acacia-audio")]
 pub mod audio_importer;
+#[cfg(feature = "acacia-render")]
 pub mod compression;
 pub mod copy_importer;
 pub mod debounce;

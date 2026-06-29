@@ -1,0 +1,341 @@
+schema = 1
+
+[[packages]]
+id = "acacia-core"
+display_name = "Acacia Core"
+description = "General nodes, assets, serialization, scripting lifecycle, time, and debug services."
+kind = "required"
+domain = "core"
+requires = []
+runtime_features = ["acacia-core"]
+editor_features = []
+
+[[packages]]
+id = "acacia-editor"
+display_name = "Acacia Editor"
+description = "Editor shell, inspector, hierarchy, viewport, asset browser, and editor plugin host."
+kind = "optional"
+domain = "editor"
+requires = ["acacia-core"]
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-input"
+display_name = "Input"
+description = "Keyboard, mouse, pointer, touch, and gamepad input."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+runtime_features = ["acacia-input"]
+editor_features = ["editor-package-acacia-input"]
+
+[[packages]]
+id = "acacia-render"
+display_name = "Rendering"
+description = "Shared renderer, viewport authoring view modes, render graph, GPU resources, meshes, materials, and images."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+runtime_features = ["acacia-render"]
+editor_features = ["editor-package-acacia-render"]
+
+[[packages]]
+id = "acacia-render2d"
+display_name = "2D Rendering"
+description = "2D renderer, sprites, tilemaps, Camera2D, 2D materials, and 2D lighting."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-render"]
+runtime_features = ["acacia-render2d"]
+editor_features = ["editor-package-acacia-render2d"]
+
+[[packages]]
+id = "acacia-render3d"
+display_name = "3D Rendering"
+description = "3D renderer, meshes, materials, lights, Camera3D, sky, and post effects."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-render"]
+runtime_features = ["acacia-render3d"]
+editor_features = ["editor-package-acacia-render3d"]
+
+[[packages]]
+id = "acacia-terrain"
+display_name = "Terrain"
+description = "3D terrain components, terrain data, terrain tile streaming, CPU sampling, and terrain render features."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-render3d"]
+runtime_features = ["acacia-terrain"]
+editor_features = ["editor-package-acacia-terrain"]
+
+[[packages]]
+id = "acacia-ui"
+display_name = "UI"
+description = "General-node UI documents, HTML/CSS layout, painting, and UI input routing."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-input", "acacia-render"]
+runtime_features = ["acacia-ui"]
+editor_features = ["editor-package-acacia-ui"]
+
+[[packages]]
+id = "acacia-audio"
+display_name = "Audio"
+description = "Audio clips, sources, listeners, mixer routing, and 2D/3D spatial audio."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+runtime_features = ["acacia-audio"]
+editor_features = ["editor-package-acacia-audio"]
+
+[[packages]]
+id = "acacia-video"
+display_name = "Video"
+description = "Video assets, playback components, video textures, UI output, world output, and audio routing."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-ui", "acacia-audio"]
+runtime_features = ["acacia-video"]
+editor_features = ["editor-package-acacia-video"]
+
+[[packages]]
+id = "acacia-physics2d"
+display_name = "2D Physics"
+description = "2D colliders, rigid bodies, triggers, raycasts, queries, contacts, and joints."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+runtime_features = ["acacia-physics2d"]
+editor_features = ["editor-package-acacia-physics2d"]
+
+[[packages]]
+id = "acacia-physics3d"
+display_name = "3D Physics"
+description = "3D colliders, rigid bodies, triggers, raycasts, queries, contacts, and joints."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+runtime_features = ["acacia-physics3d"]
+editor_features = ["editor-package-acacia-physics3d"]
+
+[[packages]]
+id = "acacia-cloth"
+display_name = "Cloth"
+description = "3D cloth simulation, cloth mesh output, and cloth FFI editing APIs."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-render3d", "acacia-physics3d"]
+runtime_features = ["acacia-cloth"]
+editor_features = ["editor-package-acacia-cloth"]
+
+[[packages]]
+id = "acacia-animation"
+display_name = "Animation"
+description = "Animation clips, curves, animation playback, and animated property binding."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+runtime_features = ["acacia-animation"]
+editor_features = ["editor-package-acacia-animation"]
+
+[[packages]]
+id = "acacia-timeline"
+display_name = "Timeline"
+description = "Timeline assets, tracks, clips, director runtime sequencing, and timeline editor windows."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-animation", "acacia-audio"]
+runtime_features = ["acacia-timeline"]
+editor_features = ["editor-package-acacia-timeline"]
+
+[[packages]]
+id = "acacia-camera"
+display_name = "Camera"
+description = "Virtual cameras, follow cameras, camera rigs, blends, priorities, and constraints."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+runtime_features = ["acacia-camera"]
+editor_features = ["editor-package-acacia-camera"]
+
+[[packages]]
+id = "acacia-navigation2d"
+display_name = "2D Navigation"
+description = "2D navmesh/grid navigation, agents, obstacles, and path queries."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+runtime_features = ["acacia-navigation2d"]
+editor_features = ["editor-package-acacia-navigation2d"]
+
+[[packages]]
+id = "acacia-navigation3d"
+display_name = "3D Navigation"
+description = "3D navmesh navigation, agents, obstacles, and path queries."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+runtime_features = ["acacia-navigation3d"]
+editor_features = ["editor-package-acacia-navigation3d"]
+
+[[packages]]
+id = "acacia-net"
+display_name = "Networking"
+description = "Sessions, transports, replication-facing APIs, and network diagnostics."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+runtime_features = ["acacia-net"]
+editor_features = ["editor-package-acacia-net"]
+
+[[packages]]
+id = "acacia-storage"
+display_name = "Storage"
+description = "Save/load, persistence policies, save slots, and project/user data paths."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+runtime_features = ["acacia-storage"]
+editor_features = ["editor-package-acacia-storage"]
+
+[[packages]]
+id = "acacia-behavior"
+display_name = "Behavior"
+description = "Behavior graph assets, behavior runners, leaf binding, and behavior authoring metadata."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+runtime_features = ["acacia-behavior"]
+editor_features = ["editor-package-acacia-behavior"]
+
+[[packages]]
+id = "acacia-collections"
+display_name = "Collections"
+description = "Spatial collections, bounded containers, collection FFI handles, and native query helpers."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+runtime_features = ["acacia-collections"]
+editor_features = ["editor-package-acacia-collections"]
+
+[[packages]]
+id = "acacia-particles2d"
+display_name = "2D Particles"
+description = "2D particle emitters, shapes, materials, and simulation."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-render2d"]
+runtime_features = ["acacia-particles2d"]
+editor_features = ["editor-package-acacia-particles2d"]
+
+[[packages]]
+id = "acacia-particles3d"
+display_name = "3D Particles"
+description = "3D particle emitters, shapes, materials, and simulation."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-render3d"]
+runtime_features = ["acacia-particles3d"]
+editor_features = ["editor-package-acacia-particles3d"]
+
+[[packages]]
+id = "acacia-platform-build"
+display_name = "Platform Build"
+description = "Shared build/export pipeline, artifact staging, diagnostics, and platform target registry."
+kind = "optional"
+domain = "build-foundation"
+requires = ["acacia-core"]
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-macos"
+display_name = "macOS Platform"
+description = "macOS app bundle export, runtime collection, plist/icon hooks, and local signing hooks."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-steamos"
+display_name = "SteamOS Platform"
+description = "SteamOS export profile, Steam Deck/controller defaults, and Linux runtime dependency validation."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-fedora"
+display_name = "Fedora Platform"
+description = "Fedora desktop export profile and runtime dependency validation."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-ubuntu"
+display_name = "Ubuntu Platform"
+description = "Ubuntu desktop export profile and runtime dependency validation."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-windows"
+display_name = "Windows Platform"
+description = "Windows desktop export profile and runtime dependency validation."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-linux"
+display_name = "General Linux Platform"
+description = "Generic Linux desktop export profile and runtime dependency validation."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-android"
+display_name = "Android Platform"
+description = "Android export profile, NDK toolchain probes, and APK/AAB staging."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-ios"
+display_name = "iOS Platform"
+description = "iOS device export profile, Xcode toolchain probes, and app bundle staging."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-ios-sim"
+display_name = "iOS Simulator Platform"
+description = "iOS Simulator export profile, Xcode toolchain probes, and simulator bundle staging."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+runtime_features = []
+editor_features = []

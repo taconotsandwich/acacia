@@ -825,7 +825,7 @@ enabled = ["acacia-ui"]
         let manifest = ProjectManifest::from_toml(toml).unwrap();
         let resolved = manifest.resolve_engine_packages().unwrap();
         assert!(resolved.contains("acacia-core"));
-        assert!(resolved.contains("acacia-editor"));
+        assert!(!resolved.contains("acacia-editor"));
         assert!(resolved.contains("acacia-ui"));
         assert!(resolved.contains("acacia-input"));
         assert!(resolved.contains("acacia-render"));

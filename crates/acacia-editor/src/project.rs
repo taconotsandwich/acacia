@@ -35,9 +35,13 @@ use crate::state::{
     parse_component_field_value, AnimationKeyView, AnimationLaneView, AnimationPanelView,
     AssetEntry, AssetLifecycleState, ConsoleLevel, EditorState, InspectorField, Node,
     NodeDimension, ScriptBehaviorEntry, ScriptDimension, TimelineClipView, TimelinePanelView,
-    TimelineSampleEdit, TimelineSampleValue, TimelineTrackView,
+    TimelineTrackView,
 };
+#[cfg(feature = "editor-package-acacia-timeline")]
+use crate::state::{TimelineSampleEdit, TimelineSampleValue};
+#[cfg(feature = "editor-package-acacia-timeline")]
 use acacia_animation::{AnimationCurve, InterpolationMode, Keyframe};
+#[cfg(feature = "editor-package-acacia-timeline")]
 use glam::{Quat, Vec3};
 
 const EDITOR_SCRIPT_OUTPUT_DIR: &str = "build/editor/debug/scripts-native";
@@ -6598,6 +6602,7 @@ pub(crate) fn selected_animation_view(state: &EditorState) -> Option<AnimationPa
 // ---------------------------------------------------------------------------
 
 /// A clip parsed for sampling: its placement on the lane plus the value curve.
+#[cfg(feature = "editor-package-acacia-timeline")]
 struct TimelineSampleClip<V>
 where
     V: serde::Serialize,
@@ -6612,6 +6617,7 @@ where
 
 /// Local time inside a clip after its speed multiplier (C# `ClipLocalTime`).
 /// Zero-duration event clips report local time 0.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_clip_local_time(start: f32, duration: f32, speed: f32, time: f32) -> f32 {
     if duration <= 0.0 {
         0.0
@@ -6624,6 +6630,7 @@ fn timeline_clip_local_time(start: f32, duration: f32, speed: f32, time: f32) ->
 /// `|a - b| < max(1e-6 * max(|a|, |b|), f32::EPSILON * 8)`). Used for zero-duration
 /// clip membership so it agrees with `TimelineSampler` at non-trivial start times,
 /// where an absolute `f32::EPSILON` would diverge (e.g. start = 5.0).
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_approximately(a: f32, b: f32) -> bool {
     (a - b).abs() < (1e-6_f32 * a.abs().max(b.abs())).max(f32::EPSILON * 8.0)
 }
@@ -6631,6 +6638,7 @@ fn timeline_approximately(a: f32, b: f32) -> bool {
 /// Whether `time` falls within a clip's half-open `[start, start + duration)`
 /// span (C# `FindActiveClips` membership). A zero-duration event clip is active
 /// only at its exact start time (within the runtime's relative tolerance).
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_clip_is_active(start: f32, duration: f32, time: f32) -> bool {
     if duration <= 0.0 {
         timeline_approximately(time, start)
@@ -6643,6 +6651,7 @@ fn timeline_clip_is_active(start: f32, duration: f32, time: f32) -> bool {
 /// clip, lifted/dropped by linear in/out ramps. The editor cannot yet author
 /// non-linear blend-curve ramps, so ramps are sampled linearly here; once a clip
 /// has no ramps (the default) the weight is exactly 1 and this is moot.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_clip_blend_weight(
     start: f32,
     duration: f32,
@@ -6679,6 +6688,7 @@ fn timeline_clip_blend_weight(
 
 /// Parse a clip's `interpolation` key into a curve interpolation mode, defaulting
 /// to `Linear` (the C# loader's default).
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_interpolation_mode(clip: &toml::Table) -> InterpolationMode {
     match clip.get("interpolation").and_then(toml::Value::as_str) {
         Some("Step") => InterpolationMode::Step,
@@ -6688,6 +6698,7 @@ fn timeline_interpolation_mode(clip: &toml::Table) -> InterpolationMode {
 }
 
 /// Read a fixed-length float vector from a keyframe `value` array.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_value_components(value: Option<&toml::Value>, expected: usize) -> Option<Vec<f32>> {
     let array = value?.as_array()?;
     if array.len() != expected {
@@ -6702,6 +6713,7 @@ fn timeline_value_components(value: Option<&toml::Value>, expected: usize) -> Op
 }
 
 /// Shared placement fields for a sample clip (everything but the typed curve).
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_sample_clip_timing(clip: &toml::Table) -> (f32, f32, f32, f32, f32) {
     let start = timeline_number(clip.get("start"));
     let duration = timeline_number(clip.get("duration"));
@@ -6715,6 +6727,7 @@ fn timeline_sample_clip_timing(clip: &toml::Table) -> (f32, f32, f32, f32, f32) 
 }
 
 /// Parse a `TransformPosition`/`TransformScale` clip into a Vec3 sample clip.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_parse_vec3_clip(clip: &toml::Table) -> Option<TimelineSampleClip<Vec3>> {
     let keyframes_array = clip.get("keyframes")?.as_array()?;
     let mut keyframes = Vec::new();
@@ -6742,6 +6755,7 @@ fn timeline_parse_vec3_clip(clip: &toml::Table) -> Option<TimelineSampleClip<Vec
 }
 
 /// Parse a `TransformRotation` clip into a quaternion sample clip.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_parse_quat_clip(clip: &toml::Table) -> Option<TimelineSampleClip<Quat>> {
     let keyframes_array = clip.get("keyframes")?.as_array()?;
     let mut keyframes = Vec::new();
@@ -6770,6 +6784,7 @@ fn timeline_parse_quat_clip(clip: &toml::Table) -> Option<TimelineSampleClip<Qua
 
 /// Collect the (≤2) clips active on a track at `time`, in lane order, paired with
 /// each clip's blend weight. The spec caps simultaneous overlap at two clips.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_active_clips<V>(
     clips: &[toml::Value],
     time: f32,
@@ -6815,6 +6830,7 @@ where
 /// track posts at `time`: one per active clip (≤2), mirroring how the C# runtime
 /// posts each clip to the per-`(entity, property)` blend pool. Empty when no clip
 /// is active, so the node keeps its authored value.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_vec3_contributions(clips: &[toml::Value], time: f32) -> Vec<(Vec3, f32)> {
     timeline_active_clips(clips, time, timeline_parse_vec3_clip)
         .into_iter()
@@ -6827,6 +6843,7 @@ fn timeline_vec3_contributions(clips: &[toml::Value], time: f32) -> Vec<(Vec3, f
 
 /// The `(sampled value, blend weight)` contributions a quaternion (rotation)
 /// track posts at `time`. See [`timeline_vec3_contributions`].
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_quat_contributions(clips: &[toml::Value], time: f32) -> Vec<(Quat, f32)> {
     timeline_active_clips(clips, time, timeline_parse_quat_clip)
         .into_iter()
@@ -6840,11 +6857,13 @@ fn timeline_quat_contributions(clips: &[toml::Value], time: f32) -> Vec<(Quat, f
 /// Weighted-mean accumulator for Vec3 (position/scale) contributions, mirroring
 /// the C# `TimelineBlendCoordinator` Vec3 pool (`Sum(v * w) / Sum(w)`).
 #[derive(Default)]
+#[cfg(feature = "editor-package-acacia-timeline")]
 struct TimelineVec3Pool {
     sum: Vec3,
     total: f32,
 }
 
+#[cfg(feature = "editor-package-acacia-timeline")]
 impl TimelineVec3Pool {
     fn add(&mut self, value: Vec3, weight: f32) {
         self.sum += value * weight;
@@ -6860,12 +6879,14 @@ impl TimelineVec3Pool {
 /// mirroring the C# `TimelineBlendCoordinator` quaternion pool: each contribution
 /// slerps the running result toward it by `w / (accum_w + w)`, in post order.
 #[derive(Default)]
+#[cfg(feature = "editor-package-acacia-timeline")]
 struct TimelineQuatPool {
     accum: Quat,
     total: f32,
     seeded: bool,
 }
 
+#[cfg(feature = "editor-package-acacia-timeline")]
 impl TimelineQuatPool {
     fn add(&mut self, value: Quat, weight: f32) {
         if !self.seeded {
@@ -6886,6 +6907,7 @@ impl TimelineQuatPool {
 }
 
 /// Find (or create, preserving first-seen order) the per-node pool for `node`.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_pool_for<'pools, P: Default>(
     pools: &'pools mut Vec<(String, P)>,
     node: &str,
@@ -6905,6 +6927,7 @@ fn timeline_pool_for<'pools, P: Default>(
 /// driving the same transform component of one node blend in the preview the way
 /// they do at runtime instead of last-write-wins. Yields at most one edit per
 /// `(node, component)`. Muted tracks and tracks without a binding are skipped.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn sample_timeline_table(table: &toml::Table, time: f32) -> Vec<TimelineSampleEdit> {
     let mut edits = Vec::new();
     let Some(tracks) = table.get("tracks").and_then(toml::Value::as_array) else {
@@ -6987,6 +7010,7 @@ fn sample_timeline_table(table: &toml::Table, time: f32) -> Vec<TimelineSampleEd
 /// returning the transform edits its tracks drive. Returns an empty vector when
 /// the selection is not a timeline `.acaciadata` or cannot be read. Read-only:
 /// it never mutates the editor state or the asset file.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) fn sample_selected_timeline(state: &EditorState, time: f32) -> Vec<TimelineSampleEdit> {
     let Some(asset) = state.selected_asset() else {
         return Vec::new();
@@ -7014,6 +7038,7 @@ pub(crate) fn sample_selected_timeline(state: &EditorState, time: f32) -> Vec<Ti
 /// whose name is unique in the scene AND that already carries a `transform_3d`
 /// table, so an ambiguous binding never moves the wrong node and a 3D table is
 /// never forced onto a general/2D node.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) fn apply_timeline_sample(scene: &mut NodeFile, edits: &[TimelineSampleEdit]) {
     if edits.is_empty() {
         return;

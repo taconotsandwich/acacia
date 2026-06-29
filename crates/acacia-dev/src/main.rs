@@ -9,7 +9,7 @@ use std::{
 
 use acacia_engine_packages::{
     editor_build_profile_root, editor_cargo_features_for_packages, managed_engine_package_defines,
-    package_spec, resolve_editor_build_profile, resolve_engine_packages,
+    package_spec, resolve_custom_editor_build_packages, resolve_editor_build_profile,
     EditorPackageBuildManifest, ResolvedEnginePackages,
 };
 use serde_json::{json, Value};
@@ -204,7 +204,7 @@ fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
 fn print_editor_build_plan_help() {
     println!("acacia-dev editor-build-plan");
     println!();
-    println!("  --engine-packages <profile|package-list>  editor profile id or comma-separated package ids; custom lists include the core profile");
+    println!("  --engine-packages <profile|package-list>  editor profile id or comma-separated package ids");
     println!("  --manifest-out <path>                     write editor-package-build.json");
     println!("  --format json|shell                       output format; defaults to json");
     println!("  --json                                    alias for --format json");
@@ -321,7 +321,8 @@ fn resolve_editor_build_plan(
                     "custom editor package selection must name at least one package".to_string(),
                 );
             }
-            let packages = resolve_custom_editor_build_packages(profile_root, requested)?;
+            let packages =
+                resolve_custom_editor_build_packages(requested).map_err(|err| err.to_string())?;
             ("custom".to_string(), "custom".to_string(), None, packages)
         } else {
             let resolved = resolve_editor_build_profile(profile_root, selection)
@@ -342,20 +343,6 @@ fn resolve_editor_build_plan(
         packages,
         manifest,
     })
-}
-
-fn resolve_custom_editor_build_packages(
-    profile_root: &Path,
-    requested: Vec<&str>,
-) -> Result<ResolvedEnginePackages, String> {
-    let core = resolve_editor_build_profile(profile_root, "core").map_err(|err| err.to_string())?;
-    let mut packages = core.packages.requested().to_vec();
-    for package in requested {
-        if !packages.iter().any(|existing| existing == package) {
-            packages.push(package.to_string());
-        }
-    }
-    resolve_engine_packages(packages.iter().map(String::as_str)).map_err(|err| err.to_string())
 }
 
 fn check_bindgen() -> Result<(), String> {
@@ -3159,7 +3146,27 @@ mod tests {
     }
 
     #[test]
-    fn editor_build_plan_resolves_custom_package_list() {
+    fn editor_build_plan_resolves_custom_ui_package() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let profile_root = editor_build_profile_root(&workspace);
+
+        let plan = resolve_editor_build_plan(&profile_root, "acacia-ui").unwrap();
+
+        assert_eq!(plan.source, "custom");
+        assert_eq!(plan.mode, "custom");
+        assert_eq!(plan.profile_name, None);
+        assert!(plan.packages.contains("acacia-editor"));
+        assert!(plan.packages.contains("acacia-render"));
+        assert!(plan.packages.contains("acacia-ui"));
+        assert!(!plan.packages.contains("acacia-render2d"));
+        let features = editor_cargo_features_for_packages(&plan.packages);
+        assert!(features.contains(&"editor-package-acacia-render".to_string()));
+        assert!(features.contains(&"editor-package-acacia-ui".to_string()));
+        assert!(!features.contains(&"editor-package-acacia-render2d".to_string()));
+    }
+
+    #[test]
+    fn editor_build_plan_resolves_package_lists() {
         let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let profile_root = editor_build_profile_root(&workspace);
 
@@ -3168,21 +3175,10 @@ mod tests {
         assert_eq!(plan.source, "custom");
         assert_eq!(plan.mode, "custom");
         assert_eq!(plan.profile_name, None);
-        assert!(plan.packages.contains("acacia-storage"));
-        assert!(plan.packages.contains("acacia-render"));
+        assert!(plan.packages.contains("acacia-editor"));
         assert!(plan.packages.contains("acacia-render2d"));
         assert!(plan.packages.contains("acacia-ui"));
-        assert_eq!(
-            plan.packages.requested(),
-            &[
-                "acacia-ui".to_string(),
-                "acacia-storage".to_string(),
-                "acacia-render2d".to_string()
-            ] as &[String]
-        );
-        let features = editor_cargo_features_for_packages(&plan.packages);
-        assert!(features.contains(&"editor-package-acacia-render2d".to_string()));
-        assert!(features.contains(&"editor-package-acacia-ui".to_string()));
+        assert!(!plan.packages.contains("acacia-render3d"));
     }
 
     #[test]

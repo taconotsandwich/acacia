@@ -401,9 +401,13 @@ fn add_platform_plugins_before_render_core(app: &mut App, config: &RuntimeConfig
     if config.has_package("acacia-terrain") {
         app.add_plugin(acacia_terrain::TerrainPlugin);
     }
-    #[cfg(feature = "acacia-animation")]
+    #[cfg(all(feature = "acacia-animation", not(feature = "acacia-render3d")))]
     if config.has_package("acacia-animation") {
-        app.add_plugin(acacia_animation::AnimationPlugin);
+        app.add_plugin(acacia_animation::AnimationRuntimePlugin);
+    }
+    #[cfg(all(feature = "acacia-animation", feature = "acacia-render3d"))]
+    if config.has_package("acacia-animation") && !config.has_package("acacia-render3d") {
+        app.add_plugin(acacia_animation::AnimationRuntimePlugin);
     }
     #[cfg(feature = "acacia-cloth")]
     if config.has_package("acacia-cloth") {
@@ -457,6 +461,10 @@ fn add_platform_render_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) 
     #[cfg(feature = "acacia-terrain")]
     if config.has_package("acacia-terrain") {
         app.add_plugin(acacia_terrain::TerrainRenderPlugin);
+    }
+    #[cfg(all(feature = "acacia-animation", feature = "acacia-render3d"))]
+    if config.has_package("acacia-animation") && config.has_package("acacia-render3d") {
+        app.add_plugin(acacia_animation::AnimationPlugin);
     }
     // `VfxRenderPlugin` appends the vfx billboard feature after the geometry
     // passes that produce the `"depth"` slot (the GBuffer from `UnlitPlugin` /
@@ -752,7 +760,7 @@ impl Default for RuntimeConfig {
             project_name: String::new(),
             startup_world: None,
             startup_node_bin: None,
-            engine_packages: vec!["acacia-core".to_string(), "acacia-editor".to_string()],
+            engine_packages: vec!["acacia-core".to_string()],
             project_settings: Vec::new(),
             isometric_angle: None,
             y_sort_scale: None,
@@ -772,7 +780,6 @@ impl RuntimeConfig {
         Self {
             engine_packages: vec![
                 "acacia-core".to_string(),
-                "acacia-editor".to_string(),
                 "acacia-input".to_string(),
                 "acacia-render".to_string(),
                 "acacia-render3d".to_string(),
@@ -3052,7 +3059,6 @@ mod tests {
     fn runtime_2d_config() -> RuntimeConfig {
         runtime_config_with_packages(&[
             "acacia-core",
-            "acacia-editor",
             "acacia-input",
             "acacia-render",
             "acacia-render2d",
@@ -3364,7 +3370,6 @@ mod tests {
         app.add_plugins(MinimalPlugins);
         let config = runtime_config_with_packages(&[
             "acacia-core",
-            "acacia-editor",
             "acacia-input",
             "acacia-ui",
             "acacia-audio",

@@ -5,7 +5,9 @@ use acacia_api_desc::{
 };
 use acacia_asset::{ImportManifest, PlatformProfile};
 use acacia_core::AssetId;
-use acacia_engine_packages::{catalog, resolve_engine_packages, EnginePackageKind};
+use acacia_engine_packages::{
+    catalog, resolve_engine_packages, EnginePackageDomain, EnginePackageKind,
+};
 use acacia_node::Transform2DData;
 use acacia_project::manifest::ProjectManifest;
 use serde::{Deserialize, Serialize};
@@ -51,6 +53,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.SendPointer",
     "Acacia.Editor.EditorApplication.RenderFrame",
     "Acacia.Editor.Authoring.Navigation.Bake",
+    #[cfg(feature = "editor-package-acacia-render3d")]
     "Acacia.Editor.Authoring.Lighting.BakeProbes",
     "Acacia.Editor.Authoring.ShaderGraph.Compile",
     "Acacia.Editor.EditorApplication.SaveCurrentWorld",
@@ -1164,6 +1167,7 @@ impl EditorHost {
         }
     }
 
+    #[cfg(feature = "editor-package-acacia-render3d")]
     fn lighting_bake_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let probes = match request.arguments.get("probes") {
             Some(EditorHostValue::List(items)) => {
@@ -1411,6 +1415,7 @@ impl EditorHost {
             "Acacia.Editor.EditorApplication.SendPointer" => self.send_pointer_to_backend(&request),
             "Acacia.Editor.EditorApplication.RenderFrame" => self.render_frame_route(&request),
             "Acacia.Editor.Authoring.Navigation.Bake" => self.bake_navmesh_route(&request),
+            #[cfg(feature = "editor-package-acacia-render3d")]
             "Acacia.Editor.Authoring.Lighting.BakeProbes" => self.lighting_bake_route(&request),
             "Acacia.Editor.Authoring.ShaderGraph.Compile" => {
                 self.shader_graph_compile_route(&request)
@@ -1929,6 +1934,7 @@ impl EditorHost {
             .collect::<Vec<_>>();
         let package_values = catalog()
             .iter()
+            .filter(|package| package.domain != EnginePackageDomain::Editor)
             .map(|package| {
                 object([
                     ("id", package.id.to_string().into()),
@@ -4876,6 +4882,7 @@ fn request_number(request: &EditorHostRequest, name: &str) -> Option<f64> {
 }
 
 /// Coerce a host value to a 3-component vector (a list of exactly 3 numbers).
+#[cfg(feature = "editor-package-acacia-render3d")]
 fn host_vec3(value: &EditorHostValue) -> Option<[f32; 3]> {
     match value {
         EditorHostValue::List(items) if items.len() == 3 => {
@@ -4904,6 +4911,7 @@ fn host_vec4(value: &EditorHostValue) -> Option<[f32; 4]> {
 }
 
 /// Encode a 3-component vector as a host list value.
+#[cfg(feature = "editor-package-acacia-render3d")]
 fn vec3_value(value: [f32; 3]) -> EditorHostValue {
     EditorHostValue::List(vec![
         EditorHostValue::F64(value[0] as f64),
@@ -4913,6 +4921,7 @@ fn vec3_value(value: [f32; 3]) -> EditorHostValue {
 }
 
 /// Parse the optional `directionalLights` argument for a lighting bake.
+#[cfg(feature = "editor-package-acacia-render3d")]
 fn parse_bake_directional_lights(
     request: &EditorHostRequest,
 ) -> Result<Vec<acacia_light::BakeDirectionalLight>, EditorHostResponse> {
@@ -4934,6 +4943,7 @@ fn parse_bake_directional_lights(
 }
 
 /// Parse the optional `pointLights` argument for a lighting bake.
+#[cfg(feature = "editor-package-acacia-render3d")]
 fn parse_bake_point_lights(
     request: &EditorHostRequest,
 ) -> Result<Vec<acacia_light::BakePointLight>, EditorHostResponse> {
@@ -6264,6 +6274,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "object: { polygonCount, vertexCount, boundsMin, boundsMax }",
             vec!["Errors on malformed geometry (lengths not multiples of 3, out-of-range index) or when no navigation-capable runtime backend is installed."],
         ),
+        #[cfg(feature = "editor-package-acacia-render3d")]
         "Acacia.Editor.Authoring.Lighting.BakeProbes" => route_descriptor(
             route,
             "query",
@@ -10754,10 +10765,10 @@ mod tests {
             "resolved package list must include required core package"
         );
         assert!(
-            enabled
+            !enabled
                 .iter()
                 .any(|value| value.as_str() == Some("acacia-editor")),
-            "resolved package list must include required editor package"
+            "project package list must not include editor tooling package"
         );
 
         let set = host.dispatch(

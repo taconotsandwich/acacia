@@ -174,7 +174,9 @@ impl ImporterRegistry {
             registry.register(crate::video_importer::VideoImporter);
         }
         #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
-        registry.register(crate::acaciadata_importer::AcaciaDataImporter);
+        if package_enabled("acacia-animation") || package_enabled("acacia-render2d") {
+            registry.register(crate::acaciadata_importer::AcaciaDataImporter);
+        }
         #[cfg(feature = "acacia-render2d")]
         if package_enabled("acacia-render2d") {
             registry.register(crate::sprite_atlas_importer::SpriteAtlasImporter);
@@ -336,7 +338,7 @@ mod tests {
 
         assert!(registry.has_importer_for_file(Path::new("ui/hud.html")));
         assert!(registry.has_importer_for_file(Path::new("copy.txt")));
-        assert!(registry.has_importer_for_file(Path::new("data.acaciadata")));
+        assert!(!registry.has_importer_for_file(Path::new("data.acaciadata")));
         assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
         assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
         assert!(!registry.has_importer_for_file(Path::new("sound.wav")));
@@ -350,7 +352,26 @@ mod tests {
         assert!(!ids.contains(&"tiled-map".to_string()));
         assert!(!ids.contains(&"fbx".to_string()));
         assert!(!ids.contains(&"audio".to_string()));
+        assert!(!ids.contains(&"acaciadata".to_string()));
         assert!(!ids.contains(&"terrain-data".to_string()));
+    }
+
+    #[test]
+    fn registry_with_animation_package_registers_acaciadata_importer() {
+        let packages =
+            acacia_engine_packages::resolve_engine_packages(["acacia-animation"]).unwrap();
+        let registry =
+            ImporterRegistry::with_profile_and_packages(PlatformProfile::default(), &packages);
+
+        assert!(registry.has_importer_for_file(Path::new("data.acaciadata")));
+        assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
+
+        let ids = registry
+            .descriptors()
+            .into_iter()
+            .map(|descriptor| descriptor.id)
+            .collect::<Vec<_>>();
+        assert!(ids.contains(&"acaciadata".to_string()));
     }
 
     #[test]

@@ -518,6 +518,7 @@ pub fn package_options_for_selection_with_editor_manifest(
         .collect::<BTreeSet<_>>();
     Ok(catalog()
         .iter()
+        .filter(|spec| spec.domain != EnginePackageDomain::Editor)
         .map(|spec| ProjectPackageInfo {
             supported: editor_manifest
                 .map(|manifest| manifest.enabled.iter().any(|package| package == spec.id))
@@ -885,6 +886,13 @@ mod tests {
         ids.iter().map(|id| (*id).to_string()).collect()
     }
 
+    fn profile_packages(id: &str) -> Vec<String> {
+        acacia_engine_packages::resolve_bundled_editor_build_profile(id)
+            .unwrap()
+            .profile
+            .packages
+    }
+
     fn write_editor_manifest(
         dir: &Path,
         mode: &str,
@@ -966,7 +974,7 @@ mod tests {
             &store,
             &mut config,
             "Card Grid",
-            &packages(acacia_engine_packages::GAME_2D_PACKAGES),
+            &profile_packages("2d"),
             true,
         )
         .unwrap();
@@ -988,22 +996,11 @@ mod tests {
         let mut config = store.load_config().unwrap();
         set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
 
-        create_project_with_git(
-            &store,
-            &mut config,
-            "Sample",
-            &packages(acacia_engine_packages::DEFAULT_3D_PACKAGES),
-            true,
-        )
-        .unwrap();
-        let err = create_project_with_git(
-            &store,
-            &mut config,
-            "Sample",
-            &packages(acacia_engine_packages::DEFAULT_3D_PACKAGES),
-            true,
-        )
-        .unwrap_err();
+        create_project_with_git(&store, &mut config, "Sample", &profile_packages("3d"), true)
+            .unwrap();
+        let err =
+            create_project_with_git(&store, &mut config, "Sample", &profile_packages("3d"), true)
+                .unwrap_err();
 
         assert!(matches!(err, LauncherError::ProjectAlreadyExists(_)));
     }
@@ -1108,7 +1105,7 @@ mod tests {
             &store,
             &mut config,
             "Root Project",
-            &packages(acacia_engine_packages::DEFAULT_3D_PACKAGES),
+            &profile_packages("3d"),
             true,
         )
         .unwrap();
@@ -1265,7 +1262,7 @@ mod tests {
             &store,
             &mut config,
             "Delete Me",
-            &packages(acacia_engine_packages::DEFAULT_3D_PACKAGES),
+            &profile_packages("3d"),
             true,
         )
         .unwrap();

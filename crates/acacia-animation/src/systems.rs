@@ -10,7 +10,6 @@ use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_gpu::{BufferStore, BufferUsages, GpuDevice};
 use acacia_loader::{AssetServer, HandleState};
 use acacia_mesh::{Mesh, VertexFormat};
-use acacia_physics::PhysicsWorld;
 use acacia_render::{
     MeshFilter, MeshVertexOverrideStore, SkinInfluence as RenderSkinInfluence, SkinnedMeshRenderer,
 };
@@ -19,7 +18,8 @@ use glam::Mat4;
 use crate::clip::AnimationClip3D;
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef, SocketAttachment};
 use crate::graph::eval::{
-    evaluate_detailed_with_instance, ActiveMontageSample, EvalContext, SampledClipRange,
+    evaluate_detailed_with_instance, ActiveMontageSample, EvalContext, PhysicsWorld,
+    SampledClipRange,
 };
 use crate::graph::node::CompiledAnimationGraph;
 use crate::montage::Montage;
@@ -30,6 +30,7 @@ use crate::pose::PoseArena;
 use crate::root_motion::{RootMotionDelta, RootMotionMode};
 use crate::skeleton::{BoneTransform, Skeleton};
 use crate::skinning::{compute_model_space_bone, compute_skinning_matrices, Skin, SkinningData};
+use crate::socket::{SocketAttachmentCache, SocketAttachmentSource};
 use crate::tags::{AnimationTagEvent, AnimationTagSample};
 
 // ---------------------------------------------------------------------------
@@ -99,20 +100,6 @@ type TransformPropagateItem<'a> = (
     Option<&'a Parent>,
     Option<&'a SocketAttachment>,
 );
-
-#[derive(Default)]
-pub struct SocketAttachmentCache {
-    sources: HashMap<Entity, SocketAttachmentSource>,
-}
-
-impl acacia_core::Resource for SocketAttachmentCache {}
-
-#[derive(Clone)]
-struct SocketAttachmentSource {
-    skeleton: Arc<Skeleton>,
-    pose: Vec<BoneTransform>,
-    global: GlobalTransform3D,
-}
 
 #[derive(Clone, Copy)]
 struct TransformSnapshot {

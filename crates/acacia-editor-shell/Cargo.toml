@@ -83,10 +83,12 @@ default = [
     "editor-package-acacia-physics3d",
     "editor-package-acacia-cloth",
     "editor-package-acacia-animation",
+    "editor-package-acacia-timeline",
     "editor-package-acacia-camera",
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
     "editor-package-acacia-storage",
+    "editor-package-acacia-behavior",
     "editor-package-acacia-particles2d",
     "editor-package-acacia-particles3d",
     "editor-package-acacia-net",
@@ -95,6 +97,7 @@ default = [
 editor-package-acacia-input = [
     "dep:acacia-input",
     "acacia-editor/editor-package-acacia-input",
+    "acacia-editor-manifest/editor-package-acacia-input",
     "acacia-editor-runtime/editor-package-acacia-input",
 ]
 editor-package-acacia-render = [
@@ -162,8 +165,14 @@ editor-package-acacia-animation = [
     "acacia-editor-manifest/editor-package-acacia-animation",
     "acacia-editor-runtime/editor-package-acacia-animation",
 ]
+editor-package-acacia-timeline = [
+    "acacia-editor/editor-package-acacia-timeline",
+    "acacia-editor-manifest/editor-package-acacia-timeline",
+    "acacia-editor-runtime/editor-package-acacia-timeline",
+]
 editor-package-acacia-camera = [
     "acacia-editor/editor-package-acacia-camera",
+    "acacia-editor-manifest/editor-package-acacia-camera",
     "acacia-editor-runtime/editor-package-acacia-camera",
 ]
 editor-package-acacia-navigation2d = [
@@ -180,7 +189,13 @@ editor-package-acacia-navigation3d = [
 ]
 editor-package-acacia-storage = [
     "acacia-editor/editor-package-acacia-storage",
+    "acacia-editor-manifest/editor-package-acacia-storage",
     "acacia-editor-runtime/editor-package-acacia-storage",
+]
+editor-package-acacia-behavior = [
+    "acacia-editor/editor-package-acacia-behavior",
+    "acacia-editor-manifest/editor-package-acacia-behavior",
+    "acacia-editor-runtime/editor-package-acacia-behavior",
 ]
 editor-package-acacia-particles2d = [
     "acacia-editor/editor-package-acacia-particles2d",
@@ -194,9 +209,11 @@ editor-package-acacia-particles3d = [
 ]
 editor-package-acacia-net = [
     "acacia-editor/editor-package-acacia-net",
+    "acacia-editor-manifest/editor-package-acacia-net",
     "acacia-editor-runtime/editor-package-acacia-net",
 ]
 editor-package-acacia-collections = [
     "acacia-editor/editor-package-acacia-collections",
+    "acacia-editor-manifest/editor-package-acacia-collections",
     "acacia-editor-runtime/editor-package-acacia-collections",
 ]

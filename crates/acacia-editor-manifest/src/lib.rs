@@ -15,7 +15,7 @@
 //! register their descriptors when the registry already exists.
 
 #[cfg(feature = "editor-package-acacia-animation")]
-use acacia_animation::AnimationPlugin;
+use acacia_animation::AnimationRuntimePlugin;
 use acacia_api_desc::{
     ComponentDescriptor, DescriptorKey, DescriptorManifest, DescriptorRef, DescriptorValue,
     FieldDescriptor, FieldType,
@@ -74,7 +74,7 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     #[cfg(feature = "editor-package-acacia-cloth")]
     app.add_plugin(ClothPlugin);
     #[cfg(feature = "editor-package-acacia-animation")]
-    app.add_plugin(AnimationPlugin);
+    app.add_plugin(AnimationRuntimePlugin);
     // `without_output` keeps audio fully headless: it opens no output device and
     // wires the command channel to a no-op sink.
     #[cfg(feature = "editor-package-acacia-audio")]

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_engine_packages::{
-    managed_engine_package_defines, resolve_engine_packages, DEFAULT_3D_PACKAGES, GAME_2D_PACKAGES,
+    managed_engine_package_defines, resolve_bundled_editor_build_profile, resolve_engine_packages,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -745,20 +745,8 @@ pub fn create_project(
         engine_paths,
     } = options;
     let (packages, startup_world) = match template {
-        Template::Default => (
-            DEFAULT_3D_PACKAGES
-                .iter()
-                .map(|package| (*package).to_string())
-                .collect::<Vec<_>>(),
-            StartupWorld::Empty3D,
-        ),
-        Template::Game2D => (
-            GAME_2D_PACKAGES
-                .iter()
-                .map(|package| (*package).to_string())
-                .collect::<Vec<_>>(),
-            StartupWorld::Camera2D,
-        ),
+        Template::Default => (profile_requested_packages("3d")?, StartupWorld::Empty3D),
+        Template::Game2D => (profile_requested_packages("2d")?, StartupWorld::Camera2D),
     };
     create_project_package_driven(
         project_dir,
@@ -769,6 +757,12 @@ pub fn create_project(
         skip_git_init,
         engine_paths,
     )
+}
+
+fn profile_requested_packages(profile_id: &str) -> Result<Vec<String>, ProjectError> {
+    let resolved = resolve_bundled_editor_build_profile(profile_id)
+        .map_err(|err| ProjectError::Other(err.to_string()))?;
+    Ok(resolved.profile.packages)
 }
 
 pub fn create_project_with_packages(
@@ -1737,7 +1731,7 @@ mod tests {
         let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
         let packages = manifest.resolve_engine_packages().unwrap();
         assert!(packages.contains("acacia-core"));
-        assert!(packages.contains("acacia-editor"));
+        assert!(!packages.contains("acacia-editor"));
         assert!(packages.contains("acacia-render"));
         assert!(packages.contains("acacia-render2d"));
         assert!(packages.contains("acacia-navigation2d"));

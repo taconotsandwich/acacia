@@ -1,6 +1,11 @@
 use acacia_core::{AssetId, Entity};
 use acacia_loader::{AssetServer, Handle};
-use acacia_physics::PhysicsWorld;
+#[cfg(feature = "physics")]
+pub use acacia_physics::PhysicsWorld;
+#[cfg(not(feature = "physics"))]
+pub struct PhysicsWorld;
+#[cfg(not(feature = "physics"))]
+impl acacia_core::Resource for PhysicsWorld {}
 use glam::{Mat3, Mat4, Quat, Vec3};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -1047,6 +1052,16 @@ fn apply_look_at(
     }
 }
 
+#[cfg(not(feature = "physics"))]
+fn apply_foot_placement(
+    _skeleton: &Skeleton,
+    _pose: &mut PoseBuffer,
+    _config: &FootPlacementConfig,
+    _ctx: &EvalContext<'_>,
+) {
+}
+
+#[cfg(feature = "physics")]
 fn apply_foot_placement(
     skeleton: &Skeleton,
     pose: &mut PoseBuffer,
