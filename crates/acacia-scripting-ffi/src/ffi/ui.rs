@@ -139,14 +139,21 @@ fn validate_target_camera(
         set_last_error("target camera entity is not alive");
         return Err(StatusCode::InvalidArgument);
     }
-    if world
+    let has_camera3d = world
         .get_component::<acacia_render::Camera3D>(target_camera)
-        .is_none()
-        && world
-            .get_component::<acacia_render2d::Camera2D>(target_camera)
-            .is_none()
-    {
+        .is_some();
+    #[cfg(feature = "acacia-render2d")]
+    let has_camera2d = world
+        .get_component::<acacia_render2d::Camera2D>(target_camera)
+        .is_some();
+    #[cfg(not(feature = "acacia-render2d"))]
+    let has_camera2d = false;
+
+    if !has_camera3d && !has_camera2d {
+        #[cfg(feature = "acacia-render2d")]
         set_last_error("target camera component has no Camera2D or Camera3D component");
+        #[cfg(not(feature = "acacia-render2d"))]
+        set_last_error("target camera component has no Camera3D component");
         return Err(StatusCode::InvalidArgument);
     }
 

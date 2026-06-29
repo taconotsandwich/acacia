@@ -32,10 +32,13 @@ use std::sync::Arc;
 
 use acacia_app::Time;
 use acacia_core::AssetId;
-use acacia_ecs::{Active, EventWriter, GlobalTransform2D, GlobalTransform3D, Query, Res, ResMut};
+#[cfg(feature = "particles2d")]
+use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::{Active, EventWriter, GlobalTransform3D, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 use acacia_physics::queries::{PhysicsQueryFilter, QueryTriggerMode};
 use acacia_physics::PhysicsWorld;
+#[cfg(feature = "particles2d")]
 use acacia_physics2d::{
     PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, World2DId,
 };
@@ -45,7 +48,9 @@ use crate::budget::{should_simulate_while_culled, VfxBudget};
 use crate::buffer::{ParticleBuffer, ParticleVec};
 use crate::curve::Lerp;
 use crate::effect::ParticleEffect;
-use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter, ParticleEmitter2D};
+#[cfg(feature = "particles2d")]
+use crate::emitter::ParticleEmitter2D;
+use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
 use crate::events::{CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent};
 use crate::kill::{kill_expired, kill_expired_with_events};
 use crate::lod::lod_spawn_scale;
@@ -172,10 +177,12 @@ impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
     }
 }
 
+#[cfg(feature = "particles2d")]
 struct PhysicsCollisionProvider2D<'a> {
     world: &'a PhysicsWorld2D,
 }
 
+#[cfg(feature = "particles2d")]
 impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
     fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
         let origin = prev.truncate();
@@ -569,6 +576,7 @@ fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffec
 /// set exactly.
 ///
 /// [`VfxPlugin`]: crate::plugin::VfxPlugin
+#[cfg(feature = "particles2d")]
 pub fn vfx_budget_begin_frame(
     budget: Option<ResMut<'_, VfxBudget>>,
     emitters_3d: Query<'_, (&'static ParticleEmitter, &'static GlobalTransform3D), Active>,
@@ -582,6 +590,20 @@ pub fn vfx_budget_begin_frame(
         budget.account(emitter.particle_count());
     }
     for (emitter, _) in emitters_2d.iter() {
+        budget.account(emitter.particle_count());
+    }
+}
+
+#[cfg(not(feature = "particles2d"))]
+pub fn vfx_budget_begin_frame(
+    budget: Option<ResMut<'_, VfxBudget>>,
+    emitters_3d: Query<'_, (&'static ParticleEmitter, &'static GlobalTransform3D), Active>,
+) {
+    let Some(mut budget) = budget else {
+        return;
+    };
+    budget.begin_frame();
+    for (emitter, _) in emitters_3d.iter() {
         budget.account(emitter.particle_count());
     }
 }
@@ -682,6 +704,7 @@ pub fn particle_simulate_3d(
 /// The 2D analogue of [`particle_simulate_3d`], reading `&GlobalTransform2D`
 /// for the emitter world position and (scalar) rotation. Spawned particle
 /// directions are rotated by that angle in the XY plane.
+#[cfg(feature = "particles2d")]
 pub fn particle_simulate_2d(
     mut emitters: Query<'_, (&'static mut ParticleEmitter2D, &'static GlobalTransform2D), Active>,
     time: Option<Res<'_, Time>>,

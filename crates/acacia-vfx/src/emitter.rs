@@ -23,7 +23,9 @@
 
 use acacia_core::{AssetRef, Resource};
 use acacia_loader::Handle;
-use glam::{Vec2, Vec3};
+#[cfg(feature = "particles2d")]
+use glam::Vec2;
+use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 use crate::buffer::ParticleBuffer;
@@ -716,6 +718,7 @@ define_emitter! {
     sampler = crate::simulate::sample_shape_3d
 }
 
+#[cfg(feature = "particles2d")]
 define_emitter! {
     /// Owns a [`ParticleBuffer<Vec2>`] and runs in the 2D particle phases.
     ParticleEmitter2D, Vec2, "2D",

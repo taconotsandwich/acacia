@@ -17,7 +17,11 @@ use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
-use acacia_vfx::emitter::{ParticleBackend, ParticleEmitter, ParticleEmitter2D};
+use acacia_vfx::emitter::ParticleBackend;
+#[cfg(feature = "acacia-particles3d")]
+use acacia_vfx::emitter::ParticleEmitter;
+#[cfg(feature = "acacia-particles2d")]
+use acacia_vfx::emitter::ParticleEmitter2D;
 
 /// FFI-safe particle emitter component.
 ///
@@ -66,6 +70,7 @@ fn validate_particle_emitter(data: &FfiParticleEmitter) -> Result<(), StatusCode
     }
 }
 
+#[cfg(feature = "acacia-particles3d")]
 impl From<&ParticleEmitter> for FfiParticleEmitter {
     fn from(emitter: &ParticleEmitter) -> Self {
         FfiParticleEmitter {
@@ -79,6 +84,7 @@ impl From<&ParticleEmitter> for FfiParticleEmitter {
 }
 
 impl FfiParticleEmitter {
+    #[cfg(feature = "acacia-particles2d")]
     fn from_2d(emitter: &ParticleEmitter2D) -> Self {
         FfiParticleEmitter {
             effect: emitter.effect.to_bytes(),
@@ -92,6 +98,7 @@ impl FfiParticleEmitter {
     /// Apply the FFI fields onto a component, preserving its live runtime state
     /// (particles, accumulator, playback state). Used by the setter so that
     /// updating authored fields on a live emitter does not wipe simulation.
+    #[cfg(feature = "acacia-particles3d")]
     fn apply_to(&self, emitter: &mut ParticleEmitter) {
         emitter.effect = AssetRef::from_bytes(self.effect);
         emitter.seed = self.seed;
@@ -100,6 +107,7 @@ impl FfiParticleEmitter {
         emitter.auto_play = self.auto_play != 0;
     }
 
+    #[cfg(feature = "acacia-particles2d")]
     fn apply_to_2d(&self, emitter: &mut ParticleEmitter2D) {
         emitter.effect = AssetRef::from_bytes(self.effect);
         emitter.seed = self.seed;
@@ -108,6 +116,7 @@ impl FfiParticleEmitter {
         emitter.auto_play = self.auto_play != 0;
     }
 
+    #[cfg(feature = "acacia-particles2d")]
     fn into_2d(self) -> ParticleEmitter2D {
         ParticleEmitter2D::from_authored(
             AssetRef::from_bytes(self.effect),
@@ -119,6 +128,7 @@ impl FfiParticleEmitter {
     }
 }
 
+#[cfg(feature = "acacia-particles3d")]
 impl From<FfiParticleEmitter> for ParticleEmitter {
     fn from(ffi: FfiParticleEmitter) -> Self {
         // Construct through `from_authored` so the initial playback state is
@@ -139,6 +149,7 @@ impl From<FfiParticleEmitter> for ParticleEmitter {
 ///
 /// `out` must point to a valid, writable `FfiParticleEmitter`. Must not be null.
 #[no_mangle]
+#[cfg(feature = "acacia-particles3d")]
 pub unsafe extern "C" fn acacia_particle_emitter_get(
     entity: FfiEntity,
     out: *mut FfiParticleEmitter,
@@ -177,6 +188,7 @@ pub unsafe extern "C" fn acacia_particle_emitter_get(
 ///
 /// `out` must point to a valid, writable `FfiParticleEmitter`. Must not be null.
 #[no_mangle]
+#[cfg(feature = "acacia-particles2d")]
 pub unsafe extern "C" fn acacia_particle_emitter_2d_get(
     entity: FfiEntity,
     out: *mut FfiParticleEmitter,
@@ -215,6 +227,7 @@ pub unsafe extern "C" fn acacia_particle_emitter_2d_get(
 ///
 /// `data` must point to a valid, readable `FfiParticleEmitter`. Must not be null.
 #[no_mangle]
+#[cfg(feature = "acacia-particles3d")]
 pub unsafe extern "C" fn acacia_particle_emitter_set(
     entity: FfiEntity,
     data: *const FfiParticleEmitter,
@@ -257,6 +270,7 @@ pub unsafe extern "C" fn acacia_particle_emitter_set(
 ///
 /// `data` must point to a valid, readable `FfiParticleEmitter`. Must not be null.
 #[no_mangle]
+#[cfg(feature = "acacia-particles2d")]
 pub unsafe extern "C" fn acacia_particle_emitter_2d_set(
     entity: FfiEntity,
     data: *const FfiParticleEmitter,
@@ -294,6 +308,7 @@ pub unsafe extern "C" fn acacia_particle_emitter_2d_set(
 
 /// Borrow the entity's [`ParticleEmitter`] mutably and run `f`, mapping the
 /// usual liveness / component / world-pointer failures to status codes.
+#[cfg(feature = "acacia-particles3d")]
 fn with_emitter_mut<F>(entity: FfiEntity, f: F) -> StatusCode
 where
     F: FnOnce(&mut ParticleEmitter),
@@ -319,6 +334,7 @@ where
     }
 }
 
+#[cfg(feature = "acacia-particles2d")]
 fn with_emitter2d_mut<F>(entity: FfiEntity, f: F) -> StatusCode
 where
     F: FnOnce(&mut ParticleEmitter2D),
@@ -346,66 +362,78 @@ where
 
 /// Transition the emitter to the playing state.
 #[no_mangle]
+#[cfg(feature = "acacia-particles3d")]
 pub extern "C" fn acacia_particle_emitter_play(entity: FfiEntity) -> StatusCode {
     with_emitter_mut(entity, |emitter| emitter.play())
 }
 
 #[no_mangle]
+#[cfg(feature = "acacia-particles2d")]
 pub extern "C" fn acacia_particle_emitter_2d_play(entity: FfiEntity) -> StatusCode {
     with_emitter2d_mut(entity, |emitter| emitter.play())
 }
 
 /// Pause the emitter, retaining its live particles.
 #[no_mangle]
+#[cfg(feature = "acacia-particles3d")]
 pub extern "C" fn acacia_particle_emitter_pause(entity: FfiEntity) -> StatusCode {
     with_emitter_mut(entity, |emitter| emitter.pause())
 }
 
 #[no_mangle]
+#[cfg(feature = "acacia-particles2d")]
 pub extern "C" fn acacia_particle_emitter_2d_pause(entity: FfiEntity) -> StatusCode {
     with_emitter2d_mut(entity, |emitter| emitter.pause())
 }
 
 /// Stop the emitter and clear all live particles.
 #[no_mangle]
+#[cfg(feature = "acacia-particles3d")]
 pub extern "C" fn acacia_particle_emitter_stop(entity: FfiEntity) -> StatusCode {
     with_emitter_mut(entity, |emitter| emitter.stop())
 }
 
 #[no_mangle]
+#[cfg(feature = "acacia-particles2d")]
 pub extern "C" fn acacia_particle_emitter_2d_stop(entity: FfiEntity) -> StatusCode {
     with_emitter2d_mut(entity, |emitter| emitter.stop())
 }
 
 /// Clear particles, reset playback time, and start playing again.
 #[no_mangle]
+#[cfg(feature = "acacia-particles3d")]
 pub extern "C" fn acacia_particle_emitter_restart(entity: FfiEntity) -> StatusCode {
     with_emitter_mut(entity, |emitter| emitter.restart())
 }
 
 #[no_mangle]
+#[cfg(feature = "acacia-particles2d")]
 pub extern "C" fn acacia_particle_emitter_2d_restart(entity: FfiEntity) -> StatusCode {
     with_emitter2d_mut(entity, |emitter| emitter.restart())
 }
 
 /// Queue `count` particles to spawn on the next simulate step.
 #[no_mangle]
+#[cfg(feature = "acacia-particles3d")]
 pub extern "C" fn acacia_particle_emitter_emit(entity: FfiEntity, count: u32) -> StatusCode {
     with_emitter_mut(entity, |emitter| emitter.emit(count))
 }
 
 #[no_mangle]
+#[cfg(feature = "acacia-particles2d")]
 pub extern "C" fn acacia_particle_emitter_2d_emit(entity: FfiEntity, count: u32) -> StatusCode {
     with_emitter2d_mut(entity, |emitter| emitter.emit(count))
 }
 
 /// Clear all live particles from the emitter.
 #[no_mangle]
+#[cfg(feature = "acacia-particles3d")]
 pub extern "C" fn acacia_particle_emitter_clear(entity: FfiEntity) -> StatusCode {
     with_emitter_mut(entity, |emitter| emitter.clear())
 }
 
 #[no_mangle]
+#[cfg(feature = "acacia-particles2d")]
 pub extern "C" fn acacia_particle_emitter_2d_clear(entity: FfiEntity) -> StatusCode {
     with_emitter2d_mut(entity, |emitter| emitter.clear())
 }
@@ -414,6 +442,7 @@ pub extern "C" fn acacia_particle_emitter_2d_clear(entity: FfiEntity) -> StatusC
 ///
 /// `out_playing` must point to a valid, writable `FfiBool`. Must not be null.
 #[no_mangle]
+#[cfg(feature = "acacia-particles3d")]
 pub unsafe extern "C" fn acacia_particle_emitter_is_playing(
     entity: FfiEntity,
     out_playing: *mut FfiBool,
@@ -448,6 +477,7 @@ pub unsafe extern "C" fn acacia_particle_emitter_is_playing(
 ///
 /// `out_playing` must point to a valid, writable `FfiBool`. Must not be null.
 #[no_mangle]
+#[cfg(feature = "acacia-particles2d")]
 pub unsafe extern "C" fn acacia_particle_emitter_2d_is_playing(
     entity: FfiEntity,
     out_playing: *mut FfiBool,
@@ -482,6 +512,7 @@ pub unsafe extern "C" fn acacia_particle_emitter_2d_is_playing(
 ///
 /// `out_count` must point to a valid, writable `u32`. Must not be null.
 #[no_mangle]
+#[cfg(feature = "acacia-particles3d")]
 pub unsafe extern "C" fn acacia_particle_emitter_get_particle_count(
     entity: FfiEntity,
     out_count: *mut u32,
@@ -516,6 +547,7 @@ pub unsafe extern "C" fn acacia_particle_emitter_get_particle_count(
 ///
 /// `out_count` must point to a valid, writable `u32`. Must not be null.
 #[no_mangle]
+#[cfg(feature = "acacia-particles2d")]
 pub unsafe extern "C" fn acacia_particle_emitter_2d_get_particle_count(
     entity: FfiEntity,
     out_count: *mut u32,
@@ -549,6 +581,7 @@ pub unsafe extern "C" fn acacia_particle_emitter_2d_get_particle_count(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "acacia-particles3d")]
     use acacia_core::AssetId;
     use acacia_ecs::world::World;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
@@ -556,7 +589,9 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
+        #[cfg(feature = "acacia-particles3d")]
         world.register_component::<ParticleEmitter>("ParticleEmitter");
+        #[cfg(feature = "acacia-particles2d")]
         world.register_component::<ParticleEmitter2D>("ParticleEmitter2D");
         world
     }
@@ -572,6 +607,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-particles3d")]
     fn round_trip_authored_fields() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -604,6 +640,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-particles2d")]
     fn round_trip_2d_authored_fields_and_state() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -666,6 +703,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-particles3d")]
     fn get_no_component() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -680,6 +718,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-particles3d")]
     fn state_machine_play_pause_stop_restart() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -727,6 +766,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-particles3d")]
     fn emit_queues_and_clear_resets() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -766,6 +806,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-particles3d")]
     fn set_preserves_runtime_state() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -800,38 +841,50 @@ mod tests {
     }
 
     #[test]
+    #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
     fn set_rejects_invalid_backend_and_auto_play() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
         let mut emitter = empty_ffi();
-        emitter.backend = 2;
-        assert_eq!(
-            unsafe { acacia_particle_emitter_set(entity, &emitter as *const FfiParticleEmitter) },
-            StatusCode::InvalidArgument
-        );
+        #[cfg(feature = "acacia-particles3d")]
+        {
+            emitter.backend = 2;
+            assert_eq!(
+                unsafe {
+                    acacia_particle_emitter_set(entity, &emitter as *const FfiParticleEmitter)
+                },
+                StatusCode::InvalidArgument
+            );
 
-        emitter.backend = 0;
-        emitter.auto_play = 2;
-        assert_eq!(
-            unsafe { acacia_particle_emitter_set(entity, &emitter as *const FfiParticleEmitter) },
-            StatusCode::InvalidArgument
-        );
+            emitter.backend = 0;
+            emitter.auto_play = 2;
+            assert_eq!(
+                unsafe {
+                    acacia_particle_emitter_set(entity, &emitter as *const FfiParticleEmitter)
+                },
+                StatusCode::InvalidArgument
+            );
+        }
 
-        emitter.auto_play = 0;
-        emitter.backend = 9;
-        assert_eq!(
-            unsafe {
-                acacia_particle_emitter_2d_set(entity, &emitter as *const FfiParticleEmitter)
-            },
-            StatusCode::InvalidArgument
-        );
+        #[cfg(feature = "acacia-particles2d")]
+        {
+            emitter.auto_play = 0;
+            emitter.backend = 9;
+            assert_eq!(
+                unsafe {
+                    acacia_particle_emitter_2d_set(entity, &emitter as *const FfiParticleEmitter)
+                },
+                StatusCode::InvalidArgument
+            );
+        }
 
         clear_world_ptr();
     }
 
     #[test]
+    #[cfg(feature = "acacia-particles3d")]
     fn get_null_ptr() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -844,6 +897,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-particles3d")]
     fn get_dead_entity() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -860,6 +914,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-particles3d")]
     fn get_no_world() {
         clear_world_ptr();
         let mut out = empty_ffi();
@@ -870,6 +925,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-particles3d")]
     fn from_ffi_roundtrips_via_component() {
         let id = AssetId::new();
         let ffi = FfiParticleEmitter {
@@ -892,6 +948,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-particles3d")]
     fn from_ffi_auto_play_false_starts_not_playing() {
         // A fresh emitter converted from an FFI struct with auto_play = 0 must
         // NOT auto-start (regression: the conversion used to leave it Playing).

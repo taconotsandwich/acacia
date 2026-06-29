@@ -56,11 +56,15 @@ use acacia_node::{
     script_fields_without_metadata, script_table_enabled, NodeComponentDescriptor,
     NodeComponentRegistry, NodeData, NodeFile, NodePlugin,
 };
+#[cfg(any(
+    feature = "editor-package-acacia-physics2d",
+    feature = "editor-package-acacia-physics3d"
+))]
 use acacia_physics::PhysicsPlugin;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_render::frame_target::FrameTargetDescriptor;
-use acacia_render::RenderGraphPlugin;
+use acacia_render::{RenderGraphPlugin, ScreenSize};
 use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
 use acacia_scripting::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::{init_log_collector, set_current_frame};
@@ -352,7 +356,7 @@ impl RuntimePlayBackend {
     fn apply_viewport_size_to_world(world: &mut World, width: u32, height: u32, resized: bool) {
         let width = width.max(1);
         let height = height.max(1);
-        world.insert_resource(acacia_render2d::ScreenSize { width, height });
+        world.insert_resource(ScreenSize { width, height });
         if world.get_resource::<WindowState>().is_none() {
             world.insert_resource(WindowState::default());
         }
@@ -397,6 +401,10 @@ impl RuntimePlayBackend {
     fn build_app() -> App {
         let mut app = App::new();
         app.add_plugin(NodePlugin);
+        #[cfg(any(
+            feature = "editor-package-acacia-physics2d",
+            feature = "editor-package-acacia-physics3d"
+        ))]
         app.add_plugin(PhysicsPlugin);
         app.add_plugin(acacia_ui::UiPlugin);
         // Register the VideoPlayer component/descriptor so a non-scripted world
@@ -404,6 +412,7 @@ impl RuntimePlayBackend {
         // backend has no render stack, so `video_world_system` early-returns (no
         // TextureStore/MaterialStore) -- the component round-trips but does not
         // decode here.
+        #[cfg(feature = "editor-package-acacia-video")]
         app.add_plugin(acacia_video::VideoPlugin);
         // Register the layers provider so a later `load_all_settings` applies the
         // project's authored layer names and collision matrices to this world
@@ -434,10 +443,12 @@ impl RuntimePlayBackend {
         app.add_plugin(UnlitPlugin);
         // In-world video: the component/descriptor + world system that decodes
         // clips into runtime textures.
+        #[cfg(feature = "editor-package-acacia-video")]
         app.add_plugin(acacia_video::VideoPlugin);
         app.add_plugin(acacia_ui::UiPlugin);
         // After UiPlugin so the fullscreen cutscene splices before `ui_overlay`
         // (it draws over the rendered world, under the UI).
+        #[cfg(feature = "editor-package-acacia-video")]
         app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
         // GlobalTransform3D is not auto-registered by the plugins above; the
         // renderer reads world-space transforms from it (registration is
@@ -498,27 +509,36 @@ impl RuntimePlayBackend {
                 "failed to resolve engine packages for play mode: {err}"
             ))
         })?;
+        #[cfg(any(
+            feature = "editor-package-acacia-physics2d",
+            feature = "editor-package-acacia-physics3d"
+        ))]
         if packages.contains("acacia-physics2d") || packages.contains("acacia-physics3d") {
             app.add_plugin(PhysicsPlugin);
         }
+        #[cfg(feature = "editor-package-acacia-animation")]
         if packages.contains("acacia-animation") {
             app.add_plugin(acacia_animation::AnimationPlugin);
         }
+        #[cfg(feature = "editor-package-acacia-audio")]
         if packages.contains("acacia-audio") {
             app.add_plugin(acacia_audio::AudioPlugin::without_output());
         }
+        #[cfg(feature = "editor-package-acacia-camera")]
         if packages.contains("acacia-camera") {
             app.add_plugin(acacia_tween::TweenPlugin::default());
         }
         if packages.contains("acacia-ui") {
             app.add_plugin(acacia_ui::UiPlugin);
         }
+        #[cfg(feature = "editor-package-acacia-video")]
         if packages.contains("acacia-video") {
             // Register the VideoPlayer component so scripts can resolve/drive it
             // via the FFI (Play/Pause/seek/SetClip). This backend has no render
             // stack, so `video_world_system` early-returns.
             app.add_plugin(acacia_video::VideoPlugin);
         }
+        #[cfg(feature = "editor-package-acacia-render2d")]
         if packages.contains("acacia-render2d") {
             if let Some(angle) = manifest.rendering_2d.isometric_angle {
                 app.add_resource(acacia_render2d::IsometricProjection::from_angle_degrees(
@@ -527,9 +547,11 @@ impl RuntimePlayBackend {
             }
             app.add_plugin(acacia_render2d::SpritePlugin);
         }
+        #[cfg(feature = "editor-package-acacia-physics2d")]
         if packages.contains("acacia-physics2d") {
             app.add_plugin(acacia_physics2d::Physics2DPlugin);
         }
+        #[cfg(feature = "editor-package-acacia-render2d")]
         if packages.contains("acacia-render2d") {
             app.add_plugin(acacia_tilemap::TilemapPlugin);
         }
@@ -684,12 +706,15 @@ impl PlayModeBackend for RuntimePlayBackend {
         // PlayMode), plus `PhysicsConfig`; the physics plugins consume the
         // matrices on the next fixed tick.
         load_all_settings(&mut app.world, project_root);
-        if app
-            .world
-            .get_resource::<acacia_audio::AudioConfig>()
-            .is_some()
+        #[cfg(feature = "editor-package-acacia-audio")]
         {
-            acacia_audio::refresh_audio_mixer_state(&mut app.world);
+            if app
+                .world
+                .get_resource::<acacia_audio::AudioConfig>()
+                .is_some()
+            {
+                acacia_audio::refresh_audio_mixer_state(&mut app.world);
+            }
         }
         Self::configure_play_persistence(&mut app, project_root)?;
 
@@ -1100,76 +1125,92 @@ impl PlayModeBackend for RuntimePlayBackend {
         indices: &[u32],
         params: &NavBakeParams,
     ) -> Result<NavBakeReport, PlayError> {
-        use acacia_navigation::agent_type::AgentType;
-        use acacia_navigation::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder};
-        use glam::Vec3;
+        #[cfg(any(
+            feature = "editor-package-acacia-navigation2d",
+            feature = "editor-package-acacia-navigation3d"
+        ))]
+        {
+            use acacia_navigation::agent_type::AgentType;
+            use acacia_navigation::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder};
+            use glam::Vec3;
 
-        if vertices.is_empty() || indices.is_empty() {
-            return Err(PlayError::backend(
-                "navmesh bake requires non-empty vertices and indices",
-            ));
-        }
-        if vertices.len() % 3 != 0 {
-            return Err(PlayError::backend(
-                "navmesh bake 'vertices' length must be a multiple of 3 (flat x,y,z triples)",
-            ));
-        }
-        if indices.len() % 3 != 0 {
-            return Err(PlayError::backend(
-                "navmesh bake 'indices' length must be a multiple of 3 (triangles)",
-            ));
-        }
-        let positions: Vec<Vec3> = vertices
-            .chunks_exact(3)
-            .map(|c| Vec3::new(c[0], c[1], c[2]))
-            .collect();
-        let vertex_count = positions.len() as u32;
-        if let Some(bad) = indices.iter().copied().find(|&i| i >= vertex_count) {
-            return Err(PlayError::backend(format!(
-                "navmesh bake index {bad} is out of range for {vertex_count} vertices"
-            )));
-        }
+            if vertices.is_empty() || indices.is_empty() {
+                return Err(PlayError::backend(
+                    "navmesh bake requires non-empty vertices and indices",
+                ));
+            }
+            if vertices.len() % 3 != 0 {
+                return Err(PlayError::backend(
+                    "navmesh bake 'vertices' length must be a multiple of 3 (flat x,y,z triples)",
+                ));
+            }
+            if indices.len() % 3 != 0 {
+                return Err(PlayError::backend(
+                    "navmesh bake 'indices' length must be a multiple of 3 (triangles)",
+                ));
+            }
+            let positions: Vec<Vec3> = vertices
+                .chunks_exact(3)
+                .map(|c| Vec3::new(c[0], c[1], c[2]))
+                .collect();
+            let vertex_count = positions.len() as u32;
+            if let Some(bad) = indices.iter().copied().find(|&i| i >= vertex_count) {
+                return Err(PlayError::backend(format!(
+                    "navmesh bake index {bad} is out of range for {vertex_count} vertices"
+                )));
+            }
 
-        let agent = AgentType {
-            radius: params.agent_radius.unwrap_or(AgentType::default().radius),
-            height: params.agent_height.unwrap_or(AgentType::default().height),
-            step_height: params
-                .agent_step_height
-                .unwrap_or(AgentType::default().step_height),
-            max_slope: params
-                .agent_max_slope_degrees
-                .map(f32::to_radians)
-                .unwrap_or(AgentType::default().max_slope),
-            ..AgentType::default()
-        };
-        let mut settings = NavMeshBakeSettings::default();
-        if let Some(cell_size) = params.cell_size {
-            settings.cell_size = cell_size;
-        }
-        if let Some(cell_height) = params.cell_height {
-            settings.cell_height = cell_height;
-        }
-        if let Some(two_sided) = params.two_sided_surfaces {
-            settings.two_sided_surfaces = two_sided;
-        }
+            let agent = AgentType {
+                radius: params.agent_radius.unwrap_or(AgentType::default().radius),
+                height: params.agent_height.unwrap_or(AgentType::default().height),
+                step_height: params
+                    .agent_step_height
+                    .unwrap_or(AgentType::default().step_height),
+                max_slope: params
+                    .agent_max_slope_degrees
+                    .map(f32::to_radians)
+                    .unwrap_or(AgentType::default().max_slope),
+                ..AgentType::default()
+            };
+            let mut settings = NavMeshBakeSettings::default();
+            if let Some(cell_size) = params.cell_size {
+                settings.cell_size = cell_size;
+            }
+            if let Some(cell_height) = params.cell_height {
+                settings.cell_height = cell_height;
+            }
+            if let Some(two_sided) = params.two_sided_surfaces {
+                settings.two_sided_surfaces = two_sided;
+            }
 
-        let mut builder = NavMeshBuilder::new();
-        builder.add_surface(BakeSurface {
-            vertices: positions,
-            indices: indices.to_vec(),
-            area_override: None,
-        });
-        let navmesh = builder
-            .bake(&agent, &settings)
-            .map_err(|err| PlayError::backend(format!("navmesh bake failed: {err}")))?;
+            let mut builder = NavMeshBuilder::new();
+            builder.add_surface(BakeSurface {
+                vertices: positions,
+                indices: indices.to_vec(),
+                area_override: None,
+            });
+            let navmesh = builder
+                .bake(&agent, &settings)
+                .map_err(|err| PlayError::backend(format!("navmesh bake failed: {err}")))?;
 
-        let (min, max) = navmesh.bounds();
-        Ok(NavBakeReport {
-            polygon_count: navmesh.polygons().len(),
-            vertex_count: navmesh.vertices().len(),
-            bounds_min: [min.x, min.y, min.z],
-            bounds_max: [max.x, max.y, max.z],
-        })
+            let (min, max) = navmesh.bounds();
+            Ok(NavBakeReport {
+                polygon_count: navmesh.polygons().len(),
+                vertex_count: navmesh.vertices().len(),
+                bounds_min: [min.x, min.y, min.z],
+                bounds_max: [max.x, max.y, max.z],
+            })
+        }
+        #[cfg(not(any(
+            feature = "editor-package-acacia-navigation2d",
+            feature = "editor-package-acacia-navigation3d"
+        )))]
+        {
+            let _ = (vertices, indices, params);
+            Err(PlayError::backend(
+                "navmesh baking is not available in this editor build profile",
+            ))
+        }
     }
 
     fn is_active(&self) -> bool {

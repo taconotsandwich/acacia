@@ -1,8 +1,15 @@
-use std::collections::{BTreeSet, HashSet};
+use std::{
+    collections::{BTreeSet, HashSet},
+    path::{Path, PathBuf},
+};
 
 pub const REQUIRED_ENGINE_PACKAGE: &str = "acacia-core";
 pub const EDITOR_CORE_PACKAGE: &str = "acacia-editor";
 pub const PLATFORM_BUILD_PACKAGE: &str = "acacia-platform-build";
+pub const EDITOR_BUILD_PROFILE_SCHEMA: u32 = 1;
+pub const EDITOR_BUILD_MANIFEST_SCHEMA: u32 = 1;
+pub const EDITOR_BUILD_MANIFEST_FILE: &str = "editor-package-build.json";
+pub const EDITOR_BUILD_PROFILE_DIR: &str = "crates/acacia-engine-packages/profiles/editor";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnginePackageKind {
@@ -59,6 +66,60 @@ impl ResolvedEnginePackages {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct EditorBuildProfile {
+    pub schema: u32,
+    pub id: String,
+    pub name: String,
+    pub packages: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedEditorBuildProfile {
+    pub profile: EditorBuildProfile,
+    pub packages: ResolvedEnginePackages,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditorPackageBuildManifest {
+    pub schema: u32,
+    pub mode: String,
+    pub requested: Vec<String>,
+    pub enabled: Vec<String>,
+    pub managed_defines: String,
+    pub catalog_hash: String,
+}
+
+impl EditorPackageBuildManifest {
+    pub fn new(mode: impl Into<String>, packages: &ResolvedEnginePackages) -> Self {
+        Self {
+            schema: EDITOR_BUILD_MANIFEST_SCHEMA,
+            mode: mode.into(),
+            requested: packages.requested().to_vec(),
+            enabled: packages.enabled().to_vec(),
+            managed_defines: managed_engine_package_defines(packages),
+            catalog_hash: catalog_hash(),
+        }
+    }
+
+    pub fn supports(&self, packages: &ResolvedEnginePackages) -> bool {
+        packages
+            .enabled()
+            .iter()
+            .all(|package| self.enabled.iter().any(|enabled| enabled == package))
+    }
+
+    pub fn missing_packages(&self, packages: &ResolvedEnginePackages) -> Vec<String> {
+        packages
+            .enabled()
+            .iter()
+            .filter(|package| !self.enabled.iter().any(|enabled| enabled == *package))
+            .cloned()
+            .collect()
+    }
+}
+
 pub fn managed_engine_package_defines(packages: &ResolvedEnginePackages) -> String {
     std::iter::once("ACACIA_ENGINE_PACKAGE_FILTERED".to_string())
         .chain(
@@ -81,6 +142,50 @@ pub fn managed_engine_package_define(package: &str) -> String {
         }
     }
     define
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum EditorBuildProfileError {
+    #[error("failed to read editor build profile {path}: {source}")]
+    Read {
+        path: String,
+        source: std::io::Error,
+    },
+
+    #[error("failed to parse editor build profile {path}: {source}")]
+    Parse {
+        path: String,
+        source: toml::de::Error,
+    },
+
+    #[error("editor build profile '{id}' uses schema {actual}; expected {expected}")]
+    UnsupportedSchema {
+        id: String,
+        actual: u32,
+        expected: u32,
+    },
+
+    #[error("editor build profile id '{0}' is invalid")]
+    InvalidId(String),
+
+    #[error("editor build profile file {path} declares id '{id}', expected '{expected}'")]
+    FileIdMismatch {
+        path: String,
+        id: String,
+        expected: String,
+    },
+
+    #[error("editor build profile '{profile_id}' may only use '*' by itself")]
+    WildcardMustBeExclusive { profile_id: String },
+
+    #[error("editor build profile '{profile_id}' has an empty name")]
+    EmptyName { profile_id: String },
+
+    #[error("editor build profile '{0}' was not found")]
+    MissingProfile(String),
+
+    #[error("{0}")]
+    EnginePackages(#[from] EnginePackageError),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -514,6 +619,42 @@ pub fn runtime_cargo_features_for_package(id: &str) -> &'static [&'static str] {
         .unwrap_or(&[])
 }
 
+pub fn editor_cargo_features_for_package(id: &str) -> &'static [&'static str] {
+    match id {
+        "acacia-input" => &["editor-package-acacia-input"],
+        "acacia-render" => &["editor-package-acacia-render"],
+        "acacia-render2d" => &["editor-package-acacia-render2d"],
+        "acacia-render3d" => &["editor-package-acacia-render3d"],
+        "acacia-terrain" => &["editor-package-acacia-terrain"],
+        "acacia-ui" => &["editor-package-acacia-ui"],
+        "acacia-audio" => &["editor-package-acacia-audio"],
+        "acacia-video" => &["editor-package-acacia-video"],
+        "acacia-physics2d" => &["editor-package-acacia-physics2d"],
+        "acacia-physics3d" => &["editor-package-acacia-physics3d"],
+        "acacia-cloth" => &["editor-package-acacia-cloth"],
+        "acacia-animation" => &["editor-package-acacia-animation"],
+        "acacia-camera" => &["editor-package-acacia-camera"],
+        "acacia-navigation2d" => &["editor-package-acacia-navigation2d"],
+        "acacia-navigation3d" => &["editor-package-acacia-navigation3d"],
+        "acacia-storage" => &["editor-package-acacia-storage"],
+        "acacia-particles2d" => &["editor-package-acacia-particles2d"],
+        "acacia-particles3d" => &["editor-package-acacia-particles3d"],
+        "acacia-net" => &["editor-package-acacia-net"],
+        "acacia-collections" => &["editor-package-acacia-collections"],
+        _ => &[],
+    }
+}
+
+pub fn editor_cargo_features_for_packages(packages: &ResolvedEnginePackages) -> Vec<String> {
+    let mut features = BTreeSet::new();
+    for package in packages.enabled() {
+        for feature in editor_cargo_features_for_package(package) {
+            features.insert((*feature).to_string());
+        }
+    }
+    features.into_iter().collect()
+}
+
 pub fn platform_build_targets() -> &'static [PlatformBuildTargetSpec] {
     PLATFORM_BUILD_TARGETS
 }
@@ -534,6 +675,199 @@ pub fn enabled_platform_build_targets(
         .iter()
         .filter(|target| packages.contains(target.package_id))
         .collect()
+}
+
+pub fn editor_build_profile_root(workspace_root: &Path) -> PathBuf {
+    workspace_root.join(EDITOR_BUILD_PROFILE_DIR)
+}
+
+pub fn load_editor_build_profile(
+    path: impl AsRef<Path>,
+) -> Result<EditorBuildProfile, EditorBuildProfileError> {
+    let path = path.as_ref();
+    let text = std::fs::read_to_string(path).map_err(|source| EditorBuildProfileError::Read {
+        path: path.display().to_string(),
+        source,
+    })?;
+    let profile: EditorBuildProfile =
+        toml::from_str(&text).map_err(|source| EditorBuildProfileError::Parse {
+            path: path.display().to_string(),
+            source,
+        })?;
+    validate_editor_build_profile(&profile)?;
+    if let Some(expected) = path.file_stem().and_then(|stem| stem.to_str()) {
+        if profile.id != expected {
+            return Err(EditorBuildProfileError::FileIdMismatch {
+                path: path.display().to_string(),
+                id: profile.id.clone(),
+                expected: expected.to_string(),
+            });
+        }
+    }
+    Ok(profile)
+}
+
+pub fn load_named_editor_build_profile(
+    profile_root: &Path,
+    id: &str,
+) -> Result<EditorBuildProfile, EditorBuildProfileError> {
+    if !is_valid_editor_profile_id(id) {
+        return Err(EditorBuildProfileError::InvalidId(id.to_string()));
+    }
+    let path = profile_root.join(format!("{id}.toml"));
+    if !path.exists() {
+        return Err(EditorBuildProfileError::MissingProfile(id.to_string()));
+    }
+    load_editor_build_profile(path)
+}
+
+pub fn list_editor_build_profiles(
+    profile_root: &Path,
+) -> Result<Vec<EditorBuildProfile>, EditorBuildProfileError> {
+    let mut profiles = Vec::new();
+    let entries =
+        std::fs::read_dir(profile_root).map_err(|source| EditorBuildProfileError::Read {
+            path: profile_root.display().to_string(),
+            source,
+        })?;
+    for entry in entries {
+        let entry = entry.map_err(|source| EditorBuildProfileError::Read {
+            path: profile_root.display().to_string(),
+            source,
+        })?;
+        let path = entry.path();
+        if path.extension().and_then(|ext| ext.to_str()) == Some("toml") {
+            profiles.push(load_editor_build_profile(path)?);
+        }
+    }
+    profiles.sort_by(|left, right| left.id.cmp(&right.id));
+    Ok(profiles)
+}
+
+pub fn resolve_editor_build_profile(
+    profile_root: &Path,
+    id: &str,
+) -> Result<ResolvedEditorBuildProfile, EditorBuildProfileError> {
+    let profile = load_named_editor_build_profile(profile_root, id)?;
+    let packages = resolve_engine_packages(expand_editor_profile_packages(&profile)?)?;
+    Ok(ResolvedEditorBuildProfile { profile, packages })
+}
+
+pub fn resolve_custom_editor_build_packages<I, S>(
+    packages: I,
+) -> Result<ResolvedEnginePackages, EditorBuildProfileError>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    resolve_engine_packages(packages).map_err(EditorBuildProfileError::from)
+}
+
+pub fn catalog_hash() -> String {
+    let mut hash = 0xcbf29ce484222325_u64;
+    for spec in CATALOG {
+        feed_hash(&mut hash, spec.id);
+        feed_hash(&mut hash, spec.display_name);
+        feed_hash(&mut hash, spec.description);
+        feed_hash(&mut hash, engine_package_kind_token(spec.kind));
+        feed_hash(&mut hash, engine_package_domain_token(spec.domain));
+        for required in spec.requires {
+            feed_hash(&mut hash, required);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.runtime_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "\n");
+    }
+    format!("{hash:016x}")
+}
+
+pub fn editor_package_manifest_candidates_from_executable(executable: &Path) -> Vec<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(macos_dir) = executable.parent() {
+        if macos_dir.file_name().and_then(|name| name.to_str()) == Some("MacOS") {
+            if let Some(contents_dir) = macos_dir.parent() {
+                candidates.push(
+                    contents_dir
+                        .join("Resources")
+                        .join(EDITOR_BUILD_MANIFEST_FILE),
+                );
+            }
+        }
+        candidates.push(macos_dir.join(EDITOR_BUILD_MANIFEST_FILE));
+    }
+    candidates
+}
+
+fn validate_editor_build_profile(
+    profile: &EditorBuildProfile,
+) -> Result<(), EditorBuildProfileError> {
+    if profile.schema != EDITOR_BUILD_PROFILE_SCHEMA {
+        return Err(EditorBuildProfileError::UnsupportedSchema {
+            id: profile.id.clone(),
+            actual: profile.schema,
+            expected: EDITOR_BUILD_PROFILE_SCHEMA,
+        });
+    }
+    if !is_valid_editor_profile_id(&profile.id) {
+        return Err(EditorBuildProfileError::InvalidId(profile.id.clone()));
+    }
+    if profile.name.trim().is_empty() {
+        return Err(EditorBuildProfileError::EmptyName {
+            profile_id: profile.id.clone(),
+        });
+    }
+    Ok(())
+}
+
+fn expand_editor_profile_packages(
+    profile: &EditorBuildProfile,
+) -> Result<Vec<String>, EditorBuildProfileError> {
+    if profile.packages.iter().any(|package| package == "*") {
+        if profile.packages.len() != 1 {
+            return Err(EditorBuildProfileError::WildcardMustBeExclusive {
+                profile_id: profile.id.clone(),
+            });
+        }
+        return Ok(CATALOG
+            .iter()
+            .filter(|spec| spec.kind == EnginePackageKind::Optional)
+            .map(|spec| spec.id.to_string())
+            .collect());
+    }
+    Ok(profile.packages.clone())
+}
+
+fn is_valid_editor_profile_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+}
+
+fn feed_hash(hash: &mut u64, text: &str) {
+    for byte in text.bytes() {
+        *hash ^= u64::from(byte);
+        *hash = hash.wrapping_mul(0x100000001b3);
+    }
+}
+
+fn engine_package_kind_token(kind: EnginePackageKind) -> &'static str {
+    match kind {
+        EnginePackageKind::Required => "required",
+        EnginePackageKind::Optional => "optional",
+    }
+}
+
+fn engine_package_domain_token(domain: EnginePackageDomain) -> &'static str {
+    match domain {
+        EnginePackageDomain::Core => "core",
+        EnginePackageDomain::Editor => "editor",
+        EnginePackageDomain::Feature => "feature",
+        EnginePackageDomain::BuildFoundation => "build-foundation",
+        EnginePackageDomain::Platform => "platform",
+    }
 }
 
 pub fn resolve_engine_packages<I, S>(
@@ -682,6 +1016,36 @@ mod tests {
     }
 
     #[test]
+    fn editor_cargo_features_follow_resolved_package_set() {
+        let resolved = resolve_engine_packages(["acacia-ui", "acacia-render2d"]).unwrap();
+        let features = editor_cargo_features_for_packages(&resolved);
+
+        assert!(features.contains(&"editor-package-acacia-input".to_string()));
+        assert!(features.contains(&"editor-package-acacia-render".to_string()));
+        assert!(features.contains(&"editor-package-acacia-render2d".to_string()));
+        assert!(features.contains(&"editor-package-acacia-ui".to_string()));
+        assert!(!features.contains(&"editor-package-acacia-render3d".to_string()));
+        assert!(!features.contains(&"editor-package-acacia-audio".to_string()));
+    }
+
+    #[test]
+    fn ui_package_stays_render_dimension_neutral_for_editor_builds() {
+        let resolved = resolve_engine_packages(["acacia-ui"]).unwrap();
+        let features = editor_cargo_features_for_packages(&resolved);
+
+        assert!(resolved.contains("acacia-input"));
+        assert!(resolved.contains("acacia-render"));
+        assert!(resolved.contains("acacia-ui"));
+        assert!(!resolved.contains("acacia-render2d"));
+        assert!(!resolved.contains("acacia-render3d"));
+        assert!(features.contains(&"editor-package-acacia-input".to_string()));
+        assert!(features.contains(&"editor-package-acacia-render".to_string()));
+        assert!(features.contains(&"editor-package-acacia-ui".to_string()));
+        assert!(!features.contains(&"editor-package-acacia-render2d".to_string()));
+        assert!(!features.contains(&"editor-package-acacia-render3d".to_string()));
+    }
+
+    #[test]
     fn terrain_is_its_own_3d_render_package() {
         let resolved = resolve_engine_packages(["acacia-terrain"]).unwrap();
         assert!(resolved.contains("acacia-render"));
@@ -750,6 +1114,103 @@ mod tests {
         assert_eq!(
             managed_engine_package_define("acacia-particles2d"),
             "ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D"
+        );
+    }
+
+    #[test]
+    fn editor_profile_tomls_resolve_through_catalog() {
+        let root = editor_build_profile_root(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .as_path(),
+        );
+        let profiles = list_editor_build_profiles(&root).unwrap();
+        let ids = profiles
+            .iter()
+            .map(|profile| profile.id.as_str())
+            .collect::<Vec<_>>();
+
+        assert_eq!(ids, ["2d", "3d", "core", "full"]);
+
+        let core = resolve_editor_build_profile(&root, "core").unwrap();
+        assert_eq!(
+            core.packages.requested(),
+            &["acacia-ui".to_string(), "acacia-storage".to_string()] as &[String]
+        );
+        assert!(core.packages.contains(REQUIRED_ENGINE_PACKAGE));
+        assert!(core.packages.contains(EDITOR_CORE_PACKAGE));
+        assert!(core.packages.contains("acacia-input"));
+        assert!(core.packages.contains("acacia-render"));
+        assert!(core.packages.contains("acacia-storage"));
+        assert!(core.packages.contains("acacia-ui"));
+        assert!(!core.packages.contains("acacia-render2d"));
+        assert!(!core.packages.contains("acacia-render3d"));
+
+        let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
+        assert!(two_d.packages.contains("acacia-render2d"));
+        assert!(two_d.packages.contains("acacia-render"));
+        assert!(!two_d.packages.contains("acacia-render3d"));
+
+        let three_d = resolve_editor_build_profile(&root, "3d").unwrap();
+        assert!(three_d.packages.contains("acacia-render3d"));
+        assert!(three_d.packages.contains("acacia-terrain"));
+        assert!(!three_d.packages.contains("acacia-render2d"));
+    }
+
+    #[test]
+    fn full_editor_profile_expands_all_optional_catalog_packages() {
+        let root = editor_build_profile_root(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .as_path(),
+        );
+        let full = resolve_editor_build_profile(&root, "full").unwrap();
+
+        for spec in CATALOG {
+            assert!(
+                full.packages.contains(spec.id),
+                "full editor profile should include {}",
+                spec.id
+            );
+        }
+        assert_eq!(
+            full.packages.requested().len(),
+            CATALOG
+                .iter()
+                .filter(|spec| spec.kind == EnginePackageKind::Optional)
+                .count()
+        );
+    }
+
+    #[test]
+    fn editor_package_build_manifest_reports_missing_packages() {
+        let full = resolve_engine_packages(["acacia-render3d"]).unwrap();
+        let core = resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
+        let manifest = EditorPackageBuildManifest::new("core", &core);
+
+        assert!(!manifest.supports(&full));
+        assert_eq!(
+            manifest.missing_packages(&full),
+            vec!["acacia-render".to_string(), "acacia-render3d".to_string()]
+        );
+    }
+
+    #[test]
+    fn editor_manifest_path_candidates_cover_app_and_plain_binary() {
+        let app_exe = Path::new("/tmp/acacia.app/Contents/MacOS/acacia");
+        let candidates = editor_package_manifest_candidates_from_executable(app_exe);
+        assert_eq!(
+            candidates,
+            vec![
+                PathBuf::from("/tmp/acacia.app/Contents/Resources/editor-package-build.json"),
+                PathBuf::from("/tmp/acacia.app/Contents/MacOS/editor-package-build.json")
+            ]
+        );
+
+        let binary = Path::new("/tmp/target/debug/acacia-editor-shell");
+        assert_eq!(
+            editor_package_manifest_candidates_from_executable(binary),
+            vec![PathBuf::from("/tmp/target/debug/editor-package-build.json")]
         );
     }
 }

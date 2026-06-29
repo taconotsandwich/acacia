@@ -25,5 +25,5 @@ wgpu.workspace = true
 [dev-dependencies]
 acacia-import = { path = "../acacia-import" }
 image.workspace = true
-naga = { version = "28", features = ["wgsl-in"] }
+naga = { version = "=28.0.0", features = ["wgsl-in"] }
 proptest.workspace = true

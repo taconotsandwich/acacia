@@ -7,6 +7,11 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+use acacia_engine_packages::{
+    editor_build_profile_root, editor_cargo_features_for_packages, managed_engine_package_defines,
+    package_spec, resolve_editor_build_profile, resolve_engine_packages,
+    EditorPackageBuildManifest, ResolvedEnginePackages,
+};
 use serde_json::{json, Value};
 #[cfg(unix)]
 use std::os::unix::process::ExitStatusExt;
@@ -32,6 +37,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     match command.as_str() {
         "actions" => actions(args),
         "check-bindgen" => check_bindgen(),
+        "editor-build-plan" => editor_build_plan(args),
         "verify" => verify(args),
         "help" | "-h" | "--help" => {
             print_help();
@@ -129,7 +135,227 @@ fn print_help() {
     println!();
     println!("  acacia-dev actions [--coverage|--json]");
     println!("  acacia-dev check-bindgen");
+    println!("  acacia-dev editor-build-plan [--engine-packages <profile|package-list>] [--manifest-out <path>] [--format json|shell]");
     println!("  acacia-dev verify [fast|editor|replay|ui-doc|input|viewport|tilemap|coreclr|gpu|gpu-runtime|gpu-readback|gpu-shell|ui-linux|ui-mac|dogfood|dogfood-runtime|release|build-matrix|device-smoke|mac|linux|android|all-available|all-strict|all] [--list|--dry-run|--keep-going|--json|--only <text>|--skip <text>|--timeout <seconds>|--log-dir <path>|--actions]");
+}
+
+fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
+    let options = EditorBuildPlanOptions::parse(args)?;
+    if options.help {
+        print_editor_build_plan_help();
+        return Ok(());
+    }
+
+    let root = workspace_root()?;
+    let profile_root = editor_build_profile_root(&root);
+    let plan = resolve_editor_build_plan(&profile_root, &options.engine_packages)?;
+    let cargo_features = editor_cargo_features_for_packages(&plan.packages);
+    if let Some(path) = &options.manifest_out {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|err| format!("create {}: {err}", parent.display()))?;
+        }
+        let text = serde_json::to_string_pretty(&plan.manifest)
+            .map_err(|err| format!("serialize editor package build manifest: {err}"))?;
+        std::fs::write(path, text).map_err(|err| format!("write {}: {err}", path.display()))?;
+    }
+
+    match options.format {
+        EditorBuildPlanFormat::Json => {
+            println!(
+                "{}",
+                json!({
+                    "source": plan.source,
+                    "mode": plan.mode,
+                    "profileName": plan.profile_name,
+                    "manifestPath": options.manifest_out.as_ref().map(|path| path.display().to_string()),
+                    "requested": plan.packages.requested(),
+                    "enabled": plan.packages.enabled(),
+                    "managedDefines": managed_engine_package_defines(&plan.packages),
+                    "cargoFeatures": cargo_features,
+                    "manifest": plan.manifest,
+                })
+            );
+        }
+        EditorBuildPlanFormat::Shell => {
+            println!("source={}", plan.source);
+            println!("mode={}", plan.mode);
+            println!("profile_name={}", plan.profile_name.unwrap_or_default());
+            println!(
+                "manifest_path={}",
+                options
+                    .manifest_out
+                    .as_ref()
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_default()
+            );
+            println!(
+                "managed_defines={}",
+                managed_engine_package_defines(&plan.packages)
+            );
+            println!("requested={}", plan.packages.requested().join(","));
+            println!("enabled={}", plan.packages.enabled().join(","));
+            println!("cargo_features={}", cargo_features.join(","));
+        }
+    }
+    Ok(())
+}
+
+fn print_editor_build_plan_help() {
+    println!("acacia-dev editor-build-plan");
+    println!();
+    println!("  --engine-packages <profile|package-list>  editor profile id or comma-separated package ids; custom lists include the core profile");
+    println!("  --manifest-out <path>                     write editor-package-build.json");
+    println!("  --format json|shell                       output format; defaults to json");
+    println!("  --json                                    alias for --format json");
+    println!("  --shell                                   alias for --format shell");
+    println!("  --help                                    show this help");
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct EditorBuildPlanOptions {
+    engine_packages: String,
+    manifest_out: Option<PathBuf>,
+    format: EditorBuildPlanFormat,
+    help: bool,
+}
+
+impl EditorBuildPlanOptions {
+    fn parse(args: Vec<String>) -> Result<Self, String> {
+        let mut options = Self {
+            engine_packages: "full".to_string(),
+            manifest_out: None,
+            format: EditorBuildPlanFormat::Json,
+            help: false,
+        };
+        let mut args = args.into_iter();
+        while let Some(arg) = args.next() {
+            if let Some(value) = arg.strip_prefix("--engine-packages=") {
+                options.engine_packages = non_empty_arg("--engine-packages", value)?;
+            } else if arg == "--engine-packages" {
+                let value = args
+                    .next()
+                    .ok_or_else(|| "--engine-packages requires a value".to_string())?;
+                options.engine_packages = non_empty_arg("--engine-packages", &value)?;
+            } else if let Some(value) = arg.strip_prefix("--manifest-out=") {
+                options.manifest_out = Some(PathBuf::from(non_empty_arg("--manifest-out", value)?));
+            } else if arg == "--manifest-out" {
+                let value = args
+                    .next()
+                    .ok_or_else(|| "--manifest-out requires a value".to_string())?;
+                options.manifest_out =
+                    Some(PathBuf::from(non_empty_arg("--manifest-out", &value)?));
+            } else if let Some(value) = arg.strip_prefix("--format=") {
+                options.format = EditorBuildPlanFormat::parse(value)?;
+            } else if arg == "--format" {
+                let value = args
+                    .next()
+                    .ok_or_else(|| "--format requires a value".to_string())?;
+                options.format = EditorBuildPlanFormat::parse(&value)?;
+            } else if arg == "--json" {
+                options.format = EditorBuildPlanFormat::Json;
+            } else if arg == "--shell" {
+                options.format = EditorBuildPlanFormat::Shell;
+            } else if matches!(arg.as_str(), "help" | "-h" | "--help") {
+                options.help = true;
+            } else {
+                return Err(format!("unknown editor-build-plan option '{arg}'"));
+            }
+        }
+        Ok(options)
+    }
+}
+
+fn non_empty_arg(name: &str, value: &str) -> Result<String, String> {
+    let value = value.trim();
+    if value.is_empty() {
+        Err(format!("{name} requires a non-empty value"))
+    } else {
+        Ok(value.to_string())
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum EditorBuildPlanFormat {
+    Json,
+    Shell,
+}
+
+impl EditorBuildPlanFormat {
+    fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "json" => Ok(Self::Json),
+            "shell" => Ok(Self::Shell),
+            other => Err(format!("unknown editor-build-plan format '{other}'")),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct EditorBuildPlan {
+    source: String,
+    mode: String,
+    profile_name: Option<String>,
+    packages: ResolvedEnginePackages,
+    manifest: EditorPackageBuildManifest,
+}
+
+fn resolve_editor_build_plan(
+    profile_root: &Path,
+    selection: &str,
+) -> Result<EditorBuildPlan, String> {
+    let selection = selection.trim();
+    if selection.is_empty() {
+        return Err("editor build package selection must not be empty".to_string());
+    }
+
+    let (source, mode, profile_name, packages) =
+        if selection.contains(',') || package_spec(selection).is_some() {
+            let requested = selection
+                .split(',')
+                .map(str::trim)
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>();
+            if requested.is_empty() {
+                return Err(
+                    "custom editor package selection must name at least one package".to_string(),
+                );
+            }
+            let packages = resolve_custom_editor_build_packages(profile_root, requested)?;
+            ("custom".to_string(), "custom".to_string(), None, packages)
+        } else {
+            let resolved = resolve_editor_build_profile(profile_root, selection)
+                .map_err(|err| err.to_string())?;
+            (
+                "profile".to_string(),
+                resolved.profile.id,
+                Some(resolved.profile.name),
+                resolved.packages,
+            )
+        };
+
+    let manifest = EditorPackageBuildManifest::new(mode.clone(), &packages);
+    Ok(EditorBuildPlan {
+        source,
+        mode,
+        profile_name,
+        packages,
+        manifest,
+    })
+}
+
+fn resolve_custom_editor_build_packages(
+    profile_root: &Path,
+    requested: Vec<&str>,
+) -> Result<ResolvedEnginePackages, String> {
+    let core = resolve_editor_build_profile(profile_root, "core").map_err(|err| err.to_string())?;
+    let mut packages = core.packages.requested().to_vec();
+    for package in requested {
+        if !packages.iter().any(|existing| existing == package) {
+            packages.push(package.to_string());
+        }
+    }
+    resolve_engine_packages(packages.iter().map(String::as_str)).map_err(|err| err.to_string())
 }
 
 fn check_bindgen() -> Result<(), String> {
@@ -2893,6 +3119,80 @@ mod tests {
         assert!(VerifyOptions::parse(vec!["--timeout".into()]).is_err());
         assert!(VerifyOptions::parse(vec!["--only".into()]).is_err());
         assert!(VerifyOptions::parse(vec!["--log-dir".into()]).is_err());
+    }
+
+    #[test]
+    fn parses_editor_build_plan_options() {
+        let options = EditorBuildPlanOptions::parse(vec![
+            "--engine-packages=2d".into(),
+            "--manifest-out".into(),
+            "target/editor-package-build.json".into(),
+            "--shell".into(),
+        ])
+        .unwrap();
+
+        assert_eq!(options.engine_packages, "2d");
+        assert_eq!(
+            options.manifest_out,
+            Some(PathBuf::from("target/editor-package-build.json"))
+        );
+        assert_eq!(options.format, EditorBuildPlanFormat::Shell);
+    }
+
+    #[test]
+    fn editor_build_plan_resolves_named_toml_profile() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let profile_root = editor_build_profile_root(&workspace);
+
+        let plan = resolve_editor_build_plan(&profile_root, "2d").unwrap();
+
+        assert_eq!(plan.source, "profile");
+        assert_eq!(plan.mode, "2d");
+        assert_eq!(plan.profile_name, Some("2D Editor".to_string()));
+        assert!(plan.packages.contains("acacia-render"));
+        assert!(plan.packages.contains("acacia-render2d"));
+        assert!(!plan.packages.contains("acacia-render3d"));
+        assert_eq!(plan.manifest.mode, "2d");
+        let features = editor_cargo_features_for_packages(&plan.packages);
+        assert!(features.contains(&"editor-package-acacia-render2d".to_string()));
+        assert!(!features.contains(&"editor-package-acacia-render3d".to_string()));
+    }
+
+    #[test]
+    fn editor_build_plan_resolves_custom_package_list() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let profile_root = editor_build_profile_root(&workspace);
+
+        let plan = resolve_editor_build_plan(&profile_root, "acacia-render2d,acacia-ui").unwrap();
+
+        assert_eq!(plan.source, "custom");
+        assert_eq!(plan.mode, "custom");
+        assert_eq!(plan.profile_name, None);
+        assert!(plan.packages.contains("acacia-storage"));
+        assert!(plan.packages.contains("acacia-render"));
+        assert!(plan.packages.contains("acacia-render2d"));
+        assert!(plan.packages.contains("acacia-ui"));
+        assert_eq!(
+            plan.packages.requested(),
+            &[
+                "acacia-ui".to_string(),
+                "acacia-storage".to_string(),
+                "acacia-render2d".to_string()
+            ] as &[String]
+        );
+        let features = editor_cargo_features_for_packages(&plan.packages);
+        assert!(features.contains(&"editor-package-acacia-render2d".to_string()));
+        assert!(features.contains(&"editor-package-acacia-ui".to_string()));
+    }
+
+    #[test]
+    fn editor_build_plan_rejects_unknown_selection() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let profile_root = editor_build_profile_root(&workspace);
+
+        let err = resolve_editor_build_plan(&profile_root, "does-not-exist").unwrap_err();
+
+        assert!(err.contains("was not found"));
     }
 
     #[test]

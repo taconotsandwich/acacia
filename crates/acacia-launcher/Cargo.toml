@@ -11,20 +11,20 @@ path = "src/main.rs"
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-project = { path = "../acacia-project" }
 dirs = { workspace = true }
-opener = { version = "0.8", features = ["reveal"] }
+opener = { version = "=0.8.5", features = ["reveal"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
-slint = "1.16"
+slint = "=1.16.0"
 thiserror = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-foundation = { version = "0.3.2", features = ["NSError", "NSFileManager", "NSURL"] }
+objc2-foundation = { version = "=0.3.2", features = ["NSError", "NSFileManager", "NSURL"] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
-trash = "5.2.6"
+trash = "=5.2.6"
 
 [dev-dependencies]
 tempfile = { workspace = true }
 
 [build-dependencies]
-slint-build = "1.16"
+slint-build = "=1.16.0"

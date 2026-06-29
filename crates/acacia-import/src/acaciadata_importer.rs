@@ -7,22 +7,30 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_animation::clip::RootMotionTrack;
+#[cfg(feature = "acacia-animation")]
+use acacia_animation::clip::{LoopMode, RootMotionTrack};
+#[cfg(feature = "acacia-animation")]
 use acacia_animation::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
 use acacia_asset::{
     hash_bytes, hash_file, read_acaciadata_type_header, AssetRegistryError, ImportContext,
     ImportOutput, ImportResult, Importer,
 };
 use acacia_core::AssetId;
+#[cfg(feature = "acacia-render2d")]
 use acacia_render2d::sprite_asset::StoredAnimationClip2D;
-use acacia_render2d::{LoopMode, PlaybackDirection};
+#[cfg(feature = "acacia-render2d")]
+use acacia_render2d::PlaybackDirection;
+#[cfg(feature = "acacia-animation")]
 use glam::{Quat, Vec3};
 use serde::Deserialize;
 
 pub const ACACIADATA_IMPORTER_VERSION: &str = "1";
+#[cfg(feature = "acacia-render2d")]
 const ANIMATION_CLIP_2D_SCHEMA: &str = "acacia.animation_clip_2d.v1";
+#[cfg(feature = "acacia-animation")]
 const ANIMATION_CLIP_3D_SCHEMA: &str = "acacia.animation_clip_3d.v1";
 
+#[cfg(feature = "acacia-render2d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip2DDocument {
@@ -38,6 +46,7 @@ struct AnimationClip2DDocument {
     frames: Vec<AnimationClip2DFrame>,
 }
 
+#[cfg(feature = "acacia-render2d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip2DFrame {
@@ -46,6 +55,7 @@ struct AnimationClip2DFrame {
     duration: Option<f32>,
 }
 
+#[cfg(feature = "acacia-animation")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip3DDocument {
@@ -68,6 +78,7 @@ struct AnimationClip3DDocument {
     root_motion: Option<AnimationClip3DRootMotionDocument>,
 }
 
+#[cfg(feature = "acacia-animation")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip3DBoneTrackDocument {
@@ -77,6 +88,7 @@ struct AnimationClip3DBoneTrackDocument {
     scales: AnimationCurveDocument<[f32; 3]>,
 }
 
+#[cfg(feature = "acacia-animation")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip3DMorphTrackDocument {
@@ -84,6 +96,7 @@ struct AnimationClip3DMorphTrackDocument {
     weights: AnimationCurveDocument<f32>,
 }
 
+#[cfg(feature = "acacia-animation")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip3DRootMotionDocument {
@@ -91,6 +104,7 @@ struct AnimationClip3DRootMotionDocument {
     rotations: AnimationCurveDocument<[f32; 4]>,
 }
 
+#[cfg(feature = "acacia-animation")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationCurveDocument<T> {
@@ -99,6 +113,7 @@ struct AnimationCurveDocument<T> {
     keyframes: Vec<AnimationKeyframeDocument<T>>,
 }
 
+#[cfg(feature = "acacia-animation")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationKeyframeDocument<T> {
@@ -106,14 +121,17 @@ struct AnimationKeyframeDocument<T> {
     value: T,
 }
 
+#[cfg(feature = "acacia-animation")]
 fn default_loop_mode_once() -> LoopMode {
     LoopMode::Once
 }
 
+#[cfg(feature = "acacia-animation")]
 fn default_interpolation_linear() -> InterpolationMode {
     InterpolationMode::Linear
 }
 
+#[cfg(feature = "acacia-animation")]
 fn ensure_finite(value: f32, field: &str, source_path: &str) -> Result<f32, AssetRegistryError> {
     if value.is_finite() {
         Ok(value)
@@ -124,6 +142,7 @@ fn ensure_finite(value: f32, field: &str, source_path: &str) -> Result<f32, Asse
     }
 }
 
+#[cfg(feature = "acacia-animation")]
 fn vec3_from_array(
     value: [f32; 3],
     field: &str,
@@ -135,6 +154,7 @@ fn vec3_from_array(
     Ok(Vec3::new(value[0], value[1], value[2]))
 }
 
+#[cfg(feature = "acacia-animation")]
 fn quat_from_array(
     value: [f32; 4],
     field: &str,
@@ -152,6 +172,7 @@ fn quat_from_array(
     Ok(quat.normalize())
 }
 
+#[cfg(feature = "acacia-animation")]
 fn animation_curve_from_document<T, U>(
     curve: AnimationCurveDocument<T>,
     field: &str,
@@ -178,6 +199,7 @@ where
     Ok(AnimationCurve::new(keyframes, curve.interpolation))
 }
 
+#[cfg(feature = "acacia-animation")]
 fn animation_curve_vec3_from_document(
     curve: AnimationCurveDocument<[f32; 3]>,
     field: &str,
@@ -186,6 +208,7 @@ fn animation_curve_vec3_from_document(
     animation_curve_from_document(curve, field, source_path, vec3_from_array)
 }
 
+#[cfg(feature = "acacia-animation")]
 fn animation_curve_quat_from_document(
     curve: AnimationCurveDocument<[f32; 4]>,
     field: &str,
@@ -194,6 +217,7 @@ fn animation_curve_quat_from_document(
     animation_curve_from_document(curve, field, source_path, quat_from_array)
 }
 
+#[cfg(feature = "acacia-animation")]
 fn animation_curve_f32_from_document(
     curve: AnimationCurveDocument<f32>,
     field: &str,
@@ -222,8 +246,18 @@ impl Importer for AcaciaDataImporter {
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
         match read_acaciadata_type_header(source).as_deref() {
+            #[cfg(feature = "acacia-render2d")]
             Some("AnimationClip2D") => import_animation_clip_2d(ctx),
+            #[cfg(not(feature = "acacia-render2d"))]
+            Some("AnimationClip2D") => {
+                unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-render2d")
+            }
+            #[cfg(feature = "acacia-animation")]
             Some("AnimationClip3D") => import_animation_clip_3d(ctx),
+            #[cfg(not(feature = "acacia-animation"))]
+            Some("AnimationClip3D") => {
+                unsupported_typed_acaciadata(ctx, "AnimationClip3D", "acacia-animation")
+            }
             Some(type_name) => copy_typed_acaciadata(ctx, type_name.to_string()),
             None => copy_typed_acaciadata(ctx, "TextAsset".to_string()),
         }
@@ -251,6 +285,19 @@ fn copy_typed_acaciadata(
     ))
 }
 
+#[cfg(any(not(feature = "acacia-render2d"), not(feature = "acacia-animation")))]
+fn unsupported_typed_acaciadata(
+    ctx: &ImportContext,
+    type_name: &str,
+    package: &str,
+) -> Result<ImportResult, AssetRegistryError> {
+    Err(AssetRegistryError::Import(format!(
+        "{} requires engine package {package} to import {type_name}",
+        ctx.source_path
+    )))
+}
+
+#[cfg(feature = "acacia-render2d")]
 fn import_animation_clip_2d(ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
     let text = fs::read_to_string(&ctx.source_path)?;
     let file: AnimationClip2DDocument = toml::from_str(&text).map_err(|err| {
@@ -327,6 +374,7 @@ fn import_animation_clip_2d(ctx: &mut ImportContext) -> Result<ImportResult, Ass
     )
 }
 
+#[cfg(feature = "acacia-animation")]
 fn import_animation_clip_3d(ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
     let text = fs::read_to_string(&ctx.source_path)?;
     let file: AnimationClip3DDocument = toml::from_str(&text).map_err(|err| {

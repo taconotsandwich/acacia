@@ -46,13 +46,16 @@ impl ThumbnailCache {
         } else if is_video_asset(&asset.kind, &asset.path) {
             // Poster-frame preview: the first decoded frame of the clip, cached
             // under the same `(id, fingerprint)` key as image previews.
-            let key = (asset.id.clone(), asset.import_fingerprint.clone());
-            if let Some(image) = self.images.borrow().get(&key) {
-                return image.clone();
-            }
-            if let Some(image) = decode_video_poster(project_path, &asset.path) {
-                self.images.borrow_mut().insert(key, image.clone());
-                return image;
+            #[cfg(feature = "editor-package-acacia-video")]
+            {
+                let key = (asset.id.clone(), asset.import_fingerprint.clone());
+                if let Some(image) = self.images.borrow().get(&key) {
+                    return image.clone();
+                }
+                if let Some(image) = decode_video_poster(project_path, &asset.path) {
+                    self.images.borrow_mut().insert(key, image.clone());
+                    return image;
+                }
             }
         }
         self.placeholder_for_kind(&asset.kind)
@@ -125,6 +128,7 @@ pub(crate) fn is_video_asset(kind: &str, path: &str) -> bool {
 /// Decode a clip's first frame into a clamped thumbnail. The decoders bake the
 /// whole clip up front (no cheap single-frame seek yet), so this is gated to
 /// cache misses; a future streaming decoder would make poster extraction cheap.
+#[cfg(feature = "editor-package-acacia-video")]
 fn decode_video_poster(project_path: &str, asset_path: &str) -> Option<Image> {
     let source = asset_path.split('#').next().unwrap_or(asset_path);
     let full = Path::new(project_path).join("assets").join(source);
@@ -270,6 +274,7 @@ mod tests {
         bytes
     }
 
+    #[cfg(feature = "editor-package-acacia-video")]
     #[test]
     fn decodes_video_poster_frame_into_a_clamped_thumbnail() {
         let project = unique_temp_dir();

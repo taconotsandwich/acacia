@@ -1,0 +1,19 @@
+schema = 1
+id = "2d"
+name = "2D Editor"
+packages = [
+  "acacia-input",
+  "acacia-render2d",
+  "acacia-ui",
+  "acacia-camera",
+  "acacia-animation",
+  "acacia-timeline",
+  "acacia-audio",
+  "acacia-video",
+  "acacia-physics2d",
+  "acacia-navigation2d",
+  "acacia-particles2d",
+  "acacia-storage",
+  "acacia-collections",
+  "acacia-platform-macos",
+]

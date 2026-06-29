@@ -23,7 +23,9 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
-use crate::emitter::{ParticleEmitter, ParticleEmitter2D};
+use crate::emitter::ParticleEmitter;
+#[cfg(feature = "particles2d")]
+use crate::emitter::ParticleEmitter2D;
 
 /// Register node descriptors for both particle emitter components.
 ///
@@ -33,6 +35,7 @@ use crate::emitter::{ParticleEmitter, ParticleEmitter2D};
 /// registered the emitters) is a no-op.
 pub fn register_emitter_descriptors(registry: &mut NodeComponentRegistry) {
     register_particle_emitter_descriptor(registry);
+    #[cfg(feature = "particles2d")]
     register_particle_emitter_2d_descriptor(registry);
 }
 
@@ -50,6 +53,7 @@ pub fn register_particle_emitter_descriptor(registry: &mut NodeComponentRegistry
 
 /// Register the [`ParticleEmitter2D`] node descriptor under the key
 /// `acacia.particles2d.ParticleSystem2D`.
+#[cfg(feature = "particles2d")]
 pub fn register_particle_emitter_2d_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("ParticleEmitter2D").is_some() {
         return;

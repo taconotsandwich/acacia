@@ -3,27 +3,81 @@ name = "acacia-editor-manifest"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = [
+    "editor-package-acacia-render",
+    "editor-package-acacia-render2d",
+    "editor-package-acacia-render3d",
+    "editor-package-acacia-terrain",
+    "editor-package-acacia-ui",
+    "editor-package-acacia-audio",
+    "editor-package-acacia-video",
+    "editor-package-acacia-physics2d",
+    "editor-package-acacia-physics3d",
+    "editor-package-acacia-cloth",
+    "editor-package-acacia-animation",
+    "editor-package-acacia-navigation2d",
+    "editor-package-acacia-navigation3d",
+    "editor-package-acacia-particles2d",
+    "editor-package-acacia-particles3d",
+]
+editor-package-acacia-render = ["dep:acacia-render"]
+editor-package-acacia-render2d = [
+    "dep:acacia-light2d",
+    "dep:acacia-render2d",
+    "dep:acacia-tilemap",
+    "editor-package-acacia-render",
+]
+editor-package-acacia-render3d = ["editor-package-acacia-render"]
+editor-package-acacia-terrain = [
+    "dep:acacia-terrain",
+    "editor-package-acacia-render3d",
+]
+editor-package-acacia-ui = ["dep:acacia-ui", "editor-package-acacia-render"]
+editor-package-acacia-audio = ["dep:acacia-audio"]
+editor-package-acacia-video = ["dep:acacia-video"]
+editor-package-acacia-physics2d = ["dep:acacia-physics2d"]
+editor-package-acacia-physics3d = ["dep:acacia-physics"]
+editor-package-acacia-cloth = [
+    "dep:acacia-cloth",
+    "editor-package-acacia-physics3d",
+    "editor-package-acacia-render3d",
+]
+editor-package-acacia-animation = ["dep:acacia-animation"]
+editor-package-acacia-navigation2d = ["dep:acacia-navigation"]
+editor-package-acacia-navigation3d = ["dep:acacia-navigation"]
+editor-package-acacia-particles2d = [
+    "dep:acacia-vfx",
+    "acacia-vfx/particles2d",
+    "editor-package-acacia-render2d",
+]
+editor-package-acacia-particles3d = [
+    "dep:acacia-vfx",
+    "acacia-vfx/particles3d",
+    "editor-package-acacia-render3d",
+]
+
 [dependencies]
-acacia-animation = { path = "../acacia-animation" }
+acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app" }
-acacia-audio = { path = "../acacia-audio" }
-acacia-cloth = { path = "../acacia-cloth" }
+acacia-audio = { path = "../acacia-audio", optional = true }
+acacia-cloth = { path = "../acacia-cloth", optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
-acacia-light2d = { path = "../acacia-light2d" }
-acacia-navigation = { path = "../acacia-navigation" }
+acacia-light2d = { path = "../acacia-light2d", optional = true }
+acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-node = { path = "../acacia-node" }
-acacia-physics = { path = "../acacia-physics" }
-acacia-physics2d = { path = "../acacia-physics2d" }
-acacia-render = { path = "../acacia-render" }
-acacia-render2d = { path = "../acacia-render2d" }
-acacia-terrain = { path = "../acacia-terrain" }
-acacia-tilemap = { path = "../acacia-tilemap" }
-acacia-ui = { path = "../acacia-ui" }
-acacia-vfx = { path = "../acacia-vfx" }
+acacia-physics = { path = "../acacia-physics", optional = true }
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
+acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-terrain = { path = "../acacia-terrain", optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", optional = true }
+acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 # `world`-only: we harvest the VideoPlayer authoring descriptor, not the UI /
 # audio / GPU cutscene paths (those features pull device/window/codec deps the
 # headless manifest build neither needs nor exercises).
-acacia-video = { path = "../acacia-video", default-features = false, features = ["world"] }
+acacia-video = { path = "../acacia-video", default-features = false, features = ["world"], optional = true }
 serde_json.workspace = true
 toml.workspace = true

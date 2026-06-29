@@ -21,6 +21,7 @@ use acacia_render::{
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
+#[cfg(feature = "acacia-ui")]
 use acacia_ui_paint::{UiOverlayFeature, UiScreenCameraFeature, UiWorldSpaceFeature};
 
 fn builtin_feature(id: &str, settings: &toml::Table) -> Result<Box<dyn RenderFeature>, String> {
@@ -153,8 +154,11 @@ fn builtin_feature(id: &str, settings: &toml::Table) -> Result<Box<dyn RenderFea
                 },
             )))
         }
+        #[cfg(feature = "acacia-ui")]
         "acacia::ui_overlay" => Ok(Box::new(UiOverlayFeature)),
+        #[cfg(feature = "acacia-ui")]
         "acacia::ui_screen_camera" => Ok(Box::new(UiScreenCameraFeature)),
+        #[cfg(feature = "acacia-ui")]
         "acacia::ui_world_space" => Ok(Box::new(UiWorldSpaceFeature)),
         "acacia::composite" => Ok(Box::new(CompositeFeature)),
         "acacia::gpu_cull" => Ok(Box::new(acacia_render::GpuCullFeature {
@@ -1496,6 +1500,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-ui")]
     fn apply_config_replaces_pipeline_order_and_enabled_state() {
         let mut world = setup_populated();
         set_world_ptr(&mut world as *mut World);
@@ -2316,7 +2321,7 @@ enabled = true
     /// plugin-only feature (`acacia::lit_gpu_cull`) the builtin factory does not
     /// know, to prove the merge preserves it untouched. Mirrors the runtime
     /// order: shadow, gbuffer, deferred_lighting, <plugin-only cull>, opaque,
-    /// skybox, tonemap, ui_overlay, composite.
+    /// skybox, tonemap, optional ui_overlay, composite.
     fn baseline_deferred_pipeline() -> RenderPipeline {
         let mut pipeline = RenderPipeline::new();
         for id in [
@@ -2331,15 +2336,12 @@ enabled = true
             id: "acacia::lit_gpu_cull",
             display_name: "Lit GPU Cull",
         }));
-        for id in [
-            "acacia::opaque_unlit",
-            "acacia::skybox",
-            "acacia::tonemap",
-            "acacia::ui_overlay",
-            "acacia::composite",
-        ] {
+        for id in ["acacia::opaque_unlit", "acacia::skybox", "acacia::tonemap"] {
             pipeline.add_feature(builtin_feature(id, &toml::Table::new()).unwrap());
         }
+        #[cfg(feature = "acacia-ui")]
+        pipeline.add_feature(builtin_feature("acacia::ui_overlay", &toml::Table::new()).unwrap());
+        pipeline.add_feature(builtin_feature("acacia::composite", &toml::Table::new()).unwrap());
         pipeline
     }
 

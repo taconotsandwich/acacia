@@ -8,6 +8,50 @@ name = "acacia_editor"
 path = "src/lib.rs"
 crate-type = ["rlib", "cdylib"]
 
+[features]
+default = [
+    "editor-package-acacia-input",
+    "editor-package-acacia-render",
+    "editor-package-acacia-render2d",
+    "editor-package-acacia-render3d",
+    "editor-package-acacia-terrain",
+    "editor-package-acacia-ui",
+    "editor-package-acacia-audio",
+    "editor-package-acacia-video",
+    "editor-package-acacia-physics2d",
+    "editor-package-acacia-physics3d",
+    "editor-package-acacia-cloth",
+    "editor-package-acacia-animation",
+    "editor-package-acacia-camera",
+    "editor-package-acacia-navigation2d",
+    "editor-package-acacia-navigation3d",
+    "editor-package-acacia-storage",
+    "editor-package-acacia-particles2d",
+    "editor-package-acacia-particles3d",
+    "editor-package-acacia-net",
+    "editor-package-acacia-collections",
+]
+editor-package-acacia-input = []
+editor-package-acacia-render = ["acacia-import/acacia-render"]
+editor-package-acacia-render2d = ["acacia-import/acacia-render2d"]
+editor-package-acacia-render3d = ["acacia-import/acacia-render3d"]
+editor-package-acacia-terrain = ["acacia-import/acacia-terrain"]
+editor-package-acacia-ui = ["acacia-import/acacia-ui"]
+editor-package-acacia-audio = ["acacia-import/acacia-audio"]
+editor-package-acacia-video = ["dep:acacia-video", "acacia-import/acacia-video"]
+editor-package-acacia-physics2d = []
+editor-package-acacia-physics3d = []
+editor-package-acacia-cloth = []
+editor-package-acacia-animation = ["acacia-import/acacia-animation"]
+editor-package-acacia-camera = []
+editor-package-acacia-navigation2d = []
+editor-package-acacia-navigation3d = []
+editor-package-acacia-storage = []
+editor-package-acacia-particles2d = []
+editor-package-acacia-particles3d = []
+editor-package-acacia-net = []
+editor-package-acacia-collections = []
+
 [dependencies]
 acacia-animation = { path = "../acacia-animation" }
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -15,14 +59,14 @@ acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-core = { path = "../acacia-core" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
-acacia-import = { path = "../acacia-import" }
+acacia-import = { path = "../acacia-import", default-features = false }
 acacia-light = { path = "../acacia-light" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 acacia-project = { path = "../acacia-project" }
 acacia-shader = { path = "../acacia-shader" }
-acacia-video = { path = "../acacia-video", default-features = false }
-quick-xml = "0.39"
+acacia-video = { path = "../acacia-video", default-features = false, optional = true }
+quick-xml = "=0.39.4"
 bincode.workspace = true
 dirs.workspace = true
 glam.workspace = true
@@ -37,7 +81,7 @@ uuid.workspace = true
 # Unix-only: kill a build's whole process group on cancel/shutdown so the CLI's
 # heavy grandchildren (dotnet/gradle/xcodebuild) are reaped, not just `acacia`.
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
+libc = "=0.2.186"
 
 [dev-dependencies]
 insta.workspace = true

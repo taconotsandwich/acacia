@@ -624,6 +624,7 @@ fn ui_canvas_descriptor_rejects_screen_space_camera_without_target_camera() {
 }
 
 #[test]
+#[cfg(feature = "render2d-camera")]
 fn ui_canvas_descriptor_accepts_screen_space_camera_with_camera2d_target() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);

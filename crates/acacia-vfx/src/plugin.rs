@@ -32,12 +32,16 @@ use acacia_node::NodeComponentRegistry;
 use acacia_render::RenderPipeline;
 
 use crate::budget::VfxBudget;
-use crate::emitter::{ParticleEmitter, ParticleEmitter2D};
+use crate::emitter::ParticleEmitter;
+#[cfg(feature = "particles2d")]
+use crate::emitter::ParticleEmitter2D;
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
 use crate::node_descriptors::register_emitter_descriptors;
 use crate::render::{register_vfx_render_systems, VfxBillboardFeature, VfxBillboardTarget};
 use crate::render_gpu::{register_vfx_gpu_systems, VfxGpuRenderFeature};
-use crate::simulate::{particle_simulate_2d, particle_simulate_3d, vfx_budget_begin_frame};
+#[cfg(feature = "particles2d")]
+use crate::simulate::particle_simulate_2d;
+use crate::simulate::{particle_simulate_3d, vfx_budget_begin_frame};
 
 /// System-set label for the particle simulation systems within `Update`.
 pub const PARTICLE_SIMULATE_SET: &str = "ParticleSimulate";
@@ -62,6 +66,7 @@ impl Plugin for VfxPlugin {
         // Emitter component registration (mirrors acacia-render / acacia-render2d).
         app.world
             .register_component::<ParticleEmitter>("ParticleEmitter");
+        #[cfg(feature = "particles2d")]
         app.world
             .register_component::<ParticleEmitter2D>("ParticleEmitter2D");
 
@@ -115,6 +120,7 @@ impl Plugin for VfxPlugin {
         // archetypes, so they never conflict.
         app.schedule
             .add_system_to_set(Phase::Update, PARTICLE_SIMULATE_SET, particle_simulate_3d);
+        #[cfg(feature = "particles2d")]
         app.schedule
             .add_system_to_set(Phase::Update, PARTICLE_SIMULATE_SET, particle_simulate_2d);
 

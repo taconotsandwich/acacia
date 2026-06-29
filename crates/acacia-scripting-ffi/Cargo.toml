@@ -48,8 +48,8 @@ acacia-navigation2d = ["internal-navigation", "internal-core2d"]
 acacia-navigation3d = ["internal-navigation", "internal-core3d"]
 acacia-terrain = ["dep:acacia-terrain"]
 internal-particles = ["dep:acacia-vfx", "acacia-render"]
-acacia-particles2d = ["internal-particles", "acacia-render2d"]
-acacia-particles3d = ["internal-particles", "acacia-render3d"]
+acacia-particles2d = ["internal-particles", "acacia-render2d", "acacia-vfx/particles2d"]
+acacia-particles3d = ["internal-particles", "acacia-render3d", "acacia-vfx/particles3d"]
 acacia-video = ["dep:acacia-video", "acacia-render", "acacia-ui", "acacia-audio"]
 acacia-storage = []
 acacia-behavior = []
@@ -93,7 +93,7 @@ acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-terrain = { path = "../acacia-terrain", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
-acacia-vfx = { path = "../acacia-vfx", optional = true }
+acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 # Only the in-world VideoPlayer component is needed here (no UI/audio surfaces).
 acacia-video = { path = "../acacia-video", default-features = false, features = ["world"], optional = true }
 dashmap.workspace = true

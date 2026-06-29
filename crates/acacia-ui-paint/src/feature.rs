@@ -5,9 +5,8 @@ use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, Resource};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
-    CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace,
+    CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace, ScreenSize,
 };
-use acacia_render2d::ScreenSize;
 use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID};
 use glam::{Mat4, Quat, Vec3};
 

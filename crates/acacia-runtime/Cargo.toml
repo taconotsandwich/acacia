@@ -50,6 +50,8 @@ acacia-render2d = [
     "acacia-render",
     "internal-core2d",
     "acacia-render2d/lighting-2d",
+    "acacia-ui?/render2d-assets",
+    "acacia-ui?/render2d-camera",
     "acacia-scripting/acacia-render2d",
 ]
 acacia-render3d = ["acacia-render", "internal-core3d", "acacia-scripting/acacia-render3d"]
@@ -72,8 +74,18 @@ acacia-navigation2d = ["internal-navigation", "internal-core2d", "acacia-scripti
 acacia-navigation3d = ["internal-navigation", "internal-core3d", "acacia-scripting/acacia-navigation3d"]
 acacia-terrain = ["dep:acacia-terrain", "acacia-render3d", "acacia-scripting/acacia-terrain"]
 internal-particles = ["dep:acacia-vfx", "acacia-render", "acacia-scripting/internal-particles"]
-acacia-particles2d = ["internal-particles", "acacia-render2d", "acacia-scripting/acacia-particles2d"]
-acacia-particles3d = ["internal-particles", "acacia-render3d", "acacia-scripting/acacia-particles3d"]
+acacia-particles2d = [
+    "internal-particles",
+    "acacia-render2d",
+    "acacia-scripting/acacia-particles2d",
+    "acacia-vfx/particles2d",
+]
+acacia-particles3d = [
+    "internal-particles",
+    "acacia-render3d",
+    "acacia-scripting/acacia-particles3d",
+    "acacia-vfx/particles3d",
+]
 acacia-video = [
     "dep:acacia-video",
     "acacia-render",
@@ -84,7 +96,7 @@ acacia-video = [
 acacia-storage = ["acacia-scripting/acacia-storage"]
 acacia-behavior = []
 acacia-collections = ["acacia-scripting/acacia-collections"]
-acacia-net = ["dep:acacia-net", "acacia-scripting/acacia-net"]
+acacia-net = ["dep:acacia-net", "acacia-net/ffi", "acacia-scripting/acacia-net"]
 acacia-cloth = ["dep:acacia-cloth", "acacia-render3d", "acacia-physics3d", "acacia-scripting/acacia-cloth"]
 
 [dependencies]
@@ -121,7 +133,7 @@ acacia-terrain = { path = "../acacia-terrain", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
-acacia-vfx = { path = "../acacia-vfx", optional = true }
+acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 # Video, all three authoring surfaces a shipped game can use (default features
 # = ui + world + audio; the codec-* features stay off — they link external
 # system libs). `world` registers the `VideoPlayer` node descriptor and the

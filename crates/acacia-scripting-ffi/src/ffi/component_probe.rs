@@ -260,7 +260,7 @@ pub fn managed_component_exists(
                 .is_some()
         ),
         31 => gated_component_exists!(
-            feature = "internal-particles",
+            feature = "acacia-particles3d",
             world
                 .get_component::<acacia_vfx::emitter::ParticleEmitter>(entity)
                 .is_some()
@@ -451,13 +451,13 @@ pub fn managed_component_exists(
                 .is_some()
         ),
         59 => gated_component_exists!(
-            feature = "internal-particles",
+            feature = "acacia-particles2d",
             world
                 .get_component::<acacia_vfx::emitter::ParticleEmitter2D>(entity)
                 .is_some()
         ),
         60 => gated_component_exists!(
-            feature = "internal-particles",
+            feature = "acacia-particles3d",
             world
                 .get_component::<acacia_vfx::emitter::ParticleEmitter>(entity)
                 .is_some()
@@ -716,9 +716,9 @@ mod tests {
     const COMPONENT_CATEGORY: u32 = 0;
     #[cfg(all(feature = "acacia-render2d", feature = "acacia-physics2d"))]
     const COLLIDER_2D_CATEGORY: u32 = 1;
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     const RENDERER_3D_CATEGORY: u32 = 7;
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     const PARTICLE_EMITTER_KIND: u32 = 31;
     const TRANSFORM_3D_KIND: u32 = 33;
     #[cfg(all(feature = "acacia-render2d", feature = "acacia-physics2d"))]
@@ -728,7 +728,7 @@ mod tests {
     #[cfg(all(feature = "acacia-render2d", feature = "acacia-physics2d"))]
     const CIRCLE_COLLIDER_2D_KIND: u32 = 43;
     const TRANSFORM_2D_KIND: u32 = 53;
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     const PARTICLE_SYSTEM_RENDERER_3D_KIND: u32 = 60;
 
     #[test]
@@ -824,7 +824,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     #[test]
     fn generated_probe_exposes_particle_renderer_facade() {
         let mut world = World::new();

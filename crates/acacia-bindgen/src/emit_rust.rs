@@ -322,6 +322,12 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_cloth") {
         return Some("acacia-cloth");
     }
+    if name.starts_with("acacia_particle_emitter_2d") {
+        return Some("acacia-particles2d");
+    }
+    if name.starts_with("acacia_particle_emitter") {
+        return Some("acacia-particles3d");
+    }
     if name.starts_with("acacia_particle") {
         return Some("internal-particles");
     }
@@ -648,6 +654,14 @@ mod tests {
             [[functions]]
             name = "acacia_rigidbody2d_get"
             returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_particle_emitter_2d_get"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_particle_emitter_get"
+            returns = "StatusCode"
         "#,
         )
         .unwrap();
@@ -664,7 +678,19 @@ mod tests {
             "#[cfg(feature = \"acacia-physics2d\")]\n        fn acacia_rigidbody2d_get();"
         ));
         assert!(output.contains(
+            "#[cfg(feature = \"acacia-particles2d\")]\n        fn acacia_particle_emitter_2d_get();"
+        ));
+        assert!(output.contains(
+            "#[cfg(feature = \"acacia-particles3d\")]\n        fn acacia_particle_emitter_get();"
+        ));
+        assert!(output.contains(
             "#[cfg(feature = \"acacia-ui\")]\n    black_box(acacia_ui_canvas_add as *const () as usize);"
+        ));
+        assert!(output.contains(
+            "#[cfg(feature = \"acacia-particles2d\")]\n    black_box(acacia_particle_emitter_2d_get as *const () as usize);"
+        ));
+        assert!(output.contains(
+            "#[cfg(feature = \"acacia-particles3d\")]\n    black_box(acacia_particle_emitter_get as *const () as usize);"
         ));
     }
 

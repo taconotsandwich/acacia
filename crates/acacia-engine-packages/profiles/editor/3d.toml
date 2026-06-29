@@ -1,0 +1,21 @@
+schema = 1
+id = "3d"
+name = "3D Editor"
+packages = [
+  "acacia-input",
+  "acacia-render3d",
+  "acacia-ui",
+  "acacia-camera",
+  "acacia-animation",
+  "acacia-timeline",
+  "acacia-audio",
+  "acacia-video",
+  "acacia-physics3d",
+  "acacia-navigation3d",
+  "acacia-particles3d",
+  "acacia-terrain",
+  "acacia-cloth",
+  "acacia-storage",
+  "acacia-collections",
+  "acacia-platform-macos",
+]

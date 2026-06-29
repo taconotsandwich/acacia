@@ -55,20 +55,27 @@ use std::collections::{HashMap, HashSet};
 use acacia_app::App;
 use acacia_core::{AssetRef, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, Phase};
+#[cfg(feature = "particles2d")]
+use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::{GlobalTransform3D, Phase};
 use acacia_gpu::GpuDevice;
 use acacia_loader::AssetServer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{Camera3D, CurrentRenderCamera};
+#[cfg(feature = "particles2d")]
 use acacia_render2d::{build_view_projection, Camera2D, PixelsPerUnit, ScreenSize};
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec2, Vec3};
+#[cfg(feature = "particles2d")]
+use glam::Vec2;
+use glam::Vec3;
 use wgpu::util::DeviceExt;
 
 use crate::effect::{ParticleEffect, RenderMode};
-use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter, ParticleEmitter2D};
+#[cfg(feature = "particles2d")]
+use crate::emitter::ParticleEmitter2D;
+use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
 use crate::instance::{self, ParticleInstance3D};
 
 /// Default graph color target name for the billboard pass: the always-imported
@@ -377,6 +384,7 @@ fn create_billboard_pipeline(
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 enum VfxEmitterView {
     ThreeD,
+    #[cfg(feature = "particles2d")]
     TwoD,
 }
 
@@ -394,6 +402,7 @@ impl EmitterKey {
         }
     }
 
+    #[cfg(feature = "particles2d")]
     fn two_d(entity: Entity) -> Self {
         Self {
             entity,
@@ -745,7 +754,9 @@ fn create_default_white_texture(
 pub struct VfxViewBuffer {
     buffer_3d: wgpu::Buffer,
     bind_group_3d: wgpu::BindGroup,
+    #[cfg(feature = "particles2d")]
     buffer_2d: wgpu::Buffer,
+    #[cfg(feature = "particles2d")]
     bind_group_2d: wgpu::BindGroup,
 }
 
@@ -772,12 +783,14 @@ impl VfxViewBuffer {
                 resource: buffer_3d.as_entire_binding(),
             }],
         });
+        #[cfg(feature = "particles2d")]
         let buffer_2d = gpu.device().create_buffer(&wgpu::BufferDescriptor {
             label: Some("acacia.particles.view_uniform_2d"),
             size: std::mem::size_of::<VfxViewUniform>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        #[cfg(feature = "particles2d")]
         let bind_group_2d = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("acacia.particles.view_bg_2d"),
             layout,
@@ -789,7 +802,9 @@ impl VfxViewBuffer {
         Self {
             buffer_3d,
             bind_group_3d,
+            #[cfg(feature = "particles2d")]
             buffer_2d,
+            #[cfg(feature = "particles2d")]
             bind_group_2d,
         }
     }
@@ -814,6 +829,7 @@ impl VfxViewBuffer {
         &self.bind_group_3d
     }
 
+    #[cfg(feature = "particles2d")]
     pub(crate) fn bind_group_2d(&self) -> &wgpu::BindGroup {
         &self.bind_group_2d
     }
@@ -873,6 +889,7 @@ fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
 
 /// Pick the active 2D camera using the same highest-priority rule as the sprite
 /// renderer.
+#[cfg(feature = "particles2d")]
 fn active_camera_2d(world: &World) -> Option<(Camera2D, Vec2)> {
     let camera_tid = ComponentTypeId::of::<Camera2D>();
     let transform_tid = ComponentTypeId::of::<GlobalTransform2D>();
@@ -925,6 +942,7 @@ pub fn build_view_uniform(
 /// Build the VFX view uniform for the active 2D camera. 2D particles are
 /// widened onto the z=0 plane, so fixed +X/+Y billboard axes match sprite
 /// coordinates and the camera contributes only an orthographic VP matrix.
+#[cfg(feature = "particles2d")]
 pub fn build_view_uniform_2d(
     camera: &Camera2D,
     camera_pos: Vec2,
@@ -946,6 +964,7 @@ fn camera_world_position(transform: &GlobalTransform3D) -> Vec3 {
     transform.position
 }
 
+#[cfg(feature = "particles2d")]
 fn camera2d_world_position(position: Vec2) -> Vec3 {
     Vec3::new(position.x, position.y, 0.0)
 }
@@ -978,6 +997,7 @@ fn resolve_effect(world: &World, emitter: &ParticleEmitter) -> ParticleEffect {
     resolve_effect_ref(world, emitter.effect)
 }
 
+#[cfg(feature = "particles2d")]
 fn resolve_effect_2d(world: &World, emitter: &ParticleEmitter2D) -> ParticleEffect {
     resolve_effect_ref(world, emitter.effect)
 }
@@ -1027,6 +1047,7 @@ fn max_active_stretch_3d(world: &World) -> f32 {
 }
 
 /// Largest [`stretch_for_mode`] across all active 2D CPU emitters this frame.
+#[cfg(feature = "particles2d")]
 fn max_active_stretch_2d(world: &World) -> f32 {
     let emitter_tid = ComponentTypeId::of::<ParticleEmitter2D>();
     let mut stretch = 0.0f32;
@@ -1154,24 +1175,27 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
             .write_buffer(&view.buffer_3d, 0, bytemuck::bytes_of(&uniform));
     }
 
-    if let Some((camera, camera_pos)) = active_camera_2d(world) {
-        let screen = world
-            .get_resource::<ScreenSize>()
-            .copied()
-            .unwrap_or_default();
-        let ppu = world
-            .get_resource::<PixelsPerUnit>()
-            .copied()
-            .unwrap_or_default();
-        let uniform = build_view_uniform_2d(
-            &camera,
-            camera_pos,
-            &screen,
-            &ppu,
-            max_active_stretch_2d(world),
-        );
-        gpu.queue()
-            .write_buffer(&view.buffer_2d, 0, bytemuck::bytes_of(&uniform));
+    #[cfg(feature = "particles2d")]
+    {
+        if let Some((camera, camera_pos)) = active_camera_2d(world) {
+            let screen = world
+                .get_resource::<ScreenSize>()
+                .copied()
+                .unwrap_or_default();
+            let ppu = world
+                .get_resource::<PixelsPerUnit>()
+                .copied()
+                .unwrap_or_default();
+            let uniform = build_view_uniform_2d(
+                &camera,
+                camera_pos,
+                &screen,
+                &ppu,
+                max_active_stretch_2d(world),
+            );
+            gpu.queue()
+                .write_buffer(&view.buffer_2d, 0, bytemuck::bytes_of(&uniform));
+        }
     }
 }
 
@@ -1200,6 +1224,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     let camera_pos_3d = active_camera(world)
         .map(|(_, xf)| camera_world_position(&xf))
         .unwrap_or(Vec3::ZERO);
+    #[cfg(feature = "particles2d")]
     let camera_pos_2d = active_camera_2d(world)
         .map(|(_, pos)| camera2d_world_position(pos))
         .unwrap_or(Vec3::ZERO);
@@ -1263,43 +1288,50 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         }
     }
 
-    let emitter2d_tid = ComponentTypeId::of::<ParticleEmitter2D>();
-    for table in world.archetypes().tables_iter() {
-        if !table.has_component(emitter2d_tid) {
-            continue;
-        }
-        for &entity in table.entities() {
-            let Some(emitter) = world.get_component::<ParticleEmitter2D>(entity) else {
-                continue;
-            };
-            if emitter.backend != ParticleBackend::Cpu {
+    #[cfg(feature = "particles2d")]
+    {
+        let emitter2d_tid = ComponentTypeId::of::<ParticleEmitter2D>();
+        for table in world.archetypes().tables_iter() {
+            if !table.has_component(emitter2d_tid) {
                 continue;
             }
-            let key = EmitterKey::two_d(entity);
-            scratch.existing.insert(key);
-            if emitter.state() == EmitterState::Stopped {
-                continue;
-            }
-            if emitter.particle_count() == 0 {
-                continue;
-            }
-
-            let effect = resolve_effect_2d(world, emitter);
-            let grid = sheet_grid(&effect);
-            {
-                let upload = scratch.next_upload(key);
-                instance::build_instances_into(emitter.particles(), grid, &mut upload.instances);
-                if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
-                    sort_back_to_front(&mut upload.instances, camera_pos_2d);
+            for &entity in table.entities() {
+                let Some(emitter) = world.get_component::<ParticleEmitter2D>(entity) else {
+                    continue;
+                };
+                if emitter.backend != ParticleBackend::Cpu {
+                    continue;
+                }
+                let key = EmitterKey::two_d(entity);
+                scratch.existing.insert(key);
+                if emitter.state() == EmitterState::Stopped {
+                    continue;
+                }
+                if emitter.particle_count() == 0 {
+                    continue;
                 }
 
-                upload.max_particles = emitter
-                    .particles()
-                    .capacity()
-                    .max(emitter.max_particles)
-                    .max(upload.instances.len() as u32);
+                let effect = resolve_effect_2d(world, emitter);
+                let grid = sheet_grid(&effect);
+                {
+                    let upload = scratch.next_upload(key);
+                    instance::build_instances_into(
+                        emitter.particles(),
+                        grid,
+                        &mut upload.instances,
+                    );
+                    if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
+                        sort_back_to_front(&mut upload.instances, camera_pos_2d);
+                    }
+
+                    upload.max_particles = emitter
+                        .particles()
+                        .capacity()
+                        .max(emitter.max_particles)
+                        .max(upload.instances.len() as u32);
+                }
+                scratch.live.insert(key);
             }
-            scratch.live.insert(key);
         }
     }
 
@@ -1470,6 +1502,7 @@ impl RenderFeature for VfxBillboardFeature {
                     }
                     let view_bind_group = match key.view {
                         VfxEmitterView::ThreeD => view.bind_group(),
+                        #[cfg(feature = "particles2d")]
                         VfxEmitterView::TwoD => view.bind_group_2d(),
                     };
                     pass.set_bind_group(0, view_bind_group, &[]);

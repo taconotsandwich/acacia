@@ -4,6 +4,7 @@ use acacia_app::Time;
 use acacia_ecs::{Resource, World};
 use acacia_image::Image;
 use acacia_loader::{AssetServer, BinaryAsset, CatalogEntry, HandleState};
+#[cfg(feature = "render2d-assets")]
 use acacia_render2d::{Sprite, TextureAtlas};
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
@@ -1035,6 +1036,7 @@ fn screen_camera_viewports_into(
             ]),
         );
     });
+    #[cfg(feature = "render2d-camera")]
     world.query_each::<(acacia_core::Entity, &acacia_render2d::Camera2D), ()>(
         |(entity, camera)| {
             viewports.insert(entity, sanitized_normalized_viewport(camera.viewport));
@@ -2345,6 +2347,7 @@ fn resolve_referenced_ui_images_into(
     };
 
     for key in image_keys {
+        #[cfg(feature = "render2d-assets")]
         if let Some(resolved) =
             resolve_sprite_ui_image(gpu_buffers, asset_server, device, queue, pipeline_res, key)
         {
@@ -2364,6 +2367,7 @@ fn resolve_referenced_ui_images_into(
     }
 }
 
+#[cfg(feature = "render2d-assets")]
 fn resolve_sprite_ui_image(
     gpu_buffers: &mut UiGpuBuffers,
     asset_server: &AssetServer,
@@ -2387,6 +2391,7 @@ fn resolve_sprite_ui_image(
     Some(sprite_ui_image_uv(&sprite, &atlas))
 }
 
+#[cfg(feature = "render2d-assets")]
 fn sprite_ui_image_uv(sprite: &Sprite, atlas: &TextureAtlas) -> ResolvedUiImage {
     let atlas_width = atlas.width.max(1) as f32;
     let atlas_height = atlas.height.max(1) as f32;

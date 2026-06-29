@@ -14,26 +14,46 @@
 //! come first because it creates the registry and the downstream plugins only
 //! register their descriptors when the registry already exists.
 
+#[cfg(feature = "editor-package-acacia-animation")]
 use acacia_animation::AnimationPlugin;
 use acacia_api_desc::{
     ComponentDescriptor, DescriptorKey, DescriptorManifest, DescriptorRef, DescriptorValue,
     FieldDescriptor, FieldType,
 };
 use acacia_app::{App, MinimalPlugins};
+#[cfg(feature = "editor-package-acacia-audio")]
 use acacia_audio::AudioPlugin;
+#[cfg(feature = "editor-package-acacia-cloth")]
 use acacia_cloth::ClothPlugin;
 use acacia_engine_packages::{ResolvedEnginePackages, REQUIRED_ENGINE_PACKAGE};
+#[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_light2d::Light2DPlugin;
+#[cfg(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
 use acacia_navigation::NavigationPlugin;
 use acacia_node::{NodeComponentRegistry, NodePlugin};
+#[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics::PhysicsPlugin;
+#[cfg(feature = "editor-package-acacia-physics2d")]
 use acacia_physics2d::Physics2DPlugin;
+#[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::RenderGraphPlugin;
+#[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_render2d::SpritePlugin;
+#[cfg(feature = "editor-package-acacia-terrain")]
 use acacia_terrain::TerrainPlugin;
+#[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_tilemap::TilemapPlugin;
+#[cfg(feature = "editor-package-acacia-ui")]
 use acacia_ui::UiPlugin;
+#[cfg(any(
+    feature = "editor-package-acacia-particles2d",
+    feature = "editor-package-acacia-particles3d"
+))]
 use acacia_vfx::VfxPlugin;
+#[cfg(feature = "editor-package-acacia-video")]
 use acacia_video::VideoPlugin;
 
 /// Assemble the manifest of built-in authoring components by harvesting the
@@ -47,12 +67,17 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     // Layers / transforms). The render, physics, and audio plugins only add
     // their descriptors when the registry already exists.
     app.add_plugin(NodePlugin);
+    #[cfg(feature = "editor-package-acacia-render")]
     app.add_plugin(RenderGraphPlugin);
+    #[cfg(feature = "editor-package-acacia-physics3d")]
     app.add_plugin(PhysicsPlugin);
+    #[cfg(feature = "editor-package-acacia-cloth")]
     app.add_plugin(ClothPlugin);
+    #[cfg(feature = "editor-package-acacia-animation")]
     app.add_plugin(AnimationPlugin);
     // `without_output` keeps audio fully headless: it opens no output device and
     // wires the command channel to a no-op sink.
+    #[cfg(feature = "editor-package-acacia-audio")]
     app.add_plugin(AudioPlugin::without_output());
 
     // Subsystems that landed after the editor branched. Each registers its
@@ -60,14 +85,24 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     // headless-safe (descriptor registration is guarded on the registry; the
     // GPU render paths live in separate *RenderPlugin types we don't add here).
     // VFX particles (ParticleEmitter / ParticleEmitter2D).
+    #[cfg(any(
+        feature = "editor-package-acacia-particles2d",
+        feature = "editor-package-acacia-particles3d"
+    ))]
     app.add_plugin(VfxPlugin);
     // Heightmap terrain (Terrain).
+    #[cfg(feature = "editor-package-acacia-terrain")]
     app.add_plugin(TerrainPlugin);
     // Navigation (NavMeshSurface / Agent / Obstacle / AreaModifier / OffMeshLink).
+    #[cfg(any(
+        feature = "editor-package-acacia-navigation2d",
+        feature = "editor-package-acacia-navigation3d"
+    ))]
     app.add_plugin(NavigationPlugin);
     // In-world video surface (VideoPlayer). Data-only here: the GPU cutscene
     // splice lives in `VideoCutsceneRenderPlugin`, which we deliberately omit so
     // this harvest stays headless and warning-free.
+    #[cfg(feature = "editor-package-acacia-video")]
     app.add_plugin(VideoPlugin);
 
     // The 2D family. Each plugin's `build` is data-only (no GPU / window /
@@ -84,18 +119,23 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     // normal install order). `Light2DPlugin` is independent.
     // Sprite (SpriteRenderer2D / Camera2D / Animator2D / YSort / IsometricSort /
     // ParallaxLayer).
+    #[cfg(feature = "editor-package-acacia-render2d")]
     app.add_plugin(SpritePlugin);
     // 2D physics (Rigidbody2D / Collider2D / ColliderProps2D / Layers2D /
     // CharacterController2D).
+    #[cfg(feature = "editor-package-acacia-physics2d")]
     app.add_plugin(Physics2DPlugin);
     // Tilemap (Tilemap).
+    #[cfg(feature = "editor-package-acacia-render2d")]
     app.add_plugin(TilemapPlugin);
     // 2D lighting (PointLight2D / DirectionalLight2D / AmbientLight2D /
     // ShadowCaster2D).
+    #[cfg(feature = "editor-package-acacia-render2d")]
     app.add_plugin(Light2DPlugin);
     // UI canvas authoring metadata. `UiPlugin` is headless-safe here: it seeds
     // UI resources and registers the UICanvas descriptor without requiring a
     // window or GPU device.
+    #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(UiPlugin);
 
     let registry = app.world.resource::<NodeComponentRegistry>();

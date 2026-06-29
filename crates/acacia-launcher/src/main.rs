@@ -3,10 +3,12 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use acacia_engine_packages::EditorPackageBuildManifest;
 use acacia_launcher::{
-    create_project, delete_project, launch_project, package_options_for_selection,
-    register_project, reveal_project, scan_projects, set_project_root, LauncherConfig,
-    LauncherStore, ProjectInfo, ProjectPackageInfo, SystemTrash,
+    create_project, current_editor_package_manifest, delete_project, launch_project,
+    package_options_for_selection_with_editor_manifest, register_project, reveal_project,
+    scan_projects_with_editor_manifest, set_project_root, LauncherConfig, LauncherStore,
+    ProjectInfo, ProjectPackageInfo, SystemTrash,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -15,6 +17,7 @@ slint::include_modules!();
 struct LauncherUiState {
     store: LauncherStore,
     config: LauncherConfig,
+    editor_manifest: Option<EditorPackageBuildManifest>,
     projects: Vec<ProjectInfo>,
     create_packages: BTreeSet<String>,
     create_package_options: Vec<ProjectPackageInfo>,
@@ -23,9 +26,11 @@ struct LauncherUiState {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let store = LauncherStore::default()?;
     let config = store.load_config()?;
+    let editor_manifest = current_editor_package_manifest().unwrap_or(None);
     let state = Rc::new(RefCell::new(LauncherUiState {
         store,
         config,
+        editor_manifest,
         projects: Vec::new(),
         create_packages: BTreeSet::new(),
         create_package_options: Vec::new(),
@@ -277,7 +282,8 @@ fn refresh_window(
 ) {
     let (rows, project_root, selected_index) = {
         let mut state = state.borrow_mut();
-        state.projects = scan_projects(&state.config);
+        state.projects =
+            scan_projects_with_editor_manifest(&state.config, state.editor_manifest.as_ref());
         let rows = state
             .projects
             .iter()
@@ -364,7 +370,11 @@ fn project_row(project: &ProjectInfo) -> ProjectRow {
 
 fn refresh_create_package_options(state: &mut LauncherUiState) {
     let selected = state.create_packages.iter().cloned().collect::<Vec<_>>();
-    state.create_package_options = package_options_for_selection(&selected).unwrap_or_default();
+    state.create_package_options = package_options_for_selection_with_editor_manifest(
+        &selected,
+        state.editor_manifest.as_ref(),
+    )
+    .unwrap_or_default();
 }
 
 fn package_row(package: &ProjectPackageInfo) -> PackageRow {
@@ -382,7 +392,9 @@ fn package_row(package: &ProjectPackageInfo) -> PackageRow {
 }
 
 fn package_state(package: &ProjectPackageInfo) -> &'static str {
-    if !package.editable {
+    if !package.supported {
+        "Unsupported"
+    } else if !package.editable {
         "Required"
     } else if package.requested {
         "Selected"
@@ -396,7 +408,7 @@ fn package_state(package: &ProjectPackageInfo) -> &'static str {
 }
 
 fn package_action(package: &ProjectPackageInfo) -> &'static str {
-    if !package.editable {
+    if !package.supported || !package.editable {
         ""
     } else if package.requested {
         "Remove"

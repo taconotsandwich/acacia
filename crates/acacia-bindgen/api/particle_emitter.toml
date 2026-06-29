@@ -13,6 +13,7 @@ fields = [
 
 [[functions]]
 name = "acacia_particle_emitter_get"
+package = "acacia-particles3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -22,6 +23,7 @@ doc = "Read the ParticleEmitter component from an entity."
 
 [[functions]]
 name = "acacia_particle_emitter_set"
+package = "acacia-particles3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -31,6 +33,7 @@ doc = "Write the ParticleEmitter component on an entity."
 
 [[functions]]
 name = "acacia_particle_emitter_play"
+package = "acacia-particles3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -39,6 +42,7 @@ doc = "Transition a ParticleEmitter to the playing state."
 
 [[functions]]
 name = "acacia_particle_emitter_pause"
+package = "acacia-particles3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -47,6 +51,7 @@ doc = "Pause a ParticleEmitter, retaining its live particles."
 
 [[functions]]
 name = "acacia_particle_emitter_stop"
+package = "acacia-particles3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -55,6 +60,7 @@ doc = "Stop a ParticleEmitter and clear all live particles."
 
 [[functions]]
 name = "acacia_particle_emitter_restart"
+package = "acacia-particles3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -63,6 +69,7 @@ doc = "Clear particles, reset playback time, and start a ParticleEmitter playing
 
 [[functions]]
 name = "acacia_particle_emitter_emit"
+package = "acacia-particles3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -72,6 +79,7 @@ doc = "Queue particles to spawn from a ParticleEmitter on the next simulate step
 
 [[functions]]
 name = "acacia_particle_emitter_clear"
+package = "acacia-particles3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -80,6 +88,7 @@ doc = "Clear all live particles from a ParticleEmitter."
 
 [[functions]]
 name = "acacia_particle_emitter_is_playing"
+package = "acacia-particles3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -89,6 +98,7 @@ doc = "Read whether a ParticleEmitter is currently playing."
 
 [[functions]]
 name = "acacia_particle_emitter_get_particle_count"
+package = "acacia-particles3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -98,6 +108,7 @@ doc = "Read the live particle count from a ParticleEmitter."
 
 [[functions]]
 name = "acacia_particle_emitter_2d_get"
+package = "acacia-particles2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -107,6 +118,7 @@ doc = "Read the ParticleEmitter2D component from an entity."
 
 [[functions]]
 name = "acacia_particle_emitter_2d_set"
+package = "acacia-particles2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -116,6 +128,7 @@ doc = "Write the ParticleEmitter2D component on an entity."
 
 [[functions]]
 name = "acacia_particle_emitter_2d_play"
+package = "acacia-particles2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -124,6 +137,7 @@ doc = "Transition a ParticleEmitter2D to the playing state."
 
 [[functions]]
 name = "acacia_particle_emitter_2d_pause"
+package = "acacia-particles2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -132,6 +146,7 @@ doc = "Pause a ParticleEmitter2D, retaining its live particles."
 
 [[functions]]
 name = "acacia_particle_emitter_2d_stop"
+package = "acacia-particles2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -140,6 +155,7 @@ doc = "Stop a ParticleEmitter2D and clear all live particles."
 
 [[functions]]
 name = "acacia_particle_emitter_2d_restart"
+package = "acacia-particles2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -148,6 +164,7 @@ doc = "Clear particles, reset playback time, and start a ParticleEmitter2D playi
 
 [[functions]]
 name = "acacia_particle_emitter_2d_emit"
+package = "acacia-particles2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -157,6 +174,7 @@ doc = "Queue particles to spawn from a ParticleEmitter2D on the next simulate st
 
 [[functions]]
 name = "acacia_particle_emitter_2d_clear"
+package = "acacia-particles2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -165,6 +183,7 @@ doc = "Clear all live particles from a ParticleEmitter2D."
 
 [[functions]]
 name = "acacia_particle_emitter_2d_is_playing"
+package = "acacia-particles2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -174,6 +193,7 @@ doc = "Read whether a ParticleEmitter2D is currently playing."
 
 [[functions]]
 name = "acacia_particle_emitter_2d_get_particle_count"
+package = "acacia-particles2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

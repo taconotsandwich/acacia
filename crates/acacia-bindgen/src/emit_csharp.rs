@@ -543,6 +543,12 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-particles" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D",
         ),
+        "acacia-particles2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D",
+        ),
+        "acacia-particles3d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D",
+        ),
         "acacia-video" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO")
         }
@@ -616,9 +622,8 @@ fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'stati
         | "BillboardRenderer3D" => Some("acacia-render3d"),
         "SpriteRenderer2D" | "Camera2D" | "Animator2D" | "PointLight2D" | "DirectionalLight2D"
         | "AmbientLight2D" | "ShadowCaster2D" | "Tilemap" => Some("acacia-render2d"),
-        "ParticleEmitter" | "ParticleEmitter2D" | "ParticleSystemRenderer3D" => {
-            Some("acacia-particles")
-        }
+        "ParticleEmitter" | "ParticleSystemRenderer3D" => Some("acacia-particles3d"),
+        "ParticleEmitter2D" => Some("acacia-particles2d"),
         "Rigidbody2D"
         | "CharacterController2D"
         | "Layers2D"
@@ -1256,6 +1261,27 @@ mod tests {
             csharp_type = "Layers2D"
             rust_probe = "false"
             csharp_bases = ["Component"]
+
+            [[managed_components]]
+            id = 77
+            name = "ParticleEmitter"
+            csharp_type = "ParticleSystem3D"
+            rust_probe = "false"
+            csharp_bases = ["Component"]
+
+            [[managed_components]]
+            id = 78
+            name = "ParticleEmitter2D"
+            csharp_type = "ParticleSystem2D"
+            rust_probe = "false"
+            csharp_bases = ["Component"]
+
+            [[managed_components]]
+            id = 79
+            name = "ParticleSystemRenderer3D"
+            csharp_type = "ParticleSystemRenderer3D"
+            rust_probe = "false"
+            csharp_bases = ["Component", "Renderer3D"]
         "#,
         )
         .unwrap();
@@ -1280,6 +1306,15 @@ mod tests {
         ));
         assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n        RegisterNativeKind<Layers2D>(ManagedComponentKind.Layers2D);\n#endif"
+        ));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<ParticleSystem3D>(ManagedComponentKind.ParticleEmitter);\n#endif"
+        ));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n        RegisterNativeKind<ParticleSystem2D>(ManagedComponentKind.ParticleEmitter2D);\n#endif"
+        ));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<ParticleSystemRenderer3D>(ManagedComponentKind.ParticleSystemRenderer3D);\n#endif"
         ));
         assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
     }
@@ -1320,6 +1355,20 @@ mod tests {
             params = [
                 { name = "entity", type = "Entity" },
             ]
+
+            [[functions]]
+            name = "acacia_particle_emitter_2d_get"
+            returns = "StatusCode"
+            params = [
+                { name = "entity", type = "Entity" },
+            ]
+
+            [[functions]]
+            name = "acacia_particle_emitter_get"
+            returns = "StatusCode"
+            params = [
+                { name = "entity", type = "Entity" },
+            ]
         "#,
         )
         .unwrap();
@@ -1342,6 +1391,12 @@ mod tests {
         assert!(content.contains("internal static StatusCode acacia_entity_get_transform_3d("));
         assert!(!content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_entity_get_transform_3d\")]"
+        ));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_particle_emitter_2d_get\")]"
+        ));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_particle_emitter_get\")]"
         ));
     }
 

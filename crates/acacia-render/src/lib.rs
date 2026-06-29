@@ -30,6 +30,7 @@ pub mod pass;
 pub mod pipeline;
 pub mod plugin;
 pub mod resource;
+pub mod screen;
 pub mod shadow;
 pub mod skybox;
 pub mod systems;
@@ -89,6 +90,7 @@ pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 pub use pipeline::RenderPipeline;
 pub use plugin::{RenderCorePlugin, RenderGraphPlugin};
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
+pub use screen::ScreenSize;
 pub use shadow::{
     compute_cascade_splits, compute_cascade_view_proj, CascadeData, MultiviewSupport, ShadowAtlas,
     ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES,

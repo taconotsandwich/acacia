@@ -206,7 +206,11 @@
     <Compile Remove="Particles.cs" />
     <Compile Remove="ParticleEventDispatcher.cs" />
     <Compile Remove="ParticleEventNativeMethods.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D'))">
     <Compile Remove="ParticleSystem2D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))">
     <Compile Remove="ParticleSystem3D.cs" />
     <Compile Remove="ParticleSystemRenderer3D.cs" />
   </ItemGroup>

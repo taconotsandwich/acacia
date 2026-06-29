@@ -31,9 +31,9 @@ pub use effect::{
     Burst, EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderMode, SortMode,
     SubEmitterEventDesc,
 };
-pub use emitter::{
-    EmitterState, GpuSpawnStep, ParticleBackend, ParticleEmitter, ParticleEmitter2D,
-};
+#[cfg(feature = "particles2d")]
+pub use emitter::ParticleEmitter2D;
+pub use emitter::{EmitterState, GpuSpawnStep, ParticleBackend, ParticleEmitter};
 pub use events::{
     CollisionProvider, EventConfig, NoCollisions, ParticleCollisionEvent, ParticleDeathEvent,
 };
@@ -50,10 +50,9 @@ pub use kill::{kill_distant, kill_expired, kill_expired_with_events};
 pub use loader::ParticleEffectLoader;
 pub use lod::{lod_spawn_scale, LodConfig};
 pub use modifier::{InheritMode, Modifier, ModifierContext, SubEmitterEvent};
-pub use node_descriptors::{
-    register_emitter_descriptors, register_particle_emitter_2d_descriptor,
-    register_particle_emitter_descriptor,
-};
+#[cfg(feature = "particles2d")]
+pub use node_descriptors::register_particle_emitter_2d_descriptor;
+pub use node_descriptors::{register_emitter_descriptors, register_particle_emitter_descriptor};
 pub use plugin::{VfxPlugin, VfxRenderPlugin, PARTICLE_SIMULATE_SET};
 pub use render::{
     VfxBillboardFeature, VfxBillboardTarget, VfxRenderResources, VFX_COLOR_TARGET,
@@ -65,7 +64,7 @@ pub use shape::{
     resolve_mesh_sample_data, EmitterShape2D, EmitterShape3D, MeshSampleData, MeshSampleDataCache,
     MeshTriangleGpu, MESH_TRIANGLE_GPU_STRIDE,
 };
-pub use simulate::{
-    particle_simulate_2d, particle_simulate_3d, simulate_emitter, vfx_budget_begin_frame,
-};
+#[cfg(feature = "particles2d")]
+pub use simulate::particle_simulate_2d;
+pub use simulate::{particle_simulate_3d, simulate_emitter, vfx_budget_begin_frame};
 pub use spawn::{burst_spawn_count, rate_spawn_count};

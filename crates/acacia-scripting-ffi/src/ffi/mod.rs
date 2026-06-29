@@ -1,6 +1,6 @@
 #[cfg(feature = "acacia-animation")]
 pub mod animation;
-#[cfg(feature = "acacia-animation")]
+#[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
 pub mod animator2d;
 pub mod asset;
 #[cfg(feature = "acacia-audio")]

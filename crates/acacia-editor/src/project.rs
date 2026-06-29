@@ -11,6 +11,7 @@ use acacia_asset::{
     AssetKey, ImportManifest, PlatformProfile,
 };
 use acacia_core::AssetId;
+#[cfg(feature = "editor-package-acacia-audio")]
 use acacia_import::audio_importer::AudioImportSettings;
 use acacia_import::sprite_settings::SpriteImportSettings;
 use acacia_import::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImporterRegistry};
@@ -2875,9 +2876,14 @@ fn validate_import_sidecar(
         ImportKind::Sprite => toml::from_str::<SpriteImportSettings>(text)
             .map(|_| ())
             .map_err(|err| err.to_string()),
+        #[cfg(feature = "editor-package-acacia-audio")]
         ImportKind::Audio => toml::from_str::<AudioImportSettings>(text)
             .map(|_| ())
             .map_err(|err| err.to_string()),
+        #[cfg(not(feature = "editor-package-acacia-audio"))]
+        ImportKind::Audio => {
+            Err("audio import settings are not enabled in this editor build".to_string())
+        }
     };
     result.map_err(|message| EditorProjectError::InvalidImportFieldValue {
         field: field_key.to_string(),
@@ -5355,6 +5361,7 @@ fn data_type_name_for_entry(project_dir: &Path, registry_path: &str) -> Option<S
 ///
 /// The editor deliberately does not expose import knobs here: the current video
 /// importer has no user-editable settings, so preview rows are metadata only.
+#[cfg(feature = "editor-package-acacia-video")]
 fn video_inspector_fields(
     project_dir: &Path,
     registry_path: &str,
@@ -5866,7 +5873,10 @@ fn import_inspector_fields(project_dir: &Path, registry_path: &str) -> Vec<Inspe
     };
     let descriptors = match import_kind {
         ImportKind::Sprite => crate::import_fields::sprite_import_fields(),
+        #[cfg(feature = "editor-package-acacia-audio")]
         ImportKind::Audio => crate::import_fields::audio_import_fields(),
+        #[cfg(not(feature = "editor-package-acacia-audio"))]
+        ImportKind::Audio => return Vec::new(),
     };
 
     // The effective value of each field is read out of per-section tables built
@@ -5916,6 +5926,7 @@ fn effective_import_tables(
                 audio_root: toml::Table::new(),
             })
         }
+        #[cfg(feature = "editor-package-acacia-audio")]
         ImportKind::Audio => {
             let settings = load_audio_import_settings(&source_file)?;
             let audio_root = toml::Value::try_from(&settings)
@@ -5928,7 +5939,18 @@ fn effective_import_tables(
                 audio_root,
             })
         }
+        #[cfg(not(feature = "editor-package-acacia-audio"))]
+        ImportKind::Audio => None,
     }
+}
+
+#[cfg(not(feature = "editor-package-acacia-video"))]
+fn video_inspector_fields(
+    _project_dir: &Path,
+    _registry_path: &str,
+    _kind: &str,
+) -> Vec<InspectorField> {
+    Vec::new()
 }
 
 /// Effective import settings serialized into one table per section, so each
@@ -5952,6 +5974,7 @@ impl EffectiveImportTables {
 /// Read and parse an audio `.audioimport` sidecar next to `source_file`,
 /// defaulting to an empty (all-inherited) settings struct when no sidecar is
 /// present. Returns `None` only if the sidecar exists but cannot be parsed.
+#[cfg(feature = "editor-package-acacia-audio")]
 fn load_audio_import_settings(source_file: &Path) -> Option<AudioImportSettings> {
     let sidecar = acacia_import::audio_importer::audio_sidecar_path(source_file)?;
     if !sidecar.exists() {

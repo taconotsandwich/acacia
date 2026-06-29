@@ -59,12 +59,12 @@ tracing.workspace   = true
 uuid.workspace      = true
 
 # Compressed-codec backends (optional; enabled by the codec-* features).
-dav1d    = { version = "0.10", optional = true }
-openh264 = { version = "0.8", optional = true }
+dav1d    = { version = "=0.10.4", optional = true }
+openh264 = { version = "=0.8.1", optional = true }
 
 [dev-dependencies]
 # Pure-Rust AV1 encoder, used only to produce test vectors for the AV1 decoder.
-rav1e = { version = "0.8", default-features = false }
+rav1e = { version = "=0.8.1", default-features = false }
 # WindowId for the UI canvas builder (build_canvas_state_from_doc) in tests.
 acacia-window = { path = "../acacia-window" }
 # TOML (de)serialization for the VideoPlayer serde round-trip tests; mirrors the

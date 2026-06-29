@@ -75,82 +75,82 @@ members = [
 [workspace.package]
 
 [workspace.dependencies]
-compact_str = { version = "0.8", features = ["serde"] }
-bincode = "1"
-bitflags = { version = "2", features = ["serde"] }
-uuid = { version = "1", features = ["v4", "v5", "serde", "js"] }
-smallvec = "1"
-thiserror = "2"
-glam = { version = "0.30", features = ["serde"] }
-serde = { version = "1", features = ["derive"] }
-toml = "0.8"
-hashbrown = "0.15"
-proptest = "1"
-xxhash-rust = { version = "0.8", features = ["xxh3", "xxh64"] }
-bytemuck = { version = "1", features = ["derive"] }
-dashmap = "6"
-parking_lot = "0.12"
-gltf = "1"
-fbxcel-dom = "0.0.10"
-fbxcel = "0.9.0"
-notify = "7"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tga", "bmp", "hdr", "exr", "gif"] }
-base64 = "0.22"
-lz4_flex = "0.11"
-zstd = "0.13"
-tokio = { version = "1", default-features = false }
-flume = "0.11"
-wgpu = { version = "28", default-features = false, features = ["wgsl"] }
-pollster = "0.4"
-rapier3d = { version = "0.32", features = ["simd-stable"] }
-rapier2d = { version = "0.32", features = ["simd-stable"] }
-parry3d = "0.26"
-insta = { version = "1", features = ["json"] }
-serde_json = "1"
-cpal = "0.15"
-lewton = "0.10"
-hound = "3.5"
-rtrb = "0.3"
-crossbeam-channel = "0.5"
-rayon = "1.10"
-libloading = "0.8"
-arc-swap = "1"
-rmp-serde = "1"
-aes-gcm = { version = "0.10", default-features = false, features = ["aes", "alloc"] }
-hmac = "0.12"
-sha2 = "0.10"
-winit = "0.30"
-semver = { version = "1", features = ["serde"] }
-toml_edit = "0.22"
-dirs = "6"
-tempfile = "3"
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-tracing-log = "0.2"
-glob = "0.3"
-gilrs = "0.11"
-cssparser = "0.34"
-selectors = "0.26"
-html5ever = "0.29"
-markup5ever = "0.14"
-taffy = "0.7"
-cosmic-text = "0.12"
-criterion = { version = "0.5", features = ["html_reports"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
-ureq = "3"
-wiremock = "0.6"
-half = "2"
-meshopt = "0.6"
-bitpacking = "0.9"
-quinn = "0.11"
-rcgen = "0.13"
-rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
-bytes = "1"
-image-compare = "0.5"
-wasm-bindgen = "0.2"
-wasm-bindgen-futures = "0.4"
-js-sys = "0.3"
-web-sys = "0.3"
+compact_str = { version = "=0.8.2", features = ["serde"] }
+bincode = "=1.3.3"
+bitflags = { version = "=2.13.0", features = ["serde"] }
+uuid = { version = "=1.23.4", features = ["v4", "v5", "serde", "js"] }
+smallvec = "=1.15.2"
+thiserror = "=2.0.18"
+glam = { version = "=0.30.10", features = ["serde"] }
+serde = { version = "=1.0.228", features = ["derive"] }
+toml = "=0.8.23"
+hashbrown = "=0.15.5"
+proptest = "=1.11.0"
+xxhash-rust = { version = "=0.8.15", features = ["xxh3", "xxh64"] }
+bytemuck = { version = "=1.25.0", features = ["derive"] }
+dashmap = "=6.2.1"
+parking_lot = "=0.12.5"
+gltf = "=1.4.1"
+fbxcel-dom = "=0.0.10"
+fbxcel = "=0.9.0"
+notify = "=7.0.0"
+image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "tga", "bmp", "hdr", "exr", "gif"] }
+base64 = "=0.22.1"
+lz4_flex = "=0.11.6"
+zstd = "=0.13.3"
+tokio = { version = "=1.52.3", default-features = false }
+flume = "=0.11.1"
+wgpu = { version = "=28.0.0", default-features = false, features = ["wgsl"] }
+pollster = "=0.4.0"
+rapier3d = { version = "=0.32.0", features = ["simd-stable"] }
+rapier2d = { version = "=0.32.0", features = ["simd-stable"] }
+parry3d = "=0.26.1"
+insta = { version = "=1.48.0", features = ["json"] }
+serde_json = "=1.0.150"
+cpal = "=0.15.3"
+lewton = "=0.10.2"
+hound = "=3.5.1"
+rtrb = "=0.3.4"
+crossbeam-channel = "=0.5.15"
+rayon = "=1.12.0"
+libloading = "=0.8.9"
+arc-swap = "=1.9.1"
+rmp-serde = "=1.3.1"
+aes-gcm = { version = "=0.10.3", default-features = false, features = ["aes", "alloc"] }
+hmac = "=0.12.1"
+sha2 = "=0.10.9"
+winit = "=0.30.13"
+semver = { version = "=1.0.28", features = ["serde"] }
+toml_edit = "=0.22.27"
+dirs = "=6.0.0"
+tempfile = "=3.27.0"
+tracing = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
+tracing-log = "=0.2.0"
+glob = "=0.3.3"
+gilrs = "=0.11.2"
+cssparser = "=0.34.0"
+selectors = "=0.26.0"
+html5ever = "=0.29.1"
+markup5ever = "=0.14.1"
+taffy = "=0.7.7"
+cosmic-text = "=0.12.1"
+criterion = { version = "=0.5.1", features = ["html_reports"] }
+reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls"] }
+ureq = "=3.3.0"
+wiremock = "=0.6.5"
+half = "=2.7.1"
+meshopt = "=0.6.2"
+bitpacking = "=0.9.3"
+quinn = "=0.11.11"
+rcgen = "=0.13.2"
+rustls = { version = "=0.23.41", default-features = false, features = ["ring", "std"] }
+bytes = "=1.12.0"
+image-compare = "=0.5.0"
+wasm-bindgen = "=0.2.126"
+wasm-bindgen-futures = "=0.4.76"
+js-sys = "=0.3.103"
+web-sys = "=0.3.103"
 
 [profile.dev]
 debug = 1

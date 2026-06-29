@@ -9,6 +9,11 @@ BUNDLE_ID="dev.acacia.editor"
 PROFILE="debug"
 DOTNET_CONFIG="Debug"
 CLEAN=0
+ENGINE_PACKAGES="full"
+BUILD_PLAN_FILE=""
+ACACIA_ENGINE_PACKAGE_DEFINES=""
+ACACIA_EDITOR_PACKAGE_MANIFEST=""
+ACACIA_EDITOR_CARGO_FEATURES=""
 
 usage() {
   cat <<'EOF'
@@ -18,9 +23,10 @@ Builds the Acacia editor for Fedora, Ubuntu, SteamOS, or Apple Silicon macOS.
 macOS stages target/dev-app/acacia.app. Linux builds the native editor binary.
 
 Options:
-  --clean     Clean editor build artifacts before building.
-  --release   Build release artifacts.
-  -h, --help  Show this help.
+  --clean                         Clean editor build artifacts before building.
+  --release                       Build release artifacts.
+  --engine-packages <selection>   Editor package profile or comma-separated package ids. Defaults to full.
+  -h, --help                      Show this help.
 EOF
 }
 
@@ -31,6 +37,11 @@ die() {
 
 require_tool() {
   command -v "$1" > /dev/null 2>&1 || die "$1 is required"
+}
+
+msbuild_property_value() {
+  local value=$1
+  printf '%s\n' "${value//;/%3B}"
 }
 
 host_platform() {
@@ -54,9 +65,14 @@ host_platform() {
 }
 
 build_dotnet() {
+  local package_property=()
+  if [[ -n "$ACACIA_ENGINE_PACKAGE_DEFINES" ]]; then
+    package_property=(-p:AcaciaEnginePackageDefines="$(msbuild_property_value "$ACACIA_ENGINE_PACKAGE_DEFINES")")
+  fi
+
   dotnet build "$ROOT_DIR/dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj" -c "$DOTNET_CONFIG" --nologo -v quiet
-  dotnet build "$ROOT_DIR/dotnet/Acacia/Engine/Acacia.Engine.csproj" -c "$DOTNET_CONFIG" --nologo -v quiet -p:AcaciaEditor=true
-  dotnet build "$ROOT_DIR/dotnet/Acacia/Editor/Acacia.Editor.csproj" -c "$DOTNET_CONFIG" --nologo -v quiet -p:AcaciaEditor=true
+  dotnet build "$ROOT_DIR/dotnet/Acacia/Engine/Acacia.Engine.csproj" -c "$DOTNET_CONFIG" --nologo -v quiet -p:AcaciaEditor=true "${package_property[@]}"
+  dotnet build "$ROOT_DIR/dotnet/Acacia/Editor/Acacia.Editor.csproj" -c "$DOTNET_CONFIG" --nologo -v quiet -p:AcaciaEditor=true "${package_property[@]}"
   dotnet build "$ROOT_DIR/dotnet/Acacia/FieldScanner/FieldScanner.csproj" -c "$DOTNET_CONFIG" --nologo -v quiet
 }
 
@@ -76,7 +92,36 @@ build_rust() {
   if [[ "$PROFILE" == "release" ]]; then
     cargo_args+=(--release)
   fi
+  if [[ -n "$ACACIA_EDITOR_CARGO_FEATURES" ]]; then
+    cargo_args+=(--no-default-features --features "$ACACIA_EDITOR_CARGO_FEATURES")
+  fi
   cargo "${cargo_args[@]}"
+}
+
+prepare_editor_build_plan() {
+  local plan_dir="$ROOT_DIR/target/editor-build-plan/$PROFILE"
+  BUILD_PLAN_FILE="$plan_dir/plan.env"
+  ACACIA_EDITOR_PACKAGE_MANIFEST="$plan_dir/editor-package-build.json"
+
+  mkdir -p "$plan_dir"
+  cargo run -p acacia-dev -- editor-build-plan --engine-packages "$ENGINE_PACKAGES" --manifest-out "$ACACIA_EDITOR_PACKAGE_MANIFEST" --format shell > "$BUILD_PLAN_FILE"
+
+  while IFS='=' read -r key value; do
+    case "$key" in
+      managed_defines)
+        ACACIA_ENGINE_PACKAGE_DEFINES="$value"
+        ;;
+      manifest_path)
+        ACACIA_EDITOR_PACKAGE_MANIFEST="$value"
+        ;;
+      cargo_features)
+        ACACIA_EDITOR_CARGO_FEATURES="$value"
+        ;;
+    esac
+  done < "$BUILD_PLAN_FILE"
+
+  [[ -n "$ACACIA_EDITOR_PACKAGE_MANIFEST" ]] || die "editor package build manifest path was not produced"
+  [[ -f "$ACACIA_EDITOR_PACKAGE_MANIFEST" ]] || die "editor package build manifest was not written: $ACACIA_EDITOR_PACKAGE_MANIFEST"
 }
 
 clean_artifacts() {
@@ -106,15 +151,24 @@ copy_dotnet_bundle() {
   cp "$field_scanner_dir"/* "$bundle_dir/"
 }
 
+stage_editor_package_manifest() {
+  local resources_dir=$1
+
+  mkdir -p "$resources_dir"
+  cp "$ACACIA_EDITOR_PACKAGE_MANIFEST" "$resources_dir/editor-package-build.json"
+}
+
 stage_macos_app() {
   local bin=$1
   local macos_dir="$APP_DIR/Contents/MacOS"
+  local resources_dir="$APP_DIR/Contents/Resources"
 
   [[ -x "$bin" ]] || die "missing editor binary: $bin"
 
-  mkdir -p "$macos_dir" "$APP_DIR/Contents/Resources"
+  mkdir -p "$macos_dir" "$resources_dir"
   ln -sf "$bin" "$macos_dir/acacia-editor-shell"
   copy_dotnet_bundle
+  stage_editor_package_manifest "$resources_dir"
 
   cat > "$APP_DIR/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -153,13 +207,22 @@ EOF
 APPL????
 EOF
 
-  cat > "$macos_dir/$APP_NAME" <<EOF
+cat > "$macos_dir/$APP_NAME" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$ROOT_DIR"
+export ACACIA_EDITOR_PACKAGE_MANIFEST="\$(dirname "\${BASH_SOURCE[0]}")/../Resources/editor-package-build.json"
 exec "\$(dirname "\${BASH_SOURCE[0]}")/acacia-editor-shell"
 EOF
   chmod +x "$macos_dir/$APP_NAME"
+}
+
+stage_linux_editor_artifacts() {
+  local bin=$1
+  local bin_dir
+  bin_dir="$(dirname "$bin")"
+
+  stage_editor_package_manifest "$bin_dir"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -170,6 +233,14 @@ while [[ $# -gt 0 ]]; do
     --release)
       PROFILE="release"
       DOTNET_CONFIG="Release"
+      ;;
+    --engine-packages)
+      shift
+      [[ $# -gt 0 ]] || die "--engine-packages requires a value"
+      ENGINE_PACKAGES="$1"
+      ;;
+    --engine-packages=*)
+      ENGINE_PACKAGES="${1#--engine-packages=}"
       ;;
     -h|--help)
       usage
@@ -192,6 +263,7 @@ PLATFORM="$(host_platform)"
 if [[ "$CLEAN" == "1" ]]; then
   clean_artifacts
 fi
+prepare_editor_build_plan
 build_dotnet
 build_rust
 
@@ -202,6 +274,7 @@ case "$PLATFORM" in
     printf 'editor app: %s\n' "$APP_DIR"
     ;;
   linux)
+    stage_linux_editor_artifacts "$BIN"
     printf 'editor binary: %s\n' "$BIN"
     ;;
 esac

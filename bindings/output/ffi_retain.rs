@@ -1027,45 +1027,45 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_particle_collision_events_read();
         #[cfg(feature = "internal-particles")]
         fn acacia_particle_death_events_read();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_emitter_2d_clear();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_emitter_2d_emit();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_emitter_2d_get();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_emitter_2d_get_particle_count();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_emitter_2d_is_playing();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_emitter_2d_pause();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_emitter_2d_play();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_emitter_2d_restart();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_emitter_2d_set();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_emitter_2d_stop();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_emitter_clear();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_emitter_emit();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_emitter_get();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_emitter_get_particle_count();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_emitter_is_playing();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_emitter_pause();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_emitter_play();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_emitter_restart();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_emitter_set();
-        #[cfg(feature = "internal-particles")]
+        #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_emitter_stop();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics_2d_get_gravity();
@@ -2647,45 +2647,45 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_particle_collision_events_read as *const () as usize);
     #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_death_events_read as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_emitter_2d_clear as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_emitter_2d_emit as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_emitter_2d_get as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_emitter_2d_get_particle_count as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_emitter_2d_is_playing as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_emitter_2d_pause as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_emitter_2d_play as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_emitter_2d_restart as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_emitter_2d_set as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_emitter_2d_stop as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_emitter_clear as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_emitter_emit as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_emitter_get as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_emitter_get_particle_count as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_emitter_is_playing as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_emitter_pause as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_emitter_play as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_emitter_restart as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_emitter_set as *const () as usize);
-    #[cfg(feature = "internal-particles")]
+    #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_emitter_stop as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics_2d_get_gravity as *const () as usize);

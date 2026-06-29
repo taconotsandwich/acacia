@@ -13,6 +13,7 @@ use acacia_core::{Entity, Resource};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::Component;
 use acacia_render::camera::{Camera3D, CameraClearMode, Projection};
+pub use acacia_render::ScreenSize;
 use glam::Vec2;
 
 use crate::rect2::Rect2;
@@ -104,16 +105,6 @@ impl Camera2D {
         }
     }
 }
-
-/// Screen resolution in pixels. Updated each frame by the window/winit layer;
-/// `sync_camera2d_projection_system` reads it to derive the ortho rect.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct ScreenSize {
-    pub width: u32,
-    pub height: u32,
-}
-
-impl Resource for ScreenSize {}
 
 /// Project-wide pixels-per-unit. Default `100.0` (matches Unity's convention
 /// and the pinned 2D defaults).

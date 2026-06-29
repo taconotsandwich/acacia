@@ -5,8 +5,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use acacia_engine_packages::{
-    catalog, enabled_platform_build_targets, resolve_engine_packages, EnginePackageDomain,
-    EnginePackageKind,
+    catalog, editor_package_manifest_candidates_from_executable, enabled_platform_build_targets,
+    resolve_engine_packages, EditorPackageBuildManifest, EnginePackageDomain, EnginePackageKind,
 };
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_project::scaffold::PackageScaffoldOptions;
@@ -40,6 +40,21 @@ pub enum LauncherError {
 
     #[error("editor executable was not found next to the launcher: {0}")]
     EditorNotFound(String),
+
+    #[error("failed to read editor package manifest {path}: {source}")]
+    EditorPackageManifestRead {
+        path: String,
+        source: std::io::Error,
+    },
+
+    #[error("failed to parse editor package manifest {path}: {source}")]
+    EditorPackageManifestParse {
+        path: String,
+        source: serde_json::Error,
+    },
+
+    #[error("project requires packages unsupported by this editor build ({mode}): {missing}")]
+    UnsupportedEditorPackages { mode: String, missing: String },
 
     #[error("failed to read/write launcher config: {0}")]
     ConfigIo(#[from] std::io::Error),
@@ -117,6 +132,7 @@ pub struct ProjectPackageInfo {
     pub display_name: String,
     pub description: String,
     pub domain: String,
+    pub supported: bool,
     pub requested: bool,
     pub enabled: bool,
     pub editable: bool,
@@ -284,6 +300,13 @@ pub fn set_project_root(
 }
 
 pub fn scan_projects(config: &LauncherConfig) -> Vec<ProjectInfo> {
+    scan_projects_with_editor_manifest(config, None)
+}
+
+pub fn scan_projects_with_editor_manifest(
+    config: &LauncherConfig,
+    editor_manifest: Option<&EditorPackageBuildManifest>,
+) -> Vec<ProjectInfo> {
     let mut paths = BTreeMap::<PathBuf, Option<u64>>::new();
     if let Ok(entries) = fs::read_dir(&config.project_root) {
         for entry in entries.flatten() {
@@ -311,7 +334,12 @@ pub fn scan_projects(config: &LauncherConfig) -> Vec<ProjectInfo> {
 
     paths
         .into_iter()
-        .map(|(path, last_opened_unix)| project_info(config, path, last_opened_unix))
+        .map(|(path, last_opened_unix)| {
+            apply_editor_manifest_compatibility(
+                project_info(config, path, last_opened_unix),
+                editor_manifest,
+            )
+        })
         .collect()
 }
 
@@ -476,6 +504,13 @@ pub fn register_project(
 pub fn package_options_for_selection(
     selected_engine_packages: &[String],
 ) -> Result<Vec<ProjectPackageInfo>, LauncherError> {
+    package_options_for_selection_with_editor_manifest(selected_engine_packages, None)
+}
+
+pub fn package_options_for_selection_with_editor_manifest(
+    selected_engine_packages: &[String],
+    editor_manifest: Option<&EditorPackageBuildManifest>,
+) -> Result<Vec<ProjectPackageInfo>, LauncherError> {
     let resolved = resolve_engine_packages(selected_engine_packages.iter().map(String::as_str))?;
     let selected = selected_engine_packages
         .iter()
@@ -484,13 +519,19 @@ pub fn package_options_for_selection(
     Ok(catalog()
         .iter()
         .map(|spec| ProjectPackageInfo {
+            supported: editor_manifest
+                .map(|manifest| manifest.enabled.iter().any(|package| package == spec.id))
+                .unwrap_or(true),
             id: spec.id.to_string(),
             display_name: spec.display_name.to_string(),
             description: spec.description.to_string(),
             domain: package_domain_label(spec.domain).to_string(),
             requested: selected.contains(spec.id),
             enabled: resolved.contains(spec.id),
-            editable: spec.kind == EnginePackageKind::Optional,
+            editable: spec.kind == EnginePackageKind::Optional
+                && editor_manifest
+                    .map(|manifest| manifest.enabled.iter().any(|package| package == spec.id))
+                    .unwrap_or(true),
         })
         .collect())
 }
@@ -593,6 +634,7 @@ fn launch_plan_with_editor(
     project_path: PathBuf,
     executable: PathBuf,
 ) -> Result<EditorLaunchPlan, LauncherError> {
+    ensure_editor_build_supports_project(&executable, &project_path)?;
     let log_path = store
         .logs_dir()
         .join(format!("editor-{}.log", sanitize_filename(&project_path)));
@@ -601,6 +643,88 @@ fn launch_plan_with_editor(
         project_path,
         log_path,
     })
+}
+
+pub fn load_editor_package_manifest_for_executable(
+    executable: &Path,
+) -> Result<Option<EditorPackageBuildManifest>, LauncherError> {
+    for path in editor_package_manifest_candidates_from_executable(executable) {
+        if path.exists() {
+            let text = fs::read_to_string(&path).map_err(|source| {
+                LauncherError::EditorPackageManifestRead {
+                    path: path.display().to_string(),
+                    source,
+                }
+            })?;
+            let manifest = serde_json::from_str(&text).map_err(|source| {
+                LauncherError::EditorPackageManifestParse {
+                    path: path.display().to_string(),
+                    source,
+                }
+            })?;
+            return Ok(Some(manifest));
+        }
+    }
+    Ok(None)
+}
+
+pub fn current_editor_package_manifest() -> Result<Option<EditorPackageBuildManifest>, LauncherError>
+{
+    let executable = resolve_editor_executable()?;
+    load_editor_package_manifest_for_executable(&executable)
+}
+
+fn apply_editor_manifest_compatibility(
+    mut project: ProjectInfo,
+    editor_manifest: Option<&EditorPackageBuildManifest>,
+) -> ProjectInfo {
+    let Some(manifest) = editor_manifest else {
+        return project;
+    };
+    if !project.valid {
+        return project;
+    }
+    let missing = missing_editor_packages_for_enabled(manifest, &project.engine_packages);
+    if !missing.is_empty() {
+        project.valid = false;
+        project.status = format!(
+            "Unsupported by editor build {}: missing {}",
+            manifest.mode,
+            missing.join(", ")
+        );
+    }
+    project
+}
+
+fn ensure_editor_build_supports_project(
+    executable: &Path,
+    project_path: &Path,
+) -> Result<(), LauncherError> {
+    let Some(manifest) = load_editor_package_manifest_for_executable(executable)? else {
+        return Ok(());
+    };
+    let project_manifest = ProjectManifest::load(project_path)?;
+    let project_packages = project_manifest.resolve_engine_packages()?;
+    let missing = manifest.missing_packages(&project_packages);
+    if missing.is_empty() {
+        Ok(())
+    } else {
+        Err(LauncherError::UnsupportedEditorPackages {
+            mode: manifest.mode,
+            missing: missing.join(", "),
+        })
+    }
+}
+
+fn missing_editor_packages_for_enabled(
+    manifest: &EditorPackageBuildManifest,
+    enabled: &[String],
+) -> Vec<String> {
+    enabled
+        .iter()
+        .filter(|package| !manifest.enabled.iter().any(|enabled| enabled == *package))
+        .cloned()
+        .collect()
 }
 
 pub fn resolve_editor_executable() -> Result<PathBuf, LauncherError> {
@@ -761,6 +885,22 @@ mod tests {
         ids.iter().map(|id| (*id).to_string()).collect()
     }
 
+    fn write_editor_manifest(
+        dir: &Path,
+        mode: &str,
+        requested: &[&str],
+    ) -> EditorPackageBuildManifest {
+        fs::create_dir_all(dir).unwrap();
+        let packages = resolve_engine_packages(requested.iter().copied()).unwrap();
+        let manifest = EditorPackageBuildManifest::new(mode, &packages);
+        fs::write(
+            dir.join(acacia_engine_packages::EDITOR_BUILD_MANIFEST_FILE),
+            serde_json::to_string_pretty(&manifest).unwrap(),
+        )
+        .unwrap();
+        manifest
+    }
+
     #[test]
     fn store_creates_launcher_json_with_default_project_root() {
         let temp = tempfile::tempdir().unwrap();
@@ -889,11 +1029,35 @@ mod tests {
         assert!(!core.requested);
         assert!(!core.editable);
         assert!(render.enabled);
+        assert!(render.supported);
         assert!(!render.requested);
         assert!(render.editable);
         assert!(render2d.enabled);
+        assert!(render2d.supported);
         assert!(render2d.requested);
         assert!(render2d.editable);
+    }
+
+    #[test]
+    fn package_options_disable_packages_unsupported_by_editor_manifest() {
+        let core = resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
+        let manifest = EditorPackageBuildManifest::new("core", &core);
+        let packages =
+            package_options_for_selection_with_editor_manifest(&Vec::new(), Some(&manifest))
+                .unwrap();
+        let render2d = packages
+            .iter()
+            .find(|package| package.id == "acacia-render2d")
+            .unwrap();
+        let core = packages
+            .iter()
+            .find(|package| package.id == "acacia-core")
+            .unwrap();
+
+        assert!(core.supported);
+        assert!(!core.editable);
+        assert!(!render2d.supported);
+        assert!(!render2d.editable);
     }
 
     #[test]
@@ -986,6 +1150,35 @@ mod tests {
     }
 
     #[test]
+    fn scan_marks_project_invalid_when_editor_manifest_lacks_packages() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        let root = temp.path().join("projects");
+        set_project_root(&store, &mut config, &root).unwrap();
+        acacia_project::scaffold::create_project_with_packages(
+            &root.join("render-project"),
+            "render-project",
+            PackageScaffoldOptions {
+                force: false,
+                engine_packages: packages(&["acacia-render3d"]),
+                skip_git_init: true,
+                engine_paths: None,
+            },
+        )
+        .unwrap();
+        let core = resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
+        let manifest = EditorPackageBuildManifest::new("core", &core);
+
+        let projects = scan_projects_with_editor_manifest(&config, Some(&manifest));
+
+        assert_eq!(projects.len(), 1);
+        assert!(!projects[0].valid);
+        assert!(projects[0].status.contains("missing acacia-render"));
+        assert!(projects[0].status.contains("acacia-render3d"));
+    }
+
+    #[test]
     fn resolve_editor_executable_prefers_sibling_macos_app() {
         let temp = tempfile::tempdir().unwrap();
         let dev_app = temp.path().join("target/dev-app");
@@ -1029,6 +1222,37 @@ mod tests {
         assert_eq!(plan.executable, editor);
         assert_eq!(plan.project_path, project);
         assert!(plan.log_path.starts_with(store.logs_dir()));
+    }
+
+    #[test]
+    fn launch_plan_rejects_project_unsupported_by_editor_manifest() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let bin_dir = temp.path().join("target/release");
+        let editor = bin_dir.join("acacia-editor-shell");
+        let project = temp.path().join("project");
+        fs::create_dir_all(&bin_dir).unwrap();
+        fs::write(&editor, b"").unwrap();
+        write_editor_manifest(&bin_dir, "core", &[]);
+        acacia_project::scaffold::create_project_with_packages(
+            &project,
+            "project",
+            PackageScaffoldOptions {
+                force: false,
+                engine_packages: packages(&["acacia-render3d"]),
+                skip_git_init: true,
+                engine_paths: None,
+            },
+        )
+        .unwrap();
+
+        let err = launch_plan_with_editor(&store, project, editor).unwrap_err();
+
+        assert!(matches!(
+            err,
+            LauncherError::UnsupportedEditorPackages { .. }
+        ));
+        assert!(err.to_string().contains("acacia-render3d"));
     }
 
     #[test]

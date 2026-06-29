@@ -6,7 +6,7 @@ use crate::ffi::camera::FfiCamera3D;
 use crate::ffi::mesh_renderer::{FfiBillboardRenderer, FfiDecal, FfiMeshFilter, FfiMeshRenderer};
 #[cfg(feature = "acacia-animation")]
 use acacia_animation::root_motion::RootMotionMode;
-#[cfg(any(feature = "acacia-render2d", feature = "acacia-animation"))]
+#[cfg(feature = "acacia-render2d")]
 use acacia_core::AssetId;
 #[cfg(any(
     feature = "acacia-render3d",
@@ -74,13 +74,13 @@ pub enum DomainCommand {
         y: u32,
         tile: Option<u16>,
     },
-    #[cfg(feature = "acacia-animation")]
+    #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
     PlayAnimator2D { entity: Entity, animation: AssetId },
-    #[cfg(feature = "acacia-animation")]
+    #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
     PauseAnimator2D { entity: Entity },
-    #[cfg(feature = "acacia-animation")]
+    #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
     ResumeAnimator2D { entity: Entity },
-    #[cfg(feature = "acacia-animation")]
+    #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
     SetAnimator2DSpeed { entity: Entity, speed: f32 },
     #[cfg(feature = "acacia-render3d")]
     SetMeshRenderer {
@@ -395,25 +395,25 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                     }
                 }
             }
-            #[cfg(feature = "acacia-animation")]
+            #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
             DomainCommand::PlayAnimator2D { entity, animation } => {
                 if world.is_alive(entity) {
                     crate::ffi::animator2d::write_play(world, entity, animation);
                 }
             }
-            #[cfg(feature = "acacia-animation")]
+            #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
             DomainCommand::PauseAnimator2D { entity } => {
                 if world.is_alive(entity) {
                     crate::ffi::animator2d::write_pause(world, entity);
                 }
             }
-            #[cfg(feature = "acacia-animation")]
+            #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
             DomainCommand::ResumeAnimator2D { entity } => {
                 if world.is_alive(entity) {
                     crate::ffi::animator2d::write_resume(world, entity);
                 }
             }
-            #[cfg(feature = "acacia-animation")]
+            #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
             DomainCommand::SetAnimator2DSpeed { entity, speed } => {
                 if world.is_alive(entity) {
                     crate::ffi::animator2d::write_speed(world, entity, speed);
