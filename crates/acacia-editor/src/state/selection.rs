@@ -1,0 +1,234 @@
+use super::{
+    AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorTool, Node, SelectionState,
+};
+
+impl EditorState {
+    pub(super) fn clear_stale_asset_selection(&mut self) {
+        if !self.selected_asset_id.is_empty()
+            && !self
+                .assets
+                .iter()
+                .any(|asset| asset.id == self.selected_asset_id)
+        {
+            self.selected_asset_id.clear();
+            self.viewport_status = if self.selected_node_id.is_empty() {
+                "Asset selection cleared.".to_string()
+            } else {
+                self.viewport_status.clone()
+            };
+        }
+    }
+
+    /// Scope the asset browser to `folder`. This is plain view-navigation state
+    /// (not undoable): it only changes which folder/assets the panel displays.
+    pub fn set_asset_browser_folder(&mut self, folder: &str) {
+        self.asset_browser_folder = crate::asset_tree::normalize_folder_arg(folder);
+    }
+
+    /// Drop the current browser folder if it no longer exists after an asset
+    /// set change, falling back to the root.
+    pub(super) fn clear_stale_asset_browser_folder(&mut self) {
+        if self.asset_browser_folder.is_empty() {
+            return;
+        }
+        if !crate::asset_tree::folder_exists(&self.assets, &self.asset_browser_folder) {
+            self.asset_browser_folder.clear();
+        }
+    }
+
+    pub fn select_node(&mut self, id: &str) {
+        let Some(node) = self.expanded_nodes.iter().find(|node| node.id == id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Node selection no longer exists.",
+                "editor",
+            ));
+            return;
+        };
+
+        let before = self.current_selection();
+        let after = SelectionState::node(node.id.clone());
+        if before == after && !self.project_settings_target {
+            return;
+        }
+
+        self.execute_command(EditorCommand::Selection {
+            label: format!("Select node {}", node.name),
+            before,
+            before_status: self.viewport_status.clone(),
+            after,
+            after_status: format!("Selected node: {}", node.name),
+        });
+    }
+
+    /// Select multiple nodes at once. The first becomes the active node (drives
+    /// the inspector + undo); the full set is tracked for multi-node operations
+    /// and hierarchy highlighting. Unknown ids are dropped; an empty result
+    /// clears the selection.
+    pub fn select_nodes(&mut self, ids: &[String]) {
+        let valid: Vec<String> = ids
+            .iter()
+            .filter(|id| self.expanded_nodes.iter().any(|node| &node.id == *id))
+            .cloned()
+            .collect();
+        if valid.is_empty() {
+            self.clear_selection();
+            return;
+        }
+        // Make the first the active node (records undo + applies, which resets
+        // the multi-set to just the active)...
+        self.select_node(&valid[0]);
+        // ...then widen the set to the full selection.
+        self.selected_node_ids = valid;
+    }
+
+    /// The current multi-selection set (the active node is its primary).
+    pub fn selected_node_ids(&self) -> &[String] {
+        &self.selected_node_ids
+    }
+
+    /// The active world node selection, resolved against the expanded world
+    /// tree. Returns `None` when the selection is empty or stale.
+    pub fn selected_node(&self) -> Option<&Node> {
+        if self.selected_node_id.is_empty() {
+            return None;
+        }
+        self.expanded_nodes
+            .iter()
+            .find(|node| node.id == self.selected_node_id)
+    }
+
+    /// Current project assets as shown by the Assets panel.
+    pub fn assets(&self) -> &[AssetEntry] {
+        &self.assets
+    }
+
+    pub fn set_inspector_locked(&mut self, locked: bool) {
+        if !locked {
+            self.inspector_locked_target = None;
+            return;
+        }
+        let target = self.current_selection();
+        if target == SelectionState::empty() {
+            return;
+        }
+        self.inspector_locked_target = Some(target);
+        self.clear_stale_inspector_lock();
+    }
+
+    pub fn inspector_locked(&self) -> bool {
+        self.validated_inspector_lock().is_some()
+    }
+
+    pub fn set_inspector_debug(&mut self, debug: bool) {
+        self.inspector_debug = debug;
+    }
+
+    pub fn inspector_debug(&self) -> bool {
+        self.inspector_debug
+    }
+
+    /// The asset entry for the active asset selection, or `None` when no asset is
+    /// selected (or the selected id no longer resolves).
+    pub fn selected_asset(&self) -> Option<&AssetEntry> {
+        if self.selected_asset_id.is_empty() {
+            return None;
+        }
+        self.assets
+            .iter()
+            .find(|asset| asset.id == self.selected_asset_id)
+    }
+
+    pub fn select_asset(&mut self, id: &str) {
+        let Some(asset) = self.assets.iter().find(|asset| asset.id == id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Asset selection no longer exists.",
+                "editor",
+            ));
+            return;
+        };
+
+        let before = self.current_selection();
+        let after = SelectionState::asset(asset.id.clone());
+        if before == after && !self.project_settings_target {
+            return;
+        }
+
+        self.execute_command(EditorCommand::Selection {
+            label: format!("Select asset {}", asset.name),
+            before,
+            before_status: self.viewport_status.clone(),
+            after,
+            after_status: format!("Selected asset: {}", asset.name),
+        });
+    }
+
+    /// Install the settings schemas the inspector renders when the
+    /// project-settings target is active. Called once by the shell at
+    /// construction; each category becomes one inspector section.
+    pub fn set_settings_categories(
+        &mut self,
+        categories: Vec<crate::settings_fields::SettingsCategory>,
+    ) {
+        self.settings_categories = categories;
+    }
+
+    /// The injected settings categories (one per registered settings provider).
+    pub fn settings_categories(&self) -> &[crate::settings_fields::SettingsCategory] {
+        &self.settings_categories
+    }
+
+    /// Switch the Inspector to the project-settings target. This is a view-mode
+    /// toggle (not undoable, like inspector lock): it clears any node/asset
+    /// selection so the inspector shows the schema-driven settings sections, and
+    /// survives a refresh until a concrete node/asset is selected.
+    pub fn select_project_settings(&mut self) {
+        self.project_settings_target = true;
+        self.selected_node_id.clear();
+        self.selected_node_ids.clear();
+        self.selected_asset_id.clear();
+        self.inspector_locked_target = None;
+        self.viewport_status = "Selected project settings.".to_string();
+        self.console_entries
+            .push(ConsoleEntry::info("Selected project settings.", "editor"));
+    }
+
+    /// Whether the Inspector is currently targeting the project settings.
+    pub fn project_settings_target(&self) -> bool {
+        self.project_settings_target
+    }
+
+    pub fn clear_selection(&mut self) {
+        let before = self.current_selection();
+        if before == SelectionState::empty() {
+            return;
+        }
+
+        self.execute_command(EditorCommand::Selection {
+            label: "Clear selection".to_string(),
+            before,
+            before_status: self.viewport_status.clone(),
+            after: SelectionState::empty(),
+            after_status: "Selection cleared.".to_string(),
+        });
+    }
+
+    pub fn activate_tool(&mut self, id: &str) {
+        let Some(tool) = EditorTool::from_id(id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Unknown editor tool {id}"),
+                "toolbar",
+            ));
+            return;
+        };
+
+        if self.active_tool == tool {
+            return;
+        }
+
+        self.execute_command(EditorCommand::Tool {
+            before: self.active_tool.clone(),
+            after: tool.clone(),
+            label: format!("Set tool {}", tool.label()),
+        });
+    }
+}
