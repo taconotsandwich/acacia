@@ -82,12 +82,13 @@ use import_inspector::import_inspector_fields;
 use journal::{AssetFileMove, AssetFileRewrite};
 pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};
 use material_inspector::material_inspector_fields;
+#[cfg(test)]
+use paths::apply_asset_file_moves;
 use paths::{
-    apply_asset_file_moves, asset_name, editor_asset_trash_file, existing_project_relative_file,
-    infer_asset_kind, is_css_stylesheet_path, is_node_asset_path, is_ui_document_path,
-    normalize_asset_path, normalize_script_class_name, open_project_dir_from_state, parse_asset_id,
-    parse_bool_field, project_script_namespace, registry_from_entries,
-    remove_asset_entries_for_delete, resolve_asset_source_file, script_template,
+    asset_name, existing_project_relative_file, infer_asset_kind, is_css_stylesheet_path,
+    is_node_asset_path, is_ui_document_path, normalize_asset_path, normalize_script_class_name,
+    open_project_dir_from_state, parse_asset_id, parse_bool_field, project_script_namespace,
+    registry_from_entries, resolve_asset_source_file, script_template,
     source_path_from_registry_path, writable_project_relative_file, write_project_file_atomically,
 };
 use scripts::{
@@ -120,12 +121,13 @@ pub use timeline::{
 use video_inspector::video_inspector_fields;
 
 pub use asset_registry::{
-    get_project_asset_by_path, move_project_asset, move_project_asset_journaled,
-    refresh_project_assets, refresh_project_assets_after_script_build,
-    refresh_project_assets_with_options, register_managed_project_asset,
-    register_managed_project_assets, register_project_asset, rename_project_asset,
-    rename_project_asset_journaled, set_project_asset_labels, ManagedProjectAssetOutput,
-    ProjectAssetRefreshMode, ProjectAssetRefreshOptions, ProjectAssetRefreshOutcome,
+    delete_project_asset, delete_project_asset_journaled, get_project_asset_by_path,
+    move_project_asset, move_project_asset_journaled, refresh_project_assets,
+    refresh_project_assets_after_script_build, refresh_project_assets_with_options,
+    register_managed_project_asset, register_managed_project_assets, register_project_asset,
+    rename_project_asset, rename_project_asset_journaled, set_project_asset_labels,
+    ManagedProjectAssetOutput, ProjectAssetRefreshMode, ProjectAssetRefreshOptions,
+    ProjectAssetRefreshOutcome,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -438,85 +440,6 @@ pub fn save_project_world_from_state(state: &EditorState) -> Result<(), EditorPr
     let node_file = state.to_node_file()?;
     write_node_file(&world_file, &node_file)?;
     Ok(())
-}
-
-pub fn delete_project_asset(
-    state: &mut EditorState,
-    asset_id: &str,
-) -> Result<(), EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let registry_path = project_dir.join("assets.registry");
-    let registry = read_asset_registry(&registry_path)?;
-    let id = parse_asset_id(asset_id)?;
-    let mut entries = registry.all_entries().to_vec();
-    let removed_entry = remove_asset_entries_for_delete(&mut entries, id, asset_id)?;
-
-    if removed_entry.path == source_path_from_registry_path(&removed_entry.path) {
-        if let Ok((_, asset_file)) =
-            existing_project_relative_file(&project_dir, &removed_entry.path)
-        {
-            if asset_file.is_file() {
-                std::fs::remove_file(asset_file)?;
-            }
-        }
-    }
-
-    let registry = registry_from_entries(entries)?;
-    write_asset_registry(&registry_path, &registry)?;
-    state.set_assets(asset_entries_from_registry(
-        &project_dir,
-        &registry,
-        AssetLifecycleScan::Fast,
-    )?);
-    state.report_info(format!("Removed asset {asset_id}"), "assets");
-    Ok(())
-}
-
-pub fn delete_project_asset_journaled(
-    state: &mut EditorState,
-    asset_id: &str,
-) -> Result<AssetFilesystemOperation, EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let registry_path = project_dir.join("assets.registry");
-    let registry = read_asset_registry(&registry_path)?;
-    let before_registry_toml = registry.to_toml()?;
-    let id = parse_asset_id(asset_id)?;
-    let mut entries = registry.all_entries().to_vec();
-    let removed_entry = remove_asset_entries_for_delete(&mut entries, id, asset_id)?;
-
-    let mut moves = Vec::new();
-    if removed_entry.path == source_path_from_registry_path(&removed_entry.path) {
-        if let Ok((_, asset_file)) =
-            existing_project_relative_file(&project_dir, &removed_entry.path)
-        {
-            if asset_file.is_file() {
-                let trash_file = editor_asset_trash_file(&project_dir, &removed_entry);
-                moves.push(AssetFileMove {
-                    from: asset_file,
-                    to: trash_file,
-                });
-            }
-        }
-    }
-    apply_asset_file_moves(moves.clone())?;
-
-    let after_registry = registry_from_entries(entries)?;
-    let after_registry_toml = after_registry.to_toml()?;
-    write_asset_registry(&registry_path, &after_registry)?;
-    state.replace_assets_undoable(
-        format!("Delete asset {asset_id}"),
-        asset_entries_from_registry(&project_dir, &after_registry, AssetLifecycleScan::Fast)?,
-    );
-    state.report_info(format!("Removed asset {asset_id}"), "assets");
-
-    Ok(AssetFilesystemOperation {
-        label: format!("Delete asset {asset_id}"),
-        project_dir,
-        before_registry_toml,
-        after_registry_toml,
-        moves,
-        rewrites: Vec::new(),
-    })
 }
 
 pub fn create_project_script_asset(

@@ -5,10 +5,11 @@ use acacia_asset::AssetKey;
 use crate::state::{AssetEntry, EditorState};
 
 use super::paths::{
-    apply_asset_file_moves, existing_project_relative_file, normalize_asset_file_name,
-    normalize_asset_labels, normalize_asset_path, open_project_dir_from_state, parse_asset_id,
-    registry_from_entries, retarget_same_source_asset_entries, source_path_from_registry_path,
-    writable_project_relative_file,
+    apply_asset_file_moves, editor_asset_trash_file, existing_project_relative_file,
+    normalize_asset_file_name, normalize_asset_labels, normalize_asset_path,
+    open_project_dir_from_state, parse_asset_id, registry_from_entries,
+    remove_asset_entries_for_delete, retarget_same_source_asset_entries,
+    source_path_from_registry_path, writable_project_relative_file,
 };
 use super::{
     asset_entries_from_registry, asset_entry_from_registry_entry, import_project_asset_sources,
@@ -380,4 +381,83 @@ pub fn set_project_asset_labels(
     );
     state.report_info(format!("Updated labels for asset {asset_id}"), "assets");
     Ok(())
+}
+
+pub fn delete_project_asset(
+    state: &mut EditorState,
+    asset_id: &str,
+) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry_path = project_dir.join("assets.registry");
+    let registry = read_asset_registry(&registry_path)?;
+    let id = parse_asset_id(asset_id)?;
+    let mut entries = registry.all_entries().to_vec();
+    let removed_entry = remove_asset_entries_for_delete(&mut entries, id, asset_id)?;
+
+    if removed_entry.path == source_path_from_registry_path(&removed_entry.path) {
+        if let Ok((_, asset_file)) =
+            existing_project_relative_file(&project_dir, &removed_entry.path)
+        {
+            if asset_file.is_file() {
+                std::fs::remove_file(asset_file)?;
+            }
+        }
+    }
+
+    let registry = registry_from_entries(entries)?;
+    write_asset_registry(&registry_path, &registry)?;
+    state.set_assets(asset_entries_from_registry(
+        &project_dir,
+        &registry,
+        AssetLifecycleScan::Fast,
+    )?);
+    state.report_info(format!("Removed asset {asset_id}"), "assets");
+    Ok(())
+}
+
+pub fn delete_project_asset_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry_path = project_dir.join("assets.registry");
+    let registry = read_asset_registry(&registry_path)?;
+    let before_registry_toml = registry.to_toml()?;
+    let id = parse_asset_id(asset_id)?;
+    let mut entries = registry.all_entries().to_vec();
+    let removed_entry = remove_asset_entries_for_delete(&mut entries, id, asset_id)?;
+
+    let mut moves = Vec::new();
+    if removed_entry.path == source_path_from_registry_path(&removed_entry.path) {
+        if let Ok((_, asset_file)) =
+            existing_project_relative_file(&project_dir, &removed_entry.path)
+        {
+            if asset_file.is_file() {
+                let trash_file = editor_asset_trash_file(&project_dir, &removed_entry);
+                moves.push(AssetFileMove {
+                    from: asset_file,
+                    to: trash_file,
+                });
+            }
+        }
+    }
+    apply_asset_file_moves(moves.clone())?;
+
+    let after_registry = registry_from_entries(entries)?;
+    let after_registry_toml = after_registry.to_toml()?;
+    write_asset_registry(&registry_path, &after_registry)?;
+    state.replace_assets_undoable(
+        format!("Delete asset {asset_id}"),
+        asset_entries_from_registry(&project_dir, &after_registry, AssetLifecycleScan::Fast)?,
+    );
+    state.report_info(format!("Removed asset {asset_id}"), "assets");
+
+    Ok(AssetFilesystemOperation {
+        label: format!("Delete asset {asset_id}"),
+        project_dir,
+        before_registry_toml,
+        after_registry_toml,
+        moves,
+        rewrites: Vec::new(),
+    })
 }
