@@ -6,10 +6,16 @@ use acacia_app::{App, MinimalPlugins};
 // acacia-bindgen (see emit_rust_ffi_retain).
 include!("../../../bindings/output/ffi_retain.rs");
 
+mod config;
 mod ffi_exports;
+mod persistence;
 mod plugins;
 
+pub(crate) use config::RuntimeConfig;
 pub use ffi_exports::retain_managed_pinvoke_exports;
+use persistence::configure_persistence;
+#[cfg(test)]
+use persistence::persistence_protection_from_config;
 
 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
 pub fn init_logging() {
@@ -324,252 +330,6 @@ fn boot_project(app: &mut App) {
         attach_pending_managed_scripts,
     );
     ensure_visible_world(app);
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RuntimeConfig {
-    #[serde(default)]
-    project_name: String,
-    #[serde(default)]
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-    startup_world: Option<String>,
-    #[serde(default)]
-    startup_node_bin: Option<String>,
-    /// Engine package IDs enabled for this build. Populated by the CLI from
-    /// `acacia.toml`'s `[engine.packages].enabled` after dependency closure.
-    #[serde(default)]
-    engine_packages: Vec<String>,
-    /// Data-dir-relative ProjectSettings files to fetch on browser builds,
-    /// populated by the CLI. Native builds continue scanning ProjectSettings/.
-    #[serde(default)]
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-    project_settings: Vec<String>,
-    /// Project-configured iso projection angle in degrees, sourced from
-    /// `acacia.toml`'s `[rendering_2d].isometric_angle`. The runtime
-    /// installs `IsometricProjection::from_angle_degrees(angle)` before
-    /// `SpritePlugin` runs when the `acacia-render2d` package is enabled.
-    #[serde(default)]
-    #[cfg_attr(not(feature = "acacia-render2d"), allow(dead_code))]
-    isometric_angle: Option<f32>,
-    /// Project-configured YSort/IsometricSort depth scale, sourced from
-    /// `acacia.toml`'s `[rendering_2d].y_sort_scale`. The runtime installs
-    /// `YSortScale(scale)` before `SpritePlugin` runs when the `rendering-2d`
-    /// package is enabled.
-    #[serde(default)]
-    #[cfg_attr(not(feature = "acacia-render2d"), allow(dead_code))]
-    y_sort_scale: Option<f32>,
-    #[serde(default = "default_max_save_slots")]
-    max_save_slots: u32,
-    #[serde(default = "default_persistence_encryption")]
-    persistence_encryption: String,
-    #[serde(default = "default_persistence_integrity")]
-    persistence_integrity: String,
-    #[serde(default)]
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-    persistence_secret_key_env: Option<String>,
-    /// RELEASE static-linked native plugin names. In release builds the CLI
-    /// compiles each native plugin as a `staticlib` and force-links it into the
-    /// host executable instead of shipping a dylib, so these have no path:
-    /// they are registered with the C# DllImport resolver under the `@main`
-    /// sentinel. Populated by the CLI from `acacia.toml`'s `[native_plugins]`
-    /// on release builds; empty for dev builds.
-    #[serde(default)]
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-    static_native_plugins: Vec<String>,
-    /// Native C-ABI plugin dylibs to load at boot, keyed by manifest name.
-    /// Each value is a data-dir-relative path to the compiled dylib. Populated
-    /// by the CLI from `acacia.toml`'s `[native_plugins]`. Loaded (and watched
-    /// for hot-reload) by `load_native_plugins`.
-    #[serde(default)]
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-    native_plugins: std::collections::HashMap<String, String>,
-}
-
-impl Default for RuntimeConfig {
-    fn default() -> Self {
-        Self {
-            project_name: String::new(),
-            startup_world: None,
-            startup_node_bin: None,
-            engine_packages: vec!["acacia-core".to_string()],
-            project_settings: Vec::new(),
-            isometric_angle: None,
-            y_sort_scale: None,
-            max_save_slots: default_max_save_slots(),
-            persistence_encryption: default_persistence_encryption(),
-            persistence_integrity: default_persistence_integrity(),
-            persistence_secret_key_env: None,
-            static_native_plugins: Vec::new(),
-            native_plugins: std::collections::HashMap::new(),
-        }
-    }
-}
-
-impl RuntimeConfig {
-    #[cfg(any(target_arch = "wasm32", test))]
-    fn default_3d() -> Self {
-        Self {
-            engine_packages: vec![
-                "acacia-core".to_string(),
-                "acacia-input".to_string(),
-                "acacia-render".to_string(),
-                "acacia-render3d".to_string(),
-                "acacia-ui".to_string(),
-                "acacia-physics3d".to_string(),
-                "acacia-audio".to_string(),
-                "acacia-animation".to_string(),
-                "acacia-camera".to_string(),
-                "acacia-storage".to_string(),
-            ],
-            ..Self::default()
-        }
-    }
-
-    fn has_package(&self, id: &str) -> bool {
-        self.engine_packages.iter().any(|package| package == id)
-    }
-
-    #[cfg_attr(not(feature = "acacia-render"), allow(dead_code))]
-    fn has_rendering(&self) -> bool {
-        self.has_package("acacia-render")
-            || self.has_package("acacia-render2d")
-            || self.has_package("acacia-render3d")
-            || self.has_package("acacia-ui")
-            || self.has_package("acacia-video")
-    }
-
-    #[cfg_attr(not(feature = "internal-window"), allow(dead_code))]
-    fn has_window_output(&self) -> bool {
-        self.has_rendering()
-    }
-
-    #[cfg_attr(not(feature = "internal-physics"), allow(dead_code))]
-    fn has_physics(&self) -> bool {
-        self.has_package("acacia-physics2d") || self.has_package("acacia-physics3d")
-    }
-
-    #[cfg_attr(not(feature = "internal-particles"), allow(dead_code))]
-    fn has_particles(&self) -> bool {
-        self.has_package("acacia-particles2d") || self.has_package("acacia-particles3d")
-    }
-
-    /// A project is 2D-only when it opts into `acacia-render2d` and not
-    /// `acacia-render3d`. Such projects skip the 3D material pipelines, which bind up to 6
-    /// descriptor sets and exceed the `maxBoundDescriptorSets` minimum of 4
-    /// that mobile Vulkan (and the Android emulator's SwiftShader) enforce, and
-    /// render through the 2D pipeline instead.
-    fn is_2d_only(&self) -> bool {
-        self.has_package("acacia-render2d") && !self.has_package("acacia-render3d")
-    }
-}
-
-impl RuntimeConfig {
-    #[cfg(not(target_arch = "wasm32"))]
-    fn load(data_dir: &std::path::Path) -> Result<Self, RuntimeError> {
-        let path = data_dir.join("runtime.toml");
-        if !path.exists() {
-            return Ok(Self::default());
-        }
-        let text = std::fs::read_to_string(&path)?;
-        Ok(toml::from_str(&text)?)
-    }
-}
-
-fn default_max_save_slots() -> u32 {
-    10
-}
-
-fn default_persistence_encryption() -> String {
-    "none".to_string()
-}
-
-fn default_persistence_integrity() -> String {
-    "none".to_string()
-}
-
-fn configure_persistence(app: &mut App, config: &RuntimeConfig) {
-    let app_name = if config.project_name.is_empty() {
-        "acacia"
-    } else {
-        config.project_name.as_str()
-    };
-
-    #[cfg(target_arch = "wasm32")]
-    {
-        let protection = config
-            .persistence_encryption
-            .parse::<acacia_asset::persistence::PersistenceEncryption>()
-            .and_then(|encryption| {
-                config
-                    .persistence_integrity
-                    .parse::<acacia_asset::persistence::PersistenceIntegrity>()
-                    .map(|integrity| (encryption, integrity))
-            });
-        match protection {
-            Ok((
-                acacia_asset::persistence::PersistenceEncryption::None,
-                acacia_asset::persistence::PersistenceIntegrity::None,
-            )) => {
-                app.world
-                    .insert_resource(acacia_asset::PersistenceManager::browser(
-                        app_name,
-                        config.max_save_slots,
-                    ));
-            }
-            Ok(_) => {
-                tracing::warn!(
-                    "browser persistence protection is not supported; persistence backend disabled"
-                );
-            }
-            Err(err) => tracing::warn!("failed to configure browser persistence: {err}"),
-        }
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    let manager = match persistence_protection_from_config(config) {
-        Ok(Some(protection)) => acacia_asset::PersistenceManager::desktop_with_protection(
-            app_name,
-            config.max_save_slots,
-            protection,
-        ),
-        Ok(None) => acacia_asset::PersistenceManager::desktop(app_name, config.max_save_slots),
-        Err(err) => {
-            tracing::warn!("failed to configure persistence protection: {err}");
-            return;
-        }
-    };
-
-    #[cfg(not(target_arch = "wasm32"))]
-    match manager {
-        Ok(manager) => app.world.insert_resource(manager),
-        Err(err) => tracing::warn!("failed to configure persistence backend: {err}"),
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn persistence_protection_from_config(
-    config: &RuntimeConfig,
-) -> Result<Option<acacia_asset::persistence::PersistenceProtection>, acacia_asset::PersistenceError>
-{
-    let encryption = config
-        .persistence_encryption
-        .parse::<acacia_asset::persistence::PersistenceEncryption>()?;
-    let integrity = config
-        .persistence_integrity
-        .parse::<acacia_asset::persistence::PersistenceIntegrity>()?;
-    if encryption == acacia_asset::persistence::PersistenceEncryption::None
-        && integrity == acacia_asset::persistence::PersistenceIntegrity::None
-    {
-        return Ok(None);
-    }
-
-    acacia_asset::persistence::PersistenceProtection::from_env(
-        encryption,
-        integrity,
-        config.persistence_secret_key_env.as_deref(),
-    )
-    .map(Some)
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -2851,7 +2611,7 @@ mod tests {
         assert_eq!(scale.0, 1.0);
     }
 
-    #[cfg(all(feature = "acacia-render2d", feature = "acacia-render2d"))]
+    #[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
     #[test]
     fn runtime_2d_group_draws_tilemaps_before_sprites() {
         let config = runtime_2d_config();
@@ -2882,7 +2642,8 @@ mod tests {
     #[cfg(all(
         feature = "acacia-render2d",
         feature = "acacia-ui",
-        feature = "acacia-video"
+        feature = "acacia-video",
+        not(feature = "server")
     ))]
     #[test]
     fn runtime_2d_only_tail_targets_graph_output() {
@@ -2991,7 +2752,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "acacia-video")]
+    #[cfg(all(feature = "acacia-video", not(feature = "server")))]
     #[test]
     fn platform_plugins_register_video_player_descriptor() {
         // The data-only plugin assembly every boot path runs before loading the
