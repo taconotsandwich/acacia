@@ -2,7 +2,8 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     env,
     ffi::OsStr,
-    fs::File,
+    fs::{self, File},
+    io::Write,
     path::{Path, PathBuf},
     process::{Command, ExitCode, Stdio},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -40,7 +41,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
 
     match command.as_str() {
         "actions" => actions(args),
+        "build-bundle" => build_bundle(args),
         "check-bindgen" => check_bindgen(),
+        "coverage" => coverage(args),
         "editor-build-plan" => editor_build_plan(args),
         "engine-package-report" => engine_package_report(args),
         "engine-package-sync" => engine_package_sync(args),
@@ -51,6 +54,825 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         }
         other => Err(format!("unknown command '{other}'")),
     }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum HostPlatform {
+    MacOs,
+    Linux,
+}
+
+impl HostPlatform {
+    fn detect() -> Result<Self, String> {
+        match env::consts::OS {
+            "macos" => {
+                if env::consts::ARCH != "aarch64" {
+                    return Err(format!(
+                        "macOS builds require Apple Silicon arm64, got {}",
+                        env::consts::ARCH
+                    ));
+                }
+                Ok(Self::MacOs)
+            }
+            "linux" => Ok(Self::Linux),
+            other => Err(format!(
+                "unsupported OS: {other}. Supported hosts are Fedora, Ubuntu, SteamOS, and Apple Silicon macOS."
+            )),
+        }
+    }
+}
+
+fn require_tool_in_path(tool: &str) -> Result<(), String> {
+    let paths = env::var_os("PATH").ok_or_else(|| "PATH is not set".to_string())?;
+    if env::split_paths(&paths).any(|path| path.join(tool).is_file()) {
+        return Ok(());
+    }
+    Err(format!("{tool} is required"))
+}
+
+fn run_status(root: &Path, program: &str, args: &[String]) -> Result<(), String> {
+    let status = Command::new(program)
+        .current_dir(root)
+        .args(args)
+        .status()
+        .map_err(|err| format!("failed to start {program}: {err}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{program} {} failed with {}",
+            args.join(" "),
+            exit_status_label(status)
+        ))
+    }
+}
+
+fn run_capture(root: &Path, program: &str, args: &[String]) -> Result<Vec<u8>, String> {
+    let output = Command::new(program)
+        .current_dir(root)
+        .args(args)
+        .output()
+        .map_err(|err| format!("failed to start {program}: {err}"))?;
+    if output.status.success() {
+        Ok(output.stdout)
+    } else {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        Err(format!(
+            "{program} {} failed with {}{}{}",
+            args.join(" "),
+            exit_status_label(output.status),
+            if stderr.trim().is_empty() { "" } else { ": " },
+            stderr.trim()
+        ))
+    }
+}
+
+fn remove_dir_if_exists(path: &Path) -> Result<(), String> {
+    if path.exists() {
+        fs::remove_dir_all(path).map_err(|err| format!("remove {}: {err}", path.display()))?;
+    }
+    Ok(())
+}
+
+fn ensure_parent(path: &Path) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|err| format!("create {}: {err}", parent.display()))?;
+    }
+    Ok(())
+}
+
+fn write_text_file(path: &Path, text: &str) -> Result<(), String> {
+    ensure_parent(path)?;
+    fs::write(path, text).map_err(|err| format!("write {}: {err}", path.display()))
+}
+
+fn copy_file_to_dir(source: &Path, dest_dir: &Path) -> Result<(), String> {
+    fs::create_dir_all(dest_dir).map_err(|err| format!("create {}: {err}", dest_dir.display()))?;
+    let file_name = source
+        .file_name()
+        .ok_or_else(|| format!("missing file name for {}", source.display()))?;
+    let dest = dest_dir.join(file_name);
+    fs::copy(source, &dest)
+        .map_err(|err| format!("copy {} to {}: {err}", source.display(), dest.display()))?;
+    Ok(())
+}
+
+fn copy_dir_contents(source_dir: &Path, dest_dir: &Path) -> Result<(), String> {
+    fs::create_dir_all(dest_dir).map_err(|err| format!("create {}: {err}", dest_dir.display()))?;
+    for entry in
+        fs::read_dir(source_dir).map_err(|err| format!("read {}: {err}", source_dir.display()))?
+    {
+        let entry = entry.map_err(|err| format!("read {} entry: {err}", source_dir.display()))?;
+        let source = entry.path();
+        let dest = dest_dir.join(entry.file_name());
+        if source.is_dir() {
+            copy_dir_recursive(&source, &dest)?;
+        } else {
+            fs::copy(&source, &dest)
+                .map_err(|err| format!("copy {} to {}: {err}", source.display(), dest.display()))?;
+        }
+    }
+    Ok(())
+}
+
+fn copy_dir_recursive(source_dir: &Path, dest_dir: &Path) -> Result<(), String> {
+    fs::create_dir_all(dest_dir).map_err(|err| format!("create {}: {err}", dest_dir.display()))?;
+    for entry in
+        fs::read_dir(source_dir).map_err(|err| format!("read {}: {err}", source_dir.display()))?
+    {
+        let entry = entry.map_err(|err| format!("read {} entry: {err}", source_dir.display()))?;
+        let source = entry.path();
+        let dest = dest_dir.join(entry.file_name());
+        if source.is_dir() {
+            copy_dir_recursive(&source, &dest)?;
+        } else {
+            fs::copy(&source, &dest)
+                .map_err(|err| format!("copy {} to {}: {err}", source.display(), dest.display()))?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn symlink_file_replace(source: &Path, dest: &Path) -> Result<(), String> {
+    if dest.exists() || dest.is_symlink() {
+        fs::remove_file(dest).map_err(|err| format!("remove {}: {err}", dest.display()))?;
+    }
+    std::os::unix::fs::symlink(source, dest)
+        .map_err(|err| format!("symlink {} to {}: {err}", dest.display(), source.display()))
+}
+
+#[cfg(not(unix))]
+fn symlink_file_replace(source: &Path, dest: &Path) -> Result<(), String> {
+    if dest.exists() {
+        fs::remove_file(dest).map_err(|err| format!("remove {}: {err}", dest.display()))?;
+    }
+    fs::copy(source, dest)
+        .map(|_| ())
+        .map_err(|err| format!("copy {} to {}: {err}", source.display(), dest.display()))
+}
+
+#[cfg(unix)]
+fn make_executable(path: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    let mut permissions = fs::metadata(path)
+        .map_err(|err| format!("metadata {}: {err}", path.display()))?
+        .permissions();
+    permissions.set_mode(0o755);
+    fs::set_permissions(path, permissions)
+        .map_err(|err| format!("chmod +x {}: {err}", path.display()))
+}
+
+#[cfg(not(unix))]
+fn make_executable(_path: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+fn build_bundle(args: Vec<String>) -> Result<(), String> {
+    let options = BuildBundleOptions::parse(args)?;
+    if options.help {
+        print_build_bundle_help();
+        return Ok(());
+    }
+    let root = workspace_root()?;
+    require_tool_in_path("cargo")?;
+    require_tool_in_path("dotnet")?;
+    let platform = HostPlatform::detect()?;
+    let profile = if options.release { "release" } else { "debug" };
+    let dotnet_config = if options.release { "Release" } else { "Debug" };
+    let app_dir = root.join("target/dev-app/acacia.app");
+    let linux_bundle_dir = root.join("target/dev-bundle/acacia");
+
+    if options.clean {
+        remove_dir_if_exists(&app_dir)?;
+        remove_dir_if_exists(&root.join("target/dev-app/acacia-launcher.app"))?;
+        remove_dir_if_exists(&linux_bundle_dir)?;
+        clean_dotnet(&root, dotnet_config)?;
+        for package in ["acacia-editor-shell", "acacia-launcher"] {
+            run_status(
+                &root,
+                "cargo",
+                &["clean".to_string(), "-p".to_string(), package.to_string()],
+            )?;
+        }
+    }
+
+    let plan = prepare_bundle_editor_plan(&root, profile, &options.engine_packages)?;
+    build_dotnet(&root, dotnet_config, &plan.managed_defines)?;
+    build_editor_shell(&root, options.release, &plan.cargo_features)?;
+    build_launcher_bin(&root, options.release)?;
+
+    let profile_dir = cargo_target_dir(&root).join(profile);
+    let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
+    let launcher_bin = profile_dir.join(binary_name("acacia-launcher"));
+    match platform {
+        HostPlatform::MacOs => {
+            stage_macos_acacia_bundle(
+                &root,
+                &app_dir,
+                &launcher_bin,
+                &editor_bin,
+                dotnet_config,
+                &plan.manifest_path,
+            )?;
+            println!("bundle: {}", app_dir.display());
+        }
+        HostPlatform::Linux => {
+            stage_linux_acacia_bundle(
+                &root,
+                &linux_bundle_dir,
+                &launcher_bin,
+                &editor_bin,
+                dotnet_config,
+                &plan.manifest_path,
+            )?;
+            println!("bundle: {}", linux_bundle_dir.display());
+        }
+    }
+    Ok(())
+}
+
+#[derive(Debug)]
+struct BuildBundleOptions {
+    clean: bool,
+    release: bool,
+    engine_packages: String,
+    help: bool,
+}
+
+impl Default for BuildBundleOptions {
+    fn default() -> Self {
+        Self {
+            clean: false,
+            release: false,
+            engine_packages: "full".to_string(),
+            help: false,
+        }
+    }
+}
+
+impl BuildBundleOptions {
+    fn parse(args: Vec<String>) -> Result<Self, String> {
+        let mut options = Self::default();
+        let mut index = 0;
+        while index < args.len() {
+            let arg = &args[index];
+            match arg.as_str() {
+                "--clean" => options.clean = true,
+                "--release" => options.release = true,
+                "-h" | "--help" | "help" => options.help = true,
+                "--engine-packages" => {
+                    index += 1;
+                    options.engine_packages = args
+                        .get(index)
+                        .ok_or_else(|| "--engine-packages requires a value".to_string())?
+                        .clone();
+                }
+                value if value.starts_with("--engine-packages=") => {
+                    options.engine_packages = value["--engine-packages=".len()..].to_string();
+                }
+                other => return Err(format!("unknown build-bundle option '{other}'")),
+            }
+            index += 1;
+        }
+        Ok(options)
+    }
+}
+
+fn print_build_bundle_help() {
+    println!("Usage: acacia-dev build-bundle [options]");
+    println!();
+    println!("Builds the Acacia launcher/editor bundle for Fedora, Ubuntu, SteamOS, or Apple Silicon macOS.");
+    println!("macOS stages target/dev-app/acacia.app. Linux stages target/dev-bundle/acacia.");
+    println!();
+    println!("Options:");
+    println!("  --clean                         Clean bundle build artifacts before building.");
+    println!("  --release                       Build release artifacts.");
+    println!("  --engine-packages <selection>   Editor package profile or comma-separated package ids. Defaults to full.");
+    println!("  -h, --help                      Show this help.");
+}
+
+struct BundleEditorPlan {
+    manifest_path: PathBuf,
+    managed_defines: String,
+    cargo_features: Vec<String>,
+}
+
+fn prepare_bundle_editor_plan(
+    root: &Path,
+    profile: &str,
+    engine_packages: &str,
+) -> Result<BundleEditorPlan, String> {
+    let plan_dir = root.join("target/editor-build-plan").join(profile);
+    let manifest_path = plan_dir.join("editor-package-build.json");
+    let plan = resolve_editor_build_plan(&editor_build_profile_root(root), engine_packages)?;
+    let manifest_text = serde_json::to_string_pretty(&plan.manifest)
+        .map_err(|err| format!("serialize editor package build manifest: {err}"))?;
+    write_text_file(&manifest_path, &manifest_text)?;
+    Ok(BundleEditorPlan {
+        manifest_path,
+        managed_defines: managed_engine_package_defines(&plan.packages),
+        cargo_features: editor_cargo_features_for_packages(&plan.packages),
+    })
+}
+
+fn build_editor_shell(root: &Path, release: bool, cargo_features: &[String]) -> Result<(), String> {
+    let mut args = vec![
+        "build".to_string(),
+        "-p".to_string(),
+        "acacia-editor-shell".to_string(),
+        "--no-default-features".to_string(),
+    ];
+    if release {
+        args.push("--release".to_string());
+    }
+    if !cargo_features.is_empty() {
+        args.push("--features".to_string());
+        args.push(cargo_features.join(","));
+    }
+    run_status(root, "cargo", &args)
+}
+
+fn build_launcher_bin(root: &Path, release: bool) -> Result<(), String> {
+    let mut args = vec![
+        "build".to_string(),
+        "-p".to_string(),
+        "acacia-launcher".to_string(),
+    ];
+    if release {
+        args.push("--release".to_string());
+    }
+    run_status(root, "cargo", &args)
+}
+
+fn cargo_target_dir(root: &Path) -> PathBuf {
+    match env::var_os("CARGO_TARGET_DIR").map(PathBuf::from) {
+        Some(path) if path.is_absolute() => path,
+        Some(path) => root.join(path),
+        None => root.join("target"),
+    }
+}
+
+fn binary_name(base: &str) -> String {
+    if cfg!(windows) {
+        format!("{base}.exe")
+    } else {
+        base.to_string()
+    }
+}
+
+fn msbuild_property_value(value: &str) -> String {
+    value.replace(';', "%3B")
+}
+
+fn clean_dotnet(root: &Path, dotnet_config: &str) -> Result<(), String> {
+    for project in [
+        "dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj",
+        "dotnet/Acacia/Engine/Acacia.Engine.csproj",
+        "dotnet/Acacia/Editor/Acacia.Editor.csproj",
+        "dotnet/Acacia/FieldScanner/FieldScanner.csproj",
+    ] {
+        run_status(
+            root,
+            "dotnet",
+            &[
+                "clean".to_string(),
+                root.join(project).display().to_string(),
+                "-c".to_string(),
+                dotnet_config.to_string(),
+                "--nologo".to_string(),
+                "-v".to_string(),
+                "quiet".to_string(),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+fn build_dotnet(root: &Path, dotnet_config: &str, managed_defines: &str) -> Result<(), String> {
+    run_status(
+        root,
+        "dotnet",
+        &[
+            "build".to_string(),
+            root.join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj")
+                .display()
+                .to_string(),
+            "-c".to_string(),
+            dotnet_config.to_string(),
+            "--nologo".to_string(),
+            "-v".to_string(),
+            "quiet".to_string(),
+        ],
+    )?;
+    for project in [
+        "dotnet/Acacia/Engine/Acacia.Engine.csproj",
+        "dotnet/Acacia/Editor/Acacia.Editor.csproj",
+    ] {
+        let mut args = vec![
+            "build".to_string(),
+            root.join(project).display().to_string(),
+            "-c".to_string(),
+            dotnet_config.to_string(),
+            "--nologo".to_string(),
+            "-v".to_string(),
+            "quiet".to_string(),
+            "-p:AcaciaEditor=true".to_string(),
+        ];
+        if !managed_defines.is_empty() {
+            args.push(format!(
+                "-p:AcaciaEnginePackageDefines={}",
+                msbuild_property_value(managed_defines)
+            ));
+        }
+        run_status(root, "dotnet", &args)?;
+    }
+    run_status(
+        root,
+        "dotnet",
+        &[
+            "build".to_string(),
+            root.join("dotnet/Acacia/FieldScanner/FieldScanner.csproj")
+                .display()
+                .to_string(),
+            "-c".to_string(),
+            dotnet_config.to_string(),
+            "--nologo".to_string(),
+            "-v".to_string(),
+            "quiet".to_string(),
+        ],
+    )
+}
+
+fn copy_dotnet_bundle(root: &Path, bundle_dir: &Path, dotnet_config: &str) -> Result<(), String> {
+    remove_dir_if_exists(bundle_dir)?;
+    fs::create_dir_all(bundle_dir)
+        .map_err(|err| format!("create {}: {err}", bundle_dir.display()))?;
+    let engine_dir = root
+        .join("dotnet/Acacia/Engine/bin")
+        .join(dotnet_config)
+        .join("net10.0");
+    let editor_dir = root
+        .join("dotnet/Acacia/Editor/bin")
+        .join(dotnet_config)
+        .join("net10.0");
+    let source_generator_dir = root
+        .join("dotnet/Acacia/SourceGenerator/bin")
+        .join(dotnet_config)
+        .join("netstandard2.0");
+    let field_scanner_dir = root
+        .join("dotnet/Acacia/FieldScanner/bin")
+        .join(dotnet_config)
+        .join("net10.0");
+    for file in [
+        engine_dir.join("Acacia.Engine.dll"),
+        editor_dir.join("Acacia.Editor.dll"),
+        editor_dir.join("Acacia.Editor.deps.json"),
+        editor_dir.join("Acacia.Editor.runtimeconfig.json"),
+        source_generator_dir.join("Acacia.SourceGenerator.dll"),
+    ] {
+        copy_file_to_dir(&file, bundle_dir)?;
+    }
+    copy_dir_contents(&field_scanner_dir, bundle_dir)
+}
+
+fn stage_editor_package_manifest(resources_dir: &Path, manifest_path: &Path) -> Result<(), String> {
+    fs::create_dir_all(resources_dir)
+        .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
+    fs::copy(
+        manifest_path,
+        resources_dir.join("editor-package-build.json"),
+    )
+    .map_err(|err| format!("copy {}: {err}", manifest_path.display()))?;
+    Ok(())
+}
+
+fn stage_macos_acacia_bundle(
+    root: &Path,
+    app_dir: &Path,
+    launcher_bin: &Path,
+    editor_bin: &Path,
+    dotnet_config: &str,
+    manifest_path: &Path,
+) -> Result<(), String> {
+    if !launcher_bin.is_file() {
+        return Err(format!(
+            "missing launcher binary: {}",
+            launcher_bin.display()
+        ));
+    }
+    if !editor_bin.is_file() {
+        return Err(format!("missing editor binary: {}", editor_bin.display()));
+    }
+    let macos_dir = app_dir.join("Contents/MacOS");
+    let resources_dir = app_dir.join("Contents/Resources");
+    fs::create_dir_all(&macos_dir)
+        .map_err(|err| format!("create {}: {err}", macos_dir.display()))?;
+    fs::create_dir_all(&resources_dir)
+        .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
+    symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher-bin"))?;
+    symlink_file_replace(editor_bin, &macos_dir.join("acacia-editor-shell"))?;
+    copy_dotnet_bundle(root, &app_dir.join("Contents/lib/dotnet"), dotnet_config)?;
+    stage_editor_package_manifest(&resources_dir, manifest_path)?;
+    write_text_file(&app_dir.join("Contents/Info.plist"), BUNDLE_INFO_PLIST)?;
+    write_text_file(&app_dir.join("Contents/PkgInfo"), "APPL????\n")?;
+    let wrapper = format!(
+        "#!/usr/bin/env bash\nset -euo pipefail\ncd \"{}\"\nexec \"$(dirname \"${{BASH_SOURCE[0]}}\")/acacia-launcher-bin\"\n",
+        root.display()
+    );
+    let wrapper_path = macos_dir.join("acacia");
+    write_text_file(&wrapper_path, &wrapper)?;
+    make_executable(&wrapper_path)
+}
+
+fn stage_linux_acacia_bundle(
+    root: &Path,
+    bundle_dir: &Path,
+    launcher_bin: &Path,
+    editor_bin: &Path,
+    dotnet_config: &str,
+    manifest_path: &Path,
+) -> Result<(), String> {
+    if !launcher_bin.is_file() {
+        return Err(format!(
+            "missing launcher binary: {}",
+            launcher_bin.display()
+        ));
+    }
+    if !editor_bin.is_file() {
+        return Err(format!("missing editor binary: {}", editor_bin.display()));
+    }
+    let bin_dir = bundle_dir.join("bin");
+    let resources_dir = bundle_dir.join("resources");
+    fs::create_dir_all(&bin_dir).map_err(|err| format!("create {}: {err}", bin_dir.display()))?;
+    fs::create_dir_all(&resources_dir)
+        .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
+    symlink_file_replace(launcher_bin, &bin_dir.join("acacia-launcher"))?;
+    symlink_file_replace(editor_bin, &bin_dir.join("acacia-editor-shell"))?;
+    copy_dotnet_bundle(root, &bundle_dir.join("lib/dotnet"), dotnet_config)?;
+    stage_editor_package_manifest(&bin_dir, manifest_path)?;
+    stage_editor_package_manifest(&resources_dir, manifest_path)
+}
+
+const BUNDLE_INFO_PLIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Acacia</string>
+	<key>CFBundleExecutable</key>
+	<string>acacia</string>
+	<key>CFBundleIdentifier</key>
+	<string>dev.acacia</string>
+	<key>CFBundleName</key>
+	<string>Acacia</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Acacia opens and manages local project folders.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Acacia opens and manages local project folders.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Acacia opens and manages local project folders.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Acacia opens and manages local project folders.</string>
+</dict>
+</plist>
+"#;
+
+fn coverage(args: Vec<String>) -> Result<(), String> {
+    let options = CoverageOptions::parse(args)?;
+    if options.help {
+        print_coverage_help();
+        return Ok(());
+    }
+    let root = workspace_root()?;
+    let coverage_dir = root.join("coverage");
+    if options.run_rust {
+        run_rust_coverage(&root, &coverage_dir, &options)?;
+    }
+    if options.run_dotnet {
+        run_dotnet_coverage(&root, &coverage_dir)?;
+    }
+    if options.open_html {
+        let index = coverage_dir.join("rust/html/index.html");
+        if index.is_file() {
+            open_path_best_effort(&index);
+        }
+    }
+    println!();
+    println!(
+        "==> Coverage complete. Reports in: {}",
+        coverage_dir.display()
+    );
+    Ok(())
+}
+
+#[derive(Debug)]
+struct CoverageOptions {
+    run_rust: bool,
+    run_dotnet: bool,
+    emit_html: bool,
+    open_html: bool,
+    rust_package: Option<String>,
+    help: bool,
+}
+
+impl Default for CoverageOptions {
+    fn default() -> Self {
+        Self {
+            run_rust: true,
+            run_dotnet: true,
+            emit_html: false,
+            open_html: false,
+            rust_package: None,
+            help: false,
+        }
+    }
+}
+
+impl CoverageOptions {
+    fn parse(args: Vec<String>) -> Result<Self, String> {
+        let mut options = Self::default();
+        let mut index = 0;
+        while index < args.len() {
+            let arg = &args[index];
+            match arg.as_str() {
+                "--rust-only" => options.run_dotnet = false,
+                "--dotnet-only" => options.run_rust = false,
+                "--html" => options.emit_html = true,
+                "--open" => {
+                    options.emit_html = true;
+                    options.open_html = true;
+                }
+                "-h" | "--help" | "help" => options.help = true,
+                "-p" | "--package" => {
+                    index += 1;
+                    options.rust_package = Some(
+                        args.get(index)
+                            .ok_or_else(|| "--package needs a crate name".to_string())?
+                            .clone(),
+                    );
+                }
+                other => return Err(format!("unknown coverage option '{other}'")),
+            }
+            index += 1;
+        }
+        Ok(options)
+    }
+}
+
+fn print_coverage_help() {
+    println!("Usage: acacia-dev coverage [options]");
+    println!();
+    println!("Measures test coverage for the Rust workspace and the C# test projects.");
+    println!("Report-only: this command never fails because coverage is low.");
+    println!();
+    println!("Options:");
+    println!("  --rust-only        Only run Rust (cargo-llvm-cov) coverage.");
+    println!("  --dotnet-only      Only run C# (coverlet) coverage.");
+    println!("  -p, --package <c>  Limit Rust coverage to one crate (e.g. acacia-node).");
+    println!("  --html             Also emit an HTML report (Rust) for local browsing.");
+    println!("  --open             Open the Rust HTML report when done (implies --html).");
+    println!("  -h, --help         Show this help.");
+}
+
+fn run_rust_coverage(
+    root: &Path,
+    coverage_dir: &Path,
+    options: &CoverageOptions,
+) -> Result<(), String> {
+    require_tool_in_path("cargo-llvm-cov")?;
+    println!();
+    println!("==> Rust coverage (cargo-llvm-cov)");
+    let rust_out = coverage_dir.join("rust");
+    fs::create_dir_all(&rust_out).map_err(|err| format!("create {}: {err}", rust_out.display()))?;
+    run_status(
+        root,
+        "cargo",
+        &["llvm-cov".into(), "clean".into(), "--workspace".into()],
+    )?;
+    let mut scope = if let Some(package) = &options.rust_package {
+        vec!["--package".to_string(), package.clone()]
+    } else {
+        vec!["--workspace".to_string()]
+    };
+    let mut no_report = vec!["llvm-cov".to_string(), "--no-report".to_string()];
+    no_report.append(&mut scope);
+    run_status(root, "cargo", &no_report)?;
+    run_status(
+        root,
+        "cargo",
+        &[
+            "llvm-cov".into(),
+            "report".into(),
+            "--ignore-filename-regex".into(),
+            COVERAGE_IGNORE_REGEX.into(),
+            "--lcov".into(),
+            "--output-path".into(),
+            rust_out.join("lcov.info").display().to_string(),
+        ],
+    )?;
+    let summary = run_capture(
+        root,
+        "cargo",
+        &[
+            "llvm-cov".into(),
+            "report".into(),
+            "--ignore-filename-regex".into(),
+            COVERAGE_IGNORE_REGEX.into(),
+            "--summary-only".into(),
+        ],
+    )?;
+    std::io::stdout()
+        .write_all(&summary)
+        .map_err(|err| format!("write coverage summary to stdout: {err}"))?;
+    fs::write(rust_out.join("summary.txt"), &summary)
+        .map_err(|err| format!("write rust coverage summary: {err}"))?;
+    if options.emit_html {
+        run_status(
+            root,
+            "cargo",
+            &[
+                "llvm-cov".into(),
+                "report".into(),
+                "--ignore-filename-regex".into(),
+                COVERAGE_IGNORE_REGEX.into(),
+                "--html".into(),
+                "--output-dir".into(),
+                rust_out.join("html").display().to_string(),
+            ],
+        )?;
+        println!(
+            "HTML report: {}",
+            rust_out.join("html/index.html").display()
+        );
+    }
+    Ok(())
+}
+
+const COVERAGE_IGNORE_REGEX: &str = "(bindings/output/|crates/acacia-bindgen/|-derive/|/tests?/)";
+
+fn run_dotnet_coverage(root: &Path, coverage_dir: &Path) -> Result<(), String> {
+    require_tool_in_path("dotnet")?;
+    println!();
+    println!("==> C# coverage (coverlet)");
+    let dotnet_out = coverage_dir.join("dotnet");
+    fs::create_dir_all(&dotnet_out)
+        .map_err(|err| format!("create {}: {err}", dotnet_out.display()))?;
+    println!();
+    println!("==> Building acacia-net cdylib (ffi feature) for C# FFI tests");
+    run_status(
+        root,
+        "cargo",
+        &[
+            "build".into(),
+            "-p".into(),
+            "acacia-net".into(),
+            "--features".into(),
+            "ffi".into(),
+        ],
+    )?;
+    for project in [
+        "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
+        "dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj",
+        "dotnet/Acacia/FieldScanner/Tests/ScannerTests.csproj",
+    ] {
+        println!();
+        println!("==> dotnet test: {project}");
+        run_status(
+            root,
+            "dotnet",
+            &[
+                "test".into(),
+                project.into(),
+                "--collect:XPlat Code Coverage".into(),
+                "--settings".into(),
+                root.join("dotnet/coverlet.runsettings")
+                    .display()
+                    .to_string(),
+                "--results-directory".into(),
+                dotnet_out.display().to_string(),
+            ],
+        )?;
+    }
+    println!("Cobertura reports under: {}", dotnet_out.display());
+    Ok(())
+}
+
+fn open_path_best_effort(path: &Path) {
+    let opener = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let _ = Command::new(opener).arg(path).status();
 }
 
 fn verify(args: Vec<String>) -> Result<(), String> {
@@ -140,7 +962,9 @@ fn print_help() {
     println!("acacia-dev");
     println!();
     println!("  acacia-dev actions [--coverage|--json]");
+    println!("  acacia-dev build-bundle [--clean] [--release] [--engine-packages <profile|package-list>]");
     println!("  acacia-dev check-bindgen");
+    println!("  acacia-dev coverage [--rust-only|--dotnet-only] [--html] [--open]");
     println!("  acacia-dev editor-build-plan [--engine-packages <profile|package-list>] [--manifest-out <path>] [--format json|shell]");
     println!("  acacia-dev engine-package-report [--json]");
     println!("  acacia-dev engine-package-sync [--check|--write|--json]");
@@ -756,7 +1580,7 @@ fn managed_define_contract_report(root: &Path) -> Result<EnginePackageContextRep
     }
 
     for path in [
-        "scripts/build-editor.sh",
+        "crates/acacia-dev/src/main.rs",
         "crates/acacia-launcher/src/lib.rs",
         "crates/acacia-editor-shell/src/app.rs",
         "dotnet/Acacia/Engine/Acacia.Engine.csproj",
@@ -778,7 +1602,7 @@ fn managed_define_contract_report(root: &Path) -> Result<EnginePackageContextRep
 
     Ok(EnginePackageContextReport {
         name: "managed-defines",
-        manifest: root.join("scripts/build-editor.sh"),
+        manifest: root.join("crates/acacia-dev/src/main.rs"),
         mismatches,
     })
 }

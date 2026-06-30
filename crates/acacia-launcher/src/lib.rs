@@ -739,15 +739,15 @@ fn resolve_editor_executable_from_launcher_path(
 ) -> Result<PathBuf, LauncherError> {
     let mut checked = Vec::new();
 
-    if let Some(editor) = sibling_macos_editor_app_executable(launcher_exe) {
+    if let Some(parent) = launcher_exe.parent() {
+        let editor = parent.join(editor_binary_name());
         checked.push(editor.clone());
         if editor.exists() {
             return Ok(editor);
         }
     }
 
-    if let Some(parent) = launcher_exe.parent() {
-        let editor = parent.join(editor_binary_name());
+    if let Some(editor) = sibling_macos_editor_app_executable(launcher_exe) {
         checked.push(editor.clone());
         if editor.exists() {
             return Ok(editor);
@@ -1173,6 +1173,23 @@ mod tests {
         assert!(!projects[0].valid);
         assert!(projects[0].status.contains("missing acacia-render"));
         assert!(projects[0].status.contains("acacia-render3d"));
+    }
+
+    #[test]
+    fn resolve_editor_executable_prefers_same_bundle_editor_binary() {
+        let temp = tempfile::tempdir().unwrap();
+        let macos_dir = temp.path().join("target/dev-app/acacia.app/Contents/MacOS");
+        let launcher = macos_dir.join("acacia-launcher-bin");
+        let editor = macos_dir.join("acacia-editor-shell");
+        let wrapper = macos_dir.join("acacia");
+        fs::create_dir_all(&macos_dir).unwrap();
+        fs::write(&launcher, b"").unwrap();
+        fs::write(&editor, b"").unwrap();
+        fs::write(&wrapper, b"").unwrap();
+
+        let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
+
+        assert_eq!(resolved, editor);
     }
 
     #[test]
