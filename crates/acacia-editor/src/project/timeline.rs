@@ -18,15 +18,16 @@ use crate::state::{
 #[cfg(feature = "editor-package-acacia-timeline")]
 use crate::state::{TimelineSampleEdit, TimelineSampleValue};
 
+use super::asset_field_edit::read_data_type_header;
 use super::paths::{
     open_project_dir_from_state, parse_asset_id, source_path_from_registry_path,
     write_project_file_atomically,
 };
 use super::{
     asset_entries_from_registry, import_project_file, is_timeline_type, read_asset_registry,
-    read_data_document, read_data_type_header, resolve_asset_source_file, AssetFileRewrite,
-    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
-    ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE,
+    read_data_document, resolve_asset_source_file, AssetFileRewrite, AssetFilesystemOperation,
+    AssetLifecycleScan, EditorProjectError, ProjectImportOptions, ANIMATION_CLIP_2D_DATA_TYPE,
+    ANIMATION_CLIP_3D_DATA_TYPE,
 };
 
 pub(super) fn set_project_timeline_field_journaled(
