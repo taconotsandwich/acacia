@@ -4,9 +4,50 @@ use acacia_editor::asset_tree::{self, FolderNode};
 use acacia_editor::state::{AssetEntry, AssetLifecycleState, EditorPanelSnapshot};
 use slint::SharedString;
 
-use super::{asset_kind_icon, vec_model};
+use super::vec_model;
 use crate::thumbnails::{is_image_path, is_video_asset, ThumbnailCache};
 use crate::{AssetRow, EditorBridge, FolderRow, ReferenceOptionRow};
+
+/// Map an asset `kind` (the registry type name, or a path-inferred kind like
+/// "Data") to a Heroicon token. The token names a vendored icon the
+/// Slint `Icons.kind-icon` dispatch resolves to an image; classification lives
+/// here so it is unit-tested without a window. Every unmatched kind — including
+/// sub-asset kinds with no clean metaphor — falls back to the generic "document"
+/// glyph rather than stretching an icon. Matched on a normalized form (lowercase,
+/// alphanumerics only).
+pub(crate) fn asset_kind_icon(kind: &str) -> &'static str {
+    let normalized: String = kind
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect();
+    match normalized.as_str() {
+        // Harvested AcaciaData / ScriptableObject-style data assets (registry
+        // "Data", or a never-built game file inferred to "Data").
+        "data" | "acaciadata" => "circle-stack",
+        // 2D image-family assets: textures, sprites, atlases, raw images.
+        "texture" | "sprite" | "image" | "textureatlas" => "photo",
+        // 3D geometry.
+        "mesh" | "model" => "cube",
+        // Audio clips.
+        "audio" | "audioclip" => "musical-note",
+        // Animation clips (2D/3D); the graph asset stays generic (no clean glyph).
+        "animationclip2d" | "animationclip3d" => "film",
+        // Material assets (registry "Material" or path-inferred from .acacia-material).
+        "material" => "swatch",
+        // Node files: a project's instantiable Node documents.
+        "node" => "globe-alt",
+        // C# scripts.
+        "script" => "document-text",
+        // Tile data: tilesets and per-tile map data.
+        "tileset" | "tiledata" => "map",
+        // UI documents.
+        "uidocument" => "rectangle-group",
+        // Everything else — text/binary assets, solutions, project files, sub-assets,
+        // and any kind without a fitting Heroicon — uses the generic document glyph.
+        _ => "document",
+    }
+}
 
 /// Icon token for an asset row or inspector header. Data assets always read as
 /// data: game data assets register under their concrete type name, which
