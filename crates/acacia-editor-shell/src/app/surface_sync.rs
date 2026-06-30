@@ -5,7 +5,8 @@ use slint::{ComponentHandle, SharedString};
 use crate::{dock, EditorBridge, FloatingPanelWindow, MainWindow};
 
 use super::dock_actions::for_each_floating_window;
-use super::{set_main_window_document_edited, THUMBS};
+use super::window_lifecycle::set_main_window_document_edited;
+use super::THUMBS;
 
 pub(super) fn sync_all_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
     park_text_focus_before_target_change(window, snapshot);
