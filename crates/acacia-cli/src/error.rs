@@ -1,13 +1,12 @@
 use crate::manifest::ManifestError;
-use crate::platform::PlatformError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum CliError {
     #[error(transparent)]
-    Manifest(#[from] ManifestError),
+    Build(#[from] acacia_build::BuildError),
 
     #[error(transparent)]
-    Platform(#[from] PlatformError),
+    Manifest(#[from] ManifestError),
 
     #[error(transparent)]
     Node(#[from] acacia_node::NodeError),

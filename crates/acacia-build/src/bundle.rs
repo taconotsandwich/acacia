@@ -315,7 +315,7 @@ fn write_android_asset_manifest(assets_dir: &Path) -> Result<(), std::io::Error>
 
 /// Locate the Android SDK root from the standard environment variables, falling
 /// back to the conventional macOS install path.
-pub(crate) fn resolve_android_sdk() -> Option<PathBuf> {
+pub fn resolve_android_sdk() -> Option<PathBuf> {
     for key in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
         if let Some(value) = std::env::var_os(key) {
             let path = PathBuf::from(value);
@@ -590,7 +590,7 @@ fn find_named_or_ext(dir: &Path, name: &str, ext: &str) -> Option<PathBuf> {
         })
 }
 
-pub(crate) fn sanitize_identifier(value: &str) -> String {
+pub fn sanitize_identifier(value: &str) -> String {
     let mut out = String::new();
     for ch in value.chars() {
         if ch.is_ascii_alphanumeric() {

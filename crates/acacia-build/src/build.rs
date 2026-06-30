@@ -1,0 +1,208 @@
+use std::path::Path;
+
+#[cfg(test)]
+use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
+
+use crate::error::BuildError as CliError;
+use crate::platform::{
+    validate_managed_mode_override, BuildProfile, ManagedRuntimeRequest, TargetPlatform,
+};
+
+#[path = "build/assets.rs"]
+mod assets;
+#[path = "build/browser_wasm.rs"]
+mod browser_wasm;
+#[path = "build/bundle_step.rs"]
+mod bundle_step;
+#[path = "build/cargo_jobs.rs"]
+mod cargo_jobs;
+#[path = "build/content_group_assets.rs"]
+mod content_group_assets;
+#[path = "build/content_group_format.rs"]
+mod content_group_format;
+#[path = "build/content_groups.rs"]
+mod content_groups;
+#[path = "build/context.rs"]
+mod context;
+#[path = "build/engine_paths.rs"]
+mod engine_paths;
+#[path = "build/fs.rs"]
+mod fs;
+#[path = "build/inline_host.rs"]
+mod inline_host;
+#[path = "build/managed.rs"]
+mod managed;
+#[path = "build/managed_coreclr.rs"]
+mod managed_coreclr;
+#[path = "build/managed_metadata.rs"]
+mod managed_metadata;
+#[path = "build/managed_msbuild.rs"]
+mod managed_msbuild;
+#[path = "build/managed_packages.rs"]
+mod managed_packages;
+#[path = "build/managed_source_generator.rs"]
+mod managed_source_generator;
+#[path = "build/managed_weaver.rs"]
+mod managed_weaver;
+#[path = "build/native_plugins.rs"]
+mod native_plugins;
+#[path = "build/package_dependencies.rs"]
+mod package_dependencies;
+#[path = "build/packages.rs"]
+mod packages;
+#[path = "build/runtime.rs"]
+mod runtime;
+#[path = "build/runtime_manifest.rs"]
+mod runtime_manifest;
+#[path = "build/runtime_stage.rs"]
+mod runtime_stage;
+#[path = "build/runtime_toolchain.rs"]
+mod runtime_toolchain;
+#[path = "build/scripting_package.rs"]
+mod scripting_package;
+#[path = "build/size_report.rs"]
+mod size_report;
+#[path = "build/wasm.rs"]
+mod wasm;
+#[path = "build/web_boot.rs"]
+mod web_boot;
+#[path = "build/web_bridge.rs"]
+mod web_bridge;
+#[path = "build/web_bundle.rs"]
+mod web_bundle;
+#[path = "build/web_managed.rs"]
+mod web_managed;
+use assets::{
+    reset_build_data_dir, step_generate_project_audio_buses, step_import,
+    step_merge_package_assets, step_pack_nodes,
+};
+#[cfg(test)]
+use browser_wasm::clean_browser_wasm_publish_cache;
+use bundle_step::step_bundle;
+use content_groups::{step_generate_catalog, step_pack_content_groups};
+use context::validate_platform_build_package;
+pub use context::{BuildContext, BuildRole};
+use engine_paths::{resolve_engine_paths, workspace_root};
+#[cfg(test)]
+use fs::{copy_dir_recursive, walk_files};
+#[cfg(test)]
+use managed::managed_engine_package_defines_for_build;
+use managed::step_compile_csharp;
+#[cfg(test)]
+use managed_msbuild::msbuild_property_arg;
+#[cfg(test)]
+use managed_source_generator::inject_source_generator_targets_with_extra_compile;
+use native_plugins::step_build_native_plugins;
+use packages::step_resolve_packages;
+use runtime::step_compile_runtime;
+#[cfg(test)]
+use runtime::{
+    acquire_host_runtime_build_lock, runtime_cargo_features_for_build, runtime_cargo_subcommand,
+    runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
+};
+use runtime_manifest::{step_copy_project_settings, step_write_runtime_manifest};
+#[cfg(test)]
+use runtime_stage::prune_non_runtime_script_artifacts;
+use runtime_stage::step_link;
+use scripting_package::validate_scripting_package_for_build;
+#[cfg(test)]
+use scripting_package::{validate_scripting_package, ScriptingValidation};
+use size_report::step_size_report;
+pub use size_report::{SizeReportOptions, DEFAULT_SIZE_CAP_BYTES};
+#[cfg(test)]
+use wasm::locked_wasm_bindgen_version_from_str;
+#[cfg(test)]
+use web_boot::write_dotnet_boot_config;
+#[cfg(test)]
+use web_bridge::emit_web_browser_exports_cs;
+#[cfg(test)]
+use web_bundle::{copy_web_public_assets, write_web_bundle_files};
+
+pub fn cmd_build(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    role: BuildRole,
+) -> Result<(), CliError> {
+    cmd_build_with_size_report(
+        project_dir,
+        profile,
+        target,
+        role,
+        SizeReportOptions::default(),
+        None,
+    )
+}
+
+pub fn cmd_build_with_size_report(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    role: BuildRole,
+    size_options: SizeReportOptions,
+    managed_mode: Option<ManagedRuntimeRequest>,
+) -> Result<(), CliError> {
+    if role.is_server() && !target.supports_server_build() {
+        return Err(CliError::Other(format!(
+            "target '{}' does not support dedicated server builds",
+            target.package_token()
+        )));
+    }
+
+    let mut ctx = match role {
+        BuildRole::Client => BuildContext::new(project_dir, profile, target)?,
+        BuildRole::Server => BuildContext::new_server(project_dir, profile, target)?,
+    };
+    // An explicit `--managed-mode` override is only meaningful for desktop
+    // release/dist builds; reject it up front (before any build work) for web,
+    // device, and dev-profile builds where the runtime is fixed. The manifest
+    // `[scripting].runtime` value is deliberately NOT validated here — it keeps
+    // its existing behavior of being ignored where inapplicable.
+    if let Some(mode) = managed_mode {
+        validate_managed_mode_override(ctx.target, ctx.profile, mode)
+            .map_err(|err| CliError::Other(err.to_string()))?;
+        ctx.managed_mode_override = Some(mode);
+    }
+    validate_platform_build_package(ctx.target, &ctx.engine_packages)?;
+
+    eprintln!(
+        "building {} for {} ({})",
+        ctx.manifest.project.name,
+        ctx.target.as_str(),
+        if ctx.is_server() {
+            format!("{}, server", ctx.profile.cargo_profile())
+        } else {
+            ctx.profile.cargo_profile().to_string()
+        },
+    );
+
+    // Reconcile the `acacia-script-cs` package against the presence of C# sources
+    // before any expensive step: a package-off build with a `.csproj` is a hard
+    // error (the managed code would be silently dropped), and an enabled host with
+    // no sources gets a one-time strippable hint. The other two combos are inert.
+    validate_scripting_package_for_build(&ctx)?;
+
+    step_resolve_packages(&mut ctx)?;
+    reset_build_data_dir(&ctx)?;
+    step_import(&ctx)?;
+    step_merge_package_assets(&ctx)?;
+    step_generate_project_audio_buses(&ctx)?;
+    let scripts_dir = step_compile_csharp(&ctx)?;
+    step_pack_nodes(&ctx)?;
+    step_pack_content_groups(&ctx)?;
+    step_generate_catalog(&ctx)?;
+    step_build_native_plugins(&mut ctx)?;
+    step_write_runtime_manifest(&ctx)?;
+    step_copy_project_settings(&ctx)?;
+    let runtime_dir = step_compile_runtime(&ctx)?;
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir)?;
+    let bundle_dir = step_bundle(&ctx, &linked_dir)?;
+
+    eprintln!("build output: {}", ctx.build_dir.display());
+    step_size_report(&ctx, &bundle_dir, &size_options);
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "build/tests.rs"]
+mod tests;

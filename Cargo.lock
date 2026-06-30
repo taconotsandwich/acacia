@@ -161,6 +161,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-build"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-bindgen",
+ "acacia-core",
+ "acacia-engine-packages",
+ "acacia-import",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-pkg",
+ "acacia-project",
+ "acacia-scripting-build",
+ "semver",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.18",
+ "toml 0.8.23",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-cli"
 version = "0.1.0"
 dependencies = [
@@ -168,6 +192,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-bindgen",
+ "acacia-build",
  "acacia-core",
  "acacia-dylib",
  "acacia-editor",

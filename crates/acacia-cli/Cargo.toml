@@ -12,6 +12,7 @@ acacia-asset = { path = "../acacia-asset" }
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-bindgen = { path = "../acacia-bindgen" }
+acacia-build = { path = "../acacia-build" }
 acacia-core = { path = "../acacia-core" }
 acacia-dylib = { path = "../acacia-dylib" }
 acacia-fbx = { path = "../acacia-fbx" }

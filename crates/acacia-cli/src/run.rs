@@ -11,11 +11,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use crate::build::cmd_build;
-use crate::bundle::{resolve_android_sdk, sanitize_identifier};
+use acacia_build::bundle::{resolve_android_sdk, sanitize_identifier};
+use acacia_build::cmd_build;
+use acacia_build::{BuildProfile, TargetPlatform};
+
 use crate::error::CliError;
 use crate::manifest::ProjectManifest;
-use crate::platform::{BuildProfile, TargetPlatform};
 
 pub fn cmd_run(
     project_dir: &Path,
@@ -55,7 +56,7 @@ fn run_android(
 ) -> Result<(), CliError> {
     // 1. Build: emits the Gradle project, native `.so`, packed data, and the
     //    asset-extraction manifest. Android is a client target, so never headless.
-    cmd_build(project_dir, profile, TargetPlatform::Android, false)?;
+    cmd_build(project_dir, profile, TargetPlatform::Android, false).map_err(CliError::from)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();
@@ -402,7 +403,7 @@ fn run_ios_simulator(
         )));
     }
 
-    cmd_build(project_dir, profile, TargetPlatform::IosSimulator, false)?;
+    cmd_build(project_dir, profile, TargetPlatform::IosSimulator, false).map_err(CliError::from)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();

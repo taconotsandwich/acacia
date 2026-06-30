@@ -2,7 +2,8 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-use acacia_cli::build::cmd_build;
+use acacia_build::cmd_build;
+use acacia_build::TargetPlatform;
 use acacia_cli::editor::{cmd_editor, EditorAction};
 use acacia_cli::import::cmd_import;
 use acacia_cli::import_fbx::cmd_import_fbx;
@@ -10,7 +11,6 @@ use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::migrate::{cmd_migrate_rename_materials, cmd_migrate_settings};
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
-use acacia_cli::platform::TargetPlatform;
 use acacia_cli::run::cmd_run;
 use acacia_cli::validate_dlc::validate_dlc;
 
@@ -291,7 +291,7 @@ fn main() {
                     },
                     None => TargetPlatform::detect_host(),
                 };
-                cmd_build(&project, profile, target, headless)
+                cmd_build(&project, profile, target, headless).map_err(Into::into)
             }
         }
 
