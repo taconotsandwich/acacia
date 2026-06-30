@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::registry::AssetRegistry;
 use acacia_core::AssetId;
+#[cfg(feature = "editor-package-acacia-timeline")]
 use acacia_node::NodeFile;
 
 #[cfg(feature = "editor-package-acacia-timeline")]
