@@ -139,21 +139,13 @@ fn validate_target_camera(
         set_last_error("target camera entity is not alive");
         return Err(StatusCode::InvalidArgument);
     }
-    let has_camera3d = world
-        .get_component::<acacia_render::Camera3D>(target_camera)
-        .is_some();
-    #[cfg(feature = "acacia-render2d")]
-    let has_camera2d = world
-        .get_component::<acacia_render2d::Camera2D>(target_camera)
-        .is_some();
-    #[cfg(not(feature = "acacia-render2d"))]
-    let has_camera2d = false;
+    let is_camera_target = acacia_render::is_camera_target(world, target_camera)
+        || world
+            .get_resource::<acacia_render::CameraViewportProviders>()
+            .is_some_and(|providers| providers.is_target_camera(world, target_camera));
 
-    if !has_camera3d && !has_camera2d {
-        #[cfg(feature = "acacia-render2d")]
-        set_last_error("target camera component has no Camera2D or Camera3D component");
-        #[cfg(not(feature = "acacia-render2d"))]
-        set_last_error("target camera component has no Camera3D component");
+    if !is_camera_target {
+        set_last_error("target camera entity is not registered as a render camera target");
         return Err(StatusCode::InvalidArgument);
     }
 
@@ -2000,6 +1992,13 @@ mod tests {
     fn canvas_add_get_set_round_trips_target_camera() {
         let mut world = setup();
         world.register_component::<acacia_render2d::Camera2D>("Camera2D");
+        let mut camera_targets = acacia_render::CameraViewportProviders::new();
+        camera_targets.register_target_validator(|world, target| {
+            world
+                .get_component::<acacia_render2d::Camera2D>(target)
+                .is_some()
+        });
+        world.insert_resource(camera_targets);
         set_world_ptr(&mut world as *mut World);
 
         let canvas_entity = world.spawn();
