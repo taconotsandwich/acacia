@@ -64,9 +64,9 @@ use paths::{
     infer_asset_kind, is_css_stylesheet_path, is_node_asset_path, is_ui_document_path,
     normalize_asset_file_name, normalize_asset_labels, normalize_asset_path,
     normalize_script_class_name, open_project_dir_from_state, parse_asset_id, parse_bool_field,
-    project_script_namespace, registry_from_entries,
-    remove_asset_entries_for_delete, retarget_same_source_asset_entries, script_template,
-    source_path_from_registry_path, writable_project_relative_file, write_project_file_atomically,
+    project_script_namespace, registry_from_entries, remove_asset_entries_for_delete,
+    retarget_same_source_asset_entries, script_template, source_path_from_registry_path,
+    writable_project_relative_file, write_project_file_atomically,
 };
 use scripts::{
     descriptor_status_console, load_script_behavior_manifest, report_descriptor_manifest_status,
