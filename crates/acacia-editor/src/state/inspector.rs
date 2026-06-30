@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct InspectorField {
     pub group: String,
@@ -147,4 +149,85 @@ pub struct InspectorSection {
     pub enabled: bool,
     /// Whether the section is currently collapsed in the UI.
     pub collapsed: bool,
+}
+
+pub fn is_transform_group(group: &str) -> bool {
+    matches!(group, "Transform2D" | "Transform3D")
+}
+
+/// Per-field section routing: `(fold_key, title, component, kind, removable)`.
+fn section_descriptor(field: &InspectorField) -> (String, String, String, SectionKind, bool) {
+    if field.is_script {
+        (
+            format!("script:{}", field.component),
+            field.group.clone(),
+            field.component.clone(),
+            SectionKind::Script,
+            true,
+        )
+    } else if field.component.is_empty() {
+        if field.group == "Node" {
+            (
+                "Node".to_string(),
+                "Node".to_string(),
+                String::new(),
+                SectionKind::Intrinsic,
+                false,
+            )
+        } else if is_transform_group(&field.group) {
+            (
+                field.group.clone(),
+                field.group.clone(),
+                String::new(),
+                SectionKind::Transform,
+                false,
+            )
+        } else {
+            (
+                field.group.clone(),
+                field.group.clone(),
+                String::new(),
+                SectionKind::Intrinsic,
+                false,
+            )
+        }
+    } else {
+        (
+            field.component.clone(),
+            field.group.clone(),
+            field.component.clone(),
+            SectionKind::Component,
+            true,
+        )
+    }
+}
+
+/// Group an ordered flat row list into contiguous collapsible sections.
+pub(super) fn group_fields_into_sections(
+    fields: Vec<InspectorField>,
+    collapsed: &HashSet<String>,
+) -> Vec<InspectorSection> {
+    let mut sections: Vec<InspectorSection> = Vec::new();
+    for field in fields {
+        let (fold_key, title, component, kind, is_removable) = section_descriptor(&field);
+        let overridden = field.is_overridden;
+        match sections.last_mut() {
+            Some(section) if section.fold_key == fold_key => {
+                section.is_modified |= overridden;
+                section.fields.push(field);
+            }
+            _ => sections.push(InspectorSection {
+                title,
+                component,
+                collapsed: collapsed.contains(&fold_key),
+                fold_key,
+                kind,
+                fields: vec![field],
+                is_modified: overridden,
+                is_removable,
+                enabled: true,
+            }),
+        }
+    }
+    sections
 }
