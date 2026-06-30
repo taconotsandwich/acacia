@@ -4,17 +4,16 @@ use slint::{ComponentHandle, SharedString};
 
 use crate::{dock, EditorBridge, FloatingPanelWindow, MainWindow};
 
-use super::{set_main_window_document_edited, FLOATING_WINDOWS, THUMBS};
+use super::dock_actions::for_each_floating_window;
+use super::{set_main_window_document_edited, THUMBS};
 
 pub(super) fn sync_all_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
     park_text_focus_before_target_change(window, snapshot);
     THUMBS.with(|thumbs| {
         dock::sinks::sync_all(window, snapshot, thumbs);
         sync_floating_view_state(window);
-        FLOATING_WINDOWS.with(|cell| {
-            for floating in cell.borrow().iter() {
-                dock::sinks::sync_all(floating, snapshot, thumbs);
-            }
+        for_each_floating_window(|floating| {
+            dock::sinks::sync_all(floating, snapshot, thumbs);
         });
     });
     set_main_window_document_edited(window, snapshot.is_world_dirty);
@@ -52,10 +51,8 @@ fn park_text_focus_before_target_change(window: &MainWindow, snapshot: &EditorPa
     // window focus is per-window in Slint: park them all so the owning window's
     // field blurs now. The non-owning windows just re-arm their shortcut roots.
     window.invoke_give_root_focus();
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            floating.invoke_give_root_focus();
-        }
+    for_each_floating_window(|floating| {
+        floating.invoke_give_root_focus();
     });
 }
 
@@ -75,10 +72,8 @@ pub(super) fn sync_hints_surfaces(
     THUMBS.with(|thumbs| {
         dock::sinks::sync_hints(window, snapshot, hints, thumbs);
         sync_floating_view_state(window);
-        FLOATING_WINDOWS.with(|cell| {
-            for floating in cell.borrow().iter() {
-                dock::sinks::sync_hints(floating, snapshot, hints, thumbs);
-            }
+        for_each_floating_window(|floating| {
+            dock::sinks::sync_hints(floating, snapshot, hints, thumbs);
         });
     });
     set_main_window_document_edited(window, snapshot.is_world_dirty);
@@ -87,20 +82,16 @@ pub(super) fn sync_hints_surfaces(
 pub(super) fn sync_hierarchies_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
     dock::sinks::sync_hierarchies(window, snapshot);
     sync_floating_view_state(window);
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            dock::sinks::sync_hierarchies(floating, snapshot);
-        }
+    for_each_floating_window(|floating| {
+        dock::sinks::sync_hierarchies(floating, snapshot);
     });
 }
 
 pub(super) fn sync_inspector_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
     dock::sinks::sync_inspector(window, snapshot);
     sync_floating_view_state(window);
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            dock::sinks::sync_inspector(floating, snapshot);
-        }
+    for_each_floating_window(|floating| {
+        dock::sinks::sync_inspector(floating, snapshot);
     });
 }
 
@@ -112,20 +103,16 @@ pub(super) fn sync_profiler_surfaces(
 ) {
     dock::sinks::sync_profiler(window, snapshot, follow_live, enabled);
     sync_floating_view_state(window);
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            dock::sinks::sync_profiler(floating, snapshot, follow_live, enabled);
-        }
+    for_each_floating_window(|floating| {
+        dock::sinks::sync_profiler(floating, snapshot, follow_live, enabled);
     });
 }
 
 fn sync_floating_view_state(window: &MainWindow) {
     let source = window.global::<EditorBridge>();
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            let target = floating.global::<EditorBridge>();
-            copy_bridge_view_state(&source, &target);
-        }
+    for_each_floating_window(|floating| {
+        let target = floating.global::<EditorBridge>();
+        copy_bridge_view_state(&source, &target);
     });
 }
 
@@ -241,12 +228,10 @@ pub(super) fn set_text_input_focused_surfaces(window: &MainWindow, focused: bool
     window
         .global::<EditorBridge>()
         .set_text_input_focused(focused);
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            floating
-                .global::<EditorBridge>()
-                .set_text_input_focused(focused);
-        }
+    for_each_floating_window(|floating| {
+        floating
+            .global::<EditorBridge>()
+            .set_text_input_focused(focused);
     });
 }
 
@@ -265,10 +250,8 @@ pub(super) fn clear_panel_drag(window: &MainWindow) {
         bridge.set_panel_drag_hovered_zone(-1);
     };
     reset(&window.global::<EditorBridge>());
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            reset(&floating.global::<EditorBridge>());
-        }
+    for_each_floating_window(|floating| {
+        reset(&floating.global::<EditorBridge>());
     });
 }
 
@@ -277,10 +260,8 @@ pub(super) fn clear_panel_drag(window: &MainWindow) {
 /// wherever the File menu / toolbar is shown.
 pub(super) fn set_is_building_surfaces(window: &MainWindow, building: bool) {
     window.global::<EditorBridge>().set_is_building(building);
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            floating.global::<EditorBridge>().set_is_building(building);
-        }
+    for_each_floating_window(|floating| {
+        floating.global::<EditorBridge>().set_is_building(building);
     });
 }
 
@@ -289,11 +270,9 @@ pub(super) fn sync_game_view_camera_status_surfaces(window: &MainWindow, status:
     window
         .global::<EditorBridge>()
         .set_game_view_camera_status(status.clone());
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            floating
-                .global::<EditorBridge>()
-                .set_game_view_camera_status(status.clone());
-        }
+    for_each_floating_window(|floating| {
+        floating
+            .global::<EditorBridge>()
+            .set_game_view_camera_status(status.clone());
     });
 }

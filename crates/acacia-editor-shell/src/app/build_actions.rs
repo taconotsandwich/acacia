@@ -18,12 +18,12 @@ use super::build_jobs::{
     spawn_platform_build_thread, BuildScriptsCompletion, PlatformBuildMessage,
 };
 use super::console::push_console_info;
+use super::dock_actions::with_dock_save;
 use super::project_capabilities::{
     build_target_for_project, sync_package_capabilities_for_project,
 };
 use super::script_build::start_build_scripts_job;
 use super::surface_sync::{set_is_building_surfaces, sync_hints_surfaces};
-use super::with_dock_save;
 
 pub(super) fn wire_build_actions(
     window: &MainWindow,

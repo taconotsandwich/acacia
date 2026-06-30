@@ -5,7 +5,7 @@ use slint::{ComponentHandle, SharedString};
 
 use crate::{EditorBridge, MainWindow};
 
-use super::FLOATING_WINDOWS;
+use super::dock_actions::for_each_floating_window;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PlaySessionState {
@@ -116,11 +116,9 @@ fn sync_play_state_surfaces(window: &MainWindow, state: PlaySessionState) {
     let chrome = play_chrome_state(state);
     let bridge = window.global::<EditorBridge>();
     apply_play_chrome_state(&bridge, chrome);
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            let bridge = floating.global::<EditorBridge>();
-            apply_play_chrome_state(&bridge, chrome);
-        }
+    for_each_floating_window(|floating| {
+        let bridge = floating.global::<EditorBridge>();
+        apply_play_chrome_state(&bridge, chrome);
     });
 }
 

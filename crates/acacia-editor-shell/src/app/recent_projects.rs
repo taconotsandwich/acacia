@@ -3,7 +3,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::{EditorBridge, MainWindow, RecentProjectRow};
 
-use super::FLOATING_WINDOWS;
+use super::dock_actions::for_each_floating_window;
 
 /// Refresh the File menu's Recent Projects rows from the launcher's persisted
 /// list (most-recent first). Pushed into the main window's bridge and every
@@ -13,12 +13,10 @@ pub(super) fn refresh_recent_project_rows(window: &MainWindow, launcher: &Launch
     window
         .global::<EditorBridge>()
         .set_recent_project_rows(rows.clone());
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            floating
-                .global::<EditorBridge>()
-                .set_recent_project_rows(rows.clone());
-        }
+    for_each_floating_window(|floating| {
+        floating
+            .global::<EditorBridge>()
+            .set_recent_project_rows(rows.clone());
     });
 }
 

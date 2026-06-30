@@ -13,10 +13,10 @@ use crate::viewport::ViewportViewMode;
 #[cfg(not(feature = "editor-package-acacia-render"))]
 use crate::viewport_base::ViewportViewMode;
 
+use super::dock_actions::{find_floating_window_map, for_each_floating_window};
 use super::surface_sync::sync_hierarchies_surfaces;
 use super::{
-    request_viewport_frames, FLOATING_WINDOWS, VIEWPORT_SETTLE_FRAME_REQUESTS,
-    VIEWPORT_SINGLE_FRAME_REQUEST,
+    request_viewport_frames, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
 };
 
 pub(super) fn is_known_viewport_context_kind(kind: &str) -> bool {
@@ -28,12 +28,10 @@ pub(super) fn set_viewport_context_kind_surfaces(window: &MainWindow, kind: &str
     window
         .global::<EditorBridge>()
         .set_viewport_context_kind(value.clone());
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            floating
-                .global::<EditorBridge>()
-                .set_viewport_context_kind(value.clone());
-        }
+    for_each_floating_window(|floating| {
+        floating
+            .global::<EditorBridge>()
+            .set_viewport_context_kind(value.clone());
     });
 }
 
@@ -60,12 +58,10 @@ pub(super) fn sync_viewport_frame_surfaces(window: &MainWindow, frame: slint::Im
     window
         .global::<EditorBridge>()
         .set_viewport_frame(frame.clone());
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            floating
-                .global::<EditorBridge>()
-                .set_viewport_frame(frame.clone());
-        }
+    for_each_floating_window(|floating| {
+        floating
+            .global::<EditorBridge>()
+            .set_viewport_frame(frame.clone());
     });
 }
 
@@ -73,12 +69,10 @@ pub(super) fn sync_viewport_view_mode(window: &MainWindow, mode: ViewportViewMod
     window
         .global::<EditorBridge>()
         .set_viewport_view_mode(mode.index());
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            floating
-                .global::<EditorBridge>()
-                .set_viewport_view_mode(mode.index());
-        }
+    for_each_floating_window(|floating| {
+        floating
+            .global::<EditorBridge>()
+            .set_viewport_view_mode(mode.index());
     });
 }
 
@@ -86,12 +80,10 @@ pub(super) fn sync_asset_preview_frame_surfaces(window: &MainWindow, frame: slin
     window
         .global::<EditorBridge>()
         .set_asset_preview_frame(frame.clone());
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            floating
-                .global::<EditorBridge>()
-                .set_asset_preview_frame(frame.clone());
-        }
+    for_each_floating_window(|floating| {
+        floating
+            .global::<EditorBridge>()
+            .set_asset_preview_frame(frame.clone());
     });
 }
 
@@ -99,12 +91,10 @@ pub(super) fn sync_game_view_frame_surfaces(window: &MainWindow, frame: slint::I
     window
         .global::<EditorBridge>()
         .set_game_view_frame(frame.clone());
-    FLOATING_WINDOWS.with(|cell| {
-        for floating in cell.borrow().iter() {
-            floating
-                .global::<EditorBridge>()
-                .set_game_view_frame(frame.clone());
-        }
+    for_each_floating_window(|floating| {
+        floating
+            .global::<EditorBridge>()
+            .set_game_view_frame(frame.clone());
     });
 }
 
@@ -156,33 +146,29 @@ fn surface_size_from_surfaces(window: &MainWindow, panel_id: &str) -> (f32, f32)
     if main.0 >= 1.0 && main.1 >= 1.0 {
         return main;
     }
-    FLOATING_WINDOWS.with(|cell| {
-        cell.borrow()
-            .iter()
-            .find_map(|floating| {
-                let panel = floating.get_panel_id();
-                if panel != panel_id {
-                    return None;
-                }
-                let bridge = floating.global::<EditorBridge>();
-                let size = if panel_id == dock::registry::GAME_VIEW {
-                    (
-                        bridge.get_game_view_px_width(),
-                        bridge.get_game_view_px_height(),
-                    )
-                } else if panel_id == dock::registry::ASSET_PREVIEW {
-                    (
-                        bridge.get_asset_preview_px_width(),
-                        bridge.get_asset_preview_px_height(),
-                    )
-                } else {
-                    (
-                        bridge.get_viewport_px_width(),
-                        bridge.get_viewport_px_height(),
-                    )
-                };
-                (size.0 >= 1.0 && size.1 >= 1.0).then_some(size)
-            })
-            .unwrap_or(main)
+    find_floating_window_map(|floating| {
+        let panel = floating.get_panel_id();
+        if panel != panel_id {
+            return None;
+        }
+        let bridge = floating.global::<EditorBridge>();
+        let size = if panel_id == dock::registry::GAME_VIEW {
+            (
+                bridge.get_game_view_px_width(),
+                bridge.get_game_view_px_height(),
+            )
+        } else if panel_id == dock::registry::ASSET_PREVIEW {
+            (
+                bridge.get_asset_preview_px_width(),
+                bridge.get_asset_preview_px_height(),
+            )
+        } else {
+            (
+                bridge.get_viewport_px_width(),
+                bridge.get_viewport_px_height(),
+            )
+        };
+        (size.0 >= 1.0 && size.1 >= 1.0).then_some(size)
     })
+    .unwrap_or(main)
 }
