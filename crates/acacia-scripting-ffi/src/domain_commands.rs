@@ -1,5 +1,24 @@
 use std::cell::RefCell;
 
+#[cfg(feature = "acacia-animation")]
+#[path = "domain_commands/animation.rs"]
+mod animation;
+#[cfg(feature = "internal-physics")]
+#[path = "domain_commands/joints.rs"]
+mod joints;
+#[cfg(feature = "acacia-physics2d")]
+#[path = "domain_commands/physics2d.rs"]
+mod physics2d;
+#[cfg(feature = "acacia-physics3d")]
+#[path = "domain_commands/physics3d.rs"]
+mod physics3d;
+#[cfg(feature = "acacia-render2d")]
+#[path = "domain_commands/render2d.rs"]
+mod render2d;
+#[cfg(feature = "acacia-render3d")]
+#[path = "domain_commands/render3d.rs"]
+mod render3d;
+
 #[cfg(feature = "acacia-render3d")]
 use crate::ffi::camera::FfiCamera3D;
 #[cfg(feature = "acacia-render3d")]
@@ -32,7 +51,7 @@ use acacia_scripting_core::FfiLight;
 use acacia_scripting_core::FfiLight2D;
 #[cfg(feature = "acacia-physics3d")]
 use acacia_scripting_core::FfiRigidbody3D;
-#[cfg(any(feature = "acacia-render2d", feature = "acacia-physics2d"))]
+#[cfg(feature = "acacia-render2d")]
 use glam::Vec2;
 
 /// Domain-specific deferred commands (physics, render).
@@ -224,19 +243,6 @@ pub enum DomainCommand {
     },
 }
 
-#[cfg(feature = "acacia-render3d")]
-fn ensure_camera_overlay_stack(
-    world: &mut acacia_ecs::World,
-) -> &mut acacia_render::CameraOverlayStack {
-    if world
-        .get_resource::<acacia_render::CameraOverlayStack>()
-        .is_none()
-    {
-        world.insert_resource(acacia_render::CameraOverlayStack::default());
-    }
-    world.resource_mut::<acacia_render::CameraOverlayStack>()
-}
-
 thread_local! {
     static COMMANDS: RefCell<Vec<DomainCommand>> = const { RefCell::new(Vec::new()) };
 }
@@ -256,653 +262,62 @@ pub fn take_domain_commands() -> Vec<DomainCommand> {
     })
 }
 
-/// Resolve the `World2DId` the entity's 2D body lives in, reading the live
-/// `Rigidbody2D` component. Mirrors `ffi::rigidbody_2d::entity_world_id`;
-/// during a flush a preceding `SetRigidbody2D` is already live, so a later
-/// velocity/wake command resolves against the updated world id.
-#[cfg(feature = "acacia-physics2d")]
-fn entity_world_id_2d(
-    world: &acacia_ecs::World,
-    entity: Entity,
-) -> acacia_physics2d::components::World2DId {
-    world
-        .get_component::<acacia_physics2d::Rigidbody2D>(entity)
-        .map(|rb| rb.world)
-        .unwrap_or_default()
-}
-
 /// Apply domain commands to the world.
 pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<DomainCommand>) {
-    let _ = world;
-
     for cmd in commands {
-        match cmd {
-            #[cfg(feature = "acacia-render3d")]
-            DomainCommand::SetCamera3D { entity, data } => {
-                if world.is_alive(entity) {
-                    if let Ok(cam) = crate::ffi::camera::camera_from_ffi(data) {
-                        world.add_component(entity, cam);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-render3d")]
-            DomainCommand::SetCameraOverlayStack { entity, overlays } => {
-                if world.is_alive(entity) {
-                    ensure_camera_overlay_stack(world).set_overlays(entity, overlays);
-                }
-            }
-            #[cfg(feature = "acacia-render3d")]
-            DomainCommand::AddCameraOverlay { entity, overlay } => {
-                if world.is_alive(entity) && world.is_alive(overlay) {
-                    ensure_camera_overlay_stack(world).add_overlay(entity, overlay);
-                }
-            }
-            #[cfg(feature = "acacia-render3d")]
-            DomainCommand::RemoveCameraOverlay { entity, overlay } => {
-                if world.is_alive(entity) {
-                    ensure_camera_overlay_stack(world).remove_overlay(entity, overlay);
-                }
-            }
-            #[cfg(feature = "acacia-render3d")]
-            DomainCommand::ClearCameraOverlayStack { entity } => {
-                if world.is_alive(entity) {
-                    ensure_camera_overlay_stack(world).clear(entity);
-                }
-            }
-            #[cfg(feature = "acacia-render3d")]
-            DomainCommand::SetLight { entity, data } => {
-                if world.is_alive(entity) {
-                    if crate::ffi::light::validate_light(&data).is_ok() {
-                        crate::ffi::light::write_light(world, entity, &data);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-render2d")]
-            DomainCommand::SetLight2D { entity, data } => {
-                if world.is_alive(entity) {
-                    if crate::ffi::light2d::validate_light2d(&data).is_ok() {
-                        crate::ffi::light2d::write_light2d(world, entity, &data);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-render2d")]
-            DomainCommand::SetShadowCaster2D { entity, shape } => {
-                if world.is_alive(entity) {
-                    if let Some(sc) =
-                        world.get_component_mut::<acacia_light2d::ShadowCaster2D>(entity)
-                    {
-                        sc.shape = shape;
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-render2d")]
-            DomainCommand::SetSpriteRendererSprite { entity, sprite } => {
-                if world.is_alive(entity) {
-                    crate::ffi::sprite_renderer::write_sprite_renderer_sprite(
-                        world, entity, sprite,
-                    );
-                }
-            }
-            #[cfg(feature = "acacia-render2d")]
-            DomainCommand::SetSpriteRendererFlipX { entity, flip } => {
-                if world.is_alive(entity) {
-                    if let Some(renderer) =
-                        world.get_component_mut::<acacia_render2d::SpriteRenderer2D>(entity)
-                    {
-                        renderer.flags.set(acacia_render2d::FLAG_FLIP_X, flip);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-render2d")]
-            DomainCommand::SetSpriteRendererFlipY { entity, flip } => {
-                if world.is_alive(entity) {
-                    if let Some(renderer) =
-                        world.get_component_mut::<acacia_render2d::SpriteRenderer2D>(entity)
-                    {
-                        renderer.flags.set(acacia_render2d::FLAG_FLIP_Y, flip);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-render2d")]
-            DomainCommand::SetSpriteRendererVisible { entity, visible } => {
-                if world.is_alive(entity) {
-                    if let Some(renderer) =
-                        world.get_component_mut::<acacia_render2d::SpriteRenderer2D>(entity)
-                    {
-                        renderer.flags.set(acacia_render2d::FLAG_VISIBLE, visible);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-render2d")]
-            DomainCommand::SetSpriteRendererSortingOrder { entity, order } => {
-                if world.is_alive(entity) {
-                    if let Some(renderer) =
-                        world.get_component_mut::<acacia_render2d::SpriteRenderer2D>(entity)
-                    {
-                        renderer.order_in_layer = order;
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-render2d")]
-            DomainCommand::SetTilemapTile { entity, x, y, tile } => {
-                if world.is_alive(entity) {
-                    if let Some(tilemap) =
-                        world.get_component_mut::<acacia_tilemap::Tilemap>(entity)
-                    {
-                        // Coordinates were bounds-checked when the command was
-                        // recorded and the grid cannot be resized at runtime.
-                        let _ = tilemap.set_tile(x, y, tile);
-                    }
-                }
-            }
-            #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
-            DomainCommand::PlayAnimator2D { entity, animation } => {
-                if world.is_alive(entity) {
-                    crate::ffi::animator2d::write_play(world, entity, animation);
-                }
-            }
-            #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
-            DomainCommand::PauseAnimator2D { entity } => {
-                if world.is_alive(entity) {
-                    crate::ffi::animator2d::write_pause(world, entity);
-                }
-            }
-            #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
-            DomainCommand::ResumeAnimator2D { entity } => {
-                if world.is_alive(entity) {
-                    crate::ffi::animator2d::write_resume(world, entity);
-                }
-            }
-            #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
-            DomainCommand::SetAnimator2DSpeed { entity, speed } => {
-                if world.is_alive(entity) {
-                    crate::ffi::animator2d::write_speed(world, entity, speed);
-                }
-            }
-            #[cfg(feature = "acacia-render3d")]
-            DomainCommand::SetMeshRenderer { entity, data } => {
-                if world.is_alive(entity) {
-                    crate::ffi::mesh_renderer::write_mesh_renderer(world, entity, &data);
-                }
-            }
-            #[cfg(feature = "acacia-render3d")]
-            DomainCommand::SetMeshFilter { entity, data } => {
-                if world.is_alive(entity) {
-                    crate::ffi::mesh_renderer::write_mesh_filter(world, entity, &data);
-                }
-            }
-            #[cfg(feature = "acacia-render3d")]
-            DomainCommand::SetBillboardRenderer { entity, data } => {
-                if world.is_alive(entity) {
-                    crate::ffi::mesh_renderer::write_billboard_renderer(world, entity, &data);
-                }
-            }
-            #[cfg(feature = "acacia-render3d")]
-            DomainCommand::SetDecal { entity, data } => {
-                if world.is_alive(entity) {
-                    crate::ffi::mesh_renderer::write_decal(world, entity, &data);
-                }
-            }
-            #[cfg(feature = "acacia-physics3d")]
-            DomainCommand::SetRigidbody3D { entity, data } => {
-                if world.is_alive(entity) {
-                    let Ok(rb) = crate::conversions::rigidbody_from_ffi(data) else {
-                        continue;
-                    };
-                    if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
-                        if pw.lookup_body(entity).is_some() {
-                            pw.remove_body(entity);
-                        }
-                    }
-                    world.add_component(entity, rb);
-                }
-            }
-            #[cfg(feature = "internal-physics")]
-            DomainCommand::SetJoint { entity, data } => {
-                if world.is_alive(entity) {
-                    crate::ffi::joints::write_joint(world, entity, data);
-                }
-            }
-            #[cfg(feature = "internal-physics")]
-            DomainCommand::RemoveJoint { entity } => {
-                if world.is_alive(entity) {
-                    crate::ffi::joints::remove_joint(world, entity);
-                }
-            }
-            #[cfg(feature = "acacia-physics3d")]
-            DomainCommand::SetVelocity { entity, velocity } => {
-                if world.is_alive(entity) {
-                    if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
-                        pw.set_velocity(
-                            entity,
-                            glam::Vec3::new(velocity[0], velocity[1], velocity[2]),
-                        );
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics3d")]
-            DomainCommand::SetAngularVelocity { entity, velocity } => {
-                if world.is_alive(entity) {
-                    if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
-                        pw.set_angular_velocity(
-                            entity,
-                            glam::Vec3::new(velocity[0], velocity[1], velocity[2]),
-                        );
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics3d")]
-            DomainCommand::MovePosition { entity, target } => {
-                if world.is_alive(entity) {
-                    if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
-                        pw.move_position(entity, glam::Vec3::new(target[0], target[1], target[2]));
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics3d")]
-            DomainCommand::MoveRotation { entity, target } => {
-                if world.is_alive(entity) {
-                    if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
-                        pw.move_rotation(
-                            entity,
-                            glam::Quat::from_xyzw(target[0], target[1], target[2], target[3]),
-                        );
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics3d")]
-            DomainCommand::AddForce { entity, force } => {
-                if world.is_alive(entity) {
-                    if let Some(buf) = world.get_resource_mut::<acacia_physics::ForceBuffer>() {
-                        buf.add_force(entity, glam::Vec3::new(force[0], force[1], force[2]));
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics3d")]
-            DomainCommand::AddImpulse { entity, impulse } => {
-                if world.is_alive(entity) {
-                    if let Some(buf) = world.get_resource_mut::<acacia_physics::ForceBuffer>() {
-                        buf.add_impulse(
-                            entity,
-                            glam::Vec3::new(impulse[0], impulse[1], impulse[2]),
-                        );
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics3d")]
-            DomainCommand::AddTorque { entity, torque } => {
-                if world.is_alive(entity) {
-                    if let Some(buf) = world.get_resource_mut::<acacia_physics::ForceBuffer>() {
-                        buf.add_torque(entity, glam::Vec3::new(torque[0], torque[1], torque[2]));
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics3d")]
-            DomainCommand::AddTorqueImpulse { entity, impulse } => {
-                if world.is_alive(entity) {
-                    if let Some(buf) = world.get_resource_mut::<acacia_physics::ForceBuffer>() {
-                        buf.add_torque_impulse(
-                            entity,
-                            glam::Vec3::new(impulse[0], impulse[1], impulse[2]),
-                        );
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics3d")]
-            DomainCommand::AddForceAtPoint {
-                entity,
-                force,
-                point,
-            } => {
-                if world.is_alive(entity) {
-                    if let Some(buf) = world.get_resource_mut::<acacia_physics::ForceBuffer>() {
-                        buf.add_force_at_point(
-                            entity,
-                            glam::Vec3::new(force[0], force[1], force[2]),
-                            glam::Vec3::new(point[0], point[1], point[2]),
-                        );
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics3d")]
-            DomainCommand::AddImpulseAtPoint {
-                entity,
-                impulse,
-                point,
-            } => {
-                if world.is_alive(entity) {
-                    if let Some(buf) = world.get_resource_mut::<acacia_physics::ForceBuffer>() {
-                        buf.add_impulse_at_point(
-                            entity,
-                            glam::Vec3::new(impulse[0], impulse[1], impulse[2]),
-                            glam::Vec3::new(point[0], point[1], point[2]),
-                        );
-                    }
-                }
-            }
-            // --- 2D rigidbody ---
-            #[cfg(feature = "acacia-physics2d")]
-            DomainCommand::SetRigidbody2D { entity, data } => {
-                if world.is_alive(entity) {
-                    let Ok(new_rb) = acacia_physics2d::ffi::rigidbody_from_ffi(
-                        crate::ffi::rigidbody_2d::rigidbody_from_overlay(data),
-                    ) else {
-                        continue;
-                    };
-                    // Mirror the immediate path: if the body moved between
-                    // worlds or changed body_type such that rapier must
-                    // rebuild, drop the live rapier body so sync rebuilds it
-                    // cleanly on the next step.
-                    let prev_meta = world
-                        .get_component::<acacia_physics2d::Rigidbody2D>(entity)
-                        .map(|prev| (prev.world, prev.body_type));
-                    let needs_rebuild = prev_meta
-                        .map(|(prev_world, prev_body_type)| {
-                            prev_world != new_rb.world || prev_body_type != new_rb.body_type
-                        })
-                        .unwrap_or(false);
-                    if needs_rebuild {
-                        let prev_world = prev_meta.map(|(w, _)| w).unwrap_or_default();
-                        if let Some(worlds) =
-                            world.get_resource_mut::<acacia_physics2d::resources::PhysicsWorlds2D>()
-                        {
-                            if let Some(pw) = worlds.get_mut(prev_world) {
-                                if pw.lookup_body(entity).is_some() {
-                                    pw.remove_body(entity);
-                                }
-                            }
-                        }
-                    }
-                    world.add_component(entity, new_rb);
-                }
-            }
-            #[cfg(feature = "acacia-physics2d")]
-            DomainCommand::SetLinearVelocity2D { entity, velocity } => {
-                if world.is_alive(entity) {
-                    let world_id = entity_world_id_2d(world, entity);
-                    if let Some(worlds) =
-                        world.get_resource_mut::<acacia_physics2d::resources::PhysicsWorlds2D>()
-                    {
-                        if let Some(pw) = worlds.get_mut(world_id) {
-                            if pw.lookup_body(entity).is_some() {
-                                pw.set_linear_velocity(entity, Vec2::new(velocity[0], velocity[1]));
-                            }
-                        }
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics2d")]
-            DomainCommand::SetAngularVelocity2D { entity, velocity } => {
-                if world.is_alive(entity) {
-                    let world_id = entity_world_id_2d(world, entity);
-                    if let Some(worlds) =
-                        world.get_resource_mut::<acacia_physics2d::resources::PhysicsWorlds2D>()
-                    {
-                        if let Some(pw) = worlds.get_mut(world_id) {
-                            if pw.lookup_body(entity).is_some() {
-                                pw.set_angular_velocity(entity, velocity);
-                            }
-                        }
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics2d")]
-            DomainCommand::ApplyForce2D {
-                entity,
-                force,
-                mode,
-            } => {
-                if world.is_alive(entity) {
-                    if let Some(buf) =
-                        world.get_resource_mut::<acacia_physics2d::resources::ForceBuffer2D>()
-                    {
-                        buf.add(entity, Vec2::new(force[0], force[1]), mode);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics2d")]
-            DomainCommand::ApplyTorque2D { entity, torque } => {
-                if world.is_alive(entity) {
-                    if let Some(buf) =
-                        world.get_resource_mut::<acacia_physics2d::resources::ForceBuffer2D>()
-                    {
-                        buf.add_torque(entity, torque);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics2d")]
-            DomainCommand::ApplyTorqueImpulse2D { entity, impulse } => {
-                if world.is_alive(entity) {
-                    if let Some(buf) =
-                        world.get_resource_mut::<acacia_physics2d::resources::ForceBuffer2D>()
-                    {
-                        buf.add_torque_impulse(entity, impulse);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics2d")]
-            DomainCommand::ApplyForceAtPoint2D {
-                entity,
-                force,
-                point,
-            } => {
-                if world.is_alive(entity) {
-                    if let Some(buf) =
-                        world.get_resource_mut::<acacia_physics2d::resources::ForceBuffer2D>()
-                    {
-                        buf.add_force_at_point(
-                            entity,
-                            Vec2::new(force[0], force[1]),
-                            Vec2::new(point[0], point[1]),
-                        );
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics2d")]
-            DomainCommand::ApplyImpulseAtPoint2D {
-                entity,
-                impulse,
-                point,
-            } => {
-                if world.is_alive(entity) {
-                    if let Some(buf) =
-                        world.get_resource_mut::<acacia_physics2d::resources::ForceBuffer2D>()
-                    {
-                        buf.add_impulse_at_point(
-                            entity,
-                            Vec2::new(impulse[0], impulse[1]),
-                            Vec2::new(point[0], point[1]),
-                        );
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-physics2d")]
-            DomainCommand::WakeUp2D { entity } => {
-                if world.is_alive(entity) {
-                    let world_id = entity_world_id_2d(world, entity);
-                    if let Some(worlds) =
-                        world.get_resource_mut::<acacia_physics2d::resources::PhysicsWorlds2D>()
-                    {
-                        if let Some(pw) = worlds.get_mut(world_id) {
-                            if pw.lookup_body(entity).is_some() {
-                                pw.wake_up(entity);
-                            }
-                        }
-                    }
-                }
-            }
-            // --- Animation ---
-            #[cfg(feature = "acacia-animation")]
-            DomainCommand::SetAnimator3DFloat {
-                entity,
-                name,
-                value,
-            } => {
-                if world.is_alive(entity) {
-                    if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
-                    {
-                        let layout = animator.parameter_layout.clone();
-                        animator.set_float(&layout, &name, value);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-animation")]
-            DomainCommand::SetAnimator3DBool {
-                entity,
-                name,
-                value,
-            } => {
-                if world.is_alive(entity) {
-                    if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
-                    {
-                        let layout = animator.parameter_layout.clone();
-                        animator.set_bool(&layout, &name, value);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-animation")]
-            DomainCommand::SetAnimator3DInt {
-                entity,
-                name,
-                value,
-            } => {
-                if world.is_alive(entity) {
-                    if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
-                    {
-                        let layout = animator.parameter_layout.clone();
-                        animator.set_int(&layout, &name, value);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-animation")]
-            DomainCommand::SetAnimator3DTrigger { entity, name } => {
-                if world.is_alive(entity) {
-                    if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
-                    {
-                        let layout = animator.parameter_layout.clone();
-                        animator.set_trigger(&layout, &name);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-animation")]
-            DomainCommand::SetAnimator3DVec3 {
-                entity,
-                name,
-                value,
-            } => {
-                if world.is_alive(entity) {
-                    if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
-                    {
-                        let layout = animator.parameter_layout.clone();
-                        animator
-                            .parameters
-                            .set_vec3(&layout, &name, glam::Vec3::from(value));
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-animation")]
-            DomainCommand::SetAnimator3DSpeed { entity, speed } => {
-                if world.is_alive(entity) {
-                    if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
-                    {
-                        animator.speed = speed;
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-animation")]
-            DomainCommand::SetAnimator3DEnabled { entity, enabled } => {
-                if world.is_alive(entity) {
-                    if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
-                    {
-                        animator.enabled = enabled;
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-animation")]
-            DomainCommand::SetAnimator3DRootMotionMode { entity, mode } => {
-                if world.is_alive(entity) {
-                    if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
-                    {
-                        animator.root_motion_mode = mode;
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-animation")]
-            DomainCommand::PlayMontage {
-                entity,
-                montage_id,
-                speed,
-            } => {
-                if world.is_alive(entity) {
-                    let montage_arc = world
-                        .get_resource::<acacia_loader::AssetServer>()
-                        .and_then(|srv| {
-                            srv.get_handle::<acacia_animation::montage::Montage>(montage_id)
-                        })
-                        .and_then(|h| h.get());
-                    if let (Some(montage_arc), Some(animator)) = (
-                        montage_arc,
-                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity),
-                    ) {
-                        animator.play_montage(&montage_arc, montage_id, speed);
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-animation")]
-            DomainCommand::StopMontage { entity, handle } => {
-                if world.is_alive(entity) {
-                    if let Some(animator) =
-                        world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
-                    {
-                        animator.montage_stop(acacia_animation::MontageHandle::from_raw(handle));
-                    }
-                }
-            }
-            #[cfg(feature = "acacia-animation")]
-            DomainCommand::MontageJumpToSection {
-                entity,
-                handle,
-                section,
-            } => {
-                if world.is_alive(entity) {
-                    let mh = acacia_animation::MontageHandle::from_raw(handle);
-                    // Look up the montage asset ID from the animator's instances.
-                    let montage_id = world
-                        .get_component::<acacia_animation::components::Animator3D>(entity)
-                        .and_then(|a| {
-                            a.montage_instances()
-                                .values()
-                                .find(|inst| inst.handle == mh)
-                                .map(|inst| inst.montage_id)
-                        });
-                    if let Some(montage_id) = montage_id {
-                        let montage_arc = world
-                            .get_resource::<acacia_loader::AssetServer>()
-                            .and_then(|srv| {
-                                srv.get_handle::<acacia_animation::montage::Montage>(montage_id)
-                            })
-                            .and_then(|h| h.get());
-                        if let (Some(montage_arc), Some(animator)) = (
-                            montage_arc,
-                            world.get_component_mut::<acacia_animation::components::Animator3D>(
-                                entity,
-                            ),
-                        ) {
-                            animator.montage_jump_to_section(mh, &montage_arc, &section);
-                        }
-                    }
-                }
-            }
-        }
+        apply_domain_command(world, cmd);
     }
+}
+
+fn apply_domain_command(world: &mut acacia_ecs::World, cmd: DomainCommand) {
+    let _ = world;
+    #[allow(unused_mut, unused_variables)]
+    let mut cmd = cmd;
+
+    #[cfg(feature = "acacia-render3d")]
+    {
+        cmd = match render3d::apply(world, cmd) {
+            Some(cmd) => cmd,
+            None => return,
+        };
+    }
+    #[cfg(feature = "acacia-render2d")]
+    {
+        cmd = match render2d::apply(world, cmd) {
+            Some(cmd) => cmd,
+            None => return,
+        };
+    }
+    #[cfg(feature = "internal-physics")]
+    {
+        cmd = match joints::apply(world, cmd) {
+            Some(cmd) => cmd,
+            None => return,
+        };
+    }
+    #[cfg(feature = "acacia-physics3d")]
+    {
+        cmd = match physics3d::apply(world, cmd) {
+            Some(cmd) => cmd,
+            None => return,
+        };
+    }
+    #[cfg(feature = "acacia-physics2d")]
+    {
+        cmd = match physics2d::apply(world, cmd) {
+            Some(cmd) => cmd,
+            None => return,
+        };
+    }
+    #[cfg(feature = "acacia-animation")]
+    {
+        cmd = match animation::apply(world, cmd) {
+            Some(cmd) => cmd,
+            None => return,
+        };
+    }
+
+    let _ = cmd;
 }
 
 /// Flush all buffered domain commands.
