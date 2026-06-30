@@ -7,7 +7,7 @@ use super::managed_tools::{
     inject_source_generator_targets_with_extra_compile, managed_assembly_name,
     msbuild_absolute_path, run_field_scanner_if_assembly_exists, run_field_scanner_required,
 };
-use super::runtime::nativeaot_toolchain_path_prepends;
+use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::{
     web_cache_token_for_files, write_dotnet_boot_config, write_web_bridge_artifacts,
     write_web_managed_config,

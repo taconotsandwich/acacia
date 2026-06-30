@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::platform::TargetPlatform;
 
-use super::{runtime::configure_runtime_build_env, BuildContext, CliError};
+use super::{runtime_toolchain::configure_runtime_build_env, BuildContext, CliError};
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
     eprintln!("step 7/14: building native plugins...");

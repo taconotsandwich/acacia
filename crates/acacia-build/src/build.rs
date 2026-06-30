@@ -34,6 +34,8 @@ mod runtime;
 mod runtime_manifest;
 #[path = "build/runtime_stage.rs"]
 mod runtime_stage;
+#[path = "build/runtime_toolchain.rs"]
+mod runtime_toolchain;
 #[path = "build/wasm.rs"]
 mod wasm;
 #[path = "build/web_bundle.rs"]
