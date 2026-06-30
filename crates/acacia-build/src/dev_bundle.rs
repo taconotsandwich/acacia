@@ -412,24 +412,36 @@ enum CliBundleFeatures {
     HeadlessBuild,
 }
 
+impl CliBundleFeatures {
+    fn cargo_feature_set(self) -> &'static str {
+        match self {
+            Self::Desktop => "full",
+            Self::HeadlessBuild => "build",
+        }
+    }
+}
+
+fn cli_bundle_cargo_args(release: bool, bundle_features: CliBundleFeatures) -> Vec<String> {
+    let mut args = vec![
+        "build".to_string(),
+        "-p".to_string(),
+        "acacia-cli".to_string(),
+        "--no-default-features".to_string(),
+    ];
+    if release {
+        args.push("--release".to_string());
+    }
+    args.push("--features".to_string());
+    args.push(bundle_features.cargo_feature_set().to_string());
+    args
+}
+
 fn build_cli_bin(
     root: &Path,
     release: bool,
     bundle_features: CliBundleFeatures,
 ) -> Result<(), String> {
-    let mut args = vec![
-        "build".to_string(),
-        "-p".to_string(),
-        "acacia-cli".to_string(),
-    ];
-    if release {
-        args.push("--release".to_string());
-    }
-    if bundle_features == CliBundleFeatures::HeadlessBuild {
-        args.push("--no-default-features".to_string());
-        args.push("--features".to_string());
-        args.push("build".to_string());
-    }
+    let args = cli_bundle_cargo_args(release, bundle_features);
     run_status(root, "cargo", &args)
 }
 
@@ -761,5 +773,36 @@ mod tests {
                 .unwrap_err();
 
         assert!(err.contains("unknown bundle profile"));
+    }
+
+    #[test]
+    fn desktop_cli_bundle_uses_full_feature_set() {
+        assert_eq!(
+            cli_bundle_cargo_args(false, CliBundleFeatures::Desktop),
+            vec![
+                "build",
+                "-p",
+                "acacia-cli",
+                "--no-default-features",
+                "--features",
+                "full"
+            ]
+        );
+    }
+
+    #[test]
+    fn headless_cli_bundle_uses_build_only_feature_set() {
+        assert_eq!(
+            cli_bundle_cargo_args(true, CliBundleFeatures::HeadlessBuild),
+            vec![
+                "build",
+                "-p",
+                "acacia-cli",
+                "--no-default-features",
+                "--release",
+                "--features",
+                "build"
+            ]
+        );
     }
 }

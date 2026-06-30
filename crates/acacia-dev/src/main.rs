@@ -2291,9 +2291,29 @@ fn release_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(180)),
         Step::command(
-            "release CLI build",
+            "release minimal CLI build",
             "cargo",
-            vec!["build", "-p", "acacia-cli", "--release"],
+            vec![
+                "build",
+                "-p",
+                "acacia-cli",
+                "--release",
+                "--no-default-features",
+            ],
+        )
+        .with_timeout(Duration::from_secs(600)),
+        Step::command(
+            "release full CLI build",
+            "cargo",
+            vec![
+                "build",
+                "-p",
+                "acacia-cli",
+                "--release",
+                "--no-default-features",
+                "--features",
+                "full",
+            ],
         )
         .with_timeout(Duration::from_secs(600)),
         Step::command(
@@ -3984,7 +4004,7 @@ mod tests {
     #[test]
     fn release_tier_covers_build_contracts_before_release_builds() {
         let steps = release_steps();
-        assert_eq!(steps.len(), 5);
+        assert_eq!(steps.len(), 6);
         assert!(steps.iter().any(|step| step.args.contains(&"platform::")));
         assert!(steps
             .iter()
@@ -3992,9 +4012,24 @@ mod tests {
         assert!(steps
             .iter()
             .any(|step| step.args.contains(&"run_streaming_command")));
-        assert!(steps
-            .iter()
-            .any(|step| step.args == vec!["build", "-p", "acacia-cli", "--release"]));
+        assert!(steps.iter().any(|step| step.args
+            == vec![
+                "build",
+                "-p",
+                "acacia-cli",
+                "--release",
+                "--no-default-features"
+            ]));
+        assert!(steps.iter().any(|step| step.args
+            == vec![
+                "build",
+                "-p",
+                "acacia-cli",
+                "--release",
+                "--no-default-features",
+                "--features",
+                "full"
+            ]));
         assert!(steps
             .iter()
             .any(|step| step.args == vec!["build", "-p", "acacia-editor-shell", "--release"]));
