@@ -1,0 +1,224 @@
+use std::sync::mpsc::{self, TryRecvError};
+
+use acacia_gpu::GpuDevice;
+
+pub(super) struct PendingViewportReadback {
+    staging: wgpu::Buffer,
+    receiver: mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>,
+    height: u32,
+    padded_bytes_per_row: u32,
+    unpadded_bytes_per_row: u32,
+}
+
+pub(super) fn poll_readback(
+    pending_readback: &mut Option<PendingViewportReadback>,
+    last_frame: &mut Vec<u8>,
+    gpu: &GpuDevice,
+) -> bool {
+    if pending_readback.is_none() {
+        return false;
+    }
+    gpu.device()
+        .poll(wgpu::PollType::Poll)
+        .expect("device poll");
+    finish_ready_readback(pending_readback, last_frame)
+}
+
+pub(super) fn finish_ready_readback(
+    pending_readback: &mut Option<PendingViewportReadback>,
+    last_frame: &mut Vec<u8>,
+) -> bool {
+    let Some(pending) = pending_readback.as_ref() else {
+        return false;
+    };
+    let status = pending.receiver.try_recv();
+    match status {
+        Ok(Ok(())) => {
+            let pending = pending_readback.take().expect("pending readback");
+            if let Some(frame) = finish_texture_readback(pending) {
+                *last_frame = frame;
+                true
+            } else {
+                false
+            }
+        }
+        Ok(Err(err)) => {
+            tracing::warn!(target: "viewport", "gpu readback failed: {err}");
+            *pending_readback = None;
+            false
+        }
+        Err(TryRecvError::Disconnected) => {
+            tracing::warn!(target: "viewport", "gpu readback channel disconnected");
+            *pending_readback = None;
+            false
+        }
+        Err(TryRecvError::Empty) => false,
+    }
+}
+
+pub(super) fn start_texture_readback(
+    gpu: &GpuDevice,
+    texture: &wgpu::Texture,
+    width: u32,
+    height: u32,
+) -> PendingViewportReadback {
+    const BYTES_PER_PIXEL: u32 = 4;
+    const ALIGN: u32 = 256;
+
+    let unpadded_bytes_per_row = width * BYTES_PER_PIXEL;
+    let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(ALIGN) * ALIGN;
+
+    let staging = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+        label: Some("editor_viewport_async_readback"),
+        size: (padded_bytes_per_row * height) as u64,
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+
+    let mut encoder = gpu
+        .device()
+        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("editor_viewport_async_readback"),
+        });
+    encoder.copy_texture_to_buffer(
+        wgpu::TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        wgpu::TexelCopyBufferInfo {
+            buffer: &staging,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(padded_bytes_per_row),
+                rows_per_image: Some(height),
+            },
+        },
+        wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+    );
+    gpu.submit(encoder.finish());
+
+    let slice = staging.slice(..);
+    let (sender, receiver) = mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |result| {
+        let _ = sender.send(result);
+    });
+
+    PendingViewportReadback {
+        staging,
+        receiver,
+        height,
+        padded_bytes_per_row,
+        unpadded_bytes_per_row,
+    }
+}
+
+fn finish_texture_readback(pending: PendingViewportReadback) -> Option<Vec<u8>> {
+    let slice = pending.staging.slice(..);
+    let mapped = slice.get_mapped_range();
+    let mut out = Vec::with_capacity((pending.unpadded_bytes_per_row * pending.height) as usize);
+    for row in 0..pending.height as usize {
+        let start = row * pending.padded_bytes_per_row as usize;
+        let end = start + pending.unpadded_bytes_per_row as usize;
+        out.extend_from_slice(&mapped[start..end]);
+    }
+    drop(mapped);
+    pending.staging.unmap();
+    if is_debug_magenta_contaminated(&out) || is_transparent_frame(&out) {
+        None
+    } else {
+        Some(out)
+    }
+}
+
+#[cfg(test)]
+pub(super) fn is_debug_magenta_frame(bytes: &[u8]) -> bool {
+    let mut total = 0usize;
+    let mut magenta = 0usize;
+    for px in bytes.chunks_exact(4) {
+        total += 1;
+        if px[0] >= 240 && px[1] <= 16 && px[2] >= 240 && px[3] >= 240 {
+            magenta += 1;
+        }
+    }
+    total > 0 && magenta * 100 >= total * 98
+}
+
+pub(super) fn is_debug_magenta_contaminated(bytes: &[u8]) -> bool {
+    let mut total = 0usize;
+    let mut magenta = 0usize;
+    for px in bytes.chunks_exact(4) {
+        total += 1;
+        if px[0] >= 240 && px[1] <= 16 && px[2] >= 240 && px[3] >= 240 {
+            magenta += 1;
+        }
+    }
+    total > 0 && magenta * 100 >= total * 5
+}
+
+pub(super) fn is_transparent_frame(bytes: &[u8]) -> bool {
+    let mut total = 0usize;
+    for px in bytes.chunks_exact(4) {
+        total += 1;
+        if px[3] > 4 {
+            return false;
+        }
+    }
+    total > 0
+}
+
+pub(super) fn contain_rgba_nearest(
+    source: &[u8],
+    source_width: u32,
+    source_height: u32,
+    target_width: u32,
+    target_height: u32,
+) -> Option<Vec<u8>> {
+    if source_width == 0 || source_height == 0 || target_width == 0 || target_height == 0 {
+        return None;
+    }
+    if source.len() != (source_width as usize * source_height as usize * 4) {
+        return None;
+    }
+
+    let target_is_wider =
+        target_width as u64 * source_height as u64 > target_height as u64 * source_width as u64;
+    let (fit_width, fit_height) = if target_is_wider {
+        (
+            ((target_height as u64 * source_width as u64) / source_height as u64)
+                .max(1)
+                .min(target_width as u64) as u32,
+            target_height,
+        )
+    } else {
+        (
+            target_width,
+            ((target_width as u64 * source_height as u64) / source_width as u64)
+                .max(1)
+                .min(target_height as u64) as u32,
+        )
+    };
+    let offset_x = (target_width - fit_width) / 2;
+    let offset_y = (target_height - fit_height) / 2;
+
+    let mut out = vec![0; target_width as usize * target_height as usize * 4];
+    for px in out.chunks_exact_mut(4) {
+        px.copy_from_slice(&[0, 0, 0, 255]);
+    }
+    for y in 0..fit_height {
+        let sy = (y as u64 * source_height as u64 / fit_height as u64) as usize;
+        for x in 0..fit_width {
+            let sx = (x as u64 * source_width as u64 / fit_width as u64) as usize;
+            let src = (sy * source_width as usize + sx) * 4;
+            let dst =
+                ((y + offset_y) as usize * target_width as usize + (x + offset_x) as usize) * 4;
+            out[dst..dst + 4].copy_from_slice(&source[src..src + 4]);
+        }
+    }
+    Some(out)
+}
