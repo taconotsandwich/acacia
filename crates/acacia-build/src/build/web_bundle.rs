@@ -2,7 +2,9 @@ use std::path::Path;
 
 use acacia_app::{PlayerConfig, SettingsProvider, WebCanvasResizePolicy};
 
-use super::{runtime::copy_payload_dir, web_cache_token_for_files, BuildContext, CliError};
+use super::{
+    runtime::copy_payload_dir, web_managed::web_cache_token_for_files, BuildContext, CliError,
+};
 
 pub(super) fn bundle_web(
     ctx: &BuildContext,

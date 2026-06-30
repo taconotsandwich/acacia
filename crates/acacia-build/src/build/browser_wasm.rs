@@ -1,10 +1,7 @@
 use std::ffi::OsStr;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use super::{
-    managed_engine_package_defines, msbuild_property_arg, walk_files, workspace_root, BuildContext,
-    CliError,
-};
+use super::{walk_files, BuildContext, CliError};
 
 pub(super) fn clean_browser_wasm_publish_cache(
     project_root: &Path,
@@ -161,58 +158,4 @@ fn is_browser_publish_native_asset(path: &Path, configuration: &str) -> bool {
         && path
             .components()
             .any(|component| component.as_os_str() == OsStr::new("browser-wasm"))
-}
-
-pub(super) fn build_browser_engine_dll(
-    ctx: &BuildContext,
-    configuration: &str,
-) -> Result<PathBuf, CliError> {
-    let csproj = workspace_root().join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
-    let output_dir = ctx.build_dir.join("engine-browser");
-    if output_dir.exists() {
-        std::fs::remove_dir_all(&output_dir)?;
-    }
-    std::fs::create_dir_all(&output_dir)?;
-
-    let output = std::process::Command::new("dotnet")
-        .arg("build")
-        .arg(&csproj)
-        .arg("-c")
-        .arg(configuration)
-        .arg("-o")
-        .arg(&output_dir)
-        .arg("--nologo")
-        .arg("-v")
-        .arg("quiet")
-        .arg("-p:AcaciaBrowser=true")
-        .arg(msbuild_property_arg(
-            "AcaciaEnginePackageDefines",
-            &managed_engine_package_defines(ctx),
-        ))
-        .output()
-        .map_err(|err| {
-            CliError::Other(format!(
-                "failed to invoke browser Acacia.Engine build: {err}"
-            ))
-        })?;
-
-    if !output.status.success() {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(CliError::Other(format!(
-            "browser Acacia.Engine build failed (exit {:?}).\nstdout:\n{}\nstderr:\n{}",
-            output.status.code(),
-            stdout,
-            stderr,
-        )));
-    }
-
-    let dll = output_dir.join("Acacia.Engine.dll");
-    if !dll.exists() {
-        return Err(CliError::Other(format!(
-            "browser Acacia.Engine build did not produce {}",
-            dll.display()
-        )));
-    }
-    Ok(dll)
 }
