@@ -1,5 +1,8 @@
 use std::{collections::BTreeMap, path::PathBuf, ptr, slice, str};
 
+#[path = "host/routes/mod.rs"]
+mod routes;
+
 use acacia_api_desc::{
     ComponentDescriptor, DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
 };
@@ -1333,6 +1336,13 @@ impl EditorHost {
     }
 
     pub fn dispatch(&mut self, request: EditorHostRequest) -> EditorHostResponse {
+        if let Some(response) = routes::packages::dispatch(self, &request) {
+            return response;
+        }
+        if let Some(response) = routes::launcher::dispatch(self, &request) {
+            return response;
+        }
+
         match request.api.as_str() {
             "Acacia.Editor.Headless.Snapshot" => {
                 EditorHostResponse::success(Some(snapshot_value(&self.service.snapshot())))
@@ -1480,33 +1490,6 @@ impl EditorHost {
             "Acacia.Editor.Scripting.UnlockScriptReload" => self.unlock_script_reload_route(),
             "Acacia.Editor.Build.BuildPlayer" => self.build_player_route(&request),
             "Acacia.Editor.Build.CreateScript" => self.build_create_script_route(&request),
-            "Acacia.Editor.Packages.EnginePackages.GetPackages" => self.get_engine_packages_route(),
-            "Acacia.Editor.Packages.EnginePackages.SetEnabled" => {
-                self.set_engine_packages_route(&request)
-            }
-            "Acacia.Editor.Launcher.Launcher.RecentProjects" => {
-                EditorHostResponse::success(Some(EditorHostValue::List(
-                    self.launcher
-                        .recent_projects()
-                        .into_iter()
-                        .map(launcher_project_info_value)
-                        .collect(),
-                )))
-            }
-            "Acacia.Editor.Launcher.Launcher.Settings" => {
-                EditorHostResponse::success(Some(launcher_settings_value()))
-            }
-            "Acacia.Editor.Launcher.Launcher.ValidateProjectPath" => {
-                self.validate_project_path_route(&request)
-            }
-            "Acacia.Editor.Launcher.Launcher.OpenProject" => self.open_project_route(&request),
-            "Acacia.Editor.Launcher.Launcher.CreateProject" => self.create_project_route(&request),
-            "Acacia.Editor.Launcher.Launcher.RegisterExistingProject" => {
-                self.register_existing_project_route(&request)
-            }
-            "Acacia.Editor.Launcher.Launcher.RemoveRecentProject" => {
-                self.remove_recent_project_route(&request)
-            }
             "Acacia.Editor.Assets.EditorAssets.Import" => self.import_asset_route(&request),
             #[cfg(feature = "editor-package-acacia-render3d")]
             "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh" => {
