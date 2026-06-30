@@ -4,13 +4,14 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::{AssetLoader, HandleState, LoadContext};
-use acacia_render::RenderPipeline;
+
+use super::pipeline::EditorViewportPipeline;
 
 pub fn add_plugins(app: &mut App) {
     app.add_plugin(acacia_ui::UiPlugin);
 }
 
-pub fn add_pipeline_features(pipeline: &mut RenderPipeline) {
+pub fn add_pipeline_features(pipeline: &mut EditorViewportPipeline<'_>) {
     pipeline.add_feature(Box::new(acacia_ui_paint::UiWorldSpaceFeature));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiScreenCameraFeature));
 }

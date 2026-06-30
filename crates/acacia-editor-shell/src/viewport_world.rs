@@ -16,6 +16,9 @@ use acacia_node::{expand_project_node_instances, NodeComponentRegistry, NodeFile
 use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_render::RenderPipeline;
 
+#[path = "viewport_world/pipeline.rs"]
+mod pipeline;
+
 #[cfg(feature = "editor-package-acacia-render2d")]
 #[path = "viewport_world/render2d.rs"]
 mod render2d;
@@ -70,20 +73,21 @@ fn route_editor_viewport_features_through_composite(app: &mut App) {
     let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() else {
         return;
     };
+    let mut pipeline = pipeline::EditorViewportPipeline::new(pipeline);
     #[cfg(feature = "editor-package-acacia-render2d")]
-    tilemap::remove_pipeline_features(pipeline);
+    tilemap::remove_pipeline_features(&mut pipeline);
     #[cfg(feature = "editor-package-acacia-render2d")]
-    render2d::remove_pipeline_features(pipeline);
-    render3d::remove_pipeline_features(pipeline);
+    render2d::remove_pipeline_features(&mut pipeline);
+    render3d::remove_pipeline_features(&mut pipeline);
 
-    render3d::add_tonemap_feature(pipeline);
+    render3d::add_tonemap_feature(&mut pipeline);
     #[cfg(feature = "editor-package-acacia-render2d")]
-    tilemap::add_pipeline_features(pipeline);
+    tilemap::add_pipeline_features(&mut pipeline);
     #[cfg(feature = "editor-package-acacia-render2d")]
-    render2d::add_pipeline_features(pipeline);
+    render2d::add_pipeline_features(&mut pipeline);
     #[cfg(feature = "editor-package-acacia-ui")]
-    ui::add_pipeline_features(pipeline);
-    render3d::add_composite_feature(pipeline);
+    ui::add_pipeline_features(&mut pipeline);
+    render3d::add_composite_feature(&mut pipeline);
 }
 
 pub fn canonicalize_node_file(
