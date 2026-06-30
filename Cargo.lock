@@ -282,11 +282,11 @@ dependencies = [
 name = "acacia-dev"
 version = "0.1.0"
 dependencies = [
+ "acacia-build",
  "acacia-engine-packages",
  "serde_json",
  "tempfile",
  "toml 0.8.23",
- "toml_edit 0.22.27",
  "wait-timeout",
 ]
 
@@ -511,6 +511,7 @@ dependencies = [
  "serde",
  "thiserror 2.0.18",
  "toml 0.8.23",
+ "toml_edit 0.22.27",
 ]
 
 [[package]]

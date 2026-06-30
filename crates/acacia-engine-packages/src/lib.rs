@@ -4,6 +4,8 @@ use std::{
     sync::OnceLock,
 };
 
+pub mod feature_sync;
+
 pub const REQUIRED_ENGINE_PACKAGE: &str = "acacia-core";
 pub const EDITOR_CORE_PACKAGE: &str = "acacia-editor";
 pub const PLATFORM_BUILD_PACKAGE: &str = "acacia-platform-build";
