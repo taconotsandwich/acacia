@@ -1,4 +1,7 @@
-use super::{project, EditorCommandResult, EditorProjectError, EditorRefreshHint, EditorService};
+use super::{
+    project, EditorCommandErrorKind, EditorCommandResult, EditorProjectError, EditorRefreshHint,
+    EditorService,
+};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum ScriptReloadState {
@@ -98,6 +101,82 @@ impl EditorService {
             Err(err) => {
                 self.script_reload_state = ScriptReloadState::ReloadFailed;
                 self.report_project_error("Script build failed", "scripting", err)
+            }
+        }
+    }
+
+    pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> EditorCommandResult {
+        let result = self.state.attach_script_to_selected_node(script_name);
+        self.script_command_result(result, format!("Attached script {script_name}."))
+    }
+
+    pub fn attach_script_to_node(
+        &mut self,
+        node_id: &str,
+        script_name: &str,
+    ) -> EditorCommandResult {
+        let result = self.state.attach_script_to_node(node_id, script_name);
+        self.script_command_result(result, format!("Attached script {script_name}."))
+    }
+
+    pub fn detach_script_from_node(
+        &mut self,
+        node_id: &str,
+        script_name: &str,
+    ) -> EditorCommandResult {
+        let result = self.state.detach_script_from_node(node_id, script_name);
+        self.script_command_result(result, format!("Detached script {script_name}."))
+    }
+
+    pub fn set_script_enabled_on_node(
+        &mut self,
+        node_id: &str,
+        script_name: &str,
+        enabled: bool,
+    ) -> EditorCommandResult {
+        let result = self
+            .state
+            .set_script_enabled_on_node(node_id, script_name, enabled);
+        self.script_command_result(
+            result,
+            if enabled {
+                format!("Enabled script {script_name}.")
+            } else {
+                format!("Disabled script {script_name}.")
+            },
+        )
+    }
+
+    /// Script assets (`.cs`) that can still be attached to the given node.
+    pub fn attachable_scripts(&self, node_id: &str) -> Vec<String> {
+        self.state.attachable_scripts(node_id)
+    }
+
+    fn script_command_result(
+        &mut self,
+        result: Result<(), crate::state::EditorStateError>,
+        success_message: String,
+    ) -> EditorCommandResult {
+        match result {
+            Ok(()) => EditorCommandResult::succeeded(
+                success_message,
+                "scripting",
+                vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Script command failed: {err}");
+                self.state.report_error(&message, "scripting");
+                EditorCommandResult::failed(
+                    message,
+                    "scripting",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console],
+                )
             }
         }
     }
