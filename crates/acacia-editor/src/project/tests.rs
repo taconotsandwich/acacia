@@ -2,6 +2,9 @@ use super::*;
 use crate::state::{EditorStateError, ScriptAttachRule};
 use acacia_api_desc::{DescriptorValue, FieldType};
 use acacia_asset::ManifestEntry;
+#[cfg(feature = "editor-package-acacia-audio")]
+use acacia_import::audio_importer::AudioImportSettings;
+use acacia_import::sprite_settings::SpriteImportSettings;
 use acacia_node::{NodeData, NodeHeader, NodeSettings};
 use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, Rgba, RgbaImage};
