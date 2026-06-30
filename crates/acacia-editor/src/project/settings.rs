@@ -1,0 +1,171 @@
+use crate::settings_fields::{
+    indexed_csv_len, normalize_scalar_value, parse_indexed_field_key, parse_qualified_field_key,
+    NormalizedValue,
+};
+use crate::state::EditorState;
+
+use super::paths::{open_project_dir_from_state, write_project_file_atomically};
+use super::{EditorProjectError, SettingsFileRewrite};
+
+/// Edit one project-settings field and journal the file rewrite for undo/redo.
+///
+/// `field_key` is the qualified inspector key the settings rows report:
+/// `<category>/<field>` (e.g. `player/default_width`), optionally suffixed `[i]`
+/// for an indexed CSV slot (e.g. `layers/layer_names[3]`). The category resolves
+/// the `ProjectSettings/<category>.acaciadata` file and the schema; the schema's
+/// [`SettingsFieldDef`](acacia_app::SettingsFieldDef) drives validation and
+/// numeric clamping. The TOML is rewritten in place via `toml_edit` so unrelated
+/// keys, comments, and ordering survive, written atomically, and the file (and
+/// `ProjectSettings/` dir) is created if absent. The edit records a command in
+/// the engine history (label-matched to the returned [`SettingsFileRewrite`]) so
+/// `EditorService::undo` reaches the file journal in order.
+pub fn set_project_setting_journaled(
+    state: &mut EditorState,
+    field_key: &str,
+    value: &str,
+) -> Result<SettingsFileRewrite, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+
+    let (category_key, field_part) = parse_qualified_field_key(field_key)
+        .ok_or_else(|| EditorProjectError::InvalidSettingFieldKey(field_key.to_string()))?;
+
+    // Resolve the category schema from the injected list. Cloning the field def
+    // releases the immutable borrow on `state` so the recorder can borrow it
+    // mutably below.
+    let category = state
+        .settings_categories()
+        .iter()
+        .find(|category| category.key == category_key)
+        .ok_or_else(|| EditorProjectError::UnknownSettingsCategory(category_key.to_string()))?;
+
+    // The base field key (without any `[i]` index) keys the schema lookup.
+    let (base_field_key, slot_index) = match parse_indexed_field_key(field_part) {
+        Some((base, index)) => (base.to_string(), Some(index)),
+        None => (field_part.to_string(), None),
+    };
+
+    let field_def = category
+        .schema
+        .sections
+        .iter()
+        .flat_map(|section| &section.fields)
+        .find(|field| field.key == base_field_key)
+        .cloned()
+        .ok_or_else(|| EditorProjectError::UnknownSettingsField {
+            category: category_key.to_string(),
+            field: base_field_key.clone(),
+        })?;
+
+    let category_key = category_key.to_string();
+    let indexed_len = slot_index.and_then(|_| indexed_csv_len(&category_key, &base_field_key));
+
+    let settings_path = project_dir
+        .join("ProjectSettings")
+        .join(format!("{category_key}.acaciadata"));
+    let (before_bytes, created) = match std::fs::read(&settings_path) {
+        Ok(bytes) => (bytes, false),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => (Vec::new(), true),
+        Err(err) => return Err(EditorProjectError::Io(err)),
+    };
+    let before_text = String::from_utf8(before_bytes.clone()).map_err(|_| {
+        EditorProjectError::InvalidSettingsFieldValue {
+            field: base_field_key.clone(),
+            message: "existing settings file is not valid UTF-8".to_string(),
+        }
+    })?;
+    let mut document = before_text
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|err| EditorProjectError::InvalidSettingsFieldValue {
+            field: base_field_key.clone(),
+            message: format!("existing settings file is not valid TOML: {err}"),
+        })?;
+
+    match (slot_index, indexed_len) {
+        (Some(index), Some(len)) => {
+            // Indexed CSV slot: read the current comma-separated value, splice the
+            // new token into slot `index`, and rejoin into exactly `len` tokens so
+            // the fixed-size array stays the right shape. Slot tokens are stored
+            // verbatim (trimmed); they are not numeric/range-validated.
+            if index >= len {
+                return Err(EditorProjectError::InvalidSettingsFieldValue {
+                    field: field_part.to_string(),
+                    message: format!("index {index} out of range (max {})", len - 1),
+                });
+            }
+            let current = document
+                .get(&base_field_key)
+                .and_then(toml_edit::Item::as_str)
+                .unwrap_or_default();
+            let mut slots: Vec<String> = if current.is_empty() {
+                Vec::new()
+            } else {
+                current
+                    .split(',')
+                    .map(|part| part.trim().to_string())
+                    .collect()
+            };
+            slots.resize_with(len, String::new);
+            slots.truncate(len);
+            slots[index] = value.trim().to_string();
+            document[&base_field_key] = toml_edit::value(slots.join(","));
+        }
+        _ => {
+            let normalized = normalize_scalar_value(&field_def, value).map_err(|message| {
+                EditorProjectError::InvalidSettingsFieldValue {
+                    field: base_field_key.clone(),
+                    message,
+                }
+            })?;
+            document[&base_field_key] = normalized_value_to_item(&normalized);
+        }
+    }
+
+    let after_bytes = document.to_string().into_bytes();
+    let label = format!("Edit setting {category_key}/{field_part}");
+
+    if after_bytes == before_bytes {
+        // No-op: the file already holds this value (and was not freshly created,
+        // since a created file starts empty and differs from any written bytes).
+        return Ok(SettingsFileRewrite {
+            label,
+            file: settings_path,
+            created: false,
+            before_bytes: after_bytes.clone(),
+            after_bytes,
+        });
+    }
+
+    write_project_file_atomically(&settings_path, &after_bytes)?;
+    state.record_settings_edit(label.clone());
+    state.report_info(
+        format!("Edited setting {category_key}/{field_part}."),
+        "settings",
+    );
+
+    Ok(SettingsFileRewrite {
+        label,
+        file: settings_path,
+        created,
+        before_bytes,
+        after_bytes,
+    })
+}
+
+/// Convert a validated [`NormalizedValue`](crate::settings_fields::NormalizedValue)
+/// into a `toml_edit` item for an in-place settings write. Float arrays (vec2/vec3)
+/// become TOML float arrays.
+fn normalized_value_to_item(value: &NormalizedValue) -> toml_edit::Item {
+    match value {
+        NormalizedValue::Bool(flag) => toml_edit::value(*flag),
+        NormalizedValue::Int(number) => toml_edit::value(*number),
+        NormalizedValue::Float(number) => toml_edit::value(*number),
+        NormalizedValue::Str(text) => toml_edit::value(text.clone()),
+        NormalizedValue::FloatArray(items) => {
+            let mut array = toml_edit::Array::new();
+            for item in items {
+                array.push(*item);
+            }
+            toml_edit::value(array)
+        }
+    }
+}
