@@ -4,9 +4,9 @@ use std::str::FromStr;
 
 use acacia_core::AssetId;
 use acacia_import::ImporterRegistry;
+use acacia_project::manifest::ProjectManifest;
 
-use crate::error::CliError;
-use crate::manifest::ProjectManifest;
+use crate::error::ImportCliError as CliError;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StagedSidecar {

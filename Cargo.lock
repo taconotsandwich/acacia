@@ -196,8 +196,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-editor-cli",
  "acacia-engine-packages",
- "acacia-fbx",
- "acacia-import",
+ "acacia-import-cli",
  "acacia-loader",
  "acacia-node",
  "acacia-pkg",
@@ -630,6 +629,21 @@ dependencies = [
  "tracing",
  "uuid",
  "zstd",
+]
+
+[[package]]
+name = "acacia-import-cli"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-core",
+ "acacia-fbx",
+ "acacia-import",
+ "acacia-loader",
+ "acacia-project",
+ "tempfile",
+ "thiserror 2.0.18",
+ "toml 0.8.23",
 ]
 
 [[package]]

@@ -7,9 +7,9 @@ use std::path::Path;
 
 use acacia_asset::PlatformProfile;
 use acacia_import::ImporterRegistry;
+use acacia_project::manifest::ProjectManifest;
 
-use crate::error::CliError;
-use crate::manifest::ProjectManifest;
+use crate::error::ImportCliError as CliError;
 
 /// Import every asset under `<project>/assets/` for the given platform
 /// profile name. Writes per-profile cache files and persists the registry +

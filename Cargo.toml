@@ -34,6 +34,7 @@ members = [
     "crates/acacia-build",
     "crates/acacia-run",
     "crates/acacia-editor-cli",
+    "crates/acacia-import-cli",
     "crates/acacia-console",
     "crates/acacia-profiler",
     "crates/acacia-window",

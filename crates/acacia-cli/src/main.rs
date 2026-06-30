@@ -4,14 +4,13 @@ use clap::{Parser, Subcommand};
 
 use acacia_build::cmd_build;
 use acacia_build::TargetPlatform;
-use acacia_cli::import::cmd_import;
-use acacia_cli::import_fbx::cmd_import_fbx;
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::migrate::{cmd_migrate_rename_materials, cmd_migrate_settings};
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
 use acacia_cli::validate_dlc::validate_dlc;
 use acacia_editor_cli::{cmd_editor, EditorAction};
+use acacia_import_cli::{cmd_import, cmd_import_fbx};
 use acacia_run::cmd_run;
 
 #[derive(Parser)]
@@ -335,24 +334,26 @@ fn main() {
         Commands::MigrateSettings { project } => cmd_migrate_settings(&project),
         Commands::MigrateRenameMaterials { project } => cmd_migrate_rename_materials(&project),
 
-        Commands::Import { project, profile } => cmd_import(&project, &profile),
+        Commands::Import { project, profile } => cmd_import(&project, &profile).map_err(Into::into),
 
-        Commands::ImportFbx { path, project } => cmd_import_fbx(&project, &path).map(|report| {
-            eprintln!("imported FBX: {}", report.staged_path.display());
-            eprintln!("  asset id: {}", report.asset_id);
-            if !report.staged_sidecars.is_empty() {
-                eprintln!("  staged {} sidecar(s)", report.staged_sidecars.len());
-            }
-            if !report.imported_sidecar_ids.is_empty() {
-                eprintln!(
-                    "  imported {} sidecar asset(s)",
-                    report.imported_sidecar_ids.len()
-                );
-            }
-            for missing in &report.missing_sidecars {
-                eprintln!("  warning: missing referenced sidecar {}", missing);
-            }
-        }),
+        Commands::ImportFbx { path, project } => cmd_import_fbx(&project, &path)
+            .map_err(Into::into)
+            .map(|report| {
+                eprintln!("imported FBX: {}", report.staged_path.display());
+                eprintln!("  asset id: {}", report.asset_id);
+                if !report.staged_sidecars.is_empty() {
+                    eprintln!("  staged {} sidecar(s)", report.staged_sidecars.len());
+                }
+                if !report.imported_sidecar_ids.is_empty() {
+                    eprintln!(
+                        "  imported {} sidecar asset(s)",
+                        report.imported_sidecar_ids.len()
+                    );
+                }
+                for missing in &report.missing_sidecars {
+                    eprintln!("  warning: missing referenced sidecar {}", missing);
+                }
+            }),
 
         Commands::Pkg { action } => match action {
             PkgAction::Add {

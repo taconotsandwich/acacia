@@ -12,6 +12,9 @@ pub enum CliError {
     Editor(#[from] acacia_editor_cli::EditorCliError),
 
     #[error(transparent)]
+    ImportCli(#[from] acacia_import_cli::ImportCliError),
+
+    #[error(transparent)]
     Manifest(#[from] ManifestError),
 
     #[error(transparent)]

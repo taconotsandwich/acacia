@@ -14,10 +14,9 @@ acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-build = { path = "../acacia-build" }
 acacia-core = { path = "../acacia-core" }
 acacia-dylib = { path = "../acacia-dylib" }
-acacia-fbx = { path = "../acacia-fbx" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-project = { path = "../acacia-project" }
-acacia-import = { path = "../acacia-import" }
+acacia-import-cli = { path = "../acacia-import-cli" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-editor-cli = { path = "../acacia-editor-cli" }
 acacia-node = { path = "../acacia-node" }
