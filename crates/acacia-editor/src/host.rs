@@ -391,20 +391,6 @@ impl EditorHost {
         response_json(response)
     }
 
-    fn describe_route_route(&self, request: &EditorHostRequest) -> EditorHostResponse {
-        let route = match string_arg(request, "route") {
-            Ok(route) => route,
-            Err(response) => return response,
-        };
-        match routes::descriptors::route_descriptor_value(&route) {
-            Some(descriptor) => EditorHostResponse::success(Some(descriptor)),
-            None => EditorHostResponse::error(
-                EditorHostErrorKind::MissingRoute,
-                format!("The editor host has no route descriptor for '{route}'."),
-            ),
-        }
-    }
-
     fn import_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let path = match string_arg(request, "path") {
             Ok(path) => path,
