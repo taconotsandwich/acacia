@@ -2,9 +2,10 @@ use std::path::PathBuf;
 
 use crate::{
     host::{
-        command_response, object, parse_script_change_policy, script_change_policy_label,
-        script_reload_result_value, script_reload_state_label, EditorHost, EditorHostErrorKind,
-        EditorHostRequest, EditorHostResponse, EditorHostValue,
+        command_response, object, optional_string_arg, parse_script_change_policy,
+        script_change_policy_label, script_reload_result_value, script_reload_state_label,
+        string_arg, EditorHost, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
+        EditorHostValue,
     },
     play::ScriptReloadResult,
     service::{
@@ -339,5 +340,27 @@ impl EditorHost {
                 self.service.script_reload_locked().into(),
             )])),
         )
+    }
+
+    fn build_player_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let headless = matches!(
+            request.arguments.get("headless"),
+            Some(EditorHostValue::Bool(true))
+        );
+        let options = crate::project::PlayerBuildOptions {
+            profile: optional_string_arg(request, "profile").unwrap_or_else(|| "dev".to_string()),
+            target: optional_string_arg(request, "target"),
+            headless,
+        };
+        let (result, output) = self.service.build_player(options);
+        command_response(result, output.map(EditorHostValue::String))
+    }
+
+    fn build_create_script_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let name = match string_arg(request, "name") {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+        command_response(self.service.create_script_asset(&name), None)
     }
 }

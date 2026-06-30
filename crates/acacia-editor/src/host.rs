@@ -1756,28 +1756,6 @@ impl EditorHost {
         )
     }
 
-    fn build_player_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let headless = matches!(
-            request.arguments.get("headless"),
-            Some(EditorHostValue::Bool(true))
-        );
-        let options = crate::project::PlayerBuildOptions {
-            profile: optional_string_arg(request, "profile").unwrap_or_else(|| "dev".to_string()),
-            target: optional_string_arg(request, "target"),
-            headless,
-        };
-        let (result, output) = self.service.build_player(options);
-        command_response(result, output.map(EditorHostValue::String))
-    }
-
-    fn build_create_script_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let name = match string_arg(request, "name") {
-            Ok(name) => name,
-            Err(response) => return response,
-        };
-        command_response(self.service.create_script_asset(&name), None)
-    }
-
     fn inspector_get_value_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
