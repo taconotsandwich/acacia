@@ -10,9 +10,10 @@ use crate::import_fields::{ImportFieldDescriptor, ImportKind, ImportSection};
 use crate::state::{parse_component_field_value, EditorState};
 
 use super::paths::write_project_file_atomically;
+use super::toml_edit_value::toml_value_to_item;
 use super::{
-    asset_entries_from_registry, import_project_file, toml_value_to_item, AssetFileRewrite,
-    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    asset_entries_from_registry, import_project_file, AssetFileRewrite, AssetFilesystemOperation,
+    AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
 };
 
 /// Edit one import-settings field of a sprite/texture or audio asset by writing
