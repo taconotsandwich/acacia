@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::script_slot::ScriptSlot;
@@ -22,13 +22,6 @@ pub(super) struct SlotSnapshot {
     pub(super) field_blob_size: u32,
     pub(super) active_in_hierarchy: bool,
 }
-
-#[derive(Default)]
-pub struct ScriptActiveStates {
-    pub(super) states: HashMap<(Entity, ComponentTypeId), bool>,
-}
-
-impl Resource for ScriptActiveStates {}
 
 #[derive(Default)]
 pub(super) struct ScriptDispatchScratch {

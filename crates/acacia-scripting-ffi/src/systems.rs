@@ -1,3 +1,4 @@
+mod active;
 mod guards;
 mod slots;
 mod sync;
@@ -10,70 +11,13 @@ use acacia_scripting_core::dispatch::{OnSyncFromEcsFn, OnSyncToEcsFn, ScriptDisp
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::script_commands;
 
+pub use active::{dispatch_active_transitions, ScriptActiveStates};
 use guards::{DeferredDispatchGuard, ManagedScriptFrameGuard, WorldPtr};
-pub use slots::ScriptActiveStates;
 use slots::{collect_script_slots_into, collect_sorted_slots, ScriptDispatchScratch, SlotSnapshot};
 pub use sync::{sync_all_from_ecs, sync_all_to_ecs};
 use sync::{
     sync_all_from_ecs_slots, sync_all_to_ecs_slots, sync_one_from_ecs_raw, sync_one_to_ecs_raw,
 };
-
-pub fn dispatch_active_transitions(world: &mut World) {
-    let mut scratch = world
-        .remove_resource::<ScriptDispatchScratch>()
-        .unwrap_or_default();
-    collect_script_slots_into(world, false, &mut scratch.all_slots);
-    if world.get_resource::<ScriptActiveStates>().is_none() {
-        world.insert_resource(ScriptActiveStates::default());
-    }
-
-    scratch.live.clear();
-    scratch.transitions.clear();
-    {
-        let states = world.resource_mut::<ScriptActiveStates>();
-        for slot in &scratch.all_slots {
-            let key = (slot.entity, slot.component_id);
-            scratch.live.insert(key);
-            match states.states.insert(key, slot.active_in_hierarchy) {
-                Some(previous) if previous != slot.active_in_hierarchy && slot.enabled != 0 => {
-                    scratch.transitions.push((
-                        slot.gc_handle,
-                        slot.entity_bits,
-                        slot.callback_mask,
-                        slot.active_in_hierarchy,
-                    ));
-                }
-                _ => {}
-            }
-        }
-        states.states.retain(|key, _| scratch.live.contains(key));
-    }
-
-    if scratch.transitions.is_empty() {
-        world.insert_resource(scratch);
-        return;
-    }
-    let dispatcher = world.resource::<ScriptDispatcher>();
-    let on_enable = dispatcher.on_enable;
-    let on_disable = dispatcher.on_disable;
-    for (gc_handle, entity_bits, callback_mask, active) in scratch.transitions.drain(..) {
-        let mask = CallbackMask(callback_mask);
-        if active && mask.has(CallbackMask::CB_ON_ENABLE) {
-            if let Some(f) = on_enable {
-                script_commands::begin_script_overlay();
-                unsafe { f(gc_handle, entity_bits) };
-                script_commands::end_script_overlay();
-            }
-        } else if !active && mask.has(CallbackMask::CB_ON_DISABLE) {
-            if let Some(f) = on_disable {
-                script_commands::begin_script_overlay();
-                unsafe { f(gc_handle, entity_bits) };
-                script_commands::end_script_overlay();
-            }
-        }
-    }
-    world.insert_resource(scratch);
-}
 
 /// **ScriptDispatch (Update)**: Call `on_start` for unstarted scripts, then
 /// `on_update` for all enabled, started scripts. Does NOT set the world
