@@ -1,5 +1,7 @@
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -8,12 +10,11 @@ use acacia_editor::host::EditorHost;
 use acacia_editor::project::{self, BuildCancelHandle};
 use acacia_editor::protocol;
 use acacia_editor::recent::LauncherService;
-#[cfg(test)]
-use acacia_editor::service::EditorCommandResult;
 use acacia_editor::service::{
     EditorCommandErrorKind, EditorCommandStatus, EditorJobId, EditorJobStatus, EditorRefreshHint,
-    EditorService,
 };
+#[cfg(test)]
+use acacia_editor::service::{EditorCommandResult, EditorService};
 #[cfg(test)]
 use acacia_editor::state::AssetEntry;
 use acacia_editor::state::{ConsoleEntry, SectionKind};
@@ -30,7 +31,7 @@ use crate::viewport::ViewportRenderer;
 #[cfg(not(feature = "editor-package-acacia-render"))]
 use crate::viewport_base::ViewportRenderer;
 use crate::*;
-use acacia_editor_manifest::{build_builtin_manifest, build_builtin_manifest_for_packages};
+use acacia_editor_manifest::build_builtin_manifest;
 use acacia_editor_runtime::RuntimePlayBackend;
 
 mod asset_actions;
@@ -61,6 +62,7 @@ mod recent_projects;
 mod script_build;
 mod selection_helpers;
 mod shell_actions;
+mod startup_host;
 mod startup_packages;
 mod surface_sync;
 mod timeline_actions;
@@ -132,10 +134,12 @@ use self::project_paths::{
     project_path_matches_current, project_relative_path, save_world_as_filename_seed,
     unique_folder_name, world_open_argument,
 };
+#[cfg(test)]
 use self::project_settings::project_settings_categories;
 use self::recent_projects::refresh_recent_project_rows;
 use self::script_build::apply_script_build_result_with_live_reload;
 use self::shell_actions::wire_shell_actions;
+use self::startup_host::{build_startup_host, startup_project_path};
 #[cfg(test)]
 use self::startup_packages::missing_editor_packages_for_project;
 use self::startup_packages::validate_startup_editor_package_support;
@@ -2070,71 +2074,6 @@ fn wire_actions(
 
     wire_console_actions(window, host, renderer);
     wire_profiler_actions(window, profiler_ui, renderer);
-}
-
-fn build_startup_host(
-    project_root: &Path,
-    strict: bool,
-) -> Result<EditorHost, Box<dyn std::error::Error>> {
-    match build_host(project_root) {
-        Ok(host) => Ok(host),
-        Err(err) if strict => Err(err),
-        Err(err) => {
-            let mut host = EditorHost::with_service(EditorService::new());
-            host.set_component_manifest_resolver(resolve_component_manifest_for_project);
-            host.set_component_manifest(build_builtin_manifest());
-            host.service_mut().push_console_entry(ConsoleEntry::error(
-                format!("Startup project failed to load: {err}"),
-                "project",
-            ));
-            Ok(host)
-        }
-    }
-}
-
-/// Build the in-process editor host from the startup project. The built-in
-/// component manifest is injected after construction so the inspector renders
-/// typed component rows, and it is re-applied by the host across project
-/// open/create. Opening is read-only display; the world is never saved.
-fn build_host(project_root: &Path) -> Result<EditorHost, Box<dyn std::error::Error>> {
-    let (service, _info) = EditorService::open_project(project_root).map_err(|err| {
-        std::io::Error::new(
-            std::io::ErrorKind::Other,
-            format!(
-                "could not open editor project at {}: {err}",
-                project_root.display()
-            ),
-        )
-    })?;
-    let service = service.with_settings_categories(project_settings_categories());
-    let mut host = EditorHost::with_service(service);
-    host.set_component_manifest_resolver(resolve_component_manifest_for_project);
-    host.set_component_manifest(resolve_component_manifest_for_project(project_root)?);
-    Ok(host)
-}
-
-fn resolve_component_manifest_for_project(
-    project_root: &Path,
-) -> Result<acacia_api_desc::DescriptorManifest, String> {
-    let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
-        .map_err(|err| err.to_string())?;
-    let packages = manifest
-        .resolve_engine_packages()
-        .map_err(|err| err.to_string())?;
-    Ok(build_builtin_manifest_for_packages(&packages))
-}
-
-/// Resolve the startup project. `ACACIA_EDITOR_PROJECT` is the explicit launch
-/// setting used for dogfooding real projects; without it the shell opens the
-/// bundled default sample relative to this crate's manifest dir.
-fn startup_project_path() -> PathBuf {
-    std::env::var_os("ACACIA_EDITOR_PROJECT")
-        .map(PathBuf::from)
-        .unwrap_or_else(default_project_path)
-}
-
-fn default_project_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../samples/scaffold-project")
 }
 
 #[cfg(test)]
