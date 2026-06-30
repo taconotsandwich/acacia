@@ -1,0 +1,187 @@
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_core::Entity;
+#[cfg(all(
+    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-ui"
+))]
+use acacia_ecs::GlobalTransform2D;
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_render::camera::Camera3D;
+#[cfg(all(
+    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-ui"
+))]
+use acacia_render::ScreenSize;
+#[cfg(all(
+    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-ui"
+))]
+use glam::Vec2;
+
+#[cfg(feature = "editor-package-acacia-ui")]
+use super::drawing::scale_screen_rect;
+#[cfg(all(
+    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-ui"
+))]
+use super::drawing::screen_rect_from_world_rect;
+#[cfg(feature = "editor-package-acacia-ui")]
+use super::ScreenCameraPreviewTarget;
+use super::ViewportRenderer;
+
+impl ViewportRenderer {
+    #[cfg(feature = "editor-package-acacia-ui")]
+    pub(super) fn screen_camera_authoring_preview_rect(&self) -> Option<(Entity, [u32; 4])> {
+        self.screen_camera_authoring_preview_rect_2d()
+            .or_else(|| self.screen_camera_authoring_preview_rect_3d())
+    }
+
+    #[cfg(feature = "editor-package-acacia-ui")]
+    pub(super) fn screen_camera_authoring_rect_for(&self, entity: Entity) -> Option<[u32; 4]> {
+        self.screen_camera_authoring_rect_for_2d(entity)
+            .or_else(|| self.screen_camera_authoring_rect_for_3d(entity))
+    }
+
+    #[cfg(feature = "editor-package-acacia-ui")]
+    fn screen_camera_preview_target(&self) -> ScreenCameraPreviewTarget {
+        self.screen_camera_preview_target.unwrap_or_else(|| {
+            ScreenCameraPreviewTarget::new(self.width, self.height, self.scale_factor)
+        })
+    }
+
+    #[cfg(all(
+        feature = "editor-package-acacia-render2d",
+        feature = "editor-package-acacia-ui"
+    ))]
+    fn screen_camera_authoring_preview_rect_2d(&self) -> Option<(Entity, [u32; 4])> {
+        let (entity, camera, position) = self.active_runtime_camera2d()?;
+        self.screen_camera_authoring_rect_for_2d_values(&camera, position)
+            .map(|rect| (entity, rect))
+    }
+
+    #[cfg(all(
+        not(feature = "editor-package-acacia-render2d"),
+        feature = "editor-package-acacia-ui"
+    ))]
+    fn screen_camera_authoring_preview_rect_2d(&self) -> Option<(Entity, [u32; 4])> {
+        None
+    }
+
+    #[cfg(all(
+        feature = "editor-package-acacia-render2d",
+        feature = "editor-package-acacia-ui"
+    ))]
+    fn screen_camera_authoring_rect_for_2d(&self, entity: Entity) -> Option<[u32; 4]> {
+        let camera = self
+            .app
+            .world
+            .get_component::<acacia_render2d::Camera2D>(entity)?;
+        let position = self
+            .app
+            .world
+            .get_component::<GlobalTransform2D>(entity)?
+            .position;
+        self.screen_camera_authoring_rect_for_2d_values(camera, position)
+    }
+
+    #[cfg(all(
+        not(feature = "editor-package-acacia-render2d"),
+        feature = "editor-package-acacia-ui"
+    ))]
+    fn screen_camera_authoring_rect_for_2d(&self, entity: Entity) -> Option<[u32; 4]> {
+        let _ = entity;
+        None
+    }
+
+    #[cfg(all(
+        feature = "editor-package-acacia-render2d",
+        feature = "editor-package-acacia-ui"
+    ))]
+    fn screen_camera_authoring_rect_for_2d_values(
+        &self,
+        camera: &acacia_render2d::Camera2D,
+        position: Vec2,
+    ) -> Option<[u32; 4]> {
+        let view_rect = self.editor_2d_view_rect()?;
+        let target = self.screen_camera_preview_target();
+        let screen = ScreenSize {
+            width: target.size[0],
+            height: target.size[1],
+        };
+        let ppu = self
+            .app
+            .world
+            .get_resource::<acacia_render2d::PixelsPerUnit>()
+            .copied()
+            .unwrap_or_default();
+        let camera_rect = acacia_render2d::viewport_rect(camera, position, &screen, &ppu);
+        screen_rect_from_world_rect(view_rect, camera_rect, self.width, self.height)
+    }
+
+    #[cfg(feature = "editor-package-acacia-ui")]
+    fn screen_camera_authoring_preview_rect_3d(&self) -> Option<(Entity, [u32; 4])> {
+        self.app
+            .world
+            .iter_all_instances::<Camera3D>()
+            .into_iter()
+            .filter(|(entity, _)| *entity != self.camera)
+            .max_by_key(|(_, camera)| camera.priority)
+            .and_then(|(entity, _)| {
+                self.screen_camera_authoring_rect_for_3d(entity)
+                    .map(|rect| (entity, rect))
+            })
+    }
+
+    #[cfg(feature = "editor-package-acacia-ui")]
+    fn screen_camera_authoring_rect_for_3d(&self, entity: Entity) -> Option<[u32; 4]> {
+        if entity == self.camera {
+            return None;
+        }
+        let target = self.screen_camera_preview_target();
+        let camera = self.app.world.get_component::<Camera3D>(entity)?;
+        let rect = camera.viewport.pixel_rect(target.size[0], target.size[1]);
+        let mapped = scale_screen_rect(
+            [rect.x, rect.y, rect.width, rect.height],
+            target.size[0],
+            target.size[1],
+            self.width,
+            self.height,
+        );
+        (mapped[2] > 0 && mapped[3] > 0).then_some(mapped)
+    }
+
+    pub(super) fn update_screen_camera_authoring_preview(&mut self) {
+        #[cfg(not(feature = "editor-package-acacia-ui"))]
+        {
+            return;
+        }
+
+        #[cfg(feature = "editor-package-acacia-ui")]
+        {
+            let rect = self.screen_camera_authoring_preview_rect();
+            let target = self.screen_camera_preview_target();
+            let Some(preview) = self
+                .app
+                .world
+                .get_resource_mut::<acacia_ui_paint::UiScreenCameraAuthoringPreview>()
+            else {
+                return;
+            };
+            preview.clear_targets();
+            if let Some((entity, rect)) = rect {
+                preview.set_main_target(entity, rect, target.size, target.scale_factor);
+            }
+        }
+    }
+
+    pub(super) fn clear_screen_camera_authoring_preview(&mut self) {
+        #[cfg(feature = "editor-package-acacia-ui")]
+        if let Some(preview) = self
+            .app
+            .world
+            .get_resource_mut::<acacia_ui_paint::UiScreenCameraAuthoringPreview>()
+        {
+            preview.clear_targets();
+        }
+    }
+}
