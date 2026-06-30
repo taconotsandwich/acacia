@@ -1,10 +1,21 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use acacia_asset::registry::AssetRegistry;
 use acacia_core::AssetId;
+use acacia_node::NodeFile;
 
-use crate::state::{EditorState, NodeDimension};
+#[cfg(feature = "editor-package-acacia-timeline")]
+use acacia_animation::{AnimationCurve, InterpolationMode, Keyframe};
+#[cfg(feature = "editor-package-acacia-timeline")]
+use glam::{Quat, Vec3};
+
+use crate::state::{
+    AnimationKeyView, AnimationLaneView, AnimationPanelView, AssetEntry, EditorState,
+    InspectorField, Node, NodeDimension, TimelineClipView, TimelinePanelView, TimelineTrackView,
+};
+#[cfg(feature = "editor-package-acacia-timeline")]
+use crate::state::{TimelineSampleEdit, TimelineSampleValue};
 
 use super::paths::{
     open_project_dir_from_state, parse_asset_id, source_path_from_registry_path,
@@ -12,9 +23,9 @@ use super::paths::{
 };
 use super::{
     asset_entries_from_registry, import_project_file, is_timeline_type, read_asset_registry,
-    read_data_type_header, resolve_asset_source_file, AssetFileRewrite, AssetFilesystemOperation,
-    AssetLifecycleScan, EditorProjectError, ProjectImportOptions, ANIMATION_CLIP_2D_DATA_TYPE,
-    ANIMATION_CLIP_3D_DATA_TYPE,
+    read_data_document, read_data_type_header, resolve_asset_source_file, AssetFileRewrite,
+    AssetFilesystemOperation, AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+    ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE,
 };
 
 pub(super) fn set_project_timeline_field_journaled(
@@ -908,4 +919,1233 @@ pub fn timeline_remove_marker(
             Ok(())
         },
     )
+}
+
+pub(super) fn animation_clip_inspector_fields(
+    project_dir: &Path,
+    registry_path: &str,
+) -> Vec<InspectorField> {
+    let Some((type_header, table)) = read_data_document(project_dir, registry_path) else {
+        return Vec::new();
+    };
+    match type_header.as_str() {
+        ANIMATION_CLIP_2D_DATA_TYPE => animation_clip2d_inspector_fields(&table),
+        ANIMATION_CLIP_3D_DATA_TYPE => animation_clip3d_inspector_fields(&table),
+        _ => Vec::new(),
+    }
+}
+
+fn animation_clip2d_inspector_fields(table: &toml::Table) -> Vec<InspectorField> {
+    let frames = table
+        .get("frames")
+        .and_then(toml::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let frame_duration = timeline_number_f64(table.get("frame_duration"));
+    let duration = animation_clip2d_duration(&frames, frame_duration);
+    let mut rows = vec![
+        InspectorField::new("Animation Clip", "Status", "Sprite clip"),
+        InspectorField::new(
+            "Animation Clip",
+            "Schema",
+            toml_string_or_empty(table, "schema"),
+        ),
+        InspectorField::new(
+            "Animation Clip",
+            "Name",
+            toml_string_or_empty(table, "name"),
+        ),
+        InspectorField::new(
+            "Animation Clip",
+            "Frame Duration",
+            format_seconds(frame_duration),
+        ),
+        InspectorField::new("Animation Clip", "Frames", frames.len().to_string()),
+        InspectorField::new("Animation Clip", "Duration", format_seconds(duration)),
+        InspectorField::new(
+            "Animation Clip",
+            "Loop Mode",
+            toml_string_or_empty(table, "loop_mode"),
+        ),
+        InspectorField::new(
+            "Animation Clip",
+            "Direction",
+            toml_string_or_empty(table, "direction"),
+        ),
+    ];
+    for (index, frame) in frames.iter().enumerate() {
+        let Some(frame) = frame.as_table() else {
+            continue;
+        };
+        let sprite = frame
+            .get("sprite")
+            .and_then(toml::Value::as_str)
+            .unwrap_or_default();
+        let custom_duration = frame
+            .get("duration")
+            .map(|value| format!(" ({})", format_seconds(timeline_number_f64(Some(value)))));
+        rows.push(InspectorField::new(
+            "Animation Clip",
+            format!("Frame {index}"),
+            format!("{}{}", sprite, custom_duration.unwrap_or_default()),
+        ));
+    }
+    rows
+}
+
+fn animation_clip3d_inspector_fields(table: &toml::Table) -> Vec<InspectorField> {
+    let bone_tracks = table
+        .get("tracks")
+        .and_then(toml::Value::as_array)
+        .map_or(0, Vec::len);
+    let morph_tracks = table
+        .get("morph_tracks")
+        .and_then(toml::Value::as_array)
+        .map_or(0, Vec::len);
+    vec![
+        InspectorField::new("Animation Clip", "Status", "Editable animation clip"),
+        InspectorField::new(
+            "Animation Clip",
+            "Schema",
+            toml_string_or_empty(table, "schema"),
+        ),
+        InspectorField::new(
+            "Animation Clip",
+            "Name",
+            toml_string_or_empty(table, "name"),
+        ),
+        InspectorField::new(
+            "Animation Clip",
+            "Duration",
+            format_seconds(timeline_number_f64(table.get("duration"))),
+        ),
+        InspectorField::new(
+            "Animation Clip",
+            "Sample Rate",
+            format!(
+                "{} Hz",
+                trim_float(timeline_number_f64(table.get("sample_rate")))
+            ),
+        ),
+        InspectorField::new(
+            "Animation Clip",
+            "Loop Mode",
+            toml_string_or_empty(table, "loop_mode"),
+        ),
+        InspectorField::new(
+            "Animation Clip",
+            "Skeleton",
+            toml_scalar_string(table.get("skeleton")),
+        ),
+        InspectorField::new("Animation Clip", "Bone Tracks", bone_tracks.to_string()),
+        InspectorField::new("Animation Clip", "Morph Tracks", morph_tracks.to_string()),
+    ]
+}
+
+fn animation_clip2d_duration(frames: &[toml::Value], frame_duration: f64) -> f64 {
+    if frames.is_empty() {
+        return 0.0;
+    }
+    frames
+        .iter()
+        .filter_map(toml::Value::as_table)
+        .map(|frame| {
+            frame
+                .get("duration")
+                .map(|value| timeline_number_f64(Some(value)))
+                .unwrap_or(frame_duration.max(0.0))
+        })
+        .sum()
+}
+
+fn toml_string_or_empty(table: &toml::Table, key: &str) -> String {
+    table
+        .get(key)
+        .and_then(toml::Value::as_str)
+        .unwrap_or_default()
+        .to_string()
+}
+
+fn toml_scalar_string(value: Option<&toml::Value>) -> String {
+    match value {
+        Some(toml::Value::String(value)) => value.clone(),
+        Some(toml::Value::Integer(value)) => value.to_string(),
+        Some(toml::Value::Float(value)) => trim_float(*value),
+        Some(toml::Value::Boolean(value)) => value.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn format_seconds(value: f64) -> String {
+    format!("{} s", trim_float(value))
+}
+
+fn trim_float(value: f64) -> String {
+    let mut text = format!("{value:.6}");
+    while text.contains('.') && text.ends_with('0') {
+        text.pop();
+    }
+    if text.ends_with('.') {
+        text.pop();
+    }
+    if text == "-0" {
+        "0".to_string()
+    } else {
+        text
+    }
+}
+
+fn timeline_number_f64(value: Option<&toml::Value>) -> f64 {
+    value
+        .and_then(toml::Value::as_float)
+        .or_else(|| value.and_then(toml::Value::as_integer).map(|v| v as f64))
+        .unwrap_or(0.0)
+}
+
+/// `f32` view of [`timeline_number_f64`], for the panel's lane layout (Slint
+/// `float` is 32-bit). The inspector formats from the `f64` so the displayed
+/// duration always matches the value authored on disk.
+fn timeline_number(value: Option<&toml::Value>) -> f32 {
+    timeline_number_f64(value) as f32
+}
+
+/// Parse the `[[tracks]]` structure out of a timeline `.acaciadata` document
+/// table into flat track and clip lists (clips carry their lane's track id). Each
+/// track reads `id`/`name`/`type`/`muted`/`locked`; each clip reads
+/// `id`/`start`/`duration`. Shared by the Timeline inspector counts and the
+/// Timeline panel view so both see exactly the same structure.
+pub(super) fn parse_timeline_tracks(
+    table: &toml::Table,
+) -> (Vec<TimelineTrackView>, Vec<TimelineClipView>) {
+    let mut tracks = Vec::new();
+    let mut clips = Vec::new();
+    let Some(track_items) = table.get("tracks").and_then(toml::Value::as_array) else {
+        return (tracks, clips);
+    };
+    for (index, track_value) in track_items.iter().enumerate() {
+        let Some(track) = track_value.as_table() else {
+            continue;
+        };
+        let id = track
+            .get("id")
+            .and_then(toml::Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        // A track that omits its id still needs a stable lane key for its clips.
+        let lane_id = if id.is_empty() {
+            format!("track-{index}")
+        } else {
+            id
+        };
+        // Count only clips we actually surface (table entries), so the gutter
+        // badge agrees with the clip list and the inspector's "Clips" total even
+        // when a hand-edited document mixes non-table junk into the `clips` array.
+        let clips_before = clips.len();
+        if let Some(items) = track.get("clips").and_then(toml::Value::as_array) {
+            for clip_value in items {
+                let Some(clip) = clip_value.as_table() else {
+                    continue;
+                };
+                clips.push(TimelineClipView {
+                    id: clip
+                        .get("id")
+                        .and_then(toml::Value::as_str)
+                        .unwrap_or_default()
+                        .to_string(),
+                    track_id: lane_id.clone(),
+                    start: timeline_number(clip.get("start")),
+                    duration: timeline_number(clip.get("duration")),
+                });
+            }
+        }
+        tracks.push(TimelineTrackView {
+            id: lane_id,
+            name: track
+                .get("name")
+                .and_then(toml::Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            type_name: track
+                .get("type")
+                .and_then(toml::Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            binding: track
+                .get("binding")
+                .and_then(toml::Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            binding_label: track
+                .get("binding")
+                .and_then(toml::Value::as_str)
+                .filter(|binding| !binding.trim().is_empty())
+                .map_or_else(
+                    || "Unbound".to_string(),
+                    |binding| format!("Bound: {binding}"),
+                ),
+            muted: track
+                .get("muted")
+                .and_then(toml::Value::as_bool)
+                .unwrap_or(false),
+            locked: track
+                .get("locked")
+                .and_then(toml::Value::as_bool)
+                .unwrap_or(false),
+            clip_count: clips.len() - clips_before,
+        });
+    }
+    (tracks, clips)
+}
+
+/// Build the read-only "Timeline" inspector section for a timeline `.acaciadata`
+/// (an editable `duration` row plus track/clip/marker/group counts). The fields
+/// live at the top level of the data envelope, beside the `type = "Timeline"`
+/// header. Returns no rows for any non-timeline asset so the generic Asset/Data
+/// sections own those.
+pub(super) fn timeline_inspector_fields(
+    project_dir: &Path,
+    registry_path: &str,
+) -> Vec<InspectorField> {
+    let Some((type_header, table)) = read_data_document(project_dir, registry_path) else {
+        return Vec::new();
+    };
+    if !is_timeline_type(&type_header) {
+        return Vec::new();
+    }
+
+    let duration = timeline_number_f64(table.get("duration"));
+    let (tracks, clips) = parse_timeline_tracks(&table);
+    let markers = table
+        .get("markers")
+        .and_then(toml::Value::as_array)
+        .map_or(0, Vec::len);
+    let groups = table
+        .get("groups")
+        .and_then(toml::Value::as_array)
+        .map_or(0, Vec::len);
+
+    let mut duration_row = InspectorField::new("Timeline", "Duration", duration.to_string());
+    duration_row.editable = true;
+    duration_row.field_key = "duration".to_string();
+    duration_row.editor_kind = "text".to_string();
+
+    vec![
+        InspectorField::new("Timeline", "Status", "Ready"),
+        duration_row,
+        InspectorField::new("Timeline", "Tracks", tracks.len().to_string()),
+        InspectorField::new("Timeline", "Clips", clips.len().to_string()),
+        InspectorField::new("Timeline", "Markers", markers.to_string()),
+        InspectorField::new("Timeline", "Groups", groups.to_string()),
+    ]
+}
+
+fn selected_timeline_asset_view(
+    asset: &AssetEntry,
+    project_dir: &Path,
+) -> Option<TimelinePanelView> {
+    let (type_header, table) = read_data_document(project_dir, &asset.path)?;
+    if !is_timeline_type(&type_header) {
+        return None;
+    }
+    let (tracks, clips) = parse_timeline_tracks(&table);
+    Some(TimelinePanelView {
+        asset_id: asset.id.clone(),
+        asset_name: asset.name.clone(),
+        context_label: "Timeline Asset".to_string(),
+        status_label: "Editable timeline asset; no live bindings selected".to_string(),
+        editable: true,
+        playback_enabled: false,
+        duration: timeline_number(table.get("duration")),
+        tracks,
+        clips,
+    })
+}
+
+fn animation_curve_key_value(value: Option<&toml::Value>) -> String {
+    match value {
+        Some(toml::Value::Array(items)) => {
+            let values = items
+                .iter()
+                .map(|item| match item {
+                    toml::Value::Float(value) => trim_float(*value),
+                    toml::Value::Integer(value) => value.to_string(),
+                    toml::Value::String(value) => value.clone(),
+                    toml::Value::Boolean(value) => value.to_string(),
+                    _ => String::new(),
+                })
+                .collect::<Vec<_>>();
+            format!("[{}]", values.join(", "))
+        }
+        Some(toml::Value::Float(value)) => trim_float(*value),
+        Some(toml::Value::Integer(value)) => value.to_string(),
+        Some(toml::Value::String(value)) => value.clone(),
+        Some(toml::Value::Boolean(value)) => value.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn animation_clip3d_curve_keys(
+    curve: Option<&toml::Table>,
+    lane_index: usize,
+    source_prefix: &str,
+) -> Vec<AnimationKeyView> {
+    let Some(curve) = curve else {
+        return Vec::new();
+    };
+    let Some(keyframes) = curve.get("keyframes").and_then(toml::Value::as_array) else {
+        return Vec::new();
+    };
+    let mut parsed = keyframes
+        .iter()
+        .enumerate()
+        .filter_map(|(source_index, keyframe)| {
+            let keyframe = keyframe.as_table()?;
+            Some((
+                source_index,
+                timeline_number(keyframe.get("time")),
+                animation_curve_key_value(keyframe.get("value")),
+            ))
+        })
+        .collect::<Vec<_>>();
+    parsed.sort_by(|left, right| left.1.total_cmp(&right.1));
+
+    parsed
+        .iter()
+        .enumerate()
+        .map(|(index, (source_index, time, value))| {
+            let next_time = parsed
+                .get(index + 1)
+                .map(|(_, next_time, _)| *next_time)
+                .unwrap_or(*time);
+            AnimationKeyView {
+                index,
+                lane_index,
+                label: format!("Key {index}"),
+                value: value.clone(),
+                source: format!("{source_prefix}.keyframes[{source_index}]"),
+                time: *time,
+                duration: (next_time - *time).max(0.0),
+            }
+        })
+        .collect()
+}
+
+fn animation_clip3d_push_curve_lane(
+    lanes: &mut Vec<AnimationLaneView>,
+    id: String,
+    group: String,
+    name: String,
+    value_kind: String,
+    curve: Option<&toml::Table>,
+    source_prefix: String,
+) {
+    let lane_index = lanes.len();
+    let keys = animation_clip3d_curve_keys(curve, lane_index, &source_prefix);
+    lanes.push(AnimationLaneView {
+        index: lane_index,
+        id,
+        group,
+        name,
+        value_kind,
+        summary: format!("{} keys", keys.len()),
+        keys,
+    });
+}
+
+fn animation_clip3d_lanes(table: &toml::Table) -> Vec<AnimationLaneView> {
+    let mut lanes = Vec::new();
+
+    if let Some(tracks) = table.get("tracks").and_then(toml::Value::as_array) {
+        for (track_index, track) in tracks.iter().enumerate() {
+            let Some(track) = track.as_table() else {
+                continue;
+            };
+            let bone_index = track
+                .get("bone_index")
+                .and_then(toml::Value::as_integer)
+                .unwrap_or(track_index as i64);
+            let group = format!("Bone {bone_index}");
+            for (field, label, kind) in [
+                ("translations", "Translation", "Vec3Curve"),
+                ("rotations", "Rotation", "QuatCurve"),
+                ("scales", "Scale", "Vec3Curve"),
+            ] {
+                animation_clip3d_push_curve_lane(
+                    &mut lanes,
+                    format!("bone-{bone_index}-{field}"),
+                    group.clone(),
+                    label.to_string(),
+                    kind.to_string(),
+                    track.get(field).and_then(toml::Value::as_table),
+                    format!("tracks[{track_index}].{field}"),
+                );
+            }
+        }
+    }
+
+    if let Some(morph_tracks) = table.get("morph_tracks").and_then(toml::Value::as_array) {
+        for (track_index, track) in morph_tracks.iter().enumerate() {
+            let Some(track) = track.as_table() else {
+                continue;
+            };
+            let target_name = track
+                .get("target_name")
+                .and_then(toml::Value::as_str)
+                .unwrap_or("Morph");
+            animation_clip3d_push_curve_lane(
+                &mut lanes,
+                format!("morph-{track_index}-weights"),
+                "Morph Targets".to_string(),
+                target_name.to_string(),
+                "FloatCurve".to_string(),
+                track.get("weights").and_then(toml::Value::as_table),
+                format!("morph_tracks[{track_index}].weights"),
+            );
+        }
+    }
+
+    if let Some(root_motion) = table.get("root_motion").and_then(toml::Value::as_table) {
+        for (field, label, kind) in [
+            ("translations", "Translation", "Vec3Curve"),
+            ("rotations", "Rotation", "QuatCurve"),
+        ] {
+            animation_clip3d_push_curve_lane(
+                &mut lanes,
+                format!("root-motion-{field}"),
+                "Root Motion".to_string(),
+                label.to_string(),
+                kind.to_string(),
+                root_motion.get(field).and_then(toml::Value::as_table),
+                format!("root_motion.{field}"),
+            );
+        }
+    }
+
+    lanes
+}
+
+fn selected_animation_clip3d_view(
+    asset: &AssetEntry,
+    project_dir: &Path,
+) -> Option<AnimationPanelView> {
+    let (type_header, table) = read_data_document(project_dir, &asset.path)?;
+    if type_header != ANIMATION_CLIP_3D_DATA_TYPE {
+        return None;
+    }
+    let bone_tracks = table
+        .get("tracks")
+        .and_then(toml::Value::as_array)
+        .map_or(0, Vec::len);
+    let morph_tracks = table
+        .get("morph_tracks")
+        .and_then(toml::Value::as_array)
+        .map_or(0, Vec::len);
+    let sample_rate = timeline_number(table.get("sample_rate"));
+    let duration = timeline_number(table.get("duration"));
+    let mut lanes = animation_clip3d_lanes(&table);
+    if lanes.is_empty() {
+        lanes = vec![
+            AnimationLaneView {
+                index: 0,
+                id: "bone-tracks".to_string(),
+                group: "Skeleton".to_string(),
+                name: "Bone Tracks".to_string(),
+                value_kind: "AnimationTrack3D".to_string(),
+                summary: format!("{bone_tracks} tracks"),
+                keys: Vec::new(),
+            },
+            AnimationLaneView {
+                index: 1,
+                id: "morph-tracks".to_string(),
+                group: "Curves".to_string(),
+                name: "Morph Tracks".to_string(),
+                value_kind: "AnimationCurve3D".to_string(),
+                summary: format!("{morph_tracks} tracks"),
+                keys: Vec::new(),
+            },
+        ];
+    }
+    let key_count = lanes.iter().map(|lane| lane.keys.len()).sum::<usize>();
+    Some(AnimationPanelView {
+        asset_id: asset.id.clone(),
+        asset_name: asset.name.clone(),
+        context_label: "Animation Clip3D".to_string(),
+        status_label: format!(
+            "Editable animation clip · {bone_tracks} bone tracks · {morph_tracks} morph tracks · {key_count} keys · {sample_rate} Hz"
+        ),
+        clip_kind: ANIMATION_CLIP_3D_DATA_TYPE.to_string(),
+        editable: true,
+        duration,
+        frame_duration: 0.0,
+        sample_rate,
+        loop_mode: toml_string_or_empty(&table, "loop_mode"),
+        direction: String::new(),
+        lanes,
+    })
+}
+
+fn selected_animation_clip2d_view(
+    asset: &AssetEntry,
+    project_dir: &Path,
+) -> Option<AnimationPanelView> {
+    let (type_header, table) = read_data_document(project_dir, &asset.path)?;
+    if type_header != ANIMATION_CLIP_2D_DATA_TYPE {
+        return None;
+    }
+    let frames = table
+        .get("frames")
+        .and_then(toml::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let frame_duration = timeline_number_f64(table.get("frame_duration"));
+    let duration = animation_clip2d_duration(&frames, frame_duration) as f32;
+    let mut start = 0.0_f32;
+    let keys = frames
+        .iter()
+        .enumerate()
+        .filter_map(|(index, frame)| {
+            let frame = frame.as_table()?;
+            let duration = frame
+                .get("duration")
+                .map(|value| timeline_number_f64(Some(value)))
+                .unwrap_or(frame_duration.max(0.0)) as f32;
+            let source = frame
+                .get("sprite")
+                .and_then(toml::Value::as_str)
+                .unwrap_or_default()
+                .to_string();
+            let key = AnimationKeyView {
+                index,
+                lane_index: 0,
+                label: format!("Frame {index}"),
+                value: animation_sprite_value_label(&source),
+                source,
+                time: start,
+                duration,
+            };
+            start += duration;
+            Some(key)
+        })
+        .collect::<Vec<_>>();
+    let lanes = vec![AnimationLaneView {
+        index: 0,
+        id: "sprite".to_string(),
+        group: "SpriteRenderer2D".to_string(),
+        name: "Sprite".to_string(),
+        value_kind: "AssetRef<Sprite>".to_string(),
+        summary: format!("{} sprite keys", keys.len()),
+        keys,
+    }];
+    let key_count = lanes.iter().map(|lane| lane.keys.len()).sum::<usize>();
+    Some(AnimationPanelView {
+        asset_id: asset.id.clone(),
+        asset_name: asset.name.clone(),
+        context_label: "Animation Clip2D".to_string(),
+        status_label: format!("Editable sprite clip · {key_count} keys"),
+        clip_kind: ANIMATION_CLIP_2D_DATA_TYPE.to_string(),
+        editable: true,
+        duration,
+        frame_duration: frame_duration as f32,
+        sample_rate: if frame_duration > 0.0 {
+            (1.0 / frame_duration) as f32
+        } else {
+            0.0
+        },
+        loop_mode: toml_string_or_empty(&table, "loop_mode"),
+        direction: toml_string_or_empty(&table, "direction"),
+        lanes,
+    })
+}
+
+fn animation_sprite_value_label(source: &str) -> String {
+    source
+        .rsplit_once("#sprite/")
+        .map(|(_, name)| name)
+        .or_else(|| source.rsplit('/').next())
+        .unwrap_or(source)
+        .to_string()
+}
+
+fn selected_animation_asset_view(
+    asset: &AssetEntry,
+    project_dir: &Path,
+) -> Option<AnimationPanelView> {
+    selected_animation_clip2d_view(asset, project_dir)
+        .or_else(|| selected_animation_clip3d_view(asset, project_dir))
+}
+
+fn node_label(node: &Node) -> String {
+    if node.name.is_empty() {
+        node.id.clone()
+    } else {
+        node.name.clone()
+    }
+}
+
+fn animator2d_clip_id(node: &Node) -> Option<&str> {
+    node.components
+        .get("Animator2D")
+        .and_then(toml::Value::as_table)
+        .and_then(|component| component.get("Clip"))
+        .and_then(toml::Value::as_str)
+        .map(str::trim)
+        .filter(|clip| !clip.is_empty())
+}
+
+fn animation_node_error_view(
+    node: &Node,
+    clip_id: impl Into<String>,
+    status_label: impl Into<String>,
+) -> AnimationPanelView {
+    AnimationPanelView {
+        asset_id: clip_id.into(),
+        asset_name: node_label(node),
+        context_label: "Animator2D".to_string(),
+        status_label: status_label.into(),
+        clip_kind: ANIMATION_CLIP_2D_DATA_TYPE.to_string(),
+        editable: false,
+        duration: 0.0,
+        frame_duration: 0.0,
+        sample_rate: 0.0,
+        loop_mode: String::new(),
+        direction: String::new(),
+        lanes: Vec::new(),
+    }
+}
+
+fn selected_animation_node_view(
+    state: &EditorState,
+    project_dir: &Path,
+) -> Option<AnimationPanelView> {
+    let node = state.selected_node()?;
+    let clip_id = animator2d_clip_id(node)?;
+    let node_label = node_label(node);
+    let Some(asset) = state.assets().iter().find(|asset| asset.id == clip_id) else {
+        return Some(animation_node_error_view(
+            node,
+            clip_id,
+            format!("Animator2D clip asset not found: {clip_id}"),
+        ));
+    };
+
+    let Some(mut view) = selected_animation_clip2d_view(asset, project_dir) else {
+        return Some(animation_node_error_view(
+            node,
+            asset.id.clone(),
+            format!("Animator2D clip is not AnimationClip2D: {}", asset.path),
+        ));
+    };
+
+    let key_count = view.lanes.iter().map(|lane| lane.keys.len()).sum::<usize>();
+    view.context_label = format!("Animator2D: {node_label}");
+    view.status_label = format!("Node-bound sprite clip · {key_count} keys");
+    view.editable = false;
+    Some(view)
+}
+
+/// Parse the active asset selection into a [`TimelinePanelView`] when it is a
+/// timeline asset. Returns `None` for any other selection (no asset, an unrelated
+/// asset, an animation clip, or an unreadable file), in which case the Timeline
+/// panel shows its empty state. Called by the service snapshot.
+pub(crate) fn selected_timeline_view(state: &EditorState) -> Option<TimelinePanelView> {
+    let asset = state.selected_asset()?;
+    let project_dir = open_project_dir_from_state(state).ok()?;
+    selected_timeline_asset_view(asset, &project_dir)
+}
+
+/// Parse the active selection into an [`AnimationPanelView`]. Direct
+/// `AnimationClip2D`/`AnimationClip3D` asset selection opens the clip asset;
+/// selected world nodes with an explicit `Animator2D.Clip` binding open the
+/// bound `AnimationClip2D` in node context.
+pub(crate) fn selected_animation_view(state: &EditorState) -> Option<AnimationPanelView> {
+    let project_dir = open_project_dir_from_state(state).ok()?;
+    state
+        .selected_asset()
+        .and_then(|asset| selected_animation_asset_view(asset, &project_dir))
+        .or_else(|| selected_animation_node_view(state, &project_dir))
+}
+
+// ---------------------------------------------------------------------------
+// Edit-time scrub preview sampler (M4)
+//
+// Given the selected timeline and a scrub time, produce the concrete transform
+// values its tracks drive, so the shell can overlay them onto the editor's
+// preview scene non-destructively. Evaluation is a pure function of (document,
+// time): it mirrors the C# `TimelineSampler` clip-selection + local-time + blend
+// math and reuses `acacia_animation::AnimationCurve` for the curve sampling, so
+// the editor preview matches what `TimelinePlayer` produces at runtime without
+// running CoreCLR. Only the three transform track types are previewed; other
+// track types (activation, audio, method-call, ...) carry no transform value.
+// ---------------------------------------------------------------------------
+
+/// A clip parsed for sampling: its placement on the lane plus the value curve.
+#[cfg(feature = "editor-package-acacia-timeline")]
+struct TimelineSampleClip<V>
+where
+    V: serde::Serialize,
+{
+    start: f32,
+    duration: f32,
+    speed: f32,
+    blend_in: f32,
+    blend_out: f32,
+    curve: AnimationCurve<V>,
+}
+
+/// Local time inside a clip after its speed multiplier (C# `ClipLocalTime`).
+/// Zero-duration event clips report local time 0.
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn timeline_clip_local_time(start: f32, duration: f32, speed: f32, time: f32) -> f32 {
+    if duration <= 0.0 {
+        0.0
+    } else {
+        (time - start) * speed
+    }
+}
+
+/// Equality within the C# runtime's relative tolerance (`AcaciaMath.Approximately`:
+/// `|a - b| < max(1e-6 * max(|a|, |b|), f32::EPSILON * 8)`). Used for zero-duration
+/// clip membership so it agrees with `TimelineSampler` at non-trivial start times,
+/// where an absolute `f32::EPSILON` would diverge (e.g. start = 5.0).
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn timeline_approximately(a: f32, b: f32) -> bool {
+    (a - b).abs() < (1e-6_f32 * a.abs().max(b.abs())).max(f32::EPSILON * 8.0)
+}
+
+/// Whether `time` falls within a clip's half-open `[start, start + duration)`
+/// span (C# `FindActiveClips` membership). A zero-duration event clip is active
+/// only at its exact start time (within the runtime's relative tolerance).
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn timeline_clip_is_active(start: f32, duration: f32, time: f32) -> bool {
+    if duration <= 0.0 {
+        timeline_approximately(time, start)
+    } else {
+        time >= start && time < start + duration
+    }
+}
+
+/// Blend weight a clip contributes at `time` (C# `ClipBlendWeight`): 1 inside the
+/// clip, lifted/dropped by linear in/out ramps. The editor cannot yet author
+/// non-linear blend-curve ramps, so ramps are sampled linearly here; once a clip
+/// has no ramps (the default) the weight is exactly 1 and this is moot.
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn timeline_clip_blend_weight(
+    start: f32,
+    duration: f32,
+    blend_in: f32,
+    blend_out: f32,
+    time: f32,
+) -> f32 {
+    if duration <= 0.0 {
+        return if timeline_approximately(time, start) {
+            1.0
+        } else {
+            0.0
+        };
+    }
+    let end = start + duration;
+    if time < start || time >= end {
+        return 0.0;
+    }
+    let mut weight = 1.0_f32;
+    if blend_in > 0.0 {
+        let into_clip = time - start;
+        if into_clip < blend_in {
+            weight = weight.min(into_clip / blend_in);
+        }
+    }
+    if blend_out > 0.0 {
+        let until_end = end - time;
+        if until_end < blend_out {
+            weight = weight.min(until_end / blend_out);
+        }
+    }
+    weight
+}
+
+/// Parse a clip's `interpolation` key into a curve interpolation mode, defaulting
+/// to `Linear` (the C# loader's default).
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn timeline_interpolation_mode(clip: &toml::Table) -> InterpolationMode {
+    match clip.get("interpolation").and_then(toml::Value::as_str) {
+        Some("Step") => InterpolationMode::Step,
+        Some("CubicSpline") => InterpolationMode::CubicSpline,
+        _ => InterpolationMode::Linear,
+    }
+}
+
+/// Read a fixed-length float vector from a keyframe `value` array.
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn timeline_value_components(value: Option<&toml::Value>, expected: usize) -> Option<Vec<f32>> {
+    let array = value?.as_array()?;
+    if array.len() != expected {
+        return None;
+    }
+    Some(
+        array
+            .iter()
+            .map(|item| timeline_number(Some(item)))
+            .collect(),
+    )
+}
+
+/// Shared placement fields for a sample clip (everything but the typed curve).
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn timeline_sample_clip_timing(clip: &toml::Table) -> (f32, f32, f32, f32, f32) {
+    let start = timeline_number(clip.get("start"));
+    let duration = timeline_number(clip.get("duration"));
+    let speed = clip
+        .get("speed")
+        .and_then(toml::Value::as_float)
+        .map_or(1.0, |speed| speed as f32);
+    let blend_in = timeline_number(clip.get("blend_in"));
+    let blend_out = timeline_number(clip.get("blend_out"));
+    (start, duration, speed, blend_in, blend_out)
+}
+
+/// Parse a `TransformPosition`/`TransformScale` clip into a Vec3 sample clip.
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn timeline_parse_vec3_clip(clip: &toml::Table) -> Option<TimelineSampleClip<Vec3>> {
+    let keyframes_array = clip.get("keyframes")?.as_array()?;
+    let mut keyframes = Vec::new();
+    for keyframe in keyframes_array {
+        let table = keyframe.as_table()?;
+        let time = timeline_number(table.get("time"));
+        let components = timeline_value_components(table.get("value"), 3)?;
+        keyframes.push(Keyframe {
+            time,
+            value: Vec3::new(components[0], components[1], components[2]),
+        });
+    }
+    if keyframes.is_empty() {
+        return None;
+    }
+    let (start, duration, speed, blend_in, blend_out) = timeline_sample_clip_timing(clip);
+    Some(TimelineSampleClip {
+        start,
+        duration,
+        speed,
+        blend_in,
+        blend_out,
+        curve: AnimationCurve::new(keyframes, timeline_interpolation_mode(clip)),
+    })
+}
+
+/// Parse a `TransformRotation` clip into a quaternion sample clip.
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn timeline_parse_quat_clip(clip: &toml::Table) -> Option<TimelineSampleClip<Quat>> {
+    let keyframes_array = clip.get("keyframes")?.as_array()?;
+    let mut keyframes = Vec::new();
+    for keyframe in keyframes_array {
+        let table = keyframe.as_table()?;
+        let time = timeline_number(table.get("time"));
+        let components = timeline_value_components(table.get("value"), 4)?;
+        keyframes.push(Keyframe {
+            time,
+            value: Quat::from_xyzw(components[0], components[1], components[2], components[3]),
+        });
+    }
+    if keyframes.is_empty() {
+        return None;
+    }
+    let (start, duration, speed, blend_in, blend_out) = timeline_sample_clip_timing(clip);
+    Some(TimelineSampleClip {
+        start,
+        duration,
+        speed,
+        blend_in,
+        blend_out,
+        curve: AnimationCurve::new(keyframes, timeline_interpolation_mode(clip)),
+    })
+}
+
+/// Collect the (≤2) clips active on a track at `time`, in lane order, paired with
+/// each clip's blend weight. The spec caps simultaneous overlap at two clips.
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn timeline_active_clips<V>(
+    clips: &[toml::Value],
+    time: f32,
+    parse: impl Fn(&toml::Table) -> Option<TimelineSampleClip<V>>,
+) -> Vec<(TimelineSampleClip<V>, f32)>
+where
+    V: serde::Serialize,
+{
+    let mut active = Vec::new();
+    for clip_value in clips {
+        let Some(clip_table) = clip_value.as_table() else {
+            continue;
+        };
+        let Some(clip) = parse(clip_table) else {
+            continue;
+        };
+        if !timeline_clip_is_active(clip.start, clip.duration, time) {
+            continue;
+        }
+        let weight = timeline_clip_blend_weight(
+            clip.start,
+            clip.duration,
+            clip.blend_in,
+            clip.blend_out,
+            time,
+        );
+        // A clip ramped to weight 0 contributes nothing at runtime (the C#
+        // blend pool early-returns on `weight <= 0`, leaving the prior pose), so
+        // it must not emit a preview sample either. Dropping it here also keeps
+        // the pooled total weight strictly positive downstream.
+        if weight <= 0.0 {
+            continue;
+        }
+        active.push((clip, weight));
+        if active.len() == 2 {
+            break;
+        }
+    }
+    active
+}
+
+/// The `(sampled value, blend weight)` contributions a Vec3 (position/scale)
+/// track posts at `time`: one per active clip (≤2), mirroring how the C# runtime
+/// posts each clip to the per-`(entity, property)` blend pool. Empty when no clip
+/// is active, so the node keeps its authored value.
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn timeline_vec3_contributions(clips: &[toml::Value], time: f32) -> Vec<(Vec3, f32)> {
+    timeline_active_clips(clips, time, timeline_parse_vec3_clip)
+        .into_iter()
+        .map(|(clip, weight)| {
+            let local = timeline_clip_local_time(clip.start, clip.duration, clip.speed, time);
+            (clip.curve.sample(local), weight)
+        })
+        .collect()
+}
+
+/// The `(sampled value, blend weight)` contributions a quaternion (rotation)
+/// track posts at `time`. See [`timeline_vec3_contributions`].
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn timeline_quat_contributions(clips: &[toml::Value], time: f32) -> Vec<(Quat, f32)> {
+    timeline_active_clips(clips, time, timeline_parse_quat_clip)
+        .into_iter()
+        .map(|(clip, weight)| {
+            let local = timeline_clip_local_time(clip.start, clip.duration, clip.speed, time);
+            (clip.curve.sample(local), weight)
+        })
+        .collect()
+}
+
+/// Weighted-mean accumulator for Vec3 (position/scale) contributions, mirroring
+/// the C# `TimelineBlendCoordinator` Vec3 pool (`Sum(v * w) / Sum(w)`).
+#[derive(Default)]
+#[cfg(feature = "editor-package-acacia-timeline")]
+struct TimelineVec3Pool {
+    sum: Vec3,
+    total: f32,
+}
+
+#[cfg(feature = "editor-package-acacia-timeline")]
+impl TimelineVec3Pool {
+    fn add(&mut self, value: Vec3, weight: f32) {
+        self.sum += value * weight;
+        self.total += weight;
+    }
+
+    fn value(&self) -> Option<Vec3> {
+        (self.total > 0.0).then(|| self.sum / self.total)
+    }
+}
+
+/// Chained weighted-slerp accumulator for quaternion (rotation) contributions,
+/// mirroring the C# `TimelineBlendCoordinator` quaternion pool: each contribution
+/// slerps the running result toward it by `w / (accum_w + w)`, in post order.
+#[derive(Default)]
+#[cfg(feature = "editor-package-acacia-timeline")]
+struct TimelineQuatPool {
+    accum: Quat,
+    total: f32,
+    seeded: bool,
+}
+
+#[cfg(feature = "editor-package-acacia-timeline")]
+impl TimelineQuatPool {
+    fn add(&mut self, value: Quat, weight: f32) {
+        if !self.seeded {
+            self.accum = value;
+            self.total = weight;
+            self.seeded = true;
+        } else {
+            let new_total = self.total + weight;
+            // `new_total > 0`: weight-0 contributions are dropped upstream.
+            self.accum = self.accum.slerp(value, weight / new_total);
+            self.total = new_total;
+        }
+    }
+
+    fn value(&self) -> Option<Quat> {
+        self.seeded.then_some(self.accum)
+    }
+}
+
+/// Find (or create, preserving first-seen order) the per-node pool for `node`.
+#[cfg(feature = "editor-package-acacia-timeline")]
+fn timeline_pool_for<'pools, P: Default>(
+    pools: &'pools mut Vec<(String, P)>,
+    node: &str,
+) -> &'pools mut P {
+    if let Some(index) = pools.iter().position(|(name, _)| name == node) {
+        &mut pools[index].1
+    } else {
+        pools.push((node.to_string(), P::default()));
+        &mut pools.last_mut().expect("just pushed").1
+    }
+}
+
+/// Sample every transform track of a parsed timeline document at `time`, pooling
+/// all same-`(node, component)` tracks exactly like the C# runtime's
+/// `TimelineBlendCoordinator` -- position/scale take a weighted Vec3 mean, rotation
+/// a chained weighted slerp in document (track-then-clip) order -- so two tracks
+/// driving the same transform component of one node blend in the preview the way
+/// they do at runtime instead of last-write-wins. Yields at most one edit per
+/// `(node, component)`. Muted tracks and tracks without a binding are skipped.
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub(super) fn sample_timeline_table(table: &toml::Table, time: f32) -> Vec<TimelineSampleEdit> {
+    let mut edits = Vec::new();
+    let Some(tracks) = table.get("tracks").and_then(toml::Value::as_array) else {
+        return edits;
+    };
+    let mut positions: Vec<(String, TimelineVec3Pool)> = Vec::new();
+    let mut scales: Vec<(String, TimelineVec3Pool)> = Vec::new();
+    let mut rotations: Vec<(String, TimelineQuatPool)> = Vec::new();
+    for track_value in tracks {
+        let Some(track) = track_value.as_table() else {
+            continue;
+        };
+        if track
+            .get("muted")
+            .and_then(toml::Value::as_bool)
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        let Some(node) = track.get("binding").and_then(toml::Value::as_str) else {
+            continue;
+        };
+        let Some(clips) = track.get("clips").and_then(toml::Value::as_array) else {
+            continue;
+        };
+        match track
+            .get("type")
+            .and_then(toml::Value::as_str)
+            .unwrap_or_default()
+        {
+            "TransformPosition" => {
+                let pool = timeline_pool_for(&mut positions, node);
+                for (value, weight) in timeline_vec3_contributions(clips, time) {
+                    pool.add(value, weight);
+                }
+            }
+            "TransformScale" => {
+                let pool = timeline_pool_for(&mut scales, node);
+                for (value, weight) in timeline_vec3_contributions(clips, time) {
+                    pool.add(value, weight);
+                }
+            }
+            "TransformRotation" => {
+                let pool = timeline_pool_for(&mut rotations, node);
+                for (value, weight) in timeline_quat_contributions(clips, time) {
+                    pool.add(value, weight);
+                }
+            }
+            _ => {}
+        }
+    }
+    for (node, pool) in positions {
+        if let Some(value) = pool.value() {
+            edits.push(TimelineSampleEdit {
+                node,
+                value: TimelineSampleValue::Position(value.to_array()),
+            });
+        }
+    }
+    for (node, pool) in scales {
+        if let Some(value) = pool.value() {
+            edits.push(TimelineSampleEdit {
+                node,
+                value: TimelineSampleValue::Scale(value.to_array()),
+            });
+        }
+    }
+    for (node, pool) in rotations {
+        if let Some(value) = pool.value() {
+            edits.push(TimelineSampleEdit {
+                node,
+                value: TimelineSampleValue::Rotation(value.to_array()),
+            });
+        }
+    }
+    edits
+}
+
+/// Sample the currently selected timeline asset at scrub time `time` (seconds),
+/// returning the transform edits its tracks drive. Returns an empty vector when
+/// the selection is not a timeline `.acaciadata` or cannot be read. Read-only:
+/// it never mutates the editor state or the asset file.
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub(crate) fn sample_selected_timeline(state: &EditorState, time: f32) -> Vec<TimelineSampleEdit> {
+    let Some(asset) = state.selected_asset() else {
+        return Vec::new();
+    };
+    let Ok(project_dir) = open_project_dir_from_state(state) else {
+        return Vec::new();
+    };
+    let Some((type_header, table)) = read_data_document(&project_dir, &asset.path) else {
+        return Vec::new();
+    };
+    if !is_timeline_type(&type_header) {
+        return Vec::new();
+    }
+    sample_timeline_table(&table, time)
+}
+
+/// Fold sampled timeline values onto an authoring scene so the viewport can show
+/// the scrubbed pose without mutating editor state. Each edit patches only its
+/// own transform component (a position track leaves rotation/scale alone), so two
+/// tracks driving different components of the same node compose; same-component
+/// tracks are already weight-blended into one edit upstream by
+/// [`sample_timeline_table`], so each `(node, component)` is patched once. Mirrors
+/// the unique-name safety of
+/// [`crate::host::overlay_live_transforms`]: a value is only applied to a node
+/// whose name is unique in the scene AND that already carries a `transform_3d`
+/// table, so an ambiguous binding never moves the wrong node and a 3D table is
+/// never forced onto a general/2D node.
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub(crate) fn apply_timeline_sample(scene: &mut NodeFile, edits: &[TimelineSampleEdit]) {
+    if edits.is_empty() {
+        return;
+    }
+    let mut name_counts: HashMap<&str, usize> = HashMap::new();
+    for node in &scene.nodes {
+        *name_counts.entry(node.name.as_str()).or_insert(0) += 1;
+    }
+    // Owned copy so the count lookup does not borrow `scene` across the mutation.
+    let unique: HashMap<String, ()> = name_counts
+        .iter()
+        .filter(|(_, count)| **count == 1)
+        .map(|(name, _)| ((*name).to_string(), ()))
+        .collect();
+    for node in &mut scene.nodes {
+        if !unique.contains_key(node.name.as_str()) {
+            continue;
+        }
+        let Some(transform) = node.transform_3d.as_mut() else {
+            continue;
+        };
+        for edit in edits {
+            if edit.node != node.name {
+                continue;
+            }
+            match &edit.value {
+                TimelineSampleValue::Position(position) => transform.position = *position,
+                TimelineSampleValue::Rotation(rotation) => transform.rotation = *rotation,
+                TimelineSampleValue::Scale(scale) => transform.scale = *scale,
+            }
+        }
+    }
 }
