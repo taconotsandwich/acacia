@@ -13,9 +13,10 @@ use crate::viewport::ViewportViewMode;
 #[cfg(not(feature = "editor-package-acacia-render"))]
 use crate::viewport_base::ViewportViewMode;
 
+use super::surface_sync::sync_hierarchies_surfaces;
 use super::{
-    request_viewport_frames, sync_hierarchies_surfaces, FLOATING_WINDOWS,
-    VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
+    request_viewport_frames, FLOATING_WINDOWS, VIEWPORT_SETTLE_FRAME_REQUESTS,
+    VIEWPORT_SINGLE_FRAME_REQUEST,
 };
 
 pub(super) fn is_known_viewport_context_kind(kind: &str) -> bool {

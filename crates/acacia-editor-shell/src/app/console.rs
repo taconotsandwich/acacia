@@ -8,7 +8,7 @@ use acacia_editor::state::ConsoleEntry;
 
 use crate::MainWindow;
 
-use super::sync_hints_surfaces;
+use super::surface_sync::sync_hints_surfaces;
 
 /// Map an engine log entry to an editor console entry. The log category (the
 /// `tracing` target) becomes the console source.
