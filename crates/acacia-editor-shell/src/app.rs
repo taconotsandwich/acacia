@@ -19,7 +19,7 @@ use acacia_editor::state::AssetEntry;
 use acacia_editor::state::{ComponentArrayOp, ConsoleEntry, SectionKind};
 use acacia_node::NodeFile;
 use glam::Vec3;
-use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
@@ -58,6 +58,7 @@ mod project_paths;
 mod project_settings;
 mod recent_projects;
 mod script_build;
+mod shell_actions;
 mod startup_packages;
 mod surface_sync;
 mod timeline_actions;
@@ -129,12 +130,13 @@ use self::project_paths::{
 use self::project_settings::project_settings_categories;
 use self::recent_projects::refresh_recent_project_rows;
 use self::script_build::apply_script_build_result_with_live_reload;
+use self::shell_actions::wire_shell_actions;
 #[cfg(test)]
 use self::startup_packages::missing_editor_packages_for_project;
 use self::startup_packages::validate_startup_editor_package_support;
 use self::surface_sync::{
-    set_is_building_surfaces, set_text_input_focused_surfaces, sync_all_surfaces,
-    sync_game_view_camera_status_surfaces, sync_hints_surfaces, sync_profiler_surfaces,
+    set_is_building_surfaces, sync_all_surfaces, sync_game_view_camera_status_surfaces,
+    sync_hints_surfaces, sync_profiler_surfaces,
 };
 use self::timeline_actions::wire_timeline_actions;
 #[cfg(test)]
@@ -2170,8 +2172,6 @@ fn wire_actions(
     active_build: &Rc<RefCell<Option<(EditorJobId, BuildCancelHandle)>>>,
     pending_play_after_build: &Rc<RefCell<Option<EditorJobId>>>,
 ) {
-    let bridge = window.global::<EditorBridge>();
-
     wire_world_actions(
         window,
         host,
@@ -2190,101 +2190,7 @@ fn wire_actions(
     );
 
     wire_project_actions(window, host, project_root, launcher);
-
-    // Quit-time guard on the main window. A clean world closes immediately; a
-    // dirty one raises the same Yes/No/Cancel prompt: Yes saves (and keeps the
-    // window open if the save fails so edits are not lost), No discards, Cancel
-    // stays. This is the editor's only on-close hook -- the floating panels keep
-    // their own handler that re-docks instead of closing.
-    window.window().on_close_requested({
-        let host = Rc::clone(host);
-        let weak = window.as_weak();
-        move || {
-            let Some(window) = weak.upgrade() else {
-                return CloseRequestResponse::HideWindow;
-            };
-            if !world_is_dirty(&host) {
-                return CloseRequestResponse::HideWindow;
-            }
-            match rfd::MessageDialog::new()
-                .set_level(rfd::MessageLevel::Warning)
-                .set_title("Unsaved Changes")
-                .set_description("Save changes to the current world before quitting?")
-                .set_buttons(rfd::MessageButtons::YesNoCancel)
-                .show()
-            {
-                rfd::MessageDialogResult::Yes => {
-                    let result = run_command(&host, &window, |service| service.save_world());
-                    if result.status == EditorCommandStatus::Failed {
-                        // Save failed (error already on the console); keep the
-                        // window open so the user does not lose their edits.
-                        CloseRequestResponse::KeepWindowShown
-                    } else {
-                        CloseRequestResponse::HideWindow
-                    }
-                }
-                rfd::MessageDialogResult::No => CloseRequestResponse::HideWindow,
-                _ => CloseRequestResponse::KeepWindowShown,
-            }
-        }
-    });
-
-    // Escape shortcut: drop the active node selection and the hierarchy
-    // multi-selection set, mirroring how delete-node clears the set after a
-    // successful delete so the cleared selection shows immediately.
-    bridge.on_clear_selection({
-        let host = Rc::clone(host);
-        let weak = window.as_weak();
-        move || {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            window
-                .global::<EditorBridge>()
-                .set_world_hierarchy_selected_ids(string_model(Vec::new()));
-            run_command(&host, &window, |service| service.clear_selection());
-        }
-    });
-
-    // Return keyboard focus to the main window's root FocusScope after a text
-    // field blurs. Slint's clear-focus() leaves window focus on nothing, so
-    // without this the global shortcuts go dead until the next click.
-    bridge.on_restore_root_focus({
-        let weak = window.as_weak();
-        move || {
-            if let Some(window) = weak.upgrade() {
-                window.invoke_give_root_focus();
-            }
-        }
-    });
-
-    // Focus THIS window's own root scope. Wired locally (not through the floating
-    // forwarders) so each window re-arms its own root: popup search fields call
-    // it before show() so Slint captures the root scope as the popup's
-    // focus-item-in-parent and every close path restores focus here, clearing
-    // text-input-focused and unwedging the window's focus chain.
-    bridge.on_focus_window_root({
-        let weak = window.as_weak();
-        move || {
-            if let Some(window) = weak.upgrade() {
-                window.invoke_give_root_focus();
-            }
-        }
-    });
-
-    // A field gained/lost keyboard focus. The native macOS menu bar is
-    // per-OS-window, so every window's Edit-menu gate (Undo/Redo/Duplicate/
-    // Delete/Rename) must see the same flag: fan it out to the main window and
-    // every floating panel window, not just the emitting one. Floating windows
-    // forward their `set-text-focus` here, so this is the single fan-out point.
-    bridge.on_set_text_focus({
-        let weak = window.as_weak();
-        move |focused| {
-            if let Some(window) = weak.upgrade() {
-                set_text_input_focused_surfaces(&window, focused);
-            }
-        }
-    });
+    wire_shell_actions(window, host);
 
     wire_play_actions(
         window,
