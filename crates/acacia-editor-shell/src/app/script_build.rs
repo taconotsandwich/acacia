@@ -19,7 +19,7 @@ use crate::viewport_base::ViewportRenderer;
 use crate::MainWindow;
 
 use super::build_jobs::{spawn_build_scripts_thread, BuildScriptsCompletion};
-use super::exit_play;
+use super::play_runtime::exit_play;
 use super::play_session::PlaySessionState;
 use super::surface_sync::{set_is_building_surfaces, sync_hints_surfaces};
 

@@ -12,6 +12,7 @@ use crate::{EditorBridge, MainWindow};
 use super::game_view::{game_view_render_metrics_with_fallback, ViewportSurfaceMetrics};
 use super::live_response::{encode_png, live_error_json, live_success_json};
 use super::live_route::{parse_live_route, LiveRoute, LiveSurface, PlayAction};
+use super::play_runtime::{enter_play, exit_play, step_play_world};
 use super::play_session::{
     play_can_step_one_state, play_session_state_label, set_play_session_state, PlaySessionState,
 };
@@ -23,8 +24,8 @@ use super::viewport_surfaces::{
     sync_viewport_context_from_dock, viewport_size_from_surfaces,
 };
 use super::{
-    apply_refresh, enter_play, exit_play, request_viewport_frames, step_play_world, summarize,
-    LiveHandles, REFLECT, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
+    apply_refresh, request_viewport_frames, summarize, LiveHandles, REFLECT,
+    VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
 };
 
 /// Run one live-control request line on the UI thread: dispatch it against the
