@@ -1,6 +1,6 @@
 use std::{env, ffi::OsStr};
 
-use super::UiPlatform;
+use super::verify::UiPlatform;
 
 pub(super) fn ui_session_unavailable(platform: UiPlatform) -> Option<String> {
     match platform {

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::{Step, UiPlatform};
 
-pub(super) fn headless_validation_steps() -> Vec<Step> {
+pub(crate) fn headless_validation_steps() -> Vec<Step> {
     let mut steps = fast_steps();
     steps.extend(editor_steps());
     steps.extend(replay_steps());
@@ -17,7 +17,7 @@ pub(super) fn headless_validation_steps() -> Vec<Step> {
     dedup_steps(steps)
 }
 
-pub(super) fn all_steps() -> Vec<Step> {
+pub(crate) fn all_steps() -> Vec<Step> {
     let mut steps = headless_validation_steps();
     steps.extend(ui_linux_steps());
     steps.extend(ui_mac_steps());
@@ -27,23 +27,23 @@ pub(super) fn all_steps() -> Vec<Step> {
     dedup_steps(steps)
 }
 
-pub(super) fn mac_steps() -> Vec<Step> {
+pub(crate) fn mac_steps() -> Vec<Step> {
     let mut steps = headless_validation_steps();
     steps.extend(ui_mac_steps());
     dedup_steps(steps)
 }
 
-pub(super) fn linux_steps() -> Vec<Step> {
+pub(crate) fn linux_steps() -> Vec<Step> {
     let mut steps = headless_validation_steps();
     steps.extend(ui_linux_steps());
     dedup_steps(steps)
 }
 
-pub(super) fn android_steps() -> Vec<Step> {
+pub(crate) fn android_steps() -> Vec<Step> {
     headless_validation_steps()
 }
 
-pub(super) fn fast_steps() -> Vec<Step> {
+pub(crate) fn fast_steps() -> Vec<Step> {
     vec![
         Step::command("rustfmt check", "cargo", vec!["fmt", "--check"])
             .with_timeout(Duration::from_secs(120)),
@@ -148,7 +148,7 @@ pub(super) fn fast_steps() -> Vec<Step> {
     ]
 }
 
-pub(super) fn editor_steps() -> Vec<Step> {
+pub(crate) fn editor_steps() -> Vec<Step> {
     vec![
         Step::command(
             "editor workflow tests",
@@ -171,7 +171,7 @@ pub(super) fn editor_steps() -> Vec<Step> {
     ]
 }
 
-pub(super) fn replay_steps() -> Vec<Step> {
+pub(crate) fn replay_steps() -> Vec<Step> {
     vec![
         Step::command(
             "editor protocol replay unit tests",
@@ -212,7 +212,7 @@ pub(super) fn replay_steps() -> Vec<Step> {
     ]
 }
 
-pub(super) fn ui_doc_steps() -> Vec<Step> {
+pub(crate) fn ui_doc_steps() -> Vec<Step> {
     vec![Step::command(
         "UI document style and linked CSS UX snapshot",
         "cargo",
@@ -228,7 +228,7 @@ pub(super) fn ui_doc_steps() -> Vec<Step> {
     .with_timeout(Duration::from_secs(180))]
 }
 
-pub(super) fn input_steps() -> Vec<Step> {
+pub(crate) fn input_steps() -> Vec<Step> {
     vec![
         Step::command(
             "editor input route UX snapshot",
@@ -247,7 +247,7 @@ pub(super) fn input_steps() -> Vec<Step> {
     ]
 }
 
-pub(super) fn viewport_steps() -> Vec<Step> {
+pub(crate) fn viewport_steps() -> Vec<Step> {
     vec![
         Step::command(
             "UI canvas viewport pointer mapping",
@@ -289,7 +289,7 @@ pub(super) fn viewport_steps() -> Vec<Step> {
     ]
 }
 
-pub(super) fn tilemap_steps() -> Vec<Step> {
+pub(crate) fn tilemap_steps() -> Vec<Step> {
     vec![
         Step::command(
             "tilemap visible range tests",
@@ -341,7 +341,7 @@ pub(super) fn tilemap_steps() -> Vec<Step> {
     ]
 }
 
-pub(super) fn coreclr_steps() -> Vec<Step> {
+pub(crate) fn coreclr_steps() -> Vec<Step> {
     let mut steps = coreclr_no_run_steps();
     steps.extend([
         isolated_coreclr_step(
@@ -358,14 +358,14 @@ pub(super) fn coreclr_steps() -> Vec<Step> {
     steps
 }
 
-pub(super) fn coreclr_no_run_steps() -> Vec<Step> {
+pub(crate) fn coreclr_no_run_steps() -> Vec<Step> {
     vec![
         coreclr_no_run_step("CoreCLR scripted play compile", "scripted_play"),
         coreclr_no_run_step("CoreCLR input injection compile", "input_injection"),
     ]
 }
 
-pub(super) fn coreclr_no_run_step(name: &'static str, test_file: &'static str) -> Step {
+pub(crate) fn coreclr_no_run_step(name: &'static str, test_file: &'static str) -> Step {
     Step::command(
         name,
         "cargo",
@@ -381,7 +381,7 @@ pub(super) fn coreclr_no_run_step(name: &'static str, test_file: &'static str) -
     .with_timeout(Duration::from_secs(180))
 }
 
-pub(super) fn isolated_coreclr_step(
+pub(crate) fn isolated_coreclr_step(
     name: &'static str,
     test_file: &'static str,
     test_name: &'static str,
@@ -407,14 +407,14 @@ pub(super) fn isolated_coreclr_step(
     .with_timeout(Duration::from_secs(300))
 }
 
-pub(super) fn gpu_steps() -> Vec<Step> {
+pub(crate) fn gpu_steps() -> Vec<Step> {
     let mut steps = gpu_runtime_steps();
     steps.extend(gpu_readback_steps());
     steps.extend(gpu_shell_steps());
     steps
 }
 
-pub(super) fn gpu_runtime_steps() -> Vec<Step> {
+pub(crate) fn gpu_runtime_steps() -> Vec<Step> {
     vec![Step::command(
         "runtime offscreen render tests",
         "cargo",
@@ -431,7 +431,7 @@ pub(super) fn gpu_runtime_steps() -> Vec<Step> {
     .with_timeout(Duration::from_secs(240))]
 }
 
-pub(super) fn gpu_readback_steps() -> Vec<Step> {
+pub(crate) fn gpu_readback_steps() -> Vec<Step> {
     vec![Step::command(
         "GPU readback tests",
         "cargo",
@@ -440,7 +440,7 @@ pub(super) fn gpu_readback_steps() -> Vec<Step> {
     .with_timeout(Duration::from_secs(180))]
 }
 
-pub(super) fn gpu_shell_steps() -> Vec<Step> {
+pub(crate) fn gpu_shell_steps() -> Vec<Step> {
     vec![Step::command(
         "shell viewport model tests",
         "cargo",
@@ -455,7 +455,7 @@ pub(super) fn gpu_shell_steps() -> Vec<Step> {
     .with_timeout(Duration::from_secs(240))]
 }
 
-pub(super) fn ui_linux_steps() -> Vec<Step> {
+pub(crate) fn ui_linux_steps() -> Vec<Step> {
     vec![
         Step::ui(
             "Linux KDE GUI preflight",
@@ -511,7 +511,7 @@ pub(super) fn ui_linux_steps() -> Vec<Step> {
     ]
 }
 
-pub(super) fn ui_mac_steps() -> Vec<Step> {
+pub(crate) fn ui_mac_steps() -> Vec<Step> {
     vec![
         Step::ui(
             "macOS GUI preflight",
@@ -584,11 +584,11 @@ pub(super) fn ui_mac_steps() -> Vec<Step> {
     ]
 }
 
-pub(super) fn dogfood_steps() -> Vec<Step> {
+pub(crate) fn dogfood_steps() -> Vec<Step> {
     Vec::new()
 }
 
-pub(super) fn dogfood_runtime_steps() -> Vec<Step> {
+pub(crate) fn dogfood_runtime_steps() -> Vec<Step> {
     vec![
         coreclr_no_run_step("CoreCLR runtime API probe compile", "runtime_api_probe"),
         isolated_coreclr_step(
@@ -599,7 +599,7 @@ pub(super) fn dogfood_runtime_steps() -> Vec<Step> {
     ]
 }
 
-pub(super) fn release_steps() -> Vec<Step> {
+pub(crate) fn release_steps() -> Vec<Step> {
     vec![
         Step::command(
             "build target and profile contract tests",
@@ -654,15 +654,15 @@ pub(super) fn release_steps() -> Vec<Step> {
     ]
 }
 
-pub(super) fn build_matrix_steps() -> Vec<Step> {
+pub(crate) fn build_matrix_steps() -> Vec<Step> {
     Vec::new()
 }
 
-pub(super) fn device_smoke_steps() -> Vec<Step> {
+pub(crate) fn device_smoke_steps() -> Vec<Step> {
     Vec::new()
 }
 
-pub(super) fn dedup_steps(steps: Vec<Step>) -> Vec<Step> {
+pub(crate) fn dedup_steps(steps: Vec<Step>) -> Vec<Step> {
     let mut unique = Vec::new();
     for step in steps {
         if !unique.iter().any(|seen| seen == &step) {
