@@ -24,9 +24,8 @@ use crate::{
         RecentProjectStatus,
     },
     service::{
-        EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorJobId,
-        EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorService,
-        ScriptChangePolicy, ScriptReloadState,
+        EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorJobSnapshot,
+        EditorService, ScriptChangePolicy, ScriptReloadState,
     },
     state::{
         console_entries_with_diagnostics, AssetEntry, ConsoleEntry, EditorDiagnostic,
@@ -2135,31 +2134,6 @@ impl EditorHost {
                 .set_selected_node_script_field(&script, &field, &value),
             None,
         )
-    }
-
-    fn enqueue_import_asset_job_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let path = match string_arg(request, "path") {
-            Ok(path) => path,
-            Err(response) => return response,
-        };
-        let label =
-            optional_string_arg(request, "label").unwrap_or_else(|| format!("Import {path}"));
-        let id = self.service.enqueue_job_request(
-            EditorJobRequest::new(EditorJobKind::ImportAssets, label)
-                .with_operation(EditorJobOperation::ImportAsset(path)),
-        );
-        EditorHostResponse::success(Some(id.as_u64().into()))
-    }
-
-    fn run_job_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let id = match u64_arg(request, "id") {
-            Ok(id) => id,
-            Err(response) => return response,
-        };
-        command_response(self.service.run_job(EditorJobId::from_u64(id)), None)
     }
 }
 
