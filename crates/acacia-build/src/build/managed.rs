@@ -12,7 +12,7 @@ use super::web_managed::{
     web_cache_token_for_files, write_dotnet_boot_config, write_web_bridge_artifacts,
     write_web_managed_config,
 };
-use super::{find_csproj, resolve_engine_paths, workspace_root, BuildContext, CliError};
+use super::{fs::find_csproj, resolve_engine_paths, workspace_root, BuildContext, CliError};
 use crate::platform::{BuildProfile, TargetPlatform};
 
 pub(super) fn managed_engine_package_defines(ctx: &BuildContext) -> String {

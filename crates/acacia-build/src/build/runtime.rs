@@ -7,7 +7,10 @@ use acacia_engine_packages::{runtime_cargo_features_for_package, ResolvedEngineP
 
 use crate::platform::TargetPlatform;
 
-use super::{copy_dir_recursive, walk_files, wasm, workspace_root, BuildContext, CliError};
+use super::{
+    fs::{copy_dir_recursive, walk_files},
+    wasm, workspace_root, BuildContext, CliError,
+};
 
 pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     let target_triple = ctx.target.rust_target();

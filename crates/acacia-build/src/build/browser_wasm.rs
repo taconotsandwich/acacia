@@ -1,7 +1,7 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
-use super::{walk_files, BuildContext, CliError};
+use super::{fs::walk_files, BuildContext, CliError};
 
 pub(super) fn clean_browser_wasm_publish_cache(
     project_root: &Path,

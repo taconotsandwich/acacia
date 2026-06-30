@@ -16,6 +16,8 @@ mod assets;
 mod browser_wasm;
 #[path = "build/content_groups.rs"]
 mod content_groups;
+#[path = "build/fs.rs"]
+mod fs;
 #[path = "build/managed.rs"]
 mod managed;
 #[path = "build/managed_tools.rs"]
@@ -41,6 +43,8 @@ use assets::{
 #[cfg(test)]
 use browser_wasm::clean_browser_wasm_publish_cache;
 use content_groups::{step_generate_catalog, step_pack_content_groups};
+#[cfg(test)]
+use fs::{copy_dir_recursive, walk_files};
 #[cfg(test)]
 use managed::msbuild_property_arg;
 use managed::step_compile_csharp;
@@ -314,54 +318,6 @@ fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliErro
     }
 
     Ok(output_dir)
-}
-
-fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), std::io::Error> {
-    std::fs::create_dir_all(dst)?;
-    for entry in std::fs::read_dir(src)? {
-        let entry = entry?;
-        let src_path = entry.path();
-        let dst_path = dst.join(entry.file_name());
-        if src_path.is_dir() {
-            copy_dir_recursive(&src_path, &dst_path)?;
-        } else {
-            std::fs::copy(&src_path, &dst_path)?;
-        }
-    }
-    Ok(())
-}
-
-fn find_csproj(dir: &Path) -> Option<PathBuf> {
-    if !dir.exists() {
-        return None;
-    }
-    let entries = std::fs::read_dir(dir).ok()?;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) == Some("csproj") {
-            return Some(path);
-        }
-    }
-    None
-}
-
-fn walk_files(dir: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
-    let mut files = Vec::new();
-    walk_files_inner(dir, &mut files)?;
-    Ok(files)
-}
-
-fn walk_files_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), std::io::Error> {
-    for entry in std::fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        if path.is_dir() {
-            walk_files_inner(&path, files)?;
-        } else {
-            files.push(path);
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_import::ImporterRegistry;
 
 use super::runtime_manifest::validated_startup_world_path;
-use super::{walk_files, BuildContext, CliError};
+use super::{fs::walk_files, BuildContext, CliError};
 
 pub(super) fn reset_build_data_dir(ctx: &BuildContext) -> Result<(), CliError> {
     let data_dir = ctx.build_dir.join("data");
