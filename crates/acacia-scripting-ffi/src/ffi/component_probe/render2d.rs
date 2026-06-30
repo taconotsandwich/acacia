@@ -1,0 +1,59 @@
+pub(super) fn exists(
+    world: &acacia_ecs::world::World,
+    entity: acacia_core::Entity,
+    kind: u32,
+) -> Option<bool> {
+    let _ = (world, entity);
+
+    match kind {
+        32 => gated_component_exists!(
+            feature = "acacia-render2d",
+            world
+                .get_component::<acacia_render2d::SpriteRenderer2D>(entity)
+                .is_some()
+        ),
+        34 => gated_component_exists!(
+            feature = "acacia-render2d",
+            world
+                .get_component::<acacia_render2d::Camera2D>(entity)
+                .is_some()
+        ),
+        36 => gated_component_exists!(
+            feature = "acacia-render2d",
+            world
+                .get_component::<acacia_render2d::Animator2D>(entity)
+                .is_some()
+        ),
+        37 => gated_component_exists!(
+            feature = "acacia-render2d",
+            world
+                .get_component::<acacia_light2d::PointLight2D>(entity)
+                .is_some()
+        ),
+        38 => gated_component_exists!(
+            feature = "acacia-render2d",
+            world
+                .get_component::<acacia_light2d::DirectionalLight2D>(entity)
+                .is_some()
+        ),
+        39 => gated_component_exists!(
+            feature = "acacia-render2d",
+            world
+                .get_component::<acacia_light2d::AmbientLight2D>(entity)
+                .is_some()
+        ),
+        40 => gated_component_exists!(
+            feature = "acacia-render2d",
+            world
+                .get_component::<acacia_light2d::ShadowCaster2D>(entity)
+                .is_some()
+        ),
+        61 => gated_component_exists!(
+            feature = "acacia-render2d",
+            world
+                .get_component::<acacia_tilemap::Tilemap>(entity)
+                .is_some()
+        ),
+        _ => None,
+    }
+}
