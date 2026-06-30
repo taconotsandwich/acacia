@@ -1,0 +1,150 @@
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct InspectorField {
+    pub group: String,
+    pub name: String,
+    pub value: String,
+    /// Whether the UI should render an editable widget for this row. The
+    /// intrinsic Transform rows and editable component fields opt in; read-only
+    /// rows (Node Id/Parent/Order, scripts, non-inline field types) stay false.
+    pub editable: bool,
+    /// Stable key the editable widget passes back when committing an edit. For
+    /// Transform rows this is "position"/"rotation"/"scale"; for component rows
+    /// it is the descriptor field NAME. Empty for non-editable rows.
+    pub field_key: String,
+    /// Component key this row edits, equal to the descriptor name and the
+    /// `node.components` table key. Empty for Transform/intrinsic rows, which
+    /// routes the UI to `edit-transform-field` instead of `edit-component-field`.
+    pub component: String,
+    /// Which Slint widget renders this row: "bool", "enum", "text", vector
+    /// kinds, "color", "asset", "node", or "none" (read-only). Derived from
+    /// the field type.
+    pub editor_kind: String,
+    /// Variant labels for an "enum" row; empty otherwise.
+    pub enum_variants: Vec<String>,
+    /// Whether this row edits a serialized C# script field rather than a
+    /// component field. Script rows route commits through `edit-script-field`
+    /// instead of `edit-component-field`; the `component` slot carries the
+    /// script key. False for all intrinsic/Transform/component rows.
+    pub is_script: bool,
+    /// Whether this field's effective value differs from the node_asset baseline.
+    /// Always false for nodes that are not part of a node instance.
+    pub is_overridden: bool,
+    /// The node_asset baseline value (formatted) shown when reverting an override;
+    /// `None` unless `is_overridden` is true.
+    pub revert_value: Option<String>,
+    /// For an expanded array element row, the element's index in the array
+    /// (`0`-based); the array-header row and every non-array row use `-1`. The
+    /// shell pairs this with `field_key`'s `name[i]` path to route element edits.
+    pub array_index: i32,
+    /// Whether this indexed row belongs to a *fixed-size* array whose slot count
+    /// is structural and cannot change (e.g. the 32 layer-name slots, where the
+    /// slot index is the layer number). Such rows keep their indexed value widget
+    /// but suppress the move-up/move-down/remove structure strip: reordering would
+    /// silently remap layer semantics across the collision matrix and a slot
+    /// cannot be deleted. False for variable-length component/script arrays, which
+    /// keep the full structure-op affordances.
+    pub fixed_size: bool,
+    /// For an "asset" reference row, the descriptor key of the asset type the
+    /// field expects (e.g. `"Texture"`, `"Material"`), taken from asset-ref
+    /// descriptors. Drives the reference picker's kind-aware filtering. `None`
+    /// when the field accepts any asset (a bare asset ref, a material-slot
+    /// reference, or a script reference) or for any non-asset row.
+    pub asset_type: Option<String>,
+}
+
+impl InspectorField {
+    pub fn new(
+        group: impl Into<String>,
+        name: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Self {
+        Self {
+            group: group.into(),
+            name: name.into(),
+            value: value.into(),
+            editable: false,
+            field_key: String::new(),
+            component: String::new(),
+            editor_kind: "none".to_string(),
+            enum_variants: Vec::new(),
+            is_script: false,
+            is_overridden: false,
+            revert_value: None,
+            array_index: -1,
+            fixed_size: false,
+            asset_type: None,
+        }
+    }
+
+    /// Mark this row as an editable Transform row and attach the key its widget
+    /// reports on commit. Leaves `component` empty so the UI routes the commit
+    /// through `edit-transform-field`; Transform fields render as text.
+    pub fn editable_with_key(mut self, key: &str) -> Self {
+        self.editable = true;
+        self.field_key = key.to_string();
+        self.editor_kind = "text".to_string();
+        self
+    }
+
+    /// Like [`InspectorField::editable_with_key`] but pins an explicit widget
+    /// kind. The 2D Transform section uses this to render `vec2` Position/Scale
+    /// rows and a scalar Rotation row, rather than the 3D `vec3`/`quat` shape the
+    /// shell otherwise infers from a `position`/`rotation`/`scale` field key.
+    pub fn editable_with_kind(mut self, key: &str, editor_kind: &str) -> Self {
+        self.editable = true;
+        self.field_key = key.to_string();
+        self.editor_kind = editor_kind.to_string();
+        self
+    }
+}
+
+/// Where a dragged node lands relative to a drop target in the hierarchy. The
+/// editor shell maps a drag-drop gesture's zone onto one of these; `move_node`
+/// turns it into a parent change plus a sibling re-ordering in a single command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DropPosition {
+    /// Insert as the target's previous sibling (same parent as the target).
+    Before,
+    /// Insert as the last child of the target.
+    Inside,
+    /// Insert as the target's next sibling (same parent as the target).
+    After,
+}
+
+/// What kind of inspector section a group of rows belongs to. Drives whether
+/// the section header offers remove/reset actions.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SectionKind {
+    /// The read-only Node block (Id/Parent/Order).
+    #[default]
+    Intrinsic,
+    /// The Transform block.
+    Transform,
+    /// An engine component.
+    Component,
+    /// An attached C# script.
+    Script,
+}
+
+/// A collapsible group of inspector rows (one component, the Transform block,
+/// etc.). Computed per selected node and flattened to rows for the UI.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InspectorSection {
+    /// Header label (component display name, "Transform", script key, ...).
+    pub title: String,
+    /// Routing key (component/script name); empty for intrinsic/Transform.
+    pub component: String,
+    /// Stable per-section fold key (selection-independent, per component-type).
+    pub fold_key: String,
+    pub kind: SectionKind,
+    pub fields: Vec<InspectorField>,
+    /// Any field in this section is overridden (node_asset-instance rollup).
+    pub is_modified: bool,
+    /// The section can be removed (components) or detached (scripts).
+    pub is_removable: bool,
+    /// Script sections can be enabled/disabled independently of their field
+    /// values. Non-script sections are always enabled.
+    pub enabled: bool,
+    /// Whether the section is currently collapsed in the UI.
+    pub collapsed: bool,
+}
