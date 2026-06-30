@@ -1,7 +1,8 @@
 use crate::{EditorBridge, MainWindow};
 use slint::ComponentHandle;
 
-use super::{string_model, MAX_VIEWPORT_DEVICE_SIZE};
+use super::model_helpers::string_model;
+use super::MAX_VIEWPORT_DEVICE_SIZE;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct ViewportSurfaceMetrics {

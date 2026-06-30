@@ -19,7 +19,7 @@ use acacia_editor::state::AssetEntry;
 use acacia_editor::state::{ComponentArrayOp, ConsoleEntry, SectionKind};
 use acacia_node::NodeFile;
 use glam::Vec3;
-use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
@@ -48,6 +48,7 @@ mod live_control;
 mod live_response;
 mod live_route;
 mod managed_declarations;
+mod model_helpers;
 mod play_actions;
 mod play_runtime;
 mod play_session;
@@ -58,6 +59,7 @@ mod project_paths;
 mod project_settings;
 mod recent_projects;
 mod script_build;
+mod selection_helpers;
 mod shell_actions;
 mod startup_packages;
 mod surface_sync;
@@ -2347,122 +2349,6 @@ fn reparent_mark_status(selected_name: &str) -> String {
     }
 }
 
-/// Wrap a list of owned ids into a Slint `[string]` model for a bridge property.
-fn string_model(values: Vec<String>) -> ModelRc<SharedString> {
-    let rows = values
-        .into_iter()
-        .map(SharedString::from)
-        .collect::<Vec<_>>();
-    ModelRc::new(VecModel::from(rows))
-}
-
-/// Collect a Slint `[string]` model into owned ids.
-fn id_vec(model: &ModelRc<SharedString>) -> Vec<String> {
-    model.iter().map(|value| value.to_string()).collect()
-}
-
-/// The set of node ids an operation should act on: the multi-selection set when
-/// it is "live" (contains the active node), otherwise just the active node, or
-/// nothing when there is no active node. Keeps a stale set from leaking into an
-/// operation after an unrelated command moved the active node out of it.
-fn effective_selection(window: &MainWindow, active: &str) -> Vec<String> {
-    let set = id_vec(
-        &window
-            .global::<EditorBridge>()
-            .get_world_hierarchy_selected_ids(),
-    );
-    if !active.is_empty() && set.iter().any(|id| id == active) {
-        set
-    } else if active.is_empty() {
-        Vec::new()
-    } else {
-        vec![active.to_string()]
-    }
-}
-
-/// Resolve a click on `clicked` into the next multi-selection set:
-/// - shift (`range`): the contiguous run between the anchor and the clicked row
-///   in the current visible order;
-/// - ctrl (`additive`): toggle the clicked id in the existing set;
-/// - plain: a single-element set.
-fn compute_selection(
-    clicked: &str,
-    additive: bool,
-    range: bool,
-    anchor: &str,
-    current: &[String],
-    visible: &[String],
-) -> Vec<String> {
-    if range && !anchor.is_empty() {
-        if let (Some(start), Some(end)) = (
-            visible.iter().position(|id| id == anchor),
-            visible.iter().position(|id| id == clicked),
-        ) {
-            let (low, high) = if start <= end {
-                (start, end)
-            } else {
-                (end, start)
-            };
-            return visible[low..=high].to_vec();
-        }
-        return vec![clicked.to_string()];
-    }
-    if additive {
-        let mut set = current.to_vec();
-        if let Some(pos) = set.iter().position(|id| id == clicked) {
-            set.remove(pos);
-        } else {
-            set.push(clicked.to_string());
-        }
-        return set;
-    }
-    vec![clicked.to_string()]
-}
-
-/// Resolve a viewport click-pick into the next multi-selection set. 3D space has
-/// no row order, so a modifier-held (`additive`) click always *toggles* the
-/// picked node in/out of the current set (matching the hierarchy's Ctrl/Cmd
-/// behavior), and an additive click on empty space (`picked` is `None`) keeps
-/// the current selection. A plain (non-additive) click replaces the set with the
-/// picked node, or leaves it unchanged when nothing was picked (today's empty-
-/// click behavior). The caller decides `additive` from `shift || control` (Slint
-/// maps Cmd to `control` on macOS).
-fn viewport_selection_toggle(
-    picked: Option<&str>,
-    current: &[String],
-    additive: bool,
-) -> Vec<String> {
-    match (additive, picked) {
-        (true, Some(picked)) => {
-            let mut set = current.to_vec();
-            if let Some(pos) = set.iter().position(|id| id == picked) {
-                set.remove(pos);
-            } else {
-                set.push(picked.to_string());
-            }
-            set
-        }
-        (true, None) => current.to_vec(),
-        (false, Some(picked)) => vec![picked.to_string()],
-        (false, None) => current.to_vec(),
-    }
-}
-
-/// Pick the active node after a selection change. It must be a member of the new
-/// set so the highlight gate ("set is honored only when it contains the active
-/// node") stays live: the clicked id when it survived, else a remaining member,
-/// else the clicked id as the single active selection when Ctrl-remove emptied
-/// the set.
-fn active_after_selection(next: &[String], clicked: &str) -> String {
-    if next.iter().any(|id| id == clicked) {
-        clicked.to_string()
-    } else if let Some(last) = next.last() {
-        last.clone()
-    } else {
-        clicked.to_string()
-    }
-}
-
 fn build_startup_host(
     project_root: &Path,
     strict: bool,
@@ -2543,24 +2429,26 @@ fn center_pixel(bytes: &[u8], width: u32, height: u32) -> [u8; 4] {
 #[cfg(test)]
 mod tests {
     use super::play_session::{play_chrome_state, play_session_state_label, PlayChromeState};
+    use super::selection_helpers::{
+        active_after_selection, compute_selection, viewport_selection_toggle,
+    };
     use super::{
-        active_after_selection, array_path_from_field_key, build_target_for_project,
-        component_array_op_from, compute_selection, editor_package_capabilities_for_project,
-        editor_surface_can_poll_pending_readback, editor_surface_should_render,
-        enabled_build_targets_for_project, encode_png, game_view_profile, game_view_profile_labels,
-        game_view_render_metrics, game_view_render_metrics_with_fallback, host_target_index,
-        host_target_token, layer_mask_bit_set, managed_menu_entries,
-        missing_editor_packages_for_project, node_asset_stem, node_create_menu_entries,
-        note_settings_apply_on_next_play, panel_point_to_buffer_px, parse_labels, parse_live_route,
-        play_can_step_one_state, play_key_name, play_should_step_state, play_text_input,
-        project_path_matches_current, project_relative_path, project_settings_categories,
+        array_path_from_field_key, build_target_for_project, component_array_op_from,
+        editor_package_capabilities_for_project, editor_surface_can_poll_pending_readback,
+        editor_surface_should_render, enabled_build_targets_for_project, encode_png,
+        game_view_profile, game_view_profile_labels, game_view_render_metrics,
+        game_view_render_metrics_with_fallback, host_target_index, host_target_token,
+        layer_mask_bit_set, managed_menu_entries, missing_editor_packages_for_project,
+        node_asset_stem, node_create_menu_entries, note_settings_apply_on_next_play,
+        panel_point_to_buffer_px, parse_labels, parse_live_route, play_can_step_one_state,
+        play_key_name, play_should_step_state, play_text_input, project_path_matches_current,
+        project_relative_path, project_settings_categories,
         render_authoring_capabilities_for_project, reparent_mark_status,
         save_world_as_filename_seed, ui_document_preview_world, unique_asset_stem,
-        unique_folder_name, viewport_selection_toggle, viewport_should_consume_play_snapshot,
-        world_open_argument, AssetEntry, ComponentArrayOp, EditorCommandErrorKind,
-        EditorCommandResult, EditorPackageCapabilities, EditorRefreshHint, EditorService,
-        LiveRoute, LiveSurface, PlayAction, PlaySessionState, RenderBufferMetrics,
-        UiDocumentPreviewMode, ViewportSurfaceMetrics,
+        unique_folder_name, viewport_should_consume_play_snapshot, world_open_argument, AssetEntry,
+        ComponentArrayOp, EditorCommandErrorKind, EditorCommandResult, EditorPackageCapabilities,
+        EditorRefreshHint, EditorService, LiveRoute, LiveSurface, PlayAction, PlaySessionState,
+        RenderBufferMetrics, UiDocumentPreviewMode, ViewportSurfaceMetrics,
     };
     use crate::managed_editor::{
         AssetActionDeclaration, AssetImporterDeclaration, AssetPreviewProviderDeclaration,
@@ -6387,7 +6275,7 @@ enabled = [{enabled}]
                 active: true,
                 script_count: 0,
                 issue_count: 0,
-                issue_tooltip: SharedString::new(),
+                issue_tooltip: slint::SharedString::new(),
             };
         bridge.set_world_hierarchy_rows(model(vec![
             hrow("0", "Chessboard", 0, false, 0, true),

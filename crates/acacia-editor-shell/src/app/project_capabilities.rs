@@ -10,7 +10,7 @@ use acacia_project::manifest::ProjectManifest;
 use crate::dock;
 use crate::EditorBridge;
 
-use super::string_model;
+use super::model_helpers::string_model;
 
 pub(super) fn enabled_build_targets_for_project(
     project_root: &Path,

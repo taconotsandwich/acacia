@@ -9,10 +9,11 @@ use slint::{ComponentHandle, SharedString};
 use crate::{EditorBridge, MainWindow};
 
 use super::command_helpers::{apply_live_node_edit, note_settings_apply_on_next_play, run_command};
+use super::model_helpers::{id_vec, string_model};
 use super::surface_sync::{sync_hierarchies_surfaces, sync_inspector_surfaces};
 use super::{
-    apply_refresh, array_path_from_field_key, component_array_op_from, id_vec, layer_mask_bit_set,
-    reparent_mark_status, request_viewport_frames, string_model, VIEWPORT_SINGLE_FRAME_REQUEST,
+    apply_refresh, array_path_from_field_key, component_array_op_from, layer_mask_bit_set,
+    reparent_mark_status, request_viewport_frames, VIEWPORT_SINGLE_FRAME_REQUEST,
 };
 
 pub(super) fn wire_inspector_actions(

@@ -14,7 +14,9 @@ use super::command_helpers::{
     apply_live_node_edit, asset_id_for_path, reveal_created_asset, run_command,
 };
 use super::console::push_console_error;
+use super::model_helpers::{id_vec, string_model};
 use super::project_paths::{node_asset_stem, unique_asset_stem};
+use super::selection_helpers::{active_after_selection, compute_selection, effective_selection};
 use super::surface_sync::{
     sync_hierarchies_surfaces, sync_hints_surfaces, sync_inspector_surfaces,
 };
@@ -23,9 +25,7 @@ use super::viewport_surfaces::{
     is_known_viewport_context_kind, set_viewport_context_kind_surfaces,
 };
 use super::{
-    active_after_selection, compute_selection, effective_selection, id_vec,
-    request_viewport_frames, string_model, VIEWPORT_SETTLE_FRAME_REQUESTS,
-    VIEWPORT_SINGLE_FRAME_REQUEST,
+    request_viewport_frames, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
 };
 
 pub(super) fn wire_world_actions(
