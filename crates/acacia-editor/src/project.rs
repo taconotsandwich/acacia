@@ -62,8 +62,8 @@ use paths::{
     normalize_asset_file_name, normalize_asset_labels, normalize_asset_path,
     normalize_script_class_name, open_project_dir_from_state, parse_asset_id, parse_bool_field,
     project_script_namespace, registry_from_entries, remove_asset_entries_for_delete,
-    retarget_same_source_asset_entries, script_template, source_path_from_registry_path,
-    writable_project_relative_file, write_project_file_atomically,
+    resolve_asset_source_file, retarget_same_source_asset_entries, script_template,
+    source_path_from_registry_path, writable_project_relative_file, write_project_file_atomically,
 };
 use scripts::{
     descriptor_status_console, load_script_behavior_manifest, report_descriptor_manifest_status,
@@ -4020,25 +4020,6 @@ fn read_import_manifest(project_dir: &Path) -> Result<ImportManifest, EditorProj
     }
 
     Ok(ImportManifest::new())
-}
-
-fn resolve_asset_source_file(
-    project_dir: &Path,
-    source_path: &str,
-) -> Result<Option<PathBuf>, EditorProjectError> {
-    let project_root = project_dir.canonicalize()?;
-    let candidate = project_dir.join(source_path);
-    if !candidate.exists() {
-        return Ok(None);
-    }
-    let canonical = candidate.canonicalize()?;
-    if !canonical.starts_with(&project_root) {
-        return Err(EditorProjectError::InvalidAssetPath(
-            source_path.to_string(),
-        ));
-    }
-
-    Ok(Some(candidate))
 }
 
 fn resolve_ui_stylesheet_source_file(

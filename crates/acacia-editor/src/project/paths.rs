@@ -16,6 +16,25 @@ pub(super) fn source_path_from_registry_path(path: &str) -> String {
         .unwrap_or_else(|| path.to_string())
 }
 
+pub(super) fn resolve_asset_source_file(
+    project_dir: &Path,
+    source_path: &str,
+) -> Result<Option<PathBuf>, EditorProjectError> {
+    let project_root = project_dir.canonicalize()?;
+    let candidate = project_dir.join(source_path);
+    if !candidate.exists() {
+        return Ok(None);
+    }
+    let canonical = candidate.canonicalize()?;
+    if !canonical.starts_with(&project_root) {
+        return Err(EditorProjectError::InvalidAssetPath(
+            source_path.to_string(),
+        ));
+    }
+
+    Ok(Some(candidate))
+}
+
 fn retarget_same_source_asset_path(path: &str, source_path: &str, target_path: &str) -> String {
     if path == source_path {
         return target_path.to_string();
