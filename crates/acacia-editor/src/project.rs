@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::path::{Component, Path, PathBuf};
 
-use acacia_api_desc::FieldDescriptor;
 use acacia_asset::{
     registry::{AssetRegistry, RegistryEntry},
     AssetKey, ImportManifest, PlatformProfile,
@@ -14,7 +13,6 @@ use acacia_import::sprite_settings::SpriteImportSettings;
 use acacia_import::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImporterRegistry};
 use acacia_node::{read_node_file, to_toml_string, write_node_file, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
-use serde::Deserialize;
 
 /// Which scaffold variant a New Project request should emit. Re-exported from
 /// `acacia_project` so the editor shell can select a template without taking a
@@ -31,9 +29,10 @@ use crate::state::{
     asset_type_for_field, editor_kind_for_field, format_component_toml,
     parse_component_field_value, AnimationKeyView, AnimationLaneView, AnimationPanelView,
     AssetEntry, AssetLifecycleState, ConsoleLevel, EditorState, InspectorField, Node,
-    NodeDimension, ScriptBehaviorEntry, ScriptDimension, TimelineClipView, TimelinePanelView,
-    TimelineTrackView,
+    NodeDimension, TimelineClipView, TimelinePanelView, TimelineTrackView,
 };
+#[cfg(test)]
+use crate::state::{ScriptBehaviorEntry, ScriptDimension};
 #[cfg(feature = "editor-package-acacia-timeline")]
 use crate::state::{TimelineSampleEdit, TimelineSampleValue};
 #[cfg(feature = "editor-package-acacia-timeline")]
@@ -41,22 +40,10 @@ use acacia_animation::{AnimationCurve, InterpolationMode, Keyframe};
 #[cfg(feature = "editor-package-acacia-timeline")]
 use glam::{Quat, Vec3};
 
-const EDITOR_SCRIPT_OUTPUT_DIR: &str = "build/editor/debug/scripts-native";
-const BEHAVIOR_MANIFEST_FILE: &str = "behavior_manifest.json";
-/// Sibling of `behavior_manifest.json` in the scripts-native output, written by
-/// `FieldScanner` from the generator's baked `GeneratedDescriptorManifest`. Holds
-/// the full typed `FieldDescriptor` set per script (keyed by `script://`), which
-/// the inspector renders and attach seeds from. `behavior_manifest.json` itself
-/// carries no fields, so this is the script-field source of truth.
-const DESCRIPTOR_MANIFEST_FILE: &str = "descriptor_manifest.json";
-/// The descriptor key prefix the source generator stamps on every script
-/// descriptor (`script://GameAssembly/<FullyQualifiedName>`). Used to recover a
-/// script's full name from its descriptor so fields attach to the matching
-/// behaviour entry.
-const SCRIPT_DESCRIPTOR_KEY_PREFIX: &str = "script://GameAssembly/";
-
 #[path = "project/build.rs"]
 mod build;
+#[path = "project/scripts.rs"]
+mod scripts;
 pub use build::{
     build_project_player, build_project_scripts, player_build_args, prepare_build_scripts_params,
     prepare_platform_build_params, run_build_scripts_blocking, run_platform_build_blocking,
@@ -70,6 +57,15 @@ use build::{
     which_on_path, workspace_root, EditorDotnetToolSource,
 };
 use build::{resolve_engine_paths, write_directory_build_props_if_available};
+use scripts::{
+    descriptor_status_console, load_script_behavior_manifest, report_descriptor_manifest_status,
+    script_manifest_console_level, EDITOR_SCRIPT_OUTPUT_DIR,
+};
+#[cfg(test)]
+use scripts::{
+    load_script_field_descriptors, parse_script_field_descriptors, DescriptorManifestStatus,
+    BEHAVIOR_MANIFEST_FILE, DESCRIPTOR_MANIFEST_FILE,
+};
 #[cfg(test)]
 use std::process::Command;
 
@@ -151,45 +147,6 @@ pub struct ProjectImportOutcome {
     pub importer_id: String,
     pub source_path: String,
     pub skipped: bool,
-}
-
-#[derive(Debug, Deserialize)]
-struct BehaviorManifestFile {
-    #[serde(rename = "schemaVersion")]
-    schema_version: u32,
-    behaviors: Vec<BehaviorManifestEntry>,
-}
-
-/// Tolerant view of `descriptor_manifest.json` for harvesting script fields. Only
-/// each descriptor's `key` (to recognise `script://` entries and recover the full
-/// name) and raw `fields` are read; the raw fields are decoded one at a time into
-/// [`FieldDescriptor`] so an unknown field type skips that field rather than the
-/// whole manifest. A missing `components`/`fields` array decodes as empty.
-#[derive(Debug, Deserialize)]
-struct DescriptorManifestFile {
-    #[serde(default)]
-    components: Vec<DescriptorManifestComponent>,
-}
-
-#[derive(Debug, Deserialize)]
-struct DescriptorManifestComponent {
-    key: String,
-    #[serde(default)]
-    fields: Vec<serde_json::Value>,
-}
-
-#[derive(Debug, Deserialize)]
-struct BehaviorManifestEntry {
-    #[serde(rename = "fullName")]
-    full_name: String,
-    name: String,
-    #[serde(rename = "typeId")]
-    type_id: u64,
-    #[serde(rename = "callbackMask")]
-    callback_mask: u8,
-    /// The script's node dimension, derived by the source generator from the C#
-    /// base class and written as `"general"`/`"2d"`/`"3d"`.
-    dimension: String,
 }
 
 impl AssetFilesystemOperation {
@@ -575,237 +532,6 @@ pub fn open_project_into_state(
         name: project_name,
         project_dir,
     })
-}
-
-fn load_script_behavior_manifest(
-    project_dir: &Path,
-) -> Result<(Vec<ScriptBehaviorEntry>, DescriptorManifestStatus), EditorProjectError> {
-    let manifest_path = project_dir
-        .join(EDITOR_SCRIPT_OUTPUT_DIR)
-        .join(BEHAVIOR_MANIFEST_FILE);
-    if !manifest_path.exists() {
-        return Err(EditorProjectError::BehaviorManifestUnavailable(format!(
-            "{}; run Build Scripts to generate compiled script discovery",
-            manifest_path.display()
-        )));
-    }
-
-    let text = std::fs::read_to_string(&manifest_path)?;
-    let parsed: BehaviorManifestFile = serde_json::from_str(&text).map_err(|err| {
-        EditorProjectError::BehaviorManifestInvalid(format!("{}: {err}", manifest_path.display()))
-    })?;
-    // Accept only the current schema. New manifest shapes must update the editor
-    // and generator together instead of relying on hidden forward compatibility.
-    if parsed.schema_version != 1 {
-        return Err(EditorProjectError::BehaviorManifestInvalid(format!(
-            "{}: unsupported schema version {}",
-            manifest_path.display(),
-            parsed.schema_version
-        )));
-    }
-
-    // The serialized field descriptors live in the sibling `descriptor_manifest.json`
-    // (each script is a `scripting`-category component descriptor keyed by full
-    // name), not in `behavior_manifest.json`. Load them best-effort and attach by
-    // full name so the inspector can render typed, editable script-field rows. A
-    // missing or malformed descriptor manifest leaves every script field-less,
-    // which degrades to the header-only inspector — never a load failure.
-    let (mut script_fields, descriptor_status) = load_script_field_descriptors(project_dir);
-
-    let mut behaviors = Vec::with_capacity(parsed.behaviors.len());
-    for entry in parsed.behaviors {
-        let Some(dimension) = ScriptDimension::from_wire_key(&entry.dimension) else {
-            return Err(EditorProjectError::BehaviorManifestInvalid(format!(
-                "{}: behavior {} has unsupported dimension {:?}; expected general, 2d, or 3d",
-                manifest_path.display(),
-                entry.full_name,
-                entry.dimension
-            )));
-        };
-        behaviors.push(ScriptBehaviorEntry {
-            fields: script_fields.remove(&entry.full_name).unwrap_or_default(),
-            full_name: entry.full_name,
-            simple_name: entry.name,
-            type_id: entry.type_id,
-            callback_mask: entry.callback_mask,
-            dimension,
-        });
-    }
-    behaviors.sort_by(|a, b| {
-        a.full_name
-            .cmp(&b.full_name)
-            .then_with(|| a.type_id.cmp(&b.type_id))
-    });
-    behaviors.dedup_by(|a, b| a.full_name == b.full_name);
-    Ok((behaviors, descriptor_status))
-}
-
-/// How the sibling `descriptor_manifest.json` load went. Tracked alongside the
-/// harvested fields so the caller can emit one clear console message: every
-/// non-`Loaded` state leaves scripts field-less in the inspector, and the user
-/// deserves to know *why* (rather than silently seeing header-only scripts, the
-/// dogfooding silent path). Rendering stays forward-compatible regardless — the
-/// status drives only the console, never the field map.
-#[derive(Clone, Debug, Eq, PartialEq)]
-enum DescriptorManifestStatus {
-    /// The manifest was read and parsed. Scripts carry their fields.
-    Loaded,
-    /// No `descriptor_manifest.json` next to the behaviour manifest. Normal for a
-    /// never-built project or an older `FieldScanner`; only worth a console note
-    /// when behaviours nonetheless exist (so the build is stale/partial).
-    Absent,
-    /// The file exists but could not be read (IO error) or parsed (malformed JSON).
-    /// A real fault: the build wrote a broken manifest. Carries the path for the
-    /// console message.
-    Broken(PathBuf),
-}
-
-/// Load every script's serialized field descriptors from `descriptor_manifest.json`,
-/// keyed by the script's fully qualified name. The manifest lists one descriptor
-/// per script (recognised by the `script://GameAssembly/` key prefix the generator
-/// stamps); each descriptor's `fields` carry the same `FieldDescriptor` shape used
-/// for engine components, so the inspector can render and seed them directly.
-///
-/// This is best-effort and tolerant by design: a missing or malformed manifest
-/// yields an empty map (the inspector then shows the script header alone), and a
-/// single field whose `ty` the editor cannot decode (e.g. a future field-type kind)
-/// is skipped rather than failing its whole script. That keeps the editor
-/// forward-compatible with a newer generator without a schema bump here. The
-/// returned [`DescriptorManifestStatus`] lets the caller report *why* fields are
-/// missing without changing this forward-compatible rendering.
-fn load_script_field_descriptors(
-    project_dir: &Path,
-) -> (
-    HashMap<String, Vec<FieldDescriptor>>,
-    DescriptorManifestStatus,
-) {
-    let manifest_path = project_dir
-        .join(EDITOR_SCRIPT_OUTPUT_DIR)
-        .join(DESCRIPTOR_MANIFEST_FILE);
-    if !manifest_path.exists() {
-        return (HashMap::new(), DescriptorManifestStatus::Absent);
-    }
-    let Ok(text) = std::fs::read_to_string(&manifest_path) else {
-        return (
-            HashMap::new(),
-            DescriptorManifestStatus::Broken(manifest_path),
-        );
-    };
-    let fields = parse_script_field_descriptors(&text);
-    // The body parsed but yielded nothing decodable (truncated, wrong shape, or
-    // non-script content). Treat as broken so the user is told rather than seeing
-    // silent field-less scripts; an empty-but-valid manifest with zero scripts is
-    // indistinguishable here and harmless to flag.
-    if fields.is_empty() && serde_json::from_str::<DescriptorManifestFile>(&text).is_err() {
-        return (fields, DescriptorManifestStatus::Broken(manifest_path));
-    }
-    (fields, DescriptorManifestStatus::Loaded)
-}
-
-/// Parse the script field descriptors out of a `descriptor_manifest.json` body.
-/// Split from [`load_script_field_descriptors`] so it can be exercised without a
-/// filesystem fixture. Tolerant: a manifest that does not parse, a non-script
-/// descriptor, or an individual field with an undecodable type are all skipped.
-fn parse_script_field_descriptors(text: &str) -> HashMap<String, Vec<FieldDescriptor>> {
-    let Ok(manifest) = serde_json::from_str::<DescriptorManifestFile>(text) else {
-        return HashMap::new();
-    };
-    let mut by_full_name = HashMap::new();
-    for descriptor in manifest.components {
-        let Some(full_name) = descriptor.key.strip_prefix(SCRIPT_DESCRIPTOR_KEY_PREFIX) else {
-            // Engine component descriptors share this file's shape but are not
-            // scripts; only `script://`-keyed entries map to script behaviours.
-            continue;
-        };
-        // Decode each field independently so one undecodable type does not drop
-        // the rest of the script's fields.
-        let fields = descriptor
-            .fields
-            .into_iter()
-            .filter_map(|field| serde_json::from_value::<FieldDescriptor>(field).ok())
-            .collect();
-        by_full_name.insert(full_name.to_string(), fields);
-    }
-    by_full_name
-}
-
-/// Decide how loudly to report a failed script-behavior-manifest load when
-/// opening a project. A missing manifest is the normal state of a project that
-/// has never run Build Scripts, so it should not surface as an error:
-///
-/// - No `Script` assets at all: the manifest is expected to be absent and there
-///   is nothing for the user to do yet, so report at `Info`.
-/// - `Script` assets exist but the manifest is missing: actionable but not a
-///   fault, so report at `Warn` ("run Build Scripts").
-/// - Any other failure (invalid manifest, IO error): a real problem, `Error`.
-fn script_manifest_console_level(
-    project_has_scripts: bool,
-    err: &EditorProjectError,
-) -> ConsoleLevel {
-    match err {
-        EditorProjectError::BehaviorManifestUnavailable(_) => {
-            if project_has_scripts {
-                ConsoleLevel::Warn
-            } else {
-                ConsoleLevel::Info
-            }
-        }
-        _ => ConsoleLevel::Error,
-    }
-}
-
-/// Emit one console message describing why scripts may show no inspector fields,
-/// based on how the descriptor manifest load went. Called once per behaviour
-/// manifest load (project open and Build Scripts), so it is not spammy.
-///
-/// - `Loaded`: nothing to report.
-/// - `Absent` with no behaviours: silent (a never-built project has nothing yet).
-/// - `Absent` with behaviours: a stale/partial build wrote behaviours but no field
-///   descriptors, so the inspector shows header-only scripts -> `Warn` + remedy.
-/// - `Broken`: the manifest exists but is unreadable/unparseable -> `Error` naming
-///   the path and the remedy. The rendering still degrades gracefully (no fields).
-fn report_descriptor_manifest_status(
-    state: &mut EditorState,
-    status: &DescriptorManifestStatus,
-    has_behaviors: bool,
-) {
-    if let Some((level, message)) = descriptor_status_console(status, has_behaviors) {
-        match level {
-            ConsoleLevel::Warn => state.report_warn(message, "scripting"),
-            ConsoleLevel::Error => state.report_error(message, "scripting"),
-            ConsoleLevel::Info => state.report_info(message, "scripting"),
-        }
-    }
-}
-
-/// Map a descriptor-manifest status to the console line (and severity) the user
-/// should see, or `None` when nothing is worth reporting. Shared by the
-/// project-open path (which reports directly) and the Build Scripts path (which
-/// carries the message in [`BuildOutcome::descriptor_warning`] for the UI thread).
-fn descriptor_status_console(
-    status: &DescriptorManifestStatus,
-    has_behaviors: bool,
-) -> Option<(ConsoleLevel, String)> {
-    match status {
-        DescriptorManifestStatus::Loaded => None,
-        DescriptorManifestStatus::Absent => has_behaviors.then(|| {
-            (
-                ConsoleLevel::Warn,
-                "script field descriptors (descriptor_manifest.json) were not found; scripts \
-                 will show no editable fields in the inspector. Run Build Scripts to regenerate \
-                 them."
-                    .to_string(),
-            )
-        }),
-        DescriptorManifestStatus::Broken(path) => Some((
-            ConsoleLevel::Error,
-            format!(
-                "script field descriptors at {} could not be read; scripts will show no editable \
-                 fields in the inspector. Run Build Scripts to regenerate them.",
-                path.display()
-            ),
-        )),
-    }
 }
 
 pub fn save_project_world_from_state(state: &EditorState) -> Result<(), EditorProjectError> {
