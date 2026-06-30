@@ -1,0 +1,673 @@
+use std::time::Duration;
+
+use super::{Step, UiPlatform};
+
+pub(super) fn headless_validation_steps() -> Vec<Step> {
+    let mut steps = fast_steps();
+    steps.extend(editor_steps());
+    steps.extend(replay_steps());
+    steps.extend(ui_doc_steps());
+    steps.extend(input_steps());
+    steps.extend(viewport_steps());
+    steps.extend(tilemap_steps());
+    steps.extend(coreclr_steps());
+    steps.extend(gpu_steps());
+    steps.extend(dogfood_steps());
+    steps.extend(dogfood_runtime_steps());
+    dedup_steps(steps)
+}
+
+pub(super) fn all_steps() -> Vec<Step> {
+    let mut steps = headless_validation_steps();
+    steps.extend(ui_linux_steps());
+    steps.extend(ui_mac_steps());
+    steps.extend(release_steps());
+    steps.extend(build_matrix_steps());
+    steps.extend(device_smoke_steps());
+    dedup_steps(steps)
+}
+
+pub(super) fn mac_steps() -> Vec<Step> {
+    let mut steps = headless_validation_steps();
+    steps.extend(ui_mac_steps());
+    dedup_steps(steps)
+}
+
+pub(super) fn linux_steps() -> Vec<Step> {
+    let mut steps = headless_validation_steps();
+    steps.extend(ui_linux_steps());
+    dedup_steps(steps)
+}
+
+pub(super) fn android_steps() -> Vec<Step> {
+    headless_validation_steps()
+}
+
+pub(super) fn fast_steps() -> Vec<Step> {
+    vec![
+        Step::command("rustfmt check", "cargo", vec!["fmt", "--check"])
+            .with_timeout(Duration::from_secs(120)),
+        Step::command(
+            "editor baseline clippy",
+            "cargo",
+            vec![
+                "clippy",
+                "--no-deps",
+                "-p",
+                "acacia-dev",
+                "-p",
+                "acacia-cli",
+                "-p",
+                "acacia-editor",
+                "-p",
+                "acacia-editor-runtime",
+                "-p",
+                "acacia-editor-mcp",
+                "--all-targets",
+            ],
+        )
+        .with_timeout(Duration::from_secs(600)),
+        Step::command(
+            "dev runner unit tests",
+            "cargo",
+            vec!["test", "-p", "acacia-dev"],
+        )
+        .with_timeout(Duration::from_secs(90)),
+        Step::command(
+            "editor crate unit and integration tests",
+            "cargo",
+            vec!["test", "-p", "acacia-editor"],
+        )
+        .with_timeout(Duration::from_secs(240)),
+        Step::command(
+            "editor runtime ordinary tests",
+            "cargo",
+            vec!["test", "-p", "acacia-editor-runtime"],
+        )
+        .with_timeout(Duration::from_secs(240)),
+        Step::command(
+            "editor shell unit tests",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-shell",
+                "--bin",
+                "acacia-editor-shell",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "editor CLI session tests",
+            "cargo",
+            vec!["test", "-p", "acacia-cli", "editor::"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "MCP protocol tests",
+            "cargo",
+            vec!["test", "-p", "acacia-editor-mcp"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "C# Engine tests",
+            "dotnet",
+            vec![
+                "test",
+                "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
+                "--nologo",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "C# Editor tests",
+            "dotnet",
+            vec![
+                "test",
+                "dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj",
+                "--nologo",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "C# FieldScanner tests",
+            "dotnet",
+            vec![
+                "test",
+                "dotnet/Acacia/FieldScanner/Tests/ScannerTests.csproj",
+                "--nologo",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "generated FFI binding consistency",
+            "cargo",
+            vec!["run", "-p", "acacia-dev", "--", "check-bindgen"],
+        )
+        .with_timeout(Duration::from_secs(300)),
+    ]
+}
+
+pub(super) fn editor_steps() -> Vec<Step> {
+    vec![
+        Step::command(
+            "editor workflow tests",
+            "cargo",
+            vec!["test", "-p", "acacia-editor", "--test", "workflows"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "editor UX snapshot tests",
+            "cargo",
+            vec!["test", "-p", "acacia-editor", "--test", "ux_snapshots"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "editor CLI session tests",
+            "cargo",
+            vec!["test", "-p", "acacia-cli", "editor::"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+    ]
+}
+
+pub(super) fn replay_steps() -> Vec<Step> {
+    vec![
+        Step::command(
+            "editor protocol replay unit tests",
+            "cargo",
+            vec!["test", "-p", "acacia-editor", "protocol::tests::"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "editor route schema contract tests",
+            "cargo",
+            vec!["test", "-p", "acacia-editor", "route_descriptor_contract"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "editor route inventory and replay UX snapshot",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor",
+                "--test",
+                "ux_snapshots",
+                "route_schema_and_session_replay",
+            ],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "editor CLI replay tests",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-cli",
+                "editor::session_log_records_replayable_requests_and_responses",
+            ],
+        )
+        .with_timeout(Duration::from_secs(180)),
+    ]
+}
+
+pub(super) fn ui_doc_steps() -> Vec<Step> {
+    vec![Step::command(
+        "UI document style and linked CSS UX snapshot",
+        "cargo",
+        vec![
+            "test",
+            "-p",
+            "acacia-editor",
+            "--test",
+            "ux_snapshots",
+            "ui_document_style",
+        ],
+    )
+    .with_timeout(Duration::from_secs(180))]
+}
+
+pub(super) fn input_steps() -> Vec<Step> {
+    vec![
+        Step::command(
+            "editor input route UX snapshot",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor",
+                "--test",
+                "ux_snapshots",
+                "input_route",
+            ],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        coreclr_no_run_step("CoreCLR input injection compile", "input_injection"),
+    ]
+}
+
+pub(super) fn viewport_steps() -> Vec<Step> {
+    vec![
+        Step::command(
+            "UI canvas viewport pointer mapping",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-ui",
+                "scaled_overlay_pointer_maps_viewport_position_to_canvas_layout",
+            ],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "editor shell viewport reload model",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-shell",
+                "--test",
+                "viewport_render",
+                "reload_world_does_not_accumulate_entities",
+            ],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "editor shell viewport command surface",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-shell",
+                "--test",
+                "viewport_render",
+                "execute_command_runs_builtins_on_preview_world",
+            ],
+        )
+        .with_timeout(Duration::from_secs(180)),
+    ]
+}
+
+pub(super) fn tilemap_steps() -> Vec<Step> {
+    vec![
+        Step::command(
+            "tilemap visible range tests",
+            "cargo",
+            vec!["test", "-p", "acacia-tilemap", "visible_range"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "tilemap frame prep tests",
+            "cargo",
+            vec!["test", "-p", "acacia-tilemap", "frame_prep"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "tilemap isometric picking tests",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-tilemap",
+                "isometric_cell_from_local_picks_the_containing_diamond",
+            ],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "tilemap end-to-end viewport tests",
+            "cargo",
+            vec!["test", "-p", "acacia-tilemap", "--test", "end_to_end"],
+        )
+        .with_timeout(Duration::from_secs(240)),
+        Step::command(
+            "tilemap collision integration tests",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-tilemap",
+                "--test",
+                "collision_integration",
+            ],
+        )
+        .with_timeout(Duration::from_secs(240)),
+        Step::command(
+            "tilemap shader parse tests",
+            "cargo",
+            vec!["test", "-p", "acacia-tilemap", "--test", "shader_parse"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+    ]
+}
+
+pub(super) fn coreclr_steps() -> Vec<Step> {
+    let mut steps = coreclr_no_run_steps();
+    steps.extend([
+        isolated_coreclr_step(
+            "CoreCLR scripted play",
+            "scripted_play",
+            "coreclr_script_executes_and_mutates_transform",
+        ),
+        isolated_coreclr_step(
+            "CoreCLR input injection",
+            "input_injection",
+            "injected_keys_reach_a_script_via_the_keyboard_api",
+        ),
+    ]);
+    steps
+}
+
+pub(super) fn coreclr_no_run_steps() -> Vec<Step> {
+    vec![
+        coreclr_no_run_step("CoreCLR scripted play compile", "scripted_play"),
+        coreclr_no_run_step("CoreCLR input injection compile", "input_injection"),
+    ]
+}
+
+pub(super) fn coreclr_no_run_step(name: &'static str, test_file: &'static str) -> Step {
+    Step::command(
+        name,
+        "cargo",
+        vec![
+            "test",
+            "-p",
+            "acacia-editor-runtime",
+            "--test",
+            test_file,
+            "--no-run",
+        ],
+    )
+    .with_timeout(Duration::from_secs(180))
+}
+
+pub(super) fn isolated_coreclr_step(
+    name: &'static str,
+    test_file: &'static str,
+    test_name: &'static str,
+) -> Step {
+    Step::command(
+        name,
+        "cargo",
+        vec![
+            "test",
+            "-p",
+            "acacia-editor-runtime",
+            "--test",
+            test_file,
+            test_name,
+            "--",
+            "--ignored",
+            "--exact",
+            "--test-threads=1",
+        ],
+    )
+    .with_env("RUST_TEST_THREADS", "1")
+    .with_env("ACACIA_VERIFY_STRICT_CORECLR", "1")
+    .with_timeout(Duration::from_secs(300))
+}
+
+pub(super) fn gpu_steps() -> Vec<Step> {
+    let mut steps = gpu_runtime_steps();
+    steps.extend(gpu_readback_steps());
+    steps.extend(gpu_shell_steps());
+    steps
+}
+
+pub(super) fn gpu_runtime_steps() -> Vec<Step> {
+    vec![Step::command(
+        "runtime offscreen render tests",
+        "cargo",
+        vec![
+            "test",
+            "-p",
+            "acacia-editor-runtime",
+            "--test",
+            "render_frame",
+            "--",
+            "--ignored",
+        ],
+    )
+    .with_timeout(Duration::from_secs(240))]
+}
+
+pub(super) fn gpu_readback_steps() -> Vec<Step> {
+    vec![Step::command(
+        "GPU readback tests",
+        "cargo",
+        vec!["test", "-p", "acacia-gpu", "--test", "texture_readback"],
+    )
+    .with_timeout(Duration::from_secs(180))]
+}
+
+pub(super) fn gpu_shell_steps() -> Vec<Step> {
+    vec![Step::command(
+        "shell viewport model tests",
+        "cargo",
+        vec![
+            "test",
+            "-p",
+            "acacia-editor-shell",
+            "--test",
+            "viewport_render",
+        ],
+    )
+    .with_timeout(Duration::from_secs(240))]
+}
+
+pub(super) fn ui_linux_steps() -> Vec<Step> {
+    vec![
+        Step::ui(
+            "Linux KDE GUI preflight",
+            UiPlatform::LinuxKde,
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-dev",
+                "tests::linux_ui_preflight",
+                "--",
+                "--ignored",
+                "--exact",
+            ],
+        )
+        .with_timeout(Duration::from_secs(60)),
+        Step::ui(
+            "Linux KDE viewport render readback",
+            UiPlatform::LinuxKde,
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-shell",
+                "--test",
+                "viewport_render",
+                "reload_world_preserves_editor_camera",
+                "--",
+                "--exact",
+                "--test-threads=1",
+            ],
+        )
+        .with_env("RUST_TEST_THREADS", "1")
+        .with_timeout(Duration::from_secs(240)),
+        Step::ui(
+            "Linux KDE viewport resize readback",
+            UiPlatform::LinuxKde,
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-shell",
+                "--test",
+                "viewport_render",
+                "resize_changes_readback_dimensions",
+                "--",
+                "--exact",
+                "--test-threads=1",
+            ],
+        )
+        .with_env("RUST_TEST_THREADS", "1")
+        .with_timeout(Duration::from_secs(240)),
+    ]
+}
+
+pub(super) fn ui_mac_steps() -> Vec<Step> {
+    vec![
+        Step::ui(
+            "macOS GUI preflight",
+            UiPlatform::MacOs,
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-dev",
+                "tests::mac_ui_preflight",
+                "--",
+                "--ignored",
+                "--exact",
+            ],
+        )
+        .with_timeout(Duration::from_secs(60)),
+        Step::ui(
+            "macOS native editor window automation",
+            UiPlatform::MacOs,
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-dev",
+                "tests::mac_ui_native_editor_smoke",
+                "--",
+                "--ignored",
+                "--exact",
+                "--test-threads=1",
+            ],
+        )
+        .with_env("RUST_TEST_THREADS", "1")
+        .with_timeout(Duration::from_secs(900)),
+        Step::ui(
+            "macOS viewport render readback",
+            UiPlatform::MacOs,
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-shell",
+                "--test",
+                "viewport_render",
+                "reload_world_preserves_editor_camera",
+                "--",
+                "--exact",
+                "--test-threads=1",
+            ],
+        )
+        .with_env("RUST_TEST_THREADS", "1")
+        .with_timeout(Duration::from_secs(240)),
+        Step::ui(
+            "macOS viewport resize readback",
+            UiPlatform::MacOs,
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-shell",
+                "--test",
+                "viewport_render",
+                "resize_changes_readback_dimensions",
+                "--",
+                "--exact",
+                "--test-threads=1",
+            ],
+        )
+        .with_env("RUST_TEST_THREADS", "1")
+        .with_timeout(Duration::from_secs(240)),
+    ]
+}
+
+pub(super) fn dogfood_steps() -> Vec<Step> {
+    Vec::new()
+}
+
+pub(super) fn dogfood_runtime_steps() -> Vec<Step> {
+    vec![
+        coreclr_no_run_step("CoreCLR runtime API probe compile", "runtime_api_probe"),
+        isolated_coreclr_step(
+            "CoreCLR runtime API probe",
+            "runtime_api_probe",
+            "runtime_window_input_and_asset_server_apis",
+        ),
+    ]
+}
+
+pub(super) fn release_steps() -> Vec<Step> {
+    vec![
+        Step::command(
+            "build target and profile contract tests",
+            "cargo",
+            vec!["test", "-p", "acacia-cli", "platform::"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "desktop bundle contract tests",
+            "cargo",
+            vec!["test", "-p", "acacia-cli", "bundle::test_bundle_"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "editor build route streaming tests",
+            "cargo",
+            vec!["test", "-p", "acacia-editor", "run_streaming_command"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "release minimal CLI build",
+            "cargo",
+            vec![
+                "build",
+                "-p",
+                "acacia-cli",
+                "--release",
+                "--no-default-features",
+            ],
+        )
+        .with_timeout(Duration::from_secs(600)),
+        Step::command(
+            "release full CLI build",
+            "cargo",
+            vec![
+                "build",
+                "-p",
+                "acacia-cli",
+                "--release",
+                "--no-default-features",
+                "--features",
+                "full",
+            ],
+        )
+        .with_timeout(Duration::from_secs(600)),
+        Step::command(
+            "release editor shell build",
+            "cargo",
+            vec!["build", "-p", "acacia-editor-shell", "--release"],
+        )
+        .with_timeout(Duration::from_secs(600)),
+    ]
+}
+
+pub(super) fn build_matrix_steps() -> Vec<Step> {
+    Vec::new()
+}
+
+pub(super) fn device_smoke_steps() -> Vec<Step> {
+    Vec::new()
+}
+
+pub(super) fn dedup_steps(steps: Vec<Step>) -> Vec<Step> {
+    let mut unique = Vec::new();
+    for step in steps {
+        if !unique.iter().any(|seen| seen == &step) {
+            unique.push(step);
+        }
+    }
+    unique
+}
