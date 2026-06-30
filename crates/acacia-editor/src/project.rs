@@ -39,6 +39,8 @@ mod data_inspector;
 mod import_edit;
 #[path = "project/import_inspector.rs"]
 mod import_inspector;
+#[path = "project/journal.rs"]
+mod journal;
 #[path = "project/material_inspector.rs"]
 mod material_inspector;
 #[path = "project/paths.rs"]
@@ -74,6 +76,8 @@ use data_inspector::DATA_HINT_GROUP;
 use data_inspector::{data_inspector_fields, data_kind_label, data_type_name_for_entry};
 use import_edit::set_project_asset_import_field_journaled;
 use import_inspector::import_inspector_fields;
+use journal::{AssetFileMove, AssetFileRewrite};
+pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};
 use material_inspector::material_inspector_fields;
 use paths::{
     apply_asset_file_moves, asset_name, editor_asset_trash_file, existing_project_relative_file,
@@ -129,45 +133,6 @@ pub struct LoadedProjectInfo {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct AssetFilesystemOperation {
-    pub label: String,
-    project_dir: PathBuf,
-    before_registry_toml: String,
-    after_registry_toml: String,
-    moves: Vec<AssetFileMove>,
-    /// In-place file rewrites snapshotted with their before/after bytes. Used by
-    /// `set_asset_field` to journal a material source edit; empty for the
-    /// move/rename/delete operations, which mutate the registry and file paths
-    /// instead. On undo the `before` bytes are restored; on redo the `after`
-    /// bytes are reapplied. Each rewritten asset is reimported afterwards.
-    rewrites: Vec<AssetFileRewrite>,
-}
-
-/// An in-place rewrite of a single asset file, capturing the bytes before and
-/// after the edit so undo/redo can restore either state exactly.
-///
-/// The rewritten `file` is either a material `.acaciadata` source (edited in
-/// place) or an import-settings sidecar (`.spriteimport` / `.audioimport`) that
-/// sits *next to* the source. `reimport_file` names the file whose importer must
-/// re-run after the rewrite — equal to `file` for materials, but the *source*
-/// asset for sidecars, since the importer keys off the source, not the sidecar.
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct AssetFileRewrite {
-    /// Absolute path to the rewritten file (source or sidecar).
-    file: PathBuf,
-    /// Absolute path to reimport after the rewrite (the source asset).
-    reimport_file: PathBuf,
-    /// The asset id whose source this file is, so undo/redo can reimport it.
-    asset_id: AssetId,
-    /// Whether the rewrite *created* `file` (it did not exist before). On undo a
-    /// created file is deleted rather than restored to its (empty) prior bytes,
-    /// so undoing the very first sidecar edit leaves no stray sidecar behind.
-    created: bool,
-    before_bytes: Vec<u8>,
-    after_bytes: Vec<u8>,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProjectImportOptions {
     pub force: bool,
     pub importer_id: Option<String>,
@@ -193,129 +158,6 @@ pub struct ProjectImportOutcome {
     pub importer_id: String,
     pub source_path: String,
     pub skipped: bool,
-}
-
-impl AssetFilesystemOperation {
-    pub fn has_effect(&self) -> bool {
-        self.before_registry_toml != self.after_registry_toml
-            || !self.moves.is_empty()
-            || self
-                .rewrites
-                .iter()
-                .any(|rewrite| rewrite.before_bytes != rewrite.after_bytes)
-    }
-
-    pub fn undo(&self) -> Result<(), EditorProjectError> {
-        apply_asset_file_moves(
-            self.moves
-                .iter()
-                .rev()
-                .cloned()
-                .map(AssetFileMove::reversed),
-        )?;
-        std::fs::write(
-            self.project_dir.join("assets.registry"),
-            &self.before_registry_toml,
-        )?;
-        for rewrite in &self.rewrites {
-            if rewrite.created {
-                // The edit created this file (a fresh sidecar). Undo removes it
-                // rather than leaving an empty file, restoring the "no sidecar"
-                // state exactly.
-                if rewrite.file.exists() {
-                    std::fs::remove_file(&rewrite.file)?;
-                }
-            } else {
-                write_project_file_atomically(&rewrite.file, &rewrite.before_bytes)?;
-            }
-            self.reimport_rewritten(rewrite)?;
-        }
-        Ok(())
-    }
-
-    pub fn redo(&self) -> Result<(), EditorProjectError> {
-        apply_asset_file_moves(self.moves.iter().cloned())?;
-        std::fs::write(
-            self.project_dir.join("assets.registry"),
-            &self.after_registry_toml,
-        )?;
-        for rewrite in &self.rewrites {
-            write_project_file_atomically(&rewrite.file, &rewrite.after_bytes)?;
-            self.reimport_rewritten(rewrite)?;
-        }
-        Ok(())
-    }
-
-    /// Reimport the source asset behind a rewritten file so a running viewport
-    /// observes the restored/reapplied bytes. For a sidecar rewrite this is the
-    /// *source* asset (the importer keys off the source, not the sidecar).
-    /// Best-effort: an import failure (e.g. the asset has no importer) is not
-    /// fatal to the undo/redo itself.
-    fn reimport_rewritten(&self, rewrite: &AssetFileRewrite) -> Result<(), EditorProjectError> {
-        let _ = rewrite.asset_id;
-        let _ = import_project_file(
-            &self.project_dir,
-            &rewrite.reimport_file,
-            ProjectImportOptions::new(true),
-        );
-        Ok(())
-    }
-}
-
-/// An undoable in-place rewrite of a single `ProjectSettings/<key>.acaciadata`
-/// file. Parallel to [`AssetFileRewrite`] but with no registry or reimport:
-/// settings files are plain TOML the runtime loads per provider, so undo/redo
-/// only restore the file bytes (or delete a file the edit created). The `label`
-/// matches the engine command-history entry [`EditorState::record_settings_edit`]
-/// stamped, so the service journal fires this in lockstep with `state.undo()`.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct SettingsFileRewrite {
-    pub label: String,
-    /// Absolute path to the rewritten `.acaciadata` file.
-    file: PathBuf,
-    /// Whether the edit *created* `file` (it did not exist before). On undo a
-    /// created file is deleted rather than restored to empty bytes, mirroring the
-    /// sidecar `created` semantics.
-    created: bool,
-    before_bytes: Vec<u8>,
-    after_bytes: Vec<u8>,
-}
-
-impl SettingsFileRewrite {
-    pub fn has_effect(&self) -> bool {
-        self.before_bytes != self.after_bytes
-    }
-
-    pub fn undo(&self) -> Result<(), EditorProjectError> {
-        if self.created {
-            if self.file.exists() {
-                std::fs::remove_file(&self.file)?;
-            }
-        } else {
-            write_project_file_atomically(&self.file, &self.before_bytes)?;
-        }
-        Ok(())
-    }
-
-    pub fn redo(&self) -> Result<(), EditorProjectError> {
-        write_project_file_atomically(&self.file, &self.after_bytes)?;
-        Ok(())
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct AssetFileMove {
-    from: PathBuf,
-    to: PathBuf,
-}
-
-impl AssetFileMove {
-    fn reversed(self) -> Self {
-        Self {
-            from: self.to,
-            to: self.from,
-        }
-    }
 }
 
 #[derive(Debug, thiserror::Error)]

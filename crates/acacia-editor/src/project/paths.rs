@@ -8,7 +8,7 @@ use acacia_core::AssetId;
 
 use crate::state::EditorState;
 
-use super::{AssetFileMove, EditorProjectError};
+use super::{journal::AssetFileMove, EditorProjectError};
 
 pub(super) fn source_path_from_registry_path(path: &str) -> String {
     path.split_once('#')
