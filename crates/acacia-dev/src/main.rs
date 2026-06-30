@@ -236,60 +236,108 @@ fn build_bundle(args: Vec<String>) -> Result<(), String> {
     }
     let root = workspace_root()?;
     require_tool_in_path("cargo")?;
-    require_tool_in_path("dotnet")?;
-    let platform = HostPlatform::detect()?;
+    if options.bundle_profile == BundleProfile::Desktop {
+        require_tool_in_path("dotnet")?;
+    }
     let profile = if options.release { "release" } else { "debug" };
     let dotnet_config = if options.release { "Release" } else { "Debug" };
     let app_dir = root.join("target/dev-app/acacia.app");
     let linux_bundle_dir = root.join("target/dev-bundle/acacia");
+    let headless_bundle_dir = root.join("target/dev-bundle/acacia-headless");
 
     if options.clean {
         remove_dir_if_exists(&app_dir)?;
         remove_dir_if_exists(&root.join("target/dev-app/acacia-launcher.app"))?;
         remove_dir_if_exists(&linux_bundle_dir)?;
-        clean_dotnet(&root, dotnet_config)?;
-        for package in ["acacia-editor-shell", "acacia-launcher"] {
+        remove_dir_if_exists(&headless_bundle_dir)?;
+        if options.bundle_profile == BundleProfile::Desktop {
+            clean_dotnet(&root, dotnet_config)?;
+        }
+        let packages: &[&str] = match options.bundle_profile {
+            BundleProfile::Desktop => &["acacia-editor-shell", "acacia-launcher", "acacia-cli"],
+            BundleProfile::Headless => &["acacia-cli"],
+        };
+        for package in packages {
             run_status(
                 &root,
                 "cargo",
-                &["clean".to_string(), "-p".to_string(), package.to_string()],
+                &[
+                    "clean".to_string(),
+                    "-p".to_string(),
+                    (*package).to_string(),
+                ],
             )?;
         }
     }
 
-    let plan = prepare_bundle_editor_plan(&root, profile, &options.engine_packages)?;
-    build_dotnet(&root, dotnet_config, &plan.managed_defines)?;
-    build_editor_shell(&root, options.release, &plan.cargo_features)?;
-    build_launcher_bin(&root, options.release)?;
+    match options.bundle_profile {
+        BundleProfile::Desktop => {
+            let platform = HostPlatform::detect()?;
+            let plan = prepare_bundle_editor_plan(&root, profile, &options.engine_packages)?;
+            build_dotnet(&root, dotnet_config, &plan.managed_defines)?;
+            build_editor_shell(&root, options.release, &plan.cargo_features)?;
+            build_launcher_bin(&root, options.release)?;
+            build_cli_bin(&root, options.release, CliBundleFeatures::Desktop)?;
 
-    let profile_dir = cargo_target_dir(&root).join(profile);
-    let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
-    let launcher_bin = profile_dir.join(binary_name("acacia-launcher"));
-    match platform {
-        HostPlatform::MacOs => {
-            stage_macos_acacia_bundle(
-                &root,
-                &app_dir,
-                &launcher_bin,
-                &editor_bin,
-                dotnet_config,
-                &plan.manifest_path,
-            )?;
-            println!("bundle: {}", app_dir.display());
+            let profile_dir = cargo_target_dir(&root).join(profile);
+            let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
+            let launcher_bin = profile_dir.join(binary_name("acacia-launcher"));
+            let cli_bin = profile_dir.join(binary_name("acacia"));
+            match platform {
+                HostPlatform::MacOs => {
+                    stage_macos_acacia_bundle(
+                        &root,
+                        &app_dir,
+                        &launcher_bin,
+                        &editor_bin,
+                        &cli_bin,
+                        dotnet_config,
+                        &plan.manifest_path,
+                    )?;
+                    println!("bundle: {}", app_dir.display());
+                }
+                HostPlatform::Linux => {
+                    stage_linux_acacia_bundle(
+                        &root,
+                        &linux_bundle_dir,
+                        &launcher_bin,
+                        &editor_bin,
+                        &cli_bin,
+                        dotnet_config,
+                        &plan.manifest_path,
+                    )?;
+                    println!("bundle: {}", linux_bundle_dir.display());
+                }
+            }
         }
-        HostPlatform::Linux => {
-            stage_linux_acacia_bundle(
-                &root,
-                &linux_bundle_dir,
-                &launcher_bin,
-                &editor_bin,
-                dotnet_config,
-                &plan.manifest_path,
-            )?;
-            println!("bundle: {}", linux_bundle_dir.display());
+        BundleProfile::Headless => {
+            build_cli_bin(&root, options.release, CliBundleFeatures::HeadlessBuild)?;
+            let cli_bin = cargo_target_dir(&root)
+                .join(profile)
+                .join(binary_name("acacia"));
+            stage_headless_cli_bundle(&headless_bundle_dir, &cli_bin)?;
+            println!("bundle: {}", headless_bundle_dir.display());
         }
     }
     Ok(())
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum BundleProfile {
+    Desktop,
+    Headless,
+}
+
+impl BundleProfile {
+    fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "desktop" => Ok(Self::Desktop),
+            "headless" => Ok(Self::Headless),
+            other => Err(format!(
+                "unknown bundle profile '{other}'; expected desktop or headless"
+            )),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -297,6 +345,7 @@ struct BuildBundleOptions {
     clean: bool,
     release: bool,
     engine_packages: String,
+    bundle_profile: BundleProfile,
     help: bool,
 }
 
@@ -306,6 +355,7 @@ impl Default for BuildBundleOptions {
             clean: false,
             release: false,
             engine_packages: "full".to_string(),
+            bundle_profile: BundleProfile::Desktop,
             help: false,
         }
     }
@@ -321,6 +371,17 @@ impl BuildBundleOptions {
                 "--clean" => options.clean = true,
                 "--release" => options.release = true,
                 "-h" | "--help" | "help" => options.help = true,
+                "--bundle-profile" => {
+                    index += 1;
+                    let value = args
+                        .get(index)
+                        .ok_or_else(|| "--bundle-profile requires a value".to_string())?;
+                    options.bundle_profile = BundleProfile::parse(value)?;
+                }
+                value if value.starts_with("--bundle-profile=") => {
+                    options.bundle_profile =
+                        BundleProfile::parse(&value["--bundle-profile=".len()..])?;
+                }
                 "--engine-packages" => {
                     index += 1;
                     options.engine_packages = args
@@ -342,12 +403,17 @@ impl BuildBundleOptions {
 fn print_build_bundle_help() {
     println!("Usage: acacia-dev build-bundle [options]");
     println!();
-    println!("Builds the Acacia launcher/editor bundle for Fedora, Ubuntu, SteamOS, or Apple Silicon macOS.");
-    println!("macOS stages target/dev-app/acacia.app. Linux stages target/dev-bundle/acacia.");
+    println!("Builds Acacia desktop or headless CLI bundles.");
+    println!(
+        "desktop: launcher + editor + CLI for Fedora, Ubuntu, SteamOS, or Apple Silicon macOS."
+    );
+    println!("headless: build-only CLI staged at target/dev-bundle/acacia-headless.");
+    println!("desktop macOS stages target/dev-app/acacia.app. Desktop Linux stages target/dev-bundle/acacia.");
     println!();
     println!("Options:");
     println!("  --clean                         Clean bundle build artifacts before building.");
     println!("  --release                       Build release artifacts.");
+    println!("  --bundle-profile <profile>      desktop (default) or headless.");
     println!("  --engine-packages <selection>   Editor package profile or comma-separated package ids. Defaults to full.");
     println!("  -h, --help                      Show this help.");
 }
@@ -401,6 +467,33 @@ fn build_launcher_bin(root: &Path, release: bool) -> Result<(), String> {
     ];
     if release {
         args.push("--release".to_string());
+    }
+    run_status(root, "cargo", &args)
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum CliBundleFeatures {
+    Desktop,
+    HeadlessBuild,
+}
+
+fn build_cli_bin(
+    root: &Path,
+    release: bool,
+    bundle_features: CliBundleFeatures,
+) -> Result<(), String> {
+    let mut args = vec![
+        "build".to_string(),
+        "-p".to_string(),
+        "acacia-cli".to_string(),
+    ];
+    if release {
+        args.push("--release".to_string());
+    }
+    if bundle_features == CliBundleFeatures::HeadlessBuild {
+        args.push("--no-default-features".to_string());
+        args.push("--features".to_string());
+        args.push("build".to_string());
     }
     run_status(root, "cargo", &args)
 }
@@ -552,6 +645,7 @@ fn stage_macos_acacia_bundle(
     app_dir: &Path,
     launcher_bin: &Path,
     editor_bin: &Path,
+    cli_bin: &Path,
     dotnet_config: &str,
     manifest_path: &Path,
 ) -> Result<(), String> {
@@ -564,6 +658,9 @@ fn stage_macos_acacia_bundle(
     if !editor_bin.is_file() {
         return Err(format!("missing editor binary: {}", editor_bin.display()));
     }
+    if !cli_bin.is_file() {
+        return Err(format!("missing CLI binary: {}", cli_bin.display()));
+    }
     let macos_dir = app_dir.join("Contents/MacOS");
     let resources_dir = app_dir.join("Contents/Resources");
     fs::create_dir_all(&macos_dir)
@@ -572,6 +669,7 @@ fn stage_macos_acacia_bundle(
         .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher-bin"))?;
     symlink_file_replace(editor_bin, &macos_dir.join("acacia-editor-shell"))?;
+    symlink_file_replace(cli_bin, &macos_dir.join("acacia-cli"))?;
     copy_dotnet_bundle(root, &app_dir.join("Contents/lib/dotnet"), dotnet_config)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     write_text_file(&app_dir.join("Contents/Info.plist"), BUNDLE_INFO_PLIST)?;
@@ -590,6 +688,7 @@ fn stage_linux_acacia_bundle(
     bundle_dir: &Path,
     launcher_bin: &Path,
     editor_bin: &Path,
+    cli_bin: &Path,
     dotnet_config: &str,
     manifest_path: &Path,
 ) -> Result<(), String> {
@@ -602,6 +701,9 @@ fn stage_linux_acacia_bundle(
     if !editor_bin.is_file() {
         return Err(format!("missing editor binary: {}", editor_bin.display()));
     }
+    if !cli_bin.is_file() {
+        return Err(format!("missing CLI binary: {}", cli_bin.display()));
+    }
     let bin_dir = bundle_dir.join("bin");
     let resources_dir = bundle_dir.join("resources");
     fs::create_dir_all(&bin_dir).map_err(|err| format!("create {}: {err}", bin_dir.display()))?;
@@ -609,9 +711,19 @@ fn stage_linux_acacia_bundle(
         .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
     symlink_file_replace(launcher_bin, &bin_dir.join("acacia-launcher"))?;
     symlink_file_replace(editor_bin, &bin_dir.join("acacia-editor-shell"))?;
+    symlink_file_replace(cli_bin, &bin_dir.join("acacia"))?;
     copy_dotnet_bundle(root, &bundle_dir.join("lib/dotnet"), dotnet_config)?;
     stage_editor_package_manifest(&bin_dir, manifest_path)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)
+}
+
+fn stage_headless_cli_bundle(bundle_dir: &Path, cli_bin: &Path) -> Result<(), String> {
+    if !cli_bin.is_file() {
+        return Err(format!("missing CLI binary: {}", cli_bin.display()));
+    }
+    let bin_dir = bundle_dir.join("bin");
+    fs::create_dir_all(&bin_dir).map_err(|err| format!("create {}: {err}", bin_dir.display()))?;
+    symlink_file_replace(cli_bin, &bin_dir.join(binary_name("acacia")))
 }
 
 const BUNDLE_INFO_PLIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -962,7 +1074,7 @@ fn print_help() {
     println!("acacia-dev");
     println!();
     println!("  acacia-dev actions [--coverage|--json]");
-    println!("  acacia-dev build-bundle [--clean] [--release] [--engine-packages <profile|package-list>]");
+    println!("  acacia-dev build-bundle [--bundle-profile desktop|headless] [--clean] [--release] [--engine-packages <profile|package-list>]");
     println!("  acacia-dev check-bindgen");
     println!("  acacia-dev coverage [--rust-only|--dotnet-only] [--html] [--open]");
     println!("  acacia-dev editor-build-plan [--engine-packages <profile|package-list>] [--manifest-out <path>] [--format json|shell]");
