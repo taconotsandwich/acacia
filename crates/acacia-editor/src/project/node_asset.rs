@@ -1,0 +1,197 @@
+use acacia_node::{to_toml_string, write_node_file, NodeFile};
+
+use crate::state::{EditorState, Node};
+
+use super::paths::{
+    is_node_asset_path, open_project_dir_from_state, parse_asset_id, parse_bool_field,
+    resolve_asset_source_file, source_path_from_registry_path, writable_project_relative_file,
+    write_project_file_atomically,
+};
+use super::{
+    asset_entries_from_registry, import_project_file, normalize_asset_stem, read_asset_registry,
+    write_asset_registry, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
+    EditorProjectError, ProjectImportOptions,
+};
+
+/// Edit one authoring field on a local node inside a Node asset source file.
+/// The selected node comes from the Asset Structure panel; edits rewrite the
+/// `.acacia` source in place and are journaled for undo/redo.
+pub fn edit_node_asset_node_field_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+    node_id: &str,
+    field: &str,
+    value: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let id = parse_asset_id(asset_id)?;
+    let entry = registry
+        .lookup(id)
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+
+    let source_path = source_path_from_registry_path(&entry.path);
+    if entry.type_name.as_deref() != Some("Node") || !is_node_asset_path(&source_path) {
+        return Err(EditorProjectError::NotEditableNodeAsset(
+            asset_id.to_string(),
+        ));
+    }
+    let source_file = resolve_asset_source_file(&project_dir, &source_path)?
+        .ok_or_else(|| EditorProjectError::NotEditableNodeAsset(asset_id.to_string()))?;
+
+    let before_bytes = std::fs::read(&source_file)?;
+    let content = String::from_utf8(before_bytes.clone())
+        .map_err(|_| EditorProjectError::NotEditableNodeAsset(asset_id.to_string()))?;
+    let mut node_file: NodeFile = toml::from_str(&content).map_err(acacia_node::NodeError::from)?;
+    let format_version = node_file.header.format_version;
+    let Some(index) = node_file
+        .nodes
+        .iter()
+        .position(|node| node.id.to_string() == node_id)
+    else {
+        return Err(EditorProjectError::NotEditableNodeAsset(
+            node_id.to_string(),
+        ));
+    };
+
+    let mut node = Node::from_node_data(node_file.nodes[index].clone(), format_version);
+    match field {
+        "name" => {
+            let name = value.trim();
+            if name.is_empty() || name.chars().any(char::is_control) {
+                return Err(EditorProjectError::InvalidNodeAssetFieldValue {
+                    field: field.to_string(),
+                    message: "name must be non-empty text".to_string(),
+                });
+            }
+            node.name = name.to_string();
+        }
+        "active" => {
+            node.active = parse_bool_field(value).ok_or_else(|| {
+                EditorProjectError::InvalidNodeAssetFieldValue {
+                    field: field.to_string(),
+                    message: "expected true or false".to_string(),
+                }
+            })?;
+        }
+        "order" => {
+            node.order = value.trim().parse::<i32>().map_err(|err| {
+                EditorProjectError::InvalidNodeAssetFieldValue {
+                    field: field.to_string(),
+                    message: err.to_string(),
+                }
+            })?;
+        }
+        other => {
+            return Err(EditorProjectError::UnknownNodeAssetField {
+                field: other.to_string(),
+            });
+        }
+    }
+    node_file.nodes[index] = node.to_node_data()?;
+
+    let after_bytes = to_toml_string(&node_file)?.into_bytes();
+    let label = format!("Edit node asset {asset_id}.{node_id}.{field}");
+    let registry_toml = registry.to_toml()?;
+
+    if after_bytes == before_bytes {
+        return Ok(AssetFilesystemOperation {
+            label,
+            project_dir,
+            before_registry_toml: registry_toml.clone(),
+            after_registry_toml: registry_toml,
+            moves: Vec::new(),
+            rewrites: Vec::new(),
+        });
+    }
+
+    write_project_file_atomically(&source_file, &after_bytes)?;
+    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+
+    state.replace_assets_undoable(
+        label.clone(),
+        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+    );
+    state.report_info(
+        format!("Edited Node asset node {node_id}.{field}."),
+        "assets",
+    );
+
+    Ok(AssetFilesystemOperation {
+        label,
+        project_dir,
+        before_registry_toml: registry_toml.clone(),
+        after_registry_toml: registry_toml,
+        moves: Vec::new(),
+        rewrites: vec![AssetFileRewrite {
+            file: source_file.clone(),
+            reimport_file: source_file,
+            asset_id: id,
+            created: false,
+            before_bytes,
+            after_bytes,
+        }],
+    })
+}
+
+/// Write a node asset [`NodeFile`] to `assets/node-assets/<name>.acacia` and
+/// reconcile it into the asset registry so the browser and `NodeAssets` can see
+/// it. Returns the project-relative path. The asset is loaded by path when
+/// instantiated, so it needs only the file and a registry record, not an
+/// import-cache entry.
+pub fn write_node_asset(
+    state: &mut EditorState,
+    name: &str,
+    node_asset: &NodeFile,
+) -> Result<String, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let stem = normalize_asset_stem(name)?;
+    let relative_path = format!("assets/node-assets/{stem}.acacia");
+    let node_asset_path = project_dir.join(&relative_path);
+    if node_asset_path.exists() {
+        return Err(EditorProjectError::AssetPathExists(
+            node_asset_path.display().to_string(),
+        ));
+    }
+    if let Some(parent) = node_asset_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    write_node_file(&node_asset_path, node_asset)?;
+    let registry_path = project_dir.join("assets.registry");
+    let mut registry = read_asset_registry(&registry_path)?;
+    registry.register_with_type(&relative_path, "Node");
+    write_asset_registry(&registry_path, &registry)?;
+    state.set_assets(asset_entries_from_registry(
+        &project_dir,
+        &registry,
+        AssetLifecycleScan::Fast,
+    )?);
+    state.report_info(format!("Created node asset {stem}."), "assets");
+    Ok(relative_path)
+}
+
+pub fn write_existing_node_asset(
+    state: &mut EditorState,
+    relative_path: &str,
+    node_asset: &NodeFile,
+) -> Result<String, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let stripped = relative_path
+        .split_once("://")
+        .map(|(_, rest)| rest)
+        .unwrap_or(relative_path)
+        .trim_start_matches('/');
+    let (normalized, node_asset_path) = writable_project_relative_file(&project_dir, stripped)?;
+    write_node_file(&node_asset_path, node_asset)?;
+    let registry_path = project_dir.join("assets.registry");
+    let mut registry = read_asset_registry(&registry_path)?;
+    registry.register_with_type(&normalized, "Node");
+    write_asset_registry(&registry_path, &registry)?;
+    state.set_assets(asset_entries_from_registry(
+        &project_dir,
+        &registry,
+        AssetLifecycleScan::Fast,
+    )?);
+    state.report_info(format!("Updated node asset {normalized}."), "assets");
+    Ok(normalized)
+}
