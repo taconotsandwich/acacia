@@ -936,6 +936,57 @@ mod tests {
     }
 
     #[test]
+    fn generated_context_features_cover_catalog_package_surface() {
+        for context in ENGINE_PACKAGE_FEATURE_CONTEXTS {
+            let generated = generated_cargo_features_for_context(context.context)
+                .into_iter()
+                .map(|feature| feature.name)
+                .collect::<BTreeSet<_>>();
+
+            for spec in catalog() {
+                for feature in package_features_for_context(spec, context.context) {
+                    assert!(
+                        generated.contains(*feature),
+                        "{} generated features must include catalog package {} feature {}",
+                        context.name,
+                        spec.id,
+                        feature
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn ui_package_uses_shared_render_not_strong_render2d_boundary() {
+        let ui = package_spec("acacia-ui").unwrap();
+        assert!(
+            ui.requires.contains(&"acacia-render"),
+            "UI should depend on the shared render package"
+        );
+        assert!(
+            !ui.requires.contains(&"acacia-render2d"),
+            "UI should not require the 2D renderer package"
+        );
+
+        for (context, entries) in [
+            ("runtime", ui.runtime_feature_entries),
+            ("scripting-ffi", ui.scripting_ffi_feature_entries),
+            ("editor-runtime", ui.editor_runtime_feature_entries),
+            ("editor-shell", ui.editor_shell_feature_entries),
+        ] {
+            for entry in entries {
+                assert!(
+                    *entry != "dep:acacia-render2d"
+                        && *entry != "acacia-render2d"
+                        && !entry.starts_with("acacia-render2d/"),
+                    "UI {context} entries must not strongly enable render2d: {entry}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn editor_build_plan_resolves_catalog_package_selection() {
         let root = workspace_root();
         let plan =
