@@ -4,7 +4,6 @@ use clap::{Parser, Subcommand};
 
 use acacia_build::cmd_build;
 use acacia_build::TargetPlatform;
-use acacia_cli::editor::{cmd_editor, EditorAction};
 use acacia_cli::import::cmd_import;
 use acacia_cli::import_fbx::cmd_import_fbx;
 use acacia_cli::merge_tool::cmd_merge_tool;
@@ -12,6 +11,7 @@ use acacia_cli::migrate::{cmd_migrate_rename_materials, cmd_migrate_settings};
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
 use acacia_cli::validate_dlc::validate_dlc;
+use acacia_editor_cli::{cmd_editor, EditorAction};
 use acacia_run::cmd_run;
 
 #[derive(Parser)]
@@ -376,7 +376,9 @@ fn main() {
             PkgAction::Publish { package, version } => pkg::cmd_pkg_publish(&package, &version),
         },
 
-        Commands::Editor { project, action } => cmd_editor(project.as_deref(), action),
+        Commands::Editor { project, action } => {
+            cmd_editor(project.as_deref(), action).map_err(Into::into)
+        }
     };
 
     if let Err(e) = result {

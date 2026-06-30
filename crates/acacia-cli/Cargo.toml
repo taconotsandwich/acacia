@@ -10,7 +10,6 @@ path = "src/main.rs"
 [dependencies]
 acacia-asset = { path = "../acacia-asset" }
 acacia-app = { path = "../acacia-app" }
-acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-build = { path = "../acacia-build" }
 acacia-core = { path = "../acacia-core" }
@@ -20,9 +19,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-project = { path = "../acacia-project" }
 acacia-import = { path = "../acacia-import" }
 acacia-loader = { path = "../acacia-loader" }
-acacia-editor = { path = "../acacia-editor" }
-acacia-editor-manifest = { path = "../acacia-editor-manifest" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime" }
+acacia-editor-cli = { path = "../acacia-editor-cli" }
 acacia-node = { path = "../acacia-node" }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-run = { path = "../acacia-run" }

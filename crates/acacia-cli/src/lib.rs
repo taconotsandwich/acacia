@@ -1,4 +1,3 @@
-pub mod editor;
 pub mod error;
 pub mod import;
 pub mod import_fbx;

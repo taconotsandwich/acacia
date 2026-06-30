@@ -15,8 +15,9 @@ use acacia_editor::protocol::{
 use clap::Subcommand;
 use serde_json::Value;
 
-use crate::error::CliError;
-use crate::manifest::ProjectManifest;
+use acacia_project::manifest::ProjectManifest;
+
+use crate::error::EditorCliError as CliError;
 
 #[derive(Subcommand)]
 pub enum EditorAction {

@@ -33,6 +33,7 @@ members = [
     "crates/acacia-pkg",
     "crates/acacia-build",
     "crates/acacia-run",
+    "crates/acacia-editor-cli",
     "crates/acacia-console",
     "crates/acacia-profiler",
     "crates/acacia-window",

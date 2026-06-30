@@ -1,0 +1,17 @@
+[package]
+name = "acacia-editor-cli"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-editor = { path = "../acacia-editor" }
+acacia-editor-manifest = { path = "../acacia-editor-manifest" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime" }
+acacia-project = { path = "../acacia-project" }
+clap = { version = "=4.6.1", features = ["derive"] }
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -9,6 +9,9 @@ pub enum CliError {
     Run(#[from] acacia_run::RunError),
 
     #[error(transparent)]
+    Editor(#[from] acacia_editor_cli::EditorCliError),
+
+    #[error(transparent)]
     Manifest(#[from] ManifestError),
 
     #[error(transparent)]
