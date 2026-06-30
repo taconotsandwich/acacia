@@ -11,7 +11,7 @@ use crate::{EditorBridge, FloatingPanelWindow, MainWindow};
 
 use super::console::push_console_error;
 use super::floating_forwarders::wire_floating_action_forwarders;
-use super::layer_mask_bit_set;
+use super::inspector_helpers::layer_mask_bit_set;
 use super::managed_declarations::is_managed_window_id;
 use super::surface_sync::{
     bind_menu_models, clear_panel_drag, copy_bridge_view_state, sync_all_surfaces_to_floating,

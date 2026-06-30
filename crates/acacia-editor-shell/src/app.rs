@@ -16,7 +16,7 @@ use acacia_editor::service::{
 };
 #[cfg(test)]
 use acacia_editor::state::AssetEntry;
-use acacia_editor::state::{ComponentArrayOp, ConsoleEntry, SectionKind};
+use acacia_editor::state::{ConsoleEntry, SectionKind};
 use acacia_node::NodeFile;
 use glam::Vec3;
 use slint::{ComponentHandle, Model};
@@ -44,6 +44,7 @@ mod dock_actions;
 mod floating_forwarders;
 mod game_view;
 mod inspector_actions;
+mod inspector_helpers;
 mod live_control;
 mod live_response;
 mod live_route;
@@ -2044,58 +2045,11 @@ fn confirm_discard_unsaved_world(host: &Rc<RefCell<EditorHost>>, window: &MainWi
     }
 }
 
-/// Recover the bare array field path from an inspector row's `field-key`. Header
-/// rows already carry the bare name (`waypoints`); element rows carry an indexed
-/// key (`waypoints[2]`) whose `[i]` suffix is stripped so both route to the same
-/// array. Only a trailing `[...]` is removed, so indices on nested segments are
-/// preserved.
-fn array_path_from_field_key(field_key: &str) -> &str {
-    match field_key.rfind('[') {
-        Some(open) if field_key.ends_with(']') => &field_key[..open],
-        _ => field_key,
-    }
-}
-
-/// Map an inspector array-button op string + element index onto a
-/// [`ComponentArrayOp`]. "insert" appends (index ignored); "remove" removes the
-/// element at `index`; "move-up"/"move-down" shift it by one. Move-up at index 0
-/// is a no-op (returns `None`) so the row's top element cannot move off the top;
-/// move-down past the last element is left to the service, which rejects an
-/// out-of-range `to` and reports it (the array length is not known here). An
-/// unknown op or a negative index for a positional op returns `None`.
-fn component_array_op_from(op: &str, index: i32) -> Option<ComponentArrayOp> {
-    match op {
-        "insert" => Some(ComponentArrayOp::Insert),
-        "remove" if index >= 0 => Some(ComponentArrayOp::Remove(index as usize)),
-        "move-up" if index > 0 => Some(ComponentArrayOp::Move {
-            from: index as usize,
-            to: (index - 1) as usize,
-        }),
-        "move-down" if index >= 0 => Some(ComponentArrayOp::Move {
-            from: index as usize,
-            to: (index + 1) as usize,
-        }),
-        _ => None,
-    }
-}
-
 /// The single read-after-write seam for every editor action. Borrows the host
 /// mutably, runs the command against the service, captures its refresh hints,
 /// then reads a fresh snapshot — all while holding the borrow. The borrow is
 /// dropped before `sync_hints` so the panel sync (and any re-entrant UI work it
 /// triggers) never observes the `RefCell` as already-borrowed.
-/// Decode whether `bit` (0-31) is set in a decimal `u32` layer-mask string. Kept
-/// in Rust because Slint `int` is `i32` and cannot represent the high bit of a
-/// `u32` mask; the inspector checklist seeds each checkbox through this query. A
-/// malformed mask reads as all-clear, and an out-of-range bit is never set.
-fn layer_mask_bit_set(raw_mask: &str, bit: i32) -> bool {
-    if !(0..32).contains(&bit) {
-        return false;
-    }
-    let mask = raw_mask.trim().parse::<u32>().unwrap_or(0);
-    mask & (1u32 << bit) != 0
-}
-
 /// Repaint the panels named by `hints` and reflect a world-affecting edit into the
 /// live viewport (the v1 phase-gate's "see it update in viewport" leg). Shared by
 /// every editor action (`run_command`) and the live-control pump, so a wire edit
@@ -2339,16 +2293,6 @@ fn summarize(pixels: &[u8]) -> (bool, f32) {
     (non_blank, mean as f32)
 }
 
-/// Compose the "Marked: <name>" cue shown after the reparent source is set,
-/// falling back to a generic label when the node has no display name.
-fn reparent_mark_status(selected_name: &str) -> String {
-    if selected_name.is_empty() {
-        "Marked: (unnamed node)".to_string()
-    } else {
-        format!("Marked: {selected_name}")
-    }
-}
-
 fn build_startup_host(
     project_root: &Path,
     strict: bool,
@@ -2428,27 +2372,30 @@ fn center_pixel(bytes: &[u8], width: u32, height: u32) -> [u8; 4] {
 
 #[cfg(test)]
 mod tests {
+    use super::inspector_helpers::{
+        array_path_from_field_key, component_array_op_from, layer_mask_bit_set,
+        reparent_mark_status,
+    };
     use super::play_session::{play_chrome_state, play_session_state_label, PlayChromeState};
     use super::selection_helpers::{
         active_after_selection, compute_selection, viewport_selection_toggle,
     };
     use super::{
-        array_path_from_field_key, build_target_for_project, component_array_op_from,
-        editor_package_capabilities_for_project, editor_surface_can_poll_pending_readback,
-        editor_surface_should_render, enabled_build_targets_for_project, encode_png,
-        game_view_profile, game_view_profile_labels, game_view_render_metrics,
-        game_view_render_metrics_with_fallback, host_target_index, host_target_token,
-        layer_mask_bit_set, managed_menu_entries, missing_editor_packages_for_project,
+        build_target_for_project, editor_package_capabilities_for_project,
+        editor_surface_can_poll_pending_readback, editor_surface_should_render,
+        enabled_build_targets_for_project, encode_png, game_view_profile, game_view_profile_labels,
+        game_view_render_metrics, game_view_render_metrics_with_fallback, host_target_index,
+        host_target_token, managed_menu_entries, missing_editor_packages_for_project,
         node_asset_stem, node_create_menu_entries, note_settings_apply_on_next_play,
         panel_point_to_buffer_px, parse_labels, parse_live_route, play_can_step_one_state,
         play_key_name, play_should_step_state, play_text_input, project_path_matches_current,
         project_relative_path, project_settings_categories,
-        render_authoring_capabilities_for_project, reparent_mark_status,
-        save_world_as_filename_seed, ui_document_preview_world, unique_asset_stem,
-        unique_folder_name, viewport_should_consume_play_snapshot, world_open_argument, AssetEntry,
-        ComponentArrayOp, EditorCommandErrorKind, EditorCommandResult, EditorPackageCapabilities,
-        EditorRefreshHint, EditorService, LiveRoute, LiveSurface, PlayAction, PlaySessionState,
-        RenderBufferMetrics, UiDocumentPreviewMode, ViewportSurfaceMetrics,
+        render_authoring_capabilities_for_project, save_world_as_filename_seed,
+        ui_document_preview_world, unique_asset_stem, unique_folder_name,
+        viewport_should_consume_play_snapshot, world_open_argument, AssetEntry,
+        EditorCommandErrorKind, EditorCommandResult, EditorPackageCapabilities, EditorRefreshHint,
+        EditorService, LiveRoute, LiveSurface, PlayAction, PlaySessionState, RenderBufferMetrics,
+        UiDocumentPreviewMode, ViewportSurfaceMetrics,
     };
     use crate::managed_editor::{
         AssetActionDeclaration, AssetImporterDeclaration, AssetPreviewProviderDeclaration,
@@ -2457,6 +2404,7 @@ mod tests {
         ManagedEditorDeclarations, ManagedTypeDeclaration, MenuItemDeclaration,
         NodeCreationDeclaration, ShortcutDeclaration,
     };
+    use acacia_editor::state::ComponentArrayOp;
     use slint::Model;
     use std::path::{Path, PathBuf};
 
