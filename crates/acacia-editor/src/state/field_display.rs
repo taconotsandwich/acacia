@@ -1,6 +1,6 @@
 use acacia_api_desc::{DescriptorValue, FieldType};
 
-pub(super) fn format_component_field(
+pub fn format_component_field(
     ty: &FieldType,
     stored: Option<&toml::Value>,
     default: Option<&DescriptorValue>,
