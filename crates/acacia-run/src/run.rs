@@ -15,8 +15,9 @@ use acacia_build::bundle::{resolve_android_sdk, sanitize_identifier};
 use acacia_build::cmd_build;
 use acacia_build::{BuildProfile, TargetPlatform};
 
-use crate::error::CliError;
-use crate::manifest::ProjectManifest;
+use acacia_project::manifest::ProjectManifest;
+
+use crate::error::RunError as CliError;
 
 pub fn cmd_run(
     project_dir: &Path,

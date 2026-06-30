@@ -25,6 +25,7 @@ acacia-editor-manifest = { path = "../acacia-editor-manifest" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime" }
 acacia-node = { path = "../acacia-node" }
 acacia-pkg = { path = "../acacia-pkg" }
+acacia-run = { path = "../acacia-run" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 clap = { version = "=4.6.1", features = ["derive"] }
 semver = { workspace = true }

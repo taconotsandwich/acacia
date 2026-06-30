@@ -11,8 +11,8 @@ use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::migrate::{cmd_migrate_rename_materials, cmd_migrate_settings};
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
-use acacia_cli::run::cmd_run;
 use acacia_cli::validate_dlc::validate_dlc;
+use acacia_run::cmd_run;
 
 #[derive(Parser)]
 #[command(name = "acacia", about = "Acacia game engine CLI")]
@@ -315,7 +315,7 @@ fn main() {
                     std::process::exit(1);
                 }
             };
-            cmd_run(&project, profile, target, smoke_seconds)
+            cmd_run(&project, profile, target, smoke_seconds).map_err(Into::into)
         }
 
         Commands::New {

@@ -6,6 +6,9 @@ pub enum CliError {
     Build(#[from] acacia_build::BuildError),
 
     #[error(transparent)]
+    Run(#[from] acacia_run::RunError),
+
+    #[error(transparent)]
     Manifest(#[from] ManifestError),
 
     #[error(transparent)]
