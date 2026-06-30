@@ -1,0 +1,394 @@
+use slint::ComponentHandle;
+
+use crate::{EditorBridge, FloatingPanelWindow, MainWindow};
+
+pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &MainWindow) {
+    let bridge = floating.global::<EditorBridge>();
+
+    macro_rules! forward0 {
+        ($on:ident, $invoke:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move || {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke();
+                }
+            });
+        }};
+    }
+    macro_rules! forward1 {
+        ($on:ident, $invoke:ident, $a:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move |$a| {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke($a);
+                }
+            });
+        }};
+    }
+    macro_rules! forward2 {
+        ($on:ident, $invoke:ident, $a:ident, $b:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move |$a, $b| {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke($a, $b);
+                }
+            });
+        }};
+    }
+    macro_rules! forward3 {
+        ($on:ident, $invoke:ident, $a:ident, $b:ident, $c:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move |$a, $b, $c| {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke($a, $b, $c);
+                }
+            });
+        }};
+    }
+    macro_rules! forward4 {
+        ($on:ident, $invoke:ident, $a:ident, $b:ident, $c:ident, $d:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move |$a, $b, $c, $d| {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke($a, $b, $c, $d);
+                }
+            });
+        }};
+    }
+    macro_rules! forward6 {
+        ($on:ident, $invoke:ident, $a:ident, $b:ident, $c:ident, $d:ident, $e:ident, $f:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move |$a, $b, $c, $d, $e, $f| {
+                if let Some(window) = weak.upgrade() {
+                    window
+                        .global::<EditorBridge>()
+                        .$invoke($a, $b, $c, $d, $e, $f);
+                }
+            });
+        }};
+    }
+    macro_rules! forward7 {
+        ($on:ident, $invoke:ident, $a:ident, $b:ident, $c:ident, $d:ident, $e:ident, $f:ident, $g:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move |$a, $b, $c, $d, $e, $f, $g| {
+                if let Some(window) = weak.upgrade() {
+                    window
+                        .global::<EditorBridge>()
+                        .$invoke($a, $b, $c, $d, $e, $f, $g);
+                }
+            });
+        }};
+    }
+
+    forward7!(
+        on_viewport_pointer,
+        invoke_viewport_pointer,
+        button,
+        kind,
+        alt,
+        shift,
+        control,
+        x,
+        y
+    );
+    forward2!(on_viewport_moved, invoke_viewport_moved, x, y);
+    forward1!(on_viewport_scroll, invoke_viewport_scroll, delta);
+    forward2!(on_viewport_key, invoke_viewport_key, key, pressed);
+    forward0!(on_viewport_frame_selected, invoke_viewport_frame_selected);
+    forward1!(on_set_viewport_context, invoke_set_viewport_context, kind);
+    forward1!(on_select_node, invoke_select_node, id);
+    forward3!(
+        on_select_node_at,
+        invoke_select_node_at,
+        id,
+        additive,
+        range
+    );
+    forward1!(on_toggle_expand, invoke_toggle_expand, id);
+    forward2!(on_set_node_active, invoke_set_node_active, id, active);
+    forward3!(on_drop_node, invoke_drop_node, id, target, zone);
+    forward2!(
+        on_drop_asset_onto_node,
+        invoke_drop_asset_onto_node,
+        asset,
+        node
+    );
+    forward3!(
+        on_drop_asset_onto_viewport,
+        invoke_drop_asset_onto_viewport,
+        asset,
+        x,
+        y
+    );
+    forward1!(
+        on_world_hierarchy_filter_changed,
+        invoke_world_hierarchy_filter_changed,
+        value
+    );
+    forward1!(
+        on_asset_structure_filter_changed,
+        invoke_asset_structure_filter_changed,
+        value
+    );
+    forward1!(
+        on_toggle_asset_structure_expand,
+        invoke_toggle_asset_structure_expand,
+        id
+    );
+    forward1!(
+        on_select_asset_structure_row,
+        invoke_select_asset_structure_row,
+        id
+    );
+    forward1!(on_create_node_preset, invoke_create_node_preset, key);
+    forward0!(on_duplicate_node, invoke_duplicate_node);
+    forward0!(on_save_node_asset, invoke_save_node_asset);
+    forward0!(on_apply_node_asset, invoke_apply_node_asset);
+    forward0!(on_unpack_node_instance, invoke_unpack_node_instance);
+    forward0!(on_delete_node, invoke_delete_node);
+    forward1!(on_rename_node, invoke_rename_node, name);
+    forward2!(
+        on_edit_transform_field,
+        invoke_edit_transform_field,
+        field,
+        value
+    );
+    forward3!(
+        on_edit_component_field,
+        invoke_edit_component_field,
+        component,
+        field,
+        value
+    );
+    forward6!(
+        on_edit_array,
+        invoke_edit_array,
+        route,
+        node_id,
+        component,
+        field_key,
+        op,
+        index
+    );
+    forward3!(
+        on_edit_script_field,
+        invoke_edit_script_field,
+        script,
+        field,
+        value
+    );
+    forward2!(on_edit_asset_field, invoke_edit_asset_field, field, value);
+    forward1!(
+        on_animation_set_sample_rate,
+        invoke_animation_set_sample_rate,
+        value
+    );
+    forward2!(
+        on_animation_set_key_duration,
+        invoke_animation_set_key_duration,
+        index,
+        value
+    );
+    forward6!(
+        on_edit_layer_mask_bit,
+        invoke_edit_layer_mask_bit,
+        route,
+        component,
+        field_key,
+        raw_mask,
+        bit,
+        checked
+    );
+    forward2!(
+        on_edit_project_setting,
+        invoke_edit_project_setting,
+        field,
+        value
+    );
+    forward2!(
+        on_select_ui_element,
+        invoke_select_ui_element,
+        asset,
+        element
+    );
+    forward4!(
+        on_edit_ui_element_field,
+        invoke_edit_ui_element_field,
+        asset,
+        element,
+        field,
+        value
+    );
+    forward4!(
+        on_edit_node_asset_field,
+        invoke_edit_node_asset_field,
+        asset,
+        node,
+        field,
+        value
+    );
+    forward3!(
+        on_edit_css_stylesheet_field,
+        invoke_edit_css_stylesheet_field,
+        asset,
+        field,
+        value
+    );
+    forward3!(
+        on_insert_ui_template,
+        invoke_insert_ui_template,
+        asset,
+        parent,
+        template
+    );
+    forward1!(
+        on_prepare_ui_document_authoring,
+        invoke_prepare_ui_document_authoring,
+        asset
+    );
+    forward0!(
+        on_toggle_ui_document_section,
+        invoke_toggle_ui_document_section
+    );
+    forward1!(on_set_inspector_locked, invoke_set_inspector_locked, locked);
+    forward1!(on_set_inspector_debug, invoke_set_inspector_debug, debug);
+    forward1!(
+        on_component_filter_changed,
+        invoke_component_filter_changed,
+        value
+    );
+    forward2!(
+        on_reference_picker_opened,
+        invoke_reference_picker_opened,
+        kind,
+        asset_kind
+    );
+    forward1!(
+        on_reference_filter_changed,
+        invoke_reference_filter_changed,
+        value
+    );
+    forward1!(
+        on_reference_toggle_folder,
+        invoke_reference_toggle_folder,
+        path
+    );
+    forward2!(on_attach_component, invoke_attach_component, kind, value);
+    forward1!(on_remove_component, invoke_remove_component, component);
+    forward1!(on_reset_component, invoke_reset_component, component);
+    forward1!(on_detach_script, invoke_detach_script, script);
+    forward2!(
+        on_set_script_enabled,
+        invoke_set_script_enabled,
+        script,
+        enabled
+    );
+    forward1!(on_toggle_section_fold, invoke_toggle_section_fold, key);
+    forward1!(
+        on_set_all_sections_folded,
+        invoke_set_all_sections_folded,
+        collapsed
+    );
+    forward2!(on_revert_field, invoke_revert_field, component, field);
+    forward0!(on_revert_all, invoke_revert_all);
+    forward0!(on_mark_reparent_source, invoke_mark_reparent_source);
+    forward0!(on_move_into_selected, invoke_move_into_selected);
+    forward0!(on_undo, invoke_undo);
+    forward0!(on_redo, invoke_redo);
+    // Edit > Project Settings...: switch the inspector to the project-settings
+    // target. The only MenuBar callback the panel-content forwarders did not
+    // already cover (no panel emits it), so a floated menu's entry was inert.
+    forward0!(on_select_project_settings, invoke_select_project_settings);
+    forward0!(on_save_world, invoke_save_world);
+    forward1!(on_file_new_world_kind, invoke_file_new_world_kind, kind);
+    forward0!(on_file_open_world, invoke_file_open_world);
+    forward0!(on_file_save_world_as, invoke_file_save_world_as);
+    forward0!(on_file_close_world, invoke_file_close_world);
+    forward0!(on_file_open_project, invoke_file_open_project);
+    forward0!(on_file_new_project, invoke_file_new_project);
+    forward1!(
+        on_file_open_recent_project,
+        invoke_file_open_recent_project,
+        path
+    );
+    forward0!(
+        on_file_clear_recent_projects,
+        invoke_file_clear_recent_projects
+    );
+    forward0!(on_clear_selection, invoke_clear_selection);
+    forward0!(on_restore_root_focus, invoke_restore_root_focus);
+    // A field focused in a floating window must gate every window's menu bar too,
+    // so forward to the main bridge's fan-out (it re-broadcasts to all surfaces,
+    // including this floating one).
+    forward1!(on_set_text_focus, invoke_set_text_focus, focused);
+    forward0!(on_enter_play, invoke_enter_play);
+    forward0!(on_exit_play, invoke_exit_play);
+    forward0!(on_pause_play, invoke_pause_play);
+    forward0!(on_step_frame, invoke_step_frame);
+    forward0!(on_build_scripts, invoke_build_scripts);
+    // File > Build... from a floating window's menu bar: forward to the main
+    // bridge, which focuses/opens the docked Build panel.
+    forward0!(on_open_build_window, invoke_open_build_window);
+    forward1!(on_cancel_job, invoke_cancel_job, id);
+    forward0!(on_clear_finished_jobs, invoke_clear_finished_jobs);
+    forward1!(on_set_tool, invoke_set_tool, tool);
+    forward1!(on_select_asset, invoke_select_asset, id);
+    forward1!(on_open_reference_asset, invoke_open_reference_asset, id);
+    forward1!(on_select_folder, invoke_select_folder, folder);
+    forward1!(on_asset_filter_changed, invoke_asset_filter_changed, value);
+    forward0!(on_import_asset, invoke_import_asset);
+    forward0!(on_reimport_asset, invoke_reimport_asset);
+    forward0!(on_reimport_stale_assets, invoke_reimport_stale_assets);
+    forward0!(on_refresh_assets, invoke_refresh_assets);
+    forward0!(on_create_folder, invoke_create_folder);
+    forward0!(on_create_material, invoke_create_material);
+    forward1!(on_create_data_asset, invoke_create_data_asset, type_name);
+    forward0!(on_create_animation_clip, invoke_create_animation_clip);
+    forward0!(on_create_timeline, invoke_create_timeline);
+    forward0!(on_create_ui_document, invoke_create_ui_document);
+    forward0!(on_create_script, invoke_create_script);
+    forward1!(
+        on_create_primitive_mesh,
+        invoke_create_primitive_mesh,
+        shape
+    );
+    forward1!(on_rename_asset, invoke_rename_asset, name);
+    forward1!(on_set_asset_labels, invoke_set_asset_labels, labels);
+    forward0!(on_move_asset, invoke_move_asset);
+    forward0!(on_delete_asset, invoke_delete_asset);
+    forward0!(on_open_asset, invoke_open_asset);
+    forward0!(on_reveal_asset, invoke_reveal_asset);
+    forward0!(on_instantiate_node_asset, invoke_instantiate_node_asset);
+    forward1!(on_select_log, invoke_select_log, index);
+    forward4!(
+        on_set_log_options,
+        invoke_set_log_options,
+        info,
+        warn,
+        error,
+        collapse
+    );
+    forward0!(on_clear_log, invoke_clear_log);
+    forward1!(on_submit_command, invoke_submit_command, text);
+    forward1!(on_select_frame, invoke_select_frame, frame);
+    forward1!(on_toggle_profiling, invoke_toggle_profiling, enabled);
+    forward1!(on_toggle_follow_live, invoke_toggle_follow_live, enabled);
+    forward0!(on_export_trace, invoke_export_trace);
+    // Panel-tab drag: a tab dragged in a FLOATING window streams its window-
+    // relative coordinates to MAIN, which owns the single DockState and the drag
+    // overlay. Without these forwarders, dragging a tab in a floating window would
+    // be inert (the floating bridge's callbacks unconnected).
+    forward1!(on_panel_drag_started, invoke_panel_drag_started, panel);
+    forward2!(on_panel_drag_moved, invoke_panel_drag_moved, x, y);
+    forward2!(on_panel_drag_dropped, invoke_panel_drag_dropped, x, y);
+    forward1!(on_dock_floating_panel, invoke_dock_floating_panel, panel);
+    forward2!(on_select_tab, invoke_select_tab, leaf, tab);
+    forward2!(on_drag_splitter, invoke_drag_splitter, index, cursor);
+    forward2!(on_dock_area_resized, invoke_dock_area_resized, w, h);
+    forward2!(on_dock_area_origin, invoke_dock_area_origin, x, y);
+    forward1!(on_toggle_panel, invoke_toggle_panel, panel);
+    forward4!(on_drop_panel, invoke_drop_panel, leaf, panel, nx, ny);
+    forward0!(on_reset_layout, invoke_reset_layout);
+    forward0!(on_save_layout, invoke_save_layout);
+    forward1!(on_run_managed_command, invoke_run_managed_command, command);
+}
