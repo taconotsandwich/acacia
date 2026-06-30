@@ -1342,20 +1342,32 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-render",
+ "acacia-ui-core",
  "acacia-ui-layout",
  "acacia-ui-paint",
  "acacia-ui-style",
  "acacia-ui-text",
  "acacia-window",
  "glam 0.30.10",
- "html5ever",
- "markup5ever",
  "taffy 0.7.7",
  "thiserror 2.0.18",
  "toml 0.8.23",
  "tracing",
  "uuid",
  "wgpu",
+]
+
+[[package]]
+name = "acacia-ui-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-loader",
+ "acacia-ui-layout",
+ "acacia-ui-style",
+ "html5ever",
+ "markup5ever",
+ "taffy 0.7.7",
 ]
 
 [[package]]
