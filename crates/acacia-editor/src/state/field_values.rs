@@ -1,0 +1,271 @@
+use acacia_api_desc::FieldType;
+
+use super::EditorStateError;
+
+pub(super) fn invalid_component_input(
+    component: &str,
+    field: &str,
+    value: &str,
+    message: impl Into<String>,
+) -> EditorStateError {
+    EditorStateError::InvalidComponentInput {
+        component: component.to_string(),
+        field: field.to_string(),
+        value: value.to_string(),
+        message: message.into(),
+    }
+}
+
+/// Build an invalid-input error for a script field/array edit. Scripts and
+/// components share the [`EditorStateError::InvalidComponentInput`] shape (the
+/// inspector reports both the same way), so a script path/value problem reuses
+/// it with the script key in the `component` slot.
+pub(super) fn invalid_script_field(
+    script: &str,
+    field: &str,
+    value: &str,
+    message: impl Into<String>,
+) -> EditorStateError {
+    invalid_component_input(script, field, value, message)
+}
+
+pub(crate) fn parse_component_field_value(
+    ty: &FieldType,
+    value: &str,
+    component: &str,
+    field: &str,
+) -> Result<toml::Value, EditorStateError> {
+    match ty {
+        FieldType::Bool => match value.trim() {
+            "true" => Ok(toml::Value::Boolean(true)),
+            "false" => Ok(toml::Value::Boolean(false)),
+            _ => Err(invalid_component_input(
+                component,
+                field,
+                value,
+                "expected 'true' or 'false'",
+            )),
+        },
+        FieldType::I32 | FieldType::I64 => value
+            .trim()
+            .parse::<i64>()
+            .map(toml::Value::Integer)
+            .map_err(|err| invalid_component_input(component, field, value, err.to_string())),
+        FieldType::U32 | FieldType::U64 => {
+            let parsed = value
+                .trim()
+                .parse::<u64>()
+                .map_err(|err| invalid_component_input(component, field, value, err.to_string()))?;
+            let signed = i64::try_from(parsed).map_err(|_| {
+                invalid_component_input(
+                    component,
+                    field,
+                    value,
+                    "value exceeds supported integer range",
+                )
+            })?;
+            Ok(toml::Value::Integer(signed))
+        }
+        FieldType::F32 | FieldType::F64 => value
+            .trim()
+            .parse::<f64>()
+            .map(toml::Value::Float)
+            .map_err(|err| invalid_component_input(component, field, value, err.to_string())),
+        FieldType::String => Ok(toml::Value::String(value.to_string())),
+        FieldType::Vec2 => parse_float_array(value, 2)
+            .map(toml::Value::Array)
+            .map_err(|message| invalid_component_input(component, field, value, message)),
+        FieldType::Vec3 => parse_float_array(value, 3)
+            .map(toml::Value::Array)
+            .map_err(|message| invalid_component_input(component, field, value, message)),
+        FieldType::Vec4 | FieldType::Quat => parse_float_array(value, 4)
+            .map(toml::Value::Array)
+            .map_err(|message| invalid_component_input(component, field, value, message)),
+        FieldType::Color => {
+            let parts = value
+                .split([',', ' '])
+                .filter(|part| !part.trim().is_empty())
+                .collect::<Vec<_>>();
+            if parts.len() != 3 && parts.len() != 4 {
+                return Err(invalid_component_input(
+                    component,
+                    field,
+                    value,
+                    "expected 3 or 4 numeric color components",
+                ));
+            }
+            let mut items = Vec::with_capacity(parts.len());
+            for part in parts {
+                let parsed = part.trim().parse::<f64>().map_err(|_| {
+                    invalid_component_input(
+                        component,
+                        field,
+                        value,
+                        "expected 3 or 4 numeric color components",
+                    )
+                })?;
+                items.push(toml::Value::Float(parsed));
+            }
+            Ok(toml::Value::Array(items))
+        }
+        FieldType::Enum { variants } => {
+            let trimmed = value.trim();
+            if variants.iter().any(|variant| variant == trimmed) {
+                Ok(toml::Value::String(trimmed.to_string()))
+            } else {
+                Err(invalid_component_input(
+                    component,
+                    field,
+                    value,
+                    format!("expected one of: {}", variants.join(", ")),
+                ))
+            }
+        }
+        FieldType::AssetRef { .. } | FieldType::EntityRef => {
+            Ok(toml::Value::String(value.trim().to_string()))
+        }
+        FieldType::Table { .. }
+        | FieldType::Array { .. }
+        | FieldType::Bytes
+        | FieldType::Custom { .. } => Err(invalid_component_input(
+            component,
+            field,
+            value,
+            "this field type cannot be edited inline yet",
+        )),
+    }
+}
+
+fn parse_float_array(value: &str, n: usize) -> Result<Vec<toml::Value>, String> {
+    let parts = value
+        .split([',', ' '])
+        .filter(|part| !part.trim().is_empty())
+        .collect::<Vec<_>>();
+    if parts.len() != n {
+        return Err(format!("expected {n} numeric values"));
+    }
+
+    let mut items = Vec::with_capacity(n);
+    for part in parts {
+        let parsed = part.trim().parse::<f64>().map_err(|err| err.to_string())?;
+        items.push(toml::Value::Float(parsed));
+    }
+    Ok(items)
+}
+
+fn invalid_script_field_value(
+    script: &str,
+    field: &str,
+    value: &str,
+    message: impl Into<String>,
+) -> EditorStateError {
+    EditorStateError::InvalidScriptFieldValue {
+        script: script.to_string(),
+        field: field.to_string(),
+        value: value.to_string(),
+        message: message.into(),
+    }
+}
+
+/// Coerce an inline-edited string into a TOML value that matches `existing`'s
+/// type. Scripts have no descriptor, so the previously serialized value is the
+/// schema: the edit must round-trip to the same base type. Integer arrays stay
+/// integer arrays (we never widen them to floats), and string fields keep the
+/// raw text untrimmed. Read-only kinds (string/mixed arrays, tables, datetimes)
+/// reject the edit because the inspector renders them non-editable.
+pub(super) fn parse_script_field_value(
+    existing: &toml::Value,
+    value: &str,
+    script: &str,
+    field: &str,
+) -> Result<toml::Value, EditorStateError> {
+    match existing {
+        toml::Value::Boolean(_) => match value.trim().to_ascii_lowercase().as_str() {
+            "true" => Ok(toml::Value::Boolean(true)),
+            "false" => Ok(toml::Value::Boolean(false)),
+            _ => Err(invalid_script_field_value(
+                script,
+                field,
+                value,
+                "expected 'true' or 'false'",
+            )),
+        },
+        toml::Value::Integer(_) => value
+            .trim()
+            .parse::<i64>()
+            .map(toml::Value::Integer)
+            .map_err(|err| invalid_script_field_value(script, field, value, err.to_string())),
+        toml::Value::Float(_) => value
+            .trim()
+            .parse::<f64>()
+            .map(toml::Value::Float)
+            .map_err(|err| invalid_script_field_value(script, field, value, err.to_string())),
+        toml::Value::String(_) => Ok(toml::Value::String(value.to_string())),
+        // Editability must match the renderer: only a homogeneous, non-empty
+        // numeric array is editable, and `is_numeric_array` is the single source
+        // of truth for that. Within it, integer arrays stay integer.
+        toml::Value::Array(items) if is_numeric_array(items) => {
+            if items.iter().all(toml::Value::is_integer) {
+                parse_script_int_array(value, script, field)
+            } else {
+                parse_script_float_array(value, script, field)
+            }
+        }
+        toml::Value::Array(_) | toml::Value::Table(_) | toml::Value::Datetime(_) => {
+            Err(invalid_script_field_value(
+                script,
+                field,
+                value,
+                "this script field type cannot be edited inline",
+            ))
+        }
+    }
+}
+
+fn parse_script_int_array(
+    value: &str,
+    script: &str,
+    field: &str,
+) -> Result<toml::Value, EditorStateError> {
+    let mut items = Vec::new();
+    for part in value
+        .split([',', ' '])
+        .filter(|part| !part.trim().is_empty())
+    {
+        let parsed = part
+            .trim()
+            .parse::<i64>()
+            .map_err(|err| invalid_script_field_value(script, field, value, err.to_string()))?;
+        items.push(toml::Value::Integer(parsed));
+    }
+    Ok(toml::Value::Array(items))
+}
+
+fn parse_script_float_array(
+    value: &str,
+    script: &str,
+    field: &str,
+) -> Result<toml::Value, EditorStateError> {
+    let mut items = Vec::new();
+    for part in value
+        .split([',', ' '])
+        .filter(|part| !part.trim().is_empty())
+    {
+        let parsed = part
+            .trim()
+            .parse::<f64>()
+            .map_err(|err| invalid_script_field_value(script, field, value, err.to_string()))?;
+        items.push(toml::Value::Float(parsed));
+    }
+    Ok(toml::Value::Array(items))
+}
+
+/// Whether every element of a TOML array is numeric and the array shares a
+/// single numeric type: all integers or all floats. Empty and mixed arrays
+/// return false, which keeps them read-only.
+pub(super) fn is_numeric_array(items: &[toml::Value]) -> bool {
+    if items.is_empty() {
+        return false;
+    }
+    items.iter().all(|item| item.is_integer()) || items.iter().all(|item| item.is_float())
+}
