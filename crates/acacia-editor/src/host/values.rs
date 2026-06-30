@@ -1,15 +1,38 @@
-use std::{collections::BTreeMap, path::PathBuf};
+#[path = "values/assets.rs"]
+mod assets;
+#[cfg(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
+#[path = "values/navigation.rs"]
+mod navigation;
+#[path = "values/runtime.rs"]
+mod runtime;
+#[path = "values/scripts.rs"]
+mod scripts;
 
-use acacia_asset::ImportManifest;
+pub(crate) use assets::{
+    asset_by_id, asset_by_path, asset_folder_path, asset_folder_path_allow_root,
+    asset_preview_dimensions, read_editor_import_manifest,
+};
+#[cfg(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
+pub(crate) use navigation::{f32_list_arg, nav_bake_report_value, optional_f32_arg, u32_list_arg};
+pub use runtime::overlay_live_transforms;
+pub(crate) use runtime::render_frame_value;
+pub(crate) use scripts::{
+    parse_script_change_policy, script_change_policy_label, script_reload_result_value,
+    script_reload_state_label,
+};
 
 use crate::{
-    play::ScriptReloadResult,
     recent::{
         LauncherProjectResult, LauncherServiceError, RecentProjectEntry, RecentProjectStatus,
     },
     service::{
         EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorJobSnapshot,
-        ScriptChangePolicy, ScriptReloadState,
     },
     state::{
         console_entries_with_diagnostics, AssetEntry, ConsoleEntry, EditorDiagnostic,
@@ -17,9 +40,7 @@ use crate::{
     },
 };
 
-use super::{
-    EditorHostError, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-};
+use super::{EditorHostError, EditorHostErrorKind, EditorHostResponse, EditorHostValue};
 
 pub(crate) fn node_file_to_host_value(node_file: &acacia_node::NodeFile) -> EditorHostValue {
     match serde_json::to_value(node_file) {
@@ -534,115 +555,6 @@ pub(crate) fn job_value(job: EditorJobSnapshot) -> EditorHostValue {
     ])
 }
 
-pub(crate) fn asset_by_path(snapshot: &EditorPanelSnapshot, path: &str) -> Option<AssetEntry> {
-    snapshot
-        .assets
-        .iter()
-        .find(|asset| asset.path == path)
-        .cloned()
-}
-
-pub(crate) fn asset_by_id(snapshot: &EditorPanelSnapshot, id: &str) -> Option<AssetEntry> {
-    snapshot.assets.iter().find(|asset| asset.id == id).cloned()
-}
-
-pub(crate) fn asset_preview_dimensions(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-) -> Result<Option<(u32, u32)>, EditorHostResponse> {
-    if !is_preview_image_path(&asset.path) {
-        return Ok(None);
-    }
-    if snapshot.project_path.is_empty() {
-        return Err(EditorHostResponse::error(
-            EditorHostErrorKind::Project,
-            "No project is open.",
-        ));
-    }
-    let path = asset_source_file(snapshot, &asset.path);
-    image::image_dimensions(&path).map(Some).map_err(|err| {
-        EditorHostResponse::error(
-            EditorHostErrorKind::Asset,
-            format!(
-                "Preview image '{}' could not be read at '{}': {err}",
-                asset.path,
-                path.display()
-            ),
-        )
-    })
-}
-
-pub(crate) fn is_preview_image_path(path: &str) -> bool {
-    let path = path.split('#').next().unwrap_or(path);
-    matches!(
-        path.rsplit('.')
-            .next()
-            .map(str::to_ascii_lowercase)
-            .as_deref(),
-        Some("png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr")
-    )
-}
-
-pub(crate) fn asset_source_file(snapshot: &EditorPanelSnapshot, asset_path: &str) -> PathBuf {
-    PathBuf::from(&snapshot.project_path).join(asset_path.split('#').next().unwrap_or(asset_path))
-}
-
-pub(crate) fn read_editor_import_manifest(
-    snapshot: &EditorPanelSnapshot,
-) -> Result<ImportManifest, Box<dyn std::error::Error>> {
-    if snapshot.project_path.is_empty() {
-        return Ok(ImportManifest::new());
-    }
-    for manifest_path in [
-        PathBuf::from(&snapshot.project_path).join(".acacia-cache/imports/import.manifest"),
-        PathBuf::from(&snapshot.project_path).join(".acacia-cache/import.manifest"),
-    ] {
-        if !manifest_path.exists() {
-            continue;
-        }
-        let contents = std::fs::read_to_string(manifest_path)?;
-        return Ok(ImportManifest::from_toml(&contents)?);
-    }
-    Ok(ImportManifest::new())
-}
-
-pub(crate) fn asset_folder_path(
-    snapshot: &EditorPanelSnapshot,
-    folder: &str,
-) -> Result<PathBuf, EditorHostResponse> {
-    if folder.is_empty() {
-        return Err(EditorHostResponse::error(
-            EditorHostErrorKind::InvalidArguments,
-            "Asset folder path cannot be empty.",
-        ));
-    }
-    asset_folder_path_allow_root(snapshot, folder)
-}
-
-pub(crate) fn asset_folder_path_allow_root(
-    snapshot: &EditorPanelSnapshot,
-    folder: &str,
-) -> Result<PathBuf, EditorHostResponse> {
-    if snapshot.project_path.is_empty() {
-        return Err(EditorHostResponse::error(
-            EditorHostErrorKind::Project,
-            "No project is open.",
-        ));
-    }
-    if folder
-        .split('/')
-        .any(|part| !part.is_empty() && (part == "." || part == ".."))
-    {
-        return Err(EditorHostResponse::error(
-            EditorHostErrorKind::InvalidArguments,
-            format!("Invalid asset folder path '{folder}'."),
-        ));
-    }
-    Ok(PathBuf::from(&snapshot.project_path)
-        .join("assets")
-        .join(folder))
-}
-
 pub(crate) fn object(
     entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>,
 ) -> EditorHostValue {
@@ -650,151 +562,6 @@ pub(crate) fn object(
         entries
             .into_iter()
             .map(|(key, value)| (key.to_string(), value))
-            .collect(),
-    )
-}
-
-/// Overlay a live play-world snapshot's transforms onto an authored world,
-/// matched by stable node id. The authored world supplies render components
-/// (cameras, meshes, UI assets) while the live snapshot supplies the running
-/// positions. Used by headless render screenshots and by the editor shell's
-/// live PlayMode mirror.
-pub fn overlay_live_transforms(authored: &mut acacia_node::NodeFile, live: &acacia_node::NodeFile) {
-    let by_id: BTreeMap<_, _> = live.nodes.iter().map(|node| (node.id, node)).collect();
-    for node in &mut authored.nodes {
-        let Some(live_node) = by_id.get(&node.id) else {
-            continue;
-        };
-        if let (Some(authored_transform), Some(live_transform)) =
-            (node.transform_3d.as_mut(), live_node.transform_3d.as_ref())
-        {
-            *authored_transform = live_transform.clone();
-        }
-        if let (Some(authored_transform), Some(live_transform)) =
-            (node.transform_2d.as_mut(), live_node.transform_2d.as_ref())
-        {
-            *authored_transform = live_transform.clone();
-        }
-    }
-}
-
-pub(crate) fn render_frame_value(frame: &crate::play::RenderedFrame) -> EditorHostValue {
-    object([
-        ("path", frame.path.display().to_string().into()),
-        ("width", (frame.width as u64).into()),
-        ("height", (frame.height as u64).into()),
-        ("nonBlank", frame.non_blank.into()),
-        ("meanLuma", EditorHostValue::F64(frame.mean_luma as f64)),
-    ])
-}
-
-pub(crate) fn script_reload_result_value(result: &ScriptReloadResult) -> EditorHostValue {
-    object([
-        (
-            "mode",
-            match result.mode {
-                crate::play::ScriptReloadMode::Patch => "Patch",
-                crate::play::ScriptReloadMode::Full => "Full",
-            }
-            .into(),
-        ),
-        ("message", result.message.clone().into()),
-    ])
-}
-
-pub(crate) fn script_reload_state_label(state: ScriptReloadState) -> &'static str {
-    match state {
-        ScriptReloadState::Idle => "Idle",
-        ScriptReloadState::Building => "Building",
-        ScriptReloadState::ReloadPending => "ReloadPending",
-        ScriptReloadState::Reloading => "Reloading",
-        ScriptReloadState::ReloadFailed => "ReloadFailed",
-    }
-}
-
-pub(crate) fn script_change_policy_label(policy: ScriptChangePolicy) -> &'static str {
-    match policy {
-        ScriptChangePolicy::ReloadAndContinue => "ReloadAndContinue",
-        ScriptChangePolicy::ReloadAfterPlay => "ReloadAfterPlay",
-        ScriptChangePolicy::StopPlayAndReload => "StopPlayAndReload",
-    }
-}
-
-pub(crate) fn parse_script_change_policy(value: &str) -> Option<ScriptChangePolicy> {
-    match value {
-        "ReloadAndContinue" => Some(ScriptChangePolicy::ReloadAndContinue),
-        "ReloadAfterPlay" => Some(ScriptChangePolicy::ReloadAfterPlay),
-        "StopPlayAndReload" => Some(ScriptChangePolicy::StopPlayAndReload),
-        _ => None,
-    }
-}
-
-/// Parse a flat list of numbers (ints or floats) into `f32`s. Returns `None`
-/// if the argument is absent, not a list, or contains a non-numeric element.
-#[cfg(any(
-    feature = "editor-package-acacia-navigation2d",
-    feature = "editor-package-acacia-navigation3d"
-))]
-pub(crate) fn f32_list_arg(request: &EditorHostRequest, name: &str) -> Option<Vec<f32>> {
-    match request.arguments.get(name) {
-        Some(EditorHostValue::List(items)) => {
-            items.iter().map(|v| v.as_f64().map(|n| n as f32)).collect()
-        }
-        _ => None,
-    }
-}
-
-/// Parse a flat list of non-negative integers into `u32`s. Returns `None` if
-/// the argument is absent, not a list, or contains a non-`u32` element.
-#[cfg(any(
-    feature = "editor-package-acacia-navigation2d",
-    feature = "editor-package-acacia-navigation3d"
-))]
-pub(crate) fn u32_list_arg(request: &EditorHostRequest, name: &str) -> Option<Vec<u32>> {
-    match request.arguments.get(name) {
-        Some(EditorHostValue::List(items)) => items
-            .iter()
-            .map(|v| v.as_u64().and_then(|n| u32::try_from(n).ok()))
-            .collect(),
-        _ => None,
-    }
-}
-
-/// Read an optional numeric argument as `f32`.
-#[cfg(any(
-    feature = "editor-package-acacia-navigation2d",
-    feature = "editor-package-acacia-navigation3d"
-))]
-pub(crate) fn optional_f32_arg(request: &EditorHostRequest, name: &str) -> Option<f32> {
-    request
-        .arguments
-        .get(name)
-        .and_then(EditorHostValue::as_f64)
-        .map(|n| n as f32)
-}
-
-#[cfg(any(
-    feature = "editor-package-acacia-navigation2d",
-    feature = "editor-package-acacia-navigation3d"
-))]
-pub(crate) fn nav_bake_report_value(report: &crate::play::NavBakeReport) -> EditorHostValue {
-    object([
-        ("polygonCount", (report.polygon_count as u64).into()),
-        ("vertexCount", (report.vertex_count as u64).into()),
-        ("boundsMin", float3_value(report.bounds_min)),
-        ("boundsMax", float3_value(report.bounds_max)),
-    ])
-}
-
-#[cfg(any(
-    feature = "editor-package-acacia-navigation2d",
-    feature = "editor-package-acacia-navigation3d"
-))]
-pub(crate) fn float3_value(values: [f32; 3]) -> EditorHostValue {
-    EditorHostValue::List(
-        values
-            .iter()
-            .map(|&v| EditorHostValue::F64(v as f64))
             .collect(),
     )
 }
