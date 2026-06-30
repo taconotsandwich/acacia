@@ -63,6 +63,7 @@ acacia-audio = [
 acacia-animation = [
     "acacia-core",
     "dep:acacia-animation",
+    "acacia-animation/runtime",
 ]
 acacia-camera = [
     "acacia-core",
