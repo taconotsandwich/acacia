@@ -225,7 +225,7 @@ pub unsafe extern "C" fn acacia_light_set(entity: FfiEntity, data: *const FfiLig
         // later getter in the same callback observes it.
         acacia_scripting_core::script_commands::overlay_record_light(e, ffi_light);
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetLight {
+            crate::domain_commands::Render3dCommand::SetLight {
                 entity: e,
                 data: ffi_light,
             },

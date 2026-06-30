@@ -21,15 +21,27 @@ mod render3d;
 
 mod types;
 
+#[cfg(feature = "acacia-animation")]
+pub use types::AnimationCommand;
 pub use types::DomainCommand;
+#[cfg(feature = "internal-physics")]
+pub use types::JointCommand;
+#[cfg(feature = "acacia-physics2d")]
+pub use types::Physics2dCommand;
+#[cfg(feature = "acacia-physics3d")]
+pub use types::Physics3dCommand;
+#[cfg(feature = "acacia-render2d")]
+pub use types::Render2dCommand;
+#[cfg(feature = "acacia-render3d")]
+pub use types::Render3dCommand;
 
 thread_local! {
     static COMMANDS: RefCell<Vec<DomainCommand>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Push a domain command into the buffer.
-pub fn push_domain_command(cmd: DomainCommand) {
-    COMMANDS.with(|c| c.borrow_mut().push(cmd));
+pub fn push_domain_command(cmd: impl Into<DomainCommand>) {
+    COMMANDS.with(|c| c.borrow_mut().push(cmd.into()));
 }
 
 /// Take all buffered domain commands.
@@ -51,53 +63,20 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
 
 fn apply_domain_command(world: &mut acacia_ecs::World, cmd: DomainCommand) {
     let _ = world;
-    #[allow(unused_mut, unused_variables)]
-    let mut cmd = cmd;
-
-    #[cfg(feature = "acacia-render3d")]
-    {
-        cmd = match render3d::apply(world, cmd) {
-            Some(cmd) => cmd,
-            None => return,
-        };
+    match cmd {
+        #[cfg(feature = "acacia-render3d")]
+        DomainCommand::Render3d(cmd) => render3d::apply(world, cmd),
+        #[cfg(feature = "acacia-render2d")]
+        DomainCommand::Render2d(cmd) => render2d::apply(world, cmd),
+        #[cfg(feature = "internal-physics")]
+        DomainCommand::Joint(cmd) => joints::apply(world, cmd),
+        #[cfg(feature = "acacia-physics3d")]
+        DomainCommand::Physics3d(cmd) => physics3d::apply(world, cmd),
+        #[cfg(feature = "acacia-physics2d")]
+        DomainCommand::Physics2d(cmd) => physics2d::apply(world, cmd),
+        #[cfg(feature = "acacia-animation")]
+        DomainCommand::Animation(cmd) => animation::apply(world, cmd),
     }
-    #[cfg(feature = "acacia-render2d")]
-    {
-        cmd = match render2d::apply(world, cmd) {
-            Some(cmd) => cmd,
-            None => return,
-        };
-    }
-    #[cfg(feature = "internal-physics")]
-    {
-        cmd = match joints::apply(world, cmd) {
-            Some(cmd) => cmd,
-            None => return,
-        };
-    }
-    #[cfg(feature = "acacia-physics3d")]
-    {
-        cmd = match physics3d::apply(world, cmd) {
-            Some(cmd) => cmd,
-            None => return,
-        };
-    }
-    #[cfg(feature = "acacia-physics2d")]
-    {
-        cmd = match physics2d::apply(world, cmd) {
-            Some(cmd) => cmd,
-            None => return,
-        };
-    }
-    #[cfg(feature = "acacia-animation")]
-    {
-        cmd = match animation::apply(world, cmd) {
-            Some(cmd) => cmd,
-            None => return,
-        };
-    }
-
-    let _ = cmd;
 }
 
 /// Flush all buffered domain commands.
@@ -117,7 +96,7 @@ mod tests {
         COMMANDS.with(|c| c.borrow_mut().reserve(8));
         let capacity = COMMANDS.with(|c| c.borrow().capacity());
 
-        push_domain_command(DomainCommand::ClearCameraOverlayStack {
+        push_domain_command(Render3dCommand::ClearCameraOverlayStack {
             entity: Entity::new(0, 1),
         });
         let commands = take_domain_commands();

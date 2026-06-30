@@ -1,71 +1,59 @@
-use super::DomainCommand;
+use super::Render3dCommand;
 
-#[allow(unreachable_patterns)]
-pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option<DomainCommand> {
+pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Render3dCommand) {
     match cmd {
-        DomainCommand::SetCamera3D { entity, data } => {
+        Render3dCommand::SetCamera3D { entity, data } => {
             if world.is_alive(entity) {
                 if let Ok(cam) = crate::ffi::camera::camera_from_ffi(data) {
                     world.add_component(entity, cam);
                 }
             }
-            None
         }
-        DomainCommand::SetCameraOverlayStack { entity, overlays } => {
+        Render3dCommand::SetCameraOverlayStack { entity, overlays } => {
             if world.is_alive(entity) {
                 ensure_camera_overlay_stack(world).set_overlays(entity, overlays);
             }
-            None
         }
-        DomainCommand::AddCameraOverlay { entity, overlay } => {
+        Render3dCommand::AddCameraOverlay { entity, overlay } => {
             if world.is_alive(entity) && world.is_alive(overlay) {
                 ensure_camera_overlay_stack(world).add_overlay(entity, overlay);
             }
-            None
         }
-        DomainCommand::RemoveCameraOverlay { entity, overlay } => {
+        Render3dCommand::RemoveCameraOverlay { entity, overlay } => {
             if world.is_alive(entity) {
                 ensure_camera_overlay_stack(world).remove_overlay(entity, overlay);
             }
-            None
         }
-        DomainCommand::ClearCameraOverlayStack { entity } => {
+        Render3dCommand::ClearCameraOverlayStack { entity } => {
             if world.is_alive(entity) {
                 ensure_camera_overlay_stack(world).clear(entity);
             }
-            None
         }
-        DomainCommand::SetLight { entity, data } => {
+        Render3dCommand::SetLight { entity, data } => {
             if world.is_alive(entity) && crate::ffi::light::validate_light(&data).is_ok() {
                 crate::ffi::light::write_light(world, entity, &data);
             }
-            None
         }
-        DomainCommand::SetMeshRenderer { entity, data } => {
+        Render3dCommand::SetMeshRenderer { entity, data } => {
             if world.is_alive(entity) {
                 crate::ffi::mesh_renderer::write_mesh_renderer(world, entity, &data);
             }
-            None
         }
-        DomainCommand::SetMeshFilter { entity, data } => {
+        Render3dCommand::SetMeshFilter { entity, data } => {
             if world.is_alive(entity) {
                 crate::ffi::mesh_renderer::write_mesh_filter(world, entity, &data);
             }
-            None
         }
-        DomainCommand::SetBillboardRenderer { entity, data } => {
+        Render3dCommand::SetBillboardRenderer { entity, data } => {
             if world.is_alive(entity) {
                 crate::ffi::mesh_renderer::write_billboard_renderer(world, entity, &data);
             }
-            None
         }
-        DomainCommand::SetDecal { entity, data } => {
+        Render3dCommand::SetDecal { entity, data } => {
             if world.is_alive(entity) {
                 crate::ffi::mesh_renderer::write_decal(world, entity, &data);
             }
-            None
         }
-        other => Some(other),
     }
 }
 

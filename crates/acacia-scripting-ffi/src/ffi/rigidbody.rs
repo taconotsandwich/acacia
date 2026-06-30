@@ -103,7 +103,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set(
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_rigidbody(e, ffi_rb);
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetRigidbody3D {
+            crate::domain_commands::Physics3dCommand::SetRigidbody3D {
                 entity: e,
                 data: ffi_rb,
             },
@@ -154,7 +154,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_force(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::AddForce {
+            crate::domain_commands::Physics3dCommand::AddForce {
                 entity: acacia_core::Entity::from(entity),
                 force: [f_ffi.x, f_ffi.y, f_ffi.z],
             },
@@ -207,7 +207,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_impulse(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::AddImpulse {
+            crate::domain_commands::Physics3dCommand::AddImpulse {
                 entity: acacia_core::Entity::from(entity),
                 impulse: [i_ffi.x, i_ffi.y, i_ffi.z],
             },
@@ -260,7 +260,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_torque(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::AddTorque {
+            crate::domain_commands::Physics3dCommand::AddTorque {
                 entity: acacia_core::Entity::from(entity),
                 torque: [t_ffi.x, t_ffi.y, t_ffi.z],
             },
@@ -313,7 +313,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_torque_impulse(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::AddTorqueImpulse {
+            crate::domain_commands::Physics3dCommand::AddTorqueImpulse {
                 entity: acacia_core::Entity::from(entity),
                 impulse: [i_ffi.x, i_ffi.y, i_ffi.z],
             },
@@ -377,7 +377,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_force_at_point(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::AddForceAtPoint {
+            crate::domain_commands::Physics3dCommand::AddForceAtPoint {
                 entity: acacia_core::Entity::from(entity),
                 force: [f_ffi.x, f_ffi.y, f_ffi.z],
                 point: [p_ffi.x, p_ffi.y, p_ffi.z],
@@ -442,7 +442,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_impulse_at_point(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::AddImpulseAtPoint {
+            crate::domain_commands::Physics3dCommand::AddImpulseAtPoint {
                 entity: acacia_core::Entity::from(entity),
                 impulse: [i_ffi.x, i_ffi.y, i_ffi.z],
                 point: [p_ffi.x, p_ffi.y, p_ffi.z],
@@ -541,7 +541,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set_velocity(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetVelocity {
+            crate::domain_commands::Physics3dCommand::SetVelocity {
                 entity: acacia_core::Entity::from(entity),
                 velocity: [v_ffi.x, v_ffi.y, v_ffi.z],
             },
@@ -639,7 +639,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set_angular_velocity(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAngularVelocity {
+            crate::domain_commands::Physics3dCommand::SetAngularVelocity {
                 entity: acacia_core::Entity::from(entity),
                 velocity: [v_ffi.x, v_ffi.y, v_ffi.z],
             },
@@ -692,7 +692,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_move_position(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::MovePosition {
+            crate::domain_commands::Physics3dCommand::MovePosition {
                 entity: acacia_core::Entity::from(entity),
                 target: [target.x, target.y, target.z],
             },
@@ -749,7 +749,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_move_rotation(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::MoveRotation {
+            crate::domain_commands::Physics3dCommand::MoveRotation {
                 entity: acacia_core::Entity::from(entity),
                 target: [target.x, target.y, target.z, target.w],
             },

@@ -116,7 +116,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_float(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimator3DFloat {
+            crate::domain_commands::AnimationCommand::SetAnimator3DFloat {
                 entity: acacia_core::Entity::from(entity),
                 name: name.to_string(),
                 value,
@@ -155,7 +155,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_bool(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimator3DBool {
+            crate::domain_commands::AnimationCommand::SetAnimator3DBool {
                 entity: acacia_core::Entity::from(entity),
                 name: name.to_string(),
                 value: value != 0,
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_int(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimator3DInt {
+            crate::domain_commands::AnimationCommand::SetAnimator3DInt {
                 entity: acacia_core::Entity::from(entity),
                 name: name.to_string(),
                 value,
@@ -232,7 +232,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_trigger(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimator3DTrigger {
+            crate::domain_commands::AnimationCommand::SetAnimator3DTrigger {
                 entity: acacia_core::Entity::from(entity),
                 name: name.to_string(),
             },
@@ -278,7 +278,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_vec3(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimator3DVec3 {
+            crate::domain_commands::AnimationCommand::SetAnimator3DVec3 {
                 entity: acacia_core::Entity::from(entity),
                 name: name.to_string(),
                 value: [vec3.x, vec3.y, vec3.z],
@@ -474,7 +474,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_speed(
 pub unsafe extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimator3DSpeed {
+            crate::domain_commands::AnimationCommand::SetAnimator3DSpeed {
                 entity: acacia_core::Entity::from(entity),
                 speed,
             },
@@ -520,7 +520,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_enabled(
 ) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimator3DEnabled {
+            crate::domain_commands::AnimationCommand::SetAnimator3DEnabled {
                 entity: acacia_core::Entity::from(entity),
                 enabled: enabled != 0,
             },
@@ -568,7 +568,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_root_motion_mode(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAnimator3DRootMotionMode {
+            crate::domain_commands::AnimationCommand::SetAnimator3DRootMotionMode {
                 entity: acacia_core::Entity::from(entity),
                 mode: rm_mode,
             },
@@ -700,7 +700,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_montage(
         // placeholder handle of 0 and queue the command.
         unsafe { *out = FfiMontageHandle { id: 0 } };
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::PlayMontage {
+            crate::domain_commands::AnimationCommand::PlayMontage {
                 entity: acacia_core::Entity::from(entity),
                 montage_id,
                 speed,
@@ -728,7 +728,7 @@ pub unsafe extern "C" fn acacia_animator3d_stop_montage(
 ) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::StopMontage {
+            crate::domain_commands::AnimationCommand::StopMontage {
                 entity: acacia_core::Entity::from(entity),
                 handle: handle.id,
             },
@@ -791,7 +791,7 @@ pub unsafe extern "C" fn acacia_animator3d_montage_jump(
     // For deferred, just queue it.
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::MontageJumpToSection {
+            crate::domain_commands::AnimationCommand::MontageJumpToSection {
                 entity: acacia_core::Entity::from(entity),
                 handle: handle.id,
                 section: section.to_string(),

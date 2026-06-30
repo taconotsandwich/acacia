@@ -185,7 +185,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_set(
         let overlay = rigidbody_to_overlay(ffi);
         acacia_scripting_core::script_commands::overlay_record_rigidbody_2d(e, overlay);
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetRigidbody2D {
+            crate::domain_commands::Physics2dCommand::SetRigidbody2D {
                 entity: e,
                 data: overlay,
             },
@@ -289,7 +289,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_force(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::ApplyForce2D {
+            crate::domain_commands::Physics2dCommand::ApplyForce2D {
                 entity: Entity::from(entity),
                 force: [f.x, f.y],
                 mode,
@@ -323,7 +323,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_impulse(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::ApplyForce2D {
+            crate::domain_commands::Physics2dCommand::ApplyForce2D {
                 entity: Entity::from(entity),
                 force: [i.x, i.y],
                 mode: ForceMode2D::Impulse,
@@ -345,7 +345,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque(entity: FfiEntity, torque: f32
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::ApplyTorque2D {
+            crate::domain_commands::Physics2dCommand::ApplyTorque2D {
                 entity: Entity::from(entity),
                 torque,
             },
@@ -369,7 +369,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::ApplyTorqueImpulse2D {
+            crate::domain_commands::Physics2dCommand::ApplyTorqueImpulse2D {
                 entity: Entity::from(entity),
                 impulse,
             },
@@ -413,7 +413,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_force_at_point(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::ApplyForceAtPoint2D {
+            crate::domain_commands::Physics2dCommand::ApplyForceAtPoint2D {
                 entity: Entity::from(entity),
                 force: [f.x, f.y],
                 point: [p.x, p.y],
@@ -458,7 +458,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_apply_impulse_at_point(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::ApplyImpulseAtPoint2D {
+            crate::domain_commands::Physics2dCommand::ApplyImpulseAtPoint2D {
                 entity: Entity::from(entity),
                 impulse: [i.x, i.y],
                 point: [p.x, p.y],
@@ -544,7 +544,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_set_linear_velocity(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetLinearVelocity2D {
+            crate::domain_commands::Physics2dCommand::SetLinearVelocity2D {
                 entity: Entity::from(entity),
                 velocity: [v.x, v.y],
             },
@@ -641,7 +641,7 @@ pub extern "C" fn acacia_rigidbody2d_set_angular_velocity(
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetAngularVelocity2D {
+            crate::domain_commands::Physics2dCommand::SetAngularVelocity2D {
                 entity: Entity::from(entity),
                 velocity,
             },
@@ -683,7 +683,7 @@ pub extern "C" fn acacia_rigidbody2d_set_angular_velocity(
 pub extern "C" fn acacia_rigidbody2d_wake_up(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::WakeUp2D {
+            crate::domain_commands::Physics2dCommand::WakeUp2D {
                 entity: Entity::from(entity),
             },
         );

@@ -518,7 +518,7 @@ pub unsafe extern "C" fn acacia_mesh_renderer_set(
                 ffi_mr.casts_shadows,
             );
             crate::domain_commands::push_domain_command(
-                crate::domain_commands::DomainCommand::SetMeshRenderer {
+                crate::domain_commands::Render3dCommand::SetMeshRenderer {
                     entity: e,
                     data: ffi_mr,
                 },
@@ -1123,7 +1123,7 @@ pub unsafe extern "C" fn acacia_mesh_filter_set(
             }
             acacia_scripting_core::script_commands::overlay_record_mesh_filter(e, ffi_filter.mesh);
             crate::domain_commands::push_domain_command(
-                crate::domain_commands::DomainCommand::SetMeshFilter {
+                crate::domain_commands::Render3dCommand::SetMeshFilter {
                     entity: e,
                     data: ffi_filter,
                 },
@@ -1223,7 +1223,7 @@ pub unsafe extern "C" fn acacia_decal_set(entity: FfiEntity, data: *const FfiDec
                 pending_decal_from_ffi(&ffi_decal),
             );
             crate::domain_commands::push_domain_command(
-                crate::domain_commands::DomainCommand::SetDecal {
+                crate::domain_commands::Render3dCommand::SetDecal {
                     entity: e,
                     data: ffi_decal,
                 },
@@ -1331,7 +1331,7 @@ pub unsafe extern "C" fn acacia_billboard_renderer_set(
                 pending_billboard_renderer_from_ffi(&ffi_renderer),
             );
             crate::domain_commands::push_domain_command(
-                crate::domain_commands::DomainCommand::SetBillboardRenderer {
+                crate::domain_commands::Render3dCommand::SetBillboardRenderer {
                     entity: e,
                     data: ffi_renderer,
                 },

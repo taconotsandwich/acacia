@@ -85,7 +85,7 @@ pub unsafe extern "C" fn acacia_render2d_sprite_renderer2d_set_sprite(
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_sprite(e, id);
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetSpriteRendererSprite {
+            crate::domain_commands::Render2dCommand::SetSpriteRendererSprite {
                 entity: e,
                 sprite: id,
             },
@@ -185,7 +185,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_flip_x(
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_flip_x(e, flip);
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetSpriteRendererFlipX { entity: e, flip },
+            crate::domain_commands::Render2dCommand::SetSpriteRendererFlipX { entity: e, flip },
         );
         return StatusCode::Ok;
     }
@@ -263,7 +263,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_flip_y(
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_flip_y(e, flip);
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetSpriteRendererFlipY { entity: e, flip },
+            crate::domain_commands::Render2dCommand::SetSpriteRendererFlipY { entity: e, flip },
         );
         return StatusCode::Ok;
     }
@@ -341,7 +341,10 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_visible(
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_visible(e, visible);
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetSpriteRendererVisible { entity: e, visible },
+            crate::domain_commands::Render2dCommand::SetSpriteRendererVisible {
+                entity: e,
+                visible,
+            },
         );
         return StatusCode::Ok;
     }
@@ -416,7 +419,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_sorting_order(
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_order(e, order);
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetSpriteRendererSortingOrder {
+            crate::domain_commands::Render2dCommand::SetSpriteRendererSortingOrder {
                 entity: e,
                 order,
             },

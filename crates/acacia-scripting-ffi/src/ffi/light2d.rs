@@ -242,7 +242,7 @@ pub unsafe extern "C" fn acacia_light2d_set(
         // later getter in the same callback observes it.
         acacia_scripting_core::script_commands::overlay_record_light2d(e, ffi_light);
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetLight2D {
+            crate::domain_commands::Render2dCommand::SetLight2D {
                 entity: e,
                 data: ffi_light,
             },
@@ -389,7 +389,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
             new_shape.clone(),
         );
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetShadowCaster2D {
+            crate::domain_commands::Render2dCommand::SetShadowCaster2D {
                 entity: e,
                 shape: new_shape,
             },
@@ -432,7 +432,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_clear(entity: FfiEntity) -> Stat
         // same callback observes the clear.
         acacia_scripting_core::script_commands::overlay_record_shadow_caster2d(e, Vec::new());
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetShadowCaster2D {
+            crate::domain_commands::Render2dCommand::SetShadowCaster2D {
                 entity: e,
                 shape: Vec::new(),
             },

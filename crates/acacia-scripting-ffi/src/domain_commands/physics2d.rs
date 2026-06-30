@@ -1,16 +1,15 @@
 use glam::Vec2;
 
-use super::DomainCommand;
+use super::Physics2dCommand;
 
-#[allow(unreachable_patterns)]
-pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option<DomainCommand> {
+pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Physics2dCommand) {
     match cmd {
-        DomainCommand::SetRigidbody2D { entity, data } => {
+        Physics2dCommand::SetRigidbody2D { entity, data } => {
             if world.is_alive(entity) {
                 let Ok(new_rb) = acacia_physics2d::ffi::rigidbody_from_ffi(
                     crate::ffi::rigidbody_2d::rigidbody_from_overlay(data),
                 ) else {
-                    return None;
+                    return;
                 };
                 let prev_meta = world
                     .get_component::<acacia_physics2d::Rigidbody2D>(entity)
@@ -34,9 +33,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                 }
                 world.add_component(entity, new_rb);
             }
-            None
         }
-        DomainCommand::SetLinearVelocity2D { entity, velocity } => {
+        Physics2dCommand::SetLinearVelocity2D { entity, velocity } => {
             if world.is_alive(entity) {
                 let world_id = entity_world_id_2d(world, entity);
                 if let Some(worlds) =
@@ -49,9 +47,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     }
                 }
             }
-            None
         }
-        DomainCommand::SetAngularVelocity2D { entity, velocity } => {
+        Physics2dCommand::SetAngularVelocity2D { entity, velocity } => {
             if world.is_alive(entity) {
                 let world_id = entity_world_id_2d(world, entity);
                 if let Some(worlds) =
@@ -64,9 +61,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     }
                 }
             }
-            None
         }
-        DomainCommand::ApplyForce2D {
+        Physics2dCommand::ApplyForce2D {
             entity,
             force,
             mode,
@@ -78,9 +74,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     buf.add(entity, Vec2::new(force[0], force[1]), mode);
                 }
             }
-            None
         }
-        DomainCommand::ApplyTorque2D { entity, torque } => {
+        Physics2dCommand::ApplyTorque2D { entity, torque } => {
             if world.is_alive(entity) {
                 if let Some(buf) =
                     world.get_resource_mut::<acacia_physics2d::resources::ForceBuffer2D>()
@@ -88,9 +83,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     buf.add_torque(entity, torque);
                 }
             }
-            None
         }
-        DomainCommand::ApplyTorqueImpulse2D { entity, impulse } => {
+        Physics2dCommand::ApplyTorqueImpulse2D { entity, impulse } => {
             if world.is_alive(entity) {
                 if let Some(buf) =
                     world.get_resource_mut::<acacia_physics2d::resources::ForceBuffer2D>()
@@ -98,9 +92,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     buf.add_torque_impulse(entity, impulse);
                 }
             }
-            None
         }
-        DomainCommand::ApplyForceAtPoint2D {
+        Physics2dCommand::ApplyForceAtPoint2D {
             entity,
             force,
             point,
@@ -116,9 +109,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     );
                 }
             }
-            None
         }
-        DomainCommand::ApplyImpulseAtPoint2D {
+        Physics2dCommand::ApplyImpulseAtPoint2D {
             entity,
             impulse,
             point,
@@ -134,9 +126,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     );
                 }
             }
-            None
         }
-        DomainCommand::WakeUp2D { entity } => {
+        Physics2dCommand::WakeUp2D { entity } => {
             if world.is_alive(entity) {
                 let world_id = entity_world_id_2d(world, entity);
                 if let Some(worlds) =
@@ -149,9 +140,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     }
                 }
             }
-            None
         }
-        other => Some(other),
     }
 }
 

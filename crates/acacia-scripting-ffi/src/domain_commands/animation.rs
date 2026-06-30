@@ -1,9 +1,8 @@
-use super::DomainCommand;
+use super::AnimationCommand;
 
-#[allow(unreachable_patterns)]
-pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option<DomainCommand> {
+pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
     match cmd {
-        DomainCommand::SetAnimator3DFloat {
+        AnimationCommand::SetAnimator3DFloat {
             entity,
             name,
             value,
@@ -16,9 +15,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     animator.set_float(&layout, &name, value);
                 }
             }
-            None
         }
-        DomainCommand::SetAnimator3DBool {
+        AnimationCommand::SetAnimator3DBool {
             entity,
             name,
             value,
@@ -31,9 +29,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     animator.set_bool(&layout, &name, value);
                 }
             }
-            None
         }
-        DomainCommand::SetAnimator3DInt {
+        AnimationCommand::SetAnimator3DInt {
             entity,
             name,
             value,
@@ -46,9 +43,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     animator.set_int(&layout, &name, value);
                 }
             }
-            None
         }
-        DomainCommand::SetAnimator3DTrigger { entity, name } => {
+        AnimationCommand::SetAnimator3DTrigger { entity, name } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
                     world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
@@ -57,9 +53,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     animator.set_trigger(&layout, &name);
                 }
             }
-            None
         }
-        DomainCommand::SetAnimator3DVec3 {
+        AnimationCommand::SetAnimator3DVec3 {
             entity,
             name,
             value,
@@ -74,9 +69,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                         .set_vec3(&layout, &name, glam::Vec3::from(value));
                 }
             }
-            None
         }
-        DomainCommand::SetAnimator3DSpeed { entity, speed } => {
+        AnimationCommand::SetAnimator3DSpeed { entity, speed } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
                     world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
@@ -84,9 +78,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     animator.speed = speed;
                 }
             }
-            None
         }
-        DomainCommand::SetAnimator3DEnabled { entity, enabled } => {
+        AnimationCommand::SetAnimator3DEnabled { entity, enabled } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
                     world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
@@ -94,9 +87,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     animator.enabled = enabled;
                 }
             }
-            None
         }
-        DomainCommand::SetAnimator3DRootMotionMode { entity, mode } => {
+        AnimationCommand::SetAnimator3DRootMotionMode { entity, mode } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
                     world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
@@ -104,9 +96,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     animator.root_motion_mode = mode;
                 }
             }
-            None
         }
-        DomainCommand::PlayMontage {
+        AnimationCommand::PlayMontage {
             entity,
             montage_id,
             speed,
@@ -125,9 +116,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     animator.play_montage(&montage_arc, montage_id, speed);
                 }
             }
-            None
         }
-        DomainCommand::StopMontage { entity, handle } => {
+        AnimationCommand::StopMontage { entity, handle } => {
             if world.is_alive(entity) {
                 if let Some(animator) =
                     world.get_component_mut::<acacia_animation::components::Animator3D>(entity)
@@ -135,9 +125,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     animator.montage_stop(acacia_animation::MontageHandle::from_raw(handle));
                 }
             }
-            None
         }
-        DomainCommand::MontageJumpToSection {
+        AnimationCommand::MontageJumpToSection {
             entity,
             handle,
             section,
@@ -167,8 +156,6 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     }
                 }
             }
-            None
         }
-        other => Some(other),
     }
 }

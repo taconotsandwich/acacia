@@ -1,12 +1,11 @@
-use super::DomainCommand;
+use super::Physics3dCommand;
 
-#[allow(unreachable_patterns)]
-pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option<DomainCommand> {
+pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Physics3dCommand) {
     match cmd {
-        DomainCommand::SetRigidbody3D { entity, data } => {
+        Physics3dCommand::SetRigidbody3D { entity, data } => {
             if world.is_alive(entity) {
                 let Ok(rb) = crate::conversions::rigidbody_from_ffi(data) else {
-                    return None;
+                    return;
                 };
                 if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
                     if pw.lookup_body(entity).is_some() {
@@ -15,9 +14,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                 }
                 world.add_component(entity, rb);
             }
-            None
         }
-        DomainCommand::SetVelocity { entity, velocity } => {
+        Physics3dCommand::SetVelocity { entity, velocity } => {
             if world.is_alive(entity) {
                 if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
                     pw.set_velocity(
@@ -26,9 +24,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     );
                 }
             }
-            None
         }
-        DomainCommand::SetAngularVelocity { entity, velocity } => {
+        Physics3dCommand::SetAngularVelocity { entity, velocity } => {
             if world.is_alive(entity) {
                 if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
                     pw.set_angular_velocity(
@@ -37,17 +34,15 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     );
                 }
             }
-            None
         }
-        DomainCommand::MovePosition { entity, target } => {
+        Physics3dCommand::MovePosition { entity, target } => {
             if world.is_alive(entity) {
                 if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
                     pw.move_position(entity, glam::Vec3::new(target[0], target[1], target[2]));
                 }
             }
-            None
         }
-        DomainCommand::MoveRotation { entity, target } => {
+        Physics3dCommand::MoveRotation { entity, target } => {
             if world.is_alive(entity) {
                 if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
                     pw.move_rotation(
@@ -56,33 +51,29 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     );
                 }
             }
-            None
         }
-        DomainCommand::AddForce { entity, force } => {
+        Physics3dCommand::AddForce { entity, force } => {
             if world.is_alive(entity) {
                 if let Some(buf) = world.get_resource_mut::<acacia_physics::ForceBuffer>() {
                     buf.add_force(entity, glam::Vec3::new(force[0], force[1], force[2]));
                 }
             }
-            None
         }
-        DomainCommand::AddImpulse { entity, impulse } => {
+        Physics3dCommand::AddImpulse { entity, impulse } => {
             if world.is_alive(entity) {
                 if let Some(buf) = world.get_resource_mut::<acacia_physics::ForceBuffer>() {
                     buf.add_impulse(entity, glam::Vec3::new(impulse[0], impulse[1], impulse[2]));
                 }
             }
-            None
         }
-        DomainCommand::AddTorque { entity, torque } => {
+        Physics3dCommand::AddTorque { entity, torque } => {
             if world.is_alive(entity) {
                 if let Some(buf) = world.get_resource_mut::<acacia_physics::ForceBuffer>() {
                     buf.add_torque(entity, glam::Vec3::new(torque[0], torque[1], torque[2]));
                 }
             }
-            None
         }
-        DomainCommand::AddTorqueImpulse { entity, impulse } => {
+        Physics3dCommand::AddTorqueImpulse { entity, impulse } => {
             if world.is_alive(entity) {
                 if let Some(buf) = world.get_resource_mut::<acacia_physics::ForceBuffer>() {
                     buf.add_torque_impulse(
@@ -91,9 +82,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     );
                 }
             }
-            None
         }
-        DomainCommand::AddForceAtPoint {
+        Physics3dCommand::AddForceAtPoint {
             entity,
             force,
             point,
@@ -107,9 +97,8 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     );
                 }
             }
-            None
         }
-        DomainCommand::AddImpulseAtPoint {
+        Physics3dCommand::AddImpulseAtPoint {
             entity,
             impulse,
             point,
@@ -123,8 +112,6 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: DomainCommand) -> Option
                     );
                 }
             }
-            None
         }
-        other => Some(other),
     }
 }

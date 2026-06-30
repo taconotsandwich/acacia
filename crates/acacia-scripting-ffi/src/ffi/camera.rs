@@ -421,7 +421,7 @@ pub unsafe extern "C" fn acacia_camera3d_set(
             pending_camera_from_ffi(ffi_cam),
         );
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetCamera3D {
+            crate::domain_commands::Render3dCommand::SetCamera3D {
                 entity: e,
                 data: ffi_cam,
             },
@@ -623,7 +623,7 @@ pub extern "C" fn acacia_camera3d_add_overlay(entity: FfiEntity, overlay: FfiEnt
             }
 
             crate::domain_commands::push_domain_command(
-                crate::domain_commands::DomainCommand::AddCameraOverlay {
+                crate::domain_commands::Render3dCommand::AddCameraOverlay {
                     entity: base,
                     overlay: overlay_entity,
                 },
@@ -675,7 +675,7 @@ pub extern "C" fn acacia_camera3d_remove_overlay(
                 return status;
             }
             crate::domain_commands::push_domain_command(
-                crate::domain_commands::DomainCommand::RemoveCameraOverlay {
+                crate::domain_commands::Render3dCommand::RemoveCameraOverlay {
                     entity: base,
                     overlay: overlay_entity,
                 },
@@ -715,7 +715,7 @@ pub extern "C" fn acacia_camera3d_clear_overlays(entity: FfiEntity) -> StatusCod
                 return status;
             }
             crate::domain_commands::push_domain_command(
-                crate::domain_commands::DomainCommand::ClearCameraOverlayStack { entity: base },
+                crate::domain_commands::Render3dCommand::ClearCameraOverlayStack { entity: base },
             );
             StatusCode::Ok
         }) {
@@ -1059,7 +1059,7 @@ pub unsafe extern "C" fn acacia_camera3d_set_culling_mask(
                 pending_camera_from_ffi(data),
             );
             crate::domain_commands::push_domain_command(
-                crate::domain_commands::DomainCommand::SetCamera3D { entity: e, data },
+                crate::domain_commands::Render3dCommand::SetCamera3D { entity: e, data },
             );
             StatusCode::Ok
         }) {

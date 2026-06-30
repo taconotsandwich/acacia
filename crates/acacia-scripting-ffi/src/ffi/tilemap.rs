@@ -286,7 +286,7 @@ pub extern "C" fn acacia_tilemap_set_tile(
         let e = acacia_core::Entity::from(entity);
         overlay_record_tilemap_tile(e, cx, cy, tile);
         crate::domain_commands::push_domain_command(
-            crate::domain_commands::DomainCommand::SetTilemapTile {
+            crate::domain_commands::Render2dCommand::SetTilemapTile {
                 entity: e,
                 x: cx,
                 y: cy,

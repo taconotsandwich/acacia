@@ -90,7 +90,7 @@ pub unsafe extern "C" fn acacia_joint_set(entity: FfiEntity, data: *const FfiJoi
             }
             script_commands::overlay_record_joint(e, ffi_joint);
             crate::domain_commands::push_domain_command(
-                crate::domain_commands::DomainCommand::SetJoint {
+                crate::domain_commands::JointCommand::SetJoint {
                     entity: e,
                     data: ffi_joint,
                 },
@@ -138,7 +138,7 @@ pub unsafe extern "C" fn acacia_joint_remove(entity: FfiEntity) -> StatusCode {
             }
             script_commands::overlay_record_joint_removed(e);
             crate::domain_commands::push_domain_command(
-                crate::domain_commands::DomainCommand::RemoveJoint { entity: e },
+                crate::domain_commands::JointCommand::RemoveJoint { entity: e },
             );
             StatusCode::Ok
         }) {
