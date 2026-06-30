@@ -6,6 +6,12 @@ use super::super::{object, EditorHostValue, EDITOR_PROTOCOL_VERSION, EDITOR_ROUT
 mod application;
 #[path = "descriptors/assets.rs"]
 mod assets;
+#[cfg(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d",
+    feature = "editor-package-acacia-render",
+    feature = "editor-package-acacia-render3d"
+))]
 #[path = "descriptors/authoring.rs"]
 mod authoring;
 #[path = "descriptors/build.rs"]
@@ -34,6 +40,12 @@ type DescriptorProvider = fn(&str) -> Option<EditorHostValue>;
 const DESCRIPTOR_PROVIDERS: &[DescriptorProvider] = &[
     headless::descriptor,
     application::descriptor,
+    #[cfg(any(
+        feature = "editor-package-acacia-navigation2d",
+        feature = "editor-package-acacia-navigation3d",
+        feature = "editor-package-acacia-render",
+        feature = "editor-package-acacia-render3d"
+    ))]
     authoring::descriptor,
     world_document::descriptor,
     build::descriptor,

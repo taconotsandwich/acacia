@@ -2,6 +2,7 @@ use std::path::Path;
 
 use crate::state::InspectorField;
 
+#[cfg(feature = "editor-package-acacia-video")]
 use super::paths::{resolve_asset_source_file, source_path_from_registry_path};
 
 /// Build read-only preview metadata for a video source or imported `VideoClip`.
