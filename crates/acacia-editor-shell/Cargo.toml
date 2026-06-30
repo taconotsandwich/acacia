@@ -7,6 +7,16 @@ edition = "2021"
 name = "acacia-editor-shell"
 path = "src/main.rs"
 
+[[test]]
+name = "viewport_render"
+path = "tests/viewport_render.rs"
+required-features = [
+    "editor-package-acacia-editor",
+    "editor-package-acacia-render2d",
+    "editor-package-acacia-render3d",
+    "editor-package-acacia-ui",
+]
+
 [dependencies]
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
