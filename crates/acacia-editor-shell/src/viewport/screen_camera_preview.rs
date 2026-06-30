@@ -18,6 +18,7 @@ use acacia_render::ScreenSize;
 ))]
 use glam::Vec2;
 
+use super::display::sanitize_scale_factor;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::drawing::scale_screen_rect;
 #[cfg(all(
@@ -25,9 +26,23 @@ use super::drawing::scale_screen_rect;
     feature = "editor-package-acacia-ui"
 ))]
 use super::drawing::screen_rect_from_world_rect;
-#[cfg(feature = "editor-package-acacia-ui")]
-use super::ScreenCameraPreviewTarget;
 use super::ViewportRenderer;
+
+/// Target size used when mapping runtime camera previews into viewport pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct ScreenCameraPreviewTarget {
+    pub(super) size: [u32; 2],
+    pub(super) scale_factor: f32,
+}
+
+impl ScreenCameraPreviewTarget {
+    pub(super) fn new(width: u32, height: u32, scale_factor: f64) -> Self {
+        Self {
+            size: [width.max(1), height.max(1)],
+            scale_factor: sanitize_scale_factor(scale_factor) as f32,
+        }
+    }
+}
 
 impl ViewportRenderer {
     #[cfg(feature = "editor-package-acacia-ui")]

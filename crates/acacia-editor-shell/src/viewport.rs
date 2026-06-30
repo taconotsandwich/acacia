@@ -70,9 +70,9 @@ mod world_loading;
 use crate::viewport_world::build_editor_viewport_app;
 use acacia_app::ProfilerPlugin;
 use acacia_core::{AssetId, Entity};
+use acacia_ecs::GlobalTransform3D;
 #[cfg(test)]
 use acacia_ecs::LocalTransform2D;
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 #[cfg(test)]
 use acacia_editor_runtime::RuntimeUiCanvasSnapshot;
 #[cfg(test)]
@@ -91,9 +91,11 @@ use acacia_render::frame_target::FrameTarget;
 use acacia_window::{WindowState, Windows};
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 use assets::read_html_source_from_registry;
+#[cfg(feature = "editor-package-acacia-render2d")]
+use camera::spawn_editor_camera_2d;
 pub use camera::{EditorCamera, ViewportViewMode};
 use camera::{RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
-use display::{create_frame_target, sanitize_scale_factor, sync_display_resources};
+use display::{create_frame_target, sync_display_resources};
 #[cfg(all(test, feature = "editor-package-acacia-render2d"))]
 use drawing::draw_editor_2d_grid;
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
@@ -124,31 +126,7 @@ use readback::contain_rgba_nearest;
 use readback::PendingViewportReadback;
 #[cfg(test)]
 use readback::{is_debug_magenta_contaminated, is_debug_magenta_frame, is_transparent_frame};
-
-const EDITOR_GUIDE_CAMERA: [u8; 4] = [86, 166, 255, 190];
-const EDITOR_GUIDE_CAMERA_SELECTED: [u8; 4] = [122, 210, 255, 255];
-#[cfg(feature = "editor-package-acacia-ui")]
-const EDITOR_GUIDE_CANVAS: [u8; 4] = [54, 230, 190, 185];
-#[cfg(feature = "editor-package-acacia-ui")]
-const EDITOR_GUIDE_CANVAS_SELECTED: [u8; 4] = [110, 255, 218, 255];
-#[cfg(feature = "editor-package-acacia-ui")]
-const EDITOR_GUIDE_SCREEN_CANVAS: [u8; 4] = [54, 230, 190, 130];
-/// Drives one offscreen engine frame per `render()` call and returns the
-/// rendered pixels as tightly packed RGBA8 (`width * height * 4`).
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct ScreenCameraPreviewTarget {
-    size: [u32; 2],
-    scale_factor: f32,
-}
-
-impl ScreenCameraPreviewTarget {
-    fn new(width: u32, height: u32, scale_factor: f64) -> Self {
-        Self {
-            size: [width.max(1), height.max(1)],
-            scale_factor: sanitize_scale_factor(scale_factor) as f32,
-        }
-    }
-}
+use screen_camera_preview::ScreenCameraPreviewTarget;
 
 pub struct ViewportRenderer {
     app: acacia_app::App,
@@ -305,21 +283,7 @@ impl ViewportRenderer {
             .add_component(camera, editor_camera.global_transform());
 
         #[cfg(feature = "editor-package-acacia-render2d")]
-        let editor_camera_2d = app.world.spawn();
-        #[cfg(feature = "editor-package-acacia-render2d")]
-        {
-            app.world.add_component(
-                editor_camera_2d,
-                acacia_render2d::Camera2D {
-                    enabled: false,
-                    priority: 10_000,
-                    background_color: EDITOR_CAMERA_CLEAR_COLOR,
-                    ..Default::default()
-                },
-            );
-            app.world
-                .add_component(editor_camera_2d, GlobalTransform2D::identity());
-        }
+        let editor_camera_2d = spawn_editor_camera_2d(&mut app);
 
         // Persistent transform-gizmo handles: one coloured box per axis, hidden
         // (MeshRenderer disabled) until a node is selected. Spawned outside

@@ -13,9 +13,16 @@ use glam::{Mat4, Vec3};
 use super::drawing::{
     draw_line, draw_polyline, draw_projected_polyline, draw_screen_rect, project_world_point,
 };
-use super::{ViewportRenderer, EDITOR_GUIDE_CAMERA, EDITOR_GUIDE_CAMERA_SELECTED};
+use super::ViewportRenderer;
+
+const EDITOR_GUIDE_CAMERA: [u8; 4] = [86, 166, 255, 190];
+const EDITOR_GUIDE_CAMERA_SELECTED: [u8; 4] = [122, 210, 255, 255];
 #[cfg(feature = "editor-package-acacia-ui")]
-use super::{EDITOR_GUIDE_CANVAS, EDITOR_GUIDE_CANVAS_SELECTED, EDITOR_GUIDE_SCREEN_CANVAS};
+const EDITOR_GUIDE_CANVAS: [u8; 4] = [54, 230, 190, 185];
+#[cfg(feature = "editor-package-acacia-ui")]
+const EDITOR_GUIDE_CANVAS_SELECTED: [u8; 4] = [110, 255, 218, 255];
+#[cfg(feature = "editor-package-acacia-ui")]
+const EDITOR_GUIDE_SCREEN_CANVAS: [u8; 4] = [54, 230, 190, 130];
 
 impl ViewportRenderer {
     pub(super) fn draw_authoring_guides(&self, frame: &mut [u8]) {

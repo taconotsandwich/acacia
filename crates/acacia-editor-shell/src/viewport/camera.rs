@@ -1,3 +1,7 @@
+#[cfg(feature = "editor-package-acacia-render2d")]
+use acacia_core::Entity;
+#[cfg(feature = "editor-package-acacia-render2d")]
+use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_render::camera::Projection;
 use glam::{Quat, Vec3};
@@ -77,6 +81,23 @@ impl Default for EditorCamera {
             fly_speed: 6.0,
         }
     }
+}
+
+#[cfg(feature = "editor-package-acacia-render2d")]
+pub(super) fn spawn_editor_camera_2d(app: &mut acacia_app::App) -> Entity {
+    let editor_camera_2d = app.world.spawn();
+    app.world.add_component(
+        editor_camera_2d,
+        acacia_render2d::Camera2D {
+            enabled: false,
+            priority: 10_000,
+            background_color: EDITOR_CAMERA_CLEAR_COLOR,
+            ..Default::default()
+        },
+    );
+    app.world
+        .add_component(editor_camera_2d, GlobalTransform2D::identity());
+    editor_camera_2d
 }
 
 impl EditorCamera {
