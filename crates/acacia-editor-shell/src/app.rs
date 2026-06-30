@@ -36,6 +36,7 @@ use crate::*;
 use acacia_editor_manifest::build_builtin_manifest;
 use acacia_editor_runtime::RuntimePlayBackend;
 
+mod app_state;
 mod asset_actions;
 mod build_actions;
 mod build_jobs;
@@ -78,6 +79,7 @@ mod window_lifecycle;
 mod world_actions;
 mod world_lifecycle;
 
+use self::app_state::*;
 use self::asset_actions::wire_asset_actions;
 use self::build_actions::wire_build_actions;
 use self::build_jobs::{BuildScriptsCompletion, PlatformBuildMessage};
@@ -193,116 +195,6 @@ thread_local! {
     static REFLECT: RefCell<Option<ReflectHandles>> = RefCell::new(None);
 }
 
-/// Shared handles the reflect loop borrows on the UI thread. Stored behind
-/// `REFLECT` so `run_command` can reach the live renderer without threading it
-/// through ~30 action closures.
-struct ReflectHandles {
-    renderer: Rc<RefCell<ViewportRenderer>>,
-    play_renderer: Rc<RefCell<ViewportRenderer>>,
-    playing: Rc<RefCell<bool>>,
-    /// True while a timeline scrub owns the viewport (see `scrubbing` in `run`).
-    /// `reflect_world_to_viewport` reads it to skip clobbering the previewed pose;
-    /// `preview_timeline_at` / the scrub-end handler set and clear it.
-    scrubbing: Rc<RefCell<bool>>,
-    viewport_frame_requests: Rc<RefCell<u8>>,
-    asset_preview_frame_requests: Rc<RefCell<u8>>,
-    game_view_frame_requests: Rc<RefCell<u8>>,
-    active_viewport_preview_key: Rc<RefCell<Option<ViewportPreviewKey>>>,
-    active_asset_preview_key: Rc<RefCell<Option<ViewportPreviewKey>>>,
-}
-
-thread_local! {
-    /// Live-control handles the socket pump reaches on the UI thread. Set once at
-    /// startup when `ACACIA_EDITOR_SHELL_SERVE` enables the control server; the
-    /// `Send` closure posted from the transport thread reads them here so the
-    /// `!Send` `Rc`s never cross a thread boundary (mirrors THUMBS / REFLECT).
-    static LIVE: RefCell<Option<LiveHandles>> = RefCell::new(None);
-}
-
-/// Handles the live-control pump borrows on the UI thread to drive the running
-/// editor in response to wire requests: the host for edits, and the renderer /
-/// play state for the live-only `render_frame` and `play` routes.
-struct LiveHandles {
-    host: Rc<RefCell<EditorHost>>,
-    renderer: Rc<RefCell<ViewportRenderer>>,
-    play_renderer: Rc<RefCell<ViewportRenderer>>,
-    dock: Rc<RefCell<DockState>>,
-    play_state: Rc<RefCell<PlaySessionState>>,
-    playing: Rc<RefCell<bool>>,
-    paused: Rc<RefCell<bool>>,
-    play_backend: Rc<RefCell<RuntimePlayBackend>>,
-    viewport_frame_requests: Rc<RefCell<u8>>,
-    game_view_frame_requests: Rc<RefCell<u8>>,
-    project_root: Rc<PathBuf>,
-    active_build: Rc<RefCell<Option<(EditorJobId, BuildCancelHandle)>>>,
-    build_tx: std::sync::mpsc::Sender<BuildScriptsCompletion>,
-}
-
-/// Initial dock-area size used to seed the first solve before the window is
-/// shown. The dock area's `changed` callbacks correct it to the real size on the
-/// first layout pass. Derived from the window minimum minus the menu strip.
-const INITIAL_DOCK_W: f32 = 1100.0;
-const INITIAL_DOCK_H: f32 = 690.0;
-
-/// Initial offscreen render size before Slint reports the real docked panel
-/// rect. After startup, each viewport owns a physical-pixel render target that
-/// tracks its visible content rect.
-const VIEWPORT_WIDTH: u32 = 1280;
-const VIEWPORT_HEIGHT: u32 = 720;
-const MAX_VIEWPORT_DEVICE_SIZE: u32 = 4096;
-const EDITOR_VIEWPORT_FRAME_INTERVAL_MS: u64 = 33;
-const VIEWPORT_SINGLE_FRAME_REQUEST: u8 = 1;
-const VIEWPORT_SETTLE_FRAME_REQUESTS: u8 = 8;
-const UI_PREVIEW_REFERENCE_WIDTH: u32 = 960;
-const UI_PREVIEW_REFERENCE_HEIGHT: u32 = 448;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum UiDocumentPreviewMode {
-    #[default]
-    Document,
-    Overlay,
-    Camera2D,
-    World2D,
-}
-
-impl UiDocumentPreviewMode {
-    fn from_bridge_value(value: i32) -> Self {
-        match value {
-            1 => Self::Overlay,
-            2 => Self::Camera2D,
-            3 => Self::World2D,
-            _ => Self::Document,
-        }
-    }
-
-    fn key(self) -> &'static str {
-        match self {
-            Self::Document => "document",
-            Self::Overlay => "overlay",
-            Self::Camera2D => "camera2d",
-            Self::World2D => "world2d",
-        }
-    }
-
-    fn render_mode(self) -> &'static str {
-        match self {
-            Self::Document | Self::Overlay => "ScreenSpaceOverlay",
-            Self::Camera2D => "ScreenSpaceCamera",
-            Self::World2D => "WorldSpace",
-        }
-    }
-}
-
-/// Shell-local profiler panel state (UI-thread only). `selected` pins the detail
-/// view to a frame number; when `follow_live` is set the panel follows the latest
-/// frame instead. `enabled` mirrors the collection toggle. These are not editor
-/// commands — profiler data is live engine telemetry, like the viewport image.
-struct ProfilerUiState {
-    selected: Option<u64>,
-    follow_live: bool,
-    enabled: bool,
-}
-
 fn request_viewport_frames(requests: &Rc<RefCell<u8>>, frames: u8) {
     let mut pending = requests.borrow_mut();
     *pending = (*pending).max(frames);
@@ -324,16 +216,6 @@ fn editor_surface_can_poll_pending_readback(
     live_frame_available: bool,
 ) -> bool {
     !drive_continuously && !live_frame_available
-}
-
-impl Default for ProfilerUiState {
-    fn default() -> Self {
-        Self {
-            selected: None,
-            follow_live: true,
-            enabled: true,
-        }
-    }
 }
 
 pub fn main() -> Result<(), Box<dyn std::error::Error>> {
