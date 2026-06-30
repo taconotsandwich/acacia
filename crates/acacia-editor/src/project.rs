@@ -15,7 +15,7 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 /// direct dependency on `acacia-project`.
 pub use acacia_project::scaffold::Template as ProjectTemplate;
 
-use crate::data_fields::{DataAssetManifest, DataTypeSchema};
+use crate::data_fields::DataAssetManifest;
 use crate::import_fields::import_fields_for_extension;
 use crate::material_fields::is_material_type;
 use crate::state::{
@@ -27,6 +27,8 @@ use crate::state::{
     TimelineSampleValue, TimelineTrackView,
 };
 
+#[path = "project/asset_create.rs"]
+mod asset_create;
 #[path = "project/asset_field_edit.rs"]
 mod asset_field_edit;
 #[path = "project/build.rs"]
@@ -49,6 +51,7 @@ mod timeline;
 mod toml_edit_value;
 #[path = "project/video_inspector.rs"]
 mod video_inspector;
+pub use asset_create::{create_data_asset, create_material_asset};
 use asset_field_edit::{
     read_data_type_header, set_project_data_field_journaled, set_project_material_field_journaled,
 };
@@ -2281,145 +2284,6 @@ pub fn create_primitive_mesh_asset(
         };
         state.report_info(format!("Created {shape} mesh {stem}."), "assets");
         Ok((relative_path, asset_id))
-    }
-}
-
-/// Create an unlit material asset at `assets/materials/<name>.acaciadata` with
-/// the given base color and import it so it loads at runtime. Returns the new
-/// asset's project-relative path and id.
-pub fn create_material_asset(
-    state: &mut EditorState,
-    name: &str,
-    base_color: [f32; 4],
-) -> Result<(String, AssetId), EditorProjectError> {
-    #[cfg(not(feature = "editor-package-acacia-render"))]
-    {
-        let _ = (state, name, base_color);
-        return Err(EditorProjectError::EnginePackageDisabled("acacia-render"));
-    }
-
-    #[cfg(feature = "editor-package-acacia-render")]
-    {
-        let project_dir = open_project_dir_from_state(state)?;
-        let stem = normalize_asset_stem(name)?;
-        let relative_path = format!("assets/materials/{stem}.acaciadata");
-        let material_path = project_dir.join(&relative_path);
-        if material_path.exists() {
-            return Err(EditorProjectError::AssetPathExists(
-                material_path.display().to_string(),
-            ));
-        }
-        if let Some(parent) = material_path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let [r, g, b, a] = base_color;
-        let content = format!(
-            "type = \"acacia.material.unlit\"\n\nbase_color = [{r}, {g}, {b}, {a}]\nalpha_mode = \"opaque\"\n"
-        );
-        std::fs::write(&material_path, content)?;
-        let asset_id = match import_project_asset(state, &relative_path, false) {
-            Ok(id) => id,
-            Err(err) => {
-                let _ = std::fs::remove_file(&material_path);
-                return Err(err);
-            }
-        };
-        state.report_info(format!("Created material {stem}."), "assets");
-        Ok((relative_path, asset_id))
-    }
-}
-
-/// Create a data asset at `assets/data/<stem>.acaciadata` for the harvested data
-/// type named by `type_name` (its short or fully qualified name) and import it so
-/// it loads at runtime. The file is a flat TOML document: a `type` header set to
-/// the schema's short name (mirroring how a `.acaciadata` data file is keyed at
-/// runtime) followed by one line per schema field seeded with a zero/default value
-/// that round-trips through the inspector's parse/format machinery.
-///
-/// Modeled on [`create_material_asset`]: validate, write, import, and roll the file
-/// back if the import fails. Unlike materials — whose types are a fixed table — the
-/// type must exist in the build-time [`DataAssetManifest`]; a never-built or unknown
-/// type is rejected with [`EditorProjectError::UnknownDataType`] so the caller can
-/// point the user at Build Scripts.
-pub fn create_data_asset(
-    state: &mut EditorState,
-    type_name: &str,
-    name: &str,
-) -> Result<(String, AssetId), EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let manifest = load_data_asset_manifest(&project_dir);
-    let schema = manifest
-        .lookup(type_name)
-        .ok_or_else(|| EditorProjectError::UnknownDataType(type_name.to_string()))?
-        .clone();
-    let stem = normalize_asset_stem(name)?;
-    let relative_path = format!("assets/data/{stem}.acaciadata");
-    let data_path = project_dir.join(&relative_path);
-    if data_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(
-            data_path.display().to_string(),
-        ));
-    }
-    if let Some(parent) = data_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&data_path, default_data_asset_document(&schema))?;
-    let asset_id = match import_project_asset(state, &relative_path, false) {
-        Ok(id) => id,
-        Err(err) => {
-            let _ = std::fs::remove_file(&data_path);
-            return Err(err);
-        }
-    };
-    state.report_info(
-        format!("Created {} data asset {stem}.", schema.name),
-        "assets",
-    );
-    Ok((relative_path, asset_id))
-}
-
-/// Build the initial TOML body for a freshly created data asset: the `type` header
-/// (the schema's short name) followed by one `key = <default>` line per harvested
-/// field. The default is the type's zero value, formatted so the inspector's
-/// `parse_component_field_value` accepts it verbatim on the next edit.
-fn default_data_asset_document(schema: &DataTypeSchema) -> String {
-    let mut document = format!("type = \"{}\"\n", schema.name);
-    if !schema.fields.is_empty() {
-        document.push('\n');
-        for field in &schema.fields {
-            document.push_str(&field.key);
-            document.push_str(" = ");
-            document.push_str(&default_field_toml(&field.ty));
-            document.push('\n');
-        }
-    }
-    document
-}
-
-/// The zero/default value for a harvested field type, rendered as a TOML literal.
-/// Scalars get their natural zero, strings/refs an empty string, fixed-width vector
-/// types a zero array of the right arity (color defaults to opaque black), enums the
-/// first declared variant (empty string when the variant set is empty), and arrays
-/// an empty list. Types the harvested schema never emits (table/bytes/custom) fall
-/// back to an empty string so the document is always valid TOML.
-fn default_field_toml(ty: &acacia_api_desc::FieldType) -> String {
-    use acacia_api_desc::FieldType;
-
-    match ty {
-        FieldType::Bool => "false".to_string(),
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => "0".to_string(),
-        FieldType::F32 | FieldType::F64 => "0.0".to_string(),
-        FieldType::String | FieldType::AssetRef { .. } | FieldType::EntityRef => "\"\"".to_string(),
-        FieldType::Vec2 => "[0.0, 0.0]".to_string(),
-        FieldType::Vec3 => "[0.0, 0.0, 0.0]".to_string(),
-        FieldType::Vec4 | FieldType::Quat => "[0.0, 0.0, 0.0, 0.0]".to_string(),
-        FieldType::Color => "[0.0, 0.0, 0.0, 1.0]".to_string(),
-        FieldType::Enum { variants } => match variants.first() {
-            Some(variant) => format!("\"{variant}\""),
-            None => "\"\"".to_string(),
-        },
-        FieldType::Array { .. } => "[]".to_string(),
-        FieldType::Table { .. } | FieldType::Bytes | FieldType::Custom { .. } => "\"\"".to_string(),
     }
 }
 
