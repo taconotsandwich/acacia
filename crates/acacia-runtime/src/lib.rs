@@ -349,11 +349,15 @@ fn add_platform_plugins(app: &mut App) {
 }
 
 fn add_platform_plugins_for_config(app: &mut App, config: &RuntimeConfig) {
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
     if config.is_2d_only() {
         add_platform_plugins_before_render_core(app, config);
         app.add_plugin(acacia_render::RenderCorePlugin);
-        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-render"))]
+        #[cfg(all(
+            not(target_arch = "wasm32"),
+            feature = "acacia-render",
+            not(feature = "server")
+        ))]
         app.add_plugin(acacia_gpu::GpuPlugin);
         add_2d_render_pipeline(app);
         apply_runtime_config(app, config);
@@ -362,7 +366,11 @@ fn add_platform_plugins_for_config(app: &mut App, config: &RuntimeConfig) {
     }
 
     add_platform_plugins_before_gpu(app, config);
-    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-render"))]
+    #[cfg(all(
+        not(target_arch = "wasm32"),
+        feature = "acacia-render",
+        not(feature = "server")
+    ))]
     app.add_plugin(acacia_gpu::GpuPlugin);
     add_platform_plugins_after_gpu(app, config);
     apply_runtime_config(app, config);
@@ -372,7 +380,7 @@ fn add_platform_plugins_before_gpu(app: &mut App, config: &RuntimeConfig) {
     let _ = config;
 
     add_platform_plugins_before_render_core(app, config);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(all(feature = "acacia-render", not(feature = "server")))]
     if config.has_rendering() {
         app.add_plugin(acacia_render::RenderGraphPlugin);
     }
@@ -384,12 +392,12 @@ fn add_platform_plugins_before_render_core(app: &mut App, config: &RuntimeConfig
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(acacia_scripting::ScriptingPlugin);
-    #[cfg(feature = "acacia-render")]
+    #[cfg(all(feature = "acacia-render", not(feature = "server")))]
     if config.has_rendering() {
         app.add_plugin(acacia_mesh::MeshPlugin);
         app.add_plugin(acacia_image::ImagePlugin);
     }
-    #[cfg(feature = "acacia-input")]
+    #[cfg(all(feature = "acacia-input", not(feature = "server")))]
     if config.has_package("acacia-input") {
         app.add_plugin(acacia_input::InputPlugin);
     }
@@ -417,7 +425,7 @@ fn add_platform_plugins_before_render_core(app: &mut App, config: &RuntimeConfig
     if config.has_package("acacia-camera") {
         app.add_plugin(acacia_tween::TweenPlugin::default());
     }
-    #[cfg(feature = "acacia-audio")]
+    #[cfg(all(feature = "acacia-audio", not(feature = "server")))]
     if config.has_package("acacia-audio") {
         #[cfg(not(target_arch = "wasm32"))]
         app.add_plugin(acacia_audio::AudioPlugin);
@@ -438,7 +446,7 @@ fn add_platform_plugins_before_render_core(app: &mut App, config: &RuntimeConfig
     // with no registered descriptor, so without this a built game would fail to
     // load a scene authored with a `VideoPlayer`. The fullscreen-cutscene render
     // splice lives in the separate `VideoCutsceneRenderPlugin` (tail plugins).
-    #[cfg(feature = "acacia-video")]
+    #[cfg(all(feature = "acacia-video", not(feature = "server")))]
     if config.has_package("acacia-video") {
         app.add_plugin(acacia_video::VideoPlugin);
     }
@@ -452,17 +460,21 @@ fn add_platform_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) {
 fn add_platform_render_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(all(feature = "acacia-render3d", not(feature = "server")))]
     if config.has_package("acacia-render3d") {
         app.add_plugin(acacia_material::UnlitPlugin);
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
     }
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(all(feature = "acacia-terrain", not(feature = "server")))]
     if config.has_package("acacia-terrain") {
         app.add_plugin(acacia_terrain::TerrainRenderPlugin);
     }
-    #[cfg(all(feature = "acacia-animation", feature = "acacia-render3d"))]
+    #[cfg(all(
+        feature = "acacia-animation",
+        feature = "acacia-render3d",
+        not(feature = "server")
+    ))]
     if config.has_package("acacia-animation") && config.has_package("acacia-render3d") {
         app.add_plugin(acacia_animation::AnimationPlugin);
     }
@@ -470,7 +482,7 @@ fn add_platform_render_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) 
     // passes that produce the `"depth"` slot (the GBuffer from `UnlitPlugin` /
     // `TerrainRenderPlugin`) and before the UI features, so particles
     // depth-test against the world and draw under the HUD.
-    #[cfg(feature = "internal-particles")]
+    #[cfg(all(feature = "internal-particles", not(feature = "server")))]
     if config.has_particles() {
         app.add_plugin(acacia_vfx::VfxRenderPlugin);
     }
@@ -479,7 +491,7 @@ fn add_platform_render_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) 
 fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
-    #[cfg(feature = "acacia-ui")]
+    #[cfg(all(feature = "acacia-ui", not(feature = "server")))]
     if config.has_package("acacia-ui") {
         app.add_plugin(acacia_ui::UiPlugin);
     }
@@ -487,11 +499,11 @@ fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     // just before it, yielding `tonemap -> video_cutscene -> ui_overlay` so a
     // `CameraNearPlane` video draws over the scene but under the HUD. No-op
     // (warns) if no `RenderPipeline` is present.
-    #[cfg(feature = "acacia-video")]
+    #[cfg(all(feature = "acacia-video", not(feature = "server")))]
     if config.has_package("acacia-video") {
         app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
     }
-    #[cfg(feature = "internal-window")]
+    #[cfg(all(feature = "internal-window", not(feature = "server")))]
     if config.has_window_output() {
         app.add_plugin(acacia_winit::WinitPlugin);
     }
@@ -500,7 +512,7 @@ fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
 /// Tail plugins for the 2D-only render path: the UI overlays the 2D
 /// pipeline's graph-output target, then windowing closes out the plugin set.
 /// Shared by the native and web 2D-only boot paths.
-#[cfg(feature = "acacia-render2d")]
+#[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
 fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
@@ -529,7 +541,7 @@ fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
 /// each frame from `Phase::Render`. Shared by the native and web 2D-only boot
 /// paths; must run before the `2D` plugin group so the sprite/tilemap render
 /// features have a `RenderPipeline` to register into.
-#[cfg(feature = "acacia-render2d")]
+#[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
 fn add_2d_render_pipeline(app: &mut App) {
     if app
         .world
@@ -564,29 +576,33 @@ fn apply_runtime_config(app: &mut App, config: &RuntimeConfig) {
         // Mirror the windowing layer's surface size into the sprite
         // `ScreenSize` resource so `prepare_sprite_view_uniform_system`
         // computes a non-degenerate ortho projection.
-        #[cfg(feature = "internal-window")]
+        #[cfg(all(feature = "internal-window", not(feature = "server")))]
         app.add_exclusive_system(acacia_ecs::Phase::EarlyUpdate, sync_screen_size_from_window);
     }
     #[cfg(feature = "acacia-physics2d")]
     if config.has_package("acacia-physics2d") {
         app.add_plugin(acacia_physics2d::Physics2DPlugin);
     }
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
     if config.has_package("acacia-render2d") {
         app.add_plugin(acacia_tilemap::TilemapPlugin);
         app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
     }
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
     if config.has_package("acacia-render2d") {
         app.add_plugin(acacia_light2d::Light2DPlugin);
     }
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
     if config.has_package("acacia-render2d") {
         app.add_plugin(acacia_render2d::SpriteRenderPlugin);
     }
 }
 
-#[cfg(all(feature = "acacia-render2d", feature = "internal-window"))]
+#[cfg(all(
+    feature = "acacia-render2d",
+    feature = "internal-window",
+    not(feature = "server")
+))]
 fn sync_screen_size_from_window(world: &mut acacia_ecs::World) {
     let Some(window) = world.get_resource::<acacia_window::WindowState>() else {
         return;
