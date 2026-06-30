@@ -7,17 +7,14 @@ use std::time::{Duration, Instant};
 
 use acacia_console::{ConsoleTracingLayer, LogCollector};
 use acacia_editor::host::EditorHost;
-use acacia_editor::project::{self, BuildCancelHandle};
+use acacia_editor::project::BuildCancelHandle;
 use acacia_editor::protocol;
 use acacia_editor::recent::LauncherService;
-use acacia_editor::service::{
-    EditorCommandErrorKind, EditorCommandStatus, EditorJobId, EditorJobStatus, EditorRefreshHint,
-};
+use acacia_editor::service::EditorJobId;
 #[cfg(test)]
 use acacia_editor::service::{EditorCommandResult, EditorService};
 #[cfg(test)]
 use acacia_editor::state::AssetEntry;
-use acacia_editor::state::ConsoleEntry;
 use glam::Vec3;
 use slint::ComponentHandle;
 #[cfg(test)]
@@ -84,7 +81,10 @@ mod world_lifecycle;
 use self::app_state::*;
 use self::asset_actions::wire_asset_actions;
 use self::build_actions::wire_build_actions;
-use self::build_jobs::{BuildScriptsCompletion, PlatformBuildMessage};
+use self::build_jobs::{
+    drain_platform_build_messages, drain_script_build_completions, BuildScriptsCompletion,
+    PlatformBuildDrain, PlatformBuildMessage, ScriptBuildDrain,
+};
 #[cfg(test)]
 use self::command_helpers::note_settings_apply_on_next_play;
 #[cfg(test)]
@@ -114,7 +114,7 @@ use self::managed_declarations::{
     node_create_menu_entries,
 };
 use self::play_actions::wire_play_actions;
-use self::play_runtime::{enter_play, step_play_world, LivePlayFrame};
+use self::play_runtime::{step_play_world, LivePlayFrame};
 #[cfg(test)]
 use self::play_session::play_can_step_one_state;
 use self::play_session::{
@@ -144,15 +144,13 @@ use self::project_paths::{
 use self::project_settings::project_settings_categories;
 use self::recent_projects::refresh_recent_project_rows;
 use self::refresh::apply_refresh;
-use self::script_build::apply_script_build_result_with_live_reload;
 use self::shell_actions::wire_shell_actions;
 use self::startup_host::{build_startup_host, startup_project_path};
 #[cfg(test)]
 use self::startup_packages::missing_editor_packages_for_project;
 use self::startup_packages::validate_startup_editor_package_support;
 use self::surface_sync::{
-    set_is_building_surfaces, sync_all_surfaces, sync_game_view_camera_status_surfaces,
-    sync_hints_surfaces, sync_profiler_surfaces,
+    sync_all_surfaces, sync_game_view_camera_status_surfaces, sync_profiler_surfaces,
 };
 use self::timeline_actions::wire_timeline_actions;
 #[cfg(test)]
@@ -983,224 +981,34 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
                     sync_console(&window, &host);
                 }
 
-                // Drain finished background Build Scripts jobs. Each completion
-                // applies its outcome into editor state and resolves the job on the
-                // UI thread, then re-syncs the Tasks + Console surfaces and clears
-                // the building flag.
-                //
-                // RACE GUARD: the user may have clicked Cancel between the build
-                // thread finishing and this drain running. The cancel handler
-                // ALREADY flipped the job to `Cancelled` (status changed, button
-                // gone) and logged "Build cancelled." So before applying a
-                // Success/Failure we re-read the job's current status: if it is
-                // already `Cancelled`, we skip the apply entirely — we must NOT
-                // overwrite a cancelled build's state with a stale success, nor
-                // log a spurious failure over it. The `Cancelled` completion
-                // variant is the explicit kill path (worker returned
-                // BuildCancelled); the cancel handler already did the job-state
-                // work, so the drain only clears `active_build` + the building
-                // flag and re-syncs.
-                let mut drained_build = false;
-                while let Ok(completion) = build_rx.try_recv() {
-                    drained_build = true;
-                    let completion_job_id = match &completion {
-                        BuildScriptsCompletion::Success { job_id, .. }
-                        | BuildScriptsCompletion::Failure { job_id, .. }
-                        | BuildScriptsCompletion::Cancelled { job_id } => *job_id,
-                    };
-                    let already_cancelled = host.borrow().service().jobs().iter().any(|job| {
-                        job.id == completion_job_id && job.status == EditorJobStatus::Cancelled
-                    });
-                    let mut enter_play_after_build = false;
-                    match completion {
-                        // The user cancelled, or a result raced in after the
-                        // cancel already flipped the job: leave the job terminal,
-                        // apply nothing.
-                        BuildScriptsCompletion::Cancelled { .. } => {}
-                        _ if already_cancelled => {}
-                        BuildScriptsCompletion::Success { job_id, outcome } => {
-                            let result = apply_script_build_result_with_live_reload(
-                                &window,
-                                &host,
-                                &play_backend,
-                                &play_state,
-                                &playing,
-                                &paused,
-                                &renderer,
-                                &play_renderer,
-                                &viewport_frame_requests,
-                                &game_view_frame_requests,
-                                timer_project_root.as_path(),
-                                outcome,
-                            );
-                            let mut host = host.borrow_mut();
-                            if result.status == EditorCommandStatus::Failed {
-                                let kind =
-                                    result.error_kind.unwrap_or(EditorCommandErrorKind::State);
-                                host.service_mut().fail_job(job_id, kind, result.message);
-                            } else {
-                                host.service_mut().complete_job(job_id, result.message);
-                                enter_play_after_build = pending_play_after_build
-                                    .borrow()
-                                    .is_some_and(|pending| pending == job_id);
-                            }
-                        }
-                        BuildScriptsCompletion::Failure { job_id, error } => {
-                            let kind = host
-                                .borrow_mut()
-                                .service_mut()
-                                .apply_script_build_result(Err(error))
-                                .error_kind
-                                .unwrap_or(EditorCommandErrorKind::ExternalTool);
-                            host.borrow_mut().service_mut().fail_job(
-                                job_id,
-                                kind,
-                                "Script build failed.",
-                            );
-                        }
-                    }
-                    // This build settled: drop its cancel handle so a later cancel
-                    // click finds no live build.
-                    if active_build
-                        .borrow()
-                        .as_ref()
-                        .is_some_and(|(id, _)| *id == completion_job_id)
-                    {
-                        *active_build.borrow_mut() = None;
-                    }
-                    if pending_play_after_build
-                        .borrow()
-                        .is_some_and(|pending| pending == completion_job_id)
-                    {
-                        *pending_play_after_build.borrow_mut() = None;
-                        if enter_play_after_build {
-                            if let Err(err) = enter_play(
-                                &window,
-                                &host,
-                                &play_backend,
-                                &play_state,
-                                &playing,
-                                &paused,
-                                &renderer,
-                                &play_renderer,
-                                &viewport_frame_requests,
-                                &game_view_frame_requests,
-                                timer_project_root.as_path(),
-                            ) {
-                                push_console_error(&window, &host, err, "play");
-                            }
-                        }
-                    }
-                }
-                if drained_build {
-                    set_is_building_surfaces(&window, false);
-                    let snapshot = host.borrow().service().snapshot();
-                    sync_hints_surfaces(
-                        &window,
-                        &snapshot,
-                        &[EditorRefreshHint::Jobs, EditorRefreshHint::Console],
-                    );
-                }
+                drain_script_build_completions(
+                    &build_rx,
+                    ScriptBuildDrain {
+                        window: &window,
+                        host: &host,
+                        play_backend: &play_backend,
+                        play_state: &play_state,
+                        playing: &playing,
+                        paused: &paused,
+                        renderer: &renderer,
+                        play_renderer: &play_renderer,
+                        viewport_frame_requests: &viewport_frame_requests,
+                        game_view_frame_requests: &game_view_frame_requests,
+                        active_build: &active_build,
+                        pending_play_after_build: &pending_play_after_build,
+                        project_root: timer_project_root.as_path(),
+                    },
+                );
 
-                // Drain a background platform build (File > Build...). `Line`s
-                // append to the Console as they stream in; `Done` resolves the
-                // Tasks job and clears the building flag.
-                //
-                // Cancellation is decided by slot ownership, not job status: a
-                // build is "still ours" iff its handle is still parked in
-                // `active_build`. on_cancel_job clears the slot synchronously on
-                // cancel, so a slot that no longer owns this job means it was
-                // cancelled (or superseded) and we drop its messages. This is
-                // immune to Clear Finished Jobs wiping the cancelled row out from
-                // under a job-status scan.
-                //
-                // The per-tick line budget keeps a noisy build (a tool spewing
-                // output) from monopolizing one UI frame: leftover lines drain on
-                // the next 33ms tick. Only `Line`s count toward the budget; a
-                // `Done` queued behind a full budget simply resolves one tick
-                // later, which is imperceptible.
-                const MAX_BUILD_LINES_PER_TICK: usize = 512;
-                let mut platform_console = false;
-                let mut platform_jobs = false;
-                let mut platform_lines_drained = 0usize;
-                while platform_lines_drained < MAX_BUILD_LINES_PER_TICK {
-                    let message = match platform_build_rx.try_recv() {
-                        Ok(message) => message,
-                        Err(_) => break,
-                    };
-                    match message {
-                        PlatformBuildMessage::Line { job_id, line } => {
-                            platform_lines_drained += 1;
-                            // Drop stragglers from a build that is no longer the
-                            // active one so they cannot interleave under a
-                            // different job (or after "Build cancelled.").
-                            let owns = active_build
-                                .borrow()
-                                .as_ref()
-                                .is_some_and(|(id, _)| *id == job_id);
-                            if owns {
-                                host.borrow_mut()
-                                    .service_mut()
-                                    .push_console_entry(ConsoleEntry::info(line, "build"));
-                                platform_console = true;
-                            }
-                        }
-                        PlatformBuildMessage::Done { job_id, result } => {
-                            let still_active = active_build
-                                .borrow()
-                                .as_ref()
-                                .is_some_and(|(id, _)| *id == job_id);
-                            if still_active {
-                                {
-                                    let mut host = host.borrow_mut();
-                                    let service = host.service_mut();
-                                    match result {
-                                        // Defensive: a Cancelled result means the
-                                        // handle was tripped, which also clears the
-                                        // slot, so this arm is normally unreachable
-                                        // while still_active.
-                                        Err(project::PlatformBuildError::Cancelled) => {}
-                                        Ok(summary) => {
-                                            service.push_console_entry(ConsoleEntry::info(
-                                                format!("Build succeeded: {}.", summary.label),
-                                                "build",
-                                            ));
-                                            service.complete_job(job_id, "Build complete.");
-                                        }
-                                        Err(error) => {
-                                            service.push_console_entry(ConsoleEntry::error(
-                                                error.to_string(),
-                                                "build",
-                                            ));
-                                            service.fail_job(
-                                                job_id,
-                                                EditorCommandErrorKind::ExternalTool,
-                                                "Build failed.",
-                                            );
-                                        }
-                                    }
-                                }
-                                *active_build.borrow_mut() = None;
-                                platform_console = true;
-                            }
-                            // Always re-enable the build surfaces (idempotent if the
-                            // cancel handler already did) and re-sync the Jobs view.
-                            set_is_building_surfaces(&window, false);
-                            platform_jobs = true;
-                        }
-                    }
-                }
-                if platform_console || platform_jobs {
-                    let mut hints = Vec::new();
-                    if platform_jobs {
-                        hints.push(EditorRefreshHint::Jobs);
-                    }
-                    if platform_console {
-                        hints.push(EditorRefreshHint::Console);
-                    }
-                    let snapshot = host.borrow().service().snapshot();
-                    sync_hints_surfaces(&window, &snapshot, &hints);
-                }
+                drain_platform_build_messages(
+                    &platform_build_rx,
+                    PlatformBuildDrain {
+                        window: &window,
+                        host: &host,
+                        active_build: &active_build,
+                    },
+                );
+
             }
         },
     );
