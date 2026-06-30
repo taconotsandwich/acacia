@@ -808,20 +808,20 @@ async fn build_web_app(
     app.add_plugins(MinimalPlugins);
     let web_2d_only = config.is_2d_only();
     if web_2d_only {
-        add_platform_plugins_before_render_core(&mut app, &config);
+        plugins::base::add_platform_plugins_before_render_core(&mut app, &config);
         app.add_plugin(acacia_render::RenderCorePlugin);
     } else {
-        add_platform_plugins_before_gpu(&mut app, &config);
+        plugins::base::add_platform_plugins_before_gpu(&mut app, &config);
     }
     acacia_gpu::GpuPlugin::insert_device(&mut app, gpu);
     if web_2d_only {
-        add_2d_render_pipeline(&mut app);
+        plugins::render::add_2d_render_pipeline(&mut app);
     } else {
-        add_platform_plugins_after_gpu(&mut app, &config);
+        plugins::render::add_platform_plugins_after_gpu(&mut app, &config);
     }
-    apply_runtime_config(&mut app, &config);
+    plugins::packages::apply_runtime_config(&mut app, &config);
     if web_2d_only {
-        add_2d_tail_plugins(&mut app, &config);
+        plugins::tail::add_2d_tail_plugins(&mut app, &config);
     }
     apply_project_name(&mut app, &config);
     configure_persistence(&mut app, &config);
@@ -2792,7 +2792,7 @@ mod tests {
         app.add_plugins(MinimalPlugins);
         app.add_plugin(acacia_node::NodePlugin);
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
-        apply_runtime_config(&mut app, &config);
+        plugins::packages::apply_runtime_config(&mut app, &config);
 
         let proj = app
             .world
@@ -2824,7 +2824,7 @@ mod tests {
         app.add_plugins(MinimalPlugins);
         app.add_plugin(acacia_node::NodePlugin);
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
-        apply_runtime_config(&mut app, &config);
+        plugins::packages::apply_runtime_config(&mut app, &config);
 
         let scale = app
             .world
@@ -2842,7 +2842,7 @@ mod tests {
         app.add_plugins(MinimalPlugins);
         app.add_plugin(acacia_node::NodePlugin);
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
-        apply_runtime_config(&mut app, &config);
+        plugins::packages::apply_runtime_config(&mut app, &config);
 
         let scale = app
             .world
@@ -2859,7 +2859,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.add_resource(acacia_render::RenderPipeline::new());
-        apply_runtime_config(&mut app, &config);
+        plugins::packages::apply_runtime_config(&mut app, &config);
 
         let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
         let features: Vec<&'static str> =
@@ -2890,11 +2890,11 @@ mod tests {
 
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
-        add_platform_plugins_before_render_core(&mut app, &config);
+        plugins::base::add_platform_plugins_before_render_core(&mut app, &config);
         app.add_plugin(acacia_render::RenderCorePlugin);
-        add_2d_render_pipeline(&mut app);
-        apply_runtime_config(&mut app, &config);
-        add_2d_tail_plugins(&mut app, &config);
+        plugins::render::add_2d_render_pipeline(&mut app);
+        plugins::packages::apply_runtime_config(&mut app, &config);
+        plugins::tail::add_2d_tail_plugins(&mut app, &config);
 
         let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
         let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
@@ -3007,7 +3007,7 @@ mod tests {
             "acacia-audio",
             "acacia-video",
         ]);
-        add_platform_plugins_before_render_core(&mut app, &config);
+        plugins::base::add_platform_plugins_before_render_core(&mut app, &config);
 
         let registry = app
             .world
