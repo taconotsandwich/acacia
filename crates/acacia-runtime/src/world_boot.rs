@@ -1,6 +1,8 @@
 use acacia_app::App;
 
-use crate::{RuntimeConfig, RuntimeError};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::RuntimeConfig;
+use crate::RuntimeError;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn load_startup_node(app: &mut App, data_dir: &std::path::Path, config: &RuntimeConfig) {
@@ -38,7 +40,7 @@ pub(super) fn load_startup_node(app: &mut App, data_dir: &std::path::Path, confi
     }
 }
 
-pub(super) fn load_startup_node_bytes(
+pub(crate) fn load_startup_node_bytes(
     app: &mut App,
     path_display: &str,
     bytes: &[u8],
@@ -118,7 +120,7 @@ pub(super) fn apply_project_renderer_merge(world: &mut acacia_ecs::World, config
     }
 }
 
-pub(super) fn ensure_visible_world(app: &mut App) {
+pub(crate) fn ensure_visible_world(app: &mut App) {
     #[cfg(not(feature = "acacia-render3d"))]
     let _ = app;
 

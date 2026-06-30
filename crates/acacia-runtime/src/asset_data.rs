@@ -1,5 +1,6 @@
 use acacia_app::App;
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::RuntimeError;
 
 #[cfg(not(target_arch = "wasm32"))]
