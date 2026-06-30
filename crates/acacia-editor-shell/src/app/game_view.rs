@@ -155,6 +155,20 @@ pub(super) fn set_game_view_profile(bridge: &EditorBridge, index: i32) {
     bridge.set_game_view_profile_aspect(profile.target.aspect());
 }
 
+pub(super) fn wire_game_view_actions(window: &MainWindow) {
+    let bridge = window.global::<EditorBridge>();
+    bridge.on_set_game_view_profile({
+        let weak = window.as_weak();
+        move |index| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            set_game_view_profile(&bridge, index);
+        }
+    });
+}
+
 /// Map a pointer position in panel-logical pixels to render-buffer pixel
 /// coordinates. The viewport panels draw the buffer with `image-fit: contain`,
 /// so the buffer is scaled uniformly to fill the panel (in device pixels) and

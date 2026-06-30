@@ -17,6 +17,7 @@ use crate::{EditorBridge, MainWindow};
 use super::build_jobs::{
     spawn_platform_build_thread, BuildScriptsCompletion, PlatformBuildMessage,
 };
+use super::command_helpers::run_command;
 use super::console::push_console_info;
 use super::dock_actions::with_dock_save;
 use super::project_capabilities::{
@@ -276,6 +277,18 @@ pub(super) fn wire_build_actions(
                 &snapshot,
                 &[EditorRefreshHint::Jobs, EditorRefreshHint::Console],
             );
+        }
+    });
+
+    // Drop every terminal task (done / failed / cancelled) from the Tasks panel.
+    bridge.on_clear_finished_jobs({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| service.clear_finished_jobs());
         }
     });
 }
