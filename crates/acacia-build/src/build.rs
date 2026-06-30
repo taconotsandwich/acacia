@@ -14,6 +14,8 @@ use crate::platform::{BuildProfile, TargetPlatform};
 mod assets;
 #[path = "build/browser_wasm.rs"]
 mod browser_wasm;
+#[path = "build/bundle_step.rs"]
+mod bundle_step;
 #[path = "build/content_groups.rs"]
 mod content_groups;
 #[path = "build/fs.rs"]
@@ -42,6 +44,7 @@ use assets::{
 };
 #[cfg(test)]
 use browser_wasm::clean_browser_wasm_publish_cache;
+use bundle_step::step_bundle;
 use content_groups::{step_generate_catalog, step_pack_content_groups};
 #[cfg(test)]
 use fs::{copy_dir_recursive, walk_files};
@@ -265,59 +268,6 @@ fn resolve_engine_paths() -> Option<acacia_project::scaffold::EnginePaths> {
         engine_dll,
         source_generator_dll,
     })
-}
-
-fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliError> {
-    eprintln!("step 14/14: bundling for {}...", ctx.target.as_str());
-
-    let output_dir = ctx.build_dir.join("bundle");
-    std::fs::create_dir_all(&output_dir)?;
-
-    let app_name = &ctx.manifest.project.name;
-
-    let executable = match ctx.target {
-        TargetPlatform::Windows => linked_dir.join(format!("{}.exe", app_name)),
-        _ => linked_dir.join(app_name),
-    };
-
-    match ctx.target {
-        TargetPlatform::MacOS => {
-            crate::bundle::bundle_macos(&output_dir, app_name, &executable)?;
-            eprintln!("  bundled macOS .app to {}", output_dir.display());
-        }
-        TargetPlatform::Windows => {
-            crate::bundle::bundle_windows(&output_dir, app_name, &executable)?;
-            eprintln!("  bundled Windows package to {}", output_dir.display());
-        }
-        TargetPlatform::Linux
-        | TargetPlatform::SteamOS
-        | TargetPlatform::Fedora
-        | TargetPlatform::Ubuntu => {
-            crate::bundle::bundle_linux(&output_dir, app_name, &executable)?;
-            eprintln!("  bundled Linux package to {}", output_dir.display());
-        }
-        TargetPlatform::Android => {
-            crate::bundle::bundle_android(&output_dir, app_name, linked_dir)?;
-            eprintln!(
-                "  bundled Android Gradle project to {}",
-                output_dir.display()
-            );
-        }
-        TargetPlatform::Ios | TargetPlatform::IosSimulator => {
-            crate::bundle::bundle_ios(&output_dir, app_name, linked_dir, ctx.target)?;
-            eprintln!(
-                "  bundled iOS Xcode-ready project ({}) to {}",
-                ctx.target.as_str(),
-                output_dir.display()
-            );
-        }
-        TargetPlatform::Web => {
-            web_bundle::bundle_web(ctx, linked_dir, &output_dir, app_name)?;
-            eprintln!("  bundled web app to {}", output_dir.display());
-        }
-    }
-
-    Ok(output_dir)
 }
 
 #[cfg(test)]
