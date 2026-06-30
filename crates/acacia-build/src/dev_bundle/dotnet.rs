@@ -1,0 +1,129 @@
+use std::path::Path;
+
+use super::{
+    file_ops::{copy_dir_contents, copy_file_to_dir, remove_dir_if_exists},
+    process::run_status,
+};
+
+fn msbuild_property_value(value: &str) -> String {
+    value.replace(';', "%3B")
+}
+
+pub(super) fn clean_dotnet(root: &Path, dotnet_config: &str) -> Result<(), String> {
+    for project in [
+        "dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj",
+        "dotnet/Acacia/Engine/Acacia.Engine.csproj",
+        "dotnet/Acacia/Editor/Acacia.Editor.csproj",
+        "dotnet/Acacia/FieldScanner/FieldScanner.csproj",
+    ] {
+        run_status(
+            root,
+            "dotnet",
+            &[
+                "clean".to_string(),
+                root.join(project).display().to_string(),
+                "-c".to_string(),
+                dotnet_config.to_string(),
+                "--nologo".to_string(),
+                "-v".to_string(),
+                "quiet".to_string(),
+            ],
+        )?;
+    }
+    Ok(())
+}
+
+pub(super) fn build_dotnet(
+    root: &Path,
+    dotnet_config: &str,
+    managed_defines: &str,
+) -> Result<(), String> {
+    run_status(
+        root,
+        "dotnet",
+        &[
+            "build".to_string(),
+            root.join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj")
+                .display()
+                .to_string(),
+            "-c".to_string(),
+            dotnet_config.to_string(),
+            "--nologo".to_string(),
+            "-v".to_string(),
+            "quiet".to_string(),
+        ],
+    )?;
+    for project in [
+        "dotnet/Acacia/Engine/Acacia.Engine.csproj",
+        "dotnet/Acacia/Editor/Acacia.Editor.csproj",
+    ] {
+        let mut args = vec![
+            "build".to_string(),
+            root.join(project).display().to_string(),
+            "-c".to_string(),
+            dotnet_config.to_string(),
+            "--nologo".to_string(),
+            "-v".to_string(),
+            "quiet".to_string(),
+            "-p:AcaciaEditor=true".to_string(),
+        ];
+        if !managed_defines.is_empty() {
+            args.push(format!(
+                "-p:AcaciaEnginePackageDefines={}",
+                msbuild_property_value(managed_defines)
+            ));
+        }
+        run_status(root, "dotnet", &args)?;
+    }
+    run_status(
+        root,
+        "dotnet",
+        &[
+            "build".to_string(),
+            root.join("dotnet/Acacia/FieldScanner/FieldScanner.csproj")
+                .display()
+                .to_string(),
+            "-c".to_string(),
+            dotnet_config.to_string(),
+            "--nologo".to_string(),
+            "-v".to_string(),
+            "quiet".to_string(),
+        ],
+    )
+}
+
+pub(super) fn copy_dotnet_bundle(
+    root: &Path,
+    bundle_dir: &Path,
+    dotnet_config: &str,
+) -> Result<(), String> {
+    remove_dir_if_exists(bundle_dir)?;
+    std::fs::create_dir_all(bundle_dir)
+        .map_err(|err| format!("create {}: {err}", bundle_dir.display()))?;
+    let engine_dir = root
+        .join("dotnet/Acacia/Engine/bin")
+        .join(dotnet_config)
+        .join("net10.0");
+    let editor_dir = root
+        .join("dotnet/Acacia/Editor/bin")
+        .join(dotnet_config)
+        .join("net10.0");
+    let source_generator_dir = root
+        .join("dotnet/Acacia/SourceGenerator/bin")
+        .join(dotnet_config)
+        .join("netstandard2.0");
+    let field_scanner_dir = root
+        .join("dotnet/Acacia/FieldScanner/bin")
+        .join(dotnet_config)
+        .join("net10.0");
+    for file in [
+        engine_dir.join("Acacia.Engine.dll"),
+        editor_dir.join("Acacia.Editor.dll"),
+        editor_dir.join("Acacia.Editor.deps.json"),
+        editor_dir.join("Acacia.Editor.runtimeconfig.json"),
+        source_generator_dir.join("Acacia.SourceGenerator.dll"),
+    ] {
+        copy_file_to_dir(&file, bundle_dir)?;
+    }
+    copy_dir_contents(&field_scanner_dir, bundle_dir)
+}
