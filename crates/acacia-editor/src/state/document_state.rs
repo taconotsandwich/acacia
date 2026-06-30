@@ -1,0 +1,352 @@
+use acacia_api_desc::DescriptorManifest;
+use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, Transform3DData};
+use uuid::Uuid;
+
+use super::{
+    world_name_from_path, AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorStateError,
+    Node, NodeDimension, ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata,
+    NODE_FILE_FORMAT_VERSION,
+};
+
+impl EditorState {
+    pub fn set_project(
+        &mut self,
+        name: impl Into<String>,
+        path: impl Into<String>,
+        viewport_status: impl Into<String>,
+    ) {
+        self.project_name = name.into();
+        self.project_path = path.into();
+        self.viewport_status = viewport_status.into();
+        self.selected_node_id.clear();
+        self.selected_asset_id.clear();
+        self.asset_browser_folder.clear();
+        self.world_document = None;
+        self.nodes.clear();
+        self.expanded_nodes.clear();
+        self.expansion.clear();
+        self.node_asset_sources.clear();
+        self.saved_nodes.clear();
+        self.assets.clear();
+        self.saved_assets.clear();
+        self.script_behaviors.clear();
+        self.script_behavior_discovery_error = None;
+        self.project_settings_dirty = false;
+        self.scripts_dirty = false;
+        self.history.clear();
+        self.collapsed_sections.clear();
+        self.console_entries
+            .push(ConsoleEntry::info("Project state refreshed.", "editor"));
+    }
+
+    pub fn set_world_document(&mut self, relative_path: impl Into<String>, header: &NodeHeader) {
+        self.world_document = Some(WorldDocumentMetadata {
+            relative_path: relative_path.into(),
+            id: header.id,
+            name: header.name.clone(),
+            format_version: header.format_version,
+            settings: header.settings.clone(),
+        });
+        self.history.clear();
+    }
+
+    pub fn set_nodes(&mut self, nodes: Vec<Node>) {
+        self.nodes = nodes;
+        self.saved_nodes = self.nodes.clone();
+        self.history.clear();
+        self.rebuild_expanded();
+        if !self.selected_node_id.is_empty()
+            && !self
+                .expanded_nodes
+                .iter()
+                .any(|node| node.id == self.selected_node_id)
+        {
+            self.selected_node_id.clear();
+        }
+        self.clear_stale_inspector_lock();
+    }
+
+    /// Replace the active world document with a freshly-built empty world whose
+    /// single root node has the historical 3D kind, in memory (the editor's "New
+    /// World"). The root-kind picker uses [`EditorState::new_world_with_root`].
+    pub fn new_world(&mut self, relative_path: impl Into<String>) {
+        self.new_world_with_root(relative_path, NodeDimension::D3);
+    }
+
+    /// Replace the active world document with a freshly-built empty world whose
+    /// single `Root` node has kind `root_dimension`, in memory. Nothing is
+    /// written until the world is saved. A general root carries no transform; a
+    /// 2D root carries an identity `transform_2d`; a 3D root an identity
+    /// `transform_3d`.
+    pub fn new_world_with_root(
+        &mut self,
+        relative_path: impl Into<String>,
+        root_dimension: NodeDimension,
+    ) {
+        let relative_path = relative_path.into();
+        let header = NodeHeader {
+            id: Uuid::new_v4(),
+            name: world_name_from_path(&relative_path),
+            format_version: NODE_FILE_FORMAT_VERSION,
+            settings: NodeSettings::default(),
+        };
+        let root = NodeData {
+            id: Uuid::new_v4(),
+            name: "Root".to_string(),
+            order: 0,
+            parent: None,
+            dimension: Some(root_dimension.as_serialized_key().to_string()),
+            transform_3d: match root_dimension {
+                NodeDimension::D3 => Some(Transform3DData::default()),
+                NodeDimension::D2 | NodeDimension::General => None,
+            },
+            transform_2d: match root_dimension {
+                NodeDimension::D2 => Some(Transform2DData::default()),
+                NodeDimension::D3 | NodeDimension::General => None,
+            },
+            components: toml::Table::new(),
+            scripts: toml::Table::new(),
+            instance: None,
+            overrides: None,
+        };
+        self.set_world_document(relative_path, &header);
+        self.set_nodes(vec![Node::from_node_data(root, header.format_version)]);
+        self.selected_node_id.clear();
+        self.selected_node_ids.clear();
+        self.inspector_locked_target = None;
+    }
+
+    /// Replace the active world document with one loaded from disk (Open World /
+    /// switch active world). Clears the selection and undo history.
+    pub fn load_world_document(&mut self, relative_path: impl Into<String>, node_file: NodeFile) {
+        let format_version = node_file.header.format_version;
+        self.set_world_document(relative_path, &node_file.header);
+        self.set_nodes(
+            node_file
+                .nodes
+                .into_iter()
+                .map(|node| Node::from_node_data(node, format_version))
+                .collect(),
+        );
+        self.selected_node_id.clear();
+        self.selected_node_ids.clear();
+        self.inspector_locked_target = None;
+    }
+
+    /// Point the active world document at a new project-relative path (Save As).
+    /// Keeps the in-memory nodes; the next save writes them to the new path.
+    pub fn set_world_document_path(
+        &mut self,
+        relative_path: impl Into<String>,
+    ) -> Result<(), EditorStateError> {
+        let relative_path = relative_path.into();
+        match &mut self.world_document {
+            Some(document) => {
+                document.name = world_name_from_path(&relative_path);
+                document.relative_path = relative_path;
+                Ok(())
+            }
+            None => Err(EditorStateError::NoWorldDocument),
+        }
+    }
+
+    pub fn close_world_document(&mut self) {
+        self.world_document = None;
+        self.nodes.clear();
+        self.expanded_nodes.clear();
+        self.expansion.clear();
+        self.node_asset_sources.clear();
+        self.saved_nodes.clear();
+        self.selected_node_id.clear();
+        self.selected_node_ids.clear();
+        self.history.clear();
+        self.viewport_status = "No world document loaded.".to_string();
+    }
+
+    pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
+        self.component_manifest = Some(manifest);
+    }
+
+    /// Replace the cached harvested data-asset type names (manifest order). Set by
+    /// the project layer whenever it reloads the asset registry, so the snapshot's
+    /// "New Data Asset" type list stays in step with the built schema.
+    pub fn set_data_asset_type_names(&mut self, names: Vec<String>) {
+        self.data_asset_type_names = names;
+    }
+
+    pub fn set_script_behavior_manifest(
+        &mut self,
+        behaviors: Vec<ScriptBehaviorEntry>,
+        discovery_error: Option<String>,
+    ) {
+        self.script_behaviors = behaviors;
+        self.script_behavior_discovery_error = discovery_error;
+    }
+
+    pub fn component_manifest(&self) -> Option<&DescriptorManifest> {
+        self.component_manifest.as_ref()
+    }
+
+    pub fn project_path(&self) -> &str {
+        &self.project_path
+    }
+
+    pub fn world_document_path(&self) -> Option<&str> {
+        self.world_document
+            .as_ref()
+            .map(|document| document.relative_path.as_str())
+    }
+
+    pub fn world_document_name(&self) -> Option<&str> {
+        self.world_document
+            .as_ref()
+            .map(|document| document.name.as_str())
+    }
+
+    /// Build a standalone [`NodeFile`] from the subtree rooted at `node_id` (the
+    /// node plus all its descendants), re-rooted so the root's parent is cleared.
+    /// This is the node_asset body: a single-root reusable node asset capturing the
+    /// selected object and everything under it. Authoring-only — components and
+    /// scripts are carried verbatim; descendant parent links stay within the
+    /// subtree. The header gets a fresh id and `name`.
+    pub fn subtree_node_file(
+        &self,
+        node_id: &str,
+        name: &str,
+    ) -> Result<NodeFile, EditorStateError> {
+        if !self.nodes.iter().any(|node| node.id == node_id) {
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        }
+        // Collect the subtree ids breadth-first over the flat parent_id graph.
+        let mut ids = vec![node_id.to_string()];
+        let mut cursor = 0;
+        while cursor < ids.len() {
+            let parent = ids[cursor].clone();
+            for node in &self.nodes {
+                if node.parent_id.as_deref() == Some(parent.as_str())
+                    && !ids.iter().any(|id| id == &node.id)
+                {
+                    ids.push(node.id.clone());
+                }
+            }
+            cursor += 1;
+        }
+
+        let mut nodes = Vec::with_capacity(ids.len());
+        for node in &self.nodes {
+            if !ids.iter().any(|id| id == &node.id) {
+                continue;
+            }
+            let mut data = node.to_node_data()?;
+            // The chosen root becomes the node_asset's single root.
+            if node.id == node_id {
+                data.parent = None;
+            }
+            nodes.push(data);
+        }
+
+        Ok(NodeFile {
+            header: NodeHeader {
+                id: Uuid::new_v4(),
+                name: name.to_string(),
+                // The extracted node_asset's nodes carry authoritative `dimension`
+                // keys, so the node_asset file is `format_version = 1` like every
+                // other saved node file.
+                format_version: NODE_FILE_FORMAT_VERSION,
+                settings: NodeSettings::default(),
+            },
+            nodes,
+        })
+    }
+
+    pub fn to_node_file(&self) -> Result<NodeFile, EditorStateError> {
+        let Some(document) = &self.world_document else {
+            return Err(EditorStateError::NoWorldDocument);
+        };
+        self.validate_world_graph()?;
+
+        Ok(NodeFile {
+            header: NodeHeader {
+                id: document.id,
+                name: document.name.clone(),
+                // Every node carries an authoritative `dimension` key, so the
+                // saved file must declare the current strict v1 format.
+                format_version: NODE_FILE_FORMAT_VERSION,
+                settings: document.settings.clone(),
+            },
+            nodes: self
+                .nodes
+                .iter()
+                .map(Node::to_node_data)
+                .collect::<Result<Vec<_>, _>>()?,
+        })
+    }
+
+    pub fn set_assets(&mut self, assets: Vec<AssetEntry>) {
+        self.assets = assets;
+        self.saved_assets = self.assets.clone();
+        self.history.clear();
+        self.clear_stale_asset_selection();
+        self.clear_stale_asset_browser_folder();
+        self.clear_stale_inspector_lock();
+    }
+
+    pub fn set_assets_dirty(&mut self, assets: Vec<AssetEntry>) {
+        self.replace_assets_undoable("Update assets", assets);
+    }
+
+    pub fn replace_assets_undoable(&mut self, label: impl Into<String>, assets: Vec<AssetEntry>) {
+        if self.assets == assets {
+            return;
+        }
+
+        let mut after = self.current_asset_state();
+        after.assets = assets;
+        if !after.selection.asset_id.is_empty()
+            && !after
+                .assets
+                .iter()
+                .any(|asset| asset.id == after.selection.asset_id)
+        {
+            after.selection = SelectionState::empty();
+            after.viewport_status = "Asset selection cleared.".to_string();
+        }
+
+        self.execute_command(EditorCommand::Assets {
+            label: label.into(),
+            before: self.current_asset_state(),
+            after,
+        });
+    }
+
+    /// Record a project-settings file edit in the command history so undo/redo
+    /// reach the service's settings journal in order. The file bytes were already
+    /// written by the caller; this only stamps `label` into the history (the
+    /// command has no in-memory state to apply, so `execute_command`'s redo is a
+    /// no-op).
+    pub fn record_settings_edit(&mut self, label: impl Into<String>) {
+        self.execute_command(EditorCommand::Settings {
+            label: label.into(),
+        });
+    }
+
+    pub fn mark_assets_saved(&mut self) {
+        self.saved_assets = self.assets.clone();
+    }
+
+    pub fn mark_project_settings_dirty(&mut self) {
+        self.project_settings_dirty = true;
+    }
+
+    pub fn mark_project_settings_saved(&mut self) {
+        self.project_settings_dirty = false;
+    }
+
+    pub fn mark_scripts_dirty(&mut self) {
+        self.scripts_dirty = true;
+    }
+
+    pub fn mark_scripts_saved(&mut self) {
+        self.scripts_dirty = false;
+    }
+}
