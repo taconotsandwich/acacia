@@ -1,11 +1,12 @@
 use crate::{
     host::{
         bool_arg, command_response, console_command_result_value, console_command_value,
-        console_entries_with_diagnostics, console_entry_value, console_level_rank,
-        object_bool_field, object_field, object_string_field, string_arg, EditorHost,
-        EditorHostRequest, EditorHostResponse, EditorHostValue,
+        console_entry_value, console_level_rank, object_bool_field, object_field,
+        object_string_field, string_arg, EditorHost, EditorHostRequest, EditorHostResponse,
+        EditorHostValue,
     },
     service::{EditorCommandResult, EditorCommandStatus, EditorRefreshHint},
+    state::console_entries_with_diagnostics,
 };
 
 pub(in crate::host) fn dispatch(
