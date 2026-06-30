@@ -2,15 +2,21 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
+#[cfg(feature = "build")]
 use acacia_build::cmd_build;
+#[cfg(any(feature = "build", feature = "run"))]
 use acacia_build::TargetPlatform;
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::migrate::{cmd_migrate_rename_materials, cmd_migrate_settings};
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
+#[cfg(feature = "build")]
 use acacia_cli::validate_dlc::validate_dlc;
+#[cfg(feature = "editor")]
 use acacia_editor_cli::{cmd_editor, EditorAction};
+#[cfg(feature = "import")]
 use acacia_import_cli::{cmd_import, cmd_import_fbx};
+#[cfg(feature = "run")]
 use acacia_run::cmd_run;
 
 #[derive(Parser)]
@@ -23,6 +29,7 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     /// Build an Acacia project for a target platform.
+    #[cfg(feature = "build")]
     Build {
         /// Path to the project directory.
         #[arg(long, default_value = ".")]
@@ -62,6 +69,7 @@ enum Commands {
     /// Android assembles a debug APK, installs it over `adb`, and launches the
     /// NativeActivity. iOS Simulator builds the generated Xcode project,
     /// installs the `.app`, and launches it via `simctl`.
+    #[cfg(feature = "run")]
     Run {
         /// Path to the project directory.
         #[arg(long, default_value = ".")]
@@ -132,6 +140,7 @@ enum Commands {
     },
 
     /// Import an external FBX file into this project's assets/imported folder.
+    #[cfg(feature = "import")]
     ImportFbx {
         /// Path to an external .fbx source file.
         path: PathBuf,
@@ -144,6 +153,7 @@ enum Commands {
     /// Import every asset in `<project>/assets` for the given platform profile.
     /// Writes cached artifacts under `<project>/.acacia-cache/imports/<profile>/`
     /// and updates `assets.registry` + `import.manifest`.
+    #[cfg(feature = "import")]
     Import {
         /// Path to the project directory (must contain an `assets/` folder).
         project: PathBuf,
@@ -160,6 +170,7 @@ enum Commands {
     },
 
     /// Run the editor backend without starting a UI.
+    #[cfg(feature = "editor")]
     Editor {
         /// Project path to open before running the editor action.
         #[arg(long)]
@@ -249,6 +260,7 @@ fn main() {
     let cli = Cli::parse();
 
     let result = match cli.command {
+        #[cfg(feature = "build")]
         Commands::Build {
             project,
             profile,
@@ -294,6 +306,7 @@ fn main() {
             }
         }
 
+        #[cfg(feature = "run")]
         Commands::Run {
             project,
             profile,
@@ -334,8 +347,10 @@ fn main() {
         Commands::MigrateSettings { project } => cmd_migrate_settings(&project),
         Commands::MigrateRenameMaterials { project } => cmd_migrate_rename_materials(&project),
 
+        #[cfg(feature = "import")]
         Commands::Import { project, profile } => cmd_import(&project, &profile).map_err(Into::into),
 
+        #[cfg(feature = "import")]
         Commands::ImportFbx { path, project } => cmd_import_fbx(&project, &path)
             .map_err(Into::into)
             .map(|report| {
@@ -377,6 +392,7 @@ fn main() {
             PkgAction::Publish { package, version } => pkg::cmd_pkg_publish(&package, &version),
         },
 
+        #[cfg(feature = "editor")]
         Commands::Editor { project, action } => {
             cmd_editor(project.as_deref(), action).map_err(Into::into)
         }

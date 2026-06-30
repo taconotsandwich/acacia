@@ -9,28 +9,27 @@ path = "src/main.rs"
 
 [dependencies]
 acacia-asset = { path = "../acacia-asset" }
-acacia-app = { path = "../acacia-app" }
-acacia-bindgen = { path = "../acacia-bindgen" }
-acacia-build = { path = "../acacia-build" }
-acacia-core = { path = "../acacia-core" }
-acacia-dylib = { path = "../acacia-dylib" }
-acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-build = { path = "../acacia-build", optional = true }
+acacia-core = { path = "../acacia-core", optional = true }
 acacia-project = { path = "../acacia-project" }
-acacia-import-cli = { path = "../acacia-import-cli" }
-acacia-loader = { path = "../acacia-loader" }
-acacia-editor-cli = { path = "../acacia-editor-cli" }
+acacia-import-cli = { path = "../acacia-import-cli", optional = true }
+acacia-loader = { path = "../acacia-loader", optional = true }
+acacia-editor-cli = { path = "../acacia-editor-cli", optional = true }
 acacia-node = { path = "../acacia-node" }
 acacia-pkg = { path = "../acacia-pkg" }
-acacia-run = { path = "../acacia-run" }
-acacia-scripting-build = { path = "../acacia-scripting-build" }
+acacia-run = { path = "../acacia-run", optional = true }
 clap = { version = "=4.6.1", features = ["derive"] }
 semver = { workspace = true }
 toml_edit.workspace = true
-serde = { workspace = true, features = ["derive"] }
-serde_json.workspace = true
 thiserror.workspace = true
 toml.workspace = true
-uuid = { workspace = true }
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[features]
+default = ["build", "run", "import", "editor"]
+build = ["dep:acacia-build", "dep:acacia-core", "dep:acacia-loader"]
+run = ["build", "dep:acacia-run"]
+import = ["dep:acacia-import-cli"]
+editor = ["dep:acacia-editor-cli"]
