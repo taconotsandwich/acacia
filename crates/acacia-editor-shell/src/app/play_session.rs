@@ -1,3 +1,12 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use slint::{ComponentHandle, SharedString};
+
+use crate::{EditorBridge, MainWindow};
+
+use super::FLOATING_WINDOWS;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PlaySessionState {
     Stopped,
@@ -91,4 +100,41 @@ pub(super) fn play_chrome_state(state: PlaySessionState) -> PlayChromeState {
         can_step: play_can_step_one_state(state),
         label: play_session_state_label(state),
     }
+}
+
+fn apply_play_chrome_state(bridge: &EditorBridge<'_>, chrome: PlayChromeState) {
+    bridge.set_is_playing(chrome.playing);
+    bridge.set_is_paused(chrome.paused);
+    bridge.set_play_state_label(SharedString::from(chrome.label));
+    bridge.set_can_enter_play(chrome.can_enter);
+    bridge.set_can_stop_play(chrome.can_stop);
+    bridge.set_can_pause_play(chrome.can_pause);
+    bridge.set_can_step_frame(chrome.can_step);
+}
+
+fn sync_play_state_surfaces(window: &MainWindow, state: PlaySessionState) {
+    let chrome = play_chrome_state(state);
+    let bridge = window.global::<EditorBridge>();
+    apply_play_chrome_state(&bridge, chrome);
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            let bridge = floating.global::<EditorBridge>();
+            apply_play_chrome_state(&bridge, chrome);
+        }
+    });
+}
+
+pub(super) fn set_play_session_state(
+    window: &MainWindow,
+    state: &Rc<RefCell<PlaySessionState>>,
+    playing: &Rc<RefCell<bool>>,
+    paused: &Rc<RefCell<bool>>,
+    next: PlaySessionState,
+) {
+    *state.borrow_mut() = next;
+    let playing_now = next.is_active();
+    let paused_now = next.is_paused();
+    *playing.borrow_mut() = playing_now;
+    *paused.borrow_mut() = paused_now;
+    sync_play_state_surfaces(window, next);
 }
