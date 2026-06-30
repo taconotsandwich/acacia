@@ -1,150 +1,17 @@
-use std::collections::{HashMap, HashSet};
+mod guards;
+mod slots;
 
-use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::script_host::CallbackMask;
 use acacia_ecs::script_slot::ScriptSlot;
-use acacia_ecs::script_type_map::ScriptTypeMap;
 use acacia_ecs::world::World;
-use acacia_ecs::Resource;
 
-use acacia_scripting_core::dispatch::{
-    OnSyncFromEcsFn, OnSyncToEcsFn, ScriptDispatcher, ScriptFrameFn,
-};
+use acacia_scripting_core::dispatch::{OnSyncFromEcsFn, OnSyncToEcsFn, ScriptDispatcher};
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::script_commands;
 
-/// Wrapper around the raw `World` pointer used by serialized dispatch helpers.
-#[derive(Clone, Copy)]
-struct WorldPtr(*mut World);
-
-struct DeferredDispatchGuard;
-
-impl DeferredDispatchGuard {
-    fn enter() -> Self {
-        script_commands::enter_deferred();
-        Self
-    }
-}
-
-impl Drop for DeferredDispatchGuard {
-    fn drop(&mut self) {
-        if std::thread::panicking() {
-            let _ = script_commands::take_commands();
-            let _ = crate::domain_commands::take_domain_commands();
-            script_commands::clear_world_commands();
-        }
-        script_commands::exit_deferred();
-    }
-}
-
-struct ManagedScriptFrameGuard {
-    end: Option<ScriptFrameFn>,
-}
-
-impl ManagedScriptFrameGuard {
-    fn enter(begin: Option<ScriptFrameFn>, end: Option<ScriptFrameFn>) -> Self {
-        if let Some(begin) = begin {
-            unsafe { begin() };
-        }
-        Self { end }
-    }
-}
-
-impl Drop for ManagedScriptFrameGuard {
-    fn drop(&mut self) {
-        if let Some(end) = self.end {
-            unsafe { end() };
-        }
-    }
-}
-
-/// Snapshot of a single script slot used for sorted dispatch.
-struct SlotSnapshot {
-    entity: Entity,
-    gc_handle: u64,
-    entity_bits: u64,
-    callback_mask: u8,
-    enabled: u8,
-    started: u8,
-    component_id: ComponentTypeId,
-    execution_order: i32,
-    /// Optional field blob ComponentTypeId for [Sync] fields.
-    field_blob_component_id: Option<ComponentTypeId>,
-    /// Total size of the field blob in bytes. Zero when no field blob.
-    field_blob_size: u32,
-    active_in_hierarchy: bool,
-}
-
-#[derive(Default)]
-pub struct ScriptActiveStates {
-    states: HashMap<(Entity, ComponentTypeId), bool>,
-}
-
-impl Resource for ScriptActiveStates {}
-
-#[derive(Default)]
-struct ScriptDispatchScratch {
-    active_slots: Vec<SlotSnapshot>,
-    all_slots: Vec<SlotSnapshot>,
-    live: HashSet<(Entity, ComponentTypeId)>,
-    transitions: Vec<(u64, u64, u8, bool)>,
-}
-
-impl Resource for ScriptDispatchScratch {}
-
-/// Collect all script slots from ECS archetype storage, sorted by execution order.
-fn collect_sorted_slots(world: &World) -> Vec<SlotSnapshot> {
-    collect_script_slots(world, true)
-}
-
-fn collect_script_slots(world: &World, active_only: bool) -> Vec<SlotSnapshot> {
-    let mut slots = Vec::new();
-    collect_script_slots_into(world, active_only, &mut slots);
-    slots
-}
-
-fn collect_script_slots_into(world: &World, active_only: bool, all_slots: &mut Vec<SlotSnapshot>) {
-    all_slots.clear();
-    let script_types = match world.get_resource::<ScriptTypeMap>() {
-        Some(m) => m,
-        None => return,
-    };
-
-    for (comp_id, script_type_id) in script_types.iter_script_components().copied() {
-        let execution_order = script_types.execution_order(script_type_id);
-        let field_blob_component_id = script_types.field_blob_component_id(script_type_id);
-        let field_blob_size = {
-            let Ok(field_blob_size) = u32::try_from(script_types.field_blob_size(script_type_id))
-            else {
-                continue;
-            };
-            field_blob_size
-        };
-
-        for (entity, ptr) in world.iter_component_by_id(comp_id) {
-            let active_in_hierarchy = world.is_active_in_hierarchy(entity);
-            if active_only && !active_in_hierarchy {
-                continue;
-            }
-            let slot = unsafe { &*(ptr as *const ScriptSlot) };
-            all_slots.push(SlotSnapshot {
-                entity,
-                gc_handle: slot.gc_handle,
-                entity_bits: slot.entity_bits,
-                callback_mask: slot.callback_mask,
-                enabled: slot.enabled,
-                started: slot.started,
-                component_id: comp_id,
-                execution_order,
-                field_blob_component_id,
-                field_blob_size,
-                active_in_hierarchy,
-            });
-        }
-    }
-
-    all_slots.sort_by_key(|s| s.execution_order);
-}
+use guards::{DeferredDispatchGuard, ManagedScriptFrameGuard, WorldPtr};
+pub use slots::ScriptActiveStates;
+use slots::{collect_script_slots_into, collect_sorted_slots, ScriptDispatchScratch, SlotSnapshot};
 
 pub fn dispatch_active_transitions(world: &mut World) {
     let mut scratch = world
@@ -775,8 +642,10 @@ mod tests {
     use std::alloc::Layout;
     use std::cell::Cell;
 
-    use acacia_core::ComponentTypeId;
+    use acacia_core::{ComponentTypeId, Entity};
     use acacia_ecs::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+    use acacia_ecs::script_slot::ScriptSlot;
+    use acacia_ecs::script_type_map::ScriptTypeMap;
     use acacia_ecs::world::World;
 
     use super::*;
