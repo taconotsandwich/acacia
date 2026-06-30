@@ -6,7 +6,7 @@ mod routes;
 use acacia_api_desc::{
     ComponentDescriptor, DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
 };
-use acacia_asset::{ImportManifest, PlatformProfile};
+use acacia_asset::ImportManifest;
 use acacia_core::AssetId;
 use acacia_engine_packages::{
     catalog, resolve_engine_packages, EnginePackageDomain, EnginePackageKind,
@@ -1336,512 +1336,50 @@ impl EditorHost {
     }
 
     pub fn dispatch(&mut self, request: EditorHostRequest) -> EditorHostResponse {
+        if let Some(response) = routes::headless::dispatch(self, &request) {
+            return response;
+        }
+        if let Some(response) = routes::application::dispatch(self, &request) {
+            return response;
+        }
+        if let Some(response) = routes::authoring::dispatch(self, &request) {
+            return response;
+        }
+        if let Some(response) = routes::build::dispatch(self, &request) {
+            return response;
+        }
         if let Some(response) = routes::packages::dispatch(self, &request) {
+            return response;
+        }
+        if let Some(response) = routes::world_document::dispatch(self, &request) {
             return response;
         }
         if let Some(response) = routes::launcher::dispatch(self, &request) {
             return response;
         }
-
-        match request.api.as_str() {
-            "Acacia.Editor.Headless.Snapshot" => {
-                EditorHostResponse::success(Some(snapshot_value(&self.service.snapshot())))
-            }
-            "Acacia.Editor.Headless.DescribeRoute" => self.describe_route_route(&request),
-            "Acacia.Editor.Headless.DescribeRoutes" => {
-                let descriptors = SUPPORTED_ROUTES
-                    .iter()
-                    .filter_map(|route| route_descriptor_value(route))
-                    .collect::<Vec<_>>();
-                debug_assert!(
-                    validate_route_descriptor_contract(&descriptors).is_ok(),
-                    "built-in route descriptors violate the route contract"
-                );
-                EditorHostResponse::success(Some(EditorHostValue::List(descriptors)))
-            }
-            "Acacia.Editor.EditorApplication.Session" => EditorHostResponse::success(Some(
-                session_value(&self.service.snapshot(), &self.play_mode_state),
-            )),
-            "Acacia.Editor.EditorApplication.PlayModeState" => {
-                EditorHostResponse::success(Some(self.play_mode_state.clone().into()))
-            }
-            "Acacia.Editor.EditorApplication.EnterPlayMode" => {
-                if self.console_clear_on_play {
-                    let _ = self.service.clear_console();
-                }
-                if self.play_backend.is_some() {
-                    self.enter_play_with_backend()
-                } else {
-                    self.play_mode_state = "Playing".to_string();
-                    command_response(
-                        EditorCommandResult::succeeded(
-                            "Entered play mode.",
-                            "editor",
-                            vec![crate::service::EditorRefreshHint::Project],
-                        ),
-                        None,
-                    )
-                }
-            }
-            "Acacia.Editor.EditorApplication.PausePlayMode" => {
-                self.play_mode_state = "Paused".to_string();
-                command_response(
-                    EditorCommandResult::succeeded(
-                        "Paused play mode.",
-                        "editor",
-                        vec![crate::service::EditorRefreshHint::Project],
-                    ),
-                    None,
-                )
-            }
-            "Acacia.Editor.EditorApplication.StepFrame" => {
-                if self.play_backend.is_some() {
-                    let frames = request
-                        .arguments
-                        .get("frames")
-                        .and_then(EditorHostValue::as_u64)
-                        .unwrap_or(1)
-                        .max(1) as u32;
-                    self.step_play_with_backend(frames)
-                } else {
-                    if self.play_mode_state == "Edit" {
-                        self.play_mode_state = "Paused".to_string();
-                    }
-                    command_response(
-                        EditorCommandResult::succeeded(
-                            "Stepped one editor frame.",
-                            "editor",
-                            vec![crate::service::EditorRefreshHint::Project],
-                        ),
-                        None,
-                    )
-                }
-            }
-            "Acacia.Editor.EditorApplication.ExitPlayMode" => {
-                let exit_err = self
-                    .play_backend
-                    .as_mut()
-                    .and_then(|backend| backend.exit().err());
-                if let Some(err) = exit_err {
-                    EditorHostResponse::error(
-                        EditorHostErrorKind::State,
-                        format!("Exit play failed: {err}"),
-                    )
-                } else {
-                    self.play_mode_state = "Edit".to_string();
-                    command_response(
-                        EditorCommandResult::succeeded(
-                            "Exited play mode.",
-                            "editor",
-                            vec![crate::service::EditorRefreshHint::Project],
-                        ),
-                        None,
-                    )
-                }
-            }
-            "Acacia.Editor.EditorApplication.PlayStateSnapshot" => self.play_state_snapshot(),
-            "Acacia.Editor.EditorApplication.SendCommand" => self.send_command_to_backend(&request),
-            "Acacia.Editor.EditorApplication.SendInput" => self.send_input_to_backend(&request),
-            "Acacia.Editor.EditorApplication.SendPointer" => self.send_pointer_to_backend(&request),
-            "Acacia.Editor.EditorApplication.RenderFrame" => self.render_frame_route(&request),
-            #[cfg(any(
-                feature = "editor-package-acacia-navigation2d",
-                feature = "editor-package-acacia-navigation3d"
-            ))]
-            "Acacia.Editor.Authoring.Navigation.Bake" => self.bake_navmesh_route(&request),
-            #[cfg(feature = "editor-package-acacia-render3d")]
-            "Acacia.Editor.Authoring.Lighting.BakeProbes" => self.lighting_bake_route(&request),
-            #[cfg(feature = "editor-package-acacia-render")]
-            "Acacia.Editor.Authoring.ShaderGraph.Compile" => {
-                self.shader_graph_compile_route(&request)
-            }
-            "Acacia.Editor.EditorApplication.SaveCurrentWorld"
-            | "Acacia.Editor.EditorApplication.SaveAll" => {
-                command_response(self.service.save_world(), None)
-            }
-            "Acacia.Editor.World.WorldDocument.Current" => EditorHostResponse::success(Some(
-                self.current_world_document_value()
-                    .unwrap_or(EditorHostValue::Null),
-            )),
-            "Acacia.Editor.World.WorldDocument.New" => self.world_new_route(&request),
-            "Acacia.Editor.World.WorldDocument.Open" => self.world_open_route(&request),
-            "Acacia.Editor.World.WorldDocument.Save" => self.world_save_route(&request),
-            "Acacia.Editor.World.WorldDocument.SaveAs" => self.world_save_as_route(&request),
-            "Acacia.Editor.World.WorldDocument.Close" => self.world_close_route(&request),
-            "Acacia.Editor.World.WorldDocument.Path" => self.world_document_path_route(&request),
-            "Acacia.Editor.World.WorldDocument.Name" => self.world_document_name_route(&request),
-            "Acacia.Editor.World.WorldDocument.IsDirty" => {
-                self.world_document_is_dirty_route(&request)
-            }
-            "Acacia.Editor.World.WorldDocument.Roots" => self.world_document_roots_route(&request),
-            "Acacia.Editor.EditorApplication.RepaintAll" => command_response(
-                EditorCommandResult::no_op("Repaint requested.", "editor", Vec::new()),
-                None,
-            ),
-            "Acacia.Editor.Build.BuildScripts" => {
-                command_response(self.build_scripts_route(), None)
-            }
-            "Acacia.Editor.Scripting.ScriptReloadState" => self.scripting_reload_state_route(),
-            "Acacia.Editor.Scripting.SetScriptChangePolicy" => {
-                self.set_script_change_policy_route(&request)
-            }
-            "Acacia.Editor.Scripting.ReloadScripts" => self.reload_scripts_route(),
-            "Acacia.Editor.Scripting.LockScriptReload" => self.lock_script_reload_route(),
-            "Acacia.Editor.Scripting.UnlockScriptReload" => self.unlock_script_reload_route(),
-            "Acacia.Editor.Build.BuildPlayer" => self.build_player_route(&request),
-            "Acacia.Editor.Build.CreateScript" => self.build_create_script_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.Import" => self.import_asset_route(&request),
-            #[cfg(feature = "editor-package-acacia-render3d")]
-            "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh" => {
-                self.assets_create_primitive_route(&request)
-            }
-            #[cfg(feature = "editor-package-acacia-render")]
-            "Acacia.Editor.Assets.EditorAssets.CreateMaterial" => {
-                self.assets_create_material_route(&request)
-            }
-            "Acacia.Editor.Assets.EditorAssets.CreateDataAsset" => {
-                self.assets_create_data_asset_route(&request)
-            }
-            #[cfg(feature = "editor-package-acacia-ui")]
-            "Acacia.Editor.Assets.EditorAssets.CreateUIDocument" => {
-                self.assets_create_ui_document_route(&request)
-            }
-            #[cfg(feature = "editor-package-acacia-animation")]
-            "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip" => {
-                self.assets_create_animation_clip_route(&request)
-            }
-            #[cfg(feature = "editor-package-acacia-timeline")]
-            "Acacia.Editor.Assets.EditorAssets.CreateTimeline" => {
-                self.assets_create_timeline_route(&request)
-            }
-            "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters" => {
-                let project_path = self.service.project_path();
-                if project_path.is_empty() {
-                    return EditorHostResponse::error(
-                        EditorHostErrorKind::State,
-                        "No project is open.",
-                    );
-                }
-                let manifest = match ProjectManifest::load(std::path::Path::new(project_path)) {
-                    Ok(manifest) => manifest,
-                    Err(err) => {
-                        return EditorHostResponse::error(
-                            EditorHostErrorKind::Project,
-                            err.to_string(),
-                        )
-                    }
-                };
-                let packages = match manifest.resolve_engine_packages() {
-                    Ok(packages) => packages,
-                    Err(err) => {
-                        return EditorHostResponse::error(
-                            EditorHostErrorKind::Project,
-                            err.to_string(),
-                        )
-                    }
-                };
-                EditorHostResponse::success(Some(EditorHostValue::List(
-                    acacia_import::ImporterRegistry::with_profile_and_packages(
-                        PlatformProfile::default(),
-                        &packages,
-                    )
-                    .descriptors()
-                    .into_iter()
-                    .map(importer_descriptor_value)
-                    .collect(),
-                )))
-            }
-            "Acacia.Editor.Assets.ManagedAssetImporter.Commit" => {
-                self.commit_managed_import_route(&request)
-            }
-            "Acacia.Editor.Assets.EditorAssets.Refresh" => self.refresh_assets_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.GetFolders" => self.asset_folders_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.GetAssets" => self.assets_in_folder_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.GetAsset" => self.asset_by_id_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.GetAssetAtPath" => {
-                self.asset_at_path_route(&request)
-            }
-            "Acacia.Editor.Assets.EditorAssets.GetPath" => self.asset_path_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.Search" => self.search_assets_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.GetPreview" => self.asset_preview_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.GetDependencies" => {
-                self.asset_dependencies_route(&request)
-            }
-            "Acacia.Editor.Assets.EditorAssets.Reimport" => self.reimport_asset_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.Rename" => self.rename_asset_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.Move" => self.move_asset_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.Delete" => self.delete_asset_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.CreateFolder" => {
-                self.create_asset_folder_route(&request)
-            }
-            "Acacia.Editor.Assets.EditorAssets.DeleteFolder" => {
-                self.delete_asset_folder_route(&request)
-            }
-            "Acacia.Editor.Assets.EditorAssets.GetLabels" => self.asset_labels_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.SetLabels" => self.set_asset_labels_route(&request),
-            "Acacia.Editor.Assets.EditorAssets.SetField" => self.set_asset_field_route(&request),
-            "Acacia.Editor.Assets.NodeAssets.SetNodeField" => {
-                self.set_node_asset_node_field_route(&request)
-            }
-            "Acacia.Editor.Assets.CssAssets.SetStylesheetField" => {
-                self.set_css_stylesheet_field_route(&request)
-            }
-            #[cfg(feature = "editor-package-acacia-ui")]
-            "Acacia.Editor.UI.UIDocuments.SetElementField" => {
-                self.set_ui_document_element_field_route(&request)
-            }
-            #[cfg(feature = "editor-package-acacia-ui")]
-            "Acacia.Editor.UI.UIDocuments.SetStylesheetField" => {
-                self.set_ui_document_stylesheet_field_route(&request)
-            }
-            #[cfg(feature = "editor-package-acacia-ui")]
-            "Acacia.Editor.UI.UIDocuments.SetStyleProperty" => {
-                self.set_ui_document_style_property_route(&request)
-            }
-            #[cfg(feature = "editor-package-acacia-ui")]
-            "Acacia.Editor.UI.UIDocuments.InsertElementTemplate" => {
-                self.insert_ui_document_element_template_route(&request)
-            }
-            #[cfg(feature = "editor-package-acacia-ui")]
-            "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds" => {
-                self.prepare_ui_document_authoring_ids_route(&request)
-            }
-            "Acacia.Editor.Assets.EditorAssets.StartAssetEditing"
-            | "Acacia.Editor.Assets.EditorAssets.StopAssetEditing" => command_response(
-                EditorCommandResult::no_op(
-                    "Asset editing batch boundary recorded.",
-                    "assets",
-                    Vec::new(),
-                ),
-                None,
-            ),
-            "Acacia.Editor.Undo.EditorUndo.CanUndo" => {
-                EditorHostResponse::success(Some(self.service.snapshot().can_undo.into()))
-            }
-            "Acacia.Editor.Undo.EditorUndo.CanRedo" => {
-                EditorHostResponse::success(Some(self.service.snapshot().can_redo.into()))
-            }
-            "Acacia.Editor.Undo.EditorUndo.NextUndoLabel" => {
-                nullable_string_response(self.service.snapshot().undo_label)
-            }
-            "Acacia.Editor.Undo.EditorUndo.NextRedoLabel" => {
-                nullable_string_response(self.service.snapshot().redo_label)
-            }
-            "Acacia.Editor.Undo.EditorUndo.Undo" => command_response(self.service.undo(), None),
-            "Acacia.Editor.Undo.EditorUndo.Redo" => command_response(self.service.redo(), None),
-            "Acacia.Editor.World.Selection.Nodes" => {
-                // The full multi-selection set (the active node is its primary).
-                let selected = self.service.snapshot().selected_node_ids;
-                EditorHostResponse::success(Some(EditorHostValue::List(
-                    selected.into_iter().map(EditorHostValue::String).collect(),
-                )))
-            }
-            "Acacia.Editor.World.Selection.Active" => {
-                let selected = self.service.snapshot().selected_node_id;
-                EditorHostResponse::success(Some(if selected.is_empty() {
-                    EditorHostValue::Null
-                } else {
-                    selected.into()
-                }))
-            }
-            "Acacia.Editor.World.Selection.Set" => self.set_selection_route(&request),
-            "Acacia.Editor.World.Selection.Clear" => {
-                command_response(self.service.clear_selection(), None)
-            }
-            "Acacia.Editor.World.WorldNodes.GetRootNodes" => {
-                let snapshot = self.service.snapshot();
-                let roots = snapshot
-                    .nodes
-                    .iter()
-                    .filter(|node| node.parent_id.is_none())
-                    .cloned()
-                    .map(|node| world_node_value_with_children(&snapshot, node))
-                    .collect::<Vec<_>>();
-                EditorHostResponse::success(Some(EditorHostValue::List(roots)))
-            }
-            "Acacia.Editor.World.WorldNodes.GetChildren" => self.world_children_route(&request),
-            "Acacia.Editor.World.WorldNodes.GetNode" => self.world_node_route(&request),
-            "Acacia.Editor.World.WorldNodes.Rename" => self.rename_world_node_route(&request),
-            "Acacia.Editor.World.WorldNodes.CreateNode" => self.create_world_node_route(&request),
-            "Acacia.Editor.World.WorldNodes.Duplicate" => {
-                self.world_node_command_route(&request, WorldNodeCommand::Duplicate)
-            }
-            "Acacia.Editor.World.WorldNodes.Delete" => {
-                self.world_node_command_route(&request, WorldNodeCommand::Delete)
-            }
-            "Acacia.Editor.World.WorldNodes.Reparent" => self.reparent_node_route(&request),
-            "Acacia.Editor.World.WorldNodes.Reorder" => self.reorder_node_route(&request),
-            "Acacia.Editor.World.WorldNodes.SetEnabled" => self.set_node_active_route(&request),
-            "Acacia.Editor.World.WorldNodes.GetTransform2D" => {
-                self.node_transform_2d_route(&request)
-            }
-            "Acacia.Editor.World.WorldNodes.SetTransform2D" => {
-                self.set_node_transform_2d_route(&request)
-            }
-            "Acacia.Editor.World.WorldNodes.GetTransform3D" => {
-                self.node_transform_3d_route(&request)
-            }
-            "Acacia.Editor.World.WorldNodes.SetTransform3D" => {
-                self.set_node_transform_3d_route(&request)
-            }
-            "Acacia.Editor.World.WorldNodes.FindByName" => {
-                let name = match string_arg(&request, "name") {
-                    Ok(name) => name,
-                    Err(response) => return response,
-                };
-                let value = self
-                    .service
-                    .snapshot()
-                    .nodes
-                    .into_iter()
-                    .find(|node| node.name == name)
-                    .map(|node| node.id.into())
-                    .unwrap_or(EditorHostValue::Null);
-                EditorHostResponse::success(Some(value))
-            }
-            "Acacia.Editor.Inspection.Inspector.Inspect" => self.inspector_inspect_route(&request),
-            "Acacia.Editor.Inspection.Inspector.GetComponentSchemas" => {
-                self.inspector_component_schemas_route(&request)
-            }
-            "Acacia.Editor.Inspection.Inspector.GetAttachableComponents" => {
-                self.inspector_attachable_components_route(&request)
-            }
-            "Acacia.Editor.Inspection.Inspector.AttachComponent" => {
-                self.inspector_attach_component_route(&request)
-            }
-            "Acacia.Editor.Inspection.Inspector.RemoveComponent" => {
-                self.inspector_remove_component_route(&request)
-            }
-            "Acacia.Editor.Inspection.Inspector.GetAttachableScripts" => {
-                self.inspector_attachable_scripts_route(&request)
-            }
-            "Acacia.Editor.Inspection.Inspector.AttachScript" => {
-                self.inspector_attach_script_route(&request)
-            }
-            "Acacia.Editor.Inspection.Inspector.DetachScript" => {
-                self.inspector_detach_script_route(&request)
-            }
-            "Acacia.Editor.Inspection.Inspector.SetScriptEnabled" => {
-                self.inspector_set_script_enabled_route(&request)
-            }
-            "Acacia.Editor.Inspection.Inspector.GetValue" => {
-                self.inspector_get_value_route(&request)
-            }
-            "Acacia.Editor.Inspection.Inspector.SetValue" => {
-                self.inspector_set_value_route(&request)
-            }
-            "Acacia.Editor.Inspection.Inspector.ArrayEdit" => {
-                self.inspector_array_edit_route(&request)
-            }
-            "Acacia.Editor.Inspection.Inspector.ResetComponent" => {
-                self.inspector_reset_component_route(&request)
-            }
-            "Acacia.Editor.Inspection.Inspector.RevertProperty" => {
-                self.inspector_revert_property_route(&request)
-            }
-            "Acacia.Editor.Inspection.Inspector.RevertAll" => {
-                self.inspector_revert_all_route(&request)
-            }
-            "Acacia.Editor.World.NodeAssets.Instantiate" => {
-                self.node_asset_instantiate_route(&request)
-            }
-            "Acacia.Editor.World.NodeAssets.CreateNodeAsset" => {
-                self.node_asset_create_route(&request)
-            }
-            "Acacia.Editor.Inspection.InspectorEditorRegistry.Register" => {
-                self.register_inspector_editor_route(&request)
-            }
-            "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors" => {
-                self.registered_inspector_editors_route()
-            }
-            "Acacia.Editor.World.WorldInspector.SetComponentField" => {
-                self.set_component_field_route(&request)
-            }
-            "Acacia.Editor.World.WorldInspector.SetScriptField" => {
-                self.set_script_field_route(&request)
-            }
-            "Acacia.Editor.Diagnostics.EditorConsole.GetEntries" => {
-                self.console_entries_route(&request)
-            }
-            "Acacia.Editor.Diagnostics.EditorConsole.Clear" => {
-                command_response(self.service.clear_console(), None)
-            }
-            "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled" => {
-                self.console_error_pause_enabled = match bool_arg(&request, "enabled") {
-                    Ok(value) => value,
-                    Err(response) => return response,
-                };
-                command_response(
-                    EditorCommandResult::succeeded(
-                        "Console error-pause state updated.",
-                        "console",
-                        vec![crate::service::EditorRefreshHint::Console],
-                    ),
-                    None,
-                )
-            }
-            "Acacia.Editor.Diagnostics.EditorConsole.SetCollapseEnabled" => {
-                self.console_collapse_enabled = match bool_arg(&request, "enabled") {
-                    Ok(value) => value,
-                    Err(response) => return response,
-                };
-                command_response(
-                    EditorCommandResult::succeeded(
-                        "Console collapse state updated.",
-                        "console",
-                        vec![crate::service::EditorRefreshHint::Console],
-                    ),
-                    None,
-                )
-            }
-            "Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay" => {
-                self.console_clear_on_play = match bool_arg(&request, "enabled") {
-                    Ok(value) => value,
-                    Err(response) => return response,
-                };
-                command_response(
-                    EditorCommandResult::succeeded(
-                        "Console clear-on-play state updated.",
-                        "console",
-                        vec![crate::service::EditorRefreshHint::Console],
-                    ),
-                    None,
-                )
-            }
-            "Acacia.Editor.Diagnostics.EditorConsole.Execute" => {
-                self.execute_console_command_route(&request)
-            }
-            "Acacia.Editor.Diagnostics.EditorConsole.GetCommands" => {
-                EditorHostResponse::success(Some(EditorHostValue::List(vec![
-                    console_command_value(
-                        "help",
-                        "Help",
-                        "List available editor console commands.",
-                        "help",
-                    ),
-                    console_command_value(
-                        "clear",
-                        "Clear",
-                        "Clear editor console entries.",
-                        "clear",
-                    ),
-                ])))
-            }
-            "Acacia.Editor.Service.Jobs.EnqueueImportAsset" => {
-                self.enqueue_import_asset_job_route(&request)
-            }
-            "Acacia.Editor.Service.Jobs.RunNext" => {
-                command_response(self.service.run_next_job(), None)
-            }
-            "Acacia.Editor.Service.Jobs.Run" => self.run_job_route(&request),
-            "Acacia.Editor.Service.Jobs.List" => EditorHostResponse::success(Some(
-                EditorHostValue::List(self.service.jobs().into_iter().map(job_value).collect()),
-            )),
-            _ => EditorHostResponse::error(
-                EditorHostErrorKind::MissingRoute,
-                format!("The editor host has no route for '{}'.", request.api),
-            ),
+        if let Some(response) = routes::assets::dispatch(self, &request) {
+            return response;
         }
+        if let Some(response) = routes::undo::dispatch(self, &request) {
+            return response;
+        }
+        if let Some(response) = routes::world::dispatch(self, &request) {
+            return response;
+        }
+        if let Some(response) = routes::inspection::dispatch(self, &request) {
+            return response;
+        }
+        if let Some(response) = routes::diagnostics::dispatch(self, &request) {
+            return response;
+        }
+        if let Some(response) = routes::jobs::dispatch(self, &request) {
+            return response;
+        }
+
+        EditorHostResponse::error(
+            EditorHostErrorKind::MissingRoute,
+            format!("The editor host has no route for '{}'.", request.api),
+        )
     }
 
     pub fn dispatch_json(&mut self, request_json: &str) -> String {
