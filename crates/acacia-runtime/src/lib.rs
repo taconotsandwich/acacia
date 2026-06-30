@@ -9,6 +9,7 @@ include!("../../../bindings/output/ffi_retain.rs");
 mod asset_data;
 mod config;
 mod coreclr_host;
+mod error;
 mod ffi_exports;
 mod logging;
 #[cfg(not(target_arch = "wasm32"))]
@@ -29,6 +30,7 @@ pub(crate) use config::RuntimeConfig;
 use coreclr_host::resolve_engine_bridge_dll;
 #[cfg(not(target_arch = "wasm32"))]
 pub use coreclr_host::{shared_coreclr_engine_bridge_dll, shared_coreclr_host};
+pub(crate) use error::RuntimeError;
 pub use ffi_exports::retain_managed_pinvoke_exports;
 pub use logging::init_logging;
 #[cfg(not(target_arch = "wasm32"))]
@@ -206,30 +208,6 @@ fn boot_project(app: &mut App) {
         attach_pending_managed_scripts,
     );
     ensure_visible_world(app);
-}
-
-#[derive(Debug, thiserror::Error)]
-enum RuntimeError {
-    #[error("{0}")]
-    Io(#[from] std::io::Error),
-    #[error("{0}")]
-    Toml(#[from] toml::de::Error),
-    #[error("{0}")]
-    Asset(#[from] acacia_loader::AssetError),
-    #[error("{0}")]
-    Node(#[from] acacia_node::NodeError),
-    #[cfg(target_arch = "wasm32")]
-    #[error("{0}")]
-    Web(String),
-    #[cfg(target_arch = "wasm32")]
-    #[error("{0}")]
-    Utf8(#[from] std::string::FromUtf8Error),
-    #[cfg(target_arch = "wasm32")]
-    #[error("{0}")]
-    Gpu(#[from] acacia_gpu::GpuError),
-    #[cfg(target_arch = "wasm32")]
-    #[error("{0}")]
-    Winit(#[from] acacia_winit::WinitError),
 }
 
 #[cfg(target_arch = "wasm32")]
