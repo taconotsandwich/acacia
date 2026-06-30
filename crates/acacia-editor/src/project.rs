@@ -2,12 +2,14 @@ use std::path::{Path, PathBuf};
 
 #[cfg(test)]
 use acacia_asset::AssetKey;
+#[cfg(test)]
 use acacia_asset::{
     registry::{AssetRegistry, RegistryEntry},
     ImportManifest, PlatformProfile,
 };
 use acacia_core::AssetId;
-use acacia_import::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImporterRegistry};
+#[cfg(test)]
+use acacia_import::{compute_input_fingerprint, ImporterRegistry};
 use acacia_node::{read_node_file, write_node_file, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
@@ -16,10 +18,11 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 /// direct dependency on `acacia-project`.
 pub use acacia_project::scaffold::Template as ProjectTemplate;
 
+#[cfg(test)]
 use crate::data_fields::DataAssetManifest;
-use crate::state::{
-    AssetEntry, AssetLifecycleState, ConsoleLevel, EditorState, InspectorField, Node,
-};
+#[cfg(test)]
+use crate::state::{AssetEntry, AssetLifecycleState, InspectorField};
+use crate::state::{ConsoleLevel, EditorState, Node};
 #[cfg(test)]
 use crate::state::{NodeDimension, ScriptBehaviorEntry, ScriptDimension};
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
@@ -31,6 +34,8 @@ mod asset_create;
 mod asset_field_dispatch;
 #[path = "project/asset_field_edit.rs"]
 mod asset_field_edit;
+#[path = "project/asset_lifecycle.rs"]
+mod asset_lifecycle;
 #[path = "project/asset_registry.rs"]
 mod asset_registry;
 #[path = "project/build.rs"]
@@ -65,6 +70,12 @@ mod ui_authoring;
 mod video_inspector;
 pub use asset_create::{create_data_asset, create_material_asset};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
+pub(super) use asset_lifecycle::{
+    asset_entries_from_registry, asset_entry_from_registry_entry, import_project_file,
+    load_asset_registry, load_asset_registry_with_scan, load_data_asset_manifest,
+    read_asset_registry, read_import_manifest, refresh_data_asset_type_names,
+    stale_source_paths_from_assets, write_asset_registry, AssetLifecycleScan,
+};
 pub use build::{
     build_project_player, build_project_scripts, player_build_args, prepare_build_scripts_params,
     prepare_platform_build_params, run_build_scripts_blocking, run_platform_build_blocking,
@@ -80,23 +91,20 @@ use build::{
 use build::{resolve_engine_paths, write_directory_build_props_if_available};
 use data_inspector::read_data_document;
 #[cfg(test)]
-use data_inspector::DATA_HINT_GROUP;
-use data_inspector::{data_inspector_fields, data_kind_label, data_type_name_for_entry};
+use data_inspector::{data_inspector_fields, data_kind_label, DATA_HINT_GROUP};
 pub use error::EditorProjectError;
-use import_inspector::import_inspector_fields;
 use journal::{AssetFileMove, AssetFileRewrite};
 pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};
-use material_inspector::material_inspector_fields;
 pub use node_asset::{
     edit_node_asset_node_field_journaled, write_existing_node_asset, write_node_asset,
 };
 #[cfg(test)]
-use paths::apply_asset_file_moves;
+use paths::{apply_asset_file_moves, infer_asset_kind, registry_from_entries};
 use paths::{
-    asset_name, existing_project_relative_file, infer_asset_kind, normalize_asset_path,
-    normalize_script_class_name, open_project_dir_from_state, parse_asset_id,
-    project_script_namespace, registry_from_entries, resolve_asset_source_file, script_template,
-    source_path_from_registry_path, writable_project_relative_file, write_project_file_atomically,
+    existing_project_relative_file, normalize_asset_path, normalize_script_class_name,
+    open_project_dir_from_state, parse_asset_id, project_script_namespace,
+    resolve_asset_source_file, script_template, source_path_from_registry_path,
+    writable_project_relative_file,
 };
 use scripts::{
     descriptor_status_console, load_script_behavior_manifest, report_descriptor_manifest_status,
@@ -110,6 +118,8 @@ use scripts::{
 pub use settings::set_project_setting_journaled;
 #[cfg(test)]
 use std::process::Command;
+#[cfg(test)]
+use timeline::animation_clip_inspector_fields;
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 use timeline::parse_timeline_tracks;
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
@@ -118,7 +128,6 @@ pub(crate) use timeline::{
     animation_clip2d_set_key_duration, animation_clip2d_set_sample_rate,
     animation_clip3d_set_sample_rate, selected_animation_view, selected_timeline_view,
 };
-use timeline::{animation_clip_inspector_fields, timeline_inspector_fields};
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) use timeline::{apply_timeline_sample, sample_selected_timeline};
 pub use timeline::{
@@ -131,6 +140,7 @@ pub use ui_authoring::{
     insert_ui_document_element_template_journaled, prepare_ui_document_authoring_ids_journaled,
     set_ui_document_style_property_journaled,
 };
+#[cfg(test)]
 use video_inspector::video_inspector_fields;
 
 pub use asset_registry::{
@@ -542,17 +552,6 @@ pub fn reimport_stale_project_assets(
     Ok(imported)
 }
 
-fn stale_source_paths_from_assets(assets: &[AssetEntry]) -> Vec<String> {
-    let mut stale_source_paths = assets
-        .iter()
-        .filter(|asset| asset.lifecycle_state == AssetLifecycleState::ImportStale)
-        .map(|asset| source_path_from_registry_path(&asset.path))
-        .collect::<Vec<_>>();
-    stale_source_paths.sort();
-    stale_source_paths.dedup();
-    stale_source_paths
-}
-
 fn import_project_asset_sources(
     state: &mut EditorState,
     source_paths: Vec<String>,
@@ -662,389 +661,6 @@ fn nodes_from_file(node_file: NodeFile) -> Vec<Node> {
         .into_iter()
         .map(|node| Node::from_node_data(node, format_version))
         .collect()
-}
-
-fn load_asset_registry(project_dir: &Path) -> Result<Vec<AssetEntry>, EditorProjectError> {
-    load_asset_registry_with_scan(project_dir, AssetLifecycleScan::Fast)
-}
-
-fn load_asset_registry_with_scan(
-    project_dir: &Path,
-    scan: AssetLifecycleScan,
-) -> Result<Vec<AssetEntry>, EditorProjectError> {
-    let registry_path = project_dir.join("assets.registry");
-    let (mut registry, mut changed) = read_asset_registry_canonicalized(&registry_path)?;
-    if reconcile_source_assets(project_dir, &mut registry)? {
-        changed = true;
-    }
-    if changed {
-        write_asset_registry(&registry_path, &registry)?;
-    }
-    asset_entries_from_registry(project_dir, &registry, scan)
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum AssetLifecycleScan {
-    Fast,
-    Full,
-}
-
-/// Source asset extensions registered directly into the registry (no import
-/// pipeline). Binary/imported assets (textures, meshes, fbx) are intentionally
-/// excluded — they are registered by [`import_project_file`].
-const SOURCE_ASSET_EXTENSIONS: &[&str] = &[
-    "cs",
-    "acaciadata",
-    "acacia",
-    "acacia-material",
-    "html",
-    "css",
-];
-
-/// Reconcile the registry with the project's `assets/` tree: register any
-/// source asset files that exist on disk but are absent from the registry, and
-/// stamp canonical source-asset metadata where the editor owns that contract.
-/// This mirrors Unity's `AssetDatabase.Refresh` so files created outside the
-/// editor (or by an older scaffold) become visible/attachable. Returns whether
-/// the registry was modified.
-fn reconcile_source_assets(
-    project_dir: &Path,
-    registry: &mut AssetRegistry,
-) -> Result<bool, EditorProjectError> {
-    let assets_dir = project_dir.join("assets");
-    if !assets_dir.is_dir() {
-        return Ok(false);
-    }
-    let mut discovered = Vec::new();
-    collect_source_asset_files(&assets_dir, &mut discovered)?;
-    let mut changed = false;
-    for absolute in discovered {
-        let Ok(relative) = absolute.strip_prefix(project_dir) else {
-            continue;
-        };
-        let relative = relative.to_string_lossy().replace('\\', "/");
-        let Ok(relative) = normalize_asset_path(&relative) else {
-            continue;
-        };
-        match canonical_source_asset_type(&relative) {
-            Some(type_name) => {
-                if registry
-                    .lookup_by_path(&relative)
-                    .and_then(|entry| entry.type_name.as_deref())
-                    != Some(type_name)
-                {
-                    registry.register_with_type(&relative, type_name);
-                    changed = true;
-                }
-            }
-            None => {
-                if registry.lookup_by_path(&relative).is_none() {
-                    registry.register(&relative);
-                    changed = true;
-                }
-            }
-        }
-    }
-    Ok(changed)
-}
-
-fn canonical_source_asset_type(path: &str) -> Option<&'static str> {
-    match Path::new(path).extension().and_then(|value| value.to_str()) {
-        Some("acacia") => Some("Node"),
-        Some("css") => Some("CSS"),
-        _ => None,
-    }
-}
-
-fn collect_source_asset_files(
-    dir: &Path,
-    out: &mut Vec<PathBuf>,
-) -> Result<(), EditorProjectError> {
-    for entry in std::fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        let file_type = entry.file_type()?;
-        if file_type.is_dir() {
-            collect_source_asset_files(&path, out)?;
-        } else if file_type.is_file() {
-            // Skip generated C# (`*.g.cs`) — not authoring assets.
-            if path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| name.ends_with(".g.cs"))
-            {
-                continue;
-            }
-            let is_source = path
-                .extension()
-                .and_then(|value| value.to_str())
-                .is_some_and(|ext| SOURCE_ASSET_EXTENSIONS.contains(&ext));
-            if is_source {
-                out.push(path);
-            }
-        }
-    }
-    Ok(())
-}
-
-fn import_project_file(
-    project_dir: &Path,
-    source_file: &Path,
-    options: ProjectImportOptions,
-) -> Result<ProjectImportOutcome, EditorProjectError> {
-    let cache_dir = project_dir.join(".acacia-cache/imports");
-    let registry_path = project_dir.join("assets.registry");
-    let manifest_path = cache_dir.join("import.manifest");
-    let (registry, changed) = read_asset_registry_canonicalized(&registry_path)?;
-    if changed {
-        write_asset_registry(&registry_path, &registry)?;
-    }
-    let mut pipeline = importer_registry_for_project(project_dir, PlatformProfile::default())?
-        .into_pipeline(project_dir, &cache_dir);
-    pipeline.load_state_from_paths(&registry_path, &manifest_path)?;
-    let outcome = pipeline.import_file_with_options(
-        source_file,
-        ImportOptions {
-            force: options.force,
-            importer_id: options.importer_id,
-        },
-    )?;
-    pipeline.save_state_to_paths(&registry_path, &manifest_path)?;
-    Ok(project_import_outcome(outcome))
-}
-
-fn importer_registry_for_project(
-    project_dir: &Path,
-    profile: PlatformProfile,
-) -> Result<ImporterRegistry, EditorProjectError> {
-    let manifest = ProjectManifest::load(project_dir)?;
-    let packages = manifest.resolve_engine_packages()?;
-    Ok(ImporterRegistry::with_profile_and_packages(
-        profile, &packages,
-    ))
-}
-
-fn project_import_outcome(outcome: ImportOutcome) -> ProjectImportOutcome {
-    ProjectImportOutcome {
-        asset_id: outcome.asset_id,
-        importer_id: outcome.importer_id,
-        source_path: outcome.source_path,
-        skipped: outcome.skipped,
-    }
-}
-
-fn read_asset_registry(registry_path: &Path) -> Result<AssetRegistry, EditorProjectError> {
-    Ok(read_asset_registry_canonicalized(registry_path)?.0)
-}
-
-fn read_asset_registry_canonicalized(
-    registry_path: &Path,
-) -> Result<(AssetRegistry, bool), EditorProjectError> {
-    if !registry_path.exists() {
-        return Ok((AssetRegistry::new(), false));
-    }
-
-    let registry = AssetRegistry::from_toml(&std::fs::read_to_string(registry_path)?)?;
-    canonicalize_editor_asset_registry(registry)
-}
-
-fn write_asset_registry(
-    registry_path: &Path,
-    registry: &AssetRegistry,
-) -> Result<(), EditorProjectError> {
-    write_project_file_atomically(registry_path, registry.to_toml()?.as_bytes())?;
-    Ok(())
-}
-
-fn canonicalize_editor_asset_registry(
-    registry: AssetRegistry,
-) -> Result<(AssetRegistry, bool), EditorProjectError> {
-    let mut changed = false;
-    let mut entries = registry.all_entries().to_vec();
-    for entry in &mut entries {
-        let Some(key) = entry.key.as_ref() else {
-            continue;
-        };
-        if key.scheme() != "project" {
-            continue;
-        }
-        let mut canonical_path = key.path_without_scheme().to_string();
-        if let Some(fragment) = key.fragment() {
-            canonical_path.push('#');
-            canonical_path.push_str(fragment);
-        }
-        if entry.path != canonical_path {
-            entry.path = canonical_path;
-            changed = true;
-        }
-    }
-    if changed {
-        Ok((registry_from_entries(entries)?, true))
-    } else {
-        Ok((registry, false))
-    }
-}
-
-fn asset_entries_from_registry(
-    project_dir: &Path,
-    registry: &AssetRegistry,
-    scan: AssetLifecycleScan,
-) -> Result<Vec<AssetEntry>, EditorProjectError> {
-    let import_manifest = read_import_manifest(project_dir)?;
-    // The harvested data-asset schema is read once per registry rebuild (mirroring
-    // the import manifest) and reused for every entry. A missing/invalid manifest
-    // degrades to an empty schema, so data assets still render — just with the
-    // "run Build Scripts" hint instead of editable rows.
-    let data_manifest = load_data_asset_manifest(project_dir);
-    registry
-        .all_entries()
-        .iter()
-        .map(|entry| {
-            asset_entry_from_registry_entry(
-                project_dir,
-                entry,
-                &import_manifest,
-                &data_manifest,
-                scan,
-            )
-        })
-        .collect()
-}
-
-/// Load the harvested data-asset schema from the editor's scripts-native output.
-/// A missing or invalid manifest is not fatal here: the data inspector falls back
-/// to a read-only hint, so a never-built project still lists its data assets.
-fn load_data_asset_manifest(project_dir: &Path) -> DataAssetManifest {
-    let scripts_native = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
-    DataAssetManifest::load(&scripts_native).unwrap_or_default()
-}
-
-/// Refresh the cached data-asset type names from the project's harvested manifest
-/// into `state`, so the snapshot's "New Data Asset" type list reflects the current
-/// schema. Called wherever the asset registry is reloaded (project open, asset
-/// refresh after a script build). A never-built project yields an empty list.
-fn refresh_data_asset_type_names(state: &mut EditorState, project_dir: &Path) {
-    state.set_data_asset_type_names(load_data_asset_manifest(project_dir).type_names());
-}
-
-fn asset_entry_from_registry_entry(
-    project_dir: &Path,
-    entry: &RegistryEntry,
-    import_manifest: &ImportManifest,
-    data_manifest: &DataAssetManifest,
-    scan: AssetLifecycleScan,
-) -> Result<AssetEntry, EditorProjectError> {
-    let path = entry.path.clone();
-    let kind = entry
-        .type_name
-        .clone()
-        .unwrap_or_else(|| infer_asset_kind(&path).to_string());
-    let key = entry
-        .key
-        .as_ref()
-        .map(ToString::to_string)
-        .unwrap_or_default();
-    let lifecycle_state = asset_lifecycle_state(project_dir, entry, import_manifest, scan)?;
-    let import_fingerprint = import_manifest
-        .get_for_profile(entry.id, &PlatformProfile::default().name)
-        .map(|manifest_entry| manifest_entry.input_fingerprint.clone())
-        .unwrap_or_default();
-    // A data asset's concrete type (its `.acaciadata` `type` header) is the
-    // ScriptableObject-style identity; surface it in the read-only Kind row so the
-    // meta reads "WeaponStatsData (Data)" rather than the bare registry "Data".
-    // Material `.acaciadata` files return `None` here (their type is the shader,
-    // shown by the material section), so this never relabels a material.
-    let data_type_name = data_type_name_for_entry(project_dir, &path);
-    let kind_label = data_kind_label(&kind, data_type_name.as_deref());
-    let mut inspector_fields = vec![
-        InspectorField::new("Asset", "Id", entry.id.to_string()),
-        InspectorField::new("Asset", "Kind", kind_label),
-        InspectorField::new("Asset", "Path", path.clone()),
-        InspectorField::new("Asset", "Key", key),
-        InspectorField::new("Asset", "Labels", entry.labels.join(", ")),
-        InspectorField::new("Import", "State", lifecycle_state.label()),
-    ];
-    inspector_fields.extend(material_inspector_fields(project_dir, &entry.path));
-    inspector_fields.extend(animation_clip_inspector_fields(project_dir, &entry.path));
-    inspector_fields.extend(data_inspector_fields(
-        project_dir,
-        &entry.path,
-        data_manifest,
-    ));
-    inspector_fields.extend(import_inspector_fields(project_dir, &entry.path));
-    inspector_fields.extend(video_inspector_fields(project_dir, &entry.path, &kind));
-    inspector_fields.extend(timeline_inspector_fields(project_dir, &entry.path));
-
-    let mut asset_entry =
-        AssetEntry::new(entry.id.to_string(), asset_name(&path), kind, path.clone())
-            .with_labels(entry.labels.clone())
-            .with_lifecycle_state(lifecycle_state.clone())
-            .with_import_fingerprint(import_fingerprint)
-            .with_inspector_fields(inspector_fields);
-    if let Some(type_name) = data_type_name {
-        asset_entry = asset_entry.with_data_type_name(type_name);
-    }
-    Ok(asset_entry)
-}
-
-/// Read a TOML value that may be encoded as either a float or an integer literal
-/// (the timeline writer emits floats, but a hand-edited document may use a bare
-/// integer for a whole-second time) as an `f64`. Absent/other types read as 0.
-fn asset_lifecycle_state(
-    project_dir: &Path,
-    entry: &RegistryEntry,
-    import_manifest: &ImportManifest,
-    scan: AssetLifecycleScan,
-) -> Result<AssetLifecycleState, EditorProjectError> {
-    let source_path = source_path_from_registry_path(&entry.path);
-    let Some(source_file) = resolve_asset_source_file(project_dir, &source_path)? else {
-        return Ok(AssetLifecycleState::SourceMissing);
-    };
-
-    let active_profile = PlatformProfile::default();
-    let Some(manifest_entry) = import_manifest.get_for_profile(entry.id, &active_profile.name)
-    else {
-        return Ok(AssetLifecycleState::Registered);
-    };
-
-    if scan == AssetLifecycleScan::Fast {
-        return Ok(AssetLifecycleState::Imported);
-    }
-
-    let importers = importer_registry_for_project(project_dir, active_profile.clone())?;
-    if !importers.has_importer_for_file(&source_file) {
-        return Ok(AssetLifecycleState::Imported);
-    }
-
-    let importer = importers.get_for_file(&source_file);
-    let input_files = importer.input_files_for(&source_file, project_dir);
-    let current_fingerprint = compute_input_fingerprint(
-        &source_file,
-        &input_files,
-        importer.version(),
-        &active_profile,
-    )?;
-    if current_fingerprint == manifest_entry.input_fingerprint {
-        Ok(AssetLifecycleState::Imported)
-    } else {
-        Ok(AssetLifecycleState::ImportStale)
-    }
-}
-
-fn read_import_manifest(project_dir: &Path) -> Result<ImportManifest, EditorProjectError> {
-    for manifest_path in [
-        project_dir.join(".acacia-cache/imports/import.manifest"),
-        project_dir.join(".acacia-cache/import.manifest"),
-    ] {
-        if manifest_path.exists() {
-            let contents = std::fs::read_to_string(manifest_path)?;
-            if let Ok(manifest) = ImportManifest::from_toml(&contents) {
-                return Ok(manifest);
-            }
-        }
-    }
-
-    Ok(ImportManifest::new())
 }
 
 #[cfg(test)]
