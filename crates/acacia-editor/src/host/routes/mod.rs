@@ -2,6 +2,7 @@ pub(super) mod application;
 pub(super) mod assets;
 pub(super) mod authoring;
 pub(super) mod build;
+pub(super) mod descriptors;
 pub(super) mod diagnostics;
 pub(super) mod headless;
 pub(super) mod inspection;

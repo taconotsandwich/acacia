@@ -1,6 +1,8 @@
 use crate::host::{
-    route_descriptor_value, snapshot_value, validate_route_descriptor_contract, EditorHost,
-    EditorHostRequest, EditorHostResponse, EditorHostValue, SUPPORTED_ROUTES,
+    routes::descriptors::{
+        route_descriptor_value, validate_route_descriptor_contract, SUPPORTED_ROUTES,
+    },
+    snapshot_value, EditorHost, EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
 pub(in crate::host) fn dispatch(
