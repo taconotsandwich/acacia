@@ -1,6 +1,6 @@
 use acacia_editor::service::EditorRefreshHint;
 use acacia_editor::state::EditorPanelSnapshot;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, SharedString};
 
 use crate::{dock, EditorBridge, FloatingPanelWindow, MainWindow};
 
@@ -229,5 +229,71 @@ pub(super) fn sync_all_surfaces_to_floating(
         dock::sinks::sync_all(floating, snapshot, thumbs);
         target.set_viewport_frame(source.get_viewport_frame());
         target.set_game_view_frame(source.get_game_view_frame());
+    });
+}
+
+/// Set the shared `text-input-focused` flag on the main window and every floating
+/// panel window. The native macOS menu bar is per-OS-window, so the Edit menu's
+/// `!text-input-focused` gates must agree across every window: a field focused in
+/// any window (or the root scope reclaiming focus) drives every menu bar through
+/// this one fan-out, so the flag never goes stale on a non-emitting window.
+pub(super) fn set_text_input_focused_surfaces(window: &MainWindow, focused: bool) {
+    window
+        .global::<EditorBridge>()
+        .set_text_input_focused(focused);
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            floating
+                .global::<EditorBridge>()
+                .set_text_input_focused(focused);
+        }
+    });
+}
+
+/// Clear the panel-tab drag state on the main window and every floating panel.
+/// The drag globals live on the bridge so the avatar/preview overlay (in
+/// MainWindow) and the per-window tab tooltips read one source of truth; resetting
+/// every surface keeps a drag started in a floating window from leaving a stale
+/// active flag behind. The hovered leaf/zone reset to -1 so a re-armed drag starts
+/// with no spurious preview.
+pub(super) fn clear_panel_drag(window: &MainWindow) {
+    let reset = |bridge: &EditorBridge<'_>| {
+        bridge.set_panel_drag_active(false);
+        bridge.set_panel_drag_panel_id(SharedString::new());
+        bridge.set_panel_drag_title(SharedString::new());
+        bridge.set_panel_drag_hovered_leaf(-1);
+        bridge.set_panel_drag_hovered_zone(-1);
+    };
+    reset(&window.global::<EditorBridge>());
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            reset(&floating.global::<EditorBridge>());
+        }
+    });
+}
+
+/// Mirror the background-build flag onto the main window and every floating panel
+/// so the Build Scripts entry points and the Play button gate consistently
+/// wherever the File menu / toolbar is shown.
+pub(super) fn set_is_building_surfaces(window: &MainWindow, building: bool) {
+    window.global::<EditorBridge>().set_is_building(building);
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            floating.global::<EditorBridge>().set_is_building(building);
+        }
+    });
+}
+
+pub(super) fn sync_game_view_camera_status_surfaces(window: &MainWindow, status: String) {
+    let status = SharedString::from(status);
+    window
+        .global::<EditorBridge>()
+        .set_game_view_camera_status(status.clone());
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            floating
+                .global::<EditorBridge>()
+                .set_game_view_camera_status(status.clone());
+        }
     });
 }
