@@ -1590,6 +1590,7 @@ dependencies = []
         fs::remove_dir_all(&project_dir).ok();
     }
 
+    #[cfg(any(feature = "acacia-animation", feature = "acacia-render2d"))]
     #[test]
     fn acacia_material_imported() {
         let asset_dir = make_temp_dir();

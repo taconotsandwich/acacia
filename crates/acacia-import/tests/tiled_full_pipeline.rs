@@ -1,3 +1,5 @@
+#![cfg(feature = "acacia-render2d")]
+
 //! End-to-end pipeline test for the Tiled (`.tmj` / `.tmx`) importer.
 //!
 //! Per-commit tests already cover the parser, the importer's individual

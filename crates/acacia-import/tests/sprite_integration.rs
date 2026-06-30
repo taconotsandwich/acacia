@@ -1,3 +1,5 @@
+#![cfg(all(feature = "acacia-render2d", feature = "acacia-animation"))]
+
 //! Integration tests for the sprite-import pipeline added in Step 2.
 //!
 //! Covers each of the five slicing modes (single/grid/manual/polygon/automatic),

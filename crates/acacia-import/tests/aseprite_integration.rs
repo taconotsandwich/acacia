@@ -1,3 +1,5 @@
+#![cfg(feature = "acacia-render2d")]
+
 //! Integration tests for the Aseprite importer.
 //!
 //! `.aseprite` is a binary format with no widely-available Rust writer, so

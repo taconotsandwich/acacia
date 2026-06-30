@@ -1,3 +1,5 @@
+#![cfg(feature = "acacia-render2d")]
+
 //! Integration tests for the `.spritesheet` (TexturePacker / ShoeBox JSON)
 //! importer. Fixtures are generated at test time — no committed binaries.
 
