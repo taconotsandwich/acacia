@@ -5,7 +5,7 @@ use crate::EditorBridge;
 
 use super::asset_structure::{is_node_asset, read_node_asset_nodes, selected_asset};
 use super::hierarchy::{hierarchy_row_name, preorder_indices};
-use super::is_ui_document_asset;
+use super::ui_document::is_ui_document_asset;
 
 pub(super) fn set_viewport_context(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
     bridge.set_viewport_context_kind(SharedString::from("world"));

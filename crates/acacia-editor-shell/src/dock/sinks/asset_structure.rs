@@ -7,9 +7,8 @@ use slint::SharedString;
 use crate::{EditorBridge, HierarchyRow};
 
 use super::hierarchy::{flatten_hierarchy, hierarchy_issue_summaries};
-use super::{
-    id_set, is_ui_document_asset, project_source_file, read_ui_document_outline, vec_model,
-};
+use super::ui_document::{is_ui_document_asset, project_source_file, read_ui_document_outline};
+use super::{id_set, vec_model};
 
 pub(super) fn set_asset_structure(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
     let Some(asset) = selected_asset(snapshot) else {
