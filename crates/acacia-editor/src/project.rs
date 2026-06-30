@@ -1,4 +1,3 @@
-use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 #[cfg(test)]
@@ -57,6 +56,8 @@ mod settings;
 mod timeline;
 #[path = "project/toml_edit_value.rs"]
 mod toml_edit_value;
+#[path = "project/ui_authoring.rs"]
+mod ui_authoring;
 #[path = "project/video_inspector.rs"]
 mod video_inspector;
 pub use asset_create::{create_data_asset, create_material_asset};
@@ -117,6 +118,10 @@ pub(crate) use timeline::{apply_timeline_sample, sample_selected_timeline};
 pub use timeline::{
     timeline_add_clip, timeline_add_marker, timeline_add_track, timeline_move_clip,
     timeline_remove_clip, timeline_remove_marker, timeline_remove_track, timeline_trim_clip,
+};
+use ui_authoring::{
+    insert_embedded_style_block, replace_embedded_style_block, resolve_ui_stylesheet_source_file,
+    stylesheet_declaration_field, ui_style_source_buffers,
 };
 use video_inspector::video_inspector_fields;
 
@@ -842,14 +847,6 @@ pub fn edit_css_stylesheet_field_journaled(
             after_bytes,
         }],
     })
-}
-
-struct UiStyleSourceBuffer {
-    kind: crate::ui_document::UiStyleSourceKind,
-    key: String,
-    css: String,
-    linked_file: Option<PathBuf>,
-    embedded_range: Option<Range<usize>>,
 }
 
 /// Set an Inspector-authored CSS style field for a stable UIDocument element and
@@ -2021,134 +2018,6 @@ fn read_import_manifest(project_dir: &Path) -> Result<ImportManifest, EditorProj
     }
 
     Ok(ImportManifest::new())
-}
-
-fn resolve_ui_stylesheet_source_file(
-    project_dir: &Path,
-    ui_document_file: &Path,
-    asset_id: &str,
-    href: &str,
-) -> Result<PathBuf, EditorProjectError> {
-    let href = href.trim();
-    let href_path = Path::new(href);
-    let extension = href_path
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or_default();
-    if href.is_empty()
-        || href.contains("://")
-        || href.contains('?')
-        || href.contains('#')
-        || !href_path.is_relative()
-        || extension.to_ascii_lowercase() != "css"
-    {
-        return Err(EditorProjectError::InvalidUiStylesheetHref {
-            asset: asset_id.to_string(),
-            href: href.to_string(),
-        });
-    }
-
-    let document_dir = ui_document_file.parent().unwrap_or(project_dir);
-    let candidate = document_dir.join(href_path);
-    if !candidate.is_file() {
-        return Err(EditorProjectError::UiStylesheetNotFound {
-            asset: asset_id.to_string(),
-            href: href.to_string(),
-        });
-    }
-
-    let project_root = project_dir.canonicalize()?;
-    let canonical = candidate.canonicalize()?;
-    if !canonical.starts_with(&project_root) {
-        return Err(EditorProjectError::InvalidUiStylesheetHref {
-            asset: asset_id.to_string(),
-            href: href.to_string(),
-        });
-    }
-    Ok(candidate)
-}
-
-fn ui_style_source_buffers(
-    project_dir: &Path,
-    ui_document_file: &Path,
-    asset_id: &str,
-    markup: &str,
-) -> Result<Vec<UiStyleSourceBuffer>, EditorProjectError> {
-    let mut sources = Vec::new();
-    for block in crate::ui_document::embedded_style_blocks(markup) {
-        sources.push(UiStyleSourceBuffer {
-            kind: crate::ui_document::UiStyleSourceKind::EmbeddedStyle,
-            key: format!("style:{}", block.index),
-            css: block.css,
-            linked_file: None,
-            embedded_range: Some(block.content_range),
-        });
-    }
-    for href in crate::ui_document::linked_stylesheet_hrefs(markup)? {
-        let stylesheet_file =
-            resolve_ui_stylesheet_source_file(project_dir, ui_document_file, asset_id, &href)?;
-        let css = std::fs::read_to_string(&stylesheet_file).map_err(|_| {
-            EditorProjectError::InvalidUiStylesheetHref {
-                asset: asset_id.to_string(),
-                href: href.clone(),
-            }
-        })?;
-        sources.push(UiStyleSourceBuffer {
-            kind: crate::ui_document::UiStyleSourceKind::LinkedStylesheet,
-            key: href,
-            css,
-            linked_file: Some(stylesheet_file),
-            embedded_range: None,
-        });
-    }
-    Ok(sources)
-}
-
-fn stylesheet_declaration_field(
-    property: &crate::ui_document::UiResolvedStyleProperty,
-) -> Result<String, EditorProjectError> {
-    let rule = property.rule_index.ok_or_else(|| {
-        crate::ui_document::UiDocumentError::UnsupportedStylesheetField(property.property.clone())
-    })?;
-    let declaration = property.declaration_index.ok_or_else(|| {
-        crate::ui_document::UiDocumentError::UnsupportedStylesheetField(property.property.clone())
-    })?;
-    Ok(format!("decl:{rule}:{declaration}"))
-}
-
-fn replace_embedded_style_block(
-    markup: &str,
-    source: &UiStyleSourceBuffer,
-    css: &str,
-) -> Result<String, EditorProjectError> {
-    let range = source.embedded_range.clone().ok_or_else(|| {
-        crate::ui_document::UiDocumentError::UnsupportedStylesheetField(source.key.clone())
-    })?;
-    let mut next = String::with_capacity(markup.len() - (range.end - range.start) + css.len());
-    next.push_str(&markup[..range.start]);
-    next.push_str(css);
-    next.push_str(&markup[range.end..]);
-    Ok(next)
-}
-
-fn insert_embedded_style_block(markup: &str, css: &str) -> Result<String, EditorProjectError> {
-    let lower = markup.to_ascii_lowercase();
-    let Some(head_close) = lower.find("</head>") else {
-        return Err(crate::ui_document::UiDocumentError::MissingRoot.into());
-    };
-    let mut next = String::with_capacity(markup.len() + css.len() + 20);
-    next.push_str(&markup[..head_close]);
-    if !next.ends_with('\n') {
-        next.push('\n');
-    }
-    next.push_str("<style>\n");
-    next.push_str(css);
-    if !css.ends_with('\n') {
-        next.push('\n');
-    }
-    next.push_str("</style>\n");
-    next.push_str(&markup[head_close..]);
-    Ok(next)
 }
 
 #[cfg(test)]
