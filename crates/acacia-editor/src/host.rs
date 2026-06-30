@@ -52,9 +52,14 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.SendInput",
     "Acacia.Editor.EditorApplication.SendPointer",
     "Acacia.Editor.EditorApplication.RenderFrame",
+    #[cfg(any(
+        feature = "editor-package-acacia-navigation2d",
+        feature = "editor-package-acacia-navigation3d"
+    ))]
     "Acacia.Editor.Authoring.Navigation.Bake",
     #[cfg(feature = "editor-package-acacia-render3d")]
     "Acacia.Editor.Authoring.Lighting.BakeProbes",
+    #[cfg(feature = "editor-package-acacia-render")]
     "Acacia.Editor.Authoring.ShaderGraph.Compile",
     "Acacia.Editor.EditorApplication.SaveCurrentWorld",
     "Acacia.Editor.EditorApplication.SaveAll",
@@ -87,11 +92,16 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Launcher.Launcher.RegisterExistingProject",
     "Acacia.Editor.Launcher.Launcher.RemoveRecentProject",
     "Acacia.Editor.Assets.EditorAssets.Import",
+    #[cfg(feature = "editor-package-acacia-render3d")]
     "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh",
+    #[cfg(feature = "editor-package-acacia-render")]
     "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
     "Acacia.Editor.Assets.EditorAssets.CreateDataAsset",
+    #[cfg(feature = "editor-package-acacia-ui")]
     "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
+    #[cfg(feature = "editor-package-acacia-animation")]
     "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip",
+    #[cfg(feature = "editor-package-acacia-timeline")]
     "Acacia.Editor.Assets.EditorAssets.CreateTimeline",
     "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",
     "Acacia.Editor.Assets.ManagedAssetImporter.Commit",
@@ -115,10 +125,15 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Assets.EditorAssets.SetField",
     "Acacia.Editor.Assets.NodeAssets.SetNodeField",
     "Acacia.Editor.Assets.CssAssets.SetStylesheetField",
+    #[cfg(feature = "editor-package-acacia-ui")]
     "Acacia.Editor.UI.UIDocuments.SetElementField",
+    #[cfg(feature = "editor-package-acacia-ui")]
     "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
+    #[cfg(feature = "editor-package-acacia-ui")]
     "Acacia.Editor.UI.UIDocuments.SetStyleProperty",
+    #[cfg(feature = "editor-package-acacia-ui")]
     "Acacia.Editor.UI.UIDocuments.InsertElementTemplate",
+    #[cfg(feature = "editor-package-acacia-ui")]
     "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds",
     "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
     "Acacia.Editor.Assets.EditorAssets.StopAssetEditing",
@@ -1168,14 +1183,6 @@ impl EditorHost {
         }
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render"))]
-    fn shader_graph_compile_route(&mut self, _request: &EditorHostRequest) -> EditorHostResponse {
-        EditorHostResponse::error(
-            EditorHostErrorKind::State,
-            "ShaderGraph.Compile requires engine package acacia-render.",
-        )
-    }
-
     #[cfg(feature = "editor-package-acacia-render3d")]
     fn lighting_bake_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let probes = match request.arguments.get("probes") {
@@ -1227,6 +1234,10 @@ impl EditorHost {
         EditorHostResponse::success(Some(EditorHostValue::List(list)))
     }
 
+    #[cfg(any(
+        feature = "editor-package-acacia-navigation2d",
+        feature = "editor-package-acacia-navigation3d"
+    ))]
     fn bake_navmesh_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let Some(vertices) = f32_list_arg(request, "vertices") else {
             return EditorHostResponse::error(
@@ -1423,9 +1434,14 @@ impl EditorHost {
             "Acacia.Editor.EditorApplication.SendInput" => self.send_input_to_backend(&request),
             "Acacia.Editor.EditorApplication.SendPointer" => self.send_pointer_to_backend(&request),
             "Acacia.Editor.EditorApplication.RenderFrame" => self.render_frame_route(&request),
+            #[cfg(any(
+                feature = "editor-package-acacia-navigation2d",
+                feature = "editor-package-acacia-navigation3d"
+            ))]
             "Acacia.Editor.Authoring.Navigation.Bake" => self.bake_navmesh_route(&request),
             #[cfg(feature = "editor-package-acacia-render3d")]
             "Acacia.Editor.Authoring.Lighting.BakeProbes" => self.lighting_bake_route(&request),
+            #[cfg(feature = "editor-package-acacia-render")]
             "Acacia.Editor.Authoring.ShaderGraph.Compile" => {
                 self.shader_graph_compile_route(&request)
             }
@@ -1492,21 +1508,26 @@ impl EditorHost {
                 self.remove_recent_project_route(&request)
             }
             "Acacia.Editor.Assets.EditorAssets.Import" => self.import_asset_route(&request),
+            #[cfg(feature = "editor-package-acacia-render3d")]
             "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh" => {
                 self.assets_create_primitive_route(&request)
             }
+            #[cfg(feature = "editor-package-acacia-render")]
             "Acacia.Editor.Assets.EditorAssets.CreateMaterial" => {
                 self.assets_create_material_route(&request)
             }
             "Acacia.Editor.Assets.EditorAssets.CreateDataAsset" => {
                 self.assets_create_data_asset_route(&request)
             }
+            #[cfg(feature = "editor-package-acacia-ui")]
             "Acacia.Editor.Assets.EditorAssets.CreateUIDocument" => {
                 self.assets_create_ui_document_route(&request)
             }
+            #[cfg(feature = "editor-package-acacia-animation")]
             "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip" => {
                 self.assets_create_animation_clip_route(&request)
             }
+            #[cfg(feature = "editor-package-acacia-timeline")]
             "Acacia.Editor.Assets.EditorAssets.CreateTimeline" => {
                 self.assets_create_timeline_route(&request)
             }
@@ -1582,18 +1603,23 @@ impl EditorHost {
             "Acacia.Editor.Assets.CssAssets.SetStylesheetField" => {
                 self.set_css_stylesheet_field_route(&request)
             }
+            #[cfg(feature = "editor-package-acacia-ui")]
             "Acacia.Editor.UI.UIDocuments.SetElementField" => {
                 self.set_ui_document_element_field_route(&request)
             }
+            #[cfg(feature = "editor-package-acacia-ui")]
             "Acacia.Editor.UI.UIDocuments.SetStylesheetField" => {
                 self.set_ui_document_stylesheet_field_route(&request)
             }
+            #[cfg(feature = "editor-package-acacia-ui")]
             "Acacia.Editor.UI.UIDocuments.SetStyleProperty" => {
                 self.set_ui_document_style_property_route(&request)
             }
+            #[cfg(feature = "editor-package-acacia-ui")]
             "Acacia.Editor.UI.UIDocuments.InsertElementTemplate" => {
                 self.insert_ui_document_element_template_route(&request)
             }
+            #[cfg(feature = "editor-package-acacia-ui")]
             "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds" => {
                 self.prepare_ui_document_authoring_ids_route(&request)
             }
@@ -2130,6 +2156,7 @@ impl EditorHost {
         command_response(result, value)
     }
 
+    #[cfg(feature = "editor-package-acacia-render3d")]
     fn assets_create_primitive_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let shape = match string_arg(request, "shape") {
             Ok(shape) => shape,
@@ -2143,6 +2170,7 @@ impl EditorHost {
         command_response(result, asset_id.map(EditorHostValue::String))
     }
 
+    #[cfg(feature = "editor-package-acacia-render")]
     fn assets_create_material_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let name = match string_arg(request, "name") {
             Ok(name) => name,
@@ -2172,6 +2200,7 @@ impl EditorHost {
         command_response(result, asset_id.map(EditorHostValue::String))
     }
 
+    #[cfg(feature = "editor-package-acacia-ui")]
     fn assets_create_ui_document_route(
         &mut self,
         request: &EditorHostRequest,
@@ -2184,6 +2213,7 @@ impl EditorHost {
         command_response(result, path.map(EditorHostValue::String))
     }
 
+    #[cfg(feature = "editor-package-acacia-animation")]
     fn assets_create_animation_clip_route(
         &mut self,
         request: &EditorHostRequest,
@@ -2200,6 +2230,7 @@ impl EditorHost {
         command_response(result, path.map(EditorHostValue::String))
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     fn assets_create_timeline_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let name = match string_arg(request, "name") {
             Ok(name) => name,
@@ -2528,6 +2559,7 @@ impl EditorHost {
         )
     }
 
+    #[cfg(feature = "editor-package-acacia-ui")]
     fn set_ui_document_element_field_route(
         &mut self,
         request: &EditorHostRequest,
@@ -2555,6 +2587,7 @@ impl EditorHost {
         )
     }
 
+    #[cfg(feature = "editor-package-acacia-ui")]
     fn set_ui_document_stylesheet_field_route(
         &mut self,
         request: &EditorHostRequest,
@@ -2582,6 +2615,7 @@ impl EditorHost {
         )
     }
 
+    #[cfg(feature = "editor-package-acacia-ui")]
     fn set_ui_document_style_property_route(
         &mut self,
         request: &EditorHostRequest,
@@ -2609,6 +2643,7 @@ impl EditorHost {
         )
     }
 
+    #[cfg(feature = "editor-package-acacia-ui")]
     fn insert_ui_document_element_template_route(
         &mut self,
         request: &EditorHostRequest,
@@ -2628,6 +2663,7 @@ impl EditorHost {
         command_response(result, inserted_id.map(EditorHostValue::String))
     }
 
+    #[cfg(feature = "editor-package-acacia-ui")]
     fn prepare_ui_document_authoring_ids_route(
         &mut self,
         request: &EditorHostRequest,
@@ -4986,6 +5022,7 @@ fn parse_bake_point_lights(
     Ok(lights)
 }
 
+#[cfg(feature = "editor-package-acacia-render")]
 fn optional_color_arg(
     request: &EditorHostRequest,
     name: &str,
@@ -6246,6 +6283,10 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "object: { path, width, height, nonBlank, meanLuma }",
             vec!["Errors when no runtime backend is installed or no GPU adapter is available."],
         ),
+        #[cfg(any(
+            feature = "editor-package-acacia-navigation2d",
+            feature = "editor-package-acacia-navigation3d"
+        ))]
         "Acacia.Editor.Authoring.Navigation.Bake" => route_descriptor(
             route,
             "query",
@@ -6318,6 +6359,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "list of { position: [x,y,z], irradiance: [r,g,b] }",
             vec!["Errors when 'probes' is missing or an entry is not a 3-number list."],
         ),
+        #[cfg(feature = "editor-package-acacia-render")]
         "Acacia.Editor.Authoring.ShaderGraph.Compile" => route_descriptor(
             route,
             "query",
@@ -6689,6 +6731,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "string AssetId | null",
             vec!["Returns the imported asset id when import succeeds and the asset can be resolved by path."],
         ),
+        #[cfg(feature = "editor-package-acacia-render3d")]
         "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh" => route_descriptor(
             route,
             "command+value",
@@ -6710,6 +6753,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "string AssetId",
             vec!["Set MeshFilter3D.Mesh on a node to the returned id to render the primitive."],
         ),
+        #[cfg(feature = "editor-package-acacia-render")]
         "Acacia.Editor.Assets.EditorAssets.CreateMaterial" => route_descriptor(
             route,
             "command+value",
@@ -6752,6 +6796,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "string AssetId",
             vec!["Errors if no schema is built, the type is unknown, or assets/data/<name>.acaciadata exists."],
         ),
+        #[cfg(feature = "editor-package-acacia-ui")]
         "Acacia.Editor.Assets.EditorAssets.CreateUIDocument" => route_descriptor(
             route,
             "command+value",
@@ -6765,6 +6810,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "string path",
             vec!["Errors if the name is invalid or assets/ui/<name>.html already exists."],
         ),
+        #[cfg(feature = "editor-package-acacia-animation")]
         "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip" => route_descriptor(
             route,
             "command+value",
@@ -6782,6 +6828,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "string path",
             vec!["Errors if the name is invalid or assets/animations/<name>.acaciadata already exists."],
         ),
+        #[cfg(feature = "editor-package-acacia-timeline")]
         "Acacia.Editor.Assets.EditorAssets.CreateTimeline" => route_descriptor(
             route,
             "command+value",
@@ -7012,6 +7059,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             vec!["Errors when the asset is not an editable material, the field is unknown, or the value is invalid. Journaled for undo/redo and reimports the asset."],
         ),
+        #[cfg(feature = "editor-package-acacia-ui")]
         "Acacia.Editor.UI.UIDocuments.SetElementField" => route_descriptor(
             route,
             "command",
@@ -7035,6 +7083,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             vec!["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the element is missing, the field is unsupported, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
         ),
+        #[cfg(feature = "editor-package-acacia-ui")]
         "Acacia.Editor.UI.UIDocuments.SetStylesheetField" => route_descriptor(
             route,
             "command",
@@ -7075,6 +7124,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             vec!["Errors when the asset is not a standalone .css asset, the field is unsupported, or the CSS source cannot be edited. Journaled for undo/redo and reimports the CSS asset."],
         ),
+        #[cfg(feature = "editor-package-acacia-ui")]
         "Acacia.Editor.UI.UIDocuments.SetStyleProperty" => route_descriptor(
             route,
             "command",
@@ -7116,6 +7166,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             vec!["Errors when the asset is not a Node asset source, the node is missing, the field is unsupported, or the value is invalid. Journaled for undo/redo and reimports the asset."],
         ),
+        #[cfg(feature = "editor-package-acacia-ui")]
         "Acacia.Editor.UI.UIDocuments.InsertElementTemplate" => route_descriptor(
             route,
             "command+value",
@@ -7138,6 +7189,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "string inserted data-acacia-id",
             vec!["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the parent element is missing, the template key is unknown, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
         ),
+        #[cfg(feature = "editor-package-acacia-ui")]
         "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds" => route_descriptor(
             route,
             "command",
@@ -8108,6 +8160,10 @@ fn parse_script_change_policy(value: &str) -> Option<ScriptChangePolicy> {
 
 /// Parse a flat list of numbers (ints or floats) into `f32`s. Returns `None`
 /// if the argument is absent, not a list, or contains a non-numeric element.
+#[cfg(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
 fn f32_list_arg(request: &EditorHostRequest, name: &str) -> Option<Vec<f32>> {
     match request.arguments.get(name) {
         Some(EditorHostValue::List(items)) => {
@@ -8119,6 +8175,10 @@ fn f32_list_arg(request: &EditorHostRequest, name: &str) -> Option<Vec<f32>> {
 
 /// Parse a flat list of non-negative integers into `u32`s. Returns `None` if
 /// the argument is absent, not a list, or contains a non-`u32` element.
+#[cfg(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
 fn u32_list_arg(request: &EditorHostRequest, name: &str) -> Option<Vec<u32>> {
     match request.arguments.get(name) {
         Some(EditorHostValue::List(items)) => items
@@ -8130,6 +8190,10 @@ fn u32_list_arg(request: &EditorHostRequest, name: &str) -> Option<Vec<u32>> {
 }
 
 /// Read an optional numeric argument as `f32`.
+#[cfg(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
 fn optional_f32_arg(request: &EditorHostRequest, name: &str) -> Option<f32> {
     request
         .arguments
@@ -8138,6 +8202,10 @@ fn optional_f32_arg(request: &EditorHostRequest, name: &str) -> Option<f32> {
         .map(|n| n as f32)
 }
 
+#[cfg(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
 fn nav_bake_report_value(report: &crate::play::NavBakeReport) -> EditorHostValue {
     object([
         ("polygonCount", (report.polygon_count as u64).into()),
@@ -8147,6 +8215,10 @@ fn nav_bake_report_value(report: &crate::play::NavBakeReport) -> EditorHostValue
     ])
 }
 
+#[cfg(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
 fn float3_value(values: [f32; 3]) -> EditorHostValue {
     EditorHostValue::List(
         values

@@ -502,6 +502,8 @@ fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
 /// Shared by the native and web 2D-only boot paths.
 #[cfg(feature = "acacia-render2d")]
 fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
+    let _ = (&mut *app, config);
+
     #[cfg(feature = "acacia-ui")]
     if config.has_package("acacia-ui") {
         app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(
@@ -562,6 +564,7 @@ fn apply_runtime_config(app: &mut App, config: &RuntimeConfig) {
         // Mirror the windowing layer's surface size into the sprite
         // `ScreenSize` resource so `prepare_sprite_view_uniform_system`
         // computes a non-degenerate ortho projection.
+        #[cfg(feature = "internal-window")]
         app.add_exclusive_system(acacia_ecs::Phase::EarlyUpdate, sync_screen_size_from_window);
     }
     #[cfg(feature = "acacia-physics2d")]
@@ -583,7 +586,7 @@ fn apply_runtime_config(app: &mut App, config: &RuntimeConfig) {
     }
 }
 
-#[cfg(feature = "acacia-render2d")]
+#[cfg(all(feature = "acacia-render2d", feature = "internal-window"))]
 fn sync_screen_size_from_window(world: &mut acacia_ecs::World) {
     let Some(window) = world.get_resource::<acacia_window::WindowState>() else {
         return;

@@ -272,6 +272,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml 0.8.23",
+ "toml_edit 0.22.27",
  "wait-timeout",
 ]
 
@@ -988,6 +989,7 @@ dependencies = [
  "acacia-node",
  "acacia-render",
  "acacia-shader",
+ "acacia-ui",
  "bytemuck",
  "glam 0.30.10",
  "half",
@@ -1285,7 +1287,6 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-render",
- "acacia-render2d",
  "acacia-ui-layout",
  "acacia-ui-paint",
  "acacia-ui-style",

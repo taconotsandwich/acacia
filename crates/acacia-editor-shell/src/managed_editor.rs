@@ -14,7 +14,7 @@ type StartupShutdownFn = unsafe extern "C" fn();
 
 const BOOTSTRAP_TYPE: &str = "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor";
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ManagedEditorDeclarations {
     #[serde(default)]

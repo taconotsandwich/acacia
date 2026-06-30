@@ -10,6 +10,7 @@ crate-type = ["rlib", "cdylib"]
 
 [features]
 default = [
+    "editor-package-acacia-editor",
     "editor-package-acacia-input",
     "editor-package-acacia-render",
     "editor-package-acacia-render2d",
@@ -26,15 +27,18 @@ default = [
     "editor-package-acacia-camera",
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
+    "editor-package-acacia-net",
     "editor-package-acacia-storage",
     "editor-package-acacia-behavior",
+    "editor-package-acacia-collections",
     "editor-package-acacia-particles2d",
     "editor-package-acacia-particles3d",
-    "editor-package-acacia-net",
-    "editor-package-acacia-collections",
 ]
 editor-package-acacia-input = ["acacia-import/acacia-input"]
-editor-package-acacia-render = ["dep:acacia-shader", "acacia-import/acacia-render"]
+editor-package-acacia-render = [
+    "dep:acacia-shader",
+    "acacia-import/acacia-render",
+]
 editor-package-acacia-render2d = [
     "editor-package-acacia-render",
     "acacia-import/acacia-render2d",
@@ -68,7 +72,10 @@ editor-package-acacia-cloth = [
     "editor-package-acacia-physics3d",
     "acacia-import/acacia-cloth",
 ]
-editor-package-acacia-animation = ["dep:acacia-animation", "acacia-import/acacia-animation"]
+editor-package-acacia-animation = [
+    "dep:acacia-animation",
+    "acacia-import/acacia-animation",
+]
 editor-package-acacia-timeline = [
     "editor-package-acacia-animation",
     "editor-package-acacia-audio",
@@ -89,6 +96,7 @@ editor-package-acacia-particles3d = [
 ]
 editor-package-acacia-net = ["acacia-import/acacia-net"]
 editor-package-acacia-collections = ["acacia-import/acacia-collections"]
+editor-package-acacia-editor = []
 
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }

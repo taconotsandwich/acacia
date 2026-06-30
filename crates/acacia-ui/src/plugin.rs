@@ -1,7 +1,7 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
-use acacia_render::RenderPipeline;
+use acacia_render::{CameraViewportProviders, RenderPipeline};
 use acacia_ui_paint::{
     UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiOverlayTargetFeature, UiScreenCameraDrawList,
     UiWorldSpaceDrawList,
@@ -11,6 +11,7 @@ use acacia_ui_text::{FontSystem, GlyphAtlas};
 use crate::canvas_state::{UiDocumentAssets, UiDocumentStore, UiEventQueue, UiFontAssets};
 use crate::css_loader::CssLoader;
 use crate::document_loader::UIDocumentLoader;
+use crate::integration::UiImageResolvers;
 use crate::systems::{
     ui_canvas_sync_system, ui_css_load_system, ui_css_restyle_system, ui_font_asset_sync_system,
     ui_frame_context_system, ui_gpu_upload_system, ui_input_system, ui_layout_system,
@@ -59,6 +60,16 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UiWorldSpaceDrawList::new());
     app.add_resource(UiFrameContext::default());
     app.add_resource(UiTransitionScratch::default());
+    if app
+        .world
+        .get_resource::<CameraViewportProviders>()
+        .is_none()
+    {
+        app.add_resource(CameraViewportProviders::new());
+    }
+    if app.world.get_resource::<UiImageResolvers>().is_none() {
+        app.add_resource(UiImageResolvers::new());
+    }
 
     // Ensure AssetServer exists and register the UIDocument loader so
     // `.html` cache files imported with `type_name = "UIDocument"` can be
@@ -69,10 +80,6 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     {
         let server = app.world.resource_mut::<AssetServer>();
         server.register_loader(acacia_image::ImageLoader);
-        #[cfg(feature = "render2d-assets")]
-        server.register_loader(acacia_render2d::SpriteLoader);
-        #[cfg(feature = "render2d-assets")]
-        server.register_loader(acacia_render2d::TextureAtlasLoader);
         server.register_loader(UIDocumentLoader);
         server.register_loader(CssLoader);
     }

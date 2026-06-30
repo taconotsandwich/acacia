@@ -623,9 +623,12 @@ fn ui_canvas_descriptor_rejects_screen_space_camera_without_target_camera() {
     );
 }
 
+fn test_camera_target(world: &acacia_ecs::World, target: acacia_core::Entity) -> bool {
+    world.is_alive(target)
+}
+
 #[test]
-#[cfg(feature = "render2d-camera")]
-fn ui_canvas_descriptor_accepts_screen_space_camera_with_camera2d_target() {
+fn ui_canvas_descriptor_accepts_screen_space_camera_with_registered_camera_target() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     app.add_plugin(UiPlugin);
@@ -633,9 +636,8 @@ fn ui_canvas_descriptor_accepts_screen_space_camera_with_camera2d_target() {
     let camera = app.world.spawn();
     let camera_id = app.world.assign_id(camera);
     app.world
-        .register_component::<acacia_render2d::Camera2D>("Camera2D");
-    app.world
-        .add_component(camera, acacia_render2d::Camera2D::default());
+        .resource_mut::<acacia_render::CameraViewportProviders>()
+        .register_target_validator(test_camera_target);
 
     let registry = app
         .world

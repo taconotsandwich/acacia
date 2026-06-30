@@ -38,6 +38,8 @@ pub mod sort_key;
 pub mod sort_serde;
 pub mod sprite_asset;
 pub mod sprite_renderer_serde;
+#[cfg(feature = "ui-integration")]
+pub mod ui_integration;
 pub mod view_uniform;
 pub mod visibility;
 
@@ -91,6 +93,11 @@ pub use sprite_asset::{
     AlphaMode, AnimationClip2D, AtlasSpriteEntry, ColorSpace, FilterMode, PlaybackDirection,
     Sprite, SpriteFilter, SpriteMesh, SpriteWrap, StoredAnimationClip2D, StoredAtlasEntry,
     StoredSprite, StoredSpriteMesh, StoredTextureAtlas, TextureAtlas,
+};
+#[cfg(feature = "ui-integration")]
+pub use ui_integration::{
+    camera2d_ui_viewports_into, is_camera2d_target, register_ui_integration,
+    resolve_sprite_ui_image,
 };
 pub use view_uniform::{build_view_projection, SpriteViewBuffer};
 pub use visibility::VisibilityBitset2D;

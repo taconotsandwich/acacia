@@ -5,6 +5,7 @@ edition = "2021"
 
 [features]
 default = [
+    "editor-package-acacia-editor",
     "editor-package-acacia-input",
     "editor-package-acacia-render",
     "editor-package-acacia-render2d",
@@ -21,12 +22,12 @@ default = [
     "editor-package-acacia-camera",
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
+    "editor-package-acacia-net",
     "editor-package-acacia-storage",
     "editor-package-acacia-behavior",
+    "editor-package-acacia-collections",
     "editor-package-acacia-particles2d",
     "editor-package-acacia-particles3d",
-    "editor-package-acacia-net",
-    "editor-package-acacia-collections",
 ]
 editor-package-acacia-input = []
 editor-package-acacia-render = ["dep:acacia-render"]
@@ -35,12 +36,11 @@ editor-package-acacia-render2d = [
     "dep:acacia-light2d",
     "dep:acacia-render2d",
     "dep:acacia-tilemap",
-    "editor-package-acacia-render",
 ]
 editor-package-acacia-render3d = ["editor-package-acacia-render"]
 editor-package-acacia-terrain = [
-    "dep:acacia-terrain",
     "editor-package-acacia-render3d",
+    "dep:acacia-terrain",
 ]
 editor-package-acacia-ui = [
     "editor-package-acacia-input",
@@ -56,11 +56,14 @@ editor-package-acacia-video = [
 editor-package-acacia-physics2d = ["dep:acacia-physics2d"]
 editor-package-acacia-physics3d = ["dep:acacia-physics"]
 editor-package-acacia-cloth = [
-    "dep:acacia-cloth",
-    "editor-package-acacia-physics3d",
     "editor-package-acacia-render3d",
+    "editor-package-acacia-physics3d",
+    "dep:acacia-cloth",
 ]
-editor-package-acacia-animation = ["dep:acacia-animation", "acacia-animation/runtime"]
+editor-package-acacia-animation = [
+    "dep:acacia-animation",
+    "acacia-animation/runtime",
+]
 editor-package-acacia-timeline = [
     "editor-package-acacia-animation",
     "editor-package-acacia-audio",
@@ -74,16 +77,15 @@ editor-package-acacia-particles2d = [
     "editor-package-acacia-render2d",
     "dep:acacia-vfx",
     "acacia-vfx/particles2d",
-    "editor-package-acacia-render2d",
 ]
 editor-package-acacia-particles3d = [
     "editor-package-acacia-render3d",
     "dep:acacia-vfx",
     "acacia-vfx/particles3d",
-    "editor-package-acacia-render3d",
 ]
 editor-package-acacia-net = []
 editor-package-acacia-collections = []
+editor-package-acacia-editor = []
 
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }

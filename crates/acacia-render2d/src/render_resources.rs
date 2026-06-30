@@ -23,6 +23,7 @@ use crate::pipeline::{
     create_sprite_pipeline, normal_bind_group_layout, view_bind_group_layout,
     SpritePipelineDescriptor, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
 };
+use crate::render_feature::SPRITE_COLOR_TARGET;
 use crate::sprite_asset::AlphaMode;
 
 /// GPU resources shared across all sprite draws this frame. Cached once at
@@ -418,6 +419,11 @@ fn sprite_target_format(
                 return settings.hdr_format;
             }
             if feature.produces.iter().any(
+                |slot| matches!(slot, PipelineSlot::Color(name) if name == SPRITE_COLOR_TARGET),
+            ) {
+                return settings.hdr_format;
+            }
+            if feature.produces.iter().any(
                 |slot| matches!(slot, PipelineSlot::Color(name) if name == FRAME_TARGET_GRAPH_OUTPUT),
             ) {
                 return world
@@ -492,6 +498,7 @@ pub(crate) fn register_lazy_init_system(app: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render_feature::SpriteRenderFeature;
     use acacia_ecs::World;
 
     #[test]
@@ -499,5 +506,25 @@ mod tests {
         let mut world = World::new();
         prepare_sprite_render_resources_system(&mut world);
         assert!(world.get_resource::<SpriteRenderResources>().is_none());
+    }
+
+    #[test]
+    fn sprite_color_target_uses_hdr_format() {
+        let mut world = World::new();
+        let settings = RenderTargetSettings {
+            hdr_format: wgpu::TextureFormat::Rgba16Float,
+            ldr_format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            ..RenderTargetSettings::default()
+        };
+        let mut pipeline = RenderPipeline::new();
+        pipeline.add_feature(Box::new(SpriteRenderFeature::with_target(
+            SPRITE_COLOR_TARGET,
+        )));
+        world.insert_resource(pipeline);
+
+        assert_eq!(
+            sprite_target_format(&world, &settings),
+            wgpu::TextureFormat::Rgba16Float
+        );
     }
 }

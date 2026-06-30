@@ -78,17 +78,7 @@ fn validate_target_camera_component(
     world: &acacia_ecs::World,
     target_camera: acacia_core::Entity,
 ) -> Result<(), NodeError> {
-    let has_camera3d = world
-        .get_component::<acacia_render::Camera3D>(target_camera)
-        .is_some();
-    #[cfg(feature = "render2d-camera")]
-    let has_camera2d = world
-        .get_component::<acacia_render2d::Camera2D>(target_camera)
-        .is_some();
-    #[cfg(not(feature = "render2d-camera"))]
-    let has_camera2d = false;
-
-    if has_camera3d || has_camera2d {
+    if acacia_render::is_camera_target(world, target_camera) {
         return Ok(());
     }
     Err(ui_canvas_deserialize_error(

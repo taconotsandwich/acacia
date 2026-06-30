@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::{Component, GlobalTransform3D, Resource};
+use acacia_ecs::{Component, GlobalTransform3D, Resource, World};
 use glam::{Mat4, Quat, Vec3, Vec4};
 use std::collections::HashMap;
 
@@ -136,6 +136,48 @@ pub struct CameraViewportPixels {
     pub height: u32,
 }
 
+pub type CameraViewportProvider =
+    fn(world: &World, viewports: &mut HashMap<Entity, CameraViewport>);
+pub type CameraTargetValidator = fn(world: &World, target: Entity) -> bool;
+
+#[derive(Default)]
+pub struct CameraViewportProviders {
+    viewport_providers: Vec<CameraViewportProvider>,
+    target_validators: Vec<CameraTargetValidator>,
+}
+
+impl Resource for CameraViewportProviders {}
+
+impl CameraViewportProviders {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn register_viewport_provider(&mut self, provider: CameraViewportProvider) {
+        self.viewport_providers.push(provider);
+    }
+
+    pub fn register_target_validator(&mut self, validator: CameraTargetValidator) {
+        self.target_validators.push(validator);
+    }
+
+    pub fn collect_viewports(
+        &self,
+        world: &World,
+        viewports: &mut HashMap<Entity, CameraViewport>,
+    ) {
+        for provider in &self.viewport_providers {
+            provider(world, viewports);
+        }
+    }
+
+    pub fn is_target_camera(&self, world: &World, target: Entity) -> bool {
+        self.target_validators
+            .iter()
+            .any(|validator| validator(world, target))
+    }
+}
+
 /// Camera3D component. Attached to an entity with GlobalTransform3D.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Component)]
 pub struct Camera3D {
@@ -160,6 +202,23 @@ pub struct CurrentRenderCamera {
 }
 
 impl Resource for CurrentRenderCamera {}
+
+pub fn collect_camera_viewports(world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
+    viewports.clear();
+    world.query_each::<(Entity, &Camera3D), ()>(|(entity, camera)| {
+        viewports.insert(entity, camera.viewport.sanitized());
+    });
+    if let Some(providers) = world.get_resource::<CameraViewportProviders>() {
+        providers.collect_viewports(world, viewports);
+    }
+}
+
+pub fn is_camera_target(world: &World, target: Entity) -> bool {
+    world.get_component::<Camera3D>(target).is_some()
+        || world
+            .get_resource::<CameraViewportProviders>()
+            .is_some_and(|providers| providers.is_target_camera(world, target))
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RenderViewSpace {

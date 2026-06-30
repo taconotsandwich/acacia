@@ -50,6 +50,14 @@ pub struct EnginePackageSpec {
     pub editor_manifest_features: &'static [&'static str],
     pub editor_runtime_features: &'static [&'static str],
     pub editor_shell_features: &'static [&'static str],
+    pub runtime_feature_entries: &'static [&'static str],
+    pub import_feature_entries: &'static [&'static str],
+    pub scripting_feature_entries: &'static [&'static str],
+    pub scripting_ffi_feature_entries: &'static [&'static str],
+    pub editor_feature_entries: &'static [&'static str],
+    pub editor_manifest_feature_entries: &'static [&'static str],
+    pub editor_runtime_feature_entries: &'static [&'static str],
+    pub editor_shell_feature_entries: &'static [&'static str],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,6 +76,12 @@ pub enum CargoFeatureContext {
 pub enum PackageResolutionContext {
     Project,
     EditorBuild,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GeneratedCargoFeature {
+    pub name: String,
+    pub entries: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -270,6 +284,22 @@ struct RawEnginePackageSpec {
     editor_runtime_features: Vec<String>,
     #[serde(default)]
     editor_shell_features: Vec<String>,
+    #[serde(default)]
+    runtime_feature_entries: Vec<String>,
+    #[serde(default)]
+    import_feature_entries: Vec<String>,
+    #[serde(default)]
+    scripting_feature_entries: Vec<String>,
+    #[serde(default)]
+    scripting_ffi_feature_entries: Vec<String>,
+    #[serde(default)]
+    editor_feature_entries: Vec<String>,
+    #[serde(default)]
+    editor_manifest_feature_entries: Vec<String>,
+    #[serde(default)]
+    editor_runtime_feature_entries: Vec<String>,
+    #[serde(default)]
+    editor_shell_feature_entries: Vec<String>,
 }
 
 fn parsed_catalog() -> &'static [EnginePackageSpec] {
@@ -314,6 +344,22 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     editor_manifest_features: leak_string_slice(editor_manifest_features),
                     editor_runtime_features: leak_string_slice(editor_runtime_features),
                     editor_shell_features: leak_string_slice(editor_shell_features),
+                    runtime_feature_entries: leak_string_slice(raw.runtime_feature_entries),
+                    import_feature_entries: leak_string_slice(raw.import_feature_entries),
+                    scripting_feature_entries: leak_string_slice(raw.scripting_feature_entries),
+                    scripting_ffi_feature_entries: leak_string_slice(
+                        raw.scripting_ffi_feature_entries,
+                    ),
+                    editor_feature_entries: leak_string_slice(raw.editor_feature_entries),
+                    editor_manifest_feature_entries: leak_string_slice(
+                        raw.editor_manifest_feature_entries,
+                    ),
+                    editor_runtime_feature_entries: leak_string_slice(
+                        raw.editor_runtime_feature_entries,
+                    ),
+                    editor_shell_feature_entries: leak_string_slice(
+                        raw.editor_shell_feature_entries,
+                    ),
                 }
             })
             .collect::<Vec<_>>();
@@ -488,6 +534,93 @@ pub fn cargo_features_for_package(
             CargoFeatureContext::EditorShell => spec.editor_shell_features,
         })
         .unwrap_or(&[])
+}
+
+pub fn cargo_feature_entries_for_package(
+    context: CargoFeatureContext,
+    id: &str,
+) -> &'static [&'static str] {
+    package_spec(id)
+        .map(|spec| match context {
+            CargoFeatureContext::Runtime => spec.runtime_feature_entries,
+            CargoFeatureContext::Import => spec.import_feature_entries,
+            CargoFeatureContext::Scripting => spec.scripting_feature_entries,
+            CargoFeatureContext::ScriptingFfi => spec.scripting_ffi_feature_entries,
+            CargoFeatureContext::Editor => spec.editor_feature_entries,
+            CargoFeatureContext::EditorManifest => spec.editor_manifest_feature_entries,
+            CargoFeatureContext::EditorRuntime => spec.editor_runtime_feature_entries,
+            CargoFeatureContext::EditorShell => spec.editor_shell_feature_entries,
+        })
+        .unwrap_or(&[])
+}
+
+pub fn generated_cargo_features_for_context(
+    context: CargoFeatureContext,
+) -> Vec<GeneratedCargoFeature> {
+    let mut features = Vec::new();
+    for spec in catalog() {
+        for feature in cargo_features_for_package(context, spec.id) {
+            features.push(GeneratedCargoFeature {
+                name: (*feature).to_string(),
+                entries: generated_cargo_feature_entries_for_package(context, spec.id),
+            });
+        }
+    }
+    features
+}
+
+pub fn generated_default_cargo_features_for_context(
+    context: CargoFeatureContext,
+) -> Option<Vec<String>> {
+    match context {
+        CargoFeatureContext::Import
+        | CargoFeatureContext::Editor
+        | CargoFeatureContext::EditorManifest
+        | CargoFeatureContext::EditorRuntime
+        | CargoFeatureContext::EditorShell => Some(
+            generated_cargo_features_for_context(context)
+                .into_iter()
+                .map(|feature| feature.name)
+                .collect(),
+        ),
+        CargoFeatureContext::Runtime
+        | CargoFeatureContext::Scripting
+        | CargoFeatureContext::ScriptingFfi => None,
+    }
+}
+
+pub fn generated_cargo_feature_entries_for_package(
+    context: CargoFeatureContext,
+    id: &str,
+) -> Vec<String> {
+    let Some(spec) = package_spec(id) else {
+        return Vec::new();
+    };
+    let mut entries = Vec::new();
+    for required in spec.requires {
+        entries.extend(
+            cargo_features_for_package(context, required)
+                .iter()
+                .map(|feature| (*feature).to_string()),
+        );
+    }
+    entries.extend(
+        cargo_feature_entries_for_package(context, spec.id)
+            .iter()
+            .map(|entry| (*entry).to_string()),
+    );
+    dedupe_preserving_order(entries)
+}
+
+fn dedupe_preserving_order(values: Vec<String>) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    let mut deduped = Vec::new();
+    for value in values {
+        if seen.insert(value.clone()) {
+            deduped.push(value);
+        }
+    }
+    deduped
 }
 
 pub fn editor_cargo_features_for_packages(packages: &ResolvedEnginePackages) -> Vec<String> {
@@ -727,6 +860,38 @@ pub fn catalog_hash() -> String {
         feed_hash(&mut hash, "|");
         for feature in spec.editor_shell_features {
             feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.runtime_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.import_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.scripting_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.scripting_ffi_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.editor_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.editor_manifest_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.editor_runtime_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.editor_shell_feature_entries {
+            feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "\n");
     }
@@ -1211,7 +1376,13 @@ mod tests {
                 for expected in spec
                     .editor_features
                     .iter()
-                    .map(|feature| format!("acacia-editor/{feature}"))
+                    .map(|feature| {
+                        if spec.id == "acacia-editor" {
+                            "dep:acacia-editor".to_string()
+                        } else {
+                            format!("acacia-editor?/{feature}")
+                        }
+                    })
                     .chain(
                         spec.editor_manifest_features
                             .iter()
@@ -1290,10 +1461,16 @@ mod tests {
                 let entries =
                     cargo_feature_entries(ACACIA_EDITOR_RUNTIME_CARGO_TOML, editor_feature);
                 assert!(
-                    entries.iter().any(|entry| spec
-                        .editor_features
+                    entries
                         .iter()
-                        .any(|feature| entry == &format!("acacia-editor/{feature}"))),
+                        .any(|entry| spec.editor_features.iter().any(|feature| {
+                            let expected = if spec.id == "acacia-editor" {
+                                "dep:acacia-editor".to_string()
+                            } else {
+                                format!("acacia-editor?/{feature}")
+                            };
+                            entry == &expected
+                        })),
                     "acacia-editor-runtime feature {editor_feature} must forward to acacia-editor"
                 );
                 for runtime_feature in spec.runtime_features {
@@ -1304,6 +1481,70 @@ mod tests {
                         "acacia-editor-runtime feature {editor_feature} must forward runtime feature {runtime_feature}"
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn generated_package_features_match_committed_cargo_manifests() {
+        let manifests = [
+            (
+                CargoFeatureContext::Runtime,
+                ACACIA_RUNTIME_CARGO_TOML,
+                "acacia-runtime",
+            ),
+            (
+                CargoFeatureContext::Import,
+                ACACIA_IMPORT_CARGO_TOML,
+                "acacia-import",
+            ),
+            (
+                CargoFeatureContext::Scripting,
+                ACACIA_SCRIPTING_CARGO_TOML,
+                "acacia-scripting",
+            ),
+            (
+                CargoFeatureContext::ScriptingFfi,
+                ACACIA_SCRIPTING_FFI_CARGO_TOML,
+                "acacia-scripting-ffi",
+            ),
+            (
+                CargoFeatureContext::Editor,
+                ACACIA_EDITOR_CARGO_TOML,
+                "acacia-editor",
+            ),
+            (
+                CargoFeatureContext::EditorManifest,
+                ACACIA_EDITOR_MANIFEST_CARGO_TOML,
+                "acacia-editor-manifest",
+            ),
+            (
+                CargoFeatureContext::EditorRuntime,
+                ACACIA_EDITOR_RUNTIME_CARGO_TOML,
+                "acacia-editor-runtime",
+            ),
+            (
+                CargoFeatureContext::EditorShell,
+                ACACIA_EDITOR_SHELL_CARGO_TOML,
+                "acacia-editor-shell",
+            ),
+        ];
+
+        for (context, manifest, crate_name) in manifests {
+            if let Some(default_features) = generated_default_cargo_features_for_context(context) {
+                assert_eq!(
+                    cargo_feature_entries(manifest, "default"),
+                    default_features,
+                    "{crate_name} default feature must be generated from the package catalog"
+                );
+            }
+            for generated in generated_cargo_features_for_context(context) {
+                assert_eq!(
+                    cargo_feature_entries(manifest, &generated.name),
+                    generated.entries,
+                    "{crate_name} feature {} must be generated from the package catalog",
+                    generated.name
+                );
             }
         }
     }

@@ -6,7 +6,7 @@ use acacia_gpu::BufferStore;
 use acacia_node::NodeComponentRegistry;
 use std::collections::HashSet;
 
-use crate::camera::{Camera3D, CameraOverlayStack, Projection};
+use crate::camera::{Camera3D, CameraOverlayStack, CameraViewportProviders, Projection};
 use crate::camera_serde::register_camera_descriptor;
 use crate::components::{
     BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer, SkinnedMeshGpuStore,
@@ -59,6 +59,13 @@ impl Plugin for RenderCorePlugin {
         app.add_resource(ImmediateDrawQueue::new());
         if app.world.get_resource::<CameraOverlayStack>().is_none() {
             app.add_resource(CameraOverlayStack::default());
+        }
+        if app
+            .world
+            .get_resource::<CameraViewportProviders>()
+            .is_none()
+        {
+            app.add_resource(CameraViewportProviders::new());
         }
         if app.world.get_resource::<RenderTargetSettings>().is_none() {
             app.add_resource(RenderTargetSettings::default());

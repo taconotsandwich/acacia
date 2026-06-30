@@ -4,8 +4,6 @@ use acacia_app::Time;
 use acacia_ecs::{Resource, World};
 use acacia_image::Image;
 use acacia_loader::{AssetServer, BinaryAsset, CatalogEntry, HandleState};
-#[cfg(feature = "render2d-assets")]
-use acacia_render2d::{Sprite, TextureAtlas};
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, PaintList, UiBatch, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiImageInstance,
@@ -30,6 +28,7 @@ use crate::canvas_state::{
 use crate::css_loader::ExternalStylesheet;
 use crate::dom::{DomNode, DomTree};
 use crate::geometry_cache::{GeometryCache, NodeGeometry};
+use crate::integration::{ResolvedUiImage, UiImageResolveContext, UiImageResolvers};
 
 fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
     let mut drained = Vec::with_capacity(source.len());
@@ -37,17 +36,11 @@ fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
     drained
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct ResolvedUiImage {
-    uv_min: [f32; 2],
-    uv_max: [f32; 2],
-}
-
 #[derive(Default, Clone)]
 pub struct UiFrameContext {
     window_sizes: HashMap<WindowId, (f32, f32)>,
     window_scales: HashMap<WindowId, f32>,
-    camera_viewports: HashMap<acacia_core::Entity, [f32; 4]>,
+    camera_viewports: HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
     authoring_preview: Option<UiScreenCameraAuthoringPreview>,
 }
 
@@ -1004,63 +997,38 @@ fn authoring_screen_camera_target(
     }
 }
 
-fn sanitized_normalized_viewport(viewport: [f32; 4]) -> [f32; 4] {
-    let [x, y, width, height] = viewport;
-    if !x.is_finite() || !y.is_finite() || !width.is_finite() || !height.is_finite() {
-        return [0.0, 0.0, 1.0, 1.0];
-    }
-    let x = x.clamp(0.0, 1.0);
-    let y = y.clamp(0.0, 1.0);
-    let width = if width > 0.0 { width } else { 1.0 }.min(1.0 - x);
-    let height = if height > 0.0 { height } else { 1.0 }.min(1.0 - y);
-    if width <= 0.0 || height <= 0.0 {
-        [0.0, 0.0, 1.0, 1.0]
-    } else {
-        [x, y, width, height]
-    }
-}
-
 fn screen_camera_viewports_into(
     world: &World,
-    viewports: &mut HashMap<acacia_core::Entity, [f32; 4]>,
+    viewports: &mut HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
 ) {
-    viewports.clear();
-    world.query_each::<(acacia_core::Entity, &acacia_render::Camera3D), ()>(|(entity, camera)| {
-        viewports.insert(
-            entity,
-            sanitized_normalized_viewport([
-                camera.viewport.x,
-                camera.viewport.y,
-                camera.viewport.width,
-                camera.viewport.height,
-            ]),
-        );
-    });
-    #[cfg(feature = "render2d-camera")]
-    world.query_each::<(acacia_core::Entity, &acacia_render2d::Camera2D), ()>(
-        |(entity, camera)| {
-            viewports.insert(entity, sanitized_normalized_viewport(camera.viewport));
-        },
-    );
+    acacia_render::collect_camera_viewports(world, viewports);
+}
+
+fn camera_viewport_to_array(viewport: acacia_render::CameraViewport) -> [f32; 4] {
+    let viewport = viewport.sanitized();
+    [viewport.x, viewport.y, viewport.width, viewport.height]
 }
 
 fn screen_camera_viewport_for_state(
     state: &UICanvasState,
-    viewports: &HashMap<acacia_core::Entity, [f32; 4]>,
+    viewports: &HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
 ) -> Option<[f32; 4]> {
     if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera {
         return None;
     }
-    state
-        .target_camera
-        .and_then(|target| viewports.get(&target).copied())
+    state.target_camera.and_then(|target| {
+        viewports
+            .get(&target)
+            .copied()
+            .map(camera_viewport_to_array)
+    })
 }
 
 fn canvas_viewport_size(
     state: &UICanvasState,
     sizes: &HashMap<WindowId, (f32, f32)>,
     preview: Option<&UiScreenCameraAuthoringPreview>,
-    camera_viewports: &HashMap<acacia_core::Entity, [f32; 4]>,
+    camera_viewports: &HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
 ) -> Option<(f32, f32)> {
     if let Some(target) = authoring_screen_camera_target(state, preview) {
         return Some(target.logical_target_size());
@@ -2044,6 +2012,10 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         .get_resource::<AssetServer>()
         .map(|server| server as *const AssetServer)
         .unwrap_or(std::ptr::null());
+    let image_resolvers_ptr = world
+        .get_resource::<UiImageResolvers>()
+        .map(|resolvers| resolvers as *const UiImageResolvers)
+        .unwrap_or(std::ptr::null());
 
     let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
         return;
@@ -2112,6 +2084,11 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             queue,
             pipeline_res,
             &upload_scratch.image_keys,
+            if image_resolvers_ptr.is_null() {
+                None
+            } else {
+                Some(&*image_resolvers_ptr)
+            },
             &mut upload_scratch.resolved_image_uvs,
         );
         let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
@@ -2179,6 +2156,10 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
         .get_resource::<AssetServer>()
         .map(|server| server as *const AssetServer)
         .unwrap_or(std::ptr::null());
+    let image_resolvers_ptr = world
+        .get_resource::<UiImageResolvers>()
+        .map(|resolvers| resolvers as *const UiImageResolvers)
+        .unwrap_or(std::ptr::null());
 
     let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
         return;
@@ -2245,6 +2226,11 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
             queue,
             pipeline_res,
             &upload_scratch.image_keys,
+            if image_resolvers_ptr.is_null() {
+                None
+            } else {
+                Some(&*image_resolvers_ptr)
+            },
             &mut upload_scratch.resolved_image_uvs,
         );
         let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
@@ -2339,6 +2325,7 @@ fn resolve_referenced_ui_images_into(
     queue: &wgpu::Queue,
     pipeline_res: &UiPipelineRes,
     image_keys: &[String],
+    image_resolvers: Option<&UiImageResolvers>,
     sprite_uvs: &mut HashMap<String, ResolvedUiImage>,
 ) {
     sprite_uvs.clear();
@@ -2347,12 +2334,21 @@ fn resolve_referenced_ui_images_into(
     };
 
     for key in image_keys {
-        #[cfg(feature = "render2d-assets")]
-        if let Some(resolved) =
-            resolve_sprite_ui_image(gpu_buffers, asset_server, device, queue, pipeline_res, key)
-        {
-            sprite_uvs.insert(key.clone(), resolved);
-            continue;
+        if let Some(image_resolvers) = image_resolvers {
+            let resolved = {
+                let mut context = UiImageResolveContext {
+                    gpu_buffers,
+                    asset_server,
+                    device,
+                    queue,
+                    pipeline_res,
+                };
+                image_resolvers.resolve(&mut context, key)
+            };
+            if let Some(resolved) = resolved {
+                sprite_uvs.insert(key.clone(), resolved);
+                continue;
+            }
         }
         if gpu_buffers.image_bind_group(key).is_some() {
             continue;
@@ -2364,46 +2360,6 @@ fn resolve_referenced_ui_images_into(
             continue;
         };
         gpu_buffers.ensure_image_texture(device, queue, pipeline_res, key, &image);
-    }
-}
-
-#[cfg(feature = "render2d-assets")]
-fn resolve_sprite_ui_image(
-    gpu_buffers: &mut UiGpuBuffers,
-    asset_server: &AssetServer,
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    pipeline_res: &UiPipelineRes,
-    key: &str,
-) -> Option<ResolvedUiImage> {
-    let handle = asset_server.load_key::<Sprite>(key).ok()?;
-    let sprite = handle.get()?;
-    let atlas_handle = &sprite.atlas;
-    let atlas = atlas_handle.get()?;
-    let texture = atlas.texture.as_ref()?;
-    let image = texture.get()?;
-    if gpu_buffers.image_bind_group(key).is_none() {
-        gpu_buffers.ensure_image_texture(device, queue, pipeline_res, key, &image);
-    }
-    if gpu_buffers.image_bind_group(key).is_none() {
-        return None;
-    }
-    Some(sprite_ui_image_uv(&sprite, &atlas))
-}
-
-#[cfg(feature = "render2d-assets")]
-fn sprite_ui_image_uv(sprite: &Sprite, atlas: &TextureAtlas) -> ResolvedUiImage {
-    let atlas_width = atlas.width.max(1) as f32;
-    let atlas_height = atlas.height.max(1) as f32;
-    ResolvedUiImage {
-        uv_min: [
-            sprite.rect.min.x / atlas_width,
-            sprite.rect.min.y / atlas_height,
-        ],
-        uv_max: [
-            sprite.rect.max.x / atlas_width,
-            sprite.rect.max.y / atlas_height,
-        ],
     }
 }
 

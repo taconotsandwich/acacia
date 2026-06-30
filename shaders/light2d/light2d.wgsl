@@ -82,6 +82,11 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let sprite = textureSample(sprite_color_texture, sprite_color_sampler, in.uv);
+    let count = light_buffer.count;
+    if (count == 0u) {
+        return sprite;
+    }
+
     // sprite_normal is `Rgba16Float`: the sprite shader writes the normalized
     // view-space normal directly. Re-normalize to absorb any minor precision
     // loss across the attachment + sampler.
@@ -90,7 +95,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     var lit = vec3<f32>(0.0, 0.0, 0.0);
 
-    let count = light_buffer.count;
     for (var i: u32 = 0u; i < count; i++) {
         let light = light_buffer.lights[i];
         let light_type = light.direction_type.w;

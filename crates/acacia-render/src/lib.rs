@@ -40,9 +40,10 @@ pub mod visibility;
 pub use allocator::{PhysicalResource, ResourceAllocations};
 pub use builder::PassBuilder;
 pub use camera::{
-    Camera3D, CameraClearMode, CameraOverlayStack, CameraRenderType, CameraViewport,
-    CameraViewportPixels, CurrentRenderCamera, CurrentRenderView, Frustum, Projection,
-    RenderViewSpace,
+    collect_camera_viewports, is_camera_target, Camera3D, CameraClearMode, CameraOverlayStack,
+    CameraRenderType, CameraTargetValidator, CameraViewport, CameraViewportPixels,
+    CameraViewportProvider, CameraViewportProviders, CurrentRenderCamera, CurrentRenderView,
+    Frustum, Projection, RenderViewSpace,
 };
 pub use camera_serde::register_camera_descriptor;
 pub use compile::{CompiledGraph, ResourceLifetime};

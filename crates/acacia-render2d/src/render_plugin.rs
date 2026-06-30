@@ -10,7 +10,7 @@ use acacia_render::RenderPipeline;
 
 use crate::atlas_upload::register_atlas_upload_system;
 use crate::frame_prep::register_frame_prep_system;
-use crate::render_feature::SpriteRenderFeature;
+use crate::render_feature::{SpriteRenderFeature, SPRITE_COLOR_TARGET};
 use crate::render_resources::register_lazy_init_system;
 use crate::view_uniform::register_view_uniform_system;
 
@@ -51,7 +51,7 @@ fn light2d_active(_world: &acacia_ecs::World) -> bool {
 
 fn insert_sprite_feature(pipeline: &mut RenderPipeline, light2d_active: bool) {
     let lit_target = if light2d_active {
-        Some("sprite_color")
+        Some(SPRITE_COLOR_TARGET)
     } else {
         None
     };

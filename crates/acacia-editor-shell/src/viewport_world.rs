@@ -1,21 +1,38 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::Path;
 
 use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_app::{App, MinimalPlugins};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, World};
-use acacia_gpu::GpuPlugin;
 use acacia_image::{Image, ImageLoader};
-use acacia_loader::{AssetLoader, Handle, HandleState, LoadContext};
+use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_material::{
-    Material, MaterialLoader, MaterialStore, PbrMaterialLoader, StylizedMaterialLoader, UnlitPlugin,
+    Material, MaterialLoader, MaterialStore, PbrMaterialLoader, StylizedMaterialLoader,
 };
 use acacia_mesh::MeshLoader;
 use acacia_node::file::{component_storage_key, encode_component_payload};
 use acacia_node::{expand_project_node_instances, NodeComponentRegistry, NodeFile, NodePlugin};
 use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
-use acacia_render::{RenderGraphPlugin, RenderPipeline};
+use acacia_render::RenderPipeline;
+
+#[cfg(feature = "editor-package-acacia-render2d")]
+#[path = "viewport_world/render2d.rs"]
+mod render2d;
+#[path = "viewport_world/render3d.rs"]
+mod render3d;
+#[cfg(feature = "editor-package-acacia-render2d")]
+#[path = "viewport_world/tilemap.rs"]
+mod tilemap;
+#[cfg(feature = "editor-package-acacia-ui")]
+#[path = "viewport_world/ui.rs"]
+mod ui;
+#[cfg(feature = "editor-package-acacia-video")]
+#[path = "viewport_world/video.rs"]
+mod video;
+
+#[cfg(feature = "editor-package-acacia-ui")]
+pub use ui::hydrate_ui_document_assets;
 
 pub fn build_editor_viewport_app() -> App {
     let mut app = App::new();
@@ -23,33 +40,27 @@ pub fn build_editor_viewport_app() -> App {
     app.add_plugin(NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(acacia_image::ImagePlugin);
-    app.add_plugin(RenderGraphPlugin);
-    app.add_plugin(GpuPlugin);
-    app.add_plugin(UnlitPlugin);
+    render3d::add_plugins(&mut app);
     #[cfg(feature = "editor-package-acacia-render2d")]
-    app.add_plugin(acacia_render2d::SpritePlugin);
+    render2d::add_plugins(&mut app);
     #[cfg(feature = "editor-package-acacia-physics2d")]
     app.add_plugin(acacia_physics2d::Physics2DPlugin);
     #[cfg(feature = "editor-package-acacia-render2d")]
-    app.add_plugin(acacia_tilemap::TilemapPlugin);
-    #[cfg(feature = "editor-package-acacia-render2d")]
-    app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
-    #[cfg(feature = "editor-package-acacia-render2d")]
-    app.add_plugin(acacia_render2d::SpriteRenderPlugin);
+    tilemap::add_plugins(&mut app);
     // In-world video: registers the `VideoPlayer` component/descriptor and the
     // world system that decodes clips into runtime textures (driving a mesh
     // material, an API texture, or the cutscene resource). Data-only here — the
     // render-graph splice is `VideoCutsceneRenderPlugin` below.
     #[cfg(feature = "editor-package-acacia-video")]
-    app.add_plugin(acacia_video::VideoPlugin);
+    video::add_world_plugin(&mut app);
     route_editor_viewport_features_through_composite(&mut app);
     #[cfg(feature = "editor-package-acacia-ui")]
-    app.add_plugin(acacia_ui::UiPlugin);
+    ui::add_plugins(&mut app);
     // After UiPlugin so the fullscreen cutscene splices at the `ui_overlay` slot
     // (tonemap -> 2D -> video_cutscene -> ui_overlay -> composite): the cutscene
     // draws over the scene but under the editor UI overlay.
     #[cfg(feature = "editor-package-acacia-video")]
-    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
+    video::add_cutscene_render_plugin(&mut app);
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
     app
@@ -60,38 +71,19 @@ fn route_editor_viewport_features_through_composite(app: &mut App) {
         return;
     };
     #[cfg(feature = "editor-package-acacia-render2d")]
-    assert!(
-        pipeline.remove_feature("acacia::tilemap"),
-        "editor viewport pipeline must contain tilemap rendering"
-    );
+    tilemap::remove_pipeline_features(pipeline);
     #[cfg(feature = "editor-package-acacia-render2d")]
-    assert!(
-        pipeline.remove_feature("acacia::render2d"),
-        "editor viewport pipeline must contain sprite rendering"
-    );
-    assert!(
-        pipeline.remove_feature("acacia::tonemap"),
-        "editor viewport pipeline must contain tonemap"
-    );
-    assert!(
-        pipeline.remove_feature("acacia::composite"),
-        "editor viewport pipeline must contain composite"
-    );
+    render2d::remove_pipeline_features(pipeline);
+    render3d::remove_pipeline_features(pipeline);
 
-    pipeline.add_feature(Box::new(acacia_material::TonemapFeature::new()));
+    render3d::add_tonemap_feature(pipeline);
     #[cfg(feature = "editor-package-acacia-render2d")]
-    pipeline.add_feature(Box::new(acacia_tilemap::TilemapRenderFeature::with_target(
-        "ldr",
-    )));
+    tilemap::add_pipeline_features(pipeline);
     #[cfg(feature = "editor-package-acacia-render2d")]
-    pipeline.add_feature(Box::new(acacia_render2d::SpriteRenderFeature::with_target(
-        "ldr",
-    )));
+    render2d::add_pipeline_features(pipeline);
     #[cfg(feature = "editor-package-acacia-ui")]
-    pipeline.add_feature(Box::new(acacia_ui_paint::UiWorldSpaceFeature));
-    #[cfg(feature = "editor-package-acacia-ui")]
-    pipeline.add_feature(Box::new(acacia_ui_paint::UiScreenCameraFeature));
-    pipeline.add_feature(Box::new(acacia_material::CompositeFeature));
+    ui::add_pipeline_features(pipeline);
+    render3d::add_composite_feature(pipeline);
 }
 
 pub fn canonicalize_node_file(
@@ -197,78 +189,6 @@ pub fn hydrate_mesh_assets(
         }
     }
     loaded
-}
-
-#[cfg(feature = "editor-package-acacia-ui")]
-pub fn hydrate_ui_document_assets(
-    world: &mut World,
-    resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
-) -> usize {
-    let pending: HashSet<AssetId> = world
-        .iter_all_instances::<acacia_ui::UICanvas>()
-        .iter()
-        .filter_map(|(_entity, canvas)| {
-            let id = canvas.document.id();
-            if id == AssetId::NIL {
-                None
-            } else {
-                Some(id)
-            }
-        })
-        .collect();
-
-    if pending.is_empty() {
-        return 0;
-    }
-
-    let mut loaded = 0;
-    let loader = acacia_ui::UIDocumentLoader;
-    for asset_id in pending {
-        let Some(bytes) = resolve(asset_id) else {
-            continue;
-        };
-        let mut ctx = LoadContext::new(asset_id);
-        let document = match loader.load(&bytes, &mut ctx) {
-            Ok(document) => document,
-            Err(_) => continue,
-        };
-        let Some(assets) = world.get_resource_mut::<acacia_ui::UiDocumentAssets>() else {
-            continue;
-        };
-        assets.insert(asset_id, document.clone());
-        let handles: Vec<_> = world
-            .iter_all_instances::<acacia_ui::UICanvas>()
-            .iter()
-            .filter_map(|(_entity, canvas)| {
-                (canvas.document.id() == asset_id).then(|| canvas.document.clone())
-            })
-            .collect();
-        for handle in handles {
-            match handle.state() {
-                HandleState::Loaded => {
-                    handle.reload_with(document.clone());
-                }
-                HandleState::Loading => {
-                    handle.set_loaded(document.clone());
-                }
-                HandleState::NotLoaded => {
-                    handle.set_loading();
-                    handle.set_loaded(document.clone());
-                }
-                HandleState::Failed | HandleState::Missing => {}
-            }
-        }
-        loaded += 1;
-    }
-    loaded
-}
-
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-pub fn hydrate_ui_document_assets(
-    _world: &mut World,
-    _resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
-) -> usize {
-    0
 }
 
 /// The viewport's material equivalent of [`hydrate_mesh_assets`].

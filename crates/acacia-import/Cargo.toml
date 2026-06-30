@@ -7,27 +7,27 @@ edition = "2021"
 default = [
     "acacia-core",
     "acacia-input",
-    "acacia-animation",
-    "acacia-audio",
     "acacia-render",
     "acacia-render2d",
     "acacia-render3d",
     "acacia-terrain",
     "acacia-ui",
+    "acacia-audio",
     "acacia-video",
     "acacia-physics2d",
     "acacia-physics3d",
     "acacia-cloth",
+    "acacia-animation",
     "acacia-timeline",
     "acacia-camera",
     "acacia-navigation2d",
     "acacia-navigation3d",
+    "acacia-net",
     "acacia-storage",
     "acacia-behavior",
+    "acacia-collections",
     "acacia-particles2d",
     "acacia-particles3d",
-    "acacia-net",
-    "acacia-collections",
 ]
 acacia-core = []
 acacia-input = ["acacia-core"]
@@ -37,9 +37,20 @@ acacia-animation = [
     "dep:acacia-fbx",
     "acacia-animation/runtime",
 ]
-acacia-audio = ["acacia-core", "dep:acacia-audio", "dep:hound", "dep:lewton"]
-acacia-render = ["acacia-core", "dep:acacia-image", "dep:ctt", "dep:image"]
+acacia-audio = [
+    "acacia-core",
+    "dep:acacia-audio",
+    "dep:hound",
+    "dep:lewton",
+]
+acacia-render = [
+    "acacia-core",
+    "dep:acacia-image",
+    "dep:ctt",
+    "dep:image",
+]
 acacia-render2d = [
+    "acacia-render",
     "dep:acacia-render2d",
     "dep:acacia-tilemap",
     "dep:asefile",
@@ -50,16 +61,31 @@ acacia-render2d = [
     "dep:glob",
     "dep:quick-xml",
     "dep:zstd",
+]
+acacia-render3d = [
+    "acacia-render",
+    "dep:acacia-gltf",
+]
+acacia-terrain = ["acacia-render3d"]
+acacia-ui = [
+    "acacia-input",
     "acacia-render",
 ]
-acacia-render3d = ["acacia-render", "dep:acacia-gltf"]
-acacia-terrain = ["acacia-render3d"]
-acacia-ui = ["acacia-input", "acacia-render"]
-acacia-video = ["acacia-ui", "acacia-audio", "dep:acacia-video"]
+acacia-video = [
+    "acacia-ui",
+    "acacia-audio",
+    "dep:acacia-video",
+]
 acacia-physics2d = ["acacia-core"]
 acacia-physics3d = ["acacia-core"]
-acacia-cloth = ["acacia-render3d", "acacia-physics3d"]
-acacia-timeline = ["acacia-animation", "acacia-audio"]
+acacia-cloth = [
+    "acacia-render3d",
+    "acacia-physics3d",
+]
+acacia-timeline = [
+    "acacia-animation",
+    "acacia-audio",
+]
 acacia-camera = ["acacia-core"]
 acacia-navigation2d = ["acacia-core"]
 acacia-navigation3d = ["acacia-core"]

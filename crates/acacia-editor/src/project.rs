@@ -3968,32 +3968,41 @@ pub fn create_material_asset(
     name: &str,
     base_color: [f32; 4],
 ) -> Result<(String, AssetId), EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let stem = normalize_asset_stem(name)?;
-    let relative_path = format!("assets/materials/{stem}.acaciadata");
-    let material_path = project_dir.join(&relative_path);
-    if material_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(
-            material_path.display().to_string(),
-        ));
+    #[cfg(not(feature = "editor-package-acacia-render"))]
+    {
+        let _ = (state, name, base_color);
+        return Err(EditorProjectError::EnginePackageDisabled("acacia-render"));
     }
-    if let Some(parent) = material_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let [r, g, b, a] = base_color;
-    let content = format!(
-        "type = \"acacia.material.unlit\"\n\nbase_color = [{r}, {g}, {b}, {a}]\nalpha_mode = \"opaque\"\n"
-    );
-    std::fs::write(&material_path, content)?;
-    let asset_id = match import_project_asset(state, &relative_path, false) {
-        Ok(id) => id,
-        Err(err) => {
-            let _ = std::fs::remove_file(&material_path);
-            return Err(err);
+
+    #[cfg(feature = "editor-package-acacia-render")]
+    {
+        let project_dir = open_project_dir_from_state(state)?;
+        let stem = normalize_asset_stem(name)?;
+        let relative_path = format!("assets/materials/{stem}.acaciadata");
+        let material_path = project_dir.join(&relative_path);
+        if material_path.exists() {
+            return Err(EditorProjectError::AssetPathExists(
+                material_path.display().to_string(),
+            ));
         }
-    };
-    state.report_info(format!("Created material {stem}."), "assets");
-    Ok((relative_path, asset_id))
+        if let Some(parent) = material_path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let [r, g, b, a] = base_color;
+        let content = format!(
+            "type = \"acacia.material.unlit\"\n\nbase_color = [{r}, {g}, {b}, {a}]\nalpha_mode = \"opaque\"\n"
+        );
+        std::fs::write(&material_path, content)?;
+        let asset_id = match import_project_asset(state, &relative_path, false) {
+            Ok(id) => id,
+            Err(err) => {
+                let _ = std::fs::remove_file(&material_path);
+                return Err(err);
+            }
+        };
+        state.report_info(format!("Created material {stem}."), "assets");
+        Ok((relative_path, asset_id))
+    }
 }
 
 /// Create a data asset at `assets/data/<stem>.acaciadata` for the harvested data
@@ -9921,6 +9930,7 @@ startup_world = "assets/worlds/outside-link.acacia"
         assert_eq!(albedo_texture.asset_type.as_deref(), Some("Texture"));
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn create_timeline_asset_exposes_timeline_inspector_section() {
         let temp = tempfile::tempdir().unwrap();
@@ -10060,6 +10070,7 @@ startup_world = "assets/worlds/outside-link.acacia"
         );
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn set_timeline_duration_rewrites_timeline_file() {
         let temp = tempfile::tempdir().unwrap();
@@ -10094,6 +10105,7 @@ startup_world = "assets/worlds/outside-link.acacia"
         assert_eq!(duration.value, "12.25");
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn selected_timeline_view_parses_tracks_and_clips() {
         let temp = tempfile::tempdir().unwrap();
@@ -10155,6 +10167,7 @@ startup_world = "assets/worlds/outside-link.acacia"
         assert_eq!(view.clips[1].start, 2.0);
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn selected_timeline_view_ignores_animation_clip3d() {
         let temp = tempfile::tempdir().unwrap();
@@ -10618,6 +10631,7 @@ startup_world = "assets/worlds/outside-link.acacia"
         assert!(view.lanes.is_empty());
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn parse_timeline_tracks_clip_count_matches_surfaced_clips() {
         // A hand-edited document may put non-table junk into a `clips` array. The
@@ -10641,6 +10655,7 @@ startup_world = "assets/worlds/outside-link.acacia"
         );
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn timeline_inspector_duration_preserves_authored_precision() {
         // The inspector formats the duration from f64 so the displayed value
@@ -10673,6 +10688,7 @@ startup_world = "assets/worlds/outside-link.acacia"
 
     /// Create a project plus an empty timeline asset, returning its asset id and
     /// the absolute source path for the structural-edit tests.
+    #[cfg(feature = "editor-package-acacia-timeline")]
     fn project_with_empty_timeline() -> (tempfile::TempDir, EditorState, String, PathBuf) {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
@@ -10693,12 +10709,14 @@ startup_world = "assets/worlds/outside-link.acacia"
 
     /// Re-read a timeline source file and parse its tracks/clips, the same view
     /// the panel and inspector see.
+    #[cfg(feature = "editor-package-acacia-timeline")]
     fn read_timeline_tracks(source_file: &Path) -> (Vec<TimelineTrackView>, Vec<TimelineClipView>) {
         let text = std::fs::read_to_string(source_file).unwrap();
         let table = text.parse::<toml::Table>().unwrap();
         parse_timeline_tracks(&table)
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn sample_timeline_table_evaluates_transform_position_curve() {
         let document = r#"
@@ -10753,6 +10771,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         assert!(sample_timeline_table(&table, 9.0).is_empty());
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn sample_timeline_table_skips_muted_and_unbound_tracks() {
         let document = r#"
@@ -10791,6 +10810,7 @@ keyframes = [{ time = 0.0, value = [1.0, 1.0, 1.0] }, { time = 2.0, value = [2.0
         );
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn sample_timeline_table_evaluates_rotation_quaternion() {
         let document = r#"
@@ -10824,6 +10844,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0, 1.0] }, { time = 2.0, value =
         }
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn sample_timeline_table_weight_blends_same_component_tracks() {
         // Two TransformPosition tracks drive the same node's position. At t=2 the
@@ -10878,6 +10899,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         }
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     fn scene_node(name: &str, transform_3d: Option<acacia_node::Transform3DData>) -> NodeData {
         NodeData {
             id: Uuid::new_v4(),
@@ -10901,6 +10923,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         }
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn apply_timeline_sample_patches_only_named_components() {
         let mut scene = NodeFile {
@@ -10943,6 +10966,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         assert!(scene.nodes[1].transform_3d.is_none());
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn apply_timeline_sample_skips_ambiguous_names() {
         let mut scene = NodeFile {
@@ -10987,6 +11011,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         );
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn timeline_add_track_and_clip_round_trip() {
         let (_temp, mut state, asset_id, source_file) = project_with_empty_timeline();
@@ -11026,6 +11051,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         }
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn timeline_add_clip_rejects_non_transform_track_type() {
         // A clip on a non-transform track would be written with no payload keys
@@ -11049,6 +11075,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         );
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn timeline_move_and_trim_clip_update_timing() {
         let (_temp, mut state, asset_id, source_file) = project_with_empty_timeline();
@@ -11067,6 +11094,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         assert_eq!(clips[0].duration, 0.75);
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn timeline_remove_clip_and_track() {
         let (_temp, mut state, asset_id, source_file) = project_with_empty_timeline();
@@ -11089,6 +11117,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         );
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn timeline_add_and_remove_marker() {
         let (_temp, mut state, asset_id, source_file) = project_with_empty_timeline();
@@ -11123,6 +11152,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         assert!(markers.map_or(true, |m| m.is_empty()), "no markers remain");
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn timeline_clip_edit_undo_and_redo_restore_bytes() {
         let (_temp, mut state, asset_id, source_file) = project_with_empty_timeline();
@@ -11151,6 +11181,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         );
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn timeline_add_track_preserves_existing_tracks_and_comments() {
         let temp = tempfile::tempdir().unwrap();
@@ -11199,6 +11230,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         );
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn timeline_edits_reject_invalid_targets_and_values() {
         let (_temp, mut state, asset_id, _source) = project_with_empty_timeline();
@@ -11226,6 +11258,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         assert!(matches!(err, EditorProjectError::InvalidTimelineEdit(_)));
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn timeline_edit_rejects_non_timeline_asset() {
         let (_temp, mut state, asset_id, _source) = project_with_material();
@@ -11233,6 +11266,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         assert!(matches!(err, EditorProjectError::NotEditableDataAsset(_)));
     }
 
+    #[cfg(feature = "editor-package-acacia-timeline")]
     #[test]
     fn timeline_move_clip_to_same_start_is_no_op() {
         let (_temp, mut state, asset_id, _source) = project_with_empty_timeline();
@@ -12170,6 +12204,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         assert!(parsed.texture.is_empty());
     }
 
+    #[cfg(feature = "editor-package-acacia-audio")]
     #[test]
     fn edit_audio_field_creates_root_sidecar() {
         let (_temp, mut state, asset_id, source_file) =

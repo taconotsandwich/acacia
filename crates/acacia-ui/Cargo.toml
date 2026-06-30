@@ -7,8 +7,6 @@ edition = "2021"
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 default = []
-render2d-assets = ["dep:acacia-render2d"]
-render2d-camera = ["dep:acacia-render2d"]
 server = []
 
 [dependencies]
@@ -20,7 +18,6 @@ acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-render = { path = "../acacia-render" }
 acacia-gpu = { path = "../acacia-gpu" }
-acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-text = { path = "../acacia-ui-text" }

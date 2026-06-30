@@ -115,6 +115,9 @@ impl Plugin for SpritePlugin {
             server.register_loader(AnimationClip2DLoader);
         }
 
+        #[cfg(feature = "ui-integration")]
+        crate::ui_integration::register_ui_integration(app);
+
         // Animator2D tick + parallax offset run in `Update` (they only write
         // their own components — no cross-system hazards).
         app.schedule

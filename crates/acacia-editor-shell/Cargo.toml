@@ -8,7 +8,7 @@ name = "acacia-editor-shell"
 path = "src/main.rs"
 
 [dependencies]
-acacia-editor = { path = "../acacia-editor", default-features = false }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false }
@@ -71,6 +71,7 @@ slint-build = "=1.16.0"
 
 [features]
 default = [
+    "editor-package-acacia-editor",
     "editor-package-acacia-input",
     "editor-package-acacia-render",
     "editor-package-acacia-render2d",
@@ -87,16 +88,16 @@ default = [
     "editor-package-acacia-camera",
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
+    "editor-package-acacia-net",
     "editor-package-acacia-storage",
     "editor-package-acacia-behavior",
+    "editor-package-acacia-collections",
     "editor-package-acacia-particles2d",
     "editor-package-acacia-particles3d",
-    "editor-package-acacia-net",
-    "editor-package-acacia-collections",
 ]
 editor-package-acacia-input = [
     "dep:acacia-input",
-    "acacia-editor/editor-package-acacia-input",
+    "acacia-editor?/editor-package-acacia-input",
     "acacia-editor-manifest/editor-package-acacia-input",
     "acacia-editor-runtime/editor-package-acacia-input",
 ]
@@ -109,7 +110,7 @@ editor-package-acacia-render = [
     "dep:acacia-render",
     "dep:acacia-window",
     "dep:wgpu",
-    "acacia-editor/editor-package-acacia-render",
+    "acacia-editor?/editor-package-acacia-render",
     "acacia-editor-manifest/editor-package-acacia-render",
     "acacia-editor-runtime/editor-package-acacia-render",
 ]
@@ -117,21 +118,19 @@ editor-package-acacia-render2d = [
     "editor-package-acacia-render",
     "dep:acacia-render2d",
     "dep:acacia-tilemap",
-    "acacia-editor/editor-package-acacia-render2d",
+    "acacia-editor?/editor-package-acacia-render2d",
     "acacia-editor-manifest/editor-package-acacia-render2d",
     "acacia-editor-runtime/editor-package-acacia-render2d",
-    "acacia-ui?/render2d-assets",
-    "acacia-ui?/render2d-camera",
 ]
 editor-package-acacia-render3d = [
     "editor-package-acacia-render",
-    "acacia-editor/editor-package-acacia-render3d",
+    "acacia-editor?/editor-package-acacia-render3d",
     "acacia-editor-manifest/editor-package-acacia-render3d",
     "acacia-editor-runtime/editor-package-acacia-render3d",
 ]
 editor-package-acacia-terrain = [
     "editor-package-acacia-render3d",
-    "acacia-editor/editor-package-acacia-terrain",
+    "acacia-editor?/editor-package-acacia-terrain",
     "acacia-editor-manifest/editor-package-acacia-terrain",
     "acacia-editor-runtime/editor-package-acacia-terrain",
 ]
@@ -140,13 +139,14 @@ editor-package-acacia-ui = [
     "editor-package-acacia-render",
     "dep:acacia-ui",
     "dep:acacia-ui-paint",
-    "acacia-editor/editor-package-acacia-ui",
+    "acacia-render2d?/ui-integration",
+    "acacia-editor?/editor-package-acacia-ui",
     "acacia-editor-manifest/editor-package-acacia-ui",
     "acacia-editor-runtime/editor-package-acacia-ui",
 ]
 editor-package-acacia-audio = [
     "dep:acacia-audio",
-    "acacia-editor/editor-package-acacia-audio",
+    "acacia-editor?/editor-package-acacia-audio",
     "acacia-editor-manifest/editor-package-acacia-audio",
     "acacia-editor-runtime/editor-package-acacia-audio",
 ]
@@ -154,87 +154,92 @@ editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
     "dep:acacia-video",
-    "acacia-editor/editor-package-acacia-video",
+    "acacia-editor?/editor-package-acacia-video",
     "acacia-editor-manifest/editor-package-acacia-video",
     "acacia-editor-runtime/editor-package-acacia-video",
 ]
 editor-package-acacia-physics2d = [
     "dep:acacia-physics2d",
-    "acacia-editor/editor-package-acacia-physics2d",
+    "acacia-editor?/editor-package-acacia-physics2d",
     "acacia-editor-manifest/editor-package-acacia-physics2d",
     "acacia-editor-runtime/editor-package-acacia-physics2d",
 ]
 editor-package-acacia-physics3d = [
     "dep:acacia-physics",
-    "acacia-editor/editor-package-acacia-physics3d",
+    "acacia-editor?/editor-package-acacia-physics3d",
     "acacia-editor-manifest/editor-package-acacia-physics3d",
     "acacia-editor-runtime/editor-package-acacia-physics3d",
 ]
 editor-package-acacia-cloth = [
     "editor-package-acacia-render3d",
     "editor-package-acacia-physics3d",
-    "acacia-editor/editor-package-acacia-cloth",
+    "acacia-editor?/editor-package-acacia-cloth",
     "acacia-editor-manifest/editor-package-acacia-cloth",
     "acacia-editor-runtime/editor-package-acacia-cloth",
 ]
 editor-package-acacia-animation = [
-    "acacia-editor/editor-package-acacia-animation",
+    "acacia-editor?/editor-package-acacia-animation",
     "acacia-editor-manifest/editor-package-acacia-animation",
     "acacia-editor-runtime/editor-package-acacia-animation",
 ]
 editor-package-acacia-timeline = [
     "editor-package-acacia-animation",
     "editor-package-acacia-audio",
-    "acacia-editor/editor-package-acacia-timeline",
+    "acacia-editor?/editor-package-acacia-timeline",
     "acacia-editor-manifest/editor-package-acacia-timeline",
     "acacia-editor-runtime/editor-package-acacia-timeline",
 ]
 editor-package-acacia-camera = [
-    "acacia-editor/editor-package-acacia-camera",
+    "acacia-editor?/editor-package-acacia-camera",
     "acacia-editor-manifest/editor-package-acacia-camera",
     "acacia-editor-runtime/editor-package-acacia-camera",
 ]
 editor-package-acacia-navigation2d = [
     "dep:acacia-navigation",
-    "acacia-editor/editor-package-acacia-navigation2d",
+    "acacia-editor?/editor-package-acacia-navigation2d",
     "acacia-editor-manifest/editor-package-acacia-navigation2d",
     "acacia-editor-runtime/editor-package-acacia-navigation2d",
 ]
 editor-package-acacia-navigation3d = [
     "dep:acacia-navigation",
-    "acacia-editor/editor-package-acacia-navigation3d",
+    "acacia-editor?/editor-package-acacia-navigation3d",
     "acacia-editor-manifest/editor-package-acacia-navigation3d",
     "acacia-editor-runtime/editor-package-acacia-navigation3d",
 ]
 editor-package-acacia-storage = [
-    "acacia-editor/editor-package-acacia-storage",
+    "acacia-editor?/editor-package-acacia-storage",
     "acacia-editor-manifest/editor-package-acacia-storage",
     "acacia-editor-runtime/editor-package-acacia-storage",
 ]
 editor-package-acacia-behavior = [
-    "acacia-editor/editor-package-acacia-behavior",
+    "acacia-editor?/editor-package-acacia-behavior",
     "acacia-editor-manifest/editor-package-acacia-behavior",
     "acacia-editor-runtime/editor-package-acacia-behavior",
 ]
 editor-package-acacia-particles2d = [
     "editor-package-acacia-render2d",
-    "acacia-editor/editor-package-acacia-particles2d",
+    "acacia-editor?/editor-package-acacia-particles2d",
     "acacia-editor-manifest/editor-package-acacia-particles2d",
     "acacia-editor-runtime/editor-package-acacia-particles2d",
 ]
 editor-package-acacia-particles3d = [
     "editor-package-acacia-render3d",
-    "acacia-editor/editor-package-acacia-particles3d",
+    "acacia-editor?/editor-package-acacia-particles3d",
     "acacia-editor-manifest/editor-package-acacia-particles3d",
     "acacia-editor-runtime/editor-package-acacia-particles3d",
 ]
 editor-package-acacia-net = [
-    "acacia-editor/editor-package-acacia-net",
+    "acacia-editor?/editor-package-acacia-net",
     "acacia-editor-manifest/editor-package-acacia-net",
     "acacia-editor-runtime/editor-package-acacia-net",
 ]
 editor-package-acacia-collections = [
-    "acacia-editor/editor-package-acacia-collections",
+    "acacia-editor?/editor-package-acacia-collections",
     "acacia-editor-manifest/editor-package-acacia-collections",
     "acacia-editor-runtime/editor-package-acacia-collections",
+]
+editor-package-acacia-editor = [
+    "dep:acacia-editor",
+    "acacia-editor-manifest/editor-package-acacia-editor",
+    "acacia-editor-runtime/editor-package-acacia-editor",
 ]

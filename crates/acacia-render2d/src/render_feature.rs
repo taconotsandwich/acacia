@@ -531,6 +531,7 @@ fn clamp_to_i16(value: f32) -> i16 {
 
 /// Graph-resource name the lit sprite pass writes its second (normal) color
 /// attachment under. Consumed by `acacia-light2d`'s render feature.
+pub const SPRITE_COLOR_TARGET: &str = "sprite_color";
 pub const SPRITE_NORMAL_TARGET: &str = "sprite_normal";
 
 /// The render-feature wrapper. Registered with the render graph through
