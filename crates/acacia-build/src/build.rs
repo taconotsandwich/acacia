@@ -32,6 +32,8 @@ mod packages;
 mod runtime;
 #[path = "build/runtime_manifest.rs"]
 mod runtime_manifest;
+#[path = "build/runtime_stage.rs"]
+mod runtime_stage;
 #[path = "build/wasm.rs"]
 mod wasm;
 #[path = "build/web_bundle.rs"]
@@ -55,13 +57,15 @@ use managed::step_compile_csharp;
 use managed_tools::inject_source_generator_targets_with_extra_compile;
 use native_plugins::step_build_native_plugins;
 use packages::step_resolve_packages;
+use runtime::step_compile_runtime;
 #[cfg(test)]
 use runtime::{
-    prune_non_runtime_script_artifacts, runtime_cargo_features_for_build, runtime_cargo_subcommand,
-    runtime_cargo_target_args,
+    runtime_cargo_features_for_build, runtime_cargo_subcommand, runtime_cargo_target_args,
 };
-use runtime::{step_compile_runtime, step_link};
 use runtime_manifest::{step_copy_project_settings, step_write_runtime_manifest};
+#[cfg(test)]
+use runtime_stage::prune_non_runtime_script_artifacts;
+use runtime_stage::step_link;
 #[cfg(test)]
 use wasm::locked_wasm_bindgen_version_from_str;
 #[cfg(test)]
