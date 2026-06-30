@@ -456,6 +456,7 @@ fn service_undo_redo_restores_renamed_asset_files() {
     assert!(!project_dir.join("assets/custom/player.txt").exists());
 }
 
+#[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn service_undo_redo_timeline_track_and_clip_edits() {
     let temp = tempfile::tempdir().unwrap();
@@ -1161,6 +1162,7 @@ fn service_animation_clip2d_timing_edit_rewrites_asset_and_refreshes_surfaces() 
         .contains("frame_duration = 0.08333333333333333"));
 }
 
+#[cfg(feature = "editor-package-acacia-animation")]
 #[test]
 fn service_animation_clip3d_sample_rate_edit_rewrites_asset_and_refreshes_surfaces() {
     let temp = tempfile::tempdir().unwrap();

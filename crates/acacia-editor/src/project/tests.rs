@@ -6,7 +6,9 @@ use acacia_asset::ManifestEntry;
 use acacia_import::audio_importer::AudioImportSettings;
 use acacia_import::sprite_settings::SpriteImportSettings;
 use acacia_node::{NodeData, NodeHeader, NodeSettings};
+#[cfg(feature = "editor-package-acacia-video")]
 use image::codecs::gif::{GifEncoder, Repeat};
+#[cfg(feature = "editor-package-acacia-video")]
 use image::{Delay, Frame, Rgba, RgbaImage};
 use uuid::Uuid;
 
@@ -56,6 +58,7 @@ fn input_fingerprint_for_source(project_dir: &Path, source_file: &Path) -> Strin
     .unwrap()
 }
 
+#[cfg(feature = "editor-package-acacia-video")]
 fn tiny_gif_bytes() -> Vec<u8> {
     let mut bytes = Vec::new();
     {
@@ -1719,6 +1722,7 @@ fn script_namespace_from_project_name_is_csharp_valid() {
 
 /// Create a project plus a single unlit material, returning the project dir,
 /// state, the material's asset id, and the absolute material source file.
+#[cfg(feature = "editor-package-acacia-render")]
 fn project_with_material() -> (tempfile::TempDir, EditorState, String, PathBuf) {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -1731,6 +1735,7 @@ fn project_with_material() -> (tempfile::TempDir, EditorState, String, PathBuf) 
     (temp, state, asset_id.to_string(), source_file)
 }
 
+#[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn material_asset_exposes_editable_material_section() {
     let (_temp, state, asset_id, _file) = project_with_material();
@@ -2048,6 +2053,7 @@ fn selected_animation_view_opens_empty_animation_clip3d() {
     assert_eq!(view.lanes[1].group, "Curves");
 }
 
+#[cfg(feature = "editor-package-acacia-animation")]
 #[test]
 fn selected_animation_view_opens_animation_clip3d_curve_keys() {
     let temp = tempfile::tempdir().unwrap();
@@ -2221,6 +2227,7 @@ fn animation_clip2d_sample_rate_edit_rewrites_frame_duration() {
     assert_eq!(view.lanes[0].keys[1].time, 0.1);
 }
 
+#[cfg(feature = "editor-package-acacia-animation")]
 #[test]
 fn animation_clip3d_sample_rate_edit_rewrites_sample_rate() {
     let temp = tempfile::tempdir().unwrap();
@@ -3111,6 +3118,7 @@ fn timeline_move_clip_to_same_start_is_no_op() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn set_asset_field_rewrites_material_file() {
     let (_temp, mut state, asset_id, source_file) = project_with_material();
@@ -3128,6 +3136,7 @@ fn set_asset_field_rewrites_material_file() {
     assert!(after.contains("alpha_mode = \"opaque\""));
 }
 
+#[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn set_asset_field_can_set_absent_key() {
     let (_temp, mut state, asset_id, source_file) = project_with_material();
@@ -3142,6 +3151,7 @@ fn set_asset_field_can_set_absent_key() {
     assert!(after.contains("tiling = [2.0, 3.0]"));
 }
 
+#[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn set_asset_field_undo_restores_exact_prior_bytes() {
     let (_temp, mut state, asset_id, source_file) = project_with_material();
@@ -3160,6 +3170,7 @@ fn set_asset_field_undo_restores_exact_prior_bytes() {
     assert_eq!(std::fs::read(&source_file).unwrap(), after_edit);
 }
 
+#[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn set_asset_field_rejects_invalid_value() {
     let (_temp, mut state, asset_id, source_file) = project_with_material();
@@ -3184,6 +3195,7 @@ fn set_asset_field_rejects_invalid_value() {
     ));
 }
 
+#[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn set_asset_field_rejects_invalid_alpha_mode() {
     let (_temp, mut state, asset_id, _file) = project_with_material();
@@ -3670,6 +3682,7 @@ fn data_asset_with_unbuilt_schema_is_not_editable() {
     assert!(matches!(err, EditorProjectError::NotEditableDataAsset(_)));
 }
 
+#[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn material_header_wins_over_data_dispatch() {
     // A `.acaciadata` whose header is a material variant is edited through the
@@ -3744,6 +3757,10 @@ fn project_for_create(manifest: Option<&str>) -> (tempfile::TempDir, EditorState
     (temp, state)
 }
 
+#[cfg(any(
+    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-render2d"
+))]
 #[test]
 fn create_data_asset_writes_typed_defaults_and_imports() {
     let (temp, mut state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
@@ -3777,6 +3794,10 @@ fn create_data_asset_writes_typed_defaults_and_imports() {
         .any(|f| f.group == "LootData" && f.field_key == "value"));
 }
 
+#[cfg(any(
+    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-render2d"
+))]
 #[test]
 fn create_data_asset_accepts_fully_qualified_type_name() {
     let (_temp, mut state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
@@ -3801,6 +3822,10 @@ fn create_data_asset_rejects_when_no_manifest() {
     assert!(matches!(err, EditorProjectError::UnknownDataType(_)));
 }
 
+#[cfg(any(
+    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-render2d"
+))]
 #[test]
 fn create_data_asset_rejects_name_collision() {
     let (_temp, mut state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
@@ -3827,6 +3852,10 @@ fn refresh_populates_cached_data_asset_type_names() {
     );
 }
 
+#[cfg(any(
+    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-render2d"
+))]
 #[test]
 fn empty_field_set_writes_header_only() {
     let manifest = r#"{
@@ -3881,6 +3910,7 @@ fn import_rows(state: &EditorState, asset_id: &str) -> Vec<InspectorField> {
         .collect()
 }
 
+#[cfg(feature = "editor-package-acacia-video")]
 #[test]
 fn video_clip_asset_exposes_read_only_preview_metadata() {
     let temp = tempfile::tempdir().unwrap();
@@ -3930,6 +3960,7 @@ fn sprite_asset_exposes_editable_import_section() {
     assert_eq!(max_size.editor_kind, "int");
 }
 
+#[cfg(feature = "editor-package-acacia-audio")]
 #[test]
 fn audio_asset_exposes_editable_import_section() {
     let (_temp, state, asset_id, _file) = project_with_source("audio/music.wav", b"wav");
@@ -4101,6 +4132,7 @@ fn edit_import_field_rejects_invalid_value() {
     assert!(!sidecar.exists());
 }
 
+#[cfg(feature = "editor-package-acacia-audio")]
 #[test]
 fn edit_audio_field_validates_enum_grammar() {
     let (_temp, mut state, asset_id, _file) = project_with_source("audio/music.wav", b"wav");

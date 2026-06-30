@@ -1034,6 +1034,7 @@ fn host_refresh_route_rejects_missing_or_unknown_mode() {
     assert!(error.message.contains("unknown asset refresh mode"));
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn host_routes_ui_document_element_field_edit() {
     let temp = tempfile::tempdir().unwrap();
@@ -1083,6 +1084,7 @@ fn host_routes_ui_document_element_field_edit() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn host_routes_ui_document_stylesheet_field_edit() {
     let temp = tempfile::tempdir().unwrap();
@@ -1168,6 +1170,7 @@ fn host_routes_css_asset_stylesheet_field_edit() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn host_routes_ui_document_style_property_edit() {
     let temp = tempfile::tempdir().unwrap();
@@ -1206,6 +1209,7 @@ fn host_routes_ui_document_style_property_edit() {
     assert!(markup.contains("#panel-root { padding: 20px; }"));
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn host_routes_ui_document_template_insert_and_undo() {
     let temp = tempfile::tempdir().unwrap();
@@ -1270,6 +1274,7 @@ fn host_routes_ui_document_template_insert_and_undo() {
     assert!(!undone_markup.contains("data-acacia-id=\"image\""));
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
     let temp = tempfile::tempdir().unwrap();
@@ -2707,6 +2712,7 @@ fn host_script_change_policy_accepts_only_v1_names() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn host_lists_builtin_importer_descriptors() {
     let temp = tempfile::tempdir().unwrap();

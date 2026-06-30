@@ -21,10 +21,9 @@ use crate::state::{
     AssetEntry, AssetLifecycleState, ConsoleLevel, EditorState, InspectorField, Node,
 };
 #[cfg(test)]
-use crate::state::{
-    NodeDimension, ScriptBehaviorEntry, ScriptDimension, TimelineClipView, TimelineSampleEdit,
-    TimelineSampleValue, TimelineTrackView,
-};
+use crate::state::{NodeDimension, ScriptBehaviorEntry, ScriptDimension};
+#[cfg(all(test, feature = "editor-package-acacia-timeline"))]
+use crate::state::{TimelineClipView, TimelineSampleEdit, TimelineSampleValue, TimelineTrackView};
 
 #[path = "project/asset_create.rs"]
 mod asset_create;
@@ -111,7 +110,7 @@ use scripts::{
 pub use settings::set_project_setting_journaled;
 #[cfg(test)]
 use std::process::Command;
-#[cfg(test)]
+#[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 use timeline::parse_timeline_tracks;
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 use timeline::sample_timeline_table;
