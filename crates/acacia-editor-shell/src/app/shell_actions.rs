@@ -10,7 +10,7 @@ use crate::{EditorBridge, MainWindow};
 use super::command_helpers::run_command;
 use super::model_helpers::string_model;
 use super::surface_sync::set_text_input_focused_surfaces;
-use super::world_is_dirty;
+use super::world_lifecycle::world_is_dirty;
 
 pub(super) fn wire_shell_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
     let bridge = window.global::<EditorBridge>();
