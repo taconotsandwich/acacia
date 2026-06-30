@@ -1,8 +1,10 @@
 use std::path::PathBuf;
 
+use acacia_core::Entity;
 use acacia_editor_runtime::RuntimeUiCanvasSnapshot;
 use acacia_loader::{AssetServer, BinaryCatalog, LocalProvider};
 use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry, NodeFile};
+use acacia_render::camera::Camera3D;
 use acacia_render::components::MeshFilter;
 
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -325,5 +327,23 @@ impl ViewportRenderer {
                     .is_some()
             })
             .count()
+    }
+
+    /// Disable every `Camera3D` except the editor camera, so the editor view is
+    /// the only one rendered (the world's own cameras are for play, not editing).
+    fn disable_world_cameras(&mut self) {
+        let others: Vec<Entity> = self
+            .app
+            .world
+            .iter_all_instances::<Camera3D>()
+            .iter()
+            .map(|(entity, _)| *entity)
+            .filter(|entity| *entity != self.camera)
+            .collect();
+        for entity in others {
+            if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(entity) {
+                camera.enabled = false;
+            }
+        }
     }
 }
