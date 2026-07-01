@@ -1,5 +1,7 @@
 #[path = "inspection/args.rs"]
 mod args;
+#[path = "inspection/components.rs"]
+mod components;
 #[path = "inspection/registry.rs"]
 mod registry;
 #[path = "inspection/schema.rs"]
@@ -9,9 +11,8 @@ mod scripts;
 
 use args::{component_type_arg, node_targets_arg, property_path_arg};
 use schema::{
-    attached_component_descriptors, component_descriptor, component_schema_value,
-    inspector_context_value, missing_component_manifest_response, property_value_for_field,
-    property_value_to_edit_string,
+    component_descriptor, inspector_context_value, missing_component_manifest_response,
+    property_value_for_field, property_value_to_edit_string,
 };
 use scripts::node_scripts_value;
 
@@ -132,104 +133,6 @@ impl EditorHost {
             );
         }
         EditorHostResponse::success(Some(context))
-    }
-
-    fn inspector_component_schemas_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let snapshot = self.service.snapshot();
-        let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Node '{entity}' was not found."),
-            );
-        };
-        let schemas = self
-            .service
-            .component_manifest()
-            .map(|manifest| {
-                attached_component_descriptors(node, manifest)
-                    .into_iter()
-                    .map(component_schema_value)
-                    .collect()
-            })
-            .unwrap_or_default();
-        EditorHostResponse::success(Some(EditorHostValue::List(schemas)))
-    }
-
-    fn inspector_attachable_components_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let snapshot = self.service.snapshot();
-        let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Node '{entity}' was not found."),
-            );
-        };
-        let schemas = self
-            .service
-            .component_manifest()
-            .map(|manifest| {
-                manifest
-                    .components
-                    .iter()
-                    .filter(|descriptor| {
-                        descriptor.classification.authoring
-                            && !descriptor.classification.hidden
-                            && !node.components.contains_key(&descriptor.name)
-                    })
-                    .map(component_schema_value)
-                    .collect()
-            })
-            .unwrap_or_default();
-        EditorHostResponse::success(Some(EditorHostValue::List(schemas)))
-    }
-
-    fn inspector_attach_component_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let component = match self.inspector_component_name_arg(request) {
-            Ok(component) => component,
-            Err(response) => return response,
-        };
-        command_response(
-            self.service.attach_component_to_node(&entity, &component),
-            None,
-        )
-    }
-
-    fn inspector_remove_component_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let component = match self.inspector_component_name_arg(request) {
-            Ok(component) => component,
-            Err(response) => return response,
-        };
-        command_response(
-            self.service.remove_component_from_node(&entity, &component),
-            None,
-        )
     }
 
     fn inspector_get_value_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -459,23 +362,5 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(self.service.revert_all_instance_overrides(&entity), None)
-    }
-
-    fn inspector_component_name_arg(
-        &self,
-        request: &EditorHostRequest,
-    ) -> Result<String, EditorHostResponse> {
-        let component = component_type_arg(request)?;
-        let Some(manifest) = self.service.component_manifest() else {
-            return Err(missing_component_manifest_response());
-        };
-        component_descriptor(manifest, &component)
-            .map(|descriptor| descriptor.name.clone())
-            .ok_or_else(|| {
-                EditorHostResponse::error(
-                    EditorHostErrorKind::State,
-                    format!("Component '{component}' is not in the descriptor manifest."),
-                )
-            })
     }
 }

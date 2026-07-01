@@ -71,6 +71,7 @@ impl PlayModeBackend for LogPlayBackend {
 fn inspector_schema_values_are_split_from_route_dispatch() {
     let route_src = include_str!("routes/inspection.rs");
     let args_src = include_str!("routes/inspection/args.rs");
+    let components_src = include_str!("routes/inspection/components.rs");
     let registry_src = include_str!("routes/inspection/registry.rs");
     let schema_src = include_str!("routes/inspection/schema.rs");
     let schema_value_src = include_str!("routes/inspection/schema/value.rs");
@@ -79,6 +80,10 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
     assert!(
         route_src.contains("#[path = \"inspection/args.rs\"]\nmod args;"),
         "inspection routes must keep request argument parsing in a focused submodule"
+    );
+    assert!(
+        route_src.contains("#[path = \"inspection/components.rs\"]\nmod components;"),
+        "inspection routes must keep component lifecycle routes in a focused submodule"
     );
     assert!(
         route_src.contains("#[path = \"inspection/registry.rs\"]\nmod registry;"),
@@ -120,6 +125,22 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
         assert!(
             !schema_src.contains(&format!("pub(super) fn {helper}(")),
             "inspection schema module must not own value helper `{helper}`"
+        );
+    }
+    for helper in [
+        "inspector_component_schemas_route",
+        "inspector_attachable_components_route",
+        "inspector_attach_component_route",
+        "inspector_remove_component_route",
+        "inspector_component_name_arg",
+    ] {
+        assert!(
+            components_src.contains(&format!("pub(super) fn {helper}(")),
+            "inspection components module must own `{helper}`"
+        );
+        assert!(
+            !route_src.contains(&format!("fn {helper}(")),
+            "inspection route dispatch must not own component lifecycle helper `{helper}`"
         );
     }
     for helper in [
