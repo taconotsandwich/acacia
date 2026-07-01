@@ -131,12 +131,27 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
 #[test]
 fn world_transform_routes_are_split_from_world_dispatch() {
     let world_src = include_str!("routes/world.rs");
+    let node_assets_src = include_str!("routes/world/node_assets.rs");
     let transforms_src = include_str!("routes/world/transforms.rs");
 
+    assert!(
+        world_src.contains("#[path = \"world/node_assets.rs\"]\nmod node_assets;"),
+        "world routes must keep node-asset behavior in a focused submodule"
+    );
     assert!(
         world_src.contains("#[path = \"world/transforms.rs\"]\nmod transforms;"),
         "world routes must keep transform read/write behavior in a focused submodule"
     );
+    for helper in ["node_asset_instantiate_route", "node_asset_create_route"] {
+        assert!(
+            node_assets_src.contains(&format!("pub(super) fn {helper}(")),
+            "world node-asset module must own `{helper}`"
+        );
+        assert!(
+            !world_src.contains(&format!("fn {helper}(")),
+            "world route dispatch must not own node-asset helper `{helper}`"
+        );
+    }
     for helper in [
         "node_transform_2d_route",
         "node_transform_3d_route",

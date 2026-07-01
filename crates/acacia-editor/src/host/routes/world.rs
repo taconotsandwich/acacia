@@ -1,3 +1,5 @@
+#[path = "world/node_assets.rs"]
+mod node_assets;
 #[path = "world/transforms.rs"]
 mod transforms;
 
@@ -316,33 +318,6 @@ impl EditorHost {
         }
     }
 
-    fn node_asset_instantiate_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let node_asset_path = match string_arg(request, "nodeAssetPath") {
-            Ok(path) => path,
-            Err(response) => return response,
-        };
-        let parent = optional_string_arg(request, "parent");
-        match self
-            .service
-            .instantiate_node_asset(&node_asset_path, parent)
-        {
-            Ok(id) => EditorHostResponse::success(Some(EditorHostValue::String(id))),
-            Err(result) => command_response(result, None),
-        }
-    }
-
-    fn node_asset_create_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let node_id = match string_arg(request, "node") {
-            Ok(node_id) => node_id,
-            Err(response) => return response,
-        };
-        let name = match string_arg(request, "name") {
-            Ok(name) => name,
-            Err(response) => return response,
-        };
-        let (result, path) = self.service.create_node_asset(&node_id, &name);
-        command_response(result, path.map(EditorHostValue::String))
-    }
     fn set_component_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
