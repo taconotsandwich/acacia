@@ -4,7 +4,7 @@ use std::path::Path;
 use acacia_core::AssetId;
 use acacia_loader::{BinaryCatalog, Catalog, TomlCatalog};
 
-use crate::error::CliError;
+use crate::error::BuildError;
 
 // ---------------------------------------------------------------------------
 // ValidationError
@@ -65,14 +65,14 @@ impl fmt::Display for ValidationError {
 // Loading helpers
 // ---------------------------------------------------------------------------
 
-fn load_catalog(path: &Path) -> Result<Box<dyn Catalog>, CliError> {
+fn load_catalog(path: &Path) -> Result<Box<dyn Catalog>, BuildError> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
 
     match ext {
         "toml" => {
             let content = std::fs::read_to_string(path)?;
             let catalog = TomlCatalog::from_toml(&content).map_err(|e| {
-                CliError::Other(format!("failed to parse catalog {}: {e}", path.display()))
+                BuildError::Other(format!("failed to parse catalog {}: {e}", path.display()))
             })?;
             Ok(Box::new(catalog))
         }
@@ -81,7 +81,7 @@ fn load_catalog(path: &Path) -> Result<Box<dyn Catalog>, CliError> {
             let catalog = BinaryCatalog::from_bytes(&bytes)?;
             Ok(Box::new(catalog))
         }
-        _ => Err(CliError::Other(format!(
+        _ => Err(BuildError::Other(format!(
             "unsupported catalog format for {}: expected .toml or .bin",
             path.display()
         ))),
@@ -92,7 +92,7 @@ fn load_catalog(path: &Path) -> Result<Box<dyn Catalog>, CliError> {
 // Validation
 // ---------------------------------------------------------------------------
 
-pub fn validate_dlc(dlc_path: &Path, base_path: &Path) -> Result<Vec<ValidationError>, CliError> {
+pub fn validate_dlc(dlc_path: &Path, base_path: &Path) -> Result<Vec<ValidationError>, BuildError> {
     let base = load_catalog(base_path)?;
     let dlc = load_catalog(dlc_path)?;
 

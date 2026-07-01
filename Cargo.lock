@@ -190,10 +190,8 @@ version = "0.1.0"
 dependencies = [
  "acacia-asset",
  "acacia-build",
- "acacia-core",
  "acacia-editor-cli",
  "acacia-import-cli",
- "acacia-loader",
  "acacia-node",
  "acacia-pkg",
  "acacia-project",

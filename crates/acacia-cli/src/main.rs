@@ -2,16 +2,14 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-#[cfg(feature = "build")]
-use acacia_build::cmd_build;
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_build::TargetPlatform;
+#[cfg(feature = "build")]
+use acacia_build::{cmd_build, validate_dlc};
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::migrate::{cmd_migrate_rename_materials, cmd_migrate_settings};
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
-#[cfg(feature = "build")]
-use acacia_cli::validate_dlc::validate_dlc;
 #[cfg(feature = "editor")]
 use acacia_editor_cli::{cmd_editor, EditorAction};
 #[cfg(feature = "import")]
@@ -282,7 +280,7 @@ fn main() {
                         eprintln!("{} validation error(s) found", errors.len());
                         std::process::exit(1);
                     }
-                    Err(e) => Err(e),
+                    Err(e) => Err(e.into()),
                 }
             } else {
                 let profile = match profile.parse() {

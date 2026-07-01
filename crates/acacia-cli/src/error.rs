@@ -24,10 +24,6 @@ pub enum CliError {
     #[error(transparent)]
     Node(#[from] acacia_node::NodeError),
 
-    #[cfg(feature = "build")]
-    #[error(transparent)]
-    Asset(#[from] acacia_loader::AssetError),
-
     #[error(transparent)]
     Io(#[from] std::io::Error),
 
