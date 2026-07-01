@@ -1,5 +1,5 @@
 use super::*;
-use crate::state::{EditorStateError, ScriptAttachRule};
+use crate::state::{ConsoleLevel, EditorState, EditorStateError, Node, ScriptAttachRule};
 use acacia_api_desc::{DescriptorValue, FieldType};
 use acacia_asset::ManifestEntry;
 #[cfg(feature = "editor-package-acacia-audio")]
@@ -54,6 +54,40 @@ fn animation_and_timeline_project_modules_are_package_split() {
         lifecycle_src.contains("use super::animation::animation_clip_inspector_fields;")
             && lifecycle_src.contains("use super::timeline::timeline_inspector_fields;"),
         "asset lifecycle must source Animation and Timeline inspector rows from their owning modules"
+    );
+}
+
+#[test]
+fn project_lifecycle_is_split_from_project_facade() {
+    let project_src = include_str!("../project.rs");
+    let lifecycle_src = include_str!("lifecycle.rs");
+
+    assert!(
+        project_src.contains("#[path = \"project/lifecycle.rs\"]\nmod lifecycle;"),
+        "project facade must declare the focused lifecycle module"
+    );
+    for token in [
+        "open_project_into_state",
+        "create_project_into_state",
+        "save_project_world_from_state",
+        "load_project_world_file",
+    ] {
+        assert!(
+            lifecycle_src.contains(&format!("pub fn {token}(")),
+            "project lifecycle module must own `{token}`"
+        );
+        assert!(
+            !project_src.contains(&format!("pub fn {token}(")),
+            "project facade must not own lifecycle function `{token}`"
+        );
+    }
+    assert!(
+        lifecycle_src.contains("pub struct LoadedProjectInfo"),
+        "project lifecycle module must own LoadedProjectInfo"
+    );
+    assert!(
+        !project_src.contains("pub struct LoadedProjectInfo"),
+        "project facade must not own LoadedProjectInfo"
     );
 }
 
