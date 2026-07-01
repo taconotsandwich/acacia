@@ -8,12 +8,13 @@
 
 use std::{path::PathBuf, rc::Rc};
 
-use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::model::{DockNode, DockTree, DropPosition, Side};
 use super::persist;
+use super::projection::{replace_model_rows, splitter_slot};
 use super::registry::{self, PanelRole, Region};
-use super::solve::{self, Layout, LeafLayout, Size, SplitterLayout};
+use super::solve::{self, Layout, LeafLayout, Size};
 use crate::{EditorBridge, LeafSlot, MainWindow, SplitterSlot, TabSlot, WindowMenuEntry};
 
 /// Fallback minimum leaf extent (px) when a leaf has no known panel role.
@@ -643,46 +644,6 @@ impl DockState {
     }
 }
 
-/// Push `rows` into a persistent [`VecModel`] without ever swapping the model
-/// handle: update each row in place when the length is unchanged (so bound
-/// delegates survive — keyboard focus included), and only replace the inner
-/// vector wholesale when the length differs. The `ModelRc` the bridge holds is
-/// never recreated, so the inspector and dock surfaces keep focus across the
-/// common same-length refresh.
-pub(crate) fn replace_model_rows<T: Clone + 'static>(model: &VecModel<T>, rows: Vec<T>) {
-    if model.row_count() == rows.len() {
-        for (index, row) in rows.into_iter().enumerate() {
-            model.set_row_data(index, row);
-        }
-    } else {
-        model.set_vec(rows);
-    }
-}
-
-/// Encode a [`DropPosition`] as the bridge's `panel-drag-hovered-zone` int:
-/// 0 = Center, 1 = Left, 2 = Right, 3 = Top, 4 = Bottom. (-1, written by the
-/// caller, means "no leaf hovered".) Kept beside the drag handlers so the encoding
-/// stays in one place; the Slint overlay decodes the same scheme.
-pub(crate) fn zone_to_int(position: DropPosition) -> i32 {
-    match position {
-        DropPosition::Center => 0,
-        DropPosition::Edge(Side::Left) => 1,
-        DropPosition::Edge(Side::Right) => 2,
-        DropPosition::Edge(Side::Top) => 3,
-        DropPosition::Edge(Side::Bottom) => 4,
-    }
-}
-
-fn splitter_slot(sp: &SplitterLayout) -> SplitterSlot {
-    SplitterSlot {
-        x: sp.rect.x,
-        y: sp.rect.y,
-        w: sp.rect.w,
-        h: sp.rect.h,
-        vertical: sp.vertical,
-    }
-}
-
 fn node_min_extent(node: &DockNode, vertical_splitter: bool, state: &DockState) -> f32 {
     match node {
         DockNode::Leaf { tabs, .. } => {
@@ -705,10 +666,12 @@ fn node_min_extent(node: &DockNode, vertical_splitter: bool, state: &DockState) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dock::projection::zone_to_int;
     use crate::dock::registry::{
         ASSETS, ASSET_PREVIEW, GAME_VIEW, INSPECTOR, LOG, PROFILER, TASKS, TIMELINE, VIEWPORT,
         WORLD_HIERARCHY,
     };
+    use slint::Model;
     use std::fs;
     use std::path::{Path, PathBuf};
 

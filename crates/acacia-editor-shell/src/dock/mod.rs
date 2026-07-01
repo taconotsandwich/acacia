@@ -10,6 +10,7 @@
 pub mod bind;
 pub mod model;
 pub mod persist;
+pub(crate) mod projection;
 pub mod registry;
 pub mod sinks;
 pub mod solve;

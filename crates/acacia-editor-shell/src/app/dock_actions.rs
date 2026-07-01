@@ -219,7 +219,7 @@ pub(super) fn wire_dock(
                 Some(leaf) => {
                     let zone = state
                         .hover_zone_for_panel(leaf, panel.as_str(), ax, ay)
-                        .map(dock::bind::zone_to_int)
+                        .map(dock::projection::zone_to_int)
                         .unwrap_or(-1);
                     bridge.set_panel_drag_hovered_leaf(leaf as i32);
                     bridge.set_panel_drag_hovered_zone(zone);

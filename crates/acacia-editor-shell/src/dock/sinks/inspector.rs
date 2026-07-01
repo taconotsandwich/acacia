@@ -7,7 +7,7 @@ use acacia_editor::state::{
 };
 use slint::{Color, Model, ModelRc, SharedString, VecModel};
 
-use crate::dock::bind::replace_model_rows;
+use crate::dock::projection::replace_model_rows;
 use crate::{EditorBridge, InspectorRow};
 
 #[cfg(feature = "editor-package-acacia-ui")]

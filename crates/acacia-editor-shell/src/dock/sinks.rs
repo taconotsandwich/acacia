@@ -65,7 +65,7 @@ use slint::Color;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 #[cfg(test)]
-use crate::dock::bind::replace_model_rows;
+use crate::dock::projection::replace_model_rows;
 use crate::thumbnails::ThumbnailCache;
 #[cfg(test)]
 use crate::InspectorRow;
