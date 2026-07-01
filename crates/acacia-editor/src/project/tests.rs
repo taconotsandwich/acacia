@@ -92,6 +92,38 @@ fn timeline_sampling_is_split_from_timeline_authoring() {
     }
 }
 
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[test]
+fn timeline_view_is_split_from_timeline_authoring() {
+    let timeline_src = include_str!("timeline.rs");
+    let view_src = include_str!("timeline/view.rs");
+
+    assert!(
+        timeline_src.contains("#[path = \"timeline/view.rs\"]\nmod view;"),
+        "timeline module must keep panel and inspector shaping in a focused submodule"
+    );
+    assert!(
+        timeline_src.contains("pub(crate) use view::selected_timeline_view;")
+            && timeline_src.contains("pub(super) use view::timeline_inspector_fields;"),
+        "timeline module must re-export view and inspector entry points through the existing API"
+    );
+    for token in [
+        "pub(in crate::project) fn parse_timeline_tracks(",
+        "pub(in crate::project) fn timeline_inspector_fields(",
+        "pub(crate) fn selected_timeline_view(",
+        "fn selected_timeline_asset_view(",
+    ] {
+        assert!(
+            view_src.contains(token),
+            "timeline view module must own `{token}`"
+        );
+        assert!(
+            !timeline_src.contains(token),
+            "timeline authoring module must not own view token `{token}`"
+        );
+    }
+}
+
 #[test]
 fn project_asset_import_and_mesh_creation_are_split_from_facade() {
     let project_src = include_str!("../project.rs");
