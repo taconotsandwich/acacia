@@ -205,12 +205,14 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
         field,
         value
     );
+    #[cfg(feature = "editor-package-acacia-ui")]
     forward2!(
         on_select_ui_element,
         invoke_select_ui_element,
         asset,
         element
     );
+    #[cfg(feature = "editor-package-acacia-ui")]
     forward4!(
         on_edit_ui_element_field,
         invoke_edit_ui_element_field,
@@ -227,6 +229,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
         field,
         value
     );
+    #[cfg(feature = "editor-package-acacia-ui")]
     forward3!(
         on_edit_css_stylesheet_field,
         invoke_edit_css_stylesheet_field,
@@ -234,6 +237,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
         field,
         value
     );
+    #[cfg(feature = "editor-package-acacia-ui")]
     forward3!(
         on_insert_ui_template,
         invoke_insert_ui_template,
@@ -241,11 +245,13 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
         parent,
         template
     );
+    #[cfg(feature = "editor-package-acacia-ui")]
     forward1!(
         on_prepare_ui_document_authoring,
         invoke_prepare_ui_document_authoring,
         asset
     );
+    #[cfg(feature = "editor-package-acacia-ui")]
     forward0!(
         on_toggle_ui_document_section,
         invoke_toggle_ui_document_section
@@ -345,6 +351,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     forward1!(on_create_data_asset, invoke_create_data_asset, type_name);
     forward0!(on_create_animation_clip, invoke_create_animation_clip);
     forward0!(on_create_timeline, invoke_create_timeline);
+    #[cfg(feature = "editor-package-acacia-ui")]
     forward0!(on_create_ui_document, invoke_create_ui_document);
     forward0!(on_create_script, invoke_create_script);
     forward1!(

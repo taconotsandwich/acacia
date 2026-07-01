@@ -2241,6 +2241,7 @@ fn hierarchy_rows_have_no_active_toggle() {
 #[test]
 fn node_asset_inspector_actions_are_not_ui_package_owned() {
     let app_src = include_str!("../app.rs");
+    let floating_forwarders_src = include_str!("floating_forwarders.rs");
     let inspector_actions_src = include_str!("inspector_actions.rs");
     let node_asset_actions_src = include_str!("inspector_node_asset_actions.rs");
     let ui_actions_src = include_str!("inspector_ui_actions.rs");
@@ -2266,6 +2267,32 @@ fn node_asset_inspector_actions_are_not_ui_package_owned() {
             && !ui_actions_src.contains("set_node_asset_node_field"),
         "UI inspector actions must not own package-neutral Node asset editing"
     );
+    assert!(
+        floating_forwarders_src.contains("forward4!(\n        on_edit_node_asset_field")
+            && !floating_forwarders_src.contains(
+                "#[cfg(feature = \"editor-package-acacia-ui\")]\n    forward4!(\n        on_edit_node_asset_field"
+            ),
+        "floating Node asset edit forwarding must remain package-neutral"
+    );
+    for callback in [
+        "on_select_ui_element",
+        "on_edit_ui_element_field",
+        "on_edit_css_stylesheet_field",
+        "on_insert_ui_template",
+        "on_prepare_ui_document_authoring",
+        "on_toggle_ui_document_section",
+        "on_create_ui_document",
+    ] {
+        let gated = format!("#[cfg(feature = \"editor-package-acacia-ui\")]\n    forward");
+        let callback_index = floating_forwarders_src
+            .find(callback)
+            .unwrap_or_else(|| panic!("floating forwarders must mention `{callback}`"));
+        let prefix_start = callback_index.saturating_sub(80);
+        assert!(
+            floating_forwarders_src[prefix_start..callback_index].contains(gated.as_str()),
+            "floating forwarder `{callback}` must be UI-package gated"
+        );
+    }
 }
 
 /// The editor has one live-world hierarchy and one asset-local structure
