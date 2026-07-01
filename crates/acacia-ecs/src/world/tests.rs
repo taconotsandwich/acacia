@@ -1,0 +1,1760 @@
+use super::*;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Position {
+    x: f32,
+    y: f32,
+    z: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Velocity {
+    x: f32,
+    y: f32,
+    z: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Health {
+    hp: u32,
+}
+
+fn world_with_components() -> World {
+    let mut world = World::new();
+    world.register_component::<Position>("Position");
+    world.register_component::<Velocity>("Velocity");
+    world.register_component::<Health>("Health");
+    world
+}
+
+#[test]
+fn spawn_returns_valid_entity() {
+    let mut world = World::new();
+    let e = world.spawn();
+    assert_eq!(e.generation(), 1);
+    assert_eq!(e.index(), 0);
+}
+
+#[test]
+fn multiple_spawns_unique() {
+    let mut world = World::new();
+    let e0 = world.spawn();
+    let e1 = world.spawn();
+    let e2 = world.spawn();
+    assert_ne!(e0.index(), e1.index());
+    assert_ne!(e1.index(), e2.index());
+    assert_ne!(e0.index(), e2.index());
+}
+
+#[test]
+fn is_alive_true_for_live() {
+    let mut world = World::new();
+    let e = world.spawn();
+    assert!(world.is_alive(e));
+}
+
+#[test]
+fn is_alive_false_after_despawn() {
+    let mut world = World::new();
+    let e = world.spawn();
+    world.despawn(e);
+    assert!(!world.is_alive(e));
+}
+
+#[test]
+fn despawn_recycles_index() {
+    let mut world = World::new();
+    let e1 = world.spawn();
+    let idx = e1.index();
+    world.despawn(e1);
+    let e2 = world.spawn();
+    assert_eq!(e2.index(), idx);
+    assert_eq!(e2.generation(), 2);
+}
+
+#[test]
+fn stale_handle_fails() {
+    let mut world = World::new();
+    let e1 = world.spawn();
+    world.despawn(e1);
+    let e2 = world.spawn();
+
+    assert!(!world.is_alive(e1), "old handle must be stale");
+    assert!(world.is_alive(e2), "recycled entity must be alive");
+    assert_eq!(e1.index(), e2.index());
+    assert_ne!(e1.generation(), e2.generation());
+}
+
+#[test]
+fn freelist_lifo() {
+    let mut world = World::new();
+    let e0 = world.spawn();
+    let e1 = world.spawn();
+    let e2 = world.spawn();
+
+    world.despawn(e0);
+    world.despawn(e1);
+    world.despawn(e2);
+
+    // LIFO: e2 was pushed last, popped first.
+    let r0 = world.spawn();
+    let r1 = world.spawn();
+    let r2 = world.spawn();
+
+    assert_eq!(r0.index(), e2.index());
+    assert_eq!(r1.index(), e1.index());
+    assert_eq!(r2.index(), e0.index());
+}
+
+#[test]
+fn entity_id_assignment() {
+    let mut world = World::new();
+    let e = world.spawn();
+    let id = world.assign_id(e);
+    assert_eq!(world.lookup_by_id(id), Some(e));
+    assert_eq!(world.get_entity_id(e), Some(id));
+}
+
+#[test]
+fn entity_id_removed_on_despawn() {
+    let mut world = World::new();
+    let e = world.spawn();
+    let id = world.assign_id(e);
+    world.despawn(e);
+    assert_eq!(world.lookup_by_id(id), None);
+}
+
+#[test]
+fn add_and_get_component() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    let pos = Position {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    };
+    world.add_component(e, pos);
+    assert_eq!(world.get_component::<Position>(e), Some(&pos));
+}
+
+#[test]
+fn add_component_moves_archetype() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    world.add_component(
+        e,
+        Position {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+    world.add_component(
+        e,
+        Velocity {
+            x: 0.0,
+            y: 1.0,
+            z: 0.0,
+        },
+    );
+
+    let meta = world.entities[e.index() as usize];
+    let table = world.archetypes.get(meta.archetype_id);
+    let pos_tid = ComponentTypeId::of::<Position>();
+    let vel_tid = ComponentTypeId::of::<Velocity>();
+    assert!(table.has_component(pos_tid));
+    assert!(table.has_component(vel_tid));
+}
+
+#[test]
+fn remove_component_moves_archetype() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    world.add_component(
+        e,
+        Position {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+        },
+    );
+    world.add_component(
+        e,
+        Velocity {
+            x: 4.0,
+            y: 5.0,
+            z: 6.0,
+        },
+    );
+
+    let removed = world.remove_component::<Position>(e);
+    assert!(removed);
+    assert!(world.get_component::<Position>(e).is_none());
+    assert_eq!(
+        world.get_component::<Velocity>(e),
+        Some(&Velocity {
+            x: 4.0,
+            y: 5.0,
+            z: 6.0
+        })
+    );
+}
+
+#[test]
+fn get_component_mut_modifies() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    world.add_component(e, Health { hp: 100 });
+
+    if let Some(h) = world.get_component_mut::<Health>(e) {
+        h.hp = 50;
+    }
+
+    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 50 }));
+}
+
+#[test]
+fn multiple_entities_same_archetype() {
+    let mut world = world_with_components();
+    let e0 = world.spawn();
+    let e1 = world.spawn();
+    let e2 = world.spawn();
+
+    world.add_component(
+        e0,
+        Position {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+    world.add_component(
+        e1,
+        Position {
+            x: 2.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+    world.add_component(
+        e2,
+        Position {
+            x: 3.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+
+    assert_eq!(
+        world.get_component::<Position>(e0),
+        Some(&Position {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0
+        })
+    );
+    assert_eq!(
+        world.get_component::<Position>(e1),
+        Some(&Position {
+            x: 2.0,
+            y: 0.0,
+            z: 0.0
+        })
+    );
+    assert_eq!(
+        world.get_component::<Position>(e2),
+        Some(&Position {
+            x: 3.0,
+            y: 0.0,
+            z: 0.0
+        })
+    );
+}
+
+#[test]
+fn despawn_cleans_components() {
+    let mut world = world_with_components();
+    let e0 = world.spawn();
+    let e1 = world.spawn();
+
+    world.add_component(
+        e0,
+        Position {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+    world.add_component(
+        e1,
+        Position {
+            x: 2.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+
+    // Both are in the same archetype.
+    let meta0 = world.entities[e0.index() as usize];
+    let archetype_id = meta0.archetype_id;
+    assert_eq!(world.archetypes.get(archetype_id).len(), 2);
+
+    world.despawn(e0);
+    assert_eq!(world.archetypes.get(archetype_id).len(), 1);
+}
+
+#[test]
+fn overwrite_existing_component() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    world.add_component(e, Health { hp: 100 });
+    world.add_component(e, Health { hp: 42 });
+    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 42 }));
+}
+
+#[test]
+fn despawn_reserved_entity_before_flush() {
+    let mut world = World::new();
+    let e = world.reserve_entity();
+    assert!(world.is_alive(e));
+    assert!(world.despawn(e));
+    assert!(!world.is_alive(e));
+}
+
+#[test]
+fn reserve_then_flush_then_despawn() {
+    let mut world = World::new();
+    let e = world.reserve_entity();
+    world.flush_reserved_entity(e);
+    assert!(world.is_alive(e));
+    assert!(world.despawn(e));
+    assert!(!world.is_alive(e));
+}
+
+#[test]
+fn forged_entity_with_freed_generation_is_not_alive() {
+    let mut world = World::new();
+    let e = world.spawn();
+    let index = e.index();
+    assert!(world.despawn(e));
+
+    let freed_generation = world.entities[index as usize].generation;
+    let forged = Entity::new(index, freed_generation);
+    assert!(
+        !world.is_alive(forged),
+        "despawned slots must stay dead until spawn marks them alive again"
+    );
+}
+
+#[test]
+fn reserved_entity_can_receive_component_before_flush() {
+    let mut world = world_with_components();
+    let e = world.reserve_entity();
+    world.add_component(e, Health { hp: 7 });
+
+    assert!(world.is_alive(e));
+    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 7 }));
+
+    world.flush_reserved_entity(e);
+    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 7 }));
+}
+
+#[test]
+fn flush_reserved_entity_double_call_is_noop() {
+    let mut world = World::new();
+    let e = world.reserve_entity();
+    world.flush_reserved_entity(e);
+    world.flush_reserved_entity(e);
+    assert!(world.is_alive(e));
+    assert_eq!(world.alive_count(), 1);
+}
+
+#[test]
+fn assign_specific_id_and_lookup() {
+    let mut world = World::new();
+    let e = world.spawn();
+    let id = Uuid::parse_str("12345678-1234-1234-1234-123456789abc").unwrap();
+    world.assign_specific_id(e, id);
+    assert_eq!(world.get_entity_id(e), Some(id));
+    assert_eq!(world.lookup_by_id(id), Some(e));
+}
+
+#[test]
+#[should_panic(expected = "UUID already in use")]
+fn assign_specific_id_duplicate_panics() {
+    let mut world = World::new();
+    let e1 = world.spawn();
+    let e2 = world.spawn();
+    let id = Uuid::parse_str("12345678-1234-1234-1234-123456789abc").unwrap();
+    world.assign_specific_id(e1, id);
+    world.assign_specific_id(e2, id);
+}
+
+#[test]
+#[should_panic(expected = "entity is not alive")]
+fn assign_specific_id_dead_entity_panics() {
+    let mut world = World::new();
+    let e = world.spawn();
+    world.despawn(e);
+    let id = Uuid::parse_str("12345678-1234-1234-1234-123456789abc").unwrap();
+    world.assign_specific_id(e, id);
+}
+
+#[test]
+fn test_add_component_by_id_success() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    let pos = Position {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    };
+    let type_id = ComponentTypeId::of::<Position>();
+    let result = unsafe {
+        world.add_component_by_id(
+            e,
+            type_id,
+            &pos as *const Position as *const u8,
+            std::mem::size_of::<Position>(),
+        )
+    };
+    assert!(result.is_ok());
+    assert_eq!(world.get_component::<Position>(e), Some(&pos));
+}
+
+#[test]
+fn test_add_component_by_id_overwrite() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    let type_id = ComponentTypeId::of::<Position>();
+    let first = Position {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    };
+    let second = Position {
+        x: 9.0,
+        y: 8.0,
+        z: 7.0,
+    };
+    unsafe {
+        world
+            .add_component_by_id(
+                e,
+                type_id,
+                &first as *const Position as *const u8,
+                std::mem::size_of::<Position>(),
+            )
+            .unwrap();
+        world
+            .add_component_by_id(
+                e,
+                type_id,
+                &second as *const Position as *const u8,
+                std::mem::size_of::<Position>(),
+            )
+            .unwrap();
+    }
+    assert_eq!(world.get_component::<Position>(e), Some(&second));
+}
+
+#[test]
+fn test_add_component_by_id_dead_entity() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    world.despawn(e);
+    let type_id = ComponentTypeId::of::<Position>();
+    let pos = Position {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
+    let result = unsafe {
+        world.add_component_by_id(
+            e,
+            type_id,
+            &pos as *const Position as *const u8,
+            std::mem::size_of::<Position>(),
+        )
+    };
+    assert!(result.is_err());
+}
+
+#[test]
+fn test_add_component_by_id_unregistered_type() {
+    let mut world = World::new();
+    let e = world.spawn();
+    let type_id = ComponentTypeId::of::<Position>();
+    let pos = Position {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
+    let result = unsafe {
+        world.add_component_by_id(
+            e,
+            type_id,
+            &pos as *const Position as *const u8,
+            std::mem::size_of::<Position>(),
+        )
+    };
+    assert!(result.is_err());
+}
+
+#[test]
+fn test_add_component_by_id_wrong_size() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    let type_id = ComponentTypeId::of::<Position>();
+    let buf = [0u8; 1];
+    let result = unsafe { world.add_component_by_id(e, type_id, buf.as_ptr(), buf.len()) };
+    assert!(result.is_err());
+}
+
+#[test]
+fn test_remove_component_by_id_success() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    let type_id = ComponentTypeId::of::<Position>();
+    let pos = Position {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    };
+    unsafe {
+        world
+            .add_component_by_id(
+                e,
+                type_id,
+                &pos as *const Position as *const u8,
+                std::mem::size_of::<Position>(),
+            )
+            .unwrap();
+    }
+    let result = world.remove_component_by_id(e, type_id);
+    assert_eq!(result, Ok(true));
+    assert!(world.get_component::<Position>(e).is_none());
+}
+
+#[test]
+fn test_remove_component_by_id_not_present() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    let type_id = ComponentTypeId::of::<Position>();
+    let result = world.remove_component_by_id(e, type_id);
+    assert_eq!(result, Ok(false));
+}
+
+#[test]
+fn test_remove_component_by_id_dead_entity() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    world.despawn(e);
+    let type_id = ComponentTypeId::of::<Position>();
+    let result = world.remove_component_by_id(e, type_id);
+    assert!(result.is_err());
+}
+
+#[test]
+fn iter_component_by_id_finds_all_entities() {
+    let mut world = world_with_components();
+    let e1 = world.spawn();
+    let e2 = world.spawn();
+    let e3 = world.spawn();
+
+    world.add_component(
+        e1,
+        Position {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+    world.add_component(
+        e2,
+        Position {
+            x: 2.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+    world.add_component(
+        e3,
+        Velocity {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+
+    let type_id = ComponentTypeId::of::<Position>();
+    let results: Vec<(Entity, *const u8)> = world.iter_component_by_id(type_id).collect();
+
+    assert_eq!(results.len(), 2);
+    let entities: Vec<Entity> = results.iter().map(|(e, _)| *e).collect();
+    assert!(entities.contains(&e1));
+    assert!(entities.contains(&e2));
+    assert!(!entities.contains(&e3));
+}
+
+#[test]
+fn iter_component_by_id_reads_correct_data() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    let pos = Position {
+        x: 3.0,
+        y: 4.0,
+        z: 5.0,
+    };
+    world.add_component(e, pos);
+
+    let type_id = ComponentTypeId::of::<Position>();
+    let results: Vec<_> = world.iter_component_by_id(type_id).collect();
+
+    assert_eq!(results.len(), 1);
+    let read_pos = unsafe { &*(results[0].1 as *const Position) };
+    assert_eq!(*read_pos, pos);
+}
+
+#[test]
+fn iter_component_by_id_empty_for_missing_type() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    world.add_component(
+        e,
+        Position {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+
+    let type_id = ComponentTypeId::of::<Health>();
+    let results: Vec<_> = world.iter_component_by_id(type_id).collect();
+    assert!(results.is_empty());
+}
+
+#[test]
+fn iter_component_by_id_mut_modifies_data() {
+    let mut world = world_with_components();
+    let e = world.spawn();
+    world.add_component(e, Health { hp: 100 });
+
+    let type_id = ComponentTypeId::of::<Health>();
+    let results = world.iter_component_by_id_mut(type_id);
+    assert_eq!(results.len(), 1);
+
+    unsafe {
+        let hp_ptr = results[0].1 as *mut Health;
+        (*hp_ptr).hp = 42;
+    }
+
+    let health = world.get_component::<Health>(e).unwrap();
+    assert_eq!(health.hp, 42);
+}
+
+#[test]
+fn iter_component_by_id_across_archetypes() {
+    let mut world = world_with_components();
+    let e1 = world.spawn();
+    let e2 = world.spawn();
+
+    world.add_component(
+        e1,
+        Position {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+    world.add_component(
+        e2,
+        Position {
+            x: 2.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+    world.add_component(
+        e2,
+        Velocity {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+
+    let type_id = ComponentTypeId::of::<Position>();
+    let results: Vec<_> = world.iter_component_by_id(type_id).collect();
+
+    assert_eq!(results.len(), 2);
+    let entities: Vec<Entity> = results.iter().map(|(e, _)| *e).collect();
+    assert!(entities.contains(&e1));
+    assert!(entities.contains(&e2));
+}
+
+#[test]
+fn iter_component_by_id_dynamic_registration() {
+    use crate::script_host::{CallbackMask, GCHandle};
+    use crate::script_slot::ScriptSlot;
+    use std::alloc::Layout;
+
+    let mut world = World::new();
+    let comp_id = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        comp_id,
+        Layout::new::<ScriptSlot>(),
+        None,
+        None,
+        "TestScript",
+    );
+
+    let e = world.spawn();
+    let entity_bits = (e.generation() as u64) << 32 | e.index() as u64;
+    let slot = ScriptSlot::new(GCHandle(42), entity_bits, CallbackMask::ALL);
+    unsafe {
+        world
+            .add_component_by_id(
+                e,
+                comp_id,
+                &slot as *const ScriptSlot as *const u8,
+                std::mem::size_of::<ScriptSlot>(),
+            )
+            .unwrap();
+    }
+
+    let results: Vec<_> = world.iter_component_by_id(comp_id).collect();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].0, e);
+
+    let read_slot = unsafe { &*(results[0].1 as *const ScriptSlot) };
+    assert_eq!(read_slot.gc_handle, 42);
+    assert!(read_slot.is_enabled());
+}
+
+#[test]
+fn all_entities_excludes_despawned() {
+    let mut world = World::new();
+    let e0 = world.spawn();
+    let e1 = world.spawn();
+    let e2 = world.spawn();
+
+    world.despawn(e1);
+
+    let alive: Vec<Entity> = world.all_entities().collect();
+    assert_eq!(alive.len(), 2);
+    assert!(alive.contains(&e0));
+    assert!(!alive.contains(&e1));
+    assert!(alive.contains(&e2));
+}
+
+#[test]
+fn all_entities_includes_recycled() {
+    let mut world = World::new();
+    let e0 = world.spawn();
+    let e1 = world.spawn();
+
+    world.despawn(e0);
+    assert_eq!(world.all_entities().count(), 1);
+
+    // Recycling the despawned slot should make the new entity appear alive.
+    let e2 = world.spawn();
+    assert_eq!(e2.index(), e0.index());
+    assert_ne!(e2.generation(), e0.generation());
+
+    let alive: Vec<Entity> = world.all_entities().collect();
+    assert_eq!(alive.len(), 2);
+    assert!(alive.contains(&e1));
+    assert!(alive.contains(&e2));
+    assert!(!alive.contains(&e0));
+}
+
+// -----------------------------------------------------------------------
+// Component compatibility system tests
+// -----------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Transform3D {
+    x: f32,
+    y: f32,
+    z: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Camera {
+    fov: f32,
+}
+
+impl Default for Camera {
+    fn default() -> Self {
+        Self { fov: 60.0 }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[allow(dead_code)]
+struct Light {
+    intensity: f32,
+}
+
+/// Component A that requires B (for transitive / cycle tests).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct CompA;
+
+/// Component B that requires C (for transitive tests) or A (for cycle tests).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct CompB;
+
+/// Component C (leaf requirement).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct CompC;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct SharedRequired {
+    value: i32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct RequiresSharedA;
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct RequiresSharedB;
+
+fn shared_required_default(value: i32) -> DefaultFn {
+    Arc::new(move |buf| {
+        let val = SharedRequired { value };
+        let size = std::mem::size_of::<SharedRequired>();
+        unsafe {
+            let src = &val as *const SharedRequired as *const u8;
+            buf.extend_from_slice(std::slice::from_raw_parts(src, size));
+        }
+    })
+}
+
+/// Set up a world where Camera requires Transform3D with Prevent policy.
+fn world_with_camera_requires_transform() -> World {
+    let mut world = World::new();
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<Camera>("Camera");
+    {
+        let camera_tid = ComponentTypeId::of::<Camera>();
+        let info = world.component_registry_mut().get_mut(camera_tid).unwrap();
+        info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Prevent);
+    }
+    world.component_registry_mut().rebuild_required_by();
+    world
+}
+
+#[test]
+fn resolve_requirements_direct() {
+    let mut world = world_with_camera_requires_transform();
+    let e = world.spawn();
+
+    world.add_component(e, Camera { fov: 90.0 });
+
+    assert_eq!(
+        world.get_component::<Camera>(e),
+        Some(&Camera { fov: 90.0 })
+    );
+    assert_eq!(
+        world.get_component::<Transform3D>(e),
+        Some(&Transform3D::default())
+    );
+}
+
+#[test]
+fn resolve_requirements_transitive() {
+    let mut world = World::new();
+    world.register_component::<CompA>("CompA");
+    world.register_component::<CompB>("CompB");
+    world.register_component::<CompC>("CompC");
+    {
+        let a_tid = ComponentTypeId::of::<CompA>();
+        let info = world.component_registry_mut().get_mut(a_tid).unwrap();
+        info.add_required::<CompB>("CompB", RemovalPolicy::Prevent);
+    }
+    {
+        let b_tid = ComponentTypeId::of::<CompB>();
+        let info = world.component_registry_mut().get_mut(b_tid).unwrap();
+        info.add_required::<CompC>("CompC", RemovalPolicy::Prevent);
+    }
+    world.component_registry_mut().rebuild_required_by();
+
+    let e = world.spawn();
+    world.add_component(e, CompA);
+
+    assert!(world.get_component::<CompA>(e).is_some());
+    assert!(world.get_component::<CompB>(e).is_some());
+    assert!(world.get_component::<CompC>(e).is_some());
+}
+
+#[test]
+fn resolve_requirements_already_present() {
+    let mut world = world_with_camera_requires_transform();
+    let e = world.spawn();
+
+    // Add Transform3D first with specific values.
+    let custom_t = Transform3D {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+    };
+    world.add_component(e, custom_t);
+
+    // Now add Camera: Transform3D should NOT be overwritten.
+    world.add_component(e, Camera { fov: 90.0 });
+
+    assert_eq!(world.get_component::<Transform3D>(e), Some(&custom_t));
+    assert_eq!(
+        world.get_component::<Camera>(e),
+        Some(&Camera { fov: 90.0 })
+    );
+}
+
+#[test]
+fn resolve_requirements_cycle() {
+    let mut world = World::new();
+    world.register_component::<CompA>("CompA");
+    world.register_component::<CompB>("CompB");
+    {
+        let a_tid = ComponentTypeId::of::<CompA>();
+        let info = world.component_registry_mut().get_mut(a_tid).unwrap();
+        info.add_required::<CompB>("CompB", RemovalPolicy::Prevent);
+    }
+    {
+        let b_tid = ComponentTypeId::of::<CompB>();
+        let info = world.component_registry_mut().get_mut(b_tid).unwrap();
+        info.add_required::<CompA>("CompA", RemovalPolicy::Prevent);
+    }
+    world.component_registry_mut().rebuild_required_by();
+
+    let e = world.spawn();
+    // This must not infinite-loop.
+    world.add_component(e, CompA);
+
+    assert!(world.get_component::<CompA>(e).is_some());
+    assert!(world.get_component::<CompB>(e).is_some());
+}
+
+#[test]
+fn required_defaults_use_the_direct_requirement_edge() {
+    let mut world = World::new();
+    world.register_component::<SharedRequired>("SharedRequired");
+    world.register_component::<RequiresSharedA>("RequiresSharedA");
+    world.register_component::<RequiresSharedB>("RequiresSharedB");
+    let shared_id = ComponentTypeId::of::<SharedRequired>();
+    {
+        let a_tid = ComponentTypeId::of::<RequiresSharedA>();
+        let info = world.component_registry_mut().get_mut(a_tid).unwrap();
+        info.add_required_by_id(
+            shared_id,
+            "SharedRequired",
+            Some(shared_required_default(11)),
+            RemovalPolicy::Prevent,
+        );
+    }
+    {
+        let b_tid = ComponentTypeId::of::<RequiresSharedB>();
+        let info = world.component_registry_mut().get_mut(b_tid).unwrap();
+        info.add_required_by_id(
+            shared_id,
+            "SharedRequired",
+            Some(shared_required_default(22)),
+            RemovalPolicy::Prevent,
+        );
+    }
+    world.component_registry_mut().rebuild_required_by();
+
+    let a_entity = world.spawn();
+    world.add_component(a_entity, RequiresSharedA);
+    assert_eq!(
+        world.get_component::<SharedRequired>(a_entity),
+        Some(&SharedRequired { value: 11 })
+    );
+
+    let b_entity = world.spawn();
+    world.add_component(b_entity, RequiresSharedB);
+    assert_eq!(
+        world.get_component::<SharedRequired>(b_entity),
+        Some(&SharedRequired { value: 22 })
+    );
+}
+
+#[test]
+fn single_transition_with_requirements() {
+    let mut world = world_with_camera_requires_transform();
+    let e = world.spawn();
+
+    // Track the archetype before adding.
+    let arch_before = world.entities[e.index() as usize].archetype_id;
+
+    world.add_component(e, Camera { fov: 90.0 });
+
+    let arch_after = world.entities[e.index() as usize].archetype_id;
+
+    // The entity should now have exactly Camera and Transform3D.
+    assert!(world.get_component::<Camera>(e).is_some());
+    assert!(world.get_component::<Transform3D>(e).is_some());
+
+    // Only ONE archetype transition: from empty to {Camera, Transform3D}.
+    assert_ne!(arch_before, arch_after);
+
+    let table = world.archetypes.get(arch_after);
+    assert_eq!(table.component_types().len(), 2);
+}
+
+#[test]
+fn removal_guard_prevent() {
+    let mut world = world_with_camera_requires_transform();
+    let e = world.spawn();
+    world.add_component(e, Camera { fov: 90.0 });
+
+    // Transform3D is required by Camera with Prevent policy: removal should fail.
+    let removed = world.remove_component::<Transform3D>(e);
+    assert!(!removed);
+
+    // Both components should still be present.
+    assert!(world.get_component::<Transform3D>(e).is_some());
+    assert!(world.get_component::<Camera>(e).is_some());
+}
+
+#[test]
+fn removal_guard_cascade() {
+    let mut world = World::new();
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<Camera>("Camera");
+    {
+        let camera_tid = ComponentTypeId::of::<Camera>();
+        let info = world.component_registry_mut().get_mut(camera_tid).unwrap();
+        info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Cascade);
+    }
+    world.component_registry_mut().rebuild_required_by();
+
+    let e = world.spawn();
+    world.add_component(e, Camera { fov: 90.0 });
+
+    assert!(world.get_component::<Camera>(e).is_some());
+    assert!(world.get_component::<Transform3D>(e).is_some());
+
+    // Removing Transform3D should cascade-remove Camera.
+    let removed = world.remove_component::<Transform3D>(e);
+    assert!(removed);
+
+    assert!(world.get_component::<Transform3D>(e).is_none());
+    assert!(world.get_component::<Camera>(e).is_none());
+}
+
+#[test]
+fn removal_guard_warn() {
+    let mut world = World::new();
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<Camera>("Camera");
+    {
+        let camera_tid = ComponentTypeId::of::<Camera>();
+        let info = world.component_registry_mut().get_mut(camera_tid).unwrap();
+        info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Warn);
+    }
+    world.component_registry_mut().rebuild_required_by();
+
+    let e = world.spawn();
+    world.add_component(e, Camera { fov: 90.0 });
+
+    // Removing Transform3D with Warn policy should succeed (just logs).
+    let removed = world.remove_component::<Transform3D>(e);
+    assert!(removed);
+
+    assert!(world.get_component::<Transform3D>(e).is_none());
+    // Camera remains.
+    assert!(world.get_component::<Camera>(e).is_some());
+}
+
+#[test]
+fn add_component_by_id_resolves_requirements() {
+    let mut world = world_with_camera_requires_transform();
+    let e = world.spawn();
+    let camera = Camera { fov: 75.0 };
+    let camera_tid = ComponentTypeId::of::<Camera>();
+
+    let result = unsafe {
+        world.add_component_by_id(
+            e,
+            camera_tid,
+            &camera as *const Camera as *const u8,
+            std::mem::size_of::<Camera>(),
+        )
+    };
+    assert!(result.is_ok());
+
+    assert_eq!(
+        world.get_component::<Camera>(e),
+        Some(&Camera { fov: 75.0 })
+    );
+    assert_eq!(
+        world.get_component::<Transform3D>(e),
+        Some(&Transform3D::default())
+    );
+}
+
+#[test]
+fn hooks_fire_on_add() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    let mut world = world_with_components();
+    let counter = Arc::new(AtomicU32::new(0));
+    let counter_clone = counter.clone();
+
+    let pos_tid = ComponentTypeId::of::<Position>();
+    world.on_add(
+        pos_tid,
+        ComponentHook {
+            label: "test_add",
+            callback: Arc::new(move |_world, _entity| {
+                counter_clone.fetch_add(1, Ordering::SeqCst);
+            }),
+        },
+    );
+
+    let e = world.spawn();
+    world.add_component(
+        e,
+        Position {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+        },
+    );
+
+    assert_eq!(counter.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn hooks_fire_on_remove() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    let mut world = world_with_components();
+    let counter = Arc::new(AtomicU32::new(0));
+    let counter_clone = counter.clone();
+
+    let pos_tid = ComponentTypeId::of::<Position>();
+    world.on_remove(
+        pos_tid,
+        ComponentHook {
+            label: "test_remove",
+            callback: Arc::new(move |_world, _entity| {
+                counter_clone.fetch_add(1, Ordering::SeqCst);
+            }),
+        },
+    );
+
+    let e = world.spawn();
+    world.add_component(
+        e,
+        Position {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+        },
+    );
+
+    let removed = world.remove_component::<Position>(e);
+    assert!(removed);
+
+    assert_eq!(counter.load(Ordering::SeqCst), 1);
+}
+
+/// Helper types for the hook depth test. We need enough distinct component
+/// types to chain 9+ hooks before any overwrite short-circuit stops the
+/// recursion.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Depth0;
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Depth1;
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Depth2;
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Depth3;
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Depth4;
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Depth5;
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Depth6;
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Depth7;
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Depth8;
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+struct Depth9;
+
+#[test]
+#[should_panic(expected = "component hook recursion limit exceeded")]
+fn hook_depth_guard() {
+    let mut world = World::new();
+    world.register_component::<Depth0>("Depth0");
+    world.register_component::<Depth1>("Depth1");
+    world.register_component::<Depth2>("Depth2");
+    world.register_component::<Depth3>("Depth3");
+    world.register_component::<Depth4>("Depth4");
+    world.register_component::<Depth5>("Depth5");
+    world.register_component::<Depth6>("Depth6");
+    world.register_component::<Depth7>("Depth7");
+    world.register_component::<Depth8>("Depth8");
+    world.register_component::<Depth9>("Depth9");
+
+    // Chain: adding Depth0 -> hook adds Depth1 -> hook adds Depth2 -> ...
+    // This chain is 10 levels deep, exceeding the limit of 8.
+    let d1 = ComponentTypeId::of::<Depth0>();
+    let d2 = ComponentTypeId::of::<Depth1>();
+    let d3 = ComponentTypeId::of::<Depth2>();
+    let d4 = ComponentTypeId::of::<Depth3>();
+    let d5 = ComponentTypeId::of::<Depth4>();
+    let d6 = ComponentTypeId::of::<Depth5>();
+    let d7 = ComponentTypeId::of::<Depth6>();
+    let d8 = ComponentTypeId::of::<Depth7>();
+    let d9 = ComponentTypeId::of::<Depth8>();
+
+    world.on_add(
+        d1,
+        ComponentHook {
+            label: "d0->d1",
+            callback: Arc::new(|w, e| {
+                w.add_component(e, Depth1);
+            }),
+        },
+    );
+    world.on_add(
+        d2,
+        ComponentHook {
+            label: "d1->d2",
+            callback: Arc::new(|w, e| {
+                w.add_component(e, Depth2);
+            }),
+        },
+    );
+    world.on_add(
+        d3,
+        ComponentHook {
+            label: "d2->d3",
+            callback: Arc::new(|w, e| {
+                w.add_component(e, Depth3);
+            }),
+        },
+    );
+    world.on_add(
+        d4,
+        ComponentHook {
+            label: "d3->d4",
+            callback: Arc::new(|w, e| {
+                w.add_component(e, Depth4);
+            }),
+        },
+    );
+    world.on_add(
+        d5,
+        ComponentHook {
+            label: "d4->d5",
+            callback: Arc::new(|w, e| {
+                w.add_component(e, Depth5);
+            }),
+        },
+    );
+    world.on_add(
+        d6,
+        ComponentHook {
+            label: "d5->d6",
+            callback: Arc::new(|w, e| {
+                w.add_component(e, Depth6);
+            }),
+        },
+    );
+    world.on_add(
+        d7,
+        ComponentHook {
+            label: "d6->d7",
+            callback: Arc::new(|w, e| {
+                w.add_component(e, Depth7);
+            }),
+        },
+    );
+    world.on_add(
+        d8,
+        ComponentHook {
+            label: "d7->d8",
+            callback: Arc::new(|w, e| {
+                w.add_component(e, Depth8);
+            }),
+        },
+    );
+    world.on_add(
+        d9,
+        ComponentHook {
+            label: "d8->d9",
+            callback: Arc::new(|w, e| {
+                w.add_component(e, Depth9);
+            }),
+        },
+    );
+
+    let e = world.spawn();
+    world.add_component(e, Depth0);
+}
+
+// -----------------------------------------------------------------------
+// Entity destruction lifecycle tests
+// -----------------------------------------------------------------------
+
+#[test]
+fn despawn_fires_on_remove_hooks() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    let mut world = world_with_components();
+    let pos_tid = ComponentTypeId::of::<Position>();
+    let counter = Arc::new(AtomicU32::new(0));
+
+    let counter_clone = counter.clone();
+    world.on_remove(
+        pos_tid,
+        ComponentHook {
+            label: "count_remove",
+            callback: Arc::new(move |_w, _e| {
+                counter_clone.fetch_add(1, Ordering::SeqCst);
+            }),
+        },
+    );
+
+    let e = world.spawn();
+    world.add_component(
+        e,
+        Position {
+            x: 1.0,
+            y: 2.0,
+            z: 3.0,
+        },
+    );
+
+    world.despawn(e);
+    assert_eq!(
+        counter.load(Ordering::SeqCst),
+        1,
+        "on_remove hook should fire once during despawn"
+    );
+}
+
+#[test]
+fn despawn_fires_hooks_for_all_components() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    let mut world = world_with_components();
+    let pos_tid = ComponentTypeId::of::<Position>();
+    let vel_tid = ComponentTypeId::of::<Velocity>();
+
+    let pos_count = Arc::new(AtomicU32::new(0));
+    let vel_count = Arc::new(AtomicU32::new(0));
+
+    let pc = pos_count.clone();
+    world.on_remove(
+        pos_tid,
+        ComponentHook {
+            label: "count_pos",
+            callback: Arc::new(move |_w, _e| {
+                pc.fetch_add(1, Ordering::SeqCst);
+            }),
+        },
+    );
+
+    let vc = vel_count.clone();
+    world.on_remove(
+        vel_tid,
+        ComponentHook {
+            label: "count_vel",
+            callback: Arc::new(move |_w, _e| {
+                vc.fetch_add(1, Ordering::SeqCst);
+            }),
+        },
+    );
+
+    let e = world.spawn();
+    world.add_component(
+        e,
+        Position {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+    world.add_component(
+        e,
+        Velocity {
+            x: 0.0,
+            y: 1.0,
+            z: 0.0,
+        },
+    );
+
+    world.despawn(e);
+    assert_eq!(
+        pos_count.load(Ordering::SeqCst),
+        1,
+        "Position on_remove should fire"
+    );
+    assert_eq!(
+        vel_count.load(Ordering::SeqCst),
+        1,
+        "Velocity on_remove should fire"
+    );
+}
+
+#[test]
+fn despawn_hooks_fire_after_data_dropped() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    let mut world = world_with_components();
+    let pos_tid = ComponentTypeId::of::<Position>();
+
+    let hook_fired = Arc::new(AtomicU32::new(0));
+    let data_was_none = Arc::new(AtomicU32::new(0));
+
+    let fired_clone = hook_fired.clone();
+    let none_clone = data_was_none.clone();
+    world.on_remove(
+        pos_tid,
+        ComponentHook {
+            label: "verify_data_gone",
+            callback: Arc::new(move |w, e| {
+                fired_clone.fetch_add(1, Ordering::SeqCst);
+                // The hook fires after swap_remove_row, so the entity's
+                // component data should NOT be readable.
+                if w.get_component::<Position>(e).is_none() {
+                    none_clone.fetch_add(1, Ordering::SeqCst);
+                }
+            }),
+        },
+    );
+
+    let e = world.spawn();
+    world.add_component(
+        e,
+        Position {
+            x: 42.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+
+    world.despawn(e);
+    assert_eq!(
+        hook_fired.load(Ordering::SeqCst),
+        1,
+        "on_remove hook should fire once during despawn"
+    );
+    assert_eq!(
+        data_was_none.load(Ordering::SeqCst),
+        1,
+        "component data should not be readable after despawn (per spec)"
+    );
+}
+
+#[test]
+fn despawn_no_hooks_for_empty_archetype() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    let mut world = world_with_components();
+    let pos_tid = ComponentTypeId::of::<Position>();
+    let counter = Arc::new(AtomicU32::new(0));
+
+    let cc = counter.clone();
+    world.on_remove(
+        pos_tid,
+        ComponentHook {
+            label: "should_not_fire",
+            callback: Arc::new(move |_w, _e| {
+                cc.fetch_add(1, Ordering::SeqCst);
+            }),
+        },
+    );
+
+    // Spawn an entity with no components and despawn it.
+    let e = world.spawn();
+    world.despawn(e);
+    assert_eq!(
+        counter.load(Ordering::SeqCst),
+        0,
+        "no hooks should fire for entities with no components"
+    );
+}
+
+// -- snapshot resource cloning tests --
+
+#[derive(Debug, Clone, PartialEq)]
+struct GameConfig {
+    difficulty: u32,
+    name: String,
+}
+impl Resource for GameConfig {}
+
+// Non-Clone resource to verify snapshot skips it.
+struct GpuDevice {
+    _handle: u64,
+}
+impl Resource for GpuDevice {}
+
+#[test]
+fn snapshot_skips_all_resources() {
+    let mut world = world_with_components();
+    world.insert_resource(GpuDevice { _handle: 99 });
+    world.insert_resource_cloneable(GameConfig {
+        difficulty: 3,
+        name: "hard".to_string(),
+    });
+
+    let snap = world.snapshot();
+    // Snapshot should not clone any resources, even cloneable ones.
+    assert!(snap.get_resource::<GpuDevice>().is_none());
+    assert!(snap.get_resource::<GameConfig>().is_none());
+}
+
+// ------------------------------------------------------------------
+// Multi-instance component tests
+// ------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Collider {
+    radius: f32,
+}
+
+fn world_with_collider() -> World {
+    let mut world = World::new();
+    world.register_component::<Collider>("Collider");
+    world
+}
+
+#[test]
+fn add_instance_first_uses_base() {
+    let mut world = world_with_collider();
+    let e = world.spawn();
+    let idx = world.add_instance(e, Collider { radius: 1.0 });
+    assert_eq!(idx, 0);
+    // Should be accessible via normal get_component.
+    assert_eq!(
+        world.get_component::<Collider>(e),
+        Some(&Collider { radius: 1.0 })
+    );
+}
+
+#[test]
+fn add_multiple_instances() {
+    let mut world = world_with_collider();
+    let e = world.spawn();
+    let i0 = world.add_instance(e, Collider { radius: 1.0 });
+    let i1 = world.add_instance(e, Collider { radius: 2.0 });
+    let i2 = world.add_instance(e, Collider { radius: 3.0 });
+    assert_eq!(i0, 0);
+    assert_eq!(i1, 1);
+    assert_eq!(i2, 2);
+
+    let instances = world.get_instances::<Collider>(e);
+    assert_eq!(instances.len(), 3);
+    assert_eq!(instances[0], &Collider { radius: 1.0 });
+    assert_eq!(instances[1], &Collider { radius: 2.0 });
+    assert_eq!(instances[2], &Collider { radius: 3.0 });
+}
+
+#[test]
+fn get_instances_single_returns_one() {
+    let mut world = world_with_collider();
+    let e = world.spawn();
+    world.add_component(e, Collider { radius: 5.0 });
+
+    let instances = world.get_instances::<Collider>(e);
+    assert_eq!(instances.len(), 1);
+    assert_eq!(instances[0], &Collider { radius: 5.0 });
+}
+
+#[test]
+fn get_instances_none_returns_empty() {
+    let mut world = world_with_collider();
+    let e = world.spawn();
+    let instances = world.get_instances::<Collider>(e);
+    assert!(instances.is_empty());
+}
+
+#[test]
+fn remove_extra_instance() {
+    let mut world = world_with_collider();
+    let e = world.spawn();
+    world.add_instance(e, Collider { radius: 1.0 });
+    world.add_instance(e, Collider { radius: 2.0 });
+    world.add_instance(e, Collider { radius: 3.0 });
+
+    // Remove extra_index 0 (the 2nd overall instance, radius 2.0).
+    // Side-table uses swap-remove: radius 3.0 moves to index 0.
+    assert!(world.remove_instance::<Collider>(e, 0));
+
+    let instances = world.get_instances::<Collider>(e);
+    assert_eq!(instances.len(), 2);
+    assert_eq!(instances[0], &Collider { radius: 1.0 }); // base unchanged
+    assert_eq!(instances[1], &Collider { radius: 3.0 }); // swapped from end
+}
+
+#[test]
+fn remove_instance_out_of_range() {
+    let mut world = world_with_collider();
+    let e = world.spawn();
+    world.add_instance(e, Collider { radius: 1.0 });
+    assert!(!world.remove_instance::<Collider>(e, 0)); // no extras
+    assert!(!world.remove_instance::<Collider>(e, 5)); // out of range
+}
+
+#[test]
+fn despawn_cleans_multi_instances() {
+    let mut world = world_with_collider();
+    let e = world.spawn();
+    world.add_instance(e, Collider { radius: 1.0 });
+    world.add_instance(e, Collider { radius: 2.0 });
+
+    world.despawn(e);
+
+    let base_id = ComponentTypeId::of::<Collider>();
+    assert_eq!(world.multi_instance_map().extra_count(e, base_id), 0);
+}
+
+#[test]
+fn iter_all_instances_across_entities() {
+    let mut world = world_with_collider();
+    let e1 = world.spawn();
+    let e2 = world.spawn();
+
+    world.add_instance(e1, Collider { radius: 1.0 });
+    world.add_instance(e1, Collider { radius: 2.0 });
+    world.add_instance(e2, Collider { radius: 3.0 });
+
+    let all = world.iter_all_instances::<Collider>();
+    assert_eq!(all.len(), 3);
+
+    // Check that all values are present (order may vary).
+    let radii: Vec<f32> = all.iter().map(|(_, c)| c.radius).collect();
+    assert!(radii.contains(&1.0));
+    assert!(radii.contains(&2.0));
+    assert!(radii.contains(&3.0));
+}
+
+#[test]
+fn multi_instance_on_add_hooks_fire() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::Arc;
+
+    let mut world = world_with_collider();
+    let counter = Arc::new(AtomicU32::new(0));
+    let c = counter.clone();
+    world.on_add(
+        ComponentTypeId::of::<Collider>(),
+        ComponentHook {
+            label: "count_colliders",
+            callback: Arc::new(move |_world, _entity| {
+                c.fetch_add(1, Ordering::Relaxed);
+            }),
+        },
+    );
+
+    let e = world.spawn();
+    world.add_instance(e, Collider { radius: 1.0 }); // fires hook (base add)
+    world.add_instance(e, Collider { radius: 2.0 }); // fires hook (extra -> base type)
+
+    assert_eq!(counter.load(Ordering::Relaxed), 2);
+}
+
+#[test]
+fn multi_instance_on_remove_hooks_fire_on_despawn() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::Arc;
+
+    let mut world = world_with_collider();
+    let counter = Arc::new(AtomicU32::new(0));
+    let c = counter.clone();
+    world.on_remove(
+        ComponentTypeId::of::<Collider>(),
+        ComponentHook {
+            label: "count_removes",
+            callback: Arc::new(move |_world, _entity| {
+                c.fetch_add(1, Ordering::Relaxed);
+            }),
+        },
+    );
+
+    let e = world.spawn();
+    world.add_instance(e, Collider { radius: 1.0 });
+    world.add_instance(e, Collider { radius: 2.0 });
+
+    world.despawn(e);
+
+    // Should fire: once for extras, once for base archetype removal.
+    assert_eq!(counter.load(Ordering::Relaxed), 2);
+}
+
+#[test]
+fn remove_base_component_cleans_extras() {
+    let mut world = world_with_collider();
+    let e = world.spawn();
+    world.add_instance(e, Collider { radius: 1.0 });
+    world.add_instance(e, Collider { radius: 2.0 });
+    world.add_instance(e, Collider { radius: 3.0 });
+
+    // Removing the base should also remove all extras.
+    world.remove_component::<Collider>(e);
+
+    assert!(world.get_component::<Collider>(e).is_none());
+    let base_id = ComponentTypeId::of::<Collider>();
+    assert_eq!(world.multi_instance_map().extra_count(e, base_id), 0);
+}
+
+#[test]
+fn no_archetype_change_for_extras() {
+    let mut world = world_with_collider();
+    world.register_component::<Position>("Position");
+    let e = world.spawn();
+    world.add_component(
+        e,
+        Position {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        },
+    );
+    world.add_instance(e, Collider { radius: 1.0 });
+
+    let meta_before = world.entity_meta(e);
+
+    // Adding extras should NOT change the archetype.
+    world.add_instance(e, Collider { radius: 2.0 });
+    world.add_instance(e, Collider { radius: 3.0 });
+
+    let meta_after = world.entity_meta(e);
+    assert_eq!(meta_before.archetype_id, meta_after.archetype_id);
+}
+
+#[test]
+fn multi_instance_on_remove_hooks_fire_on_remove_instance() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::Arc;
+
+    let mut world = world_with_collider();
+    let counter = Arc::new(AtomicU32::new(0));
+    let c = counter.clone();
+    world.on_remove(
+        ComponentTypeId::of::<Collider>(),
+        ComponentHook {
+            label: "count_removes",
+            callback: Arc::new(move |_world, _entity| {
+                c.fetch_add(1, Ordering::Relaxed);
+            }),
+        },
+    );
+
+    let e = world.spawn();
+    world.add_instance(e, Collider { radius: 1.0 });
+    world.add_instance(e, Collider { radius: 2.0 });
+
+    world.remove_instance::<Collider>(e, 0);
+
+    assert_eq!(counter.load(Ordering::Relaxed), 1);
+}
