@@ -2,11 +2,16 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use acacia_api_desc::FieldDescriptor;
+use acacia_project::{manifest::ProjectManifest, scaffold};
 use serde::Deserialize;
 
 use crate::state::{ConsoleLevel, EditorState, ScriptBehaviorEntry, ScriptDimension};
 
-use super::EditorProjectError;
+use super::paths::{
+    normalize_script_class_name, open_project_dir_from_state, project_script_namespace,
+    script_template,
+};
+use super::{register_project_asset, write_directory_build_props_if_available, EditorProjectError};
 
 pub(super) const EDITOR_SCRIPT_OUTPUT_DIR: &str = "build/editor/debug/scripts-native";
 pub(super) const BEHAVIOR_MANIFEST_FILE: &str = "behavior_manifest.json";
@@ -21,6 +26,35 @@ pub(super) const DESCRIPTOR_MANIFEST_FILE: &str = "descriptor_manifest.json";
 /// script's full name from its descriptor so fields attach to the matching
 /// behaviour entry.
 const SCRIPT_DESCRIPTOR_KEY_PREFIX: &str = "script://GameAssembly/";
+
+pub fn create_project_script_asset(
+    state: &mut EditorState,
+    script_name: &str,
+) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let manifest = ProjectManifest::load(&project_dir)?;
+    let class_name = normalize_script_class_name(script_name)?;
+    scaffold::ensure_csproj(&project_dir, &manifest.project.name)?;
+    write_directory_build_props_if_available(&project_dir)?;
+    let namespace = project_script_namespace(&manifest.project.name);
+    let script_path = project_dir
+        .join("assets/scripts")
+        .join(format!("{class_name}.cs"));
+    if script_path.exists() {
+        return Err(EditorProjectError::ScriptExists(
+            script_path.display().to_string(),
+        ));
+    }
+
+    std::fs::write(&script_path, script_template(&namespace, &class_name))?;
+    if let Err(err) = register_project_asset(state, &format!("assets/scripts/{class_name}.cs")) {
+        let _ = std::fs::remove_file(&script_path);
+        return Err(err);
+    }
+    state.report_info(format!("Created C# script {class_name}."), "scripting");
+    state.mark_scripts_dirty();
+    Ok(())
+}
 
 #[derive(Debug, Deserialize)]
 struct BehaviorManifestFile {

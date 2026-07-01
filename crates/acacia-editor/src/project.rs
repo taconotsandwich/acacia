@@ -129,6 +129,8 @@ pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};
 pub use node_asset::{
     edit_node_asset_node_field_journaled, write_existing_node_asset, write_node_asset,
 };
+#[cfg(test)]
+use paths::project_script_namespace;
 #[cfg(any(
     feature = "editor-package-acacia-animation",
     feature = "editor-package-acacia-timeline"
@@ -136,10 +138,8 @@ pub use node_asset::{
 use paths::resolve_asset_source_file;
 #[cfg(test)]
 use paths::{apply_asset_file_moves, infer_asset_kind, registry_from_entries};
-use paths::{
-    existing_project_relative_file, normalize_script_class_name, open_project_dir_from_state,
-    project_script_namespace, script_template, writable_project_relative_file,
-};
+use paths::{existing_project_relative_file, writable_project_relative_file};
+pub use scripts::create_project_script_asset;
 use scripts::{
     descriptor_status_console, load_script_behavior_manifest, report_descriptor_manifest_status,
     script_manifest_console_level, EDITOR_SCRIPT_OUTPUT_DIR,
@@ -267,35 +267,6 @@ pub fn save_project_world_from_state(state: &EditorState) -> Result<(), EditorPr
         writable_project_relative_file(Path::new(state.project_path()), world_path)?;
     let node_file = state.to_node_file()?;
     write_node_file(&world_file, &node_file)?;
-    Ok(())
-}
-
-pub fn create_project_script_asset(
-    state: &mut EditorState,
-    script_name: &str,
-) -> Result<(), EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let manifest = ProjectManifest::load(&project_dir)?;
-    let class_name = normalize_script_class_name(script_name)?;
-    scaffold::ensure_csproj(&project_dir, &manifest.project.name)?;
-    write_directory_build_props_if_available(&project_dir)?;
-    let namespace = project_script_namespace(&manifest.project.name);
-    let script_path = project_dir
-        .join("assets/scripts")
-        .join(format!("{class_name}.cs"));
-    if script_path.exists() {
-        return Err(EditorProjectError::ScriptExists(
-            script_path.display().to_string(),
-        ));
-    }
-
-    std::fs::write(&script_path, script_template(&namespace, &class_name))?;
-    if let Err(err) = register_project_asset(state, &format!("assets/scripts/{class_name}.cs")) {
-        let _ = std::fs::remove_file(&script_path);
-        return Err(err);
-    }
-    state.report_info(format!("Created C# script {class_name}."), "scripting");
-    state.mark_scripts_dirty();
     Ok(())
 }
 

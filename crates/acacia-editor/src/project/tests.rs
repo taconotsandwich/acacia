@@ -107,6 +107,35 @@ fn project_asset_import_and_mesh_creation_are_split_from_facade() {
 }
 
 #[test]
+fn project_script_asset_creation_is_split_into_scripts_module() {
+    let project_src = include_str!("../project.rs");
+    let scripts_src = include_str!("scripts.rs");
+
+    assert!(
+        project_src.contains("pub use scripts::create_project_script_asset;"),
+        "project facade must re-export script creation through the scripts module"
+    );
+    assert!(
+        scripts_src.contains("pub fn create_project_script_asset("),
+        "scripts module must own script asset creation"
+    );
+    assert!(
+        !project_src.contains("pub fn create_project_script_asset("),
+        "project facade must not own script asset creation"
+    );
+    for token in [
+        "normalize_script_class_name",
+        "project_script_namespace",
+        "script_template",
+    ] {
+        assert!(
+            scripts_src.contains(token),
+            "scripts module must use script path helper `{token}`"
+        );
+    }
+}
+
+#[test]
 fn player_build_args_maps_options_to_cli_flags() {
     // Defaults: dev profile, host target, not headless.
     assert_eq!(
