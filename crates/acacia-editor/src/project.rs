@@ -138,8 +138,6 @@ pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};
 pub use node_asset::{
     edit_node_asset_node_field_journaled, write_existing_node_asset, write_node_asset,
 };
-#[cfg(test)]
-use paths::project_script_namespace;
 #[cfg(any(
     feature = "editor-package-acacia-animation",
     feature = "editor-package-acacia-timeline"
@@ -149,6 +147,8 @@ use paths::resolve_asset_source_file;
 use paths::{apply_asset_file_moves, infer_asset_kind, registry_from_entries};
 use paths::{existing_project_relative_file, normalize_asset_stem, writable_project_relative_file};
 pub use scripts::create_project_script_asset;
+#[cfg(test)]
+use scripts::project_script_namespace;
 use scripts::{
     descriptor_status_console, load_script_behavior_manifest, report_descriptor_manifest_status,
     script_manifest_console_level, EDITOR_SCRIPT_OUTPUT_DIR,

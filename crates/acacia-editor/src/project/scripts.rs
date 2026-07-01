@@ -7,10 +7,7 @@ use serde::Deserialize;
 
 use crate::state::{ConsoleLevel, EditorState, ScriptBehaviorEntry, ScriptDimension};
 
-use super::paths::{
-    normalize_script_class_name, open_project_dir_from_state, project_script_namespace,
-    script_template,
-};
+use super::paths::open_project_dir_from_state;
 use super::{register_project_asset, write_directory_build_props_if_available, EditorProjectError};
 
 pub(super) const EDITOR_SCRIPT_OUTPUT_DIR: &str = "build/editor/debug/scripts-native";
@@ -54,6 +51,157 @@ pub fn create_project_script_asset(
     state.report_info(format!("Created C# script {class_name}."), "scripting");
     state.mark_scripts_dirty();
     Ok(())
+}
+
+pub(super) fn normalize_script_class_name(value: &str) -> Result<String, EditorProjectError> {
+    let value = value.trim();
+    let value = value.strip_suffix(".cs").unwrap_or(value);
+    if !is_valid_csharp_identifier(value) {
+        return Err(EditorProjectError::InvalidScriptName(value.to_string()));
+    }
+    Ok(value.to_string())
+}
+
+fn is_valid_csharp_identifier(value: &str) -> bool {
+    let mut chars = value.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !(first == '_' || first.is_ascii_alphabetic()) {
+        return false;
+    }
+    chars.all(|value| value == '_' || value.is_ascii_alphanumeric()) && !is_csharp_keyword(value)
+}
+
+pub(super) fn project_script_namespace(project_name: &str) -> String {
+    let namespace = pascal_case(project_name);
+    if is_valid_csharp_identifier(&namespace) {
+        namespace
+    } else {
+        format!("Acacia{namespace}")
+    }
+}
+
+fn pascal_case(value: &str) -> String {
+    let mut out = String::new();
+    for part in value
+        .split(|value: char| !value.is_ascii_alphanumeric())
+        .filter(|part| !part.is_empty())
+    {
+        let mut chars = part.chars();
+        if let Some(first) = chars.next() {
+            out.push(first.to_ascii_uppercase());
+            out.extend(chars);
+        }
+    }
+    if out.is_empty() {
+        "AcaciaProject".to_string()
+    } else {
+        out
+    }
+}
+
+pub(super) fn script_template(namespace: &str, class_name: &str) -> String {
+    format!(
+        r#"using Acacia.Engine;
+
+namespace {namespace}.Scripts;
+
+public class {class_name} : AcaciaScript, IStart, IUpdate
+{{
+    public void Start()
+    {{
+    }}
+
+    public void Update()
+    {{
+    }}
+}}
+"#
+    )
+}
+
+fn is_csharp_keyword(value: &str) -> bool {
+    matches!(
+        value,
+        "abstract"
+            | "as"
+            | "base"
+            | "bool"
+            | "break"
+            | "byte"
+            | "case"
+            | "catch"
+            | "char"
+            | "checked"
+            | "class"
+            | "const"
+            | "continue"
+            | "decimal"
+            | "default"
+            | "delegate"
+            | "do"
+            | "double"
+            | "else"
+            | "enum"
+            | "event"
+            | "explicit"
+            | "extern"
+            | "false"
+            | "finally"
+            | "fixed"
+            | "float"
+            | "for"
+            | "foreach"
+            | "goto"
+            | "if"
+            | "implicit"
+            | "in"
+            | "int"
+            | "interface"
+            | "internal"
+            | "is"
+            | "lock"
+            | "long"
+            | "namespace"
+            | "new"
+            | "null"
+            | "object"
+            | "operator"
+            | "out"
+            | "override"
+            | "params"
+            | "private"
+            | "protected"
+            | "public"
+            | "readonly"
+            | "ref"
+            | "return"
+            | "sbyte"
+            | "sealed"
+            | "short"
+            | "sizeof"
+            | "stackalloc"
+            | "static"
+            | "string"
+            | "struct"
+            | "switch"
+            | "this"
+            | "throw"
+            | "true"
+            | "try"
+            | "typeof"
+            | "uint"
+            | "ulong"
+            | "unchecked"
+            | "unsafe"
+            | "ushort"
+            | "using"
+            | "virtual"
+            | "void"
+            | "volatile"
+            | "while"
+    )
 }
 
 #[derive(Debug, Deserialize)]
