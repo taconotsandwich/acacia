@@ -1,6 +1,6 @@
 use acacia_editor::play::PlayError;
 
-use super::PlaySession;
+use super::session::PlaySession;
 
 #[cfg(feature = "editor-package-acacia-input")]
 use std::collections::BTreeSet;

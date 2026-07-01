@@ -30,8 +30,6 @@
 use std::path::Path;
 
 use acacia_app::{load_all_settings, App};
-use acacia_core::Entity;
-use acacia_ecs::World;
 use acacia_editor::play::{
     NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayModeBackend, PlayStepResult,
     RenderedFrame, ScriptReloadResult,
@@ -39,12 +37,7 @@ use acacia_editor::play::{
 use acacia_node::{
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeData, NodeFile,
 };
-#[cfg(feature = "editor-package-acacia-render")]
-use acacia_render::ScreenSize;
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
-#[cfg(feature = "editor-package-acacia-render")]
-use acacia_window::{CurrentRenderWindow, WindowCommands, WindowState, Windows, PRIMARY_WINDOW_ID};
-use uuid::Uuid;
 
 mod app_stack;
 mod input;
@@ -55,10 +48,13 @@ mod project_config;
 mod render_preview;
 mod script_command;
 mod script_reload;
+mod session;
 mod ui_bridge;
+mod viewport;
 mod world_node;
 
 pub use input::RuntimeInputDebugState;
+use session::{PlaySession, ScriptingState};
 pub use ui_bridge::RuntimeUiCanvasSnapshot;
 
 /// Build output directory the editor's `BuildScripts` route writes to, relative
@@ -73,28 +69,6 @@ pub struct RuntimePlayBackend {
     viewport_width: u32,
     viewport_height: u32,
     viewport_resized_pending: bool,
-}
-
-/// One active play session: the live world plus the identity needed to read it
-/// back into a [`NodeFile`].
-struct PlaySession {
-    app: App,
-    node_id: Uuid,
-    node_name: String,
-    entities: Vec<Entity>,
-    #[cfg(feature = "editor-package-acacia-input")]
-    pending_input: input::PendingPlayInput,
-    /// Frames advanced since `enter`, monotonic.
-    frame: u64,
-    /// `Some` when C# scripts are running; tracks the last drained console id.
-    scripting: Option<ScriptingState>,
-}
-
-/// Per-session managed-scripting state.
-struct ScriptingState {
-    /// Highest `LogStore` entry id already forwarded to the editor console, so
-    /// each `step` only emits newly produced log lines.
-    last_log_id: u64,
 }
 
 impl std::fmt::Debug for RuntimePlayBackend {
@@ -131,50 +105,6 @@ impl RuntimePlayBackend {
         (self.viewport_width.max(1), self.viewport_height.max(1))
     }
 
-    #[cfg(feature = "editor-package-acacia-render")]
-    fn apply_viewport_size_to_world(world: &mut World, width: u32, height: u32, resized: bool) {
-        let width = width.max(1);
-        let height = height.max(1);
-        world.insert_resource(ScreenSize { width, height });
-        if world.get_resource::<WindowState>().is_none() {
-            world.insert_resource(WindowState::default());
-        }
-        if world.get_resource::<WindowCommands>().is_none() {
-            world.insert_resource(WindowCommands::default());
-        }
-        world.insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
-        if world.get_resource::<Windows>().is_none() {
-            let primary = world
-                .get_resource::<WindowState>()
-                .cloned()
-                .unwrap_or_default();
-            world.insert_resource(Windows::from_primary(primary));
-        }
-        {
-            let state = world.resource_mut::<WindowState>();
-            state.id = PRIMARY_WINDOW_ID;
-            state.resized = resized || state.width != width || state.height != height;
-            state.width = width;
-            state.height = height;
-            state.minimized = false;
-            state.focused = true;
-        }
-        let primary = world.resource::<WindowState>().clone();
-        world.resource_mut::<Windows>().sync_primary_state(&primary);
-    }
-
-    #[cfg(feature = "editor-package-acacia-render")]
-    fn clear_window_resize_flag(world: &mut World) {
-        if let Some(state) = world.get_resource_mut::<WindowState>() {
-            state.resized = false;
-        }
-        if let Some(windows) = world.get_resource_mut::<Windows>() {
-            if let Some(state) = windows.get_mut(PRIMARY_WINDOW_ID) {
-                state.resized = false;
-            }
-        }
-    }
-
     /// Build the physics-only simulation `App`: a windowless world with the node
     /// runtime and physics. No `FixedTimestep` resource is installed, so
     /// `FixedUpdate` runs once per frame for deterministic stepping.
@@ -187,7 +117,7 @@ impl RuntimePlayBackend {
     /// pipeline). No winit/surface — frames are rendered to a texture and read
     /// back. Used by [`render_frame`](PlayModeBackend::render_frame) to produce a
     /// headless screenshot of a world.
-    #[cfg(feature = "editor-package-acacia-render")]
+    #[cfg(all(test, feature = "editor-package-acacia-render"))]
     fn build_render_app() -> App {
         app_stack::build_render_app()
     }
@@ -234,7 +164,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         self.viewport_resized_pending |= changed;
         if let Some(session) = self.session.as_mut() {
             #[cfg(feature = "editor-package-acacia-render")]
-            Self::apply_viewport_size_to_world(&mut session.app.world, width, height, changed);
+            viewport::apply_to_world(&mut session.app.world, width, height, changed);
             #[cfg(not(feature = "editor-package-acacia-render"))]
             let _ = session;
         }
@@ -311,12 +241,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         #[cfg(feature = "editor-package-acacia-render")]
         {
             let (viewport_width, viewport_height) = self.viewport_size();
-            Self::apply_viewport_size_to_world(
-                &mut app.world,
-                viewport_width,
-                viewport_height,
-                true,
-            );
+            viewport::apply_to_world(&mut app.world, viewport_width, viewport_height, true);
         }
 
         let entity_count = load.all_entities.len();
@@ -371,7 +296,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             let resized = std::mem::take(&mut self.viewport_resized_pending);
             let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
             #[cfg(feature = "editor-package-acacia-render")]
-            Self::apply_viewport_size_to_world(
+            viewport::apply_to_world(
                 &mut session.app.world,
                 viewport_width,
                 viewport_height,
@@ -397,7 +322,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             }
             session.frame += 1;
             #[cfg(feature = "editor-package-acacia-render")]
-            Self::clear_window_resize_flag(&mut session.app.world);
+            viewport::clear_resize_flag(&mut session.app.world);
         }
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         let logs = logs::drain_session_logs(session);
@@ -521,6 +446,7 @@ mod tests {
     use acacia_physics::{Collider, Rigidbody3D};
     #[cfg(feature = "editor-package-acacia-render")]
     use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
+    use uuid::Uuid;
 
     /// Build a valid one-node world with a dynamic body dropped from `start_y`,
     /// by spawning into a temp world and serializing it. Going through

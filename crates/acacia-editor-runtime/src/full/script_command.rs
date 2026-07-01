@@ -2,7 +2,7 @@ use acacia_ecs::{DynamicFieldValue, DynamicScriptFields, ScriptTypeId, ScriptTyp
 use acacia_editor::play::PlayError;
 use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
 
-use super::PlaySession;
+use super::session::PlaySession;
 
 pub(super) fn send(
     session: &mut PlaySession,

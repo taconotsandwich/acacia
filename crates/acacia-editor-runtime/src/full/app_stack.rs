@@ -19,7 +19,7 @@ use acacia_render::RenderGraphPlugin;
 use acacia_scripting::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::init_log_collector;
 
-use super::{input, ScriptingState};
+use super::{input, session::ScriptingState};
 
 pub(super) fn build_physics_app() -> App {
     let mut app = App::new();

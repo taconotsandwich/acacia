@@ -5,7 +5,7 @@ use acacia_node::{
     save_world_node, script_fields_without_metadata, script_table_enabled, NodeFile,
 };
 
-use super::PlaySession;
+use super::session::PlaySession;
 
 pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadResult, PlayError> {
     if session.scripting.is_none() {

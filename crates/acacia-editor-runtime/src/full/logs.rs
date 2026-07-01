@@ -2,7 +2,7 @@ use acacia_app::console_plugin::LogStoreResource;
 use acacia_console::{LogLevel, LogSource};
 use acacia_editor::play::{PlayLog, PlayLogLevel};
 
-use super::PlaySession;
+use super::session::PlaySession;
 
 /// Drain newly produced console entries (including C# `Debug.Log`) from a
 /// scripting session and convert them to [`PlayLog`]s for the editor console.

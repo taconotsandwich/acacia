@@ -4,7 +4,7 @@ use acacia_ecs::World;
 use acacia_editor::play::PlayError;
 use uuid::Uuid;
 
-use super::PlaySession;
+use super::session::PlaySession;
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_core::AssetId;

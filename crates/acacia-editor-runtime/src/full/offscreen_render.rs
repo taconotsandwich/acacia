@@ -11,7 +11,7 @@ use acacia_node::{load_node_file_into_world, NodeComponentRegistry};
 use acacia_render::frame_target::FrameTargetDescriptor;
 
 #[cfg(feature = "editor-package-acacia-render")]
-use super::{render_preview, ui_bridge, world_node, RuntimePlayBackend};
+use super::{app_stack, render_preview, ui_bridge, viewport, world_node};
 
 pub(super) fn render_frame(
     node_file: &NodeFile,
@@ -33,7 +33,7 @@ pub(super) fn render_frame(
         let width = width.max(1);
         let height = height.max(1);
 
-        let mut app = RuntimePlayBackend::build_render_app();
+        let mut app = app_stack::build_render_app();
 
         // Translate authoring components into canonical descriptor form, then
         // load into the live world. Scripts are dropped: a screenshot renders
@@ -48,7 +48,7 @@ pub(super) fn render_frame(
         load_node_file_into_world(&mut app.world, &canonical)
             .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
         ui_bridge::hydrate_documents_from_project(&mut app.world, project_root);
-        RuntimePlayBackend::apply_viewport_size_to_world(&mut app.world, width, height, true);
+        viewport::apply_to_world(&mut app.world, width, height, true);
 
         render_preview::inject_placeholder_geometry(&mut app.world);
 
