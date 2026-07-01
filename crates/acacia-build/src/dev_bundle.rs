@@ -1,12 +1,4 @@
-use std::{
-    env,
-    path::{Path, PathBuf},
-};
-
-use acacia_engine_packages::{
-    editor_build_profile_root, editor_cargo_features_for_packages,
-    feature_sync::resolve_editor_build_plan, managed_engine_package_defines,
-};
+use std::{env, path::PathBuf};
 
 #[path = "dev_bundle/cargo.rs"]
 mod cargo;
@@ -16,6 +8,8 @@ mod dotnet;
 mod file_ops;
 #[path = "dev_bundle/options.rs"]
 mod options;
+#[path = "dev_bundle/plan.rs"]
+mod plan;
 #[path = "dev_bundle/process.rs"]
 mod process;
 #[path = "dev_bundle/stage.rs"]
@@ -28,8 +22,9 @@ use cargo::{
     CliBundleFeatures,
 };
 use dotnet::{build_dotnet, clean_dotnet};
-use file_ops::{remove_dir_if_exists, write_text_file};
+use file_ops::remove_dir_if_exists;
 use options::{print_build_bundle_help, BuildBundleOptions, BundleProfile};
+use plan::prepare_bundle_editor_plan;
 use process::{require_tool_in_path, run_status};
 use stage::{stage_headless_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle};
 
@@ -153,30 +148,6 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
-struct BundleEditorPlan {
-    manifest_path: PathBuf,
-    managed_defines: String,
-    cargo_features: Vec<String>,
-}
-
-fn prepare_bundle_editor_plan(
-    root: &Path,
-    profile: &str,
-    engine_packages: &str,
-) -> Result<BundleEditorPlan, String> {
-    let plan_dir = root.join("target/editor-build-plan").join(profile);
-    let manifest_path = plan_dir.join("editor-package-build.json");
-    let plan = resolve_editor_build_plan(&editor_build_profile_root(root), engine_packages)?;
-    let manifest_text = serde_json::to_string_pretty(&plan.manifest)
-        .map_err(|err| format!("serialize editor package build manifest: {err}"))?;
-    write_text_file(&manifest_path, &manifest_text)?;
-    Ok(BundleEditorPlan {
-        manifest_path,
-        managed_defines: managed_engine_package_defines(&plan.packages),
-        cargo_features: editor_cargo_features_for_packages(&plan.packages),
-    })
-}
-
 fn workspace_root() -> Result<PathBuf, String> {
     let mut dir = env::current_dir().map_err(|err| err.to_string())?;
     loop {
@@ -234,6 +205,32 @@ mod tests {
                 .unwrap_err();
 
         assert!(err.contains("unknown bundle profile"));
+    }
+
+    #[test]
+    fn bundle_editor_plan_is_split_from_command_runner() {
+        let dev_bundle_src = include_str!("dev_bundle.rs");
+        let command_runner_src = dev_bundle_src
+            .split("#[cfg(test)]")
+            .next()
+            .expect("dev bundle source prefix");
+        let plan_src = include_str!("dev_bundle/plan.rs");
+
+        assert!(
+            command_runner_src.contains("mod plan;"),
+            "dev bundle command runner must register the focused plan module"
+        );
+        for token in [
+            "prepare_bundle_editor_plan",
+            "managed_engine_package_defines",
+            "editor_cargo_features_for_packages",
+        ] {
+            assert!(plan_src.contains(token), "plan module must own `{token}`");
+        }
+        assert!(
+            !command_runner_src.contains("managed_engine_package_defines"),
+            "dev bundle command runner must not own managed define derivation"
+        );
     }
 
     #[test]
