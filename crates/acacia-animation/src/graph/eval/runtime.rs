@@ -1,0 +1,104 @@
+use acacia_core::AssetId;
+use acacia_loader::Handle;
+use glam::Mat4;
+use std::collections::HashMap;
+
+use crate::graph::node::CompiledAnimationGraph;
+use crate::inertialization::InertializationState;
+use crate::pose::PoseBuffer;
+use crate::root_motion::RootMotionDelta;
+
+// ---------------------------------------------------------------------------
+// GraphInstance
+// ---------------------------------------------------------------------------
+
+/// Per-entity runtime state for graph evaluation.
+///
+/// Contains the flat state blob whose layout is defined by the
+/// [`CompiledAnimationGraph`] this instance was created from. Each entity with
+/// an animation graph gets its own `GraphInstance` so that cursors, state
+/// machine indices, and other per-entity bookkeeping are isolated.
+#[derive(Debug, Clone)]
+pub struct GraphInstance {
+    pub graph: Handle<CompiledAnimationGraph>,
+    pub state: Vec<u8>,
+    pub runtime: GraphRuntimeState,
+}
+
+impl GraphInstance {
+    pub fn new(graph_id: AssetId, state_size: u32) -> Self {
+        Self::from_handle(Handle::new(graph_id), state_size)
+    }
+
+    pub fn from_handle(graph: Handle<CompiledAnimationGraph>, state_size: u32) -> Self {
+        Self {
+            graph,
+            state: vec![0u8; state_size as usize],
+            runtime: GraphRuntimeState::default(),
+        }
+    }
+
+    pub fn graph_id(&self) -> AssetId {
+        self.graph.id()
+    }
+
+    pub fn set_graph(&mut self, graph: Handle<CompiledAnimationGraph>) {
+        if self.graph.id() != graph.id() {
+            self.state.clear();
+            self.runtime.clear();
+        }
+        self.graph = graph;
+    }
+
+    pub fn ensure_state_size(&mut self, state_size: u32) {
+        let state_size = state_size as usize;
+        if self.state.len() != state_size {
+            self.state.resize(state_size, 0);
+            self.runtime.clear();
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct GraphRuntimeState {
+    pub inertializers: HashMap<u32, InertializeRuntimeState>,
+    pub motion_match_inertializers: HashMap<u32, InertializeRuntimeState>,
+    pub state_machine_transition_poses: HashMap<u32, PoseBuffer>,
+    pub state_machine_transition_deltas: HashMap<u32, RootMotionDelta>,
+    pub previous_previous_output_pose: Option<PoseBuffer>,
+    pub previous_output_pose: Option<PoseBuffer>,
+    pub previous_entity_global: Option<Mat4>,
+}
+
+impl GraphRuntimeState {
+    pub fn clear(&mut self) {
+        self.inertializers.clear();
+        self.motion_match_inertializers.clear();
+        self.state_machine_transition_poses.clear();
+        self.state_machine_transition_deltas.clear();
+        self.previous_previous_output_pose = None;
+        self.previous_output_pose = None;
+        self.previous_entity_global = None;
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct InertializeRuntimeState {
+    pub(crate) inertialization: InertializationState,
+    pub(crate) previous_target: Option<PoseBuffer>,
+}
+
+impl InertializeRuntimeState {
+    pub(super) fn new(bone_count: u16) -> Self {
+        Self {
+            inertialization: InertializationState::new(bone_count),
+            previous_target: None,
+        }
+    }
+
+    pub(super) fn ensure_bone_count(&mut self, bone_count: u16) {
+        if self.inertialization.bones.len() != bone_count as usize {
+            *self = Self::new(bone_count);
+        }
+    }
+}
