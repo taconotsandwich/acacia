@@ -15,14 +15,11 @@
 
 use acacia_core::Entity;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::PendingRigidbody2D;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 
-use acacia_physics2d::ffi::{
-    rigidbody_from_ffi, rigidbody_to_ffi, FfiBVec2, FfiRigidbody2D, FORCE_MODE_2D_FORCE,
-    FORCE_MODE_2D_IMPULSE,
-};
+use acacia_physics2d::ffi::{FfiBVec2, FfiRigidbody2D, FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE};
 use acacia_physics2d::resources::PhysicsWorlds2D;
 use acacia_physics2d::{ForceMode2D, Rigidbody2D, World2DId};
 
@@ -104,131 +101,8 @@ pub(super) fn entity_world_id(world: &acacia_ecs::World, entity: Entity) -> Worl
         .unwrap_or_default()
 }
 
-// ---------------------------------------------------------------------------
-// Rigidbody2D component get / set
-// ---------------------------------------------------------------------------
-
-/// Copy the entity's `Rigidbody2D` into `out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiRigidbody2D`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody2d_get(
-    entity: FfiEntity,
-    out: *mut FfiRigidbody2D,
-) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    match with_world(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component::<Rigidbody2D>(e) {
-            Some(rb) => {
-                // Read-through overlay: during deferred dispatch, return this
-                // script's own pending whole-rigidbody write so it observes its
-                // own writes within the same callback (mirrors the 3D
-                // `acacia_rigidbody3d_get`).
-                let ffi_rb = if acacia_scripting_core::script_commands::is_deferred() {
-                    acacia_scripting_core::script_commands::overlay_get_rigidbody_2d(e)
-                        .map(rigidbody_from_overlay)
-                        .unwrap_or_else(|| rigidbody_to_ffi(*rb))
-                } else {
-                    rigidbody_to_ffi(*rb)
-                };
-                unsafe { *out = ffi_rb };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no Rigidbody2D");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Write the entity's `Rigidbody2D`. Adds the component if missing.
-///
-/// # Safety
-///
-/// `data` must point to a valid, readable `FfiRigidbody2D`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody2d_set(
-    entity: FfiEntity,
-    data: *const FfiRigidbody2D,
-) -> StatusCode {
-    if data.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let ffi = unsafe { *data };
-    let new_rb = match rigidbody_from_ffi(ffi) {
-        Ok(rb) => rb,
-        Err(status) => return status,
-    };
-    // Deferred dispatch: record the whole-component write into the per-script
-    // read-through overlay and enqueue it for the phase-boundary flush, leaving
-    // the live world untouched (mirrors the 3D `acacia_rigidbody3d_set`).
-    if acacia_scripting_core::script_commands::is_deferred() {
-        let e = Entity::from(entity);
-        let overlay = rigidbody_to_overlay(ffi);
-        acacia_scripting_core::script_commands::overlay_record_rigidbody_2d(e, overlay);
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::SetRigidbody2D {
-                entity: e,
-                data: overlay,
-            },
-        );
-        return StatusCode::Ok;
-    }
-    match with_world_mut(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        // Match 3D behavior: if the body is being moved between worlds (or its
-        // body_type changes such that rapier needs to rebuild), drop the live
-        // rapier body so sync rebuilds it cleanly on the next step.
-        let prev_meta = world
-            .get_component::<Rigidbody2D>(e)
-            .map(|prev| (prev.world, prev.body_type));
-        let needs_rebuild = prev_meta
-            .map(|(prev_world, prev_body_type)| {
-                prev_world != new_rb.world || prev_body_type != new_rb.body_type
-            })
-            .unwrap_or(false);
-        if needs_rebuild {
-            let prev_world = prev_meta.map(|(w, _)| w).unwrap_or_default();
-            if let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() {
-                if let Some(pw) = worlds.get_mut(prev_world) {
-                    if pw.lookup_body(e).is_some() {
-                        pw.remove_body(e);
-                    }
-                }
-            }
-        }
-        world.add_component(e, new_rb);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
+mod component;
+pub use component::{acacia_rigidbody2d_get, acacia_rigidbody2d_set};
 
 mod forces;
 pub use forces::{
