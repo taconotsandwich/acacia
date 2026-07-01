@@ -15,11 +15,13 @@ use super::{
     parse_labels, parse_live_route, play_can_step_one_state, play_key_name, play_should_step_state,
     play_text_input, project_path_matches_current, project_relative_path,
     project_settings_categories, render_authoring_capabilities_for_project,
-    save_world_as_filename_seed, ui_document_preview_world, unique_asset_stem, unique_folder_name,
+    save_world_as_filename_seed, unique_asset_stem, unique_folder_name,
     viewport_should_consume_play_snapshot, world_open_argument, AssetEntry, EditorCommandResult,
     EditorPackageCapabilities, EditorService, LiveRoute, LiveSurface, PlayAction, PlaySessionState,
-    RenderBufferMetrics, UiDocumentPreviewMode, ViewportSurfaceMetrics,
+    RenderBufferMetrics, ViewportSurfaceMetrics,
 };
+#[cfg(feature = "editor-package-acacia-ui")]
+use super::{ui_document_preview_world, UiDocumentPreviewMode};
 use crate::managed_editor::{
     AssetActionDeclaration, AssetImporterDeclaration, AssetPreviewProviderDeclaration,
     CommandDeclaration, ComponentTypeDeclaration, EditorOverlayDeclaration, EditorToolDeclaration,
@@ -2555,6 +2557,31 @@ fn panel_body_fallback_excludes_every_known_panel() {
 }
 
 #[test]
+fn ui_document_asset_preview_is_ui_package_gated() {
+    let preview_src = include_str!("viewport_preview.rs");
+    let app_src = include_str!("../app.rs");
+
+    for token in [
+        "#[cfg(feature = \"editor-package-acacia-ui\")]\npub(super) fn is_ui_document_preview_asset",
+        "#[cfg(not(feature = \"editor-package-acacia-ui\"))]\npub(super) fn is_ui_document_preview_asset",
+        "#[cfg(feature = \"editor-package-acacia-ui\")]\nfn ui_document_preview_surface_world",
+        "#[cfg(feature = \"editor-package-acacia-ui\")]\npub(super) fn ui_document_preview_world",
+        "#[cfg(feature = \"editor-package-acacia-ui\")]\n    UiDocument",
+        "#[cfg(feature = \"editor-package-acacia-ui\")]\nuse super::{UiDocumentPreviewMode",
+    ] {
+        assert!(
+            preview_src.contains(token),
+            "viewport preview source must keep UI preview token `{token}` package-gated"
+        );
+    }
+    assert!(
+        app_src.contains("#[cfg(all(test, feature = \"editor-package-acacia-ui\"))]\nuse self::viewport_preview::ui_document_preview_world;"),
+        "app tests must not import UIDocument preview builders without the UI package"
+    );
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+#[test]
 fn ui_document_preview_world_wraps_asset_in_explicit_screen_overlay_canvas() {
     let asset = AssetEntry::new(
         "e7ac48ca-a834-4c11-90e1-73cb2af7bc94",
@@ -2612,6 +2639,7 @@ fn ui_document_preview_world_wraps_asset_in_explicit_screen_overlay_canvas() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn ui_document_preview_world_builds_camera_and_world_modes_with_required_refs() {
     let asset = AssetEntry::new(

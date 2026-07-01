@@ -131,7 +131,7 @@ use self::startup_packages::missing_editor_packages_for_project;
 #[cfg(test)]
 use self::viewport_input::{play_key_name, play_text_input};
 use self::viewport_input::{wire_viewport_input, ViewportInput};
-#[cfg(test)]
+#[cfg(all(test, feature = "editor-package-acacia-ui"))]
 use self::viewport_preview::ui_document_preview_world;
 use self::viewport_preview::ViewportPreviewKey;
 use self::viewport_startup::{create_startup_renderers, summarize};

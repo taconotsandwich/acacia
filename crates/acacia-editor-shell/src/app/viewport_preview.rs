@@ -5,7 +5,9 @@ use std::rc::Rc;
 use acacia_core::AssetId;
 use acacia_editor::host::EditorHost;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
-use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData};
+#[cfg(feature = "editor-package-acacia-ui")]
+use acacia_node::Transform2DData;
+use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings};
 use slint::ComponentHandle;
 
 #[cfg(feature = "editor-package-acacia-render")]
@@ -14,6 +16,7 @@ use crate::viewport::ViewportRenderer;
 use crate::viewport_base::ViewportRenderer;
 use crate::{EditorBridge, MainWindow};
 
+#[cfg(feature = "editor-package-acacia-ui")]
 use super::{UiDocumentPreviewMode, UI_PREVIEW_REFERENCE_HEIGHT, UI_PREVIEW_REFERENCE_WIDTH};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,6 +31,7 @@ pub(super) enum ViewportPreviewKey {
         selected_node_id: String,
         source_stamp: ViewportSourceStamp,
     },
+    #[cfg(feature = "editor-package-acacia-ui")]
     UiDocument {
         asset_id: String,
         source_path: String,
@@ -128,8 +132,14 @@ fn is_node_preview_asset(asset: &AssetEntry) -> bool {
     asset.kind == "Node" || node_asset_source_path(&asset.path).is_some()
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn is_ui_document_preview_asset(asset: &AssetEntry) -> bool {
     asset.kind == "UIDocument" || ui_document_source_path(&asset.path).is_some()
+}
+
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+pub(super) fn is_ui_document_preview_asset(_asset: &AssetEntry) -> bool {
+    false
 }
 
 fn node_asset_source_path(path: &str) -> Option<String> {
@@ -140,6 +150,7 @@ fn node_asset_source_path(path: &str) -> Option<String> {
     matches!(ext, "acacia").then(|| source.to_string())
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_document_source_path(path: &str) -> Option<String> {
     let source = path.split_once('#').map(|(file, _)| file).unwrap_or(path);
     let ext = Path::new(source)
@@ -190,14 +201,16 @@ fn asset_preview_world(
             snapshot,
             bridge.get_asset_structure_selected_id().as_str(),
         )
-    } else if is_ui_document_preview_asset(asset) {
-        ui_document_preview_surface_world(
-            asset,
-            snapshot,
-            bridge.get_asset_structure_selected_id().as_str(),
-            UiDocumentPreviewMode::from_bridge_value(bridge.get_asset_preview_ui_mode()),
-        )
     } else {
+        #[cfg(feature = "editor-package-acacia-ui")]
+        if is_ui_document_preview_asset(asset) {
+            return ui_document_preview_surface_world(
+                asset,
+                snapshot,
+                bridge.get_asset_structure_selected_id().as_str(),
+                UiDocumentPreviewMode::from_bridge_value(bridge.get_asset_preview_ui_mode()),
+            );
+        }
         Ok(empty_viewport_preview_world("asset"))
     }
 }
@@ -232,6 +245,7 @@ fn node_asset_preview_world(
     })
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_document_preview_surface_world(
     asset: &AssetEntry,
     snapshot: &EditorPanelSnapshot,
@@ -260,6 +274,7 @@ fn ui_document_preview_surface_world(
     })
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn ui_document_preview_world(
     asset: &AssetEntry,
     preview_mode: UiDocumentPreviewMode,
@@ -368,6 +383,7 @@ pub(super) fn ui_document_preview_world(
     })
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_preview_camera_node() -> NodeData {
     let mut camera = toml::Table::new();
     camera.insert("BackgroundA".to_string(), toml::Value::Float(1.0));
@@ -393,6 +409,7 @@ fn ui_preview_camera_node() -> NodeData {
     }
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_preview_world_placement_node() -> NodeData {
     NodeData {
         id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/world-placement2d")
