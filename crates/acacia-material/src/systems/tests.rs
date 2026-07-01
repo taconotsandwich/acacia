@@ -1,0 +1,512 @@
+
+use super::*;
+use acacia_ecs::World;
+use acacia_render::camera::{CameraViewport, Projection};
+use acacia_render::graph::RenderGraph;
+use acacia_render::pipeline::RenderPipeline;
+use acacia_render::visibility::VisibilityBitset;
+use glam::{Quat, Vec2, Vec3};
+
+fn make_camera() -> Camera3D {
+    Camera3D {
+        projection: Projection::Perspective {
+            fov_y: std::f32::consts::FRAC_PI_2,
+            aspect: 1.0,
+            near: 0.1,
+            far: 100.0,
+        },
+        ..Default::default()
+    }
+}
+
+#[test]
+fn collect_draw_lists_clears_each_frame() {
+    let mut draw_lists = DrawLists::new();
+    draw_lists.clear();
+    assert!(draw_lists.unlit.is_empty());
+    assert!(draw_lists.lit.is_empty());
+    assert!(draw_lists.gbuffer.is_empty());
+}
+
+#[test]
+fn render_pipeline_system_noop_without_gpu() {
+    let mut world = World::new();
+    world.insert_resource(RenderGraph::new(64, 64));
+    world.insert_resource(RenderPipeline::new());
+
+    render_pipeline_system(&mut world);
+
+    let graph = world.resource::<RenderGraph>();
+    assert_eq!(graph.pass_count(), 0);
+}
+
+#[test]
+fn active_camera_viewport_uses_highest_priority_camera() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+
+    let low = world.spawn();
+    world.add_component(
+        low,
+        Camera3D {
+            priority: 1,
+            viewport: CameraViewport {
+                x: 0.0,
+                y: 0.0,
+                width: 0.5,
+                height: 1.0,
+            },
+            ..make_camera()
+        },
+    );
+    world.add_component(low, GlobalTransform3D::identity());
+
+    let high = world.spawn();
+    world.add_component(
+        high,
+        Camera3D {
+            priority: 10,
+            viewport: CameraViewport {
+                x: 0.5,
+                y: 0.0,
+                width: 0.5,
+                height: 1.0,
+            },
+            ..make_camera()
+        },
+    );
+    world.add_component(high, GlobalTransform3D::identity());
+
+    let output = active_camera_settings(&world).output_for_target(1920, 1080);
+    assert_eq!(
+        output.viewport,
+        CameraViewportPixels {
+            x: 960,
+            y: 0,
+            width: 960,
+            height: 1080,
+        }
+    );
+}
+
+#[test]
+fn active_camera_output_carries_render_texture_handle() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+
+    let camera = world.spawn();
+    world.add_component(
+        camera,
+        Camera3D {
+            target_texture: 42,
+            ..make_camera()
+        },
+    );
+    world.add_component(camera, GlobalTransform3D::identity());
+
+    let output = active_camera_settings(&world);
+    assert_eq!(output.target_texture, Some(42));
+}
+
+#[test]
+fn camera_render_jobs_are_sorted_by_priority() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+
+    for priority in [5, -1, 10] {
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Camera3D {
+                priority,
+                ..make_camera()
+            },
+        );
+        world.add_component(entity, GlobalTransform3D::identity());
+    }
+
+    let priorities = camera_render_jobs(&world)
+        .into_iter()
+        .map(|job| job.camera.priority)
+        .collect::<Vec<_>>();
+    assert_eq!(priorities, vec![-1, 5, 10]);
+}
+
+#[test]
+fn camera_render_jobs_render_overlay_stack_after_base() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+
+    let base = world.spawn();
+    world.add_component(
+        base,
+        Camera3D {
+            priority: 5,
+            ..make_camera()
+        },
+    );
+    world.add_component(base, GlobalTransform3D::identity());
+
+    let overlay = world.spawn();
+    world.add_component(
+        overlay,
+        Camera3D {
+            priority: 100,
+            render_type: CameraRenderType::Overlay,
+            clear_mode: CameraClearMode::SolidColor,
+            ..make_camera()
+        },
+    );
+    world.add_component(overlay, GlobalTransform3D::identity());
+
+    let mut stack = CameraOverlayStack::default();
+    stack.add_overlay(base, overlay);
+    world.insert_resource(stack);
+
+    let jobs = camera_render_jobs(&world);
+
+    assert_eq!(
+        jobs.iter().map(|job| job.entity).collect::<Vec<_>>(),
+        vec![base, overlay]
+    );
+    assert!(jobs[0].is_main);
+    assert!(!jobs[1].is_main);
+    assert_eq!(jobs[1].settings.color_clear, None);
+    assert!(jobs[1].settings.clear_depth);
+    assert!(!jobs[1].settings.draws_skybox);
+}
+
+#[test]
+fn camera_render_jobs_skip_unstacked_overlay_camera() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+
+    let overlay = world.spawn();
+    world.add_component(
+        overlay,
+        Camera3D {
+            priority: 100,
+            render_type: CameraRenderType::Overlay,
+            ..make_camera()
+        },
+    );
+    world.add_component(overlay, GlobalTransform3D::identity());
+    world.insert_resource(CameraOverlayStack::default());
+
+    assert!(camera_render_jobs(&world).is_empty());
+}
+
+#[test]
+fn active_camera_output_uses_solid_clear_color() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+
+    let camera = world.spawn();
+    world.add_component(
+        camera,
+        Camera3D {
+            clear_mode: CameraClearMode::SolidColor,
+            clear_color: [0.2, 0.3, 0.4, 1.0],
+            ..make_camera()
+        },
+    );
+    world.add_component(camera, GlobalTransform3D::identity());
+
+    let output = active_camera_settings(&world).output_for_target(1920, 1080);
+    assert_eq!(
+        output.color_clear,
+        Some(wgpu::Color {
+            r: 0.2f32 as f64,
+            g: 0.3f32 as f64,
+            b: 0.4f32 as f64,
+            a: 1.0f32 as f64,
+        })
+    );
+    assert!(output.clear_depth);
+    assert!(!output.draws_skybox);
+}
+
+#[test]
+fn active_camera_output_draws_skybox_only_for_skybox_clear() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+
+    let camera = world.spawn();
+    world.add_component(camera, make_camera());
+    world.add_component(camera, GlobalTransform3D::identity());
+
+    let output = active_camera_settings(&world).output_for_target(1920, 1080);
+    assert!(output.draws_skybox);
+
+    world.add_component(
+        camera,
+        Camera3D {
+            clear_mode: CameraClearMode::SolidColor,
+            ..make_camera()
+        },
+    );
+
+    let output = active_camera_settings(&world).output_for_target(1920, 1080);
+    assert!(!output.draws_skybox);
+}
+
+#[test]
+fn active_camera_output_honors_depth_only_and_dont_clear() {
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+
+    let depth_only = world.spawn();
+    world.add_component(
+        depth_only,
+        Camera3D {
+            priority: 1,
+            clear_mode: CameraClearMode::DepthOnly,
+            ..make_camera()
+        },
+    );
+    world.add_component(depth_only, GlobalTransform3D::identity());
+
+    let output = active_camera_settings(&world).output_for_target(1920, 1080);
+    assert_eq!(output.color_clear, None);
+    assert!(output.clear_depth);
+
+    let dont_clear = world.spawn();
+    world.add_component(
+        dont_clear,
+        Camera3D {
+            priority: 2,
+            clear_mode: CameraClearMode::DontClear,
+            ..make_camera()
+        },
+    );
+    world.add_component(dont_clear, GlobalTransform3D::identity());
+
+    let output = active_camera_settings(&world).output_for_target(1920, 1080);
+    assert_eq!(output.color_clear, None);
+    assert!(!output.clear_depth);
+    assert!(!output.draws_skybox);
+}
+
+#[test]
+fn camera_output_viewport_uses_physical_target_size() {
+    let settings = ActiveCameraSettings {
+        viewport: CameraViewport::FULL,
+        clear_mode: CameraClearMode::SolidColor,
+        color_clear: Some(wgpu::Color::BLACK),
+        clear_depth: true,
+        draws_skybox: false,
+        target_texture: None,
+    };
+
+    let output = settings.output_for_target(1920, 1080);
+    assert_eq!(
+        output.viewport,
+        CameraViewportPixels {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1080,
+        }
+    );
+}
+
+#[test]
+fn partial_camera_viewport_does_not_cover_whole_target() {
+    let viewport = CameraViewport {
+        x: 0.25,
+        y: 0.0,
+        width: 0.5,
+        height: 1.0,
+    }
+    .pixel_rect(1920, 1080);
+
+    assert!(!viewport_covers_target(viewport, 1920, 1080));
+    assert!(viewport_covers_target(
+        CameraViewport::FULL.pixel_rect(1920, 1080),
+        1920,
+        1080
+    ));
+}
+
+#[test]
+fn camera_uniforms_computation() {
+    let camera = make_camera();
+    let transform = GlobalTransform3D {
+        position: Vec3::new(0.0, 5.0, 10.0),
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+
+    let view = camera.view_matrix(&transform);
+    let proj = camera.projection_matrix();
+    let view_proj = proj * view;
+
+    let uniforms = CameraUniforms {
+        view: view.to_cols_array_2d(),
+        proj: proj.to_cols_array_2d(),
+        view_proj: view_proj.to_cols_array_2d(),
+        inv_view_proj: view_proj.inverse().to_cols_array_2d(),
+        camera_position: transform.position.to_array(),
+        near: camera.near(),
+        far: camera.far(),
+        _pad_before_vec3: [0.0; 3],
+        _padding: [0.0; 4],
+    };
+
+    assert_eq!(uniforms.camera_position, [0.0, 5.0, 10.0]);
+    assert_eq!(uniforms.near, 0.1);
+    assert_eq!(uniforms.far, 100.0);
+
+    let roundtrip = glam::Mat4::from_cols_array_2d(&uniforms.view_proj)
+        * glam::Mat4::from_cols_array_2d(&uniforms.inv_view_proj);
+    for i in 0..4 {
+        for j in 0..4 {
+            let expected = if i == j { 1.0 } else { 0.0 };
+            assert!(
+                (roundtrip.col(i)[j] - expected).abs() < 1e-4,
+                "view_proj * inv_view_proj should be identity at [{i}][{j}]: got {}",
+                roundtrip.col(i)[j]
+            );
+        }
+    }
+}
+
+#[test]
+fn visibility_filter_skips_invisible_entities() {
+    let mut vis = VisibilityBitset::new();
+    vis.set(0, true);
+    vis.set(1, false);
+    vis.set(2, true);
+
+    assert!(vis.test(0));
+    assert!(!vis.test(1));
+    assert!(vis.test(2));
+}
+
+#[test]
+fn billboard_model_matrix_faces_camera() {
+    let camera_transform = GlobalTransform3D {
+        position: Vec3::new(0.0, 0.0, 5.0),
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+
+    let model = billboard_model_matrix(Vec3::ZERO, Vec2::splat(2.0), Vec3::ONE, &camera_transform);
+
+    let right = model.transform_vector3(Vec3::X);
+    let up = model.transform_vector3(Vec3::Y);
+    let normal = model.transform_vector3(Vec3::Z);
+    assert!((right - Vec3::X * 2.0).length() < 1e-5);
+    assert!((up - Vec3::Y * 2.0).length() < 1e-5);
+    assert!((normal.normalize() - Vec3::Z).length() < 1e-5);
+}
+
+/// A loaded mesh handle whose `index_count` equals `index_count`, so the
+/// resolved `GpuMesh` is identifiable by its index count.
+#[cfg(test)]
+fn loaded_mesh_handle(index_count: usize) -> acacia_loader::Handle<acacia_mesh::Mesh> {
+    use acacia_core::AssetId;
+    use acacia_loader::Handle;
+    use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
+
+    let mesh = Mesh {
+        positions: vec![[0.0, 0.0, 0.0]],
+        normals: Vec::new(),
+        uvs: Vec::new(),
+        uv_sets: Vec::new(),
+        colors: Vec::new(),
+        tangents: Vec::new(),
+        indices: vec![0; index_count],
+        bounds: BoundingBox {
+            min: [0.0, 0.0, 0.0],
+            max: [0.0, 0.0, 0.0],
+        },
+        vertex_format: VertexFormat::Position,
+        lods: Vec::new(),
+    };
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(mesh);
+    handle
+}
+
+/// The draw-build mesh resolution must return the GPU mesh for the selected
+/// LOD level (distinct `index_count`), fall back to the primary mesh at
+/// LOD 0 / when `lod_meshes` is empty, and fall back to the primary mesh
+/// when the selected LOD asset is not yet loaded. Runs on a real adapter so
+/// the upload path (and resulting `index_count`) is exercised end to end.
+#[test]
+fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
+    use acacia_core::AssetId;
+    use acacia_gpu::{BufferStore, GpuDevice};
+    use acacia_loader::Handle;
+    use acacia_mesh::Mesh;
+
+    let Ok(gpu) = GpuDevice::new(None) else {
+        eprintln!("skipping GPU test: no adapter");
+        return;
+    };
+    let mut buffers = BufferStore::new();
+    let mut store = MeshGpuStore::new();
+
+    let multi_lod = MeshFilter {
+        mesh: loaded_mesh_handle(3),
+        lod_meshes: vec![
+            loaded_mesh_handle(30),
+            loaded_mesh_handle(60),
+            loaded_mesh_handle(90),
+        ],
+    };
+
+    // Forced LOD index picks the matching LOD mesh's index_count.
+    let lod1 = resolve_lod_gpu_mesh(&multi_lod, 1, &mut store, &gpu, &mut buffers)
+        .expect("LOD 1 mesh resolves");
+    assert_eq!(lod1.index_count, 60, "LOD 1 mesh selected by index");
+    let lod2 = resolve_lod_gpu_mesh(&multi_lod, 2, &mut store, &gpu, &mut buffers)
+        .expect("LOD 2 mesh resolves");
+    assert_eq!(lod2.index_count, 90, "LOD 2 mesh selected by index");
+
+    // LOD 0 maps to the first LOD slot (highest detail), not the primary.
+    let lod0 = resolve_lod_gpu_mesh(&multi_lod, 0, &mut store, &gpu, &mut buffers)
+        .expect("LOD 0 mesh resolves");
+    assert_eq!(lod0.index_count, 30, "LOD 0 maps to lod_meshes[0]");
+
+    // Out-of-range index falls back to the primary mesh.
+    let oob = resolve_lod_gpu_mesh(&multi_lod, 7, &mut store, &gpu, &mut buffers)
+        .expect("out-of-range LOD falls back to primary");
+    assert_eq!(oob.index_count, 3, "out-of-range index uses primary mesh");
+
+    // Common case: no LOD meshes authored -> primary mesh at any level.
+    let no_lod = MeshFilter {
+        mesh: loaded_mesh_handle(12),
+        lod_meshes: Vec::new(),
+    };
+    let primary = resolve_lod_gpu_mesh(&no_lod, 3, &mut store, &gpu, &mut buffers)
+        .expect("no-LOD entity resolves primary mesh");
+    assert_eq!(
+        primary.index_count, 12,
+        "empty lod_meshes uses primary mesh"
+    );
+
+    // Selected LOD asset not yet loaded -> primary mesh fallback (no pop).
+    let loading: Handle<Mesh> = Handle::new(AssetId::new());
+    loading.set_loading();
+    let pending_lod = MeshFilter {
+        mesh: loaded_mesh_handle(7),
+        lod_meshes: vec![loading],
+    };
+    let fallback = resolve_lod_gpu_mesh(&pending_lod, 0, &mut store, &gpu, &mut buffers)
+        .expect("unloaded LOD mesh falls back to primary");
+    assert_eq!(
+        fallback.index_count, 7,
+        "not-yet-loaded LOD mesh must fall back to the primary mesh"
+    );
+}
