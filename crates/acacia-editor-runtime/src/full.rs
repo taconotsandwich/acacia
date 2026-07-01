@@ -76,7 +76,6 @@ use acacia_node::{
     feature = "editor-package-acacia-physics3d"
 ))]
 use acacia_physics::PhysicsPlugin;
-use acacia_project::manifest::{ManifestError, ProjectManifest};
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 #[cfg(feature = "editor-package-acacia-render")]
@@ -92,6 +91,7 @@ use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
 mod input;
+mod project_config;
 
 pub use input::RuntimeInputDebugState;
 
@@ -311,144 +311,12 @@ impl RuntimePlayBackend {
         app
     }
 
-    /// Load a project manifest for editor play, treating missing manifests as
-    /// empty package declarations for tests and scratch projects.
-    fn load_project_manifest(
-        project_root: &Path,
-        context: &str,
-    ) -> Result<ProjectManifest, PlayError> {
-        let manifest = match ProjectManifest::load(project_root) {
-            Ok(manifest) => manifest,
-            Err(ManifestError::NotFound(_)) => ProjectManifest::default(),
-            Err(err) => {
-                return Err(PlayError::backend(format!(
-                    "failed to load project manifest for {context}: {err}"
-                )));
-            }
-        };
-        Ok(manifest)
-    }
-
-    /// Apply runtime packages declared by the source project manifest before
-    /// loading the authored world. This mirrors `acacia build`'s explicit
-    /// `[engine.packages]` model for editor play.
     fn apply_project_engine_packages(_app: &mut App, project_root: &Path) -> Result<(), PlayError> {
-        let manifest = Self::load_project_manifest(project_root, "play mode")?;
-        let packages = manifest.resolve_engine_packages().map_err(|err| {
-            PlayError::backend(format!(
-                "failed to resolve engine packages for play mode: {err}"
-            ))
-        })?;
-        let _ = &packages;
-        #[cfg(any(
-            feature = "editor-package-acacia-physics2d",
-            feature = "editor-package-acacia-physics3d"
-        ))]
-        if packages.contains("acacia-physics2d") || packages.contains("acacia-physics3d") {
-            _app.add_plugin(PhysicsPlugin);
-        }
-        #[cfg(all(
-            feature = "editor-package-acacia-animation",
-            not(feature = "editor-package-acacia-render3d")
-        ))]
-        if packages.contains("acacia-animation") {
-            _app.add_plugin(acacia_animation::AnimationRuntimePlugin);
-        }
-        #[cfg(all(
-            feature = "editor-package-acacia-animation",
-            feature = "editor-package-acacia-render3d"
-        ))]
-        if packages.contains("acacia-animation") {
-            if packages.contains("acacia-render3d") {
-                _app.add_plugin(acacia_animation::AnimationPlugin);
-            } else {
-                _app.add_plugin(acacia_animation::AnimationRuntimePlugin);
-            }
-        }
-        #[cfg(feature = "editor-package-acacia-audio")]
-        if packages.contains("acacia-audio") {
-            _app.add_plugin(acacia_audio::AudioPlugin::without_output());
-        }
-        #[cfg(feature = "editor-package-acacia-camera")]
-        if packages.contains("acacia-camera") {
-            _app.add_plugin(acacia_tween::TweenPlugin::default());
-        }
-        #[cfg(feature = "editor-package-acacia-ui")]
-        if packages.contains("acacia-ui") {
-            _app.add_plugin(acacia_ui::UiPlugin);
-        }
-        #[cfg(feature = "editor-package-acacia-video")]
-        if packages.contains("acacia-video") {
-            // Register the VideoPlayer component so scripts can resolve/drive it
-            // via the FFI (Play/Pause/seek/SetClip). This backend has no render
-            // stack, so `video_world_system` early-returns.
-            _app.add_plugin(acacia_video::VideoPlugin);
-        }
-        #[cfg(feature = "editor-package-acacia-render2d")]
-        if packages.contains("acacia-render2d") {
-            if let Some(angle) = manifest.rendering_2d.isometric_angle {
-                _app.add_resource(acacia_render2d::IsometricProjection::from_angle_degrees(
-                    angle,
-                ));
-            }
-            _app.add_plugin(acacia_render2d::SpritePlugin);
-        }
-        #[cfg(feature = "editor-package-acacia-physics2d")]
-        if packages.contains("acacia-physics2d") {
-            _app.add_plugin(acacia_physics2d::Physics2DPlugin);
-        }
-        #[cfg(feature = "editor-package-acacia-render2d")]
-        if packages.contains("acacia-render2d") {
-            _app.add_plugin(acacia_tilemap::TilemapPlugin);
-        }
-
-        Ok(())
+        project_config::apply_engine_packages(_app, project_root)
     }
 
     fn configure_play_persistence(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
-        let manifest = Self::load_project_manifest(project_root, "play mode persistence")?;
-        let packages = manifest.resolve_engine_packages().map_err(|err| {
-            PlayError::backend(format!(
-                "failed to resolve engine packages for play mode persistence: {err}"
-            ))
-        })?;
-        if !packages.contains("acacia-storage") {
-            return Ok(());
-        }
-
-        let encryption = manifest
-            .persistence
-            .encryption
-            .parse::<acacia_asset::persistence::PersistenceEncryption>()
-            .map_err(|err| {
-                PlayError::backend(format!(
-                    "invalid play mode persistence encryption config: {err}"
-                ))
-            })?;
-        let integrity = manifest
-            .persistence
-            .integrity
-            .parse::<acacia_asset::persistence::PersistenceIntegrity>()
-            .map_err(|err| {
-                PlayError::backend(format!(
-                    "invalid play mode persistence integrity config: {err}"
-                ))
-            })?;
-        if encryption != acacia_asset::persistence::PersistenceEncryption::None
-            || integrity != acacia_asset::persistence::PersistenceIntegrity::None
-        {
-            return Err(PlayError::backend(
-                "editor play mode persistence does not support protected save data yet; set persistence encryption and integrity to 'none' for play mode",
-            ));
-        }
-
-        let root = project_root.join(".acacia").join("play-user-data");
-        app.world
-            .insert_resource(acacia_asset::PersistenceManager::filesystem(
-                root,
-                manifest.persistence.max_save_slots,
-            ));
-        Ok(())
+        project_config::configure_play_persistence(app, project_root)
     }
 
     /// Load and attach the project's built C# scripts into `app`, wiring console
