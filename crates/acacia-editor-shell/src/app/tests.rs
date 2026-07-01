@@ -2379,6 +2379,36 @@ fn node_asset_inspector_actions_are_not_ui_package_owned() {
 }
 
 #[test]
+fn reference_picker_actions_are_split_from_inspector_mutations() {
+    let app_src = include_str!("../app.rs");
+    let inspector_actions_src = include_str!("inspector_actions.rs");
+    let reference_actions_src = include_str!("inspector_reference_actions.rs");
+
+    assert!(
+        app_src.contains("mod inspector_reference_actions;"),
+        "reference picker actions must have a focused app module"
+    );
+    assert!(
+        inspector_actions_src.contains("wire_reference_picker_actions(window, host);"),
+        "main inspector wiring must delegate reference picker callbacks"
+    );
+    for callback in [
+        "on_reference_picker_opened",
+        "on_reference_filter_changed",
+        "on_reference_toggle_folder",
+    ] {
+        assert!(
+            reference_actions_src.contains(callback),
+            "reference picker module must own `{callback}`"
+        );
+        assert!(
+            !inspector_actions_src.contains(callback),
+            "generic inspector action module must not own `{callback}`"
+        );
+    }
+}
+
+#[test]
 fn animation_and_timeline_actions_are_package_split() {
     let app_src = include_str!("../app.rs");
     let action_registry_src = include_str!("action_registry.rs");

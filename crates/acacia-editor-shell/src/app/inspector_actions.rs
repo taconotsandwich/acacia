@@ -13,9 +13,9 @@ use super::inspector_helpers::{
     array_path_from_field_key, component_array_op_from, layer_mask_bit_set, reparent_mark_status,
 };
 use super::inspector_node_asset_actions::wire_node_asset_inspector_actions;
+use super::inspector_reference_actions::wire_reference_picker_actions;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::inspector_ui_actions::wire_ui_document_inspector_actions;
-use super::model_helpers::{id_vec, string_model};
 use super::surface_sync::sync_inspector_surfaces;
 
 pub(super) fn wire_inspector_actions(
@@ -341,67 +341,7 @@ pub(super) fn wire_inspector_actions(
         }
     });
 
-    // A reference picker opened. Picker-open state is MAIN-owned: set the kind /
-    // asset-kind (and reset the search filter) on the MAIN bridge, then
-    // sync_inspector_surfaces mirrors them to every window through
-    // copy_bridge_view_state before each window's sink computes its options. A
-    // floating window forwards this here, so a floating picker reads the same
-    // main-owned state and never has its kind clobbered by the view-state mirror.
-    bridge.on_reference_picker_opened({
-        let host = Rc::clone(host);
-        let weak = window.as_weak();
-        move |kind, asset_kind| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let bridge = window.global::<EditorBridge>();
-            bridge.set_reference_kind(kind);
-            bridge.set_reference_asset_kind(asset_kind);
-            bridge.set_reference_filter(SharedString::new());
-            // Fresh picker = fully expanded (empty collapsed set), on the
-            // main-owned state so the view-state mirror distributes it.
-            bridge.set_reference_collapsed_folders(string_model(Vec::new()));
-            let snapshot = host.borrow().service().snapshot();
-            sync_inspector_surfaces(&window, &snapshot);
-        }
-    });
-
-    bridge.on_reference_filter_changed({
-        let host = Rc::clone(host);
-        let weak = window.as_weak();
-        move |value| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            window.global::<EditorBridge>().set_reference_filter(value);
-            let snapshot = host.borrow().service().snapshot();
-            sync_inspector_surfaces(&window, &snapshot);
-        }
-    });
-
-    // Expand/collapse a picker folder is pure view-state: flip the folder's
-    // membership in the collapsed set (empty = fully expanded, so the first
-    // toggle collapses) and re-push the picker options. Mirrors `on_toggle_expand`.
-    bridge.on_reference_toggle_folder({
-        let host = Rc::clone(host);
-        let weak = window.as_weak();
-        move |path| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let bridge = window.global::<EditorBridge>();
-            let path = path.to_string();
-            let mut collapsed = id_vec(&bridge.get_reference_collapsed_folders());
-            if let Some(pos) = collapsed.iter().position(|existing| *existing == path) {
-                collapsed.remove(pos);
-            } else {
-                collapsed.push(path);
-            }
-            bridge.set_reference_collapsed_folders(string_model(collapsed));
-            let snapshot = host.borrow().service().snapshot();
-            sync_inspector_surfaces(&window, &snapshot);
-        }
-    });
+    wire_reference_picker_actions(window, host);
 
     bridge.on_attach_component({
         let host = Rc::clone(host);
