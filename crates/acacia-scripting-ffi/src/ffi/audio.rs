@@ -3,16 +3,12 @@ use std::sync::Arc;
 
 use acacia_audio::{
     AttenuationModel, AudioClip, AudioClipData, AudioCodec, AudioCommand, AudioConfig,
-    AudioDecoder, AudioListener2D, AudioListener3D, AudioMixerState, AudioSourceKey,
-    AudioSourceSettings, AudioState, BusId, DspClock, SpatialParams, VirtualVoice, VoiceId,
-    VoiceSource, VoiceState,
+    AudioDecoder, AudioMixerState, AudioSourceKey, AudioSourceSettings, AudioState, BusId,
+    DspClock, SpatialParams, VirtualVoice, VoiceId, VoiceSource, VoiceState,
 };
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{
-    read_resource_optional, read_world as with_world, write_world as with_world_mut,
-};
-use acacia_scripting_core::script_commands;
+use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3};
 use glam::Vec3;
@@ -28,8 +24,6 @@ const PLAY_OPT_LOOP: u32 = 1 << 5;
 const PLAY_OPT_PRIORITY: u32 = 1 << 6;
 const PLAY_OPT_FADE_IN: u32 = 1 << 7;
 const PLAY_OPT_ATTENUATION: u32 = 1 << 8;
-const AUDIO_LISTENER3D_VOLUME_KEY: &str = "acacia.audio_listener3d.volume";
-const AUDIO_LISTENER2D_VOLUME_KEY: &str = "acacia.audio_listener2d.volume";
 const FFI_ERROR_BOOL: u8 = 255;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -694,145 +688,11 @@ pub extern "C" fn acacia_audio_get_dsp_time() -> f64 {
     }
 }
 
-fn audio_listener_get_volume<T>(entity: FfiEntity, overlay_key: &'static str) -> f32
-where
-    T: acacia_ecs::Component + AudioListenerVolume,
-{
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if let Some(volume) = script_commands::overlay_get_value(e, overlay_key) {
-            return volume;
-        }
-        match world.get_component::<T>(e) {
-            Some(listener) => listener.volume(),
-            None => {
-                set_last_error("entity does not have audio listener component");
-                f32::NAN
-            }
-        }
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        f32::NAN
-    })
-}
-
-fn audio_listener_set_volume<T>(
-    entity: FfiEntity,
-    volume: f32,
-    overlay_key: &'static str,
-    component_name: &'static str,
-) -> StatusCode
-where
-    T: acacia_ecs::Component + AudioListenerVolume,
-{
-    if !volume.is_finite() || volume < 0.0 {
-        set_last_error("listener volume must be non-negative and finite");
-        return StatusCode::InvalidArgument;
-    }
-    if script_commands::is_deferred() {
-        return match with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            if world.get_component::<T>(e).is_none() {
-                set_last_error(&format!("entity does not have {component_name} component"));
-                return StatusCode::ComponentNotFound;
-            }
-            script_commands::overlay_record_value(e, overlay_key, volume);
-            script_commands::push_world_command(move |world| {
-                if let Some(listener) = world.get_component_mut::<T>(e) {
-                    listener.set_volume(volume);
-                }
-            });
-            StatusCode::Ok
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        };
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if let Some(listener) = world.get_component_mut::<T>(e) {
-            listener.set_volume(volume);
-            StatusCode::Ok
-        } else {
-            set_last_error(&format!("entity does not have {component_name} component"));
-            StatusCode::ComponentNotFound
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-pub(crate) trait AudioListenerVolume {
-    fn volume(&self) -> f32;
-    fn set_volume(&mut self, volume: f32);
-}
-
-impl AudioListenerVolume for AudioListener3D {
-    fn volume(&self) -> f32 {
-        self.volume
-    }
-
-    fn set_volume(&mut self, volume: f32) {
-        self.volume = volume;
-    }
-}
-
-impl AudioListenerVolume for AudioListener2D {
-    fn volume(&self) -> f32 {
-        self.volume
-    }
-
-    fn set_volume(&mut self, volume: f32) {
-        self.volume = volume;
-    }
-}
-
-/// Get the AudioListener3D volume for an entity.
-#[no_mangle]
-pub extern "C" fn acacia_audio_listener3d_get_volume(entity: FfiEntity) -> f32 {
-    audio_listener_get_volume::<AudioListener3D>(entity, AUDIO_LISTENER3D_VOLUME_KEY)
-}
-
-/// Set the AudioListener3D volume for an entity.
-#[no_mangle]
-pub extern "C" fn acacia_audio_listener3d_set_volume(entity: FfiEntity, volume: f32) -> StatusCode {
-    audio_listener_set_volume::<AudioListener3D>(
-        entity,
-        volume,
-        AUDIO_LISTENER3D_VOLUME_KEY,
-        "AudioListener3D",
-    )
-}
-
-/// Get the AudioListener2D volume for an entity.
-#[no_mangle]
-pub extern "C" fn acacia_audio_listener2d_get_volume(entity: FfiEntity) -> f32 {
-    audio_listener_get_volume::<AudioListener2D>(entity, AUDIO_LISTENER2D_VOLUME_KEY)
-}
-
-/// Set the AudioListener2D volume for an entity.
-#[no_mangle]
-pub extern "C" fn acacia_audio_listener2d_set_volume(entity: FfiEntity, volume: f32) -> StatusCode {
-    audio_listener_set_volume::<AudioListener2D>(
-        entity,
-        volume,
-        AUDIO_LISTENER2D_VOLUME_KEY,
-        "AudioListener2D",
-    )
-}
+mod listener;
+pub use listener::{
+    acacia_audio_listener2d_get_volume, acacia_audio_listener2d_set_volume,
+    acacia_audio_listener3d_get_volume, acacia_audio_listener3d_set_volume,
+};
 
 #[cfg(test)]
 mod tests {
