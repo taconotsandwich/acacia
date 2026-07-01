@@ -76,6 +76,7 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
     let schema_src = include_str!("routes/inspection/schema.rs");
     let schema_value_src = include_str!("routes/inspection/schema/value.rs");
     let scripts_src = include_str!("routes/inspection/scripts.rs");
+    let values_src = include_str!("routes/inspection/values.rs");
 
     assert!(
         route_src.contains("#[path = \"inspection/args.rs\"]\nmod args;"),
@@ -96,6 +97,10 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
     assert!(
         route_src.contains("#[path = \"inspection/scripts.rs\"]\nmod scripts;"),
         "inspection routes must keep script inspector shaping in a focused submodule"
+    );
+    assert!(
+        route_src.contains("#[path = \"inspection/values.rs\"]\nmod values;"),
+        "inspection routes must keep property value routes in a focused submodule"
     );
     for helper in ["component_schema_value", "property_schema_value"] {
         assert!(
@@ -141,6 +146,23 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
         assert!(
             !route_src.contains(&format!("fn {helper}(")),
             "inspection route dispatch must not own component lifecycle helper `{helper}`"
+        );
+    }
+    for helper in [
+        "inspector_get_value_route",
+        "inspector_array_edit_route",
+        "inspector_set_value_route",
+        "inspector_reset_component_route",
+        "inspector_revert_property_route",
+        "inspector_revert_all_route",
+    ] {
+        assert!(
+            values_src.contains(&format!("pub(super) fn {helper}(")),
+            "inspection values module must own `{helper}`"
+        );
+        assert!(
+            !route_src.contains(&format!("fn {helper}(")),
+            "inspection route dispatch must not own property value helper `{helper}`"
         );
     }
     for helper in [
