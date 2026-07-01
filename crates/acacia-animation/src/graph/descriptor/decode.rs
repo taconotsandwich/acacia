@@ -11,9 +11,9 @@ use super::{
     AnimationCompareOp, AnimationConditionDescriptor, AnimationFBIKEffectorDescriptor,
     AnimationGraphDescriptor, AnimationLookAtDescriptor, AnimationNodeDescriptor, AnimationNodeId,
     AnimationParameterDefault, AnimationParameterDescriptor, AnimationParameterId,
-    AnimationSlotDescriptor, AnimationSlotId, AnimationTransitionDescriptor,
-    AnimationTransitionSourceDescriptor, AnimationTwoBoneIKDescriptor,
-    ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC,
+    AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor,
+    AnimationTransitionDescriptor, AnimationTransitionSourceDescriptor,
+    AnimationTwoBoneIKDescriptor, ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC,
 };
 
 #[derive(Debug, Error)]
