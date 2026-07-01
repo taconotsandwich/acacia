@@ -10,6 +10,34 @@ use crate::host::{
     EditorHostValue,
 };
 
+pub(super) fn dispatch(
+    host: &mut EditorHost,
+    request: &EditorHostRequest,
+) -> Option<EditorHostResponse> {
+    match request.api.as_str() {
+        #[cfg(feature = "editor-package-acacia-render3d")]
+        "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh" => {
+            Some(host.assets_create_primitive_route(request))
+        }
+        #[cfg(feature = "editor-package-acacia-render")]
+        "Acacia.Editor.Assets.EditorAssets.CreateMaterial" => {
+            Some(host.assets_create_material_route(request))
+        }
+        "Acacia.Editor.Assets.EditorAssets.CreateDataAsset" => {
+            Some(host.assets_create_data_asset_route(request))
+        }
+        #[cfg(feature = "editor-package-acacia-animation")]
+        "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip" => {
+            Some(host.assets_create_animation_clip_route(request))
+        }
+        #[cfg(feature = "editor-package-acacia-timeline")]
+        "Acacia.Editor.Assets.EditorAssets.CreateTimeline" => {
+            Some(host.assets_create_timeline_route(request))
+        }
+        _ => None,
+    }
+}
+
 impl EditorHost {
     #[cfg(feature = "editor-package-acacia-render3d")]
     pub(super) fn assets_create_primitive_route(

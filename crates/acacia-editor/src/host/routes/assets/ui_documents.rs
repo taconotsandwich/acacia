@@ -3,6 +3,33 @@ use crate::host::{
     EditorHostResponse, EditorHostValue,
 };
 
+pub(super) fn dispatch(
+    host: &mut EditorHost,
+    request: &EditorHostRequest,
+) -> Option<EditorHostResponse> {
+    match request.api.as_str() {
+        "Acacia.Editor.Assets.EditorAssets.CreateUIDocument" => {
+            Some(host.assets_create_ui_document_route(request))
+        }
+        "Acacia.Editor.UI.UIDocuments.SetElementField" => {
+            Some(host.set_ui_document_element_field_route(request))
+        }
+        "Acacia.Editor.UI.UIDocuments.SetStylesheetField" => {
+            Some(host.set_ui_document_stylesheet_field_route(request))
+        }
+        "Acacia.Editor.UI.UIDocuments.SetStyleProperty" => {
+            Some(host.set_ui_document_style_property_route(request))
+        }
+        "Acacia.Editor.UI.UIDocuments.InsertElementTemplate" => {
+            Some(host.insert_ui_document_element_template_route(request))
+        }
+        "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds" => {
+            Some(host.prepare_ui_document_authoring_ids_route(request))
+        }
+        _ => None,
+    }
+}
+
 impl EditorHost {
     #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn assets_create_ui_document_route(

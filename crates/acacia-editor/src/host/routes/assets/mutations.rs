@@ -8,6 +8,48 @@ use crate::{
     service::{EditorCommandResult, EditorCommandStatus},
 };
 
+pub(super) fn dispatch(
+    host: &mut EditorHost,
+    request: &EditorHostRequest,
+) -> Option<EditorHostResponse> {
+    match request.api.as_str() {
+        "Acacia.Editor.Assets.EditorAssets.Import" => Some(host.import_asset_route(request)),
+        "Acacia.Editor.Assets.ManagedAssetImporter.Commit" => {
+            Some(host.commit_managed_import_route(request))
+        }
+        "Acacia.Editor.Assets.EditorAssets.Refresh" => Some(host.refresh_assets_route(request)),
+        "Acacia.Editor.Assets.EditorAssets.Reimport" => Some(host.reimport_asset_route(request)),
+        "Acacia.Editor.Assets.EditorAssets.Rename" => Some(host.rename_asset_route(request)),
+        "Acacia.Editor.Assets.EditorAssets.Move" => Some(host.move_asset_route(request)),
+        "Acacia.Editor.Assets.EditorAssets.Delete" => Some(host.delete_asset_route(request)),
+        "Acacia.Editor.Assets.EditorAssets.CreateFolder" => {
+            Some(host.create_asset_folder_route(request))
+        }
+        "Acacia.Editor.Assets.EditorAssets.DeleteFolder" => {
+            Some(host.delete_asset_folder_route(request))
+        }
+        "Acacia.Editor.Assets.EditorAssets.SetLabels" => Some(host.set_asset_labels_route(request)),
+        "Acacia.Editor.Assets.EditorAssets.SetField" => Some(host.set_asset_field_route(request)),
+        "Acacia.Editor.Assets.NodeAssets.SetNodeField" => {
+            Some(host.set_node_asset_node_field_route(request))
+        }
+        #[cfg(feature = "editor-package-acacia-ui")]
+        "Acacia.Editor.Assets.CssAssets.SetStylesheetField" => {
+            Some(host.set_css_stylesheet_field_route(request))
+        }
+        "Acacia.Editor.Assets.EditorAssets.StartAssetEditing"
+        | "Acacia.Editor.Assets.EditorAssets.StopAssetEditing" => Some(command_response(
+            EditorCommandResult::no_op(
+                "Asset editing batch boundary recorded.",
+                "assets",
+                Vec::new(),
+            ),
+            None,
+        )),
+        _ => None,
+    }
+}
+
 impl EditorHost {
     pub(super) fn import_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let path = match string_arg(request, "path") {

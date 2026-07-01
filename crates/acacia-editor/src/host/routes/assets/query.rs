@@ -15,6 +15,28 @@ use crate::{
     },
 };
 
+pub(super) fn dispatch(
+    host: &mut EditorHost,
+    request: &EditorHostRequest,
+) -> Option<EditorHostResponse> {
+    match request.api.as_str() {
+        "Acacia.Editor.Assets.EditorAssets.GetFolders" => Some(host.asset_folders_route(request)),
+        "Acacia.Editor.Assets.EditorAssets.GetAssets" => Some(host.assets_in_folder_route(request)),
+        "Acacia.Editor.Assets.EditorAssets.GetAsset" => Some(host.asset_by_id_route(request)),
+        "Acacia.Editor.Assets.EditorAssets.GetAssetAtPath" => {
+            Some(host.asset_at_path_route(request))
+        }
+        "Acacia.Editor.Assets.EditorAssets.GetPath" => Some(host.asset_path_route(request)),
+        "Acacia.Editor.Assets.EditorAssets.Search" => Some(host.search_assets_route(request)),
+        "Acacia.Editor.Assets.EditorAssets.GetPreview" => Some(host.asset_preview_route(request)),
+        "Acacia.Editor.Assets.EditorAssets.GetDependencies" => {
+            Some(host.asset_dependencies_route(request))
+        }
+        "Acacia.Editor.Assets.EditorAssets.GetLabels" => Some(host.asset_labels_route(request)),
+        _ => None,
+    }
+}
+
 impl EditorHost {
     pub(super) fn asset_at_path_route(
         &mut self,
