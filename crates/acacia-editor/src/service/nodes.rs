@@ -1,14 +1,11 @@
-use acacia_node::NodeData;
-
-use crate::{
-    project,
-    state::{DropPosition, EditorStateError, NewNodeParent, NodeDimension},
-};
+use crate::state::{DropPosition, NewNodeParent, NodeDimension};
 
 use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorService};
 
 #[path = "nodes/components.rs"]
 mod components;
+#[path = "nodes/instances.rs"]
+mod instances;
 #[path = "nodes/script_fields.rs"]
 mod script_fields;
 #[path = "nodes/transforms.rs"]
@@ -389,146 +386,6 @@ impl EditorService {
         }
     }
 
-    pub fn revert_instance_property(
-        &mut self,
-        entity: &str,
-        component: &str,
-        field: &str,
-    ) -> EditorCommandResult {
-        match self
-            .state
-            .revert_instance_property(entity, component, field)
-        {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Reverted {component}.{field}."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => {
-                let message = format!("Revert blocked: {err}");
-                self.state.report_error(&message, "inspector");
-                EditorCommandResult::failed(
-                    message,
-                    "inspector",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-                )
-            }
-        }
-    }
-
-    pub fn revert_all_instance_overrides(&mut self, entity: &str) -> EditorCommandResult {
-        match self.state.revert_all_instance_overrides(entity) {
-            Ok(()) => EditorCommandResult::succeeded(
-                "Reverted all overrides.",
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => {
-                let message = format!("Revert all blocked: {err}");
-                self.state.report_error(&message, "inspector");
-                EditorCommandResult::failed(
-                    message,
-                    "inspector",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-                )
-            }
-        }
-    }
-
-    pub fn apply_node_asset_overrides(&mut self, entity: &str) -> EditorCommandResult {
-        let (path, node_asset) = match self.state.applied_node_asset_file_for_instance(entity) {
-            Ok(value) => value,
-            Err(err) => {
-                let message = format!("Apply node asset blocked: {err}");
-                self.state.report_error(&message, "inspector");
-                return EditorCommandResult::failed(
-                    message,
-                    "inspector",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-                );
-            }
-        };
-
-        let normalized_path =
-            match project::write_existing_node_asset(&mut self.state, &path, &node_asset) {
-                Ok(path) => path,
-                Err(err) => {
-                    let message = format!("Apply node asset write failed: {err}");
-                    self.state.report_error(&message, "assets");
-                    return EditorCommandResult::failed(
-                        message,
-                        "assets",
-                        EditorCommandErrorKind::Project,
-                        vec![EditorRefreshHint::Console, EditorRefreshHint::Assets],
-                    );
-                }
-            };
-
-        match self
-            .state
-            .finish_apply_node_asset_overrides(entity, path, node_asset)
-        {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Applied overrides to {normalized_path}."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::Assets,
-                ],
-            ),
-            Err(err) => {
-                let message = format!("Apply node asset refresh failed: {err}");
-                self.state.report_error(&message, "inspector");
-                EditorCommandResult::failed(
-                    message,
-                    "inspector",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-                )
-            }
-        }
-    }
-
-    pub fn unpack_node_instance(&mut self, entity: &str) -> EditorCommandResult {
-        match self.state.unpack_node_instance(entity) {
-            Ok(()) => EditorCommandResult::succeeded(
-                "Unpacked node instance.",
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => {
-                let message = format!("Unpack node instance blocked: {err}");
-                self.state.report_error(&message, "inspector");
-                EditorCommandResult::failed(
-                    message,
-                    "inspector",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-                )
-            }
-        }
-    }
-
     /// Toggle an inspector section's collapsed state. Pure UI state: returns an
     /// Inspector-only refresh and is never pushed to the undo history.
     pub fn toggle_section_fold(&mut self, fold_key: &str) -> EditorCommandResult {
@@ -566,56 +423,5 @@ impl EditorService {
             "inspector",
             vec![EditorRefreshHint::Inspector],
         )
-    }
-
-    pub fn instantiate_node_asset(
-        &mut self,
-        node_asset_path: &str,
-        parent_id: Option<String>,
-    ) -> Result<String, EditorCommandResult> {
-        match self
-            .state
-            .instantiate_node_asset(node_asset_path, parent_id)
-        {
-            Ok(id) => Ok(id),
-            Err(err) => {
-                let message = format!("Instantiate node asset blocked: {err}");
-                self.state.report_error(&message, "world");
-                Err(EditorCommandResult::failed(
-                    message,
-                    "world",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console],
-                ))
-            }
-        }
-    }
-
-    pub fn instantiate_node_asset_at(
-        &mut self,
-        node_asset_path: &str,
-        parent_id: Option<String>,
-        position: [f32; 3],
-    ) -> Result<String, EditorCommandResult> {
-        match self
-            .state
-            .instantiate_node_asset_at(node_asset_path, parent_id, position)
-        {
-            Ok(id) => Ok(id),
-            Err(err) => {
-                let message = format!("Instantiate node asset blocked: {err}");
-                self.state.report_error(&message, "world");
-                Err(EditorCommandResult::failed(
-                    message,
-                    "world",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console],
-                ))
-            }
-        }
-    }
-
-    pub fn node_data_for_live_edit(&self, node_id: &str) -> Result<NodeData, EditorStateError> {
-        self.state.node_data_for_live_edit(node_id)
     }
 }
