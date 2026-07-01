@@ -3,9 +3,8 @@ use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData,
 use uuid::Uuid;
 
 use super::{
-    world_name_from_path, AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorStateError,
-    Node, NodeDimension, ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata,
-    NODE_FILE_FORMAT_VERSION,
+    AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorStateError, Node, NodeDimension,
+    ScriptBehaviorEntry, SelectionState, WorldDocumentMetadata, NODE_FILE_FORMAT_VERSION,
 };
 
 impl EditorState {
@@ -349,4 +348,11 @@ impl EditorState {
     pub fn mark_scripts_saved(&mut self) {
         self.scripts_dirty = false;
     }
+}
+
+/// Derive a world's display name from its project-relative path: the file stem
+/// (last path segment with any `.acacia` extension stripped).
+fn world_name_from_path(path: &str) -> String {
+    let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    file.strip_suffix(".acacia").unwrap_or(file).to_string()
 }
