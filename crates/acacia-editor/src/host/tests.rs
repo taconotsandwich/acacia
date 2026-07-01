@@ -230,6 +230,61 @@ fn world_transform_routes_are_split_from_world_dispatch() {
 }
 
 #[test]
+fn application_play_routes_are_split_from_application_dispatch() {
+    let application_src = include_str!("routes/application.rs");
+    let play_src = include_str!("routes/application/play.rs");
+
+    assert!(
+        application_src.contains("#[path = \"application/play.rs\"]\nmod play_routes;"),
+        "application routes must keep play/backend behavior in a focused submodule"
+    );
+    for helper in [
+        "enter_play_with_backend",
+        "step_play_with_backend",
+        "play_state_snapshot",
+        "send_command_to_backend",
+        "send_input_to_backend",
+        "send_pointer_to_backend",
+        "render_frame_route",
+    ] {
+        assert!(
+            play_src.contains(&format!("pub(super) fn {helper}(")),
+            "application play module must own `{helper}`"
+        );
+        assert!(
+            !application_src.contains(&format!("fn {helper}(")),
+            "application dispatch must not own play helper `{helper}`"
+        );
+    }
+}
+
+#[test]
+fn application_backend_routes_report_missing_backend() {
+    let mut host = EditorHost::new();
+
+    for request in [
+        EditorHostRequest::value("Acacia.Editor.EditorApplication.PlayStateSnapshot"),
+        EditorHostRequest::command("Acacia.Editor.EditorApplication.SendCommand")
+            .with_argument("script", "Game".into())
+            .with_argument("value", "go".into()),
+        EditorHostRequest::command("Acacia.Editor.EditorApplication.SendInput").with_argument(
+            "keys",
+            EditorHostValue::List(vec![EditorHostValue::String("ArrowRight".to_string())]),
+        ),
+        EditorHostRequest::command("Acacia.Editor.EditorApplication.SendPointer")
+            .with_argument("x", EditorHostValue::F64(16.0))
+            .with_argument("y", EditorHostValue::F64(24.0)),
+        EditorHostRequest::command("Acacia.Editor.EditorApplication.RenderFrame")
+            .with_argument("path", "frame.png".into()),
+    ] {
+        let response = host.dispatch(request);
+        let error = response.error.expect("missing backend must be an error");
+        assert_eq!(error.kind, EditorHostErrorKind::State);
+        assert!(error.message.contains("No play backend is installed"));
+    }
+}
+
+#[test]
 fn host_selection_routes_round_trip_multi_selection() {
     let mut state = EditorState::default();
     state.set_nodes(vec![
