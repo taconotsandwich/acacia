@@ -63,29 +63,5 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Render2dCommand) {
                 }
             }
         }
-        #[cfg(feature = "acacia-animation")]
-        Render2dCommand::PlayAnimator2D { entity, animation } => {
-            if world.is_alive(entity) {
-                crate::ffi::animator2d::write_play(world, entity, animation);
-            }
-        }
-        #[cfg(feature = "acacia-animation")]
-        Render2dCommand::PauseAnimator2D { entity } => {
-            if world.is_alive(entity) {
-                crate::ffi::animator2d::write_pause(world, entity);
-            }
-        }
-        #[cfg(feature = "acacia-animation")]
-        Render2dCommand::ResumeAnimator2D { entity } => {
-            if world.is_alive(entity) {
-                crate::ffi::animator2d::write_resume(world, entity);
-            }
-        }
-        #[cfg(feature = "acacia-animation")]
-        Render2dCommand::SetAnimator2DSpeed { entity, speed } => {
-            if world.is_alive(entity) {
-                crate::ffi::animator2d::write_speed(world, entity, speed);
-            }
-        }
     }
 }

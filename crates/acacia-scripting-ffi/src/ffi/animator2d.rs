@@ -68,7 +68,7 @@ pub(crate) fn write_speed(world: &mut acacia_ecs::World, entity: acacia_core::En
 
 fn defer_player_command(
     entity: FfiEntity,
-    command: crate::domain_commands::Render2dCommand,
+    command: crate::domain_commands::Animation2dCommand,
 ) -> StatusCode {
     match acacia_scripting_core::ffi::access::read_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn acacia_animator2d_play(
                 return StatusCode::EntityDead;
             }
             crate::domain_commands::push_domain_command(
-                crate::domain_commands::Render2dCommand::PlayAnimator2D {
+                crate::domain_commands::Animation2dCommand::Play {
                     entity: e,
                     animation: id,
                 },
@@ -156,7 +156,7 @@ pub extern "C" fn acacia_animator2d_pause(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         return defer_player_command(
             entity,
-            crate::domain_commands::Render2dCommand::PauseAnimator2D {
+            crate::domain_commands::Animation2dCommand::Pause {
                 entity: acacia_core::Entity::from(entity),
             },
         );
@@ -191,7 +191,7 @@ pub extern "C" fn acacia_animator2d_resume(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         return defer_player_command(
             entity,
-            crate::domain_commands::Render2dCommand::ResumeAnimator2D {
+            crate::domain_commands::Animation2dCommand::Resume {
                 entity: acacia_core::Entity::from(entity),
             },
         );
@@ -226,7 +226,7 @@ pub extern "C" fn acacia_animator2d_set_speed(entity: FfiEntity, speed: f32) -> 
     if acacia_scripting_core::script_commands::is_deferred() {
         return defer_player_command(
             entity,
-            crate::domain_commands::Render2dCommand::SetAnimator2DSpeed {
+            crate::domain_commands::Animation2dCommand::SetSpeed {
                 entity: acacia_core::Entity::from(entity),
                 speed,
             },

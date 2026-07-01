@@ -3,6 +3,9 @@ use std::cell::RefCell;
 #[cfg(feature = "acacia-animation")]
 #[path = "domain_commands/animation.rs"]
 mod animation;
+#[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
+#[path = "domain_commands/animation2d.rs"]
+mod animation2d;
 #[cfg(feature = "internal-physics")]
 #[path = "domain_commands/joints.rs"]
 mod joints;
@@ -21,6 +24,8 @@ mod render3d;
 
 mod types;
 
+#[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
+pub use types::Animation2dCommand;
 #[cfg(feature = "acacia-animation")]
 pub use types::AnimationCommand;
 pub use types::DomainCommand;
@@ -76,6 +81,8 @@ fn apply_domain_command(world: &mut acacia_ecs::World, cmd: DomainCommand) {
         DomainCommand::Physics2d(cmd) => physics2d::apply(world, cmd),
         #[cfg(feature = "acacia-animation")]
         DomainCommand::Animation(cmd) => animation::apply(world, cmd),
+        #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
+        DomainCommand::Animation2d(cmd) => animation2d::apply(world, cmd),
     }
 }
 

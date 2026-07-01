@@ -38,22 +38,4 @@ pub enum Render2dCommand {
         y: u32,
         tile: Option<u16>,
     },
-    #[cfg(feature = "acacia-animation")]
-    PlayAnimator2D {
-        entity: Entity,
-        animation: AssetId,
-    },
-    #[cfg(feature = "acacia-animation")]
-    PauseAnimator2D {
-        entity: Entity,
-    },
-    #[cfg(feature = "acacia-animation")]
-    ResumeAnimator2D {
-        entity: Entity,
-    },
-    #[cfg(feature = "acacia-animation")]
-    SetAnimator2DSpeed {
-        entity: Entity,
-        speed: f32,
-    },
 }
