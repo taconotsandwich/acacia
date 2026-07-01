@@ -1,6 +1,5 @@
 use acacia_ecs::World;
 use acacia_gpu::handle::Handle;
-use acacia_gpu::render_texture::{RenderTexture, RenderTextureFormat, RenderTextureRegistry};
 use acacia_gpu::runtime_texture::{
     FilterMode, RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry, TextureWrapMode,
 };
@@ -457,159 +456,11 @@ pub extern "C" fn acacia_texture2d_set_wrap_mode(handle: u64, mode: u8) -> Statu
     }
 }
 
-// ---------------------------------------------------------------------------
-// RenderTexture FFI
-// ---------------------------------------------------------------------------
-
-/// Create a new RenderTexture.
-///
-/// # Safety
-///
-/// `out_handle` must be a valid, writable pointer.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_render_texture_create(
-    width: u32,
-    height: u32,
-    format: u8,
-    out_handle: *mut u64,
-) -> StatusCode {
-    if out_handle.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let fmt = match RenderTextureFormat::from_u8(format) {
-        Some(f) => f,
-        None => {
-            set_last_error("invalid render texture format");
-            return StatusCode::InvalidArgument;
-        }
-    };
-
-    match with_world_mut(|world| {
-        let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
-        let reg = world.resource_mut::<RenderTextureRegistry>();
-        let created = if let (Some(gpu), Some(texture_store)) = (
-            gpu_resources.gpu.as_ref(),
-            gpu_resources.texture_store.as_mut(),
-        ) {
-            reg.create_with_gpu(width, height, fmt, gpu, texture_store)
-        } else {
-            reg.create(width, height, fmt)
-        };
-        match created {
-            Some(handle) => {
-                unsafe { *out_handle = handle.to_bits() };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("width and height must be non-zero");
-                StatusCode::InvalidArgument
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Destroy a RenderTexture.
-#[no_mangle]
-pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
-    match with_world_mut(|world| {
-        let mut gpu_resources = RemovedTextureGpuResources::take(world, false);
-        let reg = world.resource_mut::<RenderTextureRegistry>();
-        let h: Handle<RenderTexture> = unsafe { Handle::from_bits(handle) };
-        let destroyed = if let Some(texture_store) = gpu_resources.texture_store.as_mut() {
-            reg.destroy_with_gpu_textures(h, texture_store)
-        } else {
-            reg.destroy(h)
-        };
-        if destroyed {
-            StatusCode::Ok
-        } else {
-            set_last_error("invalid render texture handle");
-            StatusCode::InvalidArgument
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Get the width of a RenderTexture.
-///
-/// # Safety
-///
-/// `out` must be a valid, writable pointer.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_render_texture_get_width(handle: u64, out: *mut u32) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    match with_world(|world| {
-        let reg = world.resource::<RenderTextureRegistry>();
-        let h: Handle<RenderTexture> = unsafe { Handle::from_bits(handle) };
-        match reg.get(h) {
-            Some(rt) => {
-                unsafe { *out = rt.width };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("invalid render texture handle");
-                StatusCode::InvalidArgument
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Get the height of a RenderTexture.
-///
-/// # Safety
-///
-/// `out` must be a valid, writable pointer.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_render_texture_get_height(
-    handle: u64,
-    out: *mut u32,
-) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    match with_world(|world| {
-        let reg = world.resource::<RenderTextureRegistry>();
-        let h: Handle<RenderTexture> = unsafe { Handle::from_bits(handle) };
-        match reg.get(h) {
-            Some(rt) => {
-                unsafe { *out = rt.height };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("invalid render texture handle");
-                StatusCode::InvalidArgument
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
+mod render_texture;
+pub use render_texture::{
+    acacia_render_texture_create, acacia_render_texture_destroy, acacia_render_texture_get_height,
+    acacia_render_texture_get_width,
+};
 
 mod graphics;
 pub use graphics::acacia_graphics_blit;
