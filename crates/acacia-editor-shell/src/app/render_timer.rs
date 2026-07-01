@@ -22,27 +22,27 @@ use super::build_jobs::{
 };
 use super::console::{log_entry_to_console, push_console_error, sync_console};
 use super::game_view::{
-    game_view_render_metrics, game_view_render_metrics_with_fallback, viewport_render_metrics,
-    ViewportSurfaceMetrics,
+    game_view_render_metrics, game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
 };
 use super::play_runtime::{step_play_world, LivePlayFrame};
 use super::play_session::{
     play_should_step_state, viewport_should_consume_play_snapshot, PlaySessionState,
 };
-use super::render_timer_surfaces::{drive_asset_preview_surface, SurfaceFrame};
+use super::render_timer_surfaces::{
+    drive_asset_preview_surface, drive_world_viewport_surface, SurfaceFrame,
+};
 use super::surface_sync::{sync_game_view_camera_status_surfaces, sync_profiler_surfaces};
 use super::viewport_input::ViewportInput;
-use super::viewport_preview::{sync_authoring_viewport_preview, ViewportPreviewKey};
+use super::viewport_preview::ViewportPreviewKey;
 use super::viewport_startup::viewport_needs_startup_render;
 use super::viewport_surfaces::{
     asset_preview_size_from_surfaces, game_view_size_from_surfaces,
     sync_asset_preview_frame_surfaces, sync_game_view_frame_surfaces, sync_viewport_frame_surfaces,
-    sync_viewport_view_mode, viewport_size_from_surfaces,
+    viewport_size_from_surfaces,
 };
 use super::{
     editor_surface_can_poll_pending_readback, editor_surface_should_render,
-    request_viewport_frames, EDITOR_VIEWPORT_FRAME_INTERVAL_MS, VIEWPORT_SETTLE_FRAME_REQUESTS,
-    VIEWPORT_SINGLE_FRAME_REQUEST,
+    request_viewport_frames, EDITOR_VIEWPORT_FRAME_INTERVAL_MS, VIEWPORT_SINGLE_FRAME_REQUEST,
 };
 
 pub(super) fn start_viewport_timer(
@@ -135,12 +135,8 @@ pub(super) fn start_viewport_timer(
             let stepping = play_should_step_state(play_state_now);
             let fly_dir = input.borrow().fly_dir();
             let camera_flying = viewport_visible && fly_dir != Vec3::ZERO;
-            let world_content_pending = viewport_visible
-                && viewport_needs_startup_render(&renderer.borrow().debug_stats());
             let play_content_pending = game_view_visible
                 && viewport_needs_startup_render(&play_renderer.borrow().debug_stats());
-            let drive_world_continuously =
-                profiler_drives_render || camera_flying || world_content_pending;
             let drive_play_continuously =
                 (stepping && game_view_visible) || play_content_pending;
 
@@ -166,8 +162,6 @@ pub(super) fn start_viewport_timer(
             );
 
             let mut play_error: Option<String> = None;
-            let mut preview_error: Option<String> = None;
-            let mut world_frame_to_sync: Option<(Vec<u8>, u32, u32)> = None;
             let mut play_frame_to_sync: Option<(Vec<u8>, u32, u32)> = None;
             let mut play_camera_status: Option<String> = None;
             let mut renderer_advanced = false;
@@ -199,116 +193,31 @@ pub(super) fn start_viewport_timer(
             let viewport_live_frame_available =
                 live_frame_available && viewport_live_snapshot_enabled;
 
-            {
-                let mut r = renderer.borrow_mut();
-                let mut size_changed = false;
-                let preview_target_changed =
-                    if let Some(metrics) = shared_game_view_render_surface {
-                        let (target_width, target_height) = metrics.size();
-                        r.set_screen_camera_preview_target(
-                            target_width,
-                            target_height,
-                            metrics.scale_factor,
-                        )
-                    } else {
-                        r.clear_screen_camera_preview_target()
-                    };
-                if preview_target_changed {
-                    request_viewport_frames(
-                        &viewport_frame_requests,
-                        VIEWPORT_SINGLE_FRAME_REQUEST,
-                    );
-                }
-
-                // Match the offscreen target to the visible viewport panel, in
-                // device pixels. A resize requests one fresh frame; the previous
-                // frame is scaled into the new buffer until readback completes.
-                let viewport_render_size = viewport_visible
-                    .then(|| viewport_render_metrics(world_surface, scale))
-                    .flatten();
-                if let Some(metrics) = viewport_render_size {
-                    let (dw, dh) = metrics.size();
-                    let old_size = (r.width(), r.height());
-                    r.resize_display(dw, dh, metrics.scale_factor);
-                    if (dw, dh) != old_size {
-                        size_changed = true;
-                        request_viewport_frames(
-                            &viewport_frame_requests,
-                            VIEWPORT_SINGLE_FRAME_REQUEST,
-                        );
-                    }
-                }
-
-                let pending_readback = r.has_pending_readback();
-                let steady_edit_mode = editor_surface_can_poll_pending_readback(
-                    drive_world_continuously,
-                    viewport_live_frame_available,
-                );
-                if viewport_visible && pending_readback && steady_edit_mode {
-                    if let Some(bytes) = r.poll_pending_frame() {
-                        world_frame_to_sync = Some((bytes, r.width(), r.height()));
-                        renderer_advanced = true;
-                    }
-                } else {
-                    let requested_frames = *viewport_frame_requests.borrow();
-                    let should_render = editor_surface_should_render(
-                        drive_world_continuously,
-                        viewport_visible,
-                        requested_frames,
-                        size_changed,
-                        viewport_live_frame_available,
-                    );
-                    if should_render {
-                        if let Some(frame) =
-                            live_frame.as_ref().filter(|_| viewport_live_snapshot_enabled)
-                        {
-                            if let Err(err) =
-                                r.apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
-                            {
-                                play_error = Some(format!(
-                                    "play world snapshot apply failed: {err}"
-                                ));
-                            }
-                        } else if !playing_now {
-                            match sync_authoring_viewport_preview(
-                                &host,
-                                &mut r,
-                                &active_viewport_preview_key,
-                            ) {
-                                Ok(changed) => {
-                                    if changed {
-                                        request_viewport_frames(
-                                            &viewport_frame_requests,
-                                            VIEWPORT_SETTLE_FRAME_REQUESTS,
-                                        );
-                                    }
-                                }
-                                Err(err) => {
-                                    preview_error = Some(err);
-                                }
-                            }
-                        }
-
-                        if camera_flying {
-                            r.fly_view(fly_dir, dt);
-                        }
-
-                        if !drive_world_continuously {
-                            let mut requests = viewport_frame_requests.borrow_mut();
-                            if *requests > 0 {
-                                *requests -= 1;
-                            }
-                        }
-
-                        let bytes = r.render();
-                        sync_viewport_view_mode(&window, r.view_mode());
-                        if viewport_visible {
-                            world_frame_to_sync = Some((bytes, r.width(), r.height()));
-                        }
-                        renderer_advanced = true;
-                    }
-                }
+            let world_tick = drive_world_viewport_surface(
+                &window,
+                &host,
+                &renderer,
+                &viewport_frame_requests,
+                &active_viewport_preview_key,
+                viewport_visible,
+                world_surface,
+                scale,
+                profiler_drives_render,
+                camera_flying,
+                fly_dir,
+                dt,
+                shared_game_view_render_surface,
+                live_frame.as_ref(),
+                viewport_live_snapshot_enabled,
+                viewport_live_frame_available,
+                playing_now,
+            );
+            if let Some(err) = world_tick.play_error {
+                play_error = Some(err);
             }
+            let preview_error = world_tick.preview_error;
+            let world_frame_to_sync = world_tick.frame;
+            renderer_advanced |= world_tick.advanced;
             let asset_preview_tick = drive_asset_preview_surface(
                 &window,
                 &host,
@@ -416,9 +325,9 @@ pub(super) fn start_viewport_timer(
             if let Some(msg) = asset_preview_error {
                 push_console_error(&window, &host, msg, "asset preview");
             }
-            if let Some((bytes, w, h)) = world_frame_to_sync {
+            if let Some(SurfaceFrame { bytes, width, height }) = world_frame_to_sync {
                 let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
-                    &bytes, w, h,
+                    &bytes, width, height,
                 );
                 sync_viewport_frame_surfaces(&window, slint::Image::from_rgba8(buffer));
             }

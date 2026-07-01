@@ -2,14 +2,20 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use acacia_editor::host::EditorHost;
+use glam::Vec3;
 
 use crate::viewport_contract::ViewportRenderer;
 use crate::MainWindow;
 
-use super::game_view::{viewport_render_metrics, ViewportSurfaceMetrics};
-use super::viewport_preview::{sync_asset_preview, ViewportPreviewKey};
+use super::game_view::{viewport_render_metrics, RenderBufferMetrics, ViewportSurfaceMetrics};
+use super::play_runtime::LivePlayFrame;
+use super::viewport_preview::{
+    sync_asset_preview, sync_authoring_viewport_preview, ViewportPreviewKey,
+};
 use super::viewport_startup::viewport_needs_startup_render;
+use super::viewport_surfaces::sync_viewport_view_mode;
 use super::{
+    editor_surface_can_poll_pending_readback, editor_surface_should_render,
     request_viewport_frames, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
 };
 
@@ -23,6 +29,139 @@ pub(super) struct AssetPreviewSurfaceTick {
     pub(super) frame: Option<SurfaceFrame>,
     pub(super) error: Option<String>,
     pub(super) advanced: bool,
+}
+
+pub(super) struct WorldViewportSurfaceTick {
+    pub(super) frame: Option<SurfaceFrame>,
+    pub(super) play_error: Option<String>,
+    pub(super) preview_error: Option<String>,
+    pub(super) advanced: bool,
+}
+
+pub(super) fn drive_world_viewport_surface(
+    window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
+    renderer: &Rc<RefCell<ViewportRenderer>>,
+    frame_requests: &Rc<RefCell<u8>>,
+    active_key: &Rc<RefCell<Option<ViewportPreviewKey>>>,
+    visible: bool,
+    surface: Option<ViewportSurfaceMetrics>,
+    scale: f32,
+    profiler_drives_render: bool,
+    camera_flying: bool,
+    fly_dir: Vec3,
+    dt: f32,
+    preview_target: Option<RenderBufferMetrics>,
+    live_frame: Option<&LivePlayFrame>,
+    live_snapshot_enabled: bool,
+    live_frame_available: bool,
+    playing: bool,
+) -> WorldViewportSurfaceTick {
+    let mut renderer = renderer.borrow_mut();
+    let content_pending = visible && viewport_needs_startup_render(&renderer.debug_stats());
+    let drive_continuously = profiler_drives_render || camera_flying || content_pending;
+    let mut size_changed = false;
+
+    let preview_target_changed = if let Some(metrics) = preview_target {
+        let (target_width, target_height) = metrics.size();
+        renderer.set_screen_camera_preview_target(target_width, target_height, metrics.scale_factor)
+    } else {
+        renderer.clear_screen_camera_preview_target()
+    };
+    if preview_target_changed {
+        request_viewport_frames(frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+    }
+
+    let render_size = visible
+        .then(|| viewport_render_metrics(surface, scale))
+        .flatten();
+    if let Some(metrics) = render_size {
+        let (width, height) = metrics.size();
+        let old_size = (renderer.width(), renderer.height());
+        renderer.resize_display(width, height, metrics.scale_factor);
+        if (width, height) != old_size {
+            size_changed = true;
+            request_viewport_frames(frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+        }
+    }
+
+    if visible
+        && renderer.has_pending_readback()
+        && editor_surface_can_poll_pending_readback(drive_continuously, live_frame_available)
+    {
+        if let Some(bytes) = renderer.poll_pending_frame() {
+            return WorldViewportSurfaceTick {
+                frame: Some(SurfaceFrame {
+                    bytes,
+                    width: renderer.width(),
+                    height: renderer.height(),
+                }),
+                play_error: None,
+                preview_error: None,
+                advanced: true,
+            };
+        }
+    }
+
+    let requested_frames = *frame_requests.borrow();
+    let should_render = editor_surface_should_render(
+        drive_continuously,
+        visible,
+        requested_frames,
+        size_changed,
+        live_frame_available,
+    );
+    if !should_render {
+        return WorldViewportSurfaceTick {
+            frame: None,
+            play_error: None,
+            preview_error: None,
+            advanced: false,
+        };
+    }
+
+    let mut play_error = None;
+    let mut preview_error = None;
+    if let Some(frame) = live_frame.filter(|_| live_snapshot_enabled) {
+        if let Err(err) = renderer.apply_runtime_snapshot(&frame.live, &frame.ui_canvases) {
+            play_error = Some(format!("play world snapshot apply failed: {err}"));
+        }
+    } else if !playing {
+        match sync_authoring_viewport_preview(host, &mut renderer, active_key) {
+            Ok(changed) => {
+                if changed {
+                    request_viewport_frames(frame_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
+                }
+            }
+            Err(err) => {
+                preview_error = Some(err);
+            }
+        }
+    }
+
+    if camera_flying {
+        renderer.fly_view(fly_dir, dt);
+    }
+
+    if !drive_continuously {
+        let mut requests = frame_requests.borrow_mut();
+        if *requests > 0 {
+            *requests -= 1;
+        }
+    }
+
+    let bytes = renderer.render();
+    sync_viewport_view_mode(window, renderer.view_mode());
+    WorldViewportSurfaceTick {
+        frame: visible.then(|| SurfaceFrame {
+            bytes,
+            width: renderer.width(),
+            height: renderer.height(),
+        }),
+        play_error,
+        preview_error,
+        advanced: true,
+    }
 }
 
 pub(super) fn drive_asset_preview_surface(
