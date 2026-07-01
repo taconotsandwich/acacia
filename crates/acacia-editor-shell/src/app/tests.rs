@@ -2636,7 +2636,7 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
     let viewport_src = include_str!("../../ui/panels/viewport.slint");
     let asset_preview_src = include_str!("../../ui/panels/asset_preview.slint");
     let floating_forwarders_src = include_str!("floating_forwarders.rs");
-    let world_actions_src = include_str!("world_actions.rs");
+    let asset_structure_actions_src = include_str!("asset_structure_actions.rs");
     let viewport_preview_src = include_str!("viewport_preview.rs");
     let viewport_input_src = include_str!("viewport_input.rs");
     let viewport_surfaces_src = include_str!("viewport_surfaces.rs");
@@ -2716,7 +2716,7 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
             && asset_preview_src.contains("EditorBridge.set-asset-preview-ui-mode(1)")
             && asset_preview_src.contains("EditorBridge.set-asset-preview-ui-mode(2)")
             && asset_preview_src.contains("EditorBridge.set-asset-preview-ui-mode(3)")
-            && world_actions_src.contains("on_set_asset_preview_ui_mode")
+            && asset_structure_actions_src.contains("on_set_asset_preview_ui_mode")
             && viewport_preview_src.contains("get_asset_preview_ui_mode"),
         "UIDocument Asset Preview must expose explicit document/overlay/camera/world modes"
     );
@@ -2782,6 +2782,38 @@ fn game_view_input_is_split_from_world_viewport_input() {
         assert!(
             !viewport_input_src.contains(callback),
             "world viewport input module must not own `{callback}`"
+        );
+    }
+}
+
+#[test]
+fn asset_structure_actions_are_split_from_world_hierarchy_actions() {
+    let app_src = include_str!("../app.rs");
+    let world_actions_src = include_str!("world_actions.rs");
+    let asset_structure_actions_src = include_str!("asset_structure_actions.rs");
+
+    assert!(
+        app_src.contains("mod asset_structure_actions;"),
+        "Asset Structure callbacks must have a focused app module"
+    );
+    assert!(
+        world_actions_src
+            .contains("wire_asset_structure_actions(window, host, asset_preview_frame_requests);"),
+        "world action wiring must delegate Asset Structure callbacks"
+    );
+    for callback in [
+        "on_asset_structure_filter_changed",
+        "on_toggle_asset_structure_expand",
+        "on_select_asset_structure_row",
+        "on_set_asset_preview_ui_mode",
+    ] {
+        assert!(
+            asset_structure_actions_src.contains(callback),
+            "Asset Structure action module must own `{callback}`"
+        );
+        assert!(
+            !world_actions_src.contains(callback),
+            "world hierarchy action module must not own `{callback}`"
         );
     }
 }

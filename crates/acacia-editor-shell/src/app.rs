@@ -27,6 +27,7 @@ mod animation_actions;
 mod app_state;
 mod asset_actions;
 mod asset_create_actions;
+mod asset_structure_actions;
 mod build_actions;
 mod build_jobs;
 mod command_helpers;
