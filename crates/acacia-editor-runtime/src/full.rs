@@ -36,13 +36,9 @@ use acacia_editor::play::{
     NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayModeBackend, PlayStepResult,
     RenderedFrame, ScriptReloadResult,
 };
-#[cfg(feature = "editor-package-acacia-render")]
-use acacia_gpu::{read_texture_rgba8, GpuDevice, TextureStore};
 use acacia_node::{
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeData, NodeFile,
 };
-#[cfg(feature = "editor-package-acacia-render")]
-use acacia_render::frame_target::FrameTargetDescriptor;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::ScreenSize;
 use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
@@ -55,6 +51,7 @@ mod app_stack;
 mod input;
 mod logs;
 mod navmesh;
+mod offscreen_render;
 mod project_config;
 mod render_preview;
 mod script_reload;
@@ -532,105 +529,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         height: u32,
         output: &Path,
     ) -> Result<RenderedFrame, PlayError> {
-        #[cfg(not(feature = "editor-package-acacia-render"))]
-        {
-            let _ = (node_file, project_root, width, height, output);
-            return Err(PlayError::backend(
-                "headless rendering is not available in this editor build profile",
-            ));
-        }
-
-        #[cfg(feature = "editor-package-acacia-render")]
-        {
-            let width = width.max(1);
-            let height = height.max(1);
-
-            let mut app = Self::build_render_app();
-
-            // Translate authoring components into canonical descriptor form, then
-            // load into the live world. Scripts are dropped: a screenshot renders
-            // geometry as authored, not behavior. The world's own camera (if any)
-            // drives the view and clear color; with no camera the graph still does a
-            // default clear pass.
-            let (canonical, _logs) = {
-                let registry = app
-                    .world
-                    .get_resource::<NodeComponentRegistry>()
-                    .ok_or_else(|| {
-                        PlayError::backend("node component registry is not registered")
-                    })?;
-                world_node::canonicalize_file(node_file, registry, false, project_root)?
-            };
-            load_node_file_into_world(&mut app.world, &canonical)
-                .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
-            ui_bridge::hydrate_documents_from_project(&mut app.world, project_root);
-            Self::apply_viewport_size_to_world(&mut app.world, width, height, true);
-
-            // Editor preview: stand in a placeholder cube for any mesh that has not
-            // been imported yet, so a screenshot shows world structure rather than an
-            // empty frame.
-            render_preview::inject_placeholder_geometry(&mut app.world);
-
-            // No GPU adapter (e.g. headless CI without a device) -> cannot render.
-            if app.world.get_resource::<GpuDevice>().is_none() {
-                return Err(PlayError::backend(
-                    "no GPU adapter is available for offscreen rendering",
-                ));
-            }
-
-            // Allocate an offscreen render target with COPY_SRC for readback. The
-            // descriptor borrows GpuDevice + TextureStore, so remove/reinsert them
-            // around the call (mirrors the render pipeline's own pattern).
-            let target = {
-                let gpu = app
-                    .world
-                    .remove_resource::<GpuDevice>()
-                    .expect("GpuDevice present");
-                let mut textures = app
-                    .world
-                    .remove_resource::<TextureStore>()
-                    .ok_or_else(|| PlayError::backend("texture store is missing"))?;
-                let target = FrameTargetDescriptor::editor_viewport(width, height)
-                    .with_debug_readback()
-                    .create(&gpu, &mut textures);
-                app.world.insert_resource(gpu);
-                app.world.insert_resource(textures);
-                target
-            };
-
-            // The render pipeline consumes FrameTarget as a world resource.
-            app.world.insert_resource(target.clone());
-            app.update();
-
-            let gpu = app
-                .world
-                .get_resource::<GpuDevice>()
-                .expect("GpuDevice present after render");
-            let textures = app
-                .world
-                .get_resource::<TextureStore>()
-                .expect("TextureStore present after render");
-            let texture = textures.texture(target.texture).map_err(|err| {
-                PlayError::backend(format!("render target texture missing: {err}"))
-            })?;
-            let pixels = read_texture_rgba8(gpu, texture, width, height);
-
-            let (non_blank, mean_luma) = render_preview::summarize_pixels(&pixels);
-
-            let image = image::RgbaImage::from_raw(width, height, pixels)
-                .ok_or_else(|| PlayError::backend("rendered pixel buffer size mismatch"))?;
-            image
-                .save(output)
-                .map_err(|err| PlayError::backend(format!("failed to write image: {err}")))?;
-
-            Ok(RenderedFrame {
-                path: output.to_path_buf(),
-                width,
-                height,
-                non_blank,
-                mean_luma,
-            })
-        }
+        offscreen_render::render_frame(node_file, project_root, width, height, output)
     }
 
     fn bake_navmesh(
