@@ -147,13 +147,11 @@ pub(super) fn preview_timeline_at(host: &Rc<RefCell<EditorHost>>, time: f32) {
     }
 }
 
-#[cfg(not(feature = "editor-package-acacia-timeline"))]
-pub(super) fn preview_timeline_at(_host: &Rc<RefCell<EditorHost>>, _time: f32) {}
-
 /// End an in-progress timeline scrub: drop the `scrubbing` flag and reflect the
 /// untouched authoring scene back into the viewports, so releasing the playhead
 /// returns the preview to the editor's authoritative pose (M4). A no-op when no
 /// scrub was in progress.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) fn end_timeline_scrub(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
     let was_scrubbing = REFLECT.with(|cell| {
         cell.borrow().as_ref().map_or(false, |handles| {

@@ -74,10 +74,13 @@ pub(super) const MAX_VIEWPORT_DEVICE_SIZE: u32 = 4096;
 pub(super) const EDITOR_VIEWPORT_FRAME_INTERVAL_MS: u64 = 33;
 pub(super) const VIEWPORT_SINGLE_FRAME_REQUEST: u8 = 1;
 pub(super) const VIEWPORT_SETTLE_FRAME_REQUESTS: u8 = 8;
+#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) const UI_PREVIEW_REFERENCE_WIDTH: u32 = 960;
+#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) const UI_PREVIEW_REFERENCE_HEIGHT: u32 = 448;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) enum UiDocumentPreviewMode {
     #[default]
     Document,
@@ -86,6 +89,7 @@ pub(super) enum UiDocumentPreviewMode {
     World2D,
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 impl UiDocumentPreviewMode {
     pub(super) fn from_bridge_value(value: i32) -> Self {
         match value {

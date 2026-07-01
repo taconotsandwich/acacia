@@ -24,9 +24,10 @@ use super::viewport_surfaces::{
     sync_viewport_context_from_dock, viewport_size_from_surfaces,
 };
 use super::{
-    apply_refresh, request_viewport_frames, summarize, LiveHandles, REFLECT,
-    VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
+    apply_refresh, request_viewport_frames, summarize, LiveHandles, VIEWPORT_SINGLE_FRAME_REQUEST,
 };
+#[cfg(feature = "editor-package-acacia-timeline")]
+use super::{REFLECT, VIEWPORT_SETTLE_FRAME_REQUESTS};
 
 /// Run one live-control request line on the UI thread: dispatch it against the
 /// live host, then repaint exactly as a UI action would, and return the encoded

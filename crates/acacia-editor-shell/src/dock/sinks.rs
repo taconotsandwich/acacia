@@ -95,10 +95,10 @@ use assets::{
 use hierarchy::{child_indices_sorted, root_indices_sorted, set_world_hierarchy};
 #[cfg(test)]
 use hierarchy::{flatten_hierarchy, hierarchy_issue_summaries};
-use inspector::{
-    blank_inspector_row, inspector_row, parse_swatch_color, section_header_row, set_inspector,
-    InspectorOptions,
-};
+#[cfg(any(test, feature = "editor-package-acacia-ui"))]
+use inspector::parse_swatch_color;
+use inspector::InspectorOptions;
+use inspector::{blank_inspector_row, inspector_row, section_header_row, set_inspector};
 #[cfg(test)]
 use inspector::{inspector_section_rows, inspector_section_rows_for_mode};
 #[cfg(test)]
