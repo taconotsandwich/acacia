@@ -7,7 +7,31 @@ use acacia_node::{
 };
 use uuid::Uuid;
 
-use super::{ExpansionMeta, Node};
+use super::Node;
+
+/// Provenance for one expanded node_asset-instance node, keyed by the expanded
+/// node id. Used by the inspector to compute per-field override status and by
+/// the override-edit path to route deltas back onto the authored instance root.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct ExpansionMeta {
+    /// Authored instance-root node id that owns this expanded node.
+    pub(super) instance_root_id: String,
+    /// `"self"` for the instance root, else the node_asset-internal node UUID string.
+    pub(super) source_node_key: String,
+    /// NodeAsset-internal node UUID string, including the root. Transform deltas
+    /// target the concrete source node rather than the root component shortcut.
+    pub(super) source_node_id: String,
+    /// The node_asset's authored component table for this node (pre-merge baseline).
+    pub(super) source_baseline_components: toml::Table,
+    /// The node_asset's authored transform baseline for this node (pre-merge).
+    pub(super) source_baseline_dimension: NodeDimension,
+    pub(super) source_baseline_position: [f32; 3],
+    pub(super) source_baseline_rotation: [f32; 4],
+    pub(super) source_baseline_scale: [f32; 3],
+    pub(super) source_baseline_transform_2d: Option<Transform2DData>,
+    /// The node_asset source path the instance references.
+    pub(super) source_path: String,
+}
 
 /// Derive a display name for a new node instance from its source path
 /// (file stem), falling back to "NodeAsset".

@@ -1,7 +1,8 @@
 use acacia_node::NodeSettings;
 use uuid::Uuid;
 
-use super::{AssetEntry, EditorState, EditorTool, Node};
+use super::tool::EditorTool;
+use super::{AssetEntry, EditorState, Node};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct WorldDocumentMetadata {

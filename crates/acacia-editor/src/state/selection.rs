@@ -1,6 +1,5 @@
-use super::{
-    AssetEntry, ConsoleEntry, EditorCommand, EditorState, EditorTool, Node, SelectionState,
-};
+use super::tool::EditorTool;
+use super::{AssetEntry, ConsoleEntry, EditorCommand, EditorState, Node, SelectionState};
 
 impl EditorState {
     pub(super) fn clear_stale_asset_selection(&mut self) {

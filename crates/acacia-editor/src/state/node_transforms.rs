@@ -4,12 +4,12 @@ use super::command_state::{EditorCommand, SelectionState, WorldState};
 use super::console::ConsoleEntry;
 use super::node_instances::{
     prune_overrides, remove_override_transform, set_override_transform,
-    transform_2d_override_table, transform_3d_override_table,
+    transform_2d_override_table, transform_3d_override_table, ExpansionMeta,
 };
 use super::node_validation::{
     transform_2d_from_transform_3d, validate_node_transform, validate_node_transform_2d,
 };
-use super::{EditorState, EditorStateError, ExpansionMeta, Node, NodeDimension};
+use super::{EditorState, EditorStateError, Node, NodeDimension};
 
 impl EditorState {
     pub fn set_node_transform(

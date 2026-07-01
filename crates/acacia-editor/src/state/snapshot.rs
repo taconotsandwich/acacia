@@ -2,8 +2,9 @@ use std::collections::HashMap;
 
 use acacia_api_desc::ComponentDescriptor;
 
+use super::tool::EditorTool;
 use super::{
-    AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, EditorTool, InspectorField,
+    AnimationPanelView, AssetEntry, ConsoleEntry, EditorDiagnostic, InspectorField,
     InspectorSection, Node, ScriptBehaviorEntry, TimelinePanelView,
 };
 
