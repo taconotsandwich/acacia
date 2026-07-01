@@ -1,7 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Output, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::process::Command;
 
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
@@ -14,12 +12,16 @@ use super::{
 
 #[path = "build/platform.rs"]
 mod platform;
+#[path = "build/process.rs"]
+mod process;
 pub use platform::{
     prepare_platform_build_params, run_platform_build_blocking, PlatformBuildError,
     PlatformBuildParams, PlatformBuildSummary,
 };
 #[cfg(test)]
 pub(super) use platform::{run_streaming_command, which_on_path};
+pub(in crate::project) use process::run_cancellable_command;
+pub use process::BuildCancelHandle;
 
 pub(super) struct EditorDotnetTools {
     pub(super) engine_paths: scaffold::EnginePaths,
@@ -162,262 +164,6 @@ pub fn prepare_build_scripts_params(
     Ok(BuildScriptsParams {
         project_dir: PathBuf::from(project_path),
     })
-}
-
-/// Cooperative + forceful cancellation handle for a running script build,
-/// shared between the build worker thread (which polls it) and the UI side
-/// (which trips it when the user clicks Cancel in the Tasks panel).
-///
-/// # Kill design
-///
-/// The build runs several external processes in sequence (`dotnet build`, then
-/// the field-scanner's `dotnet run`). Cancellation has two prongs that together
-/// stop the build promptly without leaking a runaway child:
-///
-/// 1. **`requested`** — an `AtomicBool` the worker checks *between* stages (and
-///    before launching the next process), so a cancel that lands while no child
-///    is live still aborts before more work starts.
-/// 2. **`child`** — the currently-live [`Child`] is parked in a shared slot for
-///    the duration of each external command. [`Self::cancel`] sets `requested`
-///    and calls `child.kill()` on whatever is parked, so a cancel that lands
-///    mid-`dotnet build` terminates that process immediately rather than waiting
-///    for it to finish.
-///
-/// `Child::wait_with_output()` *consumes* the child, which would make it
-/// impossible to also keep it reachable from the canceller. So the worker does
-/// not use `wait_with_output`: [`run_cancellable_command`] parks the `Child` in
-/// the slot, drains its piped stdout/stderr on helper threads (avoiding a
-/// pipe-buffer deadlock), and polls `try_wait()` — leaving the `Child` in the
-/// slot, killable by another thread, until it exits. std alone gives us
-/// everything needed; no extra dependency.
-///
-/// A killed `dotnet build` may leave partial output in the script output dir.
-/// We deliberately do not stage output through a temp dir: MSBuild is tolerant
-/// of interrupted builds (the next build re-resolves and overwrites), and the
-/// cancelled result is never applied to editor state, so a partial tree is
-/// inert until the user runs another build.
-#[derive(Clone, Debug, Default)]
-pub struct BuildCancelHandle {
-    requested: Arc<AtomicBool>,
-    child: Arc<Mutex<Option<Child>>>,
-}
-
-impl BuildCancelHandle {
-    /// Fresh handle for a build that has not been cancelled.
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Whether cancellation has been requested. The worker checks this between
-    /// stages to abort before launching the next external process.
-    pub fn is_cancelled(&self) -> bool {
-        self.requested.load(Ordering::SeqCst)
-    }
-
-    /// Trip the handle: mark cancellation requested and kill the live child (if
-    /// any). Safe to call from a thread other than the worker, and idempotent.
-    pub fn cancel(&self) {
-        self.requested.store(true, Ordering::SeqCst);
-        if let Ok(mut guard) = self.child.lock() {
-            if let Some(child) = guard.as_mut() {
-                // Kill the whole process group first so the CLI's grandchildren
-                // (dotnet/gradle/xcodebuild) die too, not just `acacia`. The
-                // child was spawned as its own group leader (pgid == pid), so the
-                // negative-pid signal targets exactly that group, never the
-                // editor's own. (A grandchild that fully daemonizes -- e.g. the
-                // adb server -- escapes, which is inherent to Unix.)
-                kill_process_group(child.id());
-                // Then the direct child, for std's reaping bookkeeping and as the
-                // fallback on platforms without process-group kill. Best effort:
-                // an already-exited child errors harmlessly.
-                let _ = child.kill();
-            }
-        }
-    }
-
-    /// Park `child` in the shared slot so [`Self::cancel`] can reach it, taking
-    /// out (and dropping, killing) any stale child first. Returns an error only
-    /// if the mutex is poisoned, which we surface as a build failure.
-    fn park(&self, child: Child) -> Result<(), EditorProjectError> {
-        let mut guard = self
-            .child
-            .lock()
-            .map_err(|_| EditorProjectError::DotnetUnavailable("cancel handle poisoned".into()))?;
-        *guard = Some(child);
-        // Close the spawn->park TOCTOU: a cancel() that landed in the window
-        // between spawn and this call saw an empty slot and skipped the kill,
-        // leaving a live child nothing would ever stop. cancel() and park() both
-        // serialize on this mutex, so honoring an already-requested cancel here
-        // is race-free -- either we kill now, or cancel() runs after us and finds
-        // the child in the slot.
-        if self.requested.load(Ordering::SeqCst) {
-            if let Some(child) = guard.as_mut() {
-                kill_process_group(child.id());
-                let _ = child.kill();
-            }
-        }
-        Ok(())
-    }
-
-    /// Remove the parked child from the slot (after it has exited), so a later
-    /// cancel does not try to kill a reaped process.
-    fn unpark(&self) -> Option<Child> {
-        self.child.lock().ok().and_then(|mut guard| guard.take())
-    }
-}
-
-/// Put a build child in its own process group (Unix) before spawn, so [`cancel`]
-/// can signal the whole tree -- the CLI's grandchildren, not just `acacia` --
-/// with one negative-pid kill. `process_group(0)` makes the child a group leader
-/// (pgid == pid). No-op on non-Unix.
-///
-/// [`cancel`]: BuildCancelHandle::cancel
-fn isolate_process_group(command: &mut Command) {
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = command;
-    }
-}
-
-/// Best-effort `SIGKILL` of the process group led by `pid` (Unix). The child is
-/// spawned via [`isolate_process_group`], so its pgid equals its pid and `-pid`
-/// targets that group. Harmless if the group is already gone (`ESRCH`). No-op on
-/// non-Unix.
-fn kill_process_group(pid: u32) {
-    #[cfg(unix)]
-    {
-        // SAFETY: `kill(2)` with a negative pid signals a process group. The pid
-        // is our own build child's -- a fresh group leader from
-        // isolate_process_group -- so this can only reach that group.
-        unsafe {
-            libc::kill(-(pid as i32), libc::SIGKILL);
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = pid;
-    }
-}
-
-/// Spawn `command` with piped stdout/stderr, park its child in `cancel` so the
-/// UI thread can kill it, drain the pipes on helper threads, and poll until it
-/// exits. Returns the captured [`Output`], or [`EditorProjectError::BuildCancelled`]
-/// if the handle was tripped (the child is killed and reaped before returning).
-///
-/// This is the cancellable replacement for `Command::output()`; it keeps the
-/// same capture semantics (full stdout/stderr collected) while leaving the
-/// `Child` reachable from another thread for the kill path.
-pub(super) fn run_cancellable_command(
-    mut command: Command,
-    cancel: &BuildCancelHandle,
-    spawn_err: impl Fn(std::io::Error) -> EditorProjectError,
-) -> Result<Output, EditorProjectError> {
-    // A cancel that already landed before we spawn anything: abort now so we do
-    // not launch a process we are about to kill.
-    if cancel.is_cancelled() {
-        return Err(EditorProjectError::BuildCancelled);
-    }
-
-    command.stdout(Stdio::piped()).stderr(Stdio::piped());
-    // Own group so cancel() can kill the whole tree (see isolate_process_group).
-    isolate_process_group(&mut command);
-    let mut child = command.spawn().map_err(&spawn_err)?;
-
-    // Take the pipe ends before parking the child so the reader threads own them
-    // independently of the slot; draining concurrently prevents a full pipe
-    // buffer from blocking the child (and thus our try_wait loop). The readers
-    // append into shared buffers so output stays readable even if we have to
-    // detach them on the bounded-join timeout below.
-    let stdout_pipe = child.stdout.take();
-    let stderr_pipe = child.stderr.take();
-    cancel.park(child)?;
-
-    let stdout_buf = Arc::new(Mutex::new(Vec::new()));
-    let stderr_buf = Arc::new(Mutex::new(Vec::new()));
-    let stdout_reader = {
-        let sink = Arc::clone(&stdout_buf);
-        std::thread::spawn(move || drain_pipe_into(stdout_pipe, sink))
-    };
-    let stderr_reader = {
-        let sink = Arc::clone(&stderr_buf);
-        std::thread::spawn(move || drain_pipe_into(stderr_pipe, sink))
-    };
-
-    // Poll for exit, leaving the child in the slot so cancel() can kill it.
-    let status = loop {
-        let exited = {
-            let mut guard = cancel.child.lock().map_err(|_| {
-                EditorProjectError::DotnetUnavailable("cancel handle poisoned".into())
-            })?;
-            match guard.as_mut() {
-                Some(child) => child.try_wait().map_err(&spawn_err)?,
-                // cancel() killed and could not have removed it, but guard against
-                // a missing child defensively.
-                None => None,
-            }
-        };
-        if let Some(status) = exited {
-            break status;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(15));
-    };
-
-    // Reap the child out of the slot, then bounded-wait for the readers to hit
-    // EOF before collecting output. The child has exited, but a grandchild (e.g.
-    // a dotnet build-server node) can inherit the pipe write-end and hold it
-    // open, so an unconditional join could wedge this worker. Wait briefly, then
-    // read whatever the readers captured; partial output on the timeout path is
-    // acceptable (the result is reported either way).
-    let _ = cancel.unpark();
-    let reader_deadline = std::time::Duration::from_secs(2);
-    let reader_start = std::time::Instant::now();
-    while (!stdout_reader.is_finished() || !stderr_reader.is_finished())
-        && reader_start.elapsed() < reader_deadline
-    {
-        std::thread::sleep(std::time::Duration::from_millis(15));
-    }
-    if stdout_reader.is_finished() {
-        let _ = stdout_reader.join();
-    }
-    if stderr_reader.is_finished() {
-        let _ = stderr_reader.join();
-    }
-    let stdout = std::mem::take(&mut *stdout_buf.lock().unwrap_or_else(|err| err.into_inner()));
-    let stderr = std::mem::take(&mut *stderr_buf.lock().unwrap_or_else(|err| err.into_inner()));
-
-    if cancel.is_cancelled() {
-        return Err(EditorProjectError::BuildCancelled);
-    }
-
-    Ok(Output {
-        status,
-        stdout,
-        stderr,
-    })
-}
-
-/// Read a child pipe to EOF, appending into `sink` as chunks arrive so partial
-/// output stays readable if the caller detaches before EOF. Stops on EOF, any
-/// read error, a `None` pipe, or a poisoned sink. Runs on a helper thread so the
-/// parent never blocks on a full pipe buffer.
-fn drain_pipe_into<R: std::io::Read>(pipe: Option<R>, sink: Arc<Mutex<Vec<u8>>>) {
-    if let Some(mut pipe) = pipe {
-        let mut buf = [0u8; 8192];
-        loop {
-            match pipe.read(&mut buf) {
-                Ok(0) | Err(_) => break,
-                Ok(n) => match sink.lock() {
-                    Ok(mut sink) => sink.extend_from_slice(&buf[..n]),
-                    Err(_) => break,
-                },
-            }
-        }
-    }
 }
 
 /// Run the blocking C# script build: scaffold/refresh build inputs, shell out to

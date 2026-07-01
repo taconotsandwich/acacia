@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-use super::{isolate_process_group, BuildCancelHandle};
+use super::process::{isolate_process_group, BuildCancelHandle};
 
 // ---------------------------------------------------------------------------
 // Platform builds (File > Build...): shell out to the `acacia` CLI, streaming

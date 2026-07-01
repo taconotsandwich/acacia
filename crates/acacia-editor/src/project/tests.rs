@@ -254,6 +254,36 @@ fn project_build_platform_path_is_split_from_script_build() {
 }
 
 #[test]
+fn project_build_process_helpers_are_split_from_script_workflow() {
+    let build_src = include_str!("build.rs");
+    let process_src = include_str!("build/process.rs");
+
+    assert!(
+        build_src.contains("#[path = \"build/process.rs\"]\nmod process;"),
+        "project build module must keep cancellation/process helpers in a focused submodule"
+    );
+    assert!(
+        build_src.contains("pub use process::BuildCancelHandle;"),
+        "project build module must re-export the build cancel handle through the existing facade"
+    );
+    for token in [
+        "pub struct BuildCancelHandle",
+        "pub(in crate::project) fn isolate_process_group(",
+        "pub(in crate::project) fn run_cancellable_command(",
+        "fn drain_pipe_into",
+    ] {
+        assert!(
+            process_src.contains(token),
+            "build process module must own `{token}`"
+        );
+        assert!(
+            !build_src.contains(token),
+            "script build workflow must not own process helper `{token}`"
+        );
+    }
+}
+
+#[test]
 fn project_asset_import_and_mesh_creation_are_split_from_facade() {
     let project_src = include_str!("../project.rs");
     let asset_import_src = include_str!("asset_import.rs");
