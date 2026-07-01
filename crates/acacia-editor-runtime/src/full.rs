@@ -29,40 +29,29 @@
 
 use std::path::Path;
 
-use acacia_app::console_plugin::LogReceiverResource;
-use acacia_app::{load_all_settings, App, ConsolePlugin, LayerSettings, MinimalPlugins};
+use acacia_app::{load_all_settings, App};
 use acacia_core::Entity;
-#[cfg(feature = "editor-package-acacia-render")]
-use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::{DynamicFieldValue, DynamicScriptFields, ScriptTypeId, ScriptTypeMap, World};
 use acacia_editor::play::{
     NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayModeBackend, PlayStepResult,
     RenderedFrame, ScriptReloadResult,
 };
 #[cfg(feature = "editor-package-acacia-render")]
-use acacia_gpu::{read_texture_rgba8, GpuDevice, GpuPlugin, TextureStore};
-#[cfg(feature = "editor-package-acacia-render")]
-use acacia_material::UnlitPlugin;
+use acacia_gpu::{read_texture_rgba8, GpuDevice, TextureStore};
 use acacia_node::{
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeData, NodeFile,
-    NodePlugin,
 };
-#[cfg(any(
-    feature = "editor-package-acacia-physics2d",
-    feature = "editor-package-acacia-physics3d"
-))]
-use acacia_physics::PhysicsPlugin;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::frame_target::FrameTargetDescriptor;
 #[cfg(feature = "editor-package-acacia-render")]
-use acacia_render::{RenderGraphPlugin, ScreenSize};
+use acacia_render::ScreenSize;
 use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
-use acacia_scripting::ScriptingPlugin;
-use acacia_scripting_ffi::ffi::debug::{init_log_collector, set_current_frame};
+use acacia_scripting_ffi::ffi::debug::set_current_frame;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_window::{CurrentRenderWindow, WindowCommands, WindowState, Windows, PRIMARY_WINDOW_ID};
 use uuid::Uuid;
 
+mod app_stack;
 mod input;
 mod logs;
 mod navmesh;
@@ -193,31 +182,7 @@ impl RuntimePlayBackend {
     /// runtime and physics. No `FixedTimestep` resource is installed, so
     /// `FixedUpdate` runs once per frame for deterministic stepping.
     fn build_app() -> App {
-        let mut app = App::new();
-        app.add_plugin(NodePlugin);
-        #[cfg(any(
-            feature = "editor-package-acacia-physics2d",
-            feature = "editor-package-acacia-physics3d"
-        ))]
-        app.add_plugin(PhysicsPlugin);
-        #[cfg(feature = "editor-package-acacia-ui")]
-        app.add_plugin(acacia_ui::UiPlugin);
-        // Register the VideoPlayer component/descriptor so a non-scripted world
-        // carrying one is not dropped during canonicalization. This physics-only
-        // backend has no render stack, so `video_world_system` early-returns (no
-        // TextureStore/MaterialStore) -- the component round-trips but does not
-        // decode here.
-        #[cfg(feature = "editor-package-acacia-video")]
-        app.add_plugin(acacia_video::VideoPlugin);
-        // Register the layers provider so a later `load_all_settings` applies the
-        // project's authored layer names and collision matrices to this world
-        // (the physics plugin's `apply_collision_matrix` system reads the
-        // `CollisionMatrices` bridge each fixed tick). The scripting tier gets
-        // this from `MinimalPlugins`; the physics-only tier has no plugin group,
-        // so register it here. `PhysicsConfig` is already registered by
-        // `PhysicsPlugin`.
-        app.register_settings::<LayerSettings>();
-        app
+        app_stack::build_physics_app()
     }
 
     /// Build a windowless render-capable `App`: the node runtime plus the
@@ -227,32 +192,7 @@ impl RuntimePlayBackend {
     /// headless screenshot of a world.
     #[cfg(feature = "editor-package-acacia-render")]
     fn build_render_app() -> App {
-        let mut app = App::new();
-        app.add_plugins(MinimalPlugins);
-        app.add_plugin(NodePlugin);
-        // RenderGraph resource + Camera3D/MeshFilter/MeshRenderer descriptors +
-        // the transform-propagation system the renderer reads from.
-        app.add_plugin(RenderGraphPlugin);
-        // GpuDevice + TextureStore/BufferStore/... (no surface needed).
-        app.add_plugin(GpuPlugin);
-        // RenderPipeline + render_pipeline_system in Phase::Render.
-        app.add_plugin(UnlitPlugin);
-        // In-world video: the component/descriptor + world system that decodes
-        // clips into runtime textures.
-        #[cfg(feature = "editor-package-acacia-video")]
-        app.add_plugin(acacia_video::VideoPlugin);
-        #[cfg(feature = "editor-package-acacia-ui")]
-        app.add_plugin(acacia_ui::UiPlugin);
-        // After UiPlugin so the fullscreen cutscene splices before `ui_overlay`
-        // (it draws over the rendered world, under the UI).
-        #[cfg(feature = "editor-package-acacia-video")]
-        app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
-        // GlobalTransform3D is not auto-registered by the plugins above; the
-        // renderer reads world-space transforms from it (registration is
-        // idempotent if a plugin already did it).
-        app.world
-            .register_component::<GlobalTransform3D>("GlobalTransform3D");
-        app
+        app_stack::build_render_app()
     }
 
     /// Build the scripting-enabled `App`: physics plus the managed scripting
@@ -260,22 +200,7 @@ impl RuntimePlayBackend {
     /// native script API plugins, and the console plugin so C# `Debug.Log`
     /// output can be drained.
     fn build_scripting_app() -> App {
-        acacia_runtime::retain_managed_pinvoke_exports();
-        let mut app = App::new();
-        app.add_plugins(MinimalPlugins);
-        app.add_plugin(NodePlugin);
-        app.add_plugin(ScriptingPlugin);
-        app.add_plugin(ConsolePlugin);
-        // The scripting input FFI (`Keyboard.Current.IsPressed`, etc.) reads raw
-        // device state from an `InputResource`, and panics if the resource is
-        // absent. We do not add the full `InputPlugin` (its poll system would
-        // clear our injected edges); instead the backend drives `raw_state`
-        // directly via `send_input`, acting as a virtual keyboard. Insert the
-        // resource and register the settings provider so authored action maps
-        // from ProjectSettings/input.acaciadata resolve in scripted PlayMode.
-        #[cfg(feature = "editor-package-acacia-input")]
-        input::install_input_resource(&mut app);
-        app
+        app_stack::build_scripting_app()
     }
 
     fn apply_project_engine_packages(_app: &mut App, project_root: &Path) -> Result<(), PlayError> {
@@ -293,16 +218,7 @@ impl RuntimePlayBackend {
         app: &mut App,
         scripts_dir: &Path,
     ) -> Result<Option<ScriptingState>, String> {
-        // Capture C# Debug.Log output for the editor console. The collector is
-        // process-global, but each play session installs its own receiver.
-        let receiver = init_log_collector();
-        app.world.insert_resource(LogReceiverResource(receiver));
-
-        match acacia_runtime::setup_managed_play(app, scripts_dir) {
-            Ok(true) => Ok(Some(ScriptingState { last_log_id: 0 })),
-            Ok(false) => Ok(None),
-            Err(err) => Err(err.to_string()),
-        }
+        app_stack::setup_scripting(app, scripts_dir)
     }
 
     pub fn ui_canvas_snapshots(&self) -> Result<Vec<RuntimeUiCanvasSnapshot>, PlayError> {

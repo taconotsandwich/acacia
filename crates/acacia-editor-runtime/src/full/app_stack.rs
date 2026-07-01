@@ -1,0 +1,94 @@
+use std::path::Path;
+
+use acacia_app::console_plugin::LogReceiverResource;
+use acacia_app::{App, ConsolePlugin, LayerSettings, MinimalPlugins};
+#[cfg(feature = "editor-package-acacia-render")]
+use acacia_ecs::GlobalTransform3D;
+#[cfg(feature = "editor-package-acacia-render")]
+use acacia_gpu::GpuPlugin;
+#[cfg(feature = "editor-package-acacia-render")]
+use acacia_material::UnlitPlugin;
+use acacia_node::NodePlugin;
+#[cfg(any(
+    feature = "editor-package-acacia-physics2d",
+    feature = "editor-package-acacia-physics3d"
+))]
+use acacia_physics::PhysicsPlugin;
+#[cfg(feature = "editor-package-acacia-render")]
+use acacia_render::RenderGraphPlugin;
+use acacia_scripting::ScriptingPlugin;
+use acacia_scripting_ffi::ffi::debug::init_log_collector;
+
+use super::{input, ScriptingState};
+
+pub(super) fn build_physics_app() -> App {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    #[cfg(any(
+        feature = "editor-package-acacia-physics2d",
+        feature = "editor-package-acacia-physics3d"
+    ))]
+    app.add_plugin(PhysicsPlugin);
+    #[cfg(feature = "editor-package-acacia-ui")]
+    app.add_plugin(acacia_ui::UiPlugin);
+    // Register the VideoPlayer component/descriptor so a non-scripted world
+    // carrying one is not dropped during canonicalization. This physics-only
+    // backend has no render stack, so `video_world_system` early-returns (no
+    // TextureStore/MaterialStore) -- the component round-trips but does not
+    // decode here.
+    #[cfg(feature = "editor-package-acacia-video")]
+    app.add_plugin(acacia_video::VideoPlugin);
+    // Register the layers provider so a later `load_all_settings` applies the
+    // project's authored layer names and collision matrices to this world.
+    app.register_settings::<LayerSettings>();
+    app
+}
+
+#[cfg(feature = "editor-package-acacia-render")]
+pub(super) fn build_render_app() -> App {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(NodePlugin);
+    app.add_plugin(RenderGraphPlugin);
+    app.add_plugin(GpuPlugin);
+    app.add_plugin(UnlitPlugin);
+    #[cfg(feature = "editor-package-acacia-video")]
+    app.add_plugin(acacia_video::VideoPlugin);
+    #[cfg(feature = "editor-package-acacia-ui")]
+    app.add_plugin(acacia_ui::UiPlugin);
+    #[cfg(feature = "editor-package-acacia-video")]
+    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
+    app.world
+        .register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app
+}
+
+pub(super) fn build_scripting_app() -> App {
+    acacia_runtime::retain_managed_pinvoke_exports();
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(NodePlugin);
+    app.add_plugin(ScriptingPlugin);
+    app.add_plugin(ConsolePlugin);
+    // The scripting input FFI reads raw device state from an `InputResource`.
+    // The backend drives `raw_state` directly so injected edges survive a frame.
+    #[cfg(feature = "editor-package-acacia-input")]
+    input::install_input_resource(&mut app);
+    app
+}
+
+pub(super) fn setup_scripting(
+    app: &mut App,
+    scripts_dir: &Path,
+) -> Result<Option<ScriptingState>, String> {
+    // Capture C# Debug.Log output for the editor console. The collector is
+    // process-global, but each play session installs its own receiver.
+    let receiver = init_log_collector();
+    app.world.insert_resource(LogReceiverResource(receiver));
+
+    match acacia_runtime::setup_managed_play(app, scripts_dir) {
+        Ok(true) => Ok(Some(ScriptingState { last_log_id: 0 })),
+        Ok(false) => Ok(None),
+        Err(err) => Err(err.to_string()),
+    }
+}
