@@ -171,6 +171,21 @@ fn project_engine_data_type_classifiers_are_split_from_facade() {
 }
 
 #[test]
+fn project_asset_stem_validation_lives_in_paths_module() {
+    let project_src = include_str!("../project.rs");
+    let paths_src = include_str!("paths.rs");
+
+    assert!(
+        paths_src.contains("pub(super) fn normalize_asset_stem("),
+        "project path module must own asset stem validation"
+    );
+    assert!(
+        !project_src.contains("fn normalize_asset_stem("),
+        "project facade must not own asset stem validation"
+    );
+}
+
+#[test]
 fn player_build_args_maps_options_to_cli_flags() {
     // Defaults: dev profile, host target, not headless.
     assert_eq!(

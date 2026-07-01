@@ -147,7 +147,7 @@ use paths::project_script_namespace;
 use paths::resolve_asset_source_file;
 #[cfg(test)]
 use paths::{apply_asset_file_moves, infer_asset_kind, registry_from_entries};
-use paths::{existing_project_relative_file, writable_project_relative_file};
+use paths::{existing_project_relative_file, normalize_asset_stem, writable_project_relative_file};
 pub use scripts::create_project_script_asset;
 use scripts::{
     descriptor_status_console, load_script_behavior_manifest, report_descriptor_manifest_status,
@@ -277,21 +277,6 @@ pub fn save_project_world_from_state(state: &EditorState) -> Result<(), EditorPr
     let node_file = state.to_node_file()?;
     write_node_file(&world_file, &node_file)?;
     Ok(())
-}
-
-/// Validate an asset file stem (single path segment, no extension/separators).
-pub(super) fn normalize_asset_stem(name: &str) -> Result<String, EditorProjectError> {
-    let trimmed = name.trim();
-    if trimmed.is_empty()
-        || trimmed.contains('/')
-        || trimmed.contains('\\')
-        || trimmed.contains('.')
-        || trimmed == "."
-        || trimmed == ".."
-    {
-        return Err(EditorProjectError::InvalidAssetName(name.to_string()));
-    }
-    Ok(trimmed.to_string())
 }
 
 pub fn create_project_into_state(

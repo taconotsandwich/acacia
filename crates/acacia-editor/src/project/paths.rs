@@ -324,6 +324,21 @@ pub(super) fn normalize_asset_labels(labels: Vec<String>) -> Vec<String> {
     labels
 }
 
+/// Validate an asset file stem (single path segment, no extension/separators).
+pub(super) fn normalize_asset_stem(name: &str) -> Result<String, EditorProjectError> {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains('.')
+        || trimmed == "."
+        || trimmed == ".."
+    {
+        return Err(EditorProjectError::InvalidAssetName(name.to_string()));
+    }
+    Ok(trimmed.to_string())
+}
+
 pub(super) fn normalize_asset_file_name(name: &str) -> Result<String, EditorProjectError> {
     let value = name.trim();
     if value.is_empty()
