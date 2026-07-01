@@ -34,6 +34,10 @@ mod gizmo_drag;
 mod grid;
 #[path = "viewport/guides.rs"]
 mod guides;
+#[path = "viewport/guides2d.rs"]
+mod guides2d;
+#[path = "viewport/guides3d.rs"]
+mod guides3d;
 #[path = "viewport/interaction.rs"]
 mod interaction;
 #[path = "viewport/navigation.rs"]
