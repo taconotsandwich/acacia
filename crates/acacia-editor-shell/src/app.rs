@@ -41,6 +41,7 @@ mod inspector_node_asset_actions;
 mod inspector_ui_actions;
 mod live_capture;
 mod live_control;
+mod live_game_view_control;
 mod live_response;
 mod live_route;
 mod live_server;

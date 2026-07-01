@@ -3,33 +3,31 @@ use base64::Engine as _;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use std::time::Duration;
 
-use acacia_editor::play::PlayModeBackend;
 use acacia_editor::protocol;
 use acacia_editor::service::{EditorCommandStatus, EditorJobId};
+#[cfg(feature = "editor-package-acacia-timeline")]
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+#[cfg(feature = "editor-package-acacia-timeline")]
+use crate::EditorBridge;
+use crate::MainWindow;
 
-use super::game_view::{game_view_render_metrics_with_fallback, ViewportSurfaceMetrics};
 use super::live_capture::live_render_frame;
+use super::live_game_view_control::{
+    live_game_view_input_state, live_game_view_play, live_game_view_send_input,
+    live_game_view_send_text,
+};
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::live_response::encode_png;
 use super::live_response::{live_error_json, live_success_json};
-use super::live_route::{parse_live_route, LiveRoute, PlayAction};
-use super::play_runtime::{enter_play, exit_play, step_play_world};
-use super::play_session::{
-    play_can_step_one_state, play_session_state_label, set_play_session_state, PlaySessionState,
-};
+use super::live_route::{parse_live_route, LiveRoute};
 use super::script_build::{
     reload_visible_play_scripts, script_reload_mode_label, start_build_scripts_job,
 };
-use super::viewport_surfaces::{
-    game_view_size_from_surfaces, restore_viewport_authoring_surface,
-    sync_viewport_context_from_dock, viewport_size_from_surfaces,
-};
-use super::{apply_refresh, request_viewport_frames, LiveHandles, VIEWPORT_SINGLE_FRAME_REQUEST};
+use super::viewport_surfaces::sync_viewport_context_from_dock;
+use super::{apply_refresh, LiveHandles};
 #[cfg(feature = "editor-package-acacia-timeline")]
-use super::{summarize, REFLECT, VIEWPORT_SETTLE_FRAME_REQUESTS};
+use super::{request_viewport_frames, summarize, REFLECT, VIEWPORT_SETTLE_FRAME_REQUESTS};
 
 /// Run one live-control request line on the UI thread: dispatch it against the
 /// live host, then repaint exactly as a UI action would, and return the encoded
@@ -81,244 +79,6 @@ pub(super) fn control_dispatch_on_ui(window: &MainWindow, line: &str) -> String 
         })
     }))
     .unwrap_or_else(|_| protocol::session_error_json("live editor request panicked"))
-}
-
-/// Drive the visible Game View play path over the wire. `enter`/`stop` reuse the
-/// same `enter_play`/`exit_play` the Play/Stop button uses; `pause`, `resume`,
-/// and `step` drive the same state machine the toolbar uses. Runtime snapshots
-/// are applied to both PlayMode views. Viewport remains an authoring surface
-/// with its own editor camera; Game View remains exact runtime camera output.
-fn live_game_view_play(window: &MainWindow, handles: &LiveHandles, action: PlayAction) -> String {
-    let returning_to_authoring = matches!(action, PlayAction::Stop);
-    let result = match action {
-        PlayAction::Invalid => Err(
-            "unknown Game View play action; expected state, enter, stop, pause, resume, or step"
-                .to_string(),
-        ),
-        PlayAction::Enter => enter_play(
-            window,
-            &handles.host,
-            &handles.play_backend,
-            &handles.play_state,
-            &handles.playing,
-            &handles.paused,
-            &handles.renderer,
-            &handles.play_renderer,
-            &handles.viewport_frame_requests,
-            &handles.game_view_frame_requests,
-            handles.project_root.as_path(),
-        ),
-        PlayAction::Stop => exit_play(
-            window,
-            &handles.host,
-            &handles.play_backend,
-            &handles.play_state,
-            &handles.playing,
-            &handles.paused,
-            &handles.renderer,
-            &handles.play_renderer,
-            &handles.viewport_frame_requests,
-            &handles.game_view_frame_requests,
-        ),
-        PlayAction::Pause => {
-            if *handles.play_state.borrow() != PlaySessionState::Playing {
-                Err("play session must be Playing before it can pause".to_string())
-            } else {
-                set_play_session_state(
-                    window,
-                    &handles.play_state,
-                    &handles.playing,
-                    &handles.paused,
-                    PlaySessionState::Paused,
-                );
-                Ok(())
-            }
-        }
-        PlayAction::Resume => {
-            if *handles.play_state.borrow() != PlaySessionState::Paused {
-                Err("play session must be Paused before it can resume".to_string())
-            } else {
-                set_play_session_state(
-                    window,
-                    &handles.play_state,
-                    &handles.playing,
-                    &handles.paused,
-                    PlaySessionState::Playing,
-                );
-                Ok(())
-            }
-        }
-        PlayAction::Step => live_step_game_view_once(window, handles),
-        PlayAction::State => Ok(()),
-    };
-    match result {
-        Ok(()) => {
-            if returning_to_authoring {
-                restore_viewport_authoring_surface(
-                    window,
-                    &handles.dock,
-                    &handles.viewport_frame_requests,
-                );
-            }
-            let playing = *handles.playing.borrow();
-            let paused = *handles.paused.borrow();
-            let state = *handles.play_state.borrow();
-            let backend = handles.play_backend.borrow();
-            let active = backend.is_active();
-            let scripts_loaded = backend.scripts_loaded();
-            live_success_json(serde_json::json!({
-                "state": play_session_state_label(state),
-                "playing": playing,
-                "paused": paused,
-                "active": active,
-                "scriptsLoaded": scripts_loaded,
-            }))
-        }
-        Err(err) => live_error_json(&err),
-    }
-}
-
-fn live_step_game_view_once(window: &MainWindow, handles: &LiveHandles) -> Result<(), String> {
-    if !play_can_step_one_state(*handles.play_state.borrow()) {
-        return Err("play session must be Paused before it can step".to_string());
-    }
-    set_play_session_state(
-        window,
-        &handles.play_state,
-        &handles.playing,
-        &handles.paused,
-        PlaySessionState::Stepping,
-    );
-
-    let result = (|| {
-        let scale = window.window().scale_factor();
-        let (world_w_log, world_h_log) = viewport_size_from_surfaces(window);
-        let (play_w_log, play_h_log) = game_view_size_from_surfaces(window);
-        let world_surface = ViewportSurfaceMetrics::from_logical(world_w_log, world_h_log, scale);
-        let play_surface = ViewportSurfaceMetrics::from_logical(play_w_log, play_h_log, scale);
-        let bridge = window.global::<EditorBridge>();
-        let play_render_surface = game_view_render_metrics_with_fallback(
-            play_surface,
-            world_surface,
-            bridge.get_game_view_profile_index(),
-            scale,
-        );
-
-        let (stepped_frame, step_error) = step_play_world(
-            window,
-            &handles.play_backend,
-            &handles.play_state,
-            &handles.playing,
-            &handles.paused,
-            play_render_surface,
-        );
-        if let Some(err) = step_error {
-            return Err(err);
-        }
-        if let Some(frame) = stepped_frame.as_ref() {
-            handles
-                .renderer
-                .borrow_mut()
-                .apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
-                .map_err(|err| format!("step viewport snapshot apply failed: {err}"))?;
-            handles
-                .play_renderer
-                .borrow_mut()
-                .apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
-                .map_err(|err| format!("step game view snapshot apply failed: {err}"))?;
-        }
-        request_viewport_frames(
-            &handles.viewport_frame_requests,
-            VIEWPORT_SINGLE_FRAME_REQUEST,
-        );
-        request_viewport_frames(
-            &handles.game_view_frame_requests,
-            VIEWPORT_SINGLE_FRAME_REQUEST,
-        );
-        Ok(())
-    })();
-
-    if *handles.play_state.borrow() == PlaySessionState::Stepping {
-        set_play_session_state(
-            window,
-            &handles.play_state,
-            &handles.playing,
-            &handles.paused,
-            PlaySessionState::Paused,
-        );
-    }
-    result
-}
-
-fn live_game_view_input_state(handles: &LiveHandles) -> String {
-    let playing = *handles.playing.borrow();
-    let backend = handles.play_backend.borrow();
-    let active = backend.is_active();
-    let scripts_loaded = backend.scripts_loaded();
-    if !active {
-        return live_success_json(serde_json::json!({
-            "playing": playing,
-            "active": false,
-            "scriptsLoaded": scripts_loaded,
-            "keyboardDown": [],
-            "keyboardHeld": [],
-            "keyboardUp": [],
-            "keyboardText": "",
-            "mouseDown": [],
-            "mouseHeld": [],
-            "mouseUp": [],
-            "mousePosition": [0.0, 0.0],
-            "mouseDelta": [0.0, 0.0],
-            "pendingEvents": 0,
-        }));
-    }
-    match backend.input_debug_state() {
-        Ok(input) => live_success_json(serde_json::json!({
-            "playing": playing,
-            "active": active,
-            "scriptsLoaded": scripts_loaded,
-            "keyboardDown": input.keyboard_down,
-            "keyboardHeld": input.keyboard_held,
-            "keyboardUp": input.keyboard_up,
-            "keyboardText": input.keyboard_text,
-            "mouseDown": input.mouse_down,
-            "mouseHeld": input.mouse_held,
-            "mouseUp": input.mouse_up,
-            "mousePosition": input.mouse_position,
-            "mouseDelta": input.mouse_delta,
-            "pendingEvents": input.pending_events,
-        })),
-        Err(err) => live_error_json(&format!("game view input state failed: {err}")),
-    }
-}
-
-fn live_game_view_send_text(handles: &LiveHandles, text: &str) -> String {
-    if text.is_empty() {
-        return live_error_json("GameView.SendText requires non-empty 'text'.");
-    }
-    if !*handles.playing.borrow() {
-        return live_error_json("GameView.SendText requires active PlayMode.");
-    }
-    match handles.play_backend.borrow_mut().send_text(text) {
-        Ok(()) => live_success_json(serde_json::json!({
-            "queuedText": text,
-            "playing": true,
-        })),
-        Err(err) => live_error_json(&format!("game view text input failed: {err}")),
-    }
-}
-
-fn live_game_view_send_input(handles: &LiveHandles, keys: &[String]) -> String {
-    if !*handles.playing.borrow() {
-        return live_error_json("GameView.SendInput requires active PlayMode.");
-    }
-    match handles.play_backend.borrow_mut().send_input(keys) {
-        Ok(()) => live_success_json(serde_json::json!({
-            "queuedKeys": keys,
-            "playing": true,
-        })),
-        Err(err) => live_error_json(&format!("game view key input failed: {err}")),
-    }
 }
 
 fn live_dock_select_panel(window: &MainWindow, handles: &LiveHandles, panel: &str) -> String {
