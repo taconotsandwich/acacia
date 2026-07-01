@@ -67,6 +67,32 @@ impl PlayModeBackend for LogPlayBackend {
     }
 }
 
+#[test]
+fn inspector_schema_values_are_split_from_route_dispatch() {
+    let route_src = include_str!("routes/inspection.rs");
+    let schema_src = include_str!("routes/inspection/schema.rs");
+
+    assert!(
+        route_src.contains("#[path = \"inspection/schema.rs\"]\nmod schema;"),
+        "inspection routes must keep schema/value conversion in a focused submodule"
+    );
+    for helper in [
+        "component_schema_value",
+        "property_schema_value",
+        "property_value_for_field",
+        "property_value_to_edit_string",
+    ] {
+        assert!(
+            schema_src.contains(&format!("pub(super) fn {helper}(")),
+            "inspection schema module must own `{helper}`"
+        );
+        assert!(
+            !route_src.contains(&format!("fn {helper}(")),
+            "inspection route dispatch must not own schema helper `{helper}`"
+        );
+    }
+}
+
 fn test_node_file(nodes: Vec<acacia_node::NodeData>) -> acacia_node::NodeFile {
     acacia_node::NodeFile {
         header: acacia_node::NodeHeader {
