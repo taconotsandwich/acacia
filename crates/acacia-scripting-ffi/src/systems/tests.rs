@@ -1706,3 +1706,29 @@ fn parallel_update_serializes_world_mut_ffi_access() {
     );
     assert_eq!(PAR_WORLD_MUT_ACTIVE.load(Ordering::SeqCst), 0);
 }
+
+#[test]
+fn compatibility_parallel_dispatch_is_split_from_systems_root() {
+    let systems_src = include_str!("../systems.rs");
+    let parallel_src = include_str!("parallel.rs");
+
+    assert!(
+        systems_src.contains("mod parallel;"),
+        "systems root must register a focused compatibility parallel module"
+    );
+    for token in [
+        "script_update_parallel",
+        "script_fixed_update_parallel",
+        "script_late_update_parallel",
+        "dispatch_slots_tick",
+    ] {
+        assert!(
+            parallel_src.contains(token),
+            "parallel module must own `{token}`"
+        );
+    }
+    assert!(
+        !systems_src.contains("fn dispatch_slots_tick"),
+        "systems root must not own compatibility parallel slot ticking"
+    );
+}
