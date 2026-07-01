@@ -20,9 +20,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use acacia_navigation::tiled::{TiledNavMesh, TiledNavMeshQuery};
-use acacia_navigation::{NavigationWorld, TileCoord};
+use acacia_navigation::TileCoord;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::FfiVec3;
 use glam::Vec3;
 
@@ -234,74 +233,14 @@ pub unsafe extern "C" fn acacia_tiled_nav_find_path(
     }
 }
 
-/// Register the tiled navmesh identified by `handle` with the world's
-/// [`NavigationWorld`] so spawned [`acacia_navigation::NavMeshAgent`]s of
-/// `agent_type_id` pathfind against it. The handle registry and the
-/// navigation world share the same `Arc<TiledNavMesh>`, so tile load/unload
-/// events made through the FFI are visible to ECS agents on the next tick.
-///
-/// Returns `true` on success, `false` if the handle is invalid or no
-/// `NavigationWorld` resource is available in the world.
-#[no_mangle]
-pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_handle: u64) -> u8 {
-    if tiled_handle == 0 {
-        set_last_error("tiled_handle must not be zero");
-        return FFI_ERROR;
-    }
-    let tiled = {
-        let reg = lock_registry();
-        match reg.entries.get(&tiled_handle) {
-            Some(e) => e.tiled.clone(),
-            None => {
-                set_last_error("tiled navmesh handle not found in registry");
-                return FFI_ERROR;
-            }
-        }
-    };
-    match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld>() {
-        Some(nav) => {
-            nav.register_tiled_navmesh(agent_type_id, tiled);
-            FFI_TRUE
-        }
-        None => {
-            set_last_error("NavigationWorld resource not found");
-            FFI_ERROR
-        }
-    }) {
-        Some(ok) => ok,
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR
-        }
-    }
-}
-
-/// Unregister the tiled navmesh previously registered for `agent_type_id`
-/// via [`acacia_nav_world_register_tiled`]. Returns `true` if an entry was
-/// removed, `false` if no tiled navmesh was registered for that agent type
-/// or no `NavigationWorld` is available.
-#[no_mangle]
-pub extern "C" fn acacia_nav_world_unregister_tiled(agent_type_id: u32) -> u8 {
-    match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld>() {
-        Some(nav) => ffi_bool(nav.unregister_tiled_navmesh(agent_type_id).is_some()),
-        None => {
-            set_last_error("NavigationWorld resource not found");
-            FFI_ERROR
-        }
-    }) {
-        Some(removed) => removed,
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR
-        }
-    }
-}
-
 mod streaming;
 pub use streaming::{
     acacia_tiled_nav_set_filesystem_source, acacia_tiled_nav_set_streaming_policy,
     acacia_tiled_nav_set_streaming_policy_with_retry, acacia_tiled_nav_tick_streaming,
 };
+
+mod world;
+pub use world::{acacia_nav_world_register_tiled, acacia_nav_world_unregister_tiled};
 
 mod test_fixtures;
 pub use test_fixtures::{
@@ -312,6 +251,7 @@ pub use test_fixtures::{
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acacia_navigation::NavigationWorld;
 
     #[test]
     fn create_returns_nonzero_handle() {
