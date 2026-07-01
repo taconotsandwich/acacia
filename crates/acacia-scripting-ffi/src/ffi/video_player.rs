@@ -12,14 +12,10 @@ use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::FfiVideoEvent;
 use acacia_scripting_core::FfiVideoPlayer;
 use acacia_scripting_core::StatusCode;
 
-use acacia_video::{
-    PlaybackState, VideoClip, VideoEventKind, VideoPlayer, VideoRenderMode, VideoState,
-    WorldVideoTextures,
-};
+use acacia_video::{PlaybackState, VideoClip, VideoPlayer, VideoRenderMode, WorldVideoTextures};
 
 use crate::ffi::asset::typed_asset_handle;
 
@@ -50,11 +46,10 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoPlayer, state) == 51);
     assert!(std::mem::offset_of!(FfiVideoPlayer, has_clip) == 52);
     assert!(std::mem::offset_of!(FfiVideoPlayer, is_prepared) == 53);
-    assert!(std::mem::size_of::<FfiVideoEvent>() == 16);
-    assert!(std::mem::offset_of!(FfiVideoEvent, entity) == 0);
-    assert!(std::mem::offset_of!(FfiVideoEvent, dom_index) == 8);
-    assert!(std::mem::offset_of!(FfiVideoEvent, event_type) == 12);
 };
+
+mod events;
+pub use events::acacia_video_events_read;
 
 #[derive(Clone, Copy)]
 struct VideoTransportWrite {
@@ -389,55 +384,6 @@ pub unsafe extern "C" fn acacia_video_player_seek_frame(
     }
 }
 
-fn event_type(kind: &VideoEventKind) -> u8 {
-    match kind {
-        VideoEventKind::Started => 0,
-        VideoEventKind::Ended => 1,
-        VideoEventKind::Looped => 2,
-        VideoEventKind::Error(_) => 3,
-    }
-}
-
-/// Drain queued video lifecycle events.
-///
-/// `out_events` must point to `out_capacity` writable events when capacity is
-/// greater than zero. The function drains the events it copies.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_video_events_read(
-    out_events: *mut FfiVideoEvent,
-    out_capacity: i32,
-) -> i32 {
-    if out_capacity < 0 || (out_events.is_null() && out_capacity > 0) {
-        set_last_error("invalid video event output buffer");
-        return -1;
-    }
-    if out_capacity == 0 {
-        return 0;
-    }
-
-    with_world_mut(|world| {
-        let Some(state) = world.get_resource_mut::<VideoState>() else {
-            return 0;
-        };
-        let count = (out_capacity as usize).min(state.events.len());
-        for (index, event) in state.events.drain(0..count).enumerate() {
-            let ffi = FfiVideoEvent {
-                entity: FfiEntity::from(event.entity).0,
-                dom_index: event.dom_index,
-                event_type: event_type(&event.kind),
-            };
-            unsafe {
-                out_events.add(index).write(ffi);
-            }
-        }
-        count as i32
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        -1
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -447,7 +393,8 @@ mod tests {
     use acacia_loader::{Handle, UntypedHandle};
     use acacia_material::MaterialStore;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-    use acacia_video::{VideoCodec, VideoFrame};
+    use acacia_scripting_core::FfiVideoEvent;
+    use acacia_video::{VideoCodec, VideoEventKind, VideoFrame, VideoState};
 
     use crate::ffi::asset::{alloc_asset_handle, release_asset_handle};
 
