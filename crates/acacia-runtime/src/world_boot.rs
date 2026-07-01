@@ -5,7 +5,7 @@ use crate::RuntimeConfig;
 use crate::RuntimeError;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn load_startup_node(app: &mut App, data_dir: &std::path::Path, config: &RuntimeConfig) {
+pub(crate) fn load_startup_node(app: &mut App, data_dir: &std::path::Path, config: &RuntimeConfig) {
     let Some(node_path) = config
         .startup_node_bin
         .as_deref()
@@ -87,7 +87,7 @@ pub(crate) fn load_startup_node_bytes(
 /// rendering-path mismatch, ...); the managed side already wrote the detail to
 /// stderr, and this surfaces it loudly at `error` level.
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn apply_project_renderer_merge(world: &mut acacia_ecs::World, config: &RuntimeConfig) {
+pub(crate) fn apply_project_renderer_merge(world: &mut acacia_ecs::World, config: &RuntimeConfig) {
     if config.is_2d_only() {
         tracing::info!("skipping project renderer asset merge for 2D-only runtime");
         return;

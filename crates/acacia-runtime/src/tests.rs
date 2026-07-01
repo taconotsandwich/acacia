@@ -1,5 +1,19 @@
 use super::*;
 
+use crate::asset_data::data_dir_candidates;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::coreclr_host::resolve_engine_bridge_dll;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::managed_scripts::load_native_plugins;
+use crate::pending_scripts::{
+    attach_pending_managed_scripts, attach_pending_managed_scripts_report, script_type_id_from_name,
+};
+use crate::persistence::persistence_protection_from_config;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::world_boot::apply_project_renderer_merge;
+#[cfg(all(feature = "acacia-render3d", feature = "acacia-ui"))]
+use crate::world_boot::ensure_visible_world;
+
 fn runtime_config_with_packages(packages: &[&str]) -> RuntimeConfig {
     RuntimeConfig {
         engine_packages: packages
