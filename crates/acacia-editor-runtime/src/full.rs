@@ -33,11 +33,6 @@ use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_app::console_plugin::{LogReceiverResource, LogStoreResource};
 use acacia_app::{load_all_settings, App, ConsolePlugin, LayerSettings, MinimalPlugins};
 use acacia_console::{LogLevel, LogSource};
-#[cfg(any(
-    feature = "editor-package-acacia-render",
-    feature = "editor-package-acacia-ui"
-))]
-use acacia_core::AssetId;
 use acacia_core::Entity;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_ecs::GlobalTransform3D;
@@ -51,15 +46,8 @@ use acacia_editor::play::{
 };
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_gpu::{read_texture_rgba8, GpuDevice, GpuPlugin, TextureStore};
-#[cfg(any(
-    feature = "editor-package-acacia-render",
-    feature = "editor-package-acacia-ui"
-))]
-use acacia_loader::Handle;
 #[cfg(feature = "editor-package-acacia-render")]
-use acacia_material::{MaterialStore, UnlitMaterial, UnlitPlugin};
-#[cfg(feature = "editor-package-acacia-render")]
-use acacia_mesh::{cube_mesh, Mesh};
+use acacia_material::UnlitPlugin;
 use acacia_node::file::{
     component_storage_key, decode_component_fields, encode_component_payload,
     try_decode_component_payload,
@@ -75,8 +63,6 @@ use acacia_node::{
 ))]
 use acacia_physics::PhysicsPlugin;
 #[cfg(feature = "editor-package-acacia-render")]
-use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
-#[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::frame_target::FrameTargetDescriptor;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::{RenderGraphPlugin, ScreenSize};
@@ -90,6 +76,7 @@ use uuid::Uuid;
 
 mod input;
 mod project_config;
+mod render_preview;
 mod ui_bridge;
 
 pub use input::RuntimeInputDebugState;
@@ -723,7 +710,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             // Editor preview: stand in a placeholder cube for any mesh that has not
             // been imported yet, so a screenshot shows world structure rather than an
             // empty frame.
-            inject_placeholder_geometry(&mut app.world);
+            render_preview::inject_placeholder_geometry(&mut app.world);
 
             // No GPU adapter (e.g. headless CI without a device) -> cannot render.
             if app.world.get_resource::<GpuDevice>().is_none() {
@@ -769,7 +756,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             })?;
             let pixels = read_texture_rgba8(gpu, texture, width, height);
 
-            let (non_blank, mean_luma) = summarize_pixels(&pixels);
+            let (non_blank, mean_luma) = render_preview::summarize_pixels(&pixels);
 
             let image = image::RgbaImage::from_raw(width, height, pixels)
                 .ok_or_else(|| PlayError::backend("rendered pixel buffer size mismatch"))?;
@@ -964,33 +951,6 @@ fn stage_reload_pending_script_fields(
         }
     }
     Ok(staged)
-}
-
-/// Cheap content summary of a tightly packed RGBA8 buffer: whether any pixel
-/// differs from the first (so the frame is more than a flat clear color) and the
-/// mean luminance in `0.0..=1.0`.
-#[cfg(feature = "editor-package-acacia-render")]
-fn summarize_pixels(pixels: &[u8]) -> (bool, f32) {
-    if pixels.len() < 4 {
-        return (false, 0.0);
-    }
-    let first = &pixels[0..3];
-    let mut non_blank = false;
-    let mut luma_sum = 0.0f64;
-    let mut count = 0u64;
-    for px in pixels.chunks_exact(4) {
-        if &px[0..3] != first {
-            non_blank = true;
-        }
-        luma_sum += 0.2126 * px[0] as f64 + 0.7152 * px[1] as f64 + 0.0722 * px[2] as f64;
-        count += 1;
-    }
-    let mean = if count > 0 {
-        (luma_sum / count as f64) / 255.0
-    } else {
-        0.0
-    };
-    (non_blank, mean as f32)
 }
 
 fn apply_node_to_live_world(world: &mut World, node: &NodeData) -> Result<(), PlayError> {
@@ -1239,53 +1199,6 @@ fn canonicalize_world_node_file(
     Ok((out, logs))
 }
 
-/// Give every unresolved mesh renderer a placeholder cube and default material
-/// so offscreen editor screenshots show world structure instead of an empty
-/// frame. Renderers whose mesh and material already resolve are left untouched.
-#[cfg(feature = "editor-package-acacia-render")]
-fn inject_placeholder_geometry(world: &mut World) {
-    let placeholder = Handle::<Mesh>::new(AssetId::new());
-    placeholder.set_loading();
-    placeholder.set_loaded(cube_mesh());
-
-    let renderers: Vec<(Entity, MaterialId)> = world
-        .iter_all_instances::<MeshRenderer>()
-        .iter()
-        .map(|(entity, renderer)| (*entity, renderer.material))
-        .collect();
-
-    for (entity, material) in renderers {
-        let needs_mesh = world
-            .get_component::<MeshFilter>(entity)
-            .map(|filter| filter.mesh.get().is_none())
-            .unwrap_or(true);
-        if needs_mesh {
-            world.add_component(
-                entity,
-                MeshFilter {
-                    mesh: placeholder.clone(),
-                    lod_meshes: Vec::new(),
-                },
-            );
-        }
-
-        let has_material = world
-            .get_resource::<MaterialStore>()
-            .is_some_and(|store| store.contains(material));
-        if !has_material {
-            if let Some(store) = world.get_resource_mut::<MaterialStore>() {
-                store.insert(
-                    material,
-                    UnlitMaterial {
-                        base_color: [0.85, 0.45, 0.25, 1.0],
-                        ..Default::default()
-                    },
-                );
-            }
-        }
-    }
-}
-
 /// True when `dir` contains a CoreCLR `*.runtimeconfig.json`, i.e. a built
 /// managed script assembly is present to load.
 fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
@@ -1344,11 +1257,18 @@ fn log_source_label(source: &LogSource) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "editor-package-acacia-render")]
+    use acacia_core::AssetId;
     use acacia_ecs::LocalTransform3D;
     #[cfg(feature = "editor-package-acacia-input")]
     use acacia_input::InputResource;
+    use acacia_loader::Handle;
+    #[cfg(feature = "editor-package-acacia-render")]
+    use acacia_material::MaterialStore;
     use acacia_node::create_node;
     use acacia_physics::{Collider, Rigidbody3D};
+    #[cfg(feature = "editor-package-acacia-render")]
+    use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 
     /// Build a valid one-node world with a dynamic body dropped from `start_y`,
     /// by spawning into a temp world and serializing it. Going through
@@ -2159,7 +2079,7 @@ path = "Mouse/LeftButton"
             },
         );
 
-        inject_placeholder_geometry(&mut app.world);
+        super::render_preview::inject_placeholder_geometry(&mut app.world);
 
         let filter = app
             .world
