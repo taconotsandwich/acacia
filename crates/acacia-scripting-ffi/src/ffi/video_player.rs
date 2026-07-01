@@ -47,8 +47,10 @@ const _: () = {
 };
 
 mod clip;
+mod control;
 mod events;
 pub use clip::{acacia_video_player_clear_clip, acacia_video_player_set_clip};
+pub use control::{acacia_video_player_seek, acacia_video_player_seek_frame};
 pub use events::acacia_video_events_read;
 
 #[derive(Clone, Copy)]
@@ -250,63 +252,6 @@ pub unsafe extern "C" fn acacia_video_player_set(
         match world.get_component_mut::<VideoPlayer>(e) {
             Some(vp) => {
                 apply_component(vp, write);
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error(&format!("entity has no {COMPONENT_NAME}"));
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn acacia_video_player_seek(entity: FfiEntity, seconds: f64) -> StatusCode {
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component_mut::<VideoPlayer>(e) {
-            Some(vp) => {
-                vp.seek(seconds);
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error(&format!("entity has no {COMPONENT_NAME}"));
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn acacia_video_player_seek_frame(
-    entity: FfiEntity,
-    frame: u32,
-) -> StatusCode {
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component_mut::<VideoPlayer>(e) {
-            Some(vp) => {
-                vp.seek_frame(frame);
                 StatusCode::Ok
             }
             None => {
