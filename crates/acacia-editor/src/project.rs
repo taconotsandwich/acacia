@@ -40,6 +40,9 @@ mod asset_lifecycle;
 mod asset_registry;
 #[path = "project/build.rs"]
 mod build;
+#[cfg(feature = "editor-package-acacia-ui")]
+#[path = "project/css_authoring.rs"]
+mod css_authoring;
 #[path = "project/data_inspector.rs"]
 mod data_inspector;
 #[path = "project/error.rs"]
@@ -90,6 +93,8 @@ use build::{
     which_on_path, workspace_root, EditorDotnetToolSource,
 };
 use build::{resolve_engine_paths, write_directory_build_props_if_available};
+#[cfg(feature = "editor-package-acacia-ui")]
+pub use css_authoring::edit_css_stylesheet_field_journaled;
 use data_inspector::read_data_document;
 #[cfg(test)]
 use data_inspector::{data_inspector_fields, data_kind_label, DATA_HINT_GROUP};
@@ -137,10 +142,9 @@ pub use timeline::{
 };
 #[cfg(feature = "editor-package-acacia-ui")]
 pub use ui_authoring::{
-    create_ui_document_asset, edit_css_stylesheet_field_journaled,
-    edit_ui_document_element_field_journaled, edit_ui_document_stylesheet_field_journaled,
-    insert_ui_document_element_template_journaled, prepare_ui_document_authoring_ids_journaled,
-    set_ui_document_style_property_journaled,
+    create_ui_document_asset, edit_ui_document_element_field_journaled,
+    edit_ui_document_stylesheet_field_journaled, insert_ui_document_element_template_journaled,
+    prepare_ui_document_authoring_ids_journaled, set_ui_document_style_property_journaled,
 };
 #[cfg(test)]
 use video_inspector::video_inspector_fields;

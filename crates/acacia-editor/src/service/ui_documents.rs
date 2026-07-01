@@ -86,41 +86,6 @@ impl EditorService {
         }
     }
 
-    pub fn set_css_stylesheet_field(
-        &mut self,
-        asset_id: &str,
-        field: &str,
-        value: &str,
-    ) -> EditorCommandResult {
-        match project::edit_css_stylesheet_field_journaled(&mut self.state, asset_id, field, value)
-        {
-            Ok(operation) => {
-                let refresh_hints = vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Assets,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ];
-                if operation.has_effect() {
-                    self.asset_journal.push(operation);
-                    EditorCommandResult::succeeded(
-                        format!("Edited CSS stylesheet {asset_id}.{field}."),
-                        "assets",
-                        refresh_hints,
-                    )
-                } else {
-                    EditorCommandResult::no_op(
-                        format!("CSS stylesheet {asset_id}.{field} already has that value."),
-                        "assets",
-                        refresh_hints,
-                    )
-                }
-            }
-            Err(err) => self.report_project_error("CSS stylesheet edit failed", "assets", err),
-        }
-    }
-
     pub fn set_ui_document_style_property(
         &mut self,
         asset_id: &str,

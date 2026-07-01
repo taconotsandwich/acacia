@@ -13,6 +13,9 @@ use crate::state::NodeDimension;
 
 #[path = "service/assets.rs"]
 mod assets;
+#[cfg(feature = "editor-package-acacia-ui")]
+#[path = "service/css_assets.rs"]
+mod css_assets;
 #[path = "service/jobs.rs"]
 mod jobs;
 #[path = "service/journals.rs"]
