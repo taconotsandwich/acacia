@@ -20,8 +20,8 @@ use acacia_scripting_core::script_commands::PendingRigidbody2D;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 
 use acacia_physics2d::ffi::{
-    rigidbody_from_ffi, rigidbody_to_ffi, vec2_to_ffi, FfiBVec2, FfiRigidbody2D,
-    FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE,
+    rigidbody_from_ffi, rigidbody_to_ffi, FfiBVec2, FfiRigidbody2D, FORCE_MODE_2D_FORCE,
+    FORCE_MODE_2D_IMPULSE,
 };
 use acacia_physics2d::resources::PhysicsWorlds2D;
 use acacia_physics2d::{ForceMode2D, Rigidbody2D, World2DId};
@@ -97,7 +97,7 @@ pub(crate) fn rigidbody_from_overlay(p: PendingRigidbody2D) -> FfiRigidbody2D {
 /// Resolve the `World2DId` the entity's body lives in, reading the *live*
 /// `Rigidbody2D` component (mirrors the immediate path's `entity_world_id` and
 /// the 3D rigidbody FFI).
-fn entity_world_id(world: &acacia_ecs::World, entity: Entity) -> World2DId {
+pub(super) fn entity_world_id(world: &acacia_ecs::World, entity: Entity) -> World2DId {
     world
         .get_component::<Rigidbody2D>(entity)
         .map(|rb| rb.world)
@@ -237,212 +237,11 @@ pub use forces::{
     acacia_rigidbody2d_apply_torque, acacia_rigidbody2d_apply_torque_impulse,
 };
 
-// ---------------------------------------------------------------------------
-// Linear / angular velocity get & set
-// ---------------------------------------------------------------------------
-
-/// Read the linear velocity from the live rapier body.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `FfiVec2`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody2d_get_linear_velocity(
-    entity: FfiEntity,
-    out: *mut FfiVec2,
-) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    match with_world(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let world_id = entity_world_id(world, e);
-        let Some(worlds) = world.get_resource::<PhysicsWorlds2D>() else {
-            set_last_error("PhysicsWorlds2D resource not found");
-            return StatusCode::InternalError;
-        };
-        let Some(pw) = worlds.get(world_id) else {
-            set_last_error("entity's physics world has not been created");
-            return StatusCode::ComponentNotFound;
-        };
-        match pw.linear_velocity(e) {
-            Some(v) => {
-                unsafe { *out = vec2_to_ffi(v) };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no 2D physics body");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Set the linear velocity on the live rapier body.
-///
-/// # Safety
-///
-/// `velocity` must point to a valid, readable `FfiVec2`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody2d_set_linear_velocity(
-    entity: FfiEntity,
-    velocity: *const FfiVec2,
-) -> StatusCode {
-    if velocity.is_null() {
-        set_last_error("null input pointer");
-        return StatusCode::InvalidArgument;
-    }
-    let v = unsafe { *velocity };
-    let v_vec = match vec2_from_ffi_checked(v, "linear velocity") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::SetLinearVelocity2D {
-                entity: Entity::from(entity),
-                velocity: [v.x, v.y],
-            },
-        );
-        return StatusCode::Ok;
-    }
-    match with_world_mut(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let world_id = entity_world_id(world, e);
-        let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
-            set_last_error("PhysicsWorlds2D resource not found");
-            return StatusCode::InternalError;
-        };
-        let Some(pw) = worlds.get_mut(world_id) else {
-            set_last_error("entity's physics world has not been created");
-            return StatusCode::ComponentNotFound;
-        };
-        if pw.lookup_body(e).is_none() {
-            set_last_error("entity has no 2D physics body");
-            return StatusCode::ComponentNotFound;
-        }
-        pw.set_linear_velocity(e, v_vec);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Read the angular velocity (scalar in 2D) from the live rapier body.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `f32`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_rigidbody2d_get_angular_velocity(
-    entity: FfiEntity,
-    out: *mut f32,
-) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    match with_world(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let world_id = entity_world_id(world, e);
-        let Some(worlds) = world.get_resource::<PhysicsWorlds2D>() else {
-            set_last_error("PhysicsWorlds2D resource not found");
-            return StatusCode::InternalError;
-        };
-        let Some(pw) = worlds.get(world_id) else {
-            set_last_error("entity's physics world has not been created");
-            return StatusCode::ComponentNotFound;
-        };
-        match pw.angular_velocity(e) {
-            Some(av) => {
-                unsafe { *out = av };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no 2D physics body");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Set the angular velocity (scalar in 2D) on the live rapier body.
-#[no_mangle]
-pub extern "C" fn acacia_rigidbody2d_set_angular_velocity(
-    entity: FfiEntity,
-    velocity: f32,
-) -> StatusCode {
-    let velocity = match finite_scalar(velocity, "angular velocity") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::SetAngularVelocity2D {
-                entity: Entity::from(entity),
-                velocity,
-            },
-        );
-        return StatusCode::Ok;
-    }
-    match with_world_mut(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let world_id = entity_world_id(world, e);
-        let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
-            set_last_error("PhysicsWorlds2D resource not found");
-            return StatusCode::InternalError;
-        };
-        let Some(pw) = worlds.get_mut(world_id) else {
-            set_last_error("entity's physics world has not been created");
-            return StatusCode::ComponentNotFound;
-        };
-        if pw.lookup_body(e).is_none() {
-            set_last_error("entity has no 2D physics body");
-            return StatusCode::ComponentNotFound;
-        }
-        pw.set_angular_velocity(e, velocity);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
+mod velocity;
+pub use velocity::{
+    acacia_rigidbody2d_get_angular_velocity, acacia_rigidbody2d_get_linear_velocity,
+    acacia_rigidbody2d_set_angular_velocity, acacia_rigidbody2d_set_linear_velocity,
+};
 
 /// Wake a sleeping rigid body.
 #[no_mangle]
