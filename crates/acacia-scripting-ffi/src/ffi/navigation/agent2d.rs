@@ -3,6 +3,39 @@ use acacia_navigation::NavMeshAgent2D;
 
 use super::*;
 
+unsafe fn write_path2d_into_buffer(
+    path: &acacia_navigation::NavPath,
+    out_waypoints: *mut FfiVec2,
+    capacity: u32,
+    out_count: *mut u32,
+    out_is_complete: *mut u8,
+    out_total_length: *mut f32,
+) -> i32 {
+    let waypoints = path.waypoints();
+    let total = waypoints.len() as u32;
+    let writeable = total.min(capacity);
+    if !out_waypoints.is_null() && writeable > 0 {
+        for (i, w) in waypoints.iter().take(writeable as usize).enumerate() {
+            unsafe {
+                *out_waypoints.add(i) = FfiVec2 { x: w.x, y: w.z };
+            }
+        }
+    }
+    if !out_count.is_null() {
+        unsafe { *out_count = total };
+    }
+    if !out_is_complete.is_null() {
+        unsafe { *out_is_complete = path.is_complete() as u8 };
+    }
+    if !out_total_length.is_null() {
+        unsafe { *out_total_length = path.total_length() };
+    }
+    if total > capacity {
+        return TRUNCATED;
+    }
+    total as i32
+}
+
 /// Set the destination for an entity's NavMeshAgent2D. Returns true if the
 /// destination changed.
 #[no_mangle]
