@@ -630,6 +630,29 @@ fn inspect_surfaces_registered_custom_editors() {
 }
 
 #[test]
+fn descriptor_supported_routes_are_split_from_descriptor_contracts() {
+    let descriptor_src = include_str!("routes/descriptors.rs");
+    let catalog_src = include_str!("routes/descriptors/catalog.rs");
+
+    assert!(
+        descriptor_src.contains("#[path = \"descriptors/catalog.rs\"]\nmod catalog;"),
+        "descriptor module must keep supported route catalog in a focused submodule"
+    );
+    assert!(
+        descriptor_src.contains("pub(in crate::host) use catalog::SUPPORTED_ROUTES;"),
+        "descriptor module must re-export the supported route catalog through the existing API"
+    );
+    assert!(
+        catalog_src.contains("pub(in crate::host) const SUPPORTED_ROUTES"),
+        "descriptor catalog module must own SUPPORTED_ROUTES"
+    );
+    assert!(
+        !descriptor_src.contains("const SUPPORTED_ROUTES"),
+        "descriptor contract/lookup module must not own the route catalog"
+    );
+}
+
+#[test]
 fn host_describes_every_supported_route() {
     let mut host = EditorHost::new();
 

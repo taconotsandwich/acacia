@@ -16,6 +16,8 @@ mod assets;
 mod authoring;
 #[path = "descriptors/build.rs"]
 mod build;
+#[path = "descriptors/catalog.rs"]
+mod catalog;
 #[path = "descriptors/diagnostics.rs"]
 mod diagnostics;
 #[path = "descriptors/headless.rs"]
@@ -34,6 +36,8 @@ mod undo;
 mod world;
 #[path = "descriptors/world_document.rs"]
 mod world_document;
+
+pub(in crate::host) use catalog::SUPPORTED_ROUTES;
 
 type DescriptorProvider = fn(&str) -> Option<EditorHostValue>;
 
@@ -57,166 +61,6 @@ const DESCRIPTOR_PROVIDERS: &[DescriptorProvider] = &[
     inspection::descriptor,
     diagnostics::descriptor,
     jobs::descriptor,
-];
-
-pub(in crate::host) const SUPPORTED_ROUTES: &[&str] = &[
-    "Acacia.Editor.Headless.Snapshot",
-    "Acacia.Editor.Headless.DescribeRoute",
-    "Acacia.Editor.Headless.DescribeRoutes",
-    "Acacia.Editor.EditorApplication.Session",
-    "Acacia.Editor.EditorApplication.PlayModeState",
-    "Acacia.Editor.EditorApplication.EnterPlayMode",
-    "Acacia.Editor.EditorApplication.PausePlayMode",
-    "Acacia.Editor.EditorApplication.StepFrame",
-    "Acacia.Editor.EditorApplication.ExitPlayMode",
-    "Acacia.Editor.EditorApplication.PlayStateSnapshot",
-    "Acacia.Editor.EditorApplication.SendCommand",
-    "Acacia.Editor.EditorApplication.SendInput",
-    "Acacia.Editor.EditorApplication.SendPointer",
-    "Acacia.Editor.EditorApplication.RenderFrame",
-    #[cfg(any(
-        feature = "editor-package-acacia-navigation2d",
-        feature = "editor-package-acacia-navigation3d"
-    ))]
-    "Acacia.Editor.Authoring.Navigation.Bake",
-    #[cfg(feature = "editor-package-acacia-render3d")]
-    "Acacia.Editor.Authoring.Lighting.BakeProbes",
-    #[cfg(feature = "editor-package-acacia-render")]
-    "Acacia.Editor.Authoring.ShaderGraph.Compile",
-    "Acacia.Editor.EditorApplication.SaveCurrentWorld",
-    "Acacia.Editor.EditorApplication.SaveAll",
-    "Acacia.Editor.EditorApplication.RepaintAll",
-    "Acacia.Editor.Build.BuildScripts",
-    "Acacia.Editor.Scripting.ScriptReloadState",
-    "Acacia.Editor.Scripting.SetScriptChangePolicy",
-    "Acacia.Editor.Scripting.ReloadScripts",
-    "Acacia.Editor.Scripting.LockScriptReload",
-    "Acacia.Editor.Scripting.UnlockScriptReload",
-    "Acacia.Editor.Build.BuildPlayer",
-    "Acacia.Editor.Build.CreateScript",
-    "Acacia.Editor.Packages.EnginePackages.GetPackages",
-    "Acacia.Editor.Packages.EnginePackages.SetEnabled",
-    "Acacia.Editor.World.WorldDocument.Current",
-    "Acacia.Editor.World.WorldDocument.New",
-    "Acacia.Editor.World.WorldDocument.Open",
-    "Acacia.Editor.World.WorldDocument.Save",
-    "Acacia.Editor.World.WorldDocument.SaveAs",
-    "Acacia.Editor.World.WorldDocument.Close",
-    "Acacia.Editor.World.WorldDocument.Path",
-    "Acacia.Editor.World.WorldDocument.Name",
-    "Acacia.Editor.World.WorldDocument.IsDirty",
-    "Acacia.Editor.World.WorldDocument.Roots",
-    "Acacia.Editor.Launcher.Launcher.RecentProjects",
-    "Acacia.Editor.Launcher.Launcher.Settings",
-    "Acacia.Editor.Launcher.Launcher.ValidateProjectPath",
-    "Acacia.Editor.Launcher.Launcher.OpenProject",
-    "Acacia.Editor.Launcher.Launcher.CreateProject",
-    "Acacia.Editor.Launcher.Launcher.RegisterExistingProject",
-    "Acacia.Editor.Launcher.Launcher.RemoveRecentProject",
-    "Acacia.Editor.Assets.EditorAssets.Import",
-    #[cfg(feature = "editor-package-acacia-render3d")]
-    "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh",
-    #[cfg(feature = "editor-package-acacia-render")]
-    "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
-    "Acacia.Editor.Assets.EditorAssets.CreateDataAsset",
-    #[cfg(feature = "editor-package-acacia-ui")]
-    "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
-    #[cfg(feature = "editor-package-acacia-animation")]
-    "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip",
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    "Acacia.Editor.Assets.EditorAssets.CreateTimeline",
-    "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",
-    "Acacia.Editor.Assets.ManagedAssetImporter.Commit",
-    "Acacia.Editor.Assets.EditorAssets.Refresh",
-    "Acacia.Editor.Assets.EditorAssets.GetFolders",
-    "Acacia.Editor.Assets.EditorAssets.GetAssets",
-    "Acacia.Editor.Assets.EditorAssets.GetAsset",
-    "Acacia.Editor.Assets.EditorAssets.GetAssetAtPath",
-    "Acacia.Editor.Assets.EditorAssets.GetPath",
-    "Acacia.Editor.Assets.EditorAssets.Search",
-    "Acacia.Editor.Assets.EditorAssets.GetPreview",
-    "Acacia.Editor.Assets.EditorAssets.GetDependencies",
-    "Acacia.Editor.Assets.EditorAssets.Reimport",
-    "Acacia.Editor.Assets.EditorAssets.Rename",
-    "Acacia.Editor.Assets.EditorAssets.Move",
-    "Acacia.Editor.Assets.EditorAssets.Delete",
-    "Acacia.Editor.Assets.EditorAssets.CreateFolder",
-    "Acacia.Editor.Assets.EditorAssets.DeleteFolder",
-    "Acacia.Editor.Assets.EditorAssets.GetLabels",
-    "Acacia.Editor.Assets.EditorAssets.SetLabels",
-    "Acacia.Editor.Assets.EditorAssets.SetField",
-    "Acacia.Editor.Assets.NodeAssets.SetNodeField",
-    #[cfg(feature = "editor-package-acacia-ui")]
-    "Acacia.Editor.Assets.CssAssets.SetStylesheetField",
-    #[cfg(feature = "editor-package-acacia-ui")]
-    "Acacia.Editor.UI.UIDocuments.SetElementField",
-    #[cfg(feature = "editor-package-acacia-ui")]
-    "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
-    #[cfg(feature = "editor-package-acacia-ui")]
-    "Acacia.Editor.UI.UIDocuments.SetStyleProperty",
-    #[cfg(feature = "editor-package-acacia-ui")]
-    "Acacia.Editor.UI.UIDocuments.InsertElementTemplate",
-    #[cfg(feature = "editor-package-acacia-ui")]
-    "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds",
-    "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
-    "Acacia.Editor.Assets.EditorAssets.StopAssetEditing",
-    "Acacia.Editor.Undo.EditorUndo.CanUndo",
-    "Acacia.Editor.Undo.EditorUndo.CanRedo",
-    "Acacia.Editor.Undo.EditorUndo.NextUndoLabel",
-    "Acacia.Editor.Undo.EditorUndo.NextRedoLabel",
-    "Acacia.Editor.Undo.EditorUndo.Undo",
-    "Acacia.Editor.Undo.EditorUndo.Redo",
-    "Acacia.Editor.World.Selection.Nodes",
-    "Acacia.Editor.World.Selection.Active",
-    "Acacia.Editor.World.Selection.Set",
-    "Acacia.Editor.World.Selection.Clear",
-    "Acacia.Editor.World.WorldNodes.GetRootNodes",
-    "Acacia.Editor.World.WorldNodes.GetChildren",
-    "Acacia.Editor.World.WorldNodes.GetNode",
-    "Acacia.Editor.World.WorldNodes.Rename",
-    "Acacia.Editor.World.WorldNodes.CreateNode",
-    "Acacia.Editor.World.WorldNodes.Duplicate",
-    "Acacia.Editor.World.WorldNodes.Delete",
-    "Acacia.Editor.World.WorldNodes.Reparent",
-    "Acacia.Editor.World.WorldNodes.Reorder",
-    "Acacia.Editor.World.WorldNodes.SetEnabled",
-    "Acacia.Editor.World.WorldNodes.GetTransform2D",
-    "Acacia.Editor.World.WorldNodes.SetTransform2D",
-    "Acacia.Editor.World.WorldNodes.GetTransform3D",
-    "Acacia.Editor.World.WorldNodes.SetTransform3D",
-    "Acacia.Editor.World.WorldNodes.FindByName",
-    "Acacia.Editor.Inspection.Inspector.Inspect",
-    "Acacia.Editor.Inspection.Inspector.GetComponentSchemas",
-    "Acacia.Editor.Inspection.Inspector.GetAttachableComponents",
-    "Acacia.Editor.Inspection.Inspector.AttachComponent",
-    "Acacia.Editor.Inspection.Inspector.RemoveComponent",
-    "Acacia.Editor.Inspection.Inspector.GetAttachableScripts",
-    "Acacia.Editor.Inspection.Inspector.AttachScript",
-    "Acacia.Editor.Inspection.Inspector.DetachScript",
-    "Acacia.Editor.Inspection.Inspector.SetScriptEnabled",
-    "Acacia.Editor.Inspection.Inspector.GetValue",
-    "Acacia.Editor.Inspection.Inspector.SetValue",
-    "Acacia.Editor.Inspection.Inspector.ArrayEdit",
-    "Acacia.Editor.Inspection.Inspector.ResetComponent",
-    "Acacia.Editor.Inspection.Inspector.RevertProperty",
-    "Acacia.Editor.Inspection.Inspector.RevertAll",
-    "Acacia.Editor.World.NodeAssets.Instantiate",
-    "Acacia.Editor.World.NodeAssets.CreateNodeAsset",
-    "Acacia.Editor.Inspection.InspectorEditorRegistry.Register",
-    "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors",
-    "Acacia.Editor.World.WorldInspector.SetComponentField",
-    "Acacia.Editor.World.WorldInspector.SetScriptField",
-    "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
-    "Acacia.Editor.Diagnostics.EditorConsole.Clear",
-    "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled",
-    "Acacia.Editor.Diagnostics.EditorConsole.SetCollapseEnabled",
-    "Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay",
-    "Acacia.Editor.Diagnostics.EditorConsole.Execute",
-    "Acacia.Editor.Diagnostics.EditorConsole.GetCommands",
-    "Acacia.Editor.Service.Jobs.EnqueueImportAsset",
-    "Acacia.Editor.Service.Jobs.RunNext",
-    "Acacia.Editor.Service.Jobs.Run",
-    "Acacia.Editor.Service.Jobs.List",
 ];
 
 pub(in crate::host) fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
