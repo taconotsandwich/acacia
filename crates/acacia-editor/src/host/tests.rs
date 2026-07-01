@@ -73,6 +73,7 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
     let args_src = include_str!("routes/inspection/args.rs");
     let registry_src = include_str!("routes/inspection/registry.rs");
     let schema_src = include_str!("routes/inspection/schema.rs");
+    let schema_value_src = include_str!("routes/inspection/schema/value.rs");
     let scripts_src = include_str!("routes/inspection/scripts.rs");
 
     assert!(
@@ -91,12 +92,7 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
         route_src.contains("#[path = \"inspection/scripts.rs\"]\nmod scripts;"),
         "inspection routes must keep script inspector shaping in a focused submodule"
     );
-    for helper in [
-        "component_schema_value",
-        "property_schema_value",
-        "property_value_for_field",
-        "property_value_to_edit_string",
-    ] {
+    for helper in ["component_schema_value", "property_schema_value"] {
         assert!(
             schema_src.contains(&format!("pub(super) fn {helper}(")),
             "inspection schema module must own `{helper}`"
@@ -104,6 +100,26 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
         assert!(
             !route_src.contains(&format!("fn {helper}(")),
             "inspection route dispatch must not own schema helper `{helper}`"
+        );
+    }
+    assert!(
+        schema_src.contains("#[path = \"schema/value.rs\"]\nmod value;"),
+        "inspection schema module must split property value conversion into a focused submodule"
+    );
+    assert!(
+        schema_src.contains(
+            "pub(super) use value::{property_value_for_field, property_value_to_edit_string};"
+        ),
+        "inspection schema module must re-export property value helpers for route users"
+    );
+    for helper in ["property_value_for_field", "property_value_to_edit_string"] {
+        assert!(
+            schema_value_src.contains(&format!("fn {helper}(")),
+            "inspection schema value module must own `{helper}`"
+        );
+        assert!(
+            !schema_src.contains(&format!("pub(super) fn {helper}(")),
+            "inspection schema module must not own value helper `{helper}`"
         );
     }
     for helper in [
