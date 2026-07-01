@@ -2409,6 +2409,32 @@ fn reference_picker_actions_are_split_from_inspector_mutations() {
 }
 
 #[test]
+fn layer_mask_actions_are_split_from_inspector_mutations() {
+    let app_src = include_str!("../app.rs");
+    let inspector_actions_src = include_str!("inspector_actions.rs");
+    let layer_mask_actions_src = include_str!("inspector_layer_mask_actions.rs");
+
+    assert!(
+        app_src.contains("mod inspector_layer_mask_actions;"),
+        "layer-mask actions must have a focused app module"
+    );
+    assert!(
+        inspector_actions_src.contains("wire_layer_mask_actions(window, host, playing);"),
+        "main inspector wiring must delegate layer-mask callbacks"
+    );
+    for callback in ["on_layer_mask_bit_set", "on_edit_layer_mask_bit"] {
+        assert!(
+            layer_mask_actions_src.contains(callback),
+            "layer-mask module must own `{callback}`"
+        );
+        assert!(
+            !inspector_actions_src.contains(callback),
+            "generic inspector action module must not own `{callback}`"
+        );
+    }
+}
+
+#[test]
 fn animation_and_timeline_actions_are_package_split() {
     let app_src = include_str!("../app.rs");
     let action_registry_src = include_str!("action_registry.rs");

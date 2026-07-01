@@ -2,7 +2,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use acacia_editor::host::EditorHost;
-use acacia_editor::service::EditorCommandResult;
 use acacia_editor_runtime::RuntimePlayBackend;
 use slint::{ComponentHandle, SharedString};
 
@@ -10,8 +9,9 @@ use crate::{EditorBridge, MainWindow};
 
 use super::command_helpers::{apply_live_node_edit, note_settings_apply_on_next_play, run_command};
 use super::inspector_helpers::{
-    array_path_from_field_key, component_array_op_from, layer_mask_bit_set, reparent_mark_status,
+    array_path_from_field_key, component_array_op_from, reparent_mark_status,
 };
+use super::inspector_layer_mask_actions::wire_layer_mask_actions;
 use super::inspector_node_asset_actions::wire_node_asset_inspector_actions;
 use super::inspector_reference_actions::wire_reference_picker_actions;
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -234,73 +234,7 @@ pub(super) fn wire_inspector_actions(
     let _ = asset_preview_frame_requests;
     wire_node_asset_inspector_actions(window, host);
 
-    // Pure per-row decode for the layer-mask checklist (window-local, like the
-    // floating copy in `dock_floating_panel`).
-    bridge.on_layer_mask_bit_set(|raw_mask, bit| layer_mask_bit_set(raw_mask.as_str(), bit));
-
-    // Toggle one bit of a layer-mask field from the inspector checklist. The bit
-    // flip is computed here in `u32` (Slint `int` is `i32`, so the high bit cannot
-    // round-trip through Slint arithmetic); the resulting mask is committed
-    // through the SAME service write the row's plain-value commit uses, so the
-    // edit is journaled and undone identically to a typed value. `route` selects
-    // which write path applies, matching the inspector row's own dispatch.
-    bridge.on_edit_layer_mask_bit({
-        let host = Rc::clone(host);
-        let weak = window.as_weak();
-        let playing = Rc::clone(playing);
-        move |route, component, field_key, raw_mask, bit, checked| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            // Bits outside the 32-layer range are ignored; the mask parse falls
-            // back to 0 so a malformed raw value clears to a known state rather
-            // than aborting the edit.
-            if !(0..32).contains(&bit) {
-                return;
-            }
-            let current = raw_mask.trim().parse::<u32>().unwrap_or(0);
-            let bit_value = 1u32 << bit;
-            let new_mask = if checked {
-                current | bit_value
-            } else {
-                current & !bit_value
-            };
-            let value = new_mask.to_string();
-            let route = route.to_string();
-            let component = component.to_string();
-            let field_key = field_key.to_string();
-            let target_id = window
-                .global::<EditorBridge>()
-                .get_inspector_target_id()
-                .to_string();
-            let playing_now = *playing.borrow();
-            run_command(&host, &window, move |service| {
-                let needs_target = route != "project-settings";
-                if needs_target && target_id.is_empty() {
-                    return EditorCommandResult::no_op(
-                        "no inspector target for layer-mask edit",
-                        "edit-layer-mask-bit",
-                        Vec::new(),
-                    );
-                }
-                match route.as_str() {
-                    "script" => {
-                        service.set_node_script_field(&target_id, &component, &field_key, &value)
-                    }
-                    "asset" => service.set_asset_field(&target_id, &field_key, &value),
-                    "project-settings" => {
-                        let result = service.set_project_setting(&field_key, &value);
-                        note_settings_apply_on_next_play(service, &result, playing_now);
-                        result
-                    }
-                    // Default route is a node component field.
-                    _ => {
-                        service.set_node_component_field(&target_id, &component, &field_key, &value)
-                    }
-                }
-            });
-        }
-    });
+    wire_layer_mask_actions(window, host, playing);
 
     bridge.on_set_inspector_locked({
         let host = Rc::clone(host);
