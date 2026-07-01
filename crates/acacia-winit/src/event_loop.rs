@@ -10,7 +10,7 @@ use std::{
 
 #[cfg(target_arch = "wasm32")]
 use acacia_app::WebCanvasResizePolicy;
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(test)]
 use acacia_app::WebRenderScaleMode;
 use acacia_app::{App, CursorLockMode, FullscreenMode, PlayerConfig, Time};
 use acacia_ecs::FixedTimestep;
@@ -63,8 +63,17 @@ enum AcaciaEvent {
     Redraw,
 }
 
+mod frame_timing;
 mod input;
 
+#[cfg(test)]
+use frame_timing::web_render_scale_from_values;
+#[cfg(any(target_arch = "wasm32", test))]
+use frame_timing::{canvas_scale_factor_from_extents, physical_canvas_size};
+#[cfg(any(not(target_arch = "wasm32"), test))]
+use frame_timing::{native_frame_due, native_frame_interval};
+#[cfg(target_arch = "wasm32")]
+use frame_timing::{positive_f64, web_render_scale};
 pub use input::WinitInputProvider;
 use input::{
     allocate_touch_slot, emit_touch_control_events, is_text_input, keycode_to_control_name,
@@ -1896,112 +1905,6 @@ fn sync_canvas_backing_metrics(
         )
         .unwrap_or(scale),
     }
-}
-
-#[cfg(any(target_arch = "wasm32", test))]
-fn positive_f64(value: f64) -> Option<f64> {
-    value
-        .is_finite()
-        .then_some(value)
-        .filter(|value| *value > 0.0)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn web_render_scale(window: &web_sys::Window, config: &PlayerConfig) -> f64 {
-    let scale = web_render_scale_from_values(
-        config.web_render_scale_mode,
-        config.web_fixed_render_scale,
-        config.web_max_render_scale,
-        window.device_pixel_ratio(),
-    );
-    assert!(
-        scale.is_finite() && scale > 0.0,
-        "PlayerConfig web render scale must be a positive finite number"
-    );
-    scale
-}
-
-#[cfg(any(target_arch = "wasm32", test))]
-fn web_render_scale_from_values(
-    mode: WebRenderScaleMode,
-    fixed_scale: f64,
-    max_scale: f64,
-    device_pixel_ratio: f64,
-) -> f64 {
-    let dpr = device_pixel_ratio.max(1.0);
-    match mode {
-        WebRenderScaleMode::DevicePixelRatio => dpr,
-        WebRenderScaleMode::Fixed => fixed_scale,
-        WebRenderScaleMode::Capped => dpr.min(max_scale),
-    }
-}
-
-#[cfg(any(not(target_arch = "wasm32"), test))]
-fn native_frame_interval(
-    target_frame_rate: i32,
-    vsync: bool,
-    refresh_rate_millihertz: Option<u32>,
-) -> Option<Duration> {
-    if target_frame_rate > 0 {
-        return Some(Duration::from_secs_f64(1.0 / target_frame_rate as f64));
-    }
-    if vsync {
-        let refresh_rate_millihertz = refresh_rate_millihertz.unwrap_or(60_000);
-        return Some(Duration::from_secs_f64(
-            1000.0 / refresh_rate_millihertz as f64,
-        ));
-    }
-    None
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn native_frame_due(
-    last_frame_start: Option<Instant>,
-    now: Instant,
-    interval: Option<Duration>,
-) -> bool {
-    let Some(interval) = interval else {
-        return true;
-    };
-    let Some(last_frame_start) = last_frame_start else {
-        return true;
-    };
-    now.duration_since(last_frame_start) >= interval
-}
-
-#[cfg(any(target_arch = "wasm32", test))]
-fn physical_canvas_extent(css_extent: f64, scale: f64) -> u32 {
-    (css_extent * scale).round().clamp(1.0, u32::MAX as f64) as u32
-}
-
-#[cfg(any(target_arch = "wasm32", test))]
-fn physical_canvas_size(css_width: f64, css_height: f64, scale: f64) -> PhysicalSize<u32> {
-    PhysicalSize::new(
-        physical_canvas_extent(css_width, scale),
-        physical_canvas_extent(css_height, scale),
-    )
-}
-
-#[cfg(any(target_arch = "wasm32", test))]
-fn canvas_scale_factor_from_extents(
-    css_width: Option<f64>,
-    css_height: Option<f64>,
-    backing_width: u32,
-    backing_height: u32,
-) -> Option<f64> {
-    let width_scale = css_width
-        .and_then(positive_f64)
-        .map(|width| f64::from(backing_width.max(1)) / width);
-    let height_scale = css_height
-        .and_then(positive_f64)
-        .map(|height| f64::from(backing_height.max(1)) / height);
-    let scale = match (width_scale, height_scale) {
-        (Some(width), Some(height)) => Some((width + height) * 0.5),
-        (Some(width), None) => Some(width),
-        (None, Some(height)) => Some(height),
-        (None, None) => None,
-    }?;
-    (scale.is_finite() && scale > 0.0).then_some(scale)
 }
 
 #[cfg(test)]
