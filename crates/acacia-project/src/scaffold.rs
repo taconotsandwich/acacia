@@ -4,8 +4,10 @@ use acacia_engine_packages::{
     managed_engine_package_defines, resolve_bundled_editor_build_profile, resolve_engine_packages,
 };
 
+mod render_assets;
 mod templates;
 
+use render_assets::{write_rendering_assets, RenderAssetIds};
 use templates::*;
 
 #[derive(Debug, thiserror::Error)]
@@ -424,27 +426,7 @@ fn create_project_package_driven(
     let tree_id = uuid::Uuid::new_v4();
     let root_id = uuid::Uuid::new_v4();
     let camera_id = uuid::Uuid::new_v4();
-    let renderer_id = uuid::Uuid::new_v4();
-    let forward_plus_renderer_id = uuid::Uuid::new_v4();
-    let deferred_renderer_id = uuid::Uuid::new_v4();
-    let shadow_feature_id = uuid::Uuid::new_v4();
-    let opaque_feature_id = uuid::Uuid::new_v4();
-    let forward_plus_feature_id = uuid::Uuid::new_v4();
-    let skybox_feature_id = uuid::Uuid::new_v4();
-    let tonemap_feature_id = uuid::Uuid::new_v4();
-    let ui_overlay_feature_id = uuid::Uuid::new_v4();
-    let composite_feature_id = uuid::Uuid::new_v4();
-    let gbuffer_feature_id = uuid::Uuid::new_v4();
-    let depth_copy_feature_id = uuid::Uuid::new_v4();
-    let decal_feature_id = uuid::Uuid::new_v4();
-    let ssao_feature_id = uuid::Uuid::new_v4();
-    let deferred_lighting_feature_id = uuid::Uuid::new_v4();
-    let deferred_skybox_feature_id = uuid::Uuid::new_v4();
-    let bloom_feature_id = uuid::Uuid::new_v4();
-    let color_grading_feature_id = uuid::Uuid::new_v4();
-    let deferred_tonemap_feature_id = uuid::Uuid::new_v4();
-    let anti_aliasing_feature_id = uuid::Uuid::new_v4();
-    let deferred_composite_feature_id = uuid::Uuid::new_v4();
+    let render_ids = RenderAssetIds::new();
 
     std::fs::create_dir_all(project_dir.join("assets/worlds"))?;
     std::fs::create_dir_all(project_dir.join("assets/materials"))?;
@@ -459,80 +441,6 @@ fn create_project_package_driven(
         project_dir.join("acacia.toml"),
         manifest_for_packages(name, engine_packages),
     )?;
-    let render_assets = [
-        ("rendering/default_renderer.acaciadata", renderer_id),
-        (
-            "rendering/presets/forward_plus_renderer.acaciadata",
-            forward_plus_renderer_id,
-        ),
-        (
-            "rendering/presets/deferred_renderer.acaciadata",
-            deferred_renderer_id,
-        ),
-        (
-            "rendering/features/shadow_csm.acaciadata",
-            shadow_feature_id,
-        ),
-        ("rendering/features/opaque.acaciadata", opaque_feature_id),
-        (
-            "rendering/features/forward_plus_lighting.acaciadata",
-            forward_plus_feature_id,
-        ),
-        ("rendering/features/skybox.acaciadata", skybox_feature_id),
-        ("rendering/features/tonemap.acaciadata", tonemap_feature_id),
-        (
-            "rendering/features/ui_overlay.acaciadata",
-            ui_overlay_feature_id,
-        ),
-        (
-            "rendering/features/composite.acaciadata",
-            composite_feature_id,
-        ),
-        (
-            "rendering/features/deferred_gbuffer.acaciadata",
-            gbuffer_feature_id,
-        ),
-        (
-            "rendering/features/deferred_depth_copy.acaciadata",
-            depth_copy_feature_id,
-        ),
-        (
-            "rendering/features/deferred_decals.acaciadata",
-            decal_feature_id,
-        ),
-        (
-            "rendering/features/deferred_ssao.acaciadata",
-            ssao_feature_id,
-        ),
-        (
-            "rendering/features/deferred_lighting.acaciadata",
-            deferred_lighting_feature_id,
-        ),
-        (
-            "rendering/features/deferred_skybox.acaciadata",
-            deferred_skybox_feature_id,
-        ),
-        (
-            "rendering/features/deferred_bloom.acaciadata",
-            bloom_feature_id,
-        ),
-        (
-            "rendering/features/deferred_color_grading.acaciadata",
-            color_grading_feature_id,
-        ),
-        (
-            "rendering/features/deferred_tonemap.acaciadata",
-            deferred_tonemap_feature_id,
-        ),
-        (
-            "rendering/features/deferred_anti_aliasing.acaciadata",
-            anti_aliasing_feature_id,
-        ),
-        (
-            "rendering/features/deferred_composite.acaciadata",
-            deferred_composite_feature_id,
-        ),
-    ];
     std::fs::write(project_dir.join(".gitattributes"), DEFAULT_GITATTRIBUTES)?;
     std::fs::write(project_dir.join(".gitconfig"), DEFAULT_GITCONFIG)?;
     std::fs::write(project_dir.join(".gitignore"), DEFAULT_GITIGNORE)?;
@@ -563,129 +471,7 @@ fn create_project_package_driven(
         project_dir.join("assets/materials/default.acaciadata"),
         DEFAULT_MATERIAL,
     )?;
-    // Authored additively onto the plugin-assembled deferred baseline, so this lists
-    // only dependency-safe passes: shadow (replaces the baseline's in place) and the
-    // UI overlay (added on top). The deferred 3D + post-process passes come from the
-    // baseline; the preset renderers show the full chains for full-replace authoring.
-    let feature_assets = [shadow_feature_id, ui_overlay_feature_id]
-        .iter()
-        .map(|id| format!("\"{id}\""))
-        .collect::<Vec<_>>()
-        .join(", ");
-    std::fs::write(
-        project_dir.join("assets/rendering/default_renderer.acaciadata"),
-        DEFAULT_RENDERER.replace("{feature_assets}", &feature_assets),
-    )?;
-    let forward_plus_feature_assets = [
-        shadow_feature_id,
-        forward_plus_feature_id,
-        opaque_feature_id,
-        skybox_feature_id,
-        tonemap_feature_id,
-        composite_feature_id,
-    ]
-    .iter()
-    .map(|id| format!("\"{id}\""))
-    .collect::<Vec<_>>()
-    .join(", ");
-    std::fs::write(
-        project_dir.join("assets/rendering/presets/forward_plus_renderer.acaciadata"),
-        SAMPLE_FORWARD_PLUS_RENDERER.replace("{feature_assets}", &forward_plus_feature_assets),
-    )?;
-    let deferred_feature_assets = [
-        shadow_feature_id,
-        gbuffer_feature_id,
-        depth_copy_feature_id,
-        decal_feature_id,
-        ssao_feature_id,
-        deferred_lighting_feature_id,
-        deferred_skybox_feature_id,
-        bloom_feature_id,
-        color_grading_feature_id,
-        deferred_tonemap_feature_id,
-        anti_aliasing_feature_id,
-        deferred_composite_feature_id,
-    ]
-    .iter()
-    .map(|id| format!("\"{id}\""))
-    .collect::<Vec<_>>()
-    .join(", ");
-    std::fs::write(
-        project_dir.join("assets/rendering/presets/deferred_renderer.acaciadata"),
-        SAMPLE_DEFERRED_RENDERER.replace("{feature_assets}", &deferred_feature_assets),
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/shadow_csm.acaciadata"),
-        DEFAULT_SHADOW_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/opaque.acaciadata"),
-        DEFAULT_OPAQUE_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/forward_plus_lighting.acaciadata"),
-        SAMPLE_FORWARD_PLUS_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/skybox.acaciadata"),
-        DEFAULT_SKYBOX_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/tonemap.acaciadata"),
-        DEFAULT_TONEMAP_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/ui_overlay.acaciadata"),
-        DEFAULT_UI_OVERLAY_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/composite.acaciadata"),
-        DEFAULT_COMPOSITE_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_gbuffer.acaciadata"),
-        SAMPLE_GBUFFER_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_depth_copy.acaciadata"),
-        SAMPLE_DEPTH_COPY_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_decals.acaciadata"),
-        SAMPLE_DECAL_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_ssao.acaciadata"),
-        SAMPLE_SSAO_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_lighting.acaciadata"),
-        SAMPLE_DEFERRED_LIGHTING_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_skybox.acaciadata"),
-        SAMPLE_SKYBOX_DEFERRED_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_bloom.acaciadata"),
-        SAMPLE_BLOOM_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_color_grading.acaciadata"),
-        SAMPLE_COLOR_GRADING_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_tonemap.acaciadata"),
-        SAMPLE_TONEMAP_DEFERRED_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_anti_aliasing.acaciadata"),
-        SAMPLE_ANTI_ALIASING_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_composite.acaciadata"),
-        SAMPLE_COMPOSITE_DEFERRED_FEATURE,
-    )?;
+    let render_assets = write_rendering_assets(project_dir, &render_ids)?;
 
     // Write the registry only after the .acaciadata files exist: the build's
     // content-group packer requires every .acaciadata entry to carry an
@@ -769,7 +555,7 @@ fn create_project_package_driven(
     )?;
     std::fs::write(
         project_dir.join("ProjectSettings/render_pipeline.acaciadata"),
-        DEFAULT_RENDER_PIPELINE.replace("{renderer_id}", &renderer_id.to_string()),
+        DEFAULT_RENDER_PIPELINE.replace("{renderer_id}", &render_ids.default_renderer.to_string()),
     )?;
     if scaffold_csharp {
         generate_project_audio_buses(project_dir, &namespace)?;
