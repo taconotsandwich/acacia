@@ -8,6 +8,9 @@ use crate::{
 
 use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorService};
 
+#[path = "nodes/script_fields.rs"]
+mod script_fields;
+
 impl EditorService {
     pub fn create_node(&mut self) -> EditorCommandResult {
         self.state.create_node();
@@ -1024,111 +1027,6 @@ impl EditorService {
 
     pub fn node_data_for_live_edit(&self, node_id: &str) -> Result<NodeData, EditorStateError> {
         self.state.node_data_for_live_edit(node_id)
-    }
-
-    pub fn set_selected_node_script_field(
-        &mut self,
-        script: &str,
-        field: &str,
-        value: &str,
-    ) -> EditorCommandResult {
-        match self
-            .state
-            .set_selected_node_script_field(script, field, value)
-        {
-            Ok(()) => self.script_field_success(script, field),
-            Err(err) => self.script_field_failure(err),
-        }
-    }
-
-    pub fn set_node_script_field(
-        &mut self,
-        node_id: &str,
-        script: &str,
-        field: &str,
-        value: &str,
-    ) -> EditorCommandResult {
-        match self
-            .state
-            .set_node_script_field(node_id, script, field, value)
-        {
-            Ok(()) => self.script_field_success(script, field),
-            Err(err) => self.script_field_failure(err),
-        }
-    }
-
-    fn script_field_success(&self, script: &str, field: &str) -> EditorCommandResult {
-        EditorCommandResult::succeeded(
-            format!("Edited {script}.{field}."),
-            "inspector",
-            vec![
-                EditorRefreshHint::World,
-                EditorRefreshHint::Inspector,
-                EditorRefreshHint::Console,
-                EditorRefreshHint::History,
-            ],
-        )
-    }
-
-    fn script_field_failure(&mut self, err: EditorStateError) -> EditorCommandResult {
-        let message = format!("Script edit blocked: {err}");
-        self.state.report_error(&message, "inspector");
-        EditorCommandResult::failed(
-            message,
-            "inspector",
-            EditorCommandErrorKind::State,
-            vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-        )
-    }
-
-    /// Insert / remove / reorder an element of an array field on the selected
-    /// node's attached script.
-    pub fn mutate_selected_node_script_array(
-        &mut self,
-        script: &str,
-        path: &str,
-        op: crate::state::ComponentArrayOp,
-    ) -> EditorCommandResult {
-        let result = self
-            .state
-            .mutate_selected_node_script_array(script, path, op);
-        self.script_array_result(script, path, result)
-    }
-
-    /// Insert / remove / reorder an element of an array field on the named node's
-    /// attached script, without changing the selection.
-    pub fn mutate_node_script_array(
-        &mut self,
-        node_id: &str,
-        script: &str,
-        path: &str,
-        op: crate::state::ComponentArrayOp,
-    ) -> EditorCommandResult {
-        let result = self
-            .state
-            .mutate_node_script_array(node_id, script, path, op);
-        self.script_array_result(script, path, result)
-    }
-
-    fn script_array_result(
-        &mut self,
-        script: &str,
-        path: &str,
-        result: Result<(), EditorStateError>,
-    ) -> EditorCommandResult {
-        match result {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Edited {script}.{path} array."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => self.script_field_failure(err),
-        }
     }
 
     pub fn set_selected_node_transform_field(
