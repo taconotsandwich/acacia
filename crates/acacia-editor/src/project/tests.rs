@@ -57,6 +57,39 @@ fn animation_and_timeline_project_modules_are_package_split() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-animation")]
+#[test]
+fn animation_view_is_split_from_animation_authoring() {
+    let animation_src = include_str!("animation.rs");
+    let view_src = include_str!("animation/view.rs");
+
+    assert!(
+        animation_src.contains("#[path = \"animation/view.rs\"]\nmod view;"),
+        "animation module must keep inspector and panel shaping in a focused submodule"
+    );
+    assert!(
+        animation_src.contains("pub(super) use view::animation_clip_inspector_fields;")
+            && animation_src.contains("pub(crate) use view::selected_animation_view;"),
+        "animation module must re-export view entry points through the existing API"
+    );
+    for token in [
+        "pub(in crate::project) fn animation_clip_inspector_fields(",
+        "pub(crate) fn selected_animation_view(",
+        "fn animation_clip3d_lanes(",
+        "fn selected_animation_clip2d_view(",
+        "fn selected_animation_node_view(",
+    ] {
+        assert!(
+            view_src.contains(token),
+            "animation view module must own `{token}`"
+        );
+        assert!(
+            !animation_src.contains(token),
+            "animation authoring module must not own view token `{token}`"
+        );
+    }
+}
+
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn timeline_sampling_is_split_from_timeline_authoring() {
