@@ -69,7 +69,7 @@ mod world_loading;
 
 use crate::viewport_world::build_editor_viewport_app;
 use acacia_app::ProfilerPlugin;
-use acacia_core::{AssetId, Entity};
+use acacia_core::Entity;
 use acacia_ecs::GlobalTransform3D;
 #[cfg(test)]
 use acacia_ecs::LocalTransform2D;
@@ -79,13 +79,9 @@ use acacia_editor_runtime::RuntimeUiCanvasSnapshot;
 use acacia_gizmos::GizmoAxis;
 use acacia_gizmos::GizmoTool;
 use acacia_gpu::GpuDevice;
-use acacia_loader::Handle;
-use acacia_material::{MaterialStore, UnlitMaterial};
-use acacia_mesh::{cube_mesh, Mesh};
 #[cfg(test)]
 use acacia_node::{Transform2DData, Transform3DData};
 use acacia_render::camera::{Camera3D, CameraClearMode};
-use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_render::frame_target::FrameTarget;
 #[cfg(test)]
 use acacia_window::{WindowState, Windows};
@@ -108,15 +104,7 @@ pub use gizmo::TransformValues;
 use gizmo::{EDITOR_GIZMO_2D_X, EDITOR_GIZMO_2D_Y};
 #[cfg(test)]
 use glam::Mat4;
-use glam::{Quat, Vec2, Vec3};
-use grid::{
-    build_grid_mesh, EDITOR_GRID_HALF_EXTENT, EDITOR_GRID_LINE_COUNT, EDITOR_GRID_LINE_THICKNESS,
-};
-#[cfg(test)]
-use grid::{
-    EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER, EDITOR_GRID_MINOR_COLOR, EDITOR_GRID_X_AXIS_COLOR,
-    EDITOR_GRID_Z_AXIS_COLOR,
-};
+use glam::Vec2;
 #[cfg(test)]
 use picking3d::ray_aabb;
 #[cfg(test)]
@@ -285,135 +273,8 @@ impl ViewportRenderer {
         #[cfg(feature = "editor-package-acacia-render2d")]
         let editor_camera_2d = spawn_editor_camera_2d(&mut app);
 
-        // Persistent transform-gizmo handles: one coloured box per axis, hidden
-        // (MeshRenderer disabled) until a node is selected. Spawned outside
-        // world_entities so they survive reload_world, like the editor camera.
-        let gizmo_mesh = Handle::<Mesh>::new(AssetId::new());
-        gizmo_mesh.set_loading();
-        gizmo_mesh.set_loaded(cube_mesh());
-        let axis_colors = [
-            [0.90, 0.22, 0.20, 1.0], // X
-            [0.30, 0.85, 0.28, 1.0], // Y
-            [0.28, 0.48, 0.95, 1.0], // Z
-        ];
-        let gizmo_axes: [Entity; 3] = std::array::from_fn(|i| {
-            let entity = app.world.spawn();
-            let material = MaterialId(AssetId::new());
-            if let Some(store) = app.world.get_resource_mut::<MaterialStore>() {
-                store.insert(
-                    material,
-                    UnlitMaterial {
-                        base_color: axis_colors[i],
-                        ..Default::default()
-                    },
-                );
-            }
-            app.world.add_component(
-                entity,
-                MeshFilter {
-                    mesh: gizmo_mesh.clone(),
-                    lod_meshes: Vec::new(),
-                },
-            );
-            app.world.add_component(
-                entity,
-                MeshRenderer {
-                    material,
-                    enabled: false,
-                    ..Default::default()
-                },
-            );
-            app.world.add_component(
-                entity,
-                GlobalTransform3D {
-                    position: Vec3::ZERO,
-                    rotation: Quat::IDENTITY,
-                    scale: Vec3::ONE,
-                },
-            );
-            entity
-        });
-        let gizmo_tips: [Entity; 3] = std::array::from_fn(|i| {
-            let entity = app.world.spawn();
-            let material = MaterialId(AssetId::new());
-            if let Some(store) = app.world.get_resource_mut::<MaterialStore>() {
-                store.insert(
-                    material,
-                    UnlitMaterial {
-                        base_color: axis_colors[i],
-                        ..Default::default()
-                    },
-                );
-            }
-            app.world.add_component(
-                entity,
-                MeshFilter {
-                    mesh: gizmo_mesh.clone(),
-                    lod_meshes: Vec::new(),
-                },
-            );
-            app.world.add_component(
-                entity,
-                MeshRenderer {
-                    material,
-                    enabled: false,
-                    ..Default::default()
-                },
-            );
-            app.world.add_component(
-                entity,
-                GlobalTransform3D {
-                    position: Vec3::ZERO,
-                    rotation: Quat::IDENTITY,
-                    scale: Vec3::ONE,
-                },
-            );
-            entity
-        });
-
-        // A persistent ground grid on the XZ plane, always visible. Spawned like
-        // the gizmo handles (outside world_entities) so it survives reload_world,
-        // and excluded from picking.
-        let grid_mesh = Handle::<Mesh>::new(AssetId::new());
-        grid_mesh.set_loading();
-        grid_mesh.set_loaded(build_grid_mesh(
-            EDITOR_GRID_HALF_EXTENT,
-            EDITOR_GRID_LINE_COUNT,
-            EDITOR_GRID_LINE_THICKNESS,
-        ));
-        let grid_material = MaterialId(AssetId::new());
-        if let Some(store) = app.world.get_resource_mut::<MaterialStore>() {
-            store.insert(
-                grid_material,
-                UnlitMaterial {
-                    base_color: [1.0, 1.0, 1.0, 1.0],
-                    ..Default::default()
-                },
-            );
-        }
-        let grid_entity = app.world.spawn();
-        app.world.add_component(
-            grid_entity,
-            MeshFilter {
-                mesh: grid_mesh,
-                lod_meshes: Vec::new(),
-            },
-        );
-        app.world.add_component(
-            grid_entity,
-            MeshRenderer {
-                material: grid_material,
-                ..Default::default()
-            },
-        );
-        app.world.add_component(
-            grid_entity,
-            GlobalTransform3D {
-                position: Vec3::ZERO,
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
-        );
+        let (gizmo_axes, gizmo_tips) = gizmo::spawn_gizmo_entities(&mut app);
+        let grid_entity = grid::spawn_editor_grid(&mut app);
 
         let gpu_ready = app.world.get_resource::<GpuDevice>().is_some();
 

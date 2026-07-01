@@ -1,4 +1,9 @@
+use acacia_ecs::GlobalTransform3D;
+use acacia_loader::Handle;
+use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{cube_mesh, BoundingBox, Mesh, VertexFormat};
+use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
+use glam::{Quat, Vec3};
 
 pub(super) const EDITOR_GRID_HALF_EXTENT: f32 = 50.0;
 pub(super) const EDITOR_GRID_LINE_COUNT: i32 = 50;
@@ -7,6 +12,50 @@ pub(super) const EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER: f32 = 3.0;
 pub(super) const EDITOR_GRID_MINOR_COLOR: [f32; 4] = [0.28, 0.29, 0.31, 1.0];
 pub(super) const EDITOR_GRID_X_AXIS_COLOR: [f32; 4] = [0.78, 0.22, 0.20, 1.0];
 pub(super) const EDITOR_GRID_Z_AXIS_COLOR: [f32; 4] = [0.20, 0.38, 0.86, 1.0];
+
+pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entity {
+    let grid_mesh = Handle::<Mesh>::new(acacia_core::AssetId::new());
+    grid_mesh.set_loading();
+    grid_mesh.set_loaded(build_grid_mesh(
+        EDITOR_GRID_HALF_EXTENT,
+        EDITOR_GRID_LINE_COUNT,
+        EDITOR_GRID_LINE_THICKNESS,
+    ));
+    let grid_material = MaterialId(acacia_core::AssetId::new());
+    if let Some(store) = app.world.get_resource_mut::<MaterialStore>() {
+        store.insert(
+            grid_material,
+            UnlitMaterial {
+                base_color: [1.0, 1.0, 1.0, 1.0],
+                ..Default::default()
+            },
+        );
+    }
+    let grid_entity = app.world.spawn();
+    app.world.add_component(
+        grid_entity,
+        MeshFilter {
+            mesh: grid_mesh,
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        grid_entity,
+        MeshRenderer {
+            material: grid_material,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        grid_entity,
+        GlobalTransform3D {
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    grid_entity
+}
 
 /// Build one mesh for a ground grid on the XZ plane: `2*lines+1` thin bars each
 /// way across `[-half, half]`. The center X/Z axes are thicker and carry Unity

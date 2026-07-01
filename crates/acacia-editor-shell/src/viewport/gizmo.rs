@@ -2,14 +2,23 @@ use acacia_gizmos::{
     gizmo_hit_test, gizmo_screen_scale, project_mouse_onto_axis, project_mouse_onto_plane,
     GizmoAxis, GizmoTool,
 };
+use acacia_loader::Handle;
+use acacia_material::{MaterialStore, UnlitMaterial};
+use acacia_mesh::{cube_mesh, Mesh};
 use acacia_render::camera::{Camera3D, Projection};
-use acacia_render::components::MeshRenderer;
+use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 use glam::{Quat, Vec3};
 
 #[cfg(feature = "editor-package-acacia-render2d")]
 use super::drawing::{draw_cross, draw_line, world_point_to_screen_2d};
 use super::ViewportRenderer;
 use acacia_ecs::GlobalTransform3D;
+
+const GIZMO_AXIS_COLORS: [[f32; 4]; 3] = [
+    [0.90, 0.22, 0.20, 1.0],
+    [0.30, 0.85, 0.28, 1.0],
+    [0.28, 0.48, 0.95, 1.0],
+];
 
 #[cfg(feature = "editor-package-acacia-render2d")]
 pub(super) const EDITOR_GIZMO_2D_X: [u8; 4] = [245, 74, 70, 255];
@@ -51,6 +60,60 @@ pub(super) struct GizmoDrag {
     start: TransformValues,
     /// On-screen gizmo length at start (scale-tool sensitivity reference).
     gizmo_scale: f32,
+}
+
+pub(super) fn spawn_gizmo_entities(
+    app: &mut acacia_app::App,
+) -> ([acacia_core::Entity; 3], [acacia_core::Entity; 3]) {
+    let mesh = Handle::<Mesh>::new(acacia_core::AssetId::new());
+    mesh.set_loading();
+    mesh.set_loaded(cube_mesh());
+
+    let axes = std::array::from_fn(|i| spawn_gizmo_entity(app, mesh.clone(), GIZMO_AXIS_COLORS[i]));
+    let tips = std::array::from_fn(|i| spawn_gizmo_entity(app, mesh.clone(), GIZMO_AXIS_COLORS[i]));
+    (axes, tips)
+}
+
+fn spawn_gizmo_entity(
+    app: &mut acacia_app::App,
+    mesh: Handle<Mesh>,
+    base_color: [f32; 4],
+) -> acacia_core::Entity {
+    let entity = app.world.spawn();
+    let material = MaterialId(acacia_core::AssetId::new());
+    if let Some(store) = app.world.get_resource_mut::<MaterialStore>() {
+        store.insert(
+            material,
+            UnlitMaterial {
+                base_color,
+                ..Default::default()
+            },
+        );
+    }
+    app.world.add_component(
+        entity,
+        MeshFilter {
+            mesh,
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        entity,
+        MeshRenderer {
+            material,
+            enabled: false,
+            ..Default::default()
+        },
+    );
+    app.world.add_component(
+        entity,
+        GlobalTransform3D {
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    entity
 }
 
 /// Unit world-space direction for a gizmo axis (`None` collapses to zero).
