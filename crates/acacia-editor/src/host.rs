@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+#[path = "host/dispatch.rs"]
+mod dispatch;
 #[path = "host/ffi.rs"]
 mod ffi;
 #[path = "host/protocol.rs"]
@@ -152,76 +154,6 @@ impl EditorHost {
 
     pub fn service_mut(&mut self) -> &mut EditorService {
         &mut self.service
-    }
-
-    pub fn supported_routes() -> &'static [&'static str] {
-        routes::descriptors::SUPPORTED_ROUTES
-    }
-
-    pub fn protocol_version() -> &'static str {
-        EDITOR_PROTOCOL_VERSION
-    }
-
-    pub fn route_schema_version() -> u64 {
-        EDITOR_ROUTE_SCHEMA_VERSION
-    }
-
-    pub fn dispatch(&mut self, request: EditorHostRequest) -> EditorHostResponse {
-        if let Some(response) = routes::headless::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::application::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::authoring::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::build::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::packages::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::world_document::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::launcher::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::assets::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::undo::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::world::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::inspection::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::diagnostics::dispatch(self, &request) {
-            return response;
-        }
-        if let Some(response) = routes::jobs::dispatch(self, &request) {
-            return response;
-        }
-
-        EditorHostResponse::error(
-            EditorHostErrorKind::MissingRoute,
-            format!("The editor host has no route for '{}'.", request.api),
-        )
-    }
-
-    pub fn dispatch_json(&mut self, request_json: &str) -> String {
-        let response = match serde_json::from_str::<EditorHostRequest>(request_json) {
-            Ok(request) => self.dispatch(request),
-            Err(err) => EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                format!("Invalid editor host request JSON: {err}"),
-            ),
-        };
-        response_json(response)
     }
 }
 
