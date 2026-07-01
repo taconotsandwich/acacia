@@ -45,6 +45,7 @@ mod live_game_view_control;
 mod live_response;
 mod live_route;
 mod live_server;
+mod live_timeline_control;
 mod managed_declarations;
 mod model_helpers;
 mod play_actions;
