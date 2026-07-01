@@ -1,3 +1,5 @@
+use acacia_material::StylizedMaterial;
+
 use super::*;
 
 /// # Safety
