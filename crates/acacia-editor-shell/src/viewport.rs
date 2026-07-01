@@ -84,8 +84,8 @@ use acacia_render::frame_target::FrameTarget;
 use acacia_window::{WindowState, Windows};
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 use assets::read_html_source_from_registry;
+pub use camera::EditorCamera;
 use camera::RenderSurface;
-pub use camera::{EditorCamera, ViewportViewMode};
 #[cfg(all(test, feature = "editor-package-acacia-render2d"))]
 use drawing::draw_editor_2d_grid;
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
@@ -93,7 +93,6 @@ use drawing::draw_screen_rect;
 #[cfg(test)]
 use drawing::restore_rgba_rect;
 use gizmo::GizmoDrag;
-pub use gizmo::TransformValues;
 #[cfg(test)]
 use gizmo::{EDITOR_GIZMO_2D_X, EDITOR_GIZMO_2D_Y};
 #[cfg(test)]
@@ -109,6 +108,10 @@ use readback::PendingViewportReadback;
 #[cfg(test)]
 use readback::{is_debug_magenta_contaminated, is_debug_magenta_frame, is_transparent_frame};
 use screen_camera_preview::ScreenCameraPreviewTarget;
+
+#[cfg(test)]
+use crate::viewport_contract::TransformValues;
+use crate::viewport_contract::ViewportViewMode;
 
 pub struct ViewportRenderer {
     app: acacia_app::App,
@@ -182,46 +185,6 @@ pub struct ViewportRenderer {
     completed_readbacks: u64,
     scale_factor: f64,
     current_surface: RenderSurface,
-}
-
-#[derive(Debug, Clone, Copy, Default)]
-pub struct ViewportDebugStats {
-    pub cameras_2d: usize,
-    pub global_transforms_2d: usize,
-    pub sprite_renderers: usize,
-    pub sprite_catalog_hits: usize,
-    pub sprite_loaded: usize,
-    pub collected_sprites: usize,
-    pub prepared_sprites: usize,
-    pub prepared_atlases: usize,
-    pub prepared_placeholder_atlases: usize,
-    pub prepared_viewable_atlases: usize,
-    pub prepared_alpha_max: u8,
-    pub first_sprite_x: f32,
-    pub first_sprite_y: f32,
-    pub tilemaps: usize,
-    pub tile_catalog_hits: usize,
-    pub tile_loaded: usize,
-    pub asset_preload_sprites: usize,
-    pub asset_preload_anim_clips: usize,
-    pub asset_preload_tilesets: usize,
-    pub asset_preload_tile_data: usize,
-    pub asset_loading: usize,
-    pub asset_failed: usize,
-    pub asset_missing: usize,
-    pub prepared_tilemaps: usize,
-    pub prepared_tile_cells: usize,
-    pub prepared_nonzero_tiles: usize,
-    pub prepared_tile_atlases: usize,
-    pub prepared_tile_viewable_atlases: usize,
-    pub sprite_render_resources: bool,
-    pub sprite_view_buffer: bool,
-    pub sprite_prepared_frame: bool,
-    pub sprite_instance_buffer: bool,
-    pub tilemap_render_resources: bool,
-    pub fullscreen_pipeline: bool,
-    pub readback_pending: bool,
-    pub completed_readbacks: u64,
 }
 
 /// Opaque-black RGBA8 buffer of the given size.

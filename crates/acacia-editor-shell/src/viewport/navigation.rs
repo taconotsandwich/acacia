@@ -1,6 +1,7 @@
 use glam::{Vec2, Vec3};
 
-use super::{ViewportRenderer, ViewportViewMode};
+use super::ViewportRenderer;
+use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
     pub fn set_view_mode(&mut self, mode: ViewportViewMode) {

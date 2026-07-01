@@ -612,14 +612,15 @@ fn app_viewport_types_flow_through_viewport_contract() {
         "editor shell must expose a single viewport contract facade to app modules"
     );
     assert!(
-        contract_src.contains("pub use crate::viewport::{")
-            && contract_src.contains("TransformValues")
-            && contract_src.contains("ViewportDebugStats")
+        contract_src.contains("pub struct TransformValues")
+            && contract_src.contains("pub struct ViewportDebugStats")
+            && contract_src.contains("pub enum ViewportViewMode")
             && contract_src.contains("ViewportRenderer")
-            && contract_src.contains("ViewportViewMode")
-            && contract_src.contains("pub use crate::viewport_base::{")
+            && contract_src.contains("pub use crate::viewport::ViewportRenderer;")
+            && contract_src
+                .contains("pub use crate::viewport_base::{GizmoTool, ViewportRenderer};")
             && contract_src.contains("pub use acacia_gizmos::GizmoTool;"),
-        "viewport contract must re-export the rendered and render-disabled viewport surfaces"
+        "viewport contract must own shared viewport types and select the renderer implementation"
     );
 
     for (name, src) in [

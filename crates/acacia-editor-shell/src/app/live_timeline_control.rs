@@ -12,7 +12,9 @@ use crate::MainWindow;
 
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::live_response::encode_png;
-use super::live_response::{live_error_json, live_success_json};
+use super::live_response::live_error_json;
+#[cfg(feature = "editor-package-acacia-timeline")]
+use super::live_response::live_success_json;
 #[cfg(not(feature = "editor-package-acacia-timeline"))]
 use super::LiveHandles;
 #[cfg(feature = "editor-package-acacia-timeline")]

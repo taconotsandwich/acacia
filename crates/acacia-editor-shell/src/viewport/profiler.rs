@@ -7,7 +7,8 @@ use acacia_gpu::TextureStore;
 use acacia_loader::AssetServer;
 use acacia_profiler::{trace_export::export_chrome_trace, ProfilerSnapshot};
 
-use super::{ViewportDebugStats, ViewportRenderer};
+use super::ViewportRenderer;
+use crate::viewport_contract::ViewportDebugStats;
 
 /// How many recent frames the profiler panel's timeline graph displays. The
 /// underlying ring buffer keeps far more (`ProfilerConfig::ring_buffer_capacity`);

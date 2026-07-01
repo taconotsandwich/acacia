@@ -15,6 +15,10 @@
 mod viewport_world;
 
 #[allow(dead_code)]
+#[path = "../src/viewport_contract.rs"]
+mod viewport_contract;
+
+#[allow(dead_code)]
 #[path = "../src/viewport.rs"]
 mod viewport;
 

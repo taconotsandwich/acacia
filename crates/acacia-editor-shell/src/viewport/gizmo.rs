@@ -12,6 +12,7 @@ use glam::{Quat, Vec3};
 #[cfg(feature = "editor-package-acacia-render2d")]
 use super::drawing::{draw_cross, draw_line, world_point_to_screen_2d};
 use super::ViewportRenderer;
+use crate::viewport_contract::TransformValues;
 use acacia_ecs::GlobalTransform3D;
 
 const GIZMO_AXIS_COLORS: [[f32; 4]; 3] = [
@@ -33,15 +34,6 @@ const EDITOR_GIZMO_2D_TIP_PX: f32 = 6.0;
 
 /// Thin axis-box half-thickness as a fraction of the on-screen gizmo length.
 const GIZMO_THICKNESS: f32 = 0.06;
-
-/// A node's local transform — the triple `EditorService::set_node_transform`
-/// consumes. A gizmo drag produces a fresh one of these each mouse move.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct TransformValues {
-    pub position: [f32; 3],
-    pub rotation: [f32; 4],
-    pub scale: [f32; 3],
-}
 
 /// An in-progress gizmo drag. Everything needed to turn an absolute mouse
 /// position into a new transform is captured on mouse-down, so each move

@@ -9,7 +9,8 @@ use glam::Vec2;
 use super::super::camera::{
     EDITOR_CAMERA_2D_FALLBACK_ZOOM, EDITOR_CAMERA_CLEAR_COLOR, ZOOM_SENSITIVITY,
 };
-use super::super::{ViewportRenderer, ViewportViewMode};
+use super::super::ViewportRenderer;
+use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
     #[cfg(feature = "editor-package-acacia-render2d")]

@@ -10,9 +10,11 @@ use acacia_node::{
 };
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
 
+#[cfg(feature = "editor-package-acacia-render")]
+use super::viewport;
 use super::{
-    input, logs, navmesh, offscreen_render, script_command, script_reload, ui_bridge, viewport,
-    world_node, PlaySession, RuntimePlayBackend, SCRIPTS_DIR,
+    input, logs, navmesh, offscreen_render, script_command, script_reload, ui_bridge, world_node,
+    PlaySession, RuntimePlayBackend, SCRIPTS_DIR,
 };
 
 impl PlayModeBackend for RuntimePlayBackend {

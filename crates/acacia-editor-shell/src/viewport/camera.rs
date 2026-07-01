@@ -48,29 +48,6 @@ pub(super) enum RenderSurface {
     Runtime,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ViewportViewMode {
-    D3,
-    D2,
-}
-
-impl ViewportViewMode {
-    pub fn from_index(index: i32) -> Option<Self> {
-        match index {
-            0 => Some(Self::D3),
-            1 => Some(Self::D2),
-            _ => None,
-        }
-    }
-
-    pub fn index(self) -> i32 {
-        match self {
-            Self::D3 => 0,
-            Self::D2 => 1,
-        }
-    }
-}
-
 impl Default for EditorCamera {
     fn default() -> Self {
         Self {

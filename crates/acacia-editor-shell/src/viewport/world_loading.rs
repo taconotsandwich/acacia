@@ -22,7 +22,8 @@ use super::assets::{
 };
 use super::camera::WorldCameraMode;
 use super::transforms::apply_live_node_transform;
-use super::{ViewportRenderer, ViewportViewMode};
+use super::ViewportRenderer;
+use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
     /// Point the viewport at the project's mesh import cache so `set_world` can
