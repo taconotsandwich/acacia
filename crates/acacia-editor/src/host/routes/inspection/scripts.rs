@@ -1,8 +1,8 @@
 use super::schema::{property_schema_value, property_value_for_field};
 use crate::{
     host::{
-        object, optional_string_arg, EditorHostErrorKind, EditorHostRequest, EditorHostResponse,
-        EditorHostValue,
+        bool_arg, command_response, object, optional_string_arg, string_arg, EditorHost,
+        EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
     },
     state::{EditorPanelSnapshot, Node},
 };
@@ -14,6 +14,85 @@ pub(super) fn script_name_arg(request: &EditorHostRequest) -> Result<String, Edi
             format!("Route '{}' requires string argument 'script'.", request.api),
         )
     })
+}
+
+impl EditorHost {
+    pub(super) fn inspector_attachable_scripts_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "node") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let snapshot = self.service.snapshot();
+        if !snapshot.nodes.iter().any(|node| node.id == entity) {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Node '{entity}' was not found."),
+            );
+        }
+        let scripts = self
+            .service
+            .attachable_scripts(&entity)
+            .into_iter()
+            .map(EditorHostValue::String)
+            .collect();
+        EditorHostResponse::success(Some(EditorHostValue::List(scripts)))
+    }
+
+    pub(super) fn inspector_attach_script_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "node") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let script = match script_name_arg(request) {
+            Ok(script) => script,
+            Err(response) => return response,
+        };
+        command_response(self.service.attach_script_to_node(&entity, &script), None)
+    }
+
+    pub(super) fn inspector_detach_script_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "node") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let script = match script_name_arg(request) {
+            Ok(script) => script,
+            Err(response) => return response,
+        };
+        command_response(self.service.detach_script_from_node(&entity, &script), None)
+    }
+
+    pub(super) fn inspector_set_script_enabled_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "node") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let script = match script_name_arg(request) {
+            Ok(script) => script,
+            Err(response) => return response,
+        };
+        let enabled = match bool_arg(request, "enabled") {
+            Ok(enabled) => enabled,
+            Err(response) => return response,
+        };
+        command_response(
+            self.service
+                .set_script_enabled_on_node(&entity, &script, enabled),
+            None,
+        )
+    }
 }
 
 /// The C# scripts attached to all of `targets` (intersection by script key),

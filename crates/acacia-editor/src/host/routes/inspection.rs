@@ -13,12 +13,12 @@ use schema::{
     inspector_context_value, missing_component_manifest_response, property_value_for_field,
     property_value_to_edit_string,
 };
-use scripts::{node_scripts_value, script_name_arg};
+use scripts::node_scripts_value;
 
 use crate::{
     host::{
-        bool_arg, command_response, object, object_string_field, request_number, string_arg,
-        EditorHost, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+        command_response, object, object_string_field, request_number, string_arg, EditorHost,
+        EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
     },
     service::EditorCommandResult,
 };
@@ -231,77 +231,6 @@ impl EditorHost {
         };
         command_response(
             self.service.remove_component_from_node(&entity, &component),
-            None,
-        )
-    }
-
-    fn inspector_attachable_scripts_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let snapshot = self.service.snapshot();
-        if !snapshot.nodes.iter().any(|node| node.id == entity) {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Node '{entity}' was not found."),
-            );
-        }
-        let scripts = self
-            .service
-            .attachable_scripts(&entity)
-            .into_iter()
-            .map(EditorHostValue::String)
-            .collect();
-        EditorHostResponse::success(Some(EditorHostValue::List(scripts)))
-    }
-
-    fn inspector_attach_script_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let script = match script_name_arg(request) {
-            Ok(script) => script,
-            Err(response) => return response,
-        };
-        command_response(self.service.attach_script_to_node(&entity, &script), None)
-    }
-
-    fn inspector_detach_script_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let script = match script_name_arg(request) {
-            Ok(script) => script,
-            Err(response) => return response,
-        };
-        command_response(self.service.detach_script_from_node(&entity, &script), None)
-    }
-
-    fn inspector_set_script_enabled_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let script = match script_name_arg(request) {
-            Ok(script) => script,
-            Err(response) => return response,
-        };
-        let enabled = match bool_arg(request, "enabled") {
-            Ok(enabled) => enabled,
-            Err(response) => return response,
-        };
-        command_response(
-            self.service
-                .set_script_enabled_on_node(&entity, &script, enabled),
             None,
         )
     }
