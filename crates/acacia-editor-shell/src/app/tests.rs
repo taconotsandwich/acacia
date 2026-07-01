@@ -2435,6 +2435,38 @@ fn layer_mask_actions_are_split_from_inspector_mutations() {
 }
 
 #[test]
+fn component_inspector_actions_are_split_from_generic_inspector_wiring() {
+    let app_src = include_str!("../app.rs");
+    let inspector_actions_src = include_str!("inspector_actions.rs");
+    let component_actions_src = include_str!("inspector_component_actions.rs");
+
+    assert!(
+        app_src.contains("mod inspector_component_actions;"),
+        "component inspector actions must have a focused app module"
+    );
+    assert!(
+        inspector_actions_src.contains("wire_component_inspector_actions(window, host);"),
+        "main inspector wiring must delegate component mutation callbacks"
+    );
+    for callback in [
+        "on_attach_component",
+        "on_detach_script",
+        "on_remove_component",
+        "on_reset_component",
+        "on_set_script_enabled",
+    ] {
+        assert!(
+            component_actions_src.contains(callback),
+            "component inspector action module must own `{callback}`"
+        );
+        assert!(
+            !inspector_actions_src.contains(callback),
+            "generic inspector action module must not own `{callback}`"
+        );
+    }
+}
+
+#[test]
 fn animation_and_timeline_actions_are_package_split() {
     let app_src = include_str!("../app.rs");
     let action_registry_src = include_str!("action_registry.rs");

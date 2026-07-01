@@ -8,6 +8,7 @@ use slint::{ComponentHandle, SharedString};
 use crate::{EditorBridge, MainWindow};
 
 use super::command_helpers::{apply_live_node_edit, note_settings_apply_on_next_play, run_command};
+use super::inspector_component_actions::wire_component_inspector_actions;
 use super::inspector_helpers::{
     array_path_from_field_key, component_array_op_from, reparent_mark_status,
 };
@@ -277,116 +278,7 @@ pub(super) fn wire_inspector_actions(
 
     wire_reference_picker_actions(window, host);
 
-    bridge.on_attach_component({
-        let host = Rc::clone(host);
-        let weak = window.as_weak();
-        move |kind, value| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let kind = kind.to_string();
-            let value = value.to_string();
-            let bridge = window.global::<EditorBridge>();
-            let node_id = bridge.get_inspector_target_id().to_string();
-            if node_id.is_empty() {
-                return;
-            }
-            bridge.set_component_filter(SharedString::new());
-            if kind == "Script" {
-                run_command(&host, &window, move |service| {
-                    service.attach_script_to_node(&node_id, &value)
-                });
-            } else {
-                run_command(&host, &window, move |service| {
-                    service.attach_component_to_node(&node_id, &value)
-                });
-            }
-        }
-    });
-
-    bridge.on_detach_script({
-        let host = Rc::clone(host);
-        let weak = window.as_weak();
-        move |script| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let script = script.to_string();
-            let node_id = window
-                .global::<EditorBridge>()
-                .get_inspector_target_id()
-                .to_string();
-            if node_id.is_empty() {
-                return;
-            }
-            run_command(&host, &window, move |service| {
-                service.detach_script_from_node(&node_id, &script)
-            });
-        }
-    });
-
-    bridge.on_remove_component({
-        let host = Rc::clone(host);
-        let weak = window.as_weak();
-        move |component| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let component = component.to_string();
-            let node_id = window
-                .global::<EditorBridge>()
-                .get_inspector_target_id()
-                .to_string();
-            if node_id.is_empty() {
-                return;
-            }
-            run_command(&host, &window, move |service| {
-                service.remove_component_from_node(&node_id, &component)
-            });
-        }
-    });
-
-    bridge.on_reset_component({
-        let host = Rc::clone(host);
-        let weak = window.as_weak();
-        move |component| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let component = component.to_string();
-            let node_id = window
-                .global::<EditorBridge>()
-                .get_inspector_target_id()
-                .to_string();
-            if node_id.is_empty() {
-                return;
-            }
-            run_command(&host, &window, move |service| {
-                service.reset_component_on_node(&node_id, &component)
-            });
-        }
-    });
-
-    bridge.on_set_script_enabled({
-        let host = Rc::clone(host);
-        let weak = window.as_weak();
-        move |script, enabled| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let script = script.to_string();
-            let node_id = window
-                .global::<EditorBridge>()
-                .get_inspector_target_id()
-                .to_string();
-            if node_id.is_empty() {
-                return;
-            }
-            run_command(&host, &window, move |service| {
-                service.set_script_enabled_on_node(&node_id, &script, enabled)
-            });
-        }
-    });
+    wire_component_inspector_actions(window, host);
 
     // Collapsible-section fold toggles. Pure UI state owned by the editor core:
     // an Inspector-only refresh, never pushed to the undo history.
