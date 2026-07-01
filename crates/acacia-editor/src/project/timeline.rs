@@ -1,28 +1,15 @@
 #[cfg(feature = "editor-package-acacia-timeline")]
 use std::collections::HashMap;
-#[cfg(feature = "editor-package-acacia-timeline")]
-use std::path::PathBuf;
 
 #[cfg(feature = "editor-package-acacia-timeline")]
 use crate::state::EditorState;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use crate::state::NodeDimension;
-#[cfg(feature = "editor-package-acacia-timeline")]
-use acacia_asset::registry::AssetRegistry;
-#[cfg(feature = "editor-package-acacia-timeline")]
-use acacia_core::AssetId;
 
-use super::asset_field_edit::read_data_type_header;
-#[cfg(feature = "editor-package-acacia-timeline")]
-use super::is_timeline_type;
-use super::paths::{
-    open_project_dir_from_state, parse_asset_id, source_path_from_registry_path,
-    write_project_file_atomically,
-};
+use super::paths::open_project_dir_from_state;
 use super::{
-    asset_entries_from_registry, import_project_asset, normalize_asset_stem, read_asset_registry,
-    resolve_asset_source_file, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
-    EditorProjectError, TIMELINE_DATA_TYPE,
+    import_project_asset, normalize_asset_stem, AssetFilesystemOperation, EditorProjectError,
+    TIMELINE_DATA_TYPE,
 };
 
 /// The timeline document schema id the C# `TimelineTomlLoader` requires
@@ -32,20 +19,22 @@ use super::{
 #[cfg(feature = "editor-package-acacia-timeline")]
 const TIMELINE_SCHEMA_V1: &str = "acacia.timeline.v1";
 
-/// Create an empty timeline asset at `assets/timelines/<name>.acaciadata`.
-///
-/// The document is a typed data asset: a `type = "Timeline"` header followed by
-/// the timeline document fields (`schema` + `duration` plus explicit empty
-/// `bindings` / `tracks` / `markers` / `groups` arrays) at the top level, the
-/// shape consumed by `TimelineTomlText.LoadAsset`. The `schema` key is required
-/// by the runtime loader; the empty arrays give the timeline editor stable
-/// top-level collections to populate.
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "timeline/document.rs"]
+mod document;
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "timeline/sampling.rs"]
 mod sampling;
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "timeline/view.rs"]
 mod view;
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub(super) use document::set_project_timeline_field_journaled;
+#[cfg(feature = "editor-package-acacia-timeline")]
+use document::{
+    edit_timeline_document_journaled, timeline_array_of_tables, timeline_duration_value,
+    timeline_find_track, timeline_generate_id, timeline_time_value, timeline_with_clip,
+};
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 pub(super) use sampling::sample_timeline_table;
 #[cfg(feature = "editor-package-acacia-timeline")]
@@ -57,6 +46,14 @@ pub(crate) use view::selected_timeline_view;
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) use view::timeline_inspector_fields;
 
+/// Create an empty timeline asset at `assets/timelines/<name>.acaciadata`.
+///
+/// The document is a typed data asset: a `type = "Timeline"` header followed by
+/// the timeline document fields (`schema` + `duration` plus explicit empty
+/// `bindings` / `tracks` / `markers` / `groups` arrays) at the top level, the
+/// shape consumed by `TimelineTomlText.LoadAsset`. The `schema` key is required
+/// by the runtime loader; the empty arrays give the timeline editor stable
+/// top-level collections to populate.
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub fn create_timeline_asset(
     state: &mut EditorState,
@@ -95,279 +92,6 @@ pub fn create_timeline_asset(
     }
     state.report_info(format!("Created timeline {stem}."), "assets");
     Ok(relative_path)
-}
-
-#[cfg(feature = "editor-package-acacia-timeline")]
-pub(super) fn set_project_timeline_field_journaled(
-    state: &mut EditorState,
-    project_dir: PathBuf,
-    registry: AssetRegistry,
-    id: AssetId,
-    asset_id: &str,
-    source_file: PathBuf,
-    field_key: &str,
-    value: &str,
-) -> Result<AssetFilesystemOperation, EditorProjectError> {
-    if field_key != "duration" {
-        return Err(EditorProjectError::UnknownTimelineField(
-            field_key.to_string(),
-        ));
-    }
-
-    let before_bytes = std::fs::read(&source_file)?;
-    let text = String::from_utf8(before_bytes.clone())
-        .map_err(|_| EditorProjectError::NotEditableAsset(asset_id.to_string()))?;
-    let mut document = text.parse::<toml_edit::DocumentMut>().map_err(|err| {
-        EditorProjectError::InvalidTimelineFieldValue {
-            field: field_key.to_string(),
-            message: format!("existing timeline is not valid TOML: {err}"),
-        }
-    })?;
-    let duration = value.trim().parse::<f64>().map_err(|err| {
-        EditorProjectError::InvalidTimelineFieldValue {
-            field: field_key.to_string(),
-            message: err.to_string(),
-        }
-    })?;
-    if !duration.is_finite() || duration < 0.0 {
-        return Err(EditorProjectError::InvalidTimelineFieldValue {
-            field: field_key.to_string(),
-            message: "duration must be a finite non-negative number".to_string(),
-        });
-    }
-
-    // `duration` is a top-level key of the `.acaciadata` timeline envelope (beside
-    // the `type` header), not nested under a `[timeline]` table. `toml_edit`
-    // preserves the `type` header, comments, ordering, and untouched keys.
-    document["duration"] = toml_edit::value(duration);
-
-    let after_bytes = document.to_string().into_bytes();
-    if after_bytes == before_bytes {
-        return Ok(AssetFilesystemOperation {
-            label: format!("Edit timeline {asset_id}.{field_key}"),
-            project_dir,
-            before_registry_toml: registry.to_toml()?,
-            after_registry_toml: registry.to_toml()?,
-            moves: Vec::new(),
-            rewrites: Vec::new(),
-        });
-    }
-
-    write_project_file_atomically(&source_file, &after_bytes)?;
-    let registry_toml = registry.to_toml()?;
-    state.replace_assets_undoable(
-        format!("Edit timeline {asset_id}.{field_key}"),
-        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
-    );
-    state.report_info(format!("Edited timeline {asset_id}.{field_key}."), "assets");
-
-    Ok(AssetFilesystemOperation {
-        label: format!("Edit timeline {asset_id}.{field_key}"),
-        project_dir,
-        before_registry_toml: registry_toml.clone(),
-        after_registry_toml: registry_toml,
-        moves: Vec::new(),
-        rewrites: vec![AssetFileRewrite {
-            file: source_file.clone(),
-            reimport_file: source_file,
-            asset_id: id,
-            created: false,
-            before_bytes,
-            after_bytes,
-        }],
-    })
-}
-
-/// Generate a stable, unique id for a freshly authored timeline track, clip, or
-/// marker. The short uuid suffix keeps the id readable in the source document
-/// while guaranteeing it never collides with an existing entry.
-#[cfg(feature = "editor-package-acacia-timeline")]
-fn timeline_generate_id(prefix: &str) -> String {
-    let uuid = uuid::Uuid::new_v4().simple().to_string();
-    format!("{prefix}-{}", &uuid[..8])
-}
-
-/// Validate a timeline time value (a clip start or marker time): finite and
-/// non-negative. Returns the value as the `f64` the document stores.
-#[cfg(feature = "editor-package-acacia-timeline")]
-fn timeline_time_value(value: f64, field: &str) -> Result<f64, EditorProjectError> {
-    if !value.is_finite() || value < 0.0 {
-        return Err(EditorProjectError::InvalidTimelineEdit(format!(
-            "{field} must be a finite, non-negative number"
-        )));
-    }
-    Ok(value)
-}
-
-/// Validate a clip duration: finite and strictly positive (a zero-length clip
-/// occupies no time on its lane).
-#[cfg(feature = "editor-package-acacia-timeline")]
-fn timeline_duration_value(value: f64) -> Result<f64, EditorProjectError> {
-    if !value.is_finite() || value <= 0.0 {
-        return Err(EditorProjectError::InvalidTimelineEdit(
-            "clip duration must be a finite, positive number".to_string(),
-        ));
-    }
-    Ok(value)
-}
-
-/// Borrow `key` on `table` as a `toml_edit` array-of-tables, creating it (or
-/// upgrading an empty inline `key = []` array, which is how a freshly created
-/// timeline writes its collections) so a `[[key]]` entry can be appended. A
-/// non-empty value that is not already an array-of-tables is rejected rather
-/// than silently reshaped.
-///
-/// A created/upgraded collection is re-inserted at the END of `table`: TOML
-/// requires `[[key]]` sections to follow every scalar/inline key at their level,
-/// so leaving the key in place would let the inline keys written after it (e.g.
-/// `groups = []`) be captured into the array's tables on the next parse.
-#[cfg(feature = "editor-package-acacia-timeline")]
-fn timeline_array_of_tables<'a>(
-    table: &'a mut toml_edit::Table,
-    key: &str,
-) -> Result<&'a mut toml_edit::ArrayOfTables, EditorProjectError> {
-    let needs_create = match table.get(key) {
-        None => true,
-        Some(item) => item.as_array().is_some_and(toml_edit::Array::is_empty),
-    };
-    if needs_create {
-        table.remove(key);
-        table.insert(
-            key,
-            toml_edit::Item::ArrayOfTables(toml_edit::ArrayOfTables::new()),
-        );
-    }
-    table
-        .get_mut(key)
-        .and_then(toml_edit::Item::as_array_of_tables_mut)
-        .ok_or_else(|| {
-            EditorProjectError::InvalidTimelineEdit(format!("'{key}' is not an array of tables"))
-        })
-}
-
-/// Position of the `[[tracks]]` entry whose `id` matches `track_id`.
-#[cfg(feature = "editor-package-acacia-timeline")]
-fn timeline_find_track(tracks: &toml_edit::ArrayOfTables, track_id: &str) -> Option<usize> {
-    tracks
-        .iter()
-        .position(|track| track.get("id").and_then(toml_edit::Item::as_str) == Some(track_id))
-}
-
-/// Locate the clip table `clip_id` on track `track_id` and hand it to `edit` for
-/// in-place mutation. Missing track or clip is a typed error; nothing is written
-/// unless `edit` mutates the document.
-#[cfg(feature = "editor-package-acacia-timeline")]
-fn timeline_with_clip(
-    document: &mut toml_edit::DocumentMut,
-    asset: &str,
-    track_id: &str,
-    clip_id: &str,
-    edit: impl FnOnce(&mut toml_edit::Table),
-) -> Result<(), EditorProjectError> {
-    let tracks = timeline_array_of_tables(document.as_table_mut(), "tracks")?;
-    let track_index = timeline_find_track(tracks, track_id).ok_or_else(|| {
-        EditorProjectError::TimelineTrackNotFound {
-            asset: asset.to_string(),
-            track: track_id.to_string(),
-        }
-    })?;
-    let track = tracks.get_mut(track_index).expect("track index in range");
-    let clips = timeline_array_of_tables(track, "clips")?;
-    let clip_index = clips
-        .iter()
-        .position(|clip| clip.get("id").and_then(toml_edit::Item::as_str) == Some(clip_id))
-        .ok_or_else(|| EditorProjectError::TimelineClipNotFound {
-            asset: asset.to_string(),
-            track: track_id.to_string(),
-            clip: clip_id.to_string(),
-        })?;
-    edit(clips.get_mut(clip_index).expect("clip index in range"));
-    Ok(())
-}
-
-/// Shared engine for the timeline structural-edit commands. Opens the selected
-/// asset, verifies it is a `type = "Timeline"` `.acaciadata`, parses it with
-/// `toml_edit` (preserving comments, ordering, the `type` header, and untouched
-/// keys), runs `mutate` to rewrite the document, then writes it atomically and
-/// journals the rewrite for undo/redo exactly like the duration edit. A `mutate`
-/// that leaves the bytes unchanged yields a no-effect operation.
-#[cfg(feature = "editor-package-acacia-timeline")]
-fn edit_timeline_document_journaled(
-    state: &mut EditorState,
-    asset_id: &str,
-    label: String,
-    mutate: impl FnOnce(&mut toml_edit::DocumentMut) -> Result<(), EditorProjectError>,
-) -> Result<AssetFilesystemOperation, EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
-    let id = parse_asset_id(asset_id)?;
-    let entry = registry
-        .lookup(id)
-        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
-
-    let source_path = source_path_from_registry_path(&entry.path);
-    let source_file = resolve_asset_source_file(&project_dir, &source_path)?
-        .ok_or_else(|| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
-    let extension = source_file
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .map(|ext| ext.to_ascii_lowercase())
-        .unwrap_or_default();
-    let is_timeline = read_data_type_header(&source_file)
-        .map(|header| is_timeline_type(&header))
-        .unwrap_or(false);
-    if extension != "acaciadata" || !is_timeline {
-        return Err(EditorProjectError::NotEditableDataAsset(
-            asset_id.to_string(),
-        ));
-    }
-
-    let before_bytes = std::fs::read(&source_file)?;
-    let text = String::from_utf8(before_bytes.clone())
-        .map_err(|_| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
-    let mut document = text.parse::<toml_edit::DocumentMut>().map_err(|err| {
-        EditorProjectError::InvalidTimelineEdit(format!(
-            "existing timeline is not valid TOML: {err}"
-        ))
-    })?;
-
-    mutate(&mut document)?;
-
-    let after_bytes = document.to_string().into_bytes();
-    let registry_toml = registry.to_toml()?;
-    if after_bytes == before_bytes {
-        return Ok(AssetFilesystemOperation {
-            label,
-            project_dir,
-            before_registry_toml: registry_toml.clone(),
-            after_registry_toml: registry_toml,
-            moves: Vec::new(),
-            rewrites: Vec::new(),
-        });
-    }
-
-    write_project_file_atomically(&source_file, &after_bytes)?;
-    state.replace_assets_undoable(
-        label.clone(),
-        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
-    );
-    state.report_info(format!("{label}."), "timeline");
-
-    Ok(AssetFilesystemOperation {
-        label,
-        project_dir,
-        before_registry_toml: registry_toml.clone(),
-        after_registry_toml: registry_toml,
-        moves: Vec::new(),
-        rewrites: vec![AssetFileRewrite {
-            file: source_file.clone(),
-            reimport_file: source_file,
-            asset_id: id,
-            created: false,
-            before_bytes,
-            after_bytes,
-        }],
-    })
 }
 
 /// How far a default-authored `TransformPosition` clip lifts its node along +Y

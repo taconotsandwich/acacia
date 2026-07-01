@@ -157,6 +157,39 @@ fn timeline_view_is_split_from_timeline_authoring() {
     }
 }
 
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[test]
+fn timeline_document_helpers_are_split_from_timeline_authoring() {
+    let timeline_src = include_str!("timeline.rs");
+    let document_src = include_str!("timeline/document.rs");
+
+    assert!(
+        timeline_src.contains("#[path = \"timeline/document.rs\"]\nmod document;"),
+        "timeline module must keep TOML document editing in a focused submodule"
+    );
+    assert!(
+        timeline_src.contains("pub(super) use document::set_project_timeline_field_journaled;"),
+        "timeline module must re-export the asset-field edit entry point"
+    );
+    for token in [
+        "pub(in crate::project) fn set_project_timeline_field_journaled(",
+        "pub(super) fn edit_timeline_document_journaled(",
+        "pub(super) fn timeline_array_of_tables",
+        "pub(super) fn timeline_with_clip(",
+        "pub(super) fn timeline_time_value(",
+        "pub(super) fn timeline_duration_value(",
+    ] {
+        assert!(
+            document_src.contains(token),
+            "timeline document module must own `{token}`"
+        );
+        assert!(
+            !timeline_src.contains(token),
+            "timeline authoring module must not own document helper `{token}`"
+        );
+    }
+}
+
 #[test]
 fn project_asset_import_and_mesh_creation_are_split_from_facade() {
     let project_src = include_str!("../project.rs");
