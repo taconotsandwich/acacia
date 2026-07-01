@@ -61,6 +61,6 @@ fn escape_xml(value: &str) -> String {
         .replace('"', "&quot;")
 }
 
-pub(super) fn escape_attr(value: &str) -> String {
+pub(in crate::ui_document) fn escape_attr(value: &str) -> String {
     escape_xml(value)
 }
