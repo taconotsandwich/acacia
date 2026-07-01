@@ -4,13 +4,15 @@ use std::cell::{Cell, RefCell};
 use crate::types::{FfiLight, FfiLight2D, FfiRigidbody3D};
 use crate::types::{FfiTransform2D, FfiTransform3D};
 use acacia_core::{ComponentTypeId, Entity};
-use glam::Vec2;
 #[cfg(test)]
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
 
 #[path = "script_commands/overlays.rs"]
 mod overlays;
 pub use overlays::*;
+#[path = "script_commands/apply.rs"]
+mod apply;
+pub use apply::apply_core_commands;
 
 /// A deferred command recorded during script dispatch (core ECS operations only).
 #[derive(Debug)]
@@ -132,172 +134,6 @@ pub fn take_world_commands() -> Vec<WorldCommand> {
 /// Drop all buffered domain-specific world commands without applying them.
 pub fn clear_world_commands() {
     WORLD_COMMANDS.with(|c| c.borrow_mut().clear());
-}
-
-/// Apply a vector of core commands to the world.
-pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreCommand>) {
-    for cmd in commands {
-        match cmd {
-            CoreCommand::Despawn(entity) => {
-                world.despawn(entity);
-            }
-            CoreCommand::SetParent { child, parent } => {
-                if world.is_alive(child)
-                    && world.is_alive(parent)
-                    && crate::node_guard::edge_allowed(world, child, parent)
-                {
-                    // Defense-in-depth: the FFI setter rejects dimension-edge
-                    // violations up front; never wire a violating edge here.
-                    world.set_parent(child, parent);
-                }
-            }
-            CoreCommand::RemoveParent(child) => {
-                if world.is_alive(child) {
-                    world.remove_parent(child);
-                }
-            }
-            CoreCommand::InsertComponentById {
-                entity,
-                component_id,
-                data,
-            } => {
-                if world.is_alive(entity) {
-                    unsafe {
-                        let _ = world.add_component_by_id(
-                            entity,
-                            component_id,
-                            data.as_ptr(),
-                            data.len(),
-                        );
-                    }
-                }
-            }
-            CoreCommand::RemoveComponentById {
-                entity,
-                component_id,
-            } => {
-                if world.is_alive(entity) {
-                    let _ = world.remove_component_by_id(entity, component_id);
-                }
-            }
-            CoreCommand::SetActive { entity, active } => {
-                if world.is_alive(entity) {
-                    world.set_active(entity, active);
-                }
-            }
-            CoreCommand::SetTransform { entity, transform } => {
-                if world.is_alive(entity) {
-                    let lt: acacia_ecs::transform3d::LocalTransform3D = transform.into();
-                    // Mutate in place when the component already exists so the
-                    // change marks the transform dirty (same path as SetPosition).
-                    // Replacing via add_component on an existing component sets
-                    // neither added_bits nor dirty_bits, so PreRender transform
-                    // propagation skips it and the new rotation never reaches the
-                    // GlobalTransform3D that frustum culling reads.
-                    if let Some(existing) =
-                        world.get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
-                    {
-                        *existing = lt;
-                    } else if crate::node_guard::transform_insert_allowed(
-                        world,
-                        entity,
-                        crate::node_guard::DIMENSION_3D,
-                    ) {
-                        // The authoritative caller-facing rejection happens at the
-                        // FFI setter; this is defense-in-depth so a stale or
-                        // direct-enqueued command never adds a 3D transform to a
-                        // general or 2D node.
-                        world.add_component(entity, lt);
-                    }
-                }
-            }
-            CoreCommand::SetPosition { entity, position } => {
-                if world.is_alive(entity) {
-                    if let Some(lt) =
-                        world.get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
-                    {
-                        lt.position = glam::Vec3::new(position[0], position[1], position[2]);
-                    }
-                }
-            }
-            CoreCommand::SetTransform2D { entity, transform } => {
-                if world.is_alive(entity) {
-                    let lt = acacia_ecs::transform2d::LocalTransform2D {
-                        position: Vec2::new(transform.position.x, transform.position.y),
-                        rotation: transform.rotation,
-                        scale: Vec2::new(transform.scale.x, transform.scale.y),
-                    };
-                    if let Some(existing) =
-                        world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
-                    {
-                        *existing = lt;
-                    } else if crate::node_guard::transform_insert_allowed(
-                        world,
-                        entity,
-                        crate::node_guard::DIMENSION_2D,
-                    ) {
-                        // Defense-in-depth: the FFI setter is the authoritative
-                        // rejection point; never insert a 2D transform onto a
-                        // general or 3D node here.
-                        world.add_component(entity, lt);
-                    }
-                }
-            }
-            CoreCommand::SetPosition2D { entity, position } => {
-                if world.is_alive(entity) {
-                    if let Some(lt) =
-                        world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
-                    {
-                        lt.position = Vec2::new(position[0], position[1]);
-                    }
-                }
-            }
-            CoreCommand::SetRotation2D { entity, rotation } => {
-                if world.is_alive(entity) {
-                    if let Some(lt) =
-                        world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
-                    {
-                        lt.rotation = rotation;
-                    }
-                }
-            }
-            CoreCommand::SetCamera2D { entity, camera } => {
-                if world.is_alive(entity) {
-                    crate::ffi::camera_2d::write_camera_2d(world, entity, camera);
-                }
-            }
-            CoreCommand::SetName { entity, name } => {
-                if world.is_alive(entity) {
-                    world.add_component(entity, acacia_ecs::tags::Name(name));
-                }
-            }
-            CoreCommand::AddInstanceById {
-                entity,
-                component_id,
-                data,
-            } => {
-                if world.is_alive(entity) {
-                    unsafe {
-                        let _ = world.add_instance_by_id(
-                            entity,
-                            component_id,
-                            data.as_ptr(),
-                            data.len(),
-                        );
-                    }
-                }
-            }
-            CoreCommand::RemoveInstanceById {
-                entity,
-                component_id,
-                extra_index,
-            } => {
-                if world.is_alive(entity) {
-                    world.remove_instance_by_id(entity, component_id, extra_index);
-                }
-            }
-        }
-    }
 }
 
 /// Flush all buffered core commands.
