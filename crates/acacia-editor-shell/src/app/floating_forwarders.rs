@@ -349,6 +349,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     forward0!(on_reimport_stale_assets, invoke_reimport_stale_assets);
     forward0!(on_refresh_assets, invoke_refresh_assets);
     forward0!(on_create_folder, invoke_create_folder);
+    #[cfg(feature = "editor-package-acacia-render")]
     forward0!(on_create_material, invoke_create_material);
     forward1!(on_create_data_asset, invoke_create_data_asset, type_name);
     #[cfg(feature = "editor-package-acacia-animation")]
@@ -358,6 +359,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     #[cfg(feature = "editor-package-acacia-ui")]
     forward0!(on_create_ui_document, invoke_create_ui_document);
     forward0!(on_create_script, invoke_create_script);
+    #[cfg(feature = "editor-package-acacia-render3d")]
     forward1!(
         on_create_primitive_mesh,
         invoke_create_primitive_mesh,

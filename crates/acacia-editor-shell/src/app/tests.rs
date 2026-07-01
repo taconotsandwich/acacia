@@ -532,6 +532,31 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
             "primitive mesh creation must be absent without acacia-render3d"
         );
     }
+    let asset_actions_src = include_str!("asset_actions.rs");
+    let floating_forwarders_src = include_str!("floating_forwarders.rs");
+    for (feature, callback) in [
+        ("editor-package-acacia-render", "on_create_material"),
+        ("editor-package-acacia-render3d", "on_create_primitive_mesh"),
+    ] {
+        let asset_callback_index = asset_actions_src
+            .find(callback)
+            .unwrap_or_else(|| panic!("asset actions must mention `{callback}`"));
+        let asset_prefix_start = asset_callback_index.saturating_sub(90);
+        assert!(
+            asset_actions_src[asset_prefix_start..asset_callback_index]
+                .contains(&format!("#[cfg(feature = \"{feature}\")]")),
+            "asset action `{callback}` must be gated by `{feature}`"
+        );
+        let forwarder_callback_index = floating_forwarders_src
+            .find(callback)
+            .unwrap_or_else(|| panic!("floating forwarders must mention `{callback}`"));
+        let forwarder_prefix_start = forwarder_callback_index.saturating_sub(90);
+        assert!(
+            floating_forwarders_src[forwarder_prefix_start..forwarder_callback_index]
+                .contains(&format!("#[cfg(feature = \"{feature}\")]")),
+            "floating forwarder `{callback}` must be gated by `{feature}`"
+        );
+    }
 }
 
 #[test]

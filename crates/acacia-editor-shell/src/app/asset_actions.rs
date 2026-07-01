@@ -178,6 +178,7 @@ pub(super) fn wire_asset_actions(
         }
     });
 
+    #[cfg(feature = "editor-package-acacia-render")]
     bridge.on_create_material({
         let host = Rc::clone(host);
         let weak = window.as_weak();
@@ -258,6 +259,7 @@ pub(super) fn wire_asset_actions(
         }
     });
 
+    #[cfg(feature = "editor-package-acacia-render3d")]
     bridge.on_create_primitive_mesh({
         let host = Rc::clone(host);
         let weak = window.as_weak();
