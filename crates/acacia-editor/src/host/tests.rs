@@ -259,6 +259,34 @@ fn application_play_routes_are_split_from_application_dispatch() {
 }
 
 #[test]
+fn build_script_routes_are_split_from_build_dispatch() {
+    let build_src = include_str!("routes/build.rs");
+    let scripts_src = include_str!("routes/build/scripts.rs");
+
+    assert!(
+        build_src.contains("#[path = \"build/scripts.rs\"]\nmod scripts;"),
+        "build routes must keep script build/reload behavior in a focused submodule"
+    );
+    for helper in [
+        "scripting_reload_state_route",
+        "set_script_change_policy_route",
+        "reload_scripts_route",
+        "build_scripts_route",
+        "lock_script_reload_route",
+        "unlock_script_reload_route",
+    ] {
+        assert!(
+            scripts_src.contains(&format!("pub(super) fn {helper}(")),
+            "build scripts module must own `{helper}`"
+        );
+        assert!(
+            !build_src.contains(&format!("fn {helper}(")),
+            "build route dispatch must not own script helper `{helper}`"
+        );
+    }
+}
+
+#[test]
 fn application_backend_routes_report_missing_backend() {
     let mut host = EditorHost::new();
 
