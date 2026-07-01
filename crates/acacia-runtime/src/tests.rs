@@ -733,6 +733,32 @@ fn runtime_config_rejects_startup_scene() {
     assert!(result.is_err());
 }
 
+#[test]
+fn web_managed_dispatch_is_split_from_web_boot() {
+    let web_src = include_str!("web.rs");
+    let managed_src = include_str!("web/managed.rs");
+
+    assert!(
+        web_src.contains("mod managed;"),
+        "web boot module must register a focused managed interop module"
+    );
+    for token in [
+        "init_web_managed_scripts",
+        "install_web_field_map",
+        "web_managed_on_awake",
+        "__acaciaManagedInit",
+    ] {
+        assert!(
+            managed_src.contains(token),
+            "web managed module must own `{token}`"
+        );
+    }
+    assert!(
+        !web_src.contains("fn web_managed_on_awake"),
+        "web boot module must not own browser managed callback adapters"
+    );
+}
+
 // Builds the sibling acacia-dylib `test-plugin` fixture (manifest name
 // `test_plugin`, exports `add`/`get_value`) and returns its compiled dylib
 // path. Mirrors crates/acacia-dylib/tests/phase_gate.rs:5-27.
