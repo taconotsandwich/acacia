@@ -9,6 +9,7 @@ use super::runtime_manifest::RuntimeManifest;
 use super::*;
 use acacia_core::AssetId;
 use acacia_loader::{catalog::Compression, BinaryCatalog, Catalog};
+use std::path::PathBuf;
 use std::str::FromStr;
 
 #[test]

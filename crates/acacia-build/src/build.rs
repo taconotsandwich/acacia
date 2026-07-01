@@ -1,11 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 #[cfg(test)]
 use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
-use acacia_engine_packages::{
-    platform_build_target, ResolvedEnginePackages, PLATFORM_BUILD_PACKAGE,
-};
-use acacia_project::manifest::ProjectManifest;
 
 use crate::error::BuildError as CliError;
 use crate::platform::{BuildProfile, TargetPlatform};
@@ -18,6 +14,10 @@ mod browser_wasm;
 mod bundle_step;
 #[path = "build/content_groups.rs"]
 mod content_groups;
+#[path = "build/context.rs"]
+mod context;
+#[path = "build/engine_paths.rs"]
+mod engine_paths;
 #[path = "build/fs.rs"]
 mod fs;
 #[path = "build/managed.rs"]
@@ -50,6 +50,9 @@ use assets::{
 use browser_wasm::clean_browser_wasm_publish_cache;
 use bundle_step::step_bundle;
 use content_groups::{step_generate_catalog, step_pack_content_groups};
+use context::validate_platform_build_package;
+pub use context::BuildContext;
+use engine_paths::{resolve_engine_paths, workspace_root};
 #[cfg(test)]
 use fs::{copy_dir_recursive, walk_files};
 #[cfg(test)]
@@ -76,99 +79,6 @@ use web_bundle::{copy_web_public_assets, write_web_bundle_files};
 use web_managed::emit_web_browser_exports_cs;
 #[cfg(test)]
 use web_managed::write_dotnet_boot_config;
-
-pub struct BuildContext {
-    pub project_dir: PathBuf,
-    pub manifest: ProjectManifest,
-    pub engine_packages: ResolvedEnginePackages,
-    pub profile: BuildProfile,
-    pub target: TargetPlatform,
-    pub build_dir: PathBuf,
-    pub cache_dir: PathBuf,
-    pub asset_dir: PathBuf,
-    pub package_dirs: Vec<(String, PathBuf)>,
-    /// W7: when true, propagate `--features server` to the cargo
-    /// invocation that builds the Rust runtime. Set by the `--headless`
-    /// CLI flag. See the design notes Build and Deployment.
-    pub headless: bool,
-    /// Output paths (data-dir-relative) for native plugin dylibs produced
-    /// by `step_build_native_plugins`, keyed by manifest plugin name. Copied
-    /// into `RuntimeManifest::native_plugins` by `step_write_runtime_manifest`.
-    pub native_plugin_outputs: std::collections::HashMap<String, String>,
-    /// RELEASE static linking (the design notes): absolute paths to the
-    /// `staticlib` archives produced by `step_build_native_plugins` in release
-    /// builds. Passed to the runtime link via `ACACIA_PLUGIN_STATICLIBS` so the
-    /// archives are force-loaded into the host executable. Empty for dev.
-    pub native_plugin_staticlibs: Vec<PathBuf>,
-    /// RELEASE static linking: names (the `[native_plugins]` keys) of the
-    /// statically linked plugins, written to `RuntimeManifest::static_native_plugins`
-    /// so the runtime registers them with the C# resolver under `@main`.
-    pub native_plugin_statics: Vec<String>,
-}
-
-impl BuildContext {
-    pub fn new(
-        project_dir: &Path,
-        profile: BuildProfile,
-        target: TargetPlatform,
-    ) -> Result<Self, CliError> {
-        Self::new_with_headless(project_dir, profile, target, false)
-    }
-
-    pub fn new_with_headless(
-        project_dir: &Path,
-        profile: BuildProfile,
-        target: TargetPlatform,
-        headless: bool,
-    ) -> Result<Self, CliError> {
-        let manifest = ProjectManifest::load(project_dir)?;
-        let engine_packages = manifest.resolve_engine_packages()?;
-        let build_dir = project_dir
-            .join("build")
-            .join(target.as_str())
-            .join(profile.cargo_profile());
-        let cache_dir = project_dir.join(".acacia-cache");
-        let asset_dir = project_dir.join("assets");
-
-        Ok(Self {
-            project_dir: project_dir.to_path_buf(),
-            manifest,
-            engine_packages,
-            profile,
-            target,
-            build_dir,
-            cache_dir,
-            asset_dir,
-            package_dirs: Vec::new(),
-            headless,
-            native_plugin_outputs: std::collections::HashMap::new(),
-            native_plugin_staticlibs: Vec::new(),
-            native_plugin_statics: Vec::new(),
-        })
-    }
-}
-
-fn validate_platform_build_package(
-    target: TargetPlatform,
-    packages: &ResolvedEnginePackages,
-) -> Result<(), CliError> {
-    let Some(platform_target) = platform_build_target(target.package_token()) else {
-        return Ok(());
-    };
-    if !packages.contains(PLATFORM_BUILD_PACKAGE) {
-        return Err(CliError::Other(format!(
-            "target platform '{}' requires engine package '{}'",
-            platform_target.token, PLATFORM_BUILD_PACKAGE
-        )));
-    }
-    if !packages.contains(platform_target.package_id) {
-        return Err(CliError::Other(format!(
-            "target platform '{}' requires engine package '{}'",
-            platform_target.token, platform_target.package_id
-        )));
-    }
-    Ok(())
-}
 
 pub fn cmd_build(
     project_dir: &Path,
@@ -205,75 +115,6 @@ pub fn cmd_build(
 
     eprintln!("build output: {}", ctx.build_dir.display());
     Ok(())
-}
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .unwrap_or_else(|| Path::new("."))
-        .to_path_buf()
-}
-
-fn resolve_engine_paths() -> Option<acacia_project::scaffold::EnginePaths> {
-    use acacia_project::scaffold::EnginePaths;
-
-    let mut candidates: Vec<PathBuf> = Vec::new();
-
-    if let Ok(dir) = std::env::var("ACACIA_ENGINE_DIR") {
-        candidates.push(PathBuf::from(dir));
-    }
-
-    let workspace_root = workspace_root();
-    candidates.push(workspace_root.join("dotnet/Acacia/Engine/bin/Debug/net10.0"));
-    candidates.push(workspace_root.join("dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0"));
-
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe
-            .parent()
-            .and_then(|p| p.parent())
-            .map(|p| p.join("lib/dotnet"))
-        {
-            candidates.push(dir);
-        }
-    }
-
-    let mut engine_dll: Option<PathBuf> = None;
-    for candidate in &candidates {
-        let path = candidate.join("Acacia.Engine.dll");
-        if path.exists() {
-            engine_dll = Some(path);
-            break;
-        }
-    }
-
-    let engine_dll = engine_dll?;
-
-    let mut source_generator_dll: Option<PathBuf> = None;
-    for candidate in &candidates {
-        for sub in &[
-            "Acacia.SourceGenerator.dll",
-            "analyzers/Acacia.SourceGenerator.dll",
-        ] {
-            let path = candidate.join(sub);
-            if path.exists() {
-                source_generator_dll = Some(path);
-                break;
-            }
-        }
-        if source_generator_dll.is_some() {
-            break;
-        }
-    }
-
-    if source_generator_dll.is_none() {
-        eprintln!("warning: Acacia.SourceGenerator.dll not found; source generator will not be available.");
-    }
-
-    Some(EnginePaths {
-        engine_dll,
-        source_generator_dll,
-    })
 }
 
 #[cfg(test)]
