@@ -85,9 +85,7 @@ use self::build_jobs::{BuildScriptsCompletion, PlatformBuildMessage};
 use self::command_helpers::note_settings_apply_on_next_play;
 #[cfg(test)]
 use self::command_helpers::parse_labels;
-use self::console::{
-    push_console_entry_synced, push_console_error, push_missing_runtime_data_notice,
-};
+use self::console::{push_console_entry_synced, push_console_error};
 use self::console_actions::wire_console_actions;
 use self::dock_actions::{restore_floating_panels, wire_dock};
 #[cfg(test)]
@@ -151,8 +149,8 @@ use self::viewport_input::{wire_viewport_input, ViewportInput};
 #[cfg(test)]
 use self::viewport_preview::ui_document_preview_world;
 use self::viewport_preview::ViewportPreviewKey;
-use self::viewport_startup::{configure_viewport_project_assets, load_initial_world, summarize};
-use self::viewport_surfaces::{sync_viewport_context_from_dock, sync_viewport_view_mode};
+use self::viewport_startup::{create_startup_renderers, summarize};
+use self::viewport_surfaces::sync_viewport_context_from_dock;
 use self::window_lifecycle::request_startup_maximize;
 use self::world_actions::wire_world_actions;
 
@@ -274,94 +272,12 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
-    // The live engine renderer and profiler UI state are shared handles so both
-    // the action callbacks and the per-frame timer can borrow them on the UI
-    // thread (mirrors the host handle). The renderer drives the viewport image and
-    // is the source of the profiler panel's live telemetry.
-    let renderer = Rc::new(RefCell::new(ViewportRenderer::new(
-        VIEWPORT_WIDTH,
-        VIEWPORT_HEIGHT,
-    )));
-    let asset_preview_renderer = Rc::new(RefCell::new(ViewportRenderer::new(
-        VIEWPORT_WIDTH,
-        VIEWPORT_HEIGHT,
-    )));
-    let play_renderer = Rc::new(RefCell::new(ViewportRenderer::new(
-        VIEWPORT_WIDTH,
-        VIEWPORT_HEIGHT,
-    )));
-    // Point the viewport at the project's mesh import cache so worlds render real
-    // imported geometry. Missing meshes remain missing rather than being replaced
-    // with editor stand-ins.
-    {
-        let mut r = renderer.borrow_mut();
-        if let Some(open_project_root) = loaded_project_root(&host) {
-            r.set_mesh_cache_dir(open_project_root.join(".acacia-cache/imports/desktop"));
-            r.set_project_root(open_project_root.clone());
-            if let Err(err) = configure_viewport_project_assets(&mut r, &open_project_root) {
-                push_missing_runtime_data_notice(&window, &host, err, "viewport");
-            }
-        }
-    }
-    {
-        let mut r = play_renderer.borrow_mut();
-        if let Some(open_project_root) = loaded_project_root(&host) {
-            r.set_mesh_cache_dir(open_project_root.join(".acacia-cache/imports/desktop"));
-            r.set_project_root(open_project_root.clone());
-            if let Err(err) = configure_viewport_project_assets(&mut r, &open_project_root) {
-                push_missing_runtime_data_notice(&window, &host, err, "game view");
-            }
-        }
-    }
-    {
-        let mut r = asset_preview_renderer.borrow_mut();
-        if let Some(open_project_root) = loaded_project_root(&host) {
-            r.set_mesh_cache_dir(open_project_root.join(".acacia-cache/imports/desktop"));
-            r.set_project_root(open_project_root.clone());
-            if let Err(err) = configure_viewport_project_assets(&mut r, &open_project_root) {
-                push_missing_runtime_data_notice(&window, &host, err, "asset preview");
-            }
-        }
-    }
-    match load_initial_world(&host) {
-        Ok(Some(world)) => {
-            let loaded_viewport_mode = {
-                let mut renderer = renderer.borrow_mut();
-                match renderer.set_world(&world) {
-                    Ok(()) => Some(renderer.view_mode()),
-                    Err(err) => {
-                        push_console_error(
-                            &window,
-                            &host,
-                            format!("viewport world load failed: {err}"),
-                            "viewport",
-                        );
-                        None
-                    }
-                }
-            };
-            if let Some(mode) = loaded_viewport_mode {
-                sync_viewport_view_mode(&window, mode);
-            }
-            if let Err(err) = play_renderer.borrow_mut().reload_runtime_world(&world) {
-                push_console_error(
-                    &window,
-                    &host,
-                    format!("game view world load failed: {err}"),
-                    "game view",
-                );
-            }
-        }
-        Ok(None) => {}
-        Err(err) => {
-            push_console_error(
-                &window,
-                &host,
-                format!("viewport world load failed: {err}"),
-                "viewport",
-            );
-        }
-    }
+    // The live engine renderers are shared handles so action callbacks and the
+    // per-frame timer can borrow them on the UI thread.
+    let renderers = create_startup_renderers(&window, &host);
+    let renderer = renderers.renderer;
+    let asset_preview_renderer = renderers.asset_preview_renderer;
+    let play_renderer = renderers.play_renderer;
     let profiler_ui = Rc::new(RefCell::new(ProfilerUiState::default()));
 
     // Shared play-mode flag: false in edit mode. Play mode flips it; the reflect

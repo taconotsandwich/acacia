@@ -9,6 +9,110 @@ use acacia_node::NodeFile;
 use crate::viewport::{ViewportDebugStats, ViewportRenderer};
 #[cfg(not(feature = "editor-package-acacia-render"))]
 use crate::viewport_base::{ViewportDebugStats, ViewportRenderer};
+use crate::MainWindow;
+
+use super::console::{push_console_error, push_missing_runtime_data_notice};
+use super::project_paths::loaded_project_root;
+use super::viewport_surfaces::sync_viewport_view_mode;
+
+pub(super) struct StartupRenderers {
+    pub(super) renderer: Rc<RefCell<ViewportRenderer>>,
+    pub(super) asset_preview_renderer: Rc<RefCell<ViewportRenderer>>,
+    pub(super) play_renderer: Rc<RefCell<ViewportRenderer>>,
+}
+
+pub(super) fn create_startup_renderers(
+    window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
+) -> StartupRenderers {
+    let renderer = Rc::new(RefCell::new(ViewportRenderer::new(
+        super::VIEWPORT_WIDTH,
+        super::VIEWPORT_HEIGHT,
+    )));
+    let asset_preview_renderer = Rc::new(RefCell::new(ViewportRenderer::new(
+        super::VIEWPORT_WIDTH,
+        super::VIEWPORT_HEIGHT,
+    )));
+    let play_renderer = Rc::new(RefCell::new(ViewportRenderer::new(
+        super::VIEWPORT_WIDTH,
+        super::VIEWPORT_HEIGHT,
+    )));
+
+    configure_project_assets_for_renderer(window, host, &renderer, "viewport");
+    configure_project_assets_for_renderer(window, host, &play_renderer, "game view");
+    configure_project_assets_for_renderer(window, host, &asset_preview_renderer, "asset preview");
+    load_startup_world(window, host, &renderer, &play_renderer);
+
+    StartupRenderers {
+        renderer,
+        asset_preview_renderer,
+        play_renderer,
+    }
+}
+
+fn configure_project_assets_for_renderer(
+    window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
+    renderer: &Rc<RefCell<ViewportRenderer>>,
+    source: &str,
+) {
+    let Some(open_project_root) = loaded_project_root(host) else {
+        return;
+    };
+    let mut renderer = renderer.borrow_mut();
+    renderer.set_mesh_cache_dir(open_project_root.join(".acacia-cache/imports/desktop"));
+    renderer.set_project_root(open_project_root.clone());
+    if let Err(err) = configure_viewport_project_assets(&mut renderer, &open_project_root) {
+        push_missing_runtime_data_notice(window, host, err, source);
+    }
+}
+
+fn load_startup_world(
+    window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
+    renderer: &Rc<RefCell<ViewportRenderer>>,
+    play_renderer: &Rc<RefCell<ViewportRenderer>>,
+) {
+    match load_initial_world(host) {
+        Ok(Some(world)) => {
+            let loaded_viewport_mode = {
+                let mut renderer = renderer.borrow_mut();
+                match renderer.set_world(&world) {
+                    Ok(()) => Some(renderer.view_mode()),
+                    Err(err) => {
+                        push_console_error(
+                            window,
+                            host,
+                            format!("viewport world load failed: {err}"),
+                            "viewport",
+                        );
+                        None
+                    }
+                }
+            };
+            if let Some(mode) = loaded_viewport_mode {
+                sync_viewport_view_mode(window, mode);
+            }
+            if let Err(err) = play_renderer.borrow_mut().reload_runtime_world(&world) {
+                push_console_error(
+                    window,
+                    host,
+                    format!("game view world load failed: {err}"),
+                    "game view",
+                );
+            }
+        }
+        Ok(None) => {}
+        Err(err) => {
+            push_console_error(
+                window,
+                host,
+                format!("viewport world load failed: {err}"),
+                "viewport",
+            );
+        }
+    }
+}
 
 /// Load the world to display in the viewport. Honors an
 /// `ACACIA_EDITOR_WORLD_FILE` path override (a NodeFile `.toml`, handy for
