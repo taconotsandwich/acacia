@@ -1,5 +1,9 @@
+#[path = "world/inspector.rs"]
+mod inspector;
 #[path = "world/node_assets.rs"]
 mod node_assets;
+#[path = "world/selection.rs"]
+mod selection;
 #[path = "world/transforms.rs"]
 mod transforms;
 
@@ -18,24 +22,10 @@ pub(in crate::host) fn dispatch(
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
     match request.api.as_str() {
-        "Acacia.Editor.World.Selection.Nodes" => {
-            let selected = host.service.snapshot().selected_node_ids;
-            Some(EditorHostResponse::success(Some(EditorHostValue::List(
-                selected.into_iter().map(EditorHostValue::String).collect(),
-            ))))
-        }
-        "Acacia.Editor.World.Selection.Active" => {
-            let selected = host.service.snapshot().selected_node_id;
-            Some(EditorHostResponse::success(Some(if selected.is_empty() {
-                EditorHostValue::Null
-            } else {
-                selected.into()
-            })))
-        }
+        "Acacia.Editor.World.Selection.Nodes" => Some(host.selection_nodes_route()),
+        "Acacia.Editor.World.Selection.Active" => Some(host.selection_active_route()),
         "Acacia.Editor.World.Selection.Set" => Some(host.set_selection_route(request)),
-        "Acacia.Editor.World.Selection.Clear" => {
-            Some(command_response(host.service.clear_selection(), None))
-        }
+        "Acacia.Editor.World.Selection.Clear" => Some(host.clear_selection_route()),
         "Acacia.Editor.World.WorldNodes.GetRootNodes" => {
             let snapshot = host.service.snapshot();
             let roots = snapshot
@@ -296,75 +286,5 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(self.service.set_node_active(&node_id, enabled), None)
-    }
-
-    fn set_selection_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let nodes: Vec<String> = match request.arguments.get("nodes") {
-            Some(EditorHostValue::List(values)) => values
-                .iter()
-                .filter_map(EditorHostValue::as_str)
-                .map(str::to_string)
-                .filter(|id| !id.is_empty())
-                .collect(),
-            _ => optional_string_arg(request, "node")
-                .filter(|id| !id.is_empty())
-                .into_iter()
-                .collect(),
-        };
-        match nodes.as_slice() {
-            [] => EditorHostResponse::success(None),
-            [one] => command_response(self.service.select_node(one), None),
-            many => command_response(self.service.select_nodes(many), None),
-        }
-    }
-
-    fn set_component_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let component = match string_arg(request, "component") {
-            Ok(component) => component,
-            Err(response) => return response,
-        };
-        let field = match string_arg(request, "field") {
-            Ok(field) => field,
-            Err(response) => return response,
-        };
-        let value = match string_arg(request, "value") {
-            Ok(value) => value,
-            Err(response) => return response,
-        };
-        self.service.select_node(&entity);
-        command_response(
-            self.service
-                .set_selected_node_component_field(&component, &field, &value),
-            None,
-        )
-    }
-
-    fn set_script_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
-            Err(response) => return response,
-        };
-        let script = match string_arg(request, "script") {
-            Ok(script) => script,
-            Err(response) => return response,
-        };
-        let field = match string_arg(request, "field") {
-            Ok(field) => field,
-            Err(response) => return response,
-        };
-        let value = match string_arg(request, "value") {
-            Ok(value) => value,
-            Err(response) => return response,
-        };
-        self.service.select_node(&entity);
-        command_response(
-            self.service
-                .set_selected_node_script_field(&script, &field, &value),
-            None,
-        )
     }
 }

@@ -131,17 +131,37 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
 #[test]
 fn world_transform_routes_are_split_from_world_dispatch() {
     let world_src = include_str!("routes/world.rs");
+    let inspector_src = include_str!("routes/world/inspector.rs");
     let node_assets_src = include_str!("routes/world/node_assets.rs");
+    let selection_src = include_str!("routes/world/selection.rs");
     let transforms_src = include_str!("routes/world/transforms.rs");
 
+    assert!(
+        world_src.contains("#[path = \"world/inspector.rs\"]\nmod inspector;"),
+        "world routes must keep inspector writes in a focused submodule"
+    );
     assert!(
         world_src.contains("#[path = \"world/node_assets.rs\"]\nmod node_assets;"),
         "world routes must keep node-asset behavior in a focused submodule"
     );
     assert!(
+        world_src.contains("#[path = \"world/selection.rs\"]\nmod selection;"),
+        "world routes must keep selection behavior in a focused submodule"
+    );
+    assert!(
         world_src.contains("#[path = \"world/transforms.rs\"]\nmod transforms;"),
         "world routes must keep transform read/write behavior in a focused submodule"
     );
+    for helper in ["set_component_field_route", "set_script_field_route"] {
+        assert!(
+            inspector_src.contains(&format!("pub(super) fn {helper}(")),
+            "world inspector module must own `{helper}`"
+        );
+        assert!(
+            !world_src.contains(&format!("fn {helper}(")),
+            "world route dispatch must not own inspector helper `{helper}`"
+        );
+    }
     for helper in ["node_asset_instantiate_route", "node_asset_create_route"] {
         assert!(
             node_assets_src.contains(&format!("pub(super) fn {helper}(")),
@@ -150,6 +170,21 @@ fn world_transform_routes_are_split_from_world_dispatch() {
         assert!(
             !world_src.contains(&format!("fn {helper}(")),
             "world route dispatch must not own node-asset helper `{helper}`"
+        );
+    }
+    for helper in [
+        "selection_nodes_route",
+        "selection_active_route",
+        "set_selection_route",
+        "clear_selection_route",
+    ] {
+        assert!(
+            selection_src.contains(&format!("pub(super) fn {helper}(")),
+            "world selection module must own `{helper}`"
+        );
+        assert!(
+            !world_src.contains(&format!("fn {helper}(")),
+            "world route dispatch must not own selection helper `{helper}`"
         );
     }
     for helper in [
@@ -167,6 +202,52 @@ fn world_transform_routes_are_split_from_world_dispatch() {
             "world route dispatch must not own transform helper `{helper}`"
         );
     }
+}
+
+#[test]
+fn host_selection_routes_round_trip_multi_selection() {
+    let mut state = EditorState::default();
+    state.set_nodes(vec![
+        Node::new("node-a", "Node A"),
+        Node::new("node-b", "Node B"),
+    ]);
+    let mut host = EditorHost::with_service(EditorService::from_state(state));
+
+    let set = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.World.Selection.Set").with_argument(
+            "nodes",
+            EditorHostValue::List(vec![
+                EditorHostValue::String("node-a".to_string()),
+                EditorHostValue::String("node-b".to_string()),
+            ]),
+        ),
+    );
+    assert!(set.is_success(), "selection set failed: {set:?}");
+
+    let active = host.dispatch(EditorHostRequest::value(
+        "Acacia.Editor.World.Selection.Active",
+    ));
+    assert_eq!(active.value.as_ref().unwrap().as_str(), Some("node-a"));
+
+    let selected = host.dispatch(EditorHostRequest::value(
+        "Acacia.Editor.World.Selection.Nodes",
+    ));
+    assert_eq!(
+        selected.value.unwrap(),
+        EditorHostValue::List(vec![
+            EditorHostValue::String("node-a".to_string()),
+            EditorHostValue::String("node-b".to_string()),
+        ])
+    );
+
+    let clear = host.dispatch(EditorHostRequest::command(
+        "Acacia.Editor.World.Selection.Clear",
+    ));
+    assert!(clear.is_success(), "selection clear failed: {clear:?}");
+    let active = host.dispatch(EditorHostRequest::value(
+        "Acacia.Editor.World.Selection.Active",
+    ));
+    assert_eq!(active.value, Some(EditorHostValue::Null));
 }
 
 fn test_node_file(nodes: Vec<acacia_node::NodeData>) -> acacia_node::NodeFile {
