@@ -1,0 +1,203 @@
+use acacia_ecs::script_host::ScriptTypeId;
+use acacia_ecs::script_type_map::ScriptTypeMap;
+use acacia_ecs::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, StatusCode};
+
+use super::ensure_dynamic_script_fields;
+
+/// Store one variable-size serialized field for a script instance.
+///
+/// # Safety
+///
+/// `field_name_ptr` must point to valid UTF-8 of length `field_name_len`.
+/// `data_ptr` must point to `data_len` bytes, or may be null when
+/// `data_len == 0`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_script_set_dynamic_field(
+    entity: FfiEntity,
+    type_id: FfiScriptTypeId,
+    field_name_ptr: *const u8,
+    field_name_len: i32,
+    encoding: u8,
+    data_ptr: *const u8,
+    data_len: i32,
+) -> StatusCode {
+    if field_name_ptr.is_null() || field_name_len < 0 || data_len < 0 {
+        set_last_error("invalid field name pointer or length");
+        return StatusCode::InvalidArgument;
+    }
+    if data_len > 0 && data_ptr.is_null() {
+        set_last_error("invalid dynamic field data pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let field_name = match std::str::from_utf8(unsafe {
+        std::slice::from_raw_parts(field_name_ptr, field_name_len as usize)
+    }) {
+        Ok(s) => s.to_owned(),
+        Err(_) => {
+            set_last_error("field name is not valid UTF-8");
+            return StatusCode::InvalidArgument;
+        }
+    };
+
+    let encoding = match DynamicFieldEncoding::from_u8(encoding) {
+        Some(encoding) => encoding,
+        None => {
+            set_last_error("unsupported dynamic field encoding");
+            return StatusCode::InvalidArgument;
+        }
+    };
+
+    let bytes = if data_len == 0 {
+        Vec::new()
+    } else {
+        unsafe { std::slice::from_raw_parts(data_ptr, data_len as usize) }.to_vec()
+    };
+
+    match with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+
+        let tid = ScriptTypeId::from(type_id);
+        let script_component_id = match world
+            .get_resource::<ScriptTypeMap>()
+            .and_then(|stm| stm.component_id(tid))
+        {
+            Some(id) => id,
+            None => {
+                set_last_error("script type not registered");
+                return StatusCode::ScriptNotFound;
+            }
+        };
+        if !world.has_component_by_id(e, script_component_id) {
+            set_last_error("script not found on entity");
+            return StatusCode::ScriptNotFound;
+        }
+
+        ensure_dynamic_script_fields(world, e);
+        let fields = world
+            .get_component_mut::<DynamicScriptFields>(e)
+            .expect("DynamicScriptFields was just inserted");
+        fields.set(tid.0, field_name, DynamicFieldValue { encoding, bytes });
+
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read one variable-size serialized field for a script instance.
+///
+/// Writes the required byte length to `out_len`. If `out_buf` is null or too
+/// small, no bytes are copied and `StatusCode::Ok` is still returned.
+///
+/// # Safety
+///
+/// `field_name_ptr` must point to valid UTF-8 of length `field_name_len`.
+/// `out_encoding` and `out_len` must be valid pointers.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_script_get_dynamic_field(
+    entity: FfiEntity,
+    type_id: FfiScriptTypeId,
+    field_name_ptr: *const u8,
+    field_name_len: i32,
+    out_encoding: *mut u8,
+    out_buf: *mut u8,
+    buf_len: i32,
+    out_len: *mut i32,
+) -> StatusCode {
+    if field_name_ptr.is_null()
+        || field_name_len < 0
+        || out_encoding.is_null()
+        || out_len.is_null()
+        || buf_len < 0
+    {
+        set_last_error("invalid dynamic field argument");
+        return StatusCode::InvalidArgument;
+    }
+
+    let field_name = match std::str::from_utf8(unsafe {
+        std::slice::from_raw_parts(field_name_ptr, field_name_len as usize)
+    }) {
+        Ok(s) => s,
+        Err(_) => {
+            set_last_error("field name is not valid UTF-8");
+            return StatusCode::InvalidArgument;
+        }
+    };
+
+    match with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+
+        let tid = ScriptTypeId::from(type_id);
+        let script_component_id = match world
+            .get_resource::<ScriptTypeMap>()
+            .and_then(|stm| stm.component_id(tid))
+        {
+            Some(id) => id,
+            None => {
+                set_last_error("script type not registered");
+                return StatusCode::ScriptNotFound;
+            }
+        };
+        if !world.has_component_by_id(e, script_component_id) {
+            set_last_error("script not found on entity");
+            return StatusCode::ScriptNotFound;
+        }
+
+        let Some(value) = world
+            .get_component::<DynamicScriptFields>(e)
+            .and_then(|fields| fields.get(tid.0, field_name))
+        else {
+            unsafe {
+                *out_len = 0;
+            }
+            return StatusCode::ComponentNotFound;
+        };
+
+        let required_len = match i32::try_from(value.bytes.len()) {
+            Ok(len) => len,
+            Err(_) => {
+                set_last_error("dynamic field is too large for FFI");
+                return StatusCode::InternalError;
+            }
+        };
+
+        unsafe {
+            *out_encoding = value.encoding as u8;
+            *out_len = required_len;
+        }
+
+        if !out_buf.is_null() {
+            if (buf_len as usize) < value.bytes.len() {
+                set_last_error("dynamic field output buffer is too small");
+                return StatusCode::InvalidArgument;
+            }
+            unsafe {
+                std::ptr::copy_nonoverlapping(value.bytes.as_ptr(), out_buf, value.bytes.len());
+            }
+        }
+
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
