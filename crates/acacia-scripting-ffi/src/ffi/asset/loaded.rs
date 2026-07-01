@@ -1,0 +1,356 @@
+#[cfg(feature = "acacia-animation")]
+use acacia_animation::AnimationClip3D;
+#[cfg(feature = "acacia-audio")]
+use acacia_audio::{AudioClip, AudioClipLoadType};
+#[cfg(feature = "acacia-render")]
+use acacia_image::Image;
+use acacia_loader::{BinaryAsset, TextAsset};
+#[cfg(feature = "acacia-render")]
+use acacia_material::{LitMaterial, PbrMaterial, UnlitMaterial};
+#[cfg(feature = "acacia-render")]
+use acacia_mesh::Mesh;
+use acacia_scripting_core::error_buffer::set_last_error;
+#[cfg(feature = "acacia-render")]
+use acacia_scripting_core::StatusCode;
+#[cfg(feature = "acacia-render")]
+use acacia_shader::Shader;
+
+use super::{copy_utf8, loaded_asset};
+
+/// Get the byte length of a loaded `BinaryAsset`.
+#[no_mangle]
+pub extern "C" fn acacia_binary_asset_len(handle: u64) -> i32 {
+    loaded_asset::<BinaryAsset>(handle)
+        .map(|asset| asset.bytes.len() as i32)
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded BinaryAsset");
+            -1
+        })
+}
+
+/// Copy loaded `BinaryAsset` bytes.
+///
+/// Returns the required byte length, or -1 if the handle is not a loaded
+/// BinaryAsset.
+///
+/// # Safety
+///
+/// `out_ptr` must point to at least `out_len` writable bytes when non-null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_binary_asset_bytes(
+    handle: u64,
+    out_ptr: *mut u8,
+    out_len: i32,
+) -> i32 {
+    if out_len < 0 {
+        set_last_error("invalid output buffer length");
+        return -1;
+    }
+
+    let Some(asset) = loaded_asset::<BinaryAsset>(handle) else {
+        set_last_error("handle is not a loaded BinaryAsset");
+        return -1;
+    };
+
+    if out_ptr.is_null() || out_len == 0 {
+        return asset.bytes.len() as i32;
+    }
+
+    let copy_len = asset.bytes.len().min(out_len as usize);
+    unsafe {
+        std::ptr::copy_nonoverlapping(asset.bytes.as_ptr(), out_ptr, copy_len);
+    }
+    asset.bytes.len() as i32
+}
+
+/// Copy loaded `TextAsset` UTF-8 text.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_text_asset_text(
+    handle: u64,
+    out_ptr: *mut u8,
+    out_len: i32,
+) -> i32 {
+    let Some(asset) = loaded_asset::<TextAsset>(handle) else {
+        set_last_error("handle is not a loaded TextAsset");
+        return -1;
+    };
+
+    unsafe { copy_utf8(&asset.text, out_ptr, out_len) }
+}
+
+/// Width of a loaded `TextureAsset`.
+#[cfg(feature = "acacia-render")]
+#[no_mangle]
+pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
+    loaded_asset::<Image>(handle)
+        .map(|asset| asset.width as i32)
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded TextureAsset");
+            -1
+        })
+}
+
+/// Height of a loaded `TextureAsset`.
+#[cfg(feature = "acacia-render")]
+#[no_mangle]
+pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
+    loaded_asset::<Image>(handle)
+        .map(|asset| asset.height as i32)
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded TextureAsset");
+            -1
+        })
+}
+
+/// Format of a loaded `TextureAsset`: 0=Rgba8, 1=Bc7, 2=Astc4x4, 3=Etc2.
+#[cfg(feature = "acacia-render")]
+#[no_mangle]
+pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
+    loaded_asset::<Image>(handle)
+        .map(|asset| match asset.format {
+            acacia_image::ImageFormat::Rgba8 => 0,
+            acacia_image::ImageFormat::Bc7 => 1,
+            acacia_image::ImageFormat::Astc4x4 => 2,
+            acacia_image::ImageFormat::Etc2 => 3,
+        })
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded TextureAsset");
+            -1
+        })
+}
+
+/// Mip count of a loaded `TextureAsset`.
+#[cfg(feature = "acacia-render")]
+#[no_mangle]
+pub extern "C" fn acacia_texture_asset_mip_count(handle: u64) -> i32 {
+    loaded_asset::<Image>(handle)
+        .map(|asset| asset.mip_count() as i32)
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded TextureAsset");
+            -1
+        })
+}
+
+/// Vertex count of a loaded `MeshAsset`.
+#[cfg(feature = "acacia-render")]
+#[no_mangle]
+pub extern "C" fn acacia_mesh_asset_vertex_count(handle: u64) -> i32 {
+    loaded_asset::<Mesh>(handle)
+        .map(|asset| asset.vertex_count() as i32)
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded MeshAsset");
+            -1
+        })
+}
+
+/// Index count of a loaded `MeshAsset`.
+#[cfg(feature = "acacia-render")]
+#[no_mangle]
+pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
+    loaded_asset::<Mesh>(handle)
+        .map(|asset| asset.index_count() as i32)
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded MeshAsset");
+            -1
+        })
+}
+
+/// Copy loaded `MeshAsset` bounds as min xyz followed by max xyz.
+///
+/// # Safety
+///
+/// `out_ptr` must point to at least six writable f32 values.
+#[cfg(feature = "acacia-render")]
+#[no_mangle]
+pub unsafe extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: *mut f32) -> StatusCode {
+    if out_ptr.is_null() {
+        set_last_error("null mesh bounds output");
+        return StatusCode::InvalidArgument;
+    }
+    let Some(asset) = loaded_asset::<Mesh>(handle) else {
+        set_last_error("handle is not a loaded MeshAsset");
+        return StatusCode::InvalidArgument;
+    };
+
+    let values = [
+        asset.bounds.min[0],
+        asset.bounds.min[1],
+        asset.bounds.min[2],
+        asset.bounds.max[0],
+        asset.bounds.max[1],
+        asset.bounds.max[2],
+    ];
+    unsafe {
+        std::ptr::copy_nonoverlapping(values.as_ptr(), out_ptr, values.len());
+    }
+    StatusCode::Ok
+}
+
+#[cfg(feature = "acacia-audio")]
+#[no_mangle]
+pub extern "C" fn acacia_audio_clip_duration(handle: u64) -> f64 {
+    loaded_asset::<AudioClip>(handle)
+        .map(|asset| asset.duration)
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded AudioClipAsset");
+            -1.0
+        })
+}
+
+#[cfg(feature = "acacia-audio")]
+#[no_mangle]
+pub extern "C" fn acacia_audio_clip_channels(handle: u64) -> i32 {
+    loaded_asset::<AudioClip>(handle)
+        .map(|asset| asset.channels as i32)
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded AudioClipAsset");
+            -1
+        })
+}
+
+#[cfg(feature = "acacia-audio")]
+#[no_mangle]
+pub extern "C" fn acacia_audio_clip_sample_rate(handle: u64) -> i32 {
+    loaded_asset::<AudioClip>(handle)
+        .map(|asset| asset.sample_rate as i32)
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded AudioClipAsset");
+            -1
+        })
+}
+
+#[cfg(feature = "acacia-audio")]
+#[no_mangle]
+pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
+    loaded_asset::<AudioClip>(handle)
+        .map(|asset| match asset.load_type {
+            AudioClipLoadType::Buffer => 0,
+            AudioClipLoadType::Streaming => 1,
+        })
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded AudioClipAsset");
+            -1
+        })
+}
+
+#[cfg(feature = "acacia-render")]
+#[no_mangle]
+pub unsafe extern "C" fn acacia_shader_asset_name(
+    handle: u64,
+    out_ptr: *mut u8,
+    out_len: i32,
+) -> i32 {
+    let Some(asset) = loaded_asset::<Shader>(handle) else {
+        set_last_error("handle is not a loaded ShaderAsset");
+        return -1;
+    };
+
+    unsafe { copy_utf8(&asset.name, out_ptr, out_len) }
+}
+
+#[cfg(feature = "acacia-render")]
+#[no_mangle]
+pub extern "C" fn acacia_shader_asset_entry_point_count(handle: u64) -> i32 {
+    loaded_asset::<Shader>(handle)
+        .map(|asset| asset.entry_points.len() as i32)
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded ShaderAsset");
+            -1
+        })
+}
+
+/// Copy loaded material base color as rgba floats.
+///
+/// # Safety
+///
+/// `out_ptr` must point to at least four writable f32 values.
+#[cfg(feature = "acacia-render")]
+#[no_mangle]
+pub unsafe extern "C" fn acacia_material_asset_base_color(
+    handle: u64,
+    out_ptr: *mut f32,
+) -> StatusCode {
+    if out_ptr.is_null() {
+        set_last_error("null material color output");
+        return StatusCode::InvalidArgument;
+    }
+
+    let color = if let Some(asset) = loaded_asset::<UnlitMaterial>(handle) {
+        asset.base_color
+    } else if let Some(asset) = loaded_asset::<LitMaterial>(handle) {
+        asset.base_color
+    } else if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {
+        asset.base_color
+    } else {
+        set_last_error("handle is not a loaded MaterialAsset");
+        return StatusCode::InvalidArgument;
+    };
+
+    unsafe {
+        std::ptr::copy_nonoverlapping(color.as_ptr(), out_ptr, color.len());
+    }
+    StatusCode::Ok
+}
+
+#[cfg(feature = "acacia-render")]
+#[no_mangle]
+pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
+    if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {
+        asset.metallic
+    } else if loaded_asset::<UnlitMaterial>(handle).is_some()
+        || loaded_asset::<LitMaterial>(handle).is_some()
+    {
+        0.0
+    } else {
+        set_last_error("handle is not a loaded MaterialAsset");
+        -1.0
+    }
+}
+
+#[cfg(feature = "acacia-render")]
+#[no_mangle]
+pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
+    if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {
+        asset.roughness
+    } else if loaded_asset::<UnlitMaterial>(handle).is_some()
+        || loaded_asset::<LitMaterial>(handle).is_some()
+    {
+        0.0
+    } else {
+        set_last_error("handle is not a loaded MaterialAsset");
+        -1.0
+    }
+}
+
+#[cfg(feature = "acacia-animation")]
+#[no_mangle]
+pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
+    loaded_asset::<AnimationClip3D>(handle)
+        .map(|asset| asset.duration)
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded AnimationClip3D");
+            -1.0
+        })
+}
+
+#[cfg(feature = "acacia-animation")]
+#[no_mangle]
+pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
+    loaded_asset::<AnimationClip3D>(handle)
+        .map(|asset| asset.sample_rate)
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded AnimationClip3D");
+            -1.0
+        })
+}
+
+#[cfg(feature = "acacia-animation")]
+#[no_mangle]
+pub extern "C" fn acacia_animation_clip_track_count(handle: u64) -> i32 {
+    loaded_asset::<AnimationClip3D>(handle)
+        .map(|asset| (asset.tracks.len() + asset.morph_tracks.len()) as i32)
+        .unwrap_or_else(|| {
+            set_last_error("handle is not a loaded AnimationClip3D");
+            -1
+        })
+}
