@@ -233,10 +233,10 @@ pub fn emit_rust_managed_component_kinds(model: &ApiModel) -> String {
 /// does. The host-program marker is not part of the API model and is retained
 /// separately by acacia-runtime.
 pub fn emit_rust_ffi_retain(model: &ApiModel) -> String {
-    let mut names: Vec<(&str, Option<&str>)> = model
+    let mut names: Vec<(&str, FfiRetentionCfg)> = model
         .functions
         .iter()
-        .map(|f| (f.name.as_str(), ffi_retention_package(f)))
+        .map(|f| (f.name.as_str(), ffi_retention_cfg(f)))
         .collect();
     names.sort_unstable_by_key(|(name, _)| *name);
 
@@ -251,31 +251,60 @@ pub fn emit_rust_ffi_retain(model: &ApiModel) -> String {
     out.push_str("pub fn retain_generated_ffi_exports() {\n");
     out.push_str("    use std::hint::black_box;\n");
     out.push_str("    extern \"C\" {\n");
-    for (name, package) in &names {
-        write_package_cfg(&mut out, "        ", *package);
+    for (name, cfg) in &names {
+        write_retention_cfg(&mut out, "        ", cfg);
         writeln!(out, "        fn {name}();").unwrap();
     }
     out.push_str("    }\n");
-    for (name, package) in &names {
-        write_package_cfg(&mut out, "    ", *package);
+    for (name, cfg) in &names {
+        write_retention_cfg(&mut out, "    ", cfg);
         writeln!(out, "    black_box({name} as *const () as usize);").unwrap();
     }
     out.push_str("}\n");
     out
 }
 
-fn write_package_cfg(out: &mut String, indent: &str, package: Option<&str>) {
-    if let Some(package) = package {
-        writeln!(out, "{indent}#[cfg(feature = \"{package}\")]").unwrap();
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum FfiRetentionCfg {
+    None,
+    Feature(String),
+    All(Vec<String>),
+}
+
+fn write_retention_cfg(out: &mut String, indent: &str, cfg: &FfiRetentionCfg) {
+    match cfg {
+        FfiRetentionCfg::None => {}
+        FfiRetentionCfg::Feature(package) => {
+            writeln!(out, "{indent}#[cfg(feature = \"{package}\")]").unwrap();
+        }
+        FfiRetentionCfg::All(packages) => {
+            let features = packages
+                .iter()
+                .map(|package| format!("feature = \"{package}\""))
+                .collect::<Vec<_>>()
+                .join(", ");
+            writeln!(out, "{indent}#[cfg(all({features}))]").unwrap();
+        }
     }
 }
 
-fn ffi_retention_package(function: &crate::schema::FunctionDesc) -> Option<&str> {
+fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg {
+    if function.name.starts_with("acacia_animator2d") {
+        return FfiRetentionCfg::All(vec![
+            "acacia-animation".to_string(),
+            "acacia-render2d".to_string(),
+        ]);
+    }
     let package = function.package.trim();
     if !package.is_empty() {
-        return retainable_package(package);
+        return retainable_package(package)
+            .map(|package| FfiRetentionCfg::Feature(package.to_string()))
+            .unwrap_or(FfiRetentionCfg::None);
     }
-    inferred_ffi_package(function.name.as_str()).and_then(retainable_package)
+    inferred_ffi_package(function.name.as_str())
+        .and_then(retainable_package)
+        .map(|package| FfiRetentionCfg::Feature(package.to_string()))
+        .unwrap_or(FfiRetentionCfg::None)
 }
 
 fn retainable_package(package: &str) -> Option<&str> {
@@ -662,6 +691,10 @@ mod tests {
             [[functions]]
             name = "acacia_particle_emitter_get"
             returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_animator2d_play"
+            returns = "StatusCode"
         "#,
         )
         .unwrap();
@@ -684,6 +717,9 @@ mod tests {
             "#[cfg(feature = \"acacia-particles3d\")]\n        fn acacia_particle_emitter_get();"
         ));
         assert!(output.contains(
+            "#[cfg(all(feature = \"acacia-animation\", feature = \"acacia-render2d\"))]\n        fn acacia_animator2d_play();"
+        ));
+        assert!(output.contains(
             "#[cfg(feature = \"acacia-ui\")]\n    black_box(acacia_ui_canvas_add as *const () as usize);"
         ));
         assert!(output.contains(
@@ -691,6 +727,9 @@ mod tests {
         ));
         assert!(output.contains(
             "#[cfg(feature = \"acacia-particles3d\")]\n    black_box(acacia_particle_emitter_get as *const () as usize);"
+        ));
+        assert!(output.contains(
+            "#[cfg(all(feature = \"acacia-animation\", feature = \"acacia-render2d\"))]\n    black_box(acacia_animator2d_play as *const () as usize);"
         ));
     }
 
