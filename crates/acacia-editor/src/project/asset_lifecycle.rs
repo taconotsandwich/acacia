@@ -18,7 +18,10 @@ use super::paths::{
     resolve_asset_source_file, source_path_from_registry_path, write_project_file_atomically,
 };
 use super::scripts::EDITOR_SCRIPT_OUTPUT_DIR;
-use super::timeline::{animation_clip_inspector_fields, timeline_inspector_fields};
+#[cfg(feature = "editor-package-acacia-animation")]
+use super::timeline::animation_clip_inspector_fields;
+#[cfg(feature = "editor-package-acacia-timeline")]
+use super::timeline::timeline_inspector_fields;
 use super::video_inspector::video_inspector_fields;
 use super::{EditorProjectError, ProjectImportOptions, ProjectImportOutcome};
 
@@ -338,6 +341,7 @@ pub(crate) fn asset_entry_from_registry_entry(
         InspectorField::new("Import", "State", lifecycle_state.label()),
     ];
     inspector_fields.extend(material_inspector_fields(project_dir, &entry.path));
+    #[cfg(feature = "editor-package-acacia-animation")]
     inspector_fields.extend(animation_clip_inspector_fields(project_dir, &entry.path));
     inspector_fields.extend(data_inspector_fields(
         project_dir,
@@ -346,6 +350,7 @@ pub(crate) fn asset_entry_from_registry_entry(
     ));
     inspector_fields.extend(import_inspector_fields(project_dir, &entry.path));
     inspector_fields.extend(video_inspector_fields(project_dir, &entry.path, &kind));
+    #[cfg(feature = "editor-package-acacia-timeline")]
     inspector_fields.extend(timeline_inspector_fields(project_dir, &entry.path));
 
     let mut asset_entry =

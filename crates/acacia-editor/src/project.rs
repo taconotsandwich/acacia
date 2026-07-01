@@ -63,6 +63,10 @@ mod paths;
 mod scripts;
 #[path = "project/settings.rs"]
 mod settings;
+#[cfg(any(
+    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-timeline"
+))]
 #[path = "project/timeline.rs"]
 mod timeline;
 #[path = "project/toml_edit_value.rs"]
@@ -95,6 +99,10 @@ use build::{
 use build::{resolve_engine_paths, write_directory_build_props_if_available};
 #[cfg(feature = "editor-package-acacia-ui")]
 pub use css_authoring::edit_css_stylesheet_field_journaled;
+#[cfg(any(
+    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-timeline"
+))]
 use data_inspector::read_data_document;
 #[cfg(test)]
 use data_inspector::{data_inspector_fields, data_kind_label, DATA_HINT_GROUP};
@@ -130,12 +138,16 @@ use timeline::animation_clip_inspector_fields;
 use timeline::parse_timeline_tracks;
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 use timeline::sample_timeline_table;
+#[cfg(feature = "editor-package-acacia-animation")]
 pub(crate) use timeline::{
     animation_clip2d_set_key_duration, animation_clip2d_set_sample_rate,
-    animation_clip3d_set_sample_rate, selected_animation_view, selected_timeline_view,
+    animation_clip3d_set_sample_rate, selected_animation_view,
 };
 #[cfg(feature = "editor-package-acacia-timeline")]
-pub(crate) use timeline::{apply_timeline_sample, sample_selected_timeline};
+pub(crate) use timeline::{
+    apply_timeline_sample, sample_selected_timeline, selected_timeline_view,
+};
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub use timeline::{
     timeline_add_clip, timeline_add_marker, timeline_add_track, timeline_move_clip,
     timeline_remove_clip, timeline_remove_marker, timeline_remove_track, timeline_trim_clip,
@@ -309,6 +321,7 @@ pub fn create_project_script_asset(
 /// and reconcile it into the registry. Returns the project-relative path. The
 /// clip starts with no skeleton and no tracks; the Animation window inspects it
 /// as an animation-clip context rather than a timeline asset.
+#[cfg(feature = "editor-package-acacia-animation")]
 pub fn create_animation_clip_asset(
     state: &mut EditorState,
     name: &str,
@@ -371,6 +384,7 @@ fn is_animation_clip_data_type(type_header: &str) -> bool {
 /// (`schema = "acacia.timeline.v1"`); mirrors `TimelineAsset.V1Schema`. Written
 /// on creation so an editor-authored timeline loads through the strict runtime
 /// loader without a separate migration step.
+#[cfg(feature = "editor-package-acacia-timeline")]
 const TIMELINE_SCHEMA_V1: &str = "acacia.timeline.v1";
 
 /// Create an empty timeline asset at `assets/timelines/<name>.acaciadata`.
@@ -381,6 +395,7 @@ const TIMELINE_SCHEMA_V1: &str = "acacia.timeline.v1";
 /// shape consumed by `TimelineTomlText.LoadAsset`. The `schema` key is required
 /// by the runtime loader; the empty arrays give the timeline editor stable
 /// top-level collections to populate.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn create_timeline_asset(
     state: &mut EditorState,
     name: &str,

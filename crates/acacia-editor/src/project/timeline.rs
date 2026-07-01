@@ -1,7 +1,12 @@
+#[cfg(feature = "editor-package-acacia-timeline")]
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(feature = "editor-package-acacia-timeline")]
+use std::path::PathBuf;
 
+#[cfg(feature = "editor-package-acacia-timeline")]
 use acacia_asset::registry::AssetRegistry;
+#[cfg(feature = "editor-package-acacia-timeline")]
 use acacia_core::AssetId;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use acacia_node::NodeFile;
@@ -13,23 +18,28 @@ use glam::{Quat, Vec3};
 
 use crate::state::{
     AnimationKeyView, AnimationLaneView, AnimationPanelView, AssetEntry, EditorState,
-    InspectorField, Node, NodeDimension, TimelineClipView, TimelinePanelView, TimelineTrackView,
+    InspectorField, Node,
 };
+#[cfg(feature = "editor-package-acacia-timeline")]
+use crate::state::{NodeDimension, TimelineClipView, TimelinePanelView, TimelineTrackView};
 #[cfg(feature = "editor-package-acacia-timeline")]
 use crate::state::{TimelineSampleEdit, TimelineSampleValue};
 
 use super::asset_field_edit::read_data_type_header;
+#[cfg(feature = "editor-package-acacia-timeline")]
+use super::is_timeline_type;
 use super::paths::{
     open_project_dir_from_state, parse_asset_id, source_path_from_registry_path,
     write_project_file_atomically,
 };
 use super::{
-    asset_entries_from_registry, import_project_file, is_timeline_type, read_asset_registry,
-    read_data_document, resolve_asset_source_file, AssetFileRewrite, AssetFilesystemOperation,
-    AssetLifecycleScan, EditorProjectError, ProjectImportOptions, ANIMATION_CLIP_2D_DATA_TYPE,
+    asset_entries_from_registry, import_project_file, read_asset_registry, read_data_document,
+    resolve_asset_source_file, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
+    EditorProjectError, ProjectImportOptions, ANIMATION_CLIP_2D_DATA_TYPE,
     ANIMATION_CLIP_3D_DATA_TYPE,
 };
 
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) fn set_project_timeline_field_journaled(
     state: &mut EditorState,
     project_dir: PathBuf,
@@ -113,6 +123,7 @@ pub(super) fn set_project_timeline_field_journaled(
 /// Generate a stable, unique id for a freshly authored timeline track, clip, or
 /// marker. The short uuid suffix keeps the id readable in the source document
 /// while guaranteeing it never collides with an existing entry.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_generate_id(prefix: &str) -> String {
     let uuid = uuid::Uuid::new_v4().simple().to_string();
     format!("{prefix}-{}", &uuid[..8])
@@ -120,6 +131,7 @@ fn timeline_generate_id(prefix: &str) -> String {
 
 /// Validate a timeline time value (a clip start or marker time): finite and
 /// non-negative. Returns the value as the `f64` the document stores.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_time_value(value: f64, field: &str) -> Result<f64, EditorProjectError> {
     if !value.is_finite() || value < 0.0 {
         return Err(EditorProjectError::InvalidTimelineEdit(format!(
@@ -131,6 +143,7 @@ fn timeline_time_value(value: f64, field: &str) -> Result<f64, EditorProjectErro
 
 /// Validate a clip duration: finite and strictly positive (a zero-length clip
 /// occupies no time on its lane).
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_duration_value(value: f64) -> Result<f64, EditorProjectError> {
     if !value.is_finite() || value <= 0.0 {
         return Err(EditorProjectError::InvalidTimelineEdit(
@@ -150,6 +163,7 @@ fn timeline_duration_value(value: f64) -> Result<f64, EditorProjectError> {
 /// requires `[[key]]` sections to follow every scalar/inline key at their level,
 /// so leaving the key in place would let the inline keys written after it (e.g.
 /// `groups = []`) be captured into the array's tables on the next parse.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_array_of_tables<'a>(
     table: &'a mut toml_edit::Table,
     key: &str,
@@ -174,6 +188,7 @@ fn timeline_array_of_tables<'a>(
 }
 
 /// Position of the `[[tracks]]` entry whose `id` matches `track_id`.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_find_track(tracks: &toml_edit::ArrayOfTables, track_id: &str) -> Option<usize> {
     tracks
         .iter()
@@ -183,6 +198,7 @@ fn timeline_find_track(tracks: &toml_edit::ArrayOfTables, track_id: &str) -> Opt
 /// Locate the clip table `clip_id` on track `track_id` and hand it to `edit` for
 /// in-place mutation. Missing track or clip is a typed error; nothing is written
 /// unless `edit` mutates the document.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_with_clip(
     document: &mut toml_edit::DocumentMut,
     asset: &str,
@@ -217,6 +233,7 @@ fn timeline_with_clip(
 /// keys), runs `mutate` to rewrite the document, then writes it atomically and
 /// journals the rewrite for undo/redo exactly like the duration edit. A `mutate`
 /// that leaves the bytes unchanged yields a no-effect operation.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn edit_timeline_document_journaled(
     state: &mut EditorState,
     asset_id: &str,
@@ -484,12 +501,15 @@ pub(crate) fn animation_clip2d_set_key_duration(
 /// over the clip duration. A track/clip added through the editor's `+ Track` /
 /// `+ Clip` buttons is otherwise value-less; a visible default ramp makes the
 /// new clip immediately previewable when the playhead scrubs across it (M4).
+#[cfg(feature = "editor-package-acacia-timeline")]
 const TIMELINE_DEFAULT_POSITION_RISE: f32 = 2.0;
 /// Uniform scale a default-authored `TransformScale` clip grows to over its
 /// duration (from the node's authored scale).
+#[cfg(feature = "editor-package-acacia-timeline")]
 const TIMELINE_DEFAULT_SCALE_FACTOR: f32 = 1.5;
 /// A quarter turn about +Y (x, y, z, w), the end pose of a default-authored
 /// `TransformRotation` clip. `sin(45deg) = cos(45deg) = 1/sqrt(2)`.
+#[cfg(feature = "editor-package-acacia-timeline")]
 const TIMELINE_DEFAULT_ROTATION_END: [f32; 4] = [
     0.0,
     std::f32::consts::FRAC_1_SQRT_2,
@@ -501,6 +521,7 @@ const TIMELINE_DEFAULT_ROTATION_END: [f32; 4] = [
 /// currently selected 3D node (Unity's "bind the track to the selected object"
 /// model), falling back to the first 3D node in the scene. Returns `None` for a
 /// scene with no 3D node, in which case the caller writes a placeholder slot id.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_default_binding_target(state: &EditorState) -> Option<String> {
     let snapshot = state.snapshot();
     if !snapshot.selected_node_id.is_empty() {
@@ -525,6 +546,7 @@ fn timeline_default_binding_target(state: &EditorState) -> Option<String> {
 /// from the bound node's rest pose (the node animates from where it sits rather
 /// than snapping to the origin). The first node wins on a duplicate name, the
 /// same unique-name assumption the play-mode transform overlay relies on.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_scene_transforms(
     state: &EditorState,
 ) -> HashMap<String, ([f32; 3], [f32; 4], [f32; 3])> {
@@ -547,6 +569,7 @@ fn timeline_scene_transforms(
 /// strict C# `TimelineTomlLoader` — which rejects any unknown binding key —
 /// still loads the file, and the preview sampler resolves the slot id straight
 /// to a scene node by name. Multiple tracks on one node share a single slot.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_ensure_binding_slot(
     document: &mut toml_edit::DocumentMut,
     slot_id: &str,
@@ -568,6 +591,7 @@ fn timeline_ensure_binding_slot(
 /// Build one `{ time = .., value = [..] }` inline keyframe table. `value` is a
 /// 3- or 4-element vector (the C# loader reads `[x,y,z]` for position/scale and
 /// `[x,y,z,w]` for rotation).
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_keyframe_inline(time: f64, value: &[f32]) -> toml_edit::Value {
     let mut keyframe = toml_edit::InlineTable::new();
     keyframe.insert("time", time.into());
@@ -581,6 +605,7 @@ fn timeline_keyframe_inline(time: f64, value: &[f32]) -> toml_edit::Value {
 
 /// A two-keyframe ramp `[{time=t0,value=v0}, {time=t1,value=v1}]` as an inline
 /// array, the curve payload a `TransformPosition`/`Scale`/`Rotation` clip needs.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_ramp_keyframes(t0: f64, v0: &[f32], t1: f64, v1: &[f32]) -> toml_edit::Item {
     let mut keyframes = toml_edit::Array::new();
     keyframes.push(timeline_keyframe_inline(t0, v0));
@@ -598,6 +623,7 @@ fn timeline_ramp_keyframes(t0: f64, v0: &[f32], t1: f64, v1: &[f32]) -> toml_edi
 /// the caller must reject the clip rather than emit a `{id, start, duration}` table
 /// the strict runtime loader would refuse (it requires per-type keys such as
 /// `keyframes`/`sound`). Authoring those payloads is out of M4's scope.
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn timeline_apply_default_keyframes(
     clip: &mut toml_edit::Table,
     track_type: &str,
@@ -642,6 +668,7 @@ fn timeline_apply_default_keyframes(
 
 /// Append a new `[[tracks]]` lane to a timeline. Returns the rewrite operation
 /// and the generated track id so the caller can focus the new lane.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_add_track(
     state: &mut EditorState,
     asset_id: &str,
@@ -678,6 +705,7 @@ pub fn timeline_add_track(
 }
 
 /// Remove a track (and all of its clips) from a timeline.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_remove_track(
     state: &mut EditorState,
     asset_id: &str,
@@ -705,6 +733,7 @@ pub fn timeline_remove_track(
 
 /// Append a clip to a track lane. Returns the rewrite operation and the
 /// generated clip id.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_add_clip(
     state: &mut EditorState,
     asset_id: &str,
@@ -774,6 +803,7 @@ pub fn timeline_add_clip(
 }
 
 /// Remove a single clip from a track.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_remove_clip(
     state: &mut EditorState,
     asset_id: &str,
@@ -814,6 +844,7 @@ pub fn timeline_remove_clip(
 }
 
 /// Move a clip along its lane: set a new `start`, leaving its `duration` intact.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_move_clip(
     state: &mut EditorState,
     asset_id: &str,
@@ -839,6 +870,7 @@ pub fn timeline_move_clip(
 
 /// Trim a clip: set both a new `start` and `duration` (an edge drag in the
 /// clip-lane canvas).
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_trim_clip(
     state: &mut EditorState,
     asset_id: &str,
@@ -867,6 +899,7 @@ pub fn timeline_trim_clip(
 
 /// Append a `[[markers]]` entry to a timeline. Returns the rewrite operation and
 /// the generated marker id.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_add_marker(
     state: &mut EditorState,
     asset_id: &str,
@@ -895,6 +928,7 @@ pub fn timeline_add_marker(
 }
 
 /// Remove a marker from a timeline.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub fn timeline_remove_marker(
     state: &mut EditorState,
     asset_id: &str,
@@ -1116,6 +1150,7 @@ fn timeline_number(value: Option<&toml::Value>) -> f32 {
 /// track reads `id`/`name`/`type`/`muted`/`locked`; each clip reads
 /// `id`/`start`/`duration`. Shared by the Timeline inspector counts and the
 /// Timeline panel view so both see exactly the same structure.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) fn parse_timeline_tracks(
     table: &toml::Table,
 ) -> (Vec<TimelineTrackView>, Vec<TimelineClipView>) {
@@ -1204,6 +1239,7 @@ pub(super) fn parse_timeline_tracks(
 /// live at the top level of the data envelope, beside the `type = "Timeline"`
 /// header. Returns no rows for any non-timeline asset so the generic Asset/Data
 /// sections own those.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(super) fn timeline_inspector_fields(
     project_dir: &Path,
     registry_path: &str,
@@ -1241,6 +1277,7 @@ pub(super) fn timeline_inspector_fields(
     ]
 }
 
+#[cfg(feature = "editor-package-acacia-timeline")]
 fn selected_timeline_asset_view(
     asset: &AssetEntry,
     project_dir: &Path,
@@ -1649,6 +1686,7 @@ fn selected_animation_node_view(
 /// timeline asset. Returns `None` for any other selection (no asset, an unrelated
 /// asset, an animation clip, or an unreadable file), in which case the Timeline
 /// panel shows its empty state. Called by the service snapshot.
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) fn selected_timeline_view(state: &EditorState) -> Option<TimelinePanelView> {
     let asset = state.selected_asset()?;
     let project_dir = open_project_dir_from_state(state).ok()?;

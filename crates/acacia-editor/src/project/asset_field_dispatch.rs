@@ -6,14 +6,16 @@ use super::asset_field_edit::{
     read_data_type_header, set_project_data_field_journaled, set_project_material_field_journaled,
 };
 use super::import_edit::set_project_asset_import_field_journaled;
+#[cfg(feature = "editor-package-acacia-timeline")]
+use super::is_timeline_type;
 use super::paths::{
     open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
     source_path_from_registry_path,
 };
+#[cfg(feature = "editor-package-acacia-timeline")]
 use super::timeline::set_project_timeline_field_journaled;
 use super::{
-    is_timeline_type, load_data_asset_manifest, read_asset_registry, AssetFilesystemOperation,
-    EditorProjectError,
+    load_data_asset_manifest, read_asset_registry, AssetFilesystemOperation, EditorProjectError,
 };
 
 /// Edit one editable parameter of an asset, dispatching on the asset kind.
@@ -71,6 +73,7 @@ pub fn set_project_asset_field_journaled(
     // through to the material path, which produces the appropriate not-editable error.
     if extension == "acaciadata" {
         if let Some(type_header) = read_data_type_header(&source_file) {
+            #[cfg(feature = "editor-package-acacia-timeline")]
             if is_timeline_type(&type_header) {
                 return set_project_timeline_field_journaled(
                     state,

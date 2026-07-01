@@ -11,6 +11,9 @@ use std::path::PathBuf;
 #[cfg(test)]
 use crate::state::NodeDimension;
 
+#[cfg(feature = "editor-package-acacia-animation")]
+#[path = "service/animation.rs"]
+mod animation;
 #[path = "service/assets.rs"]
 mod assets;
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -26,6 +29,7 @@ mod node_assets;
 mod nodes;
 #[path = "service/scripts.rs"]
 mod scripts;
+#[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "service/timeline.rs"]
 mod timeline;
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -228,8 +232,14 @@ impl EditorService {
         // `.acaciadata` types. Parse them here (the service can reach project
         // source files) so the panel sinks read strict context data straight off
         // the snapshot.
-        snapshot.timeline_panel = project::selected_timeline_view(&self.state);
-        snapshot.animation_panel = project::selected_animation_view(&self.state);
+        #[cfg(feature = "editor-package-acacia-timeline")]
+        {
+            snapshot.timeline_panel = project::selected_timeline_view(&self.state);
+        }
+        #[cfg(feature = "editor-package-acacia-animation")]
+        {
+            snapshot.animation_panel = project::selected_animation_view(&self.state);
+        }
         snapshot
     }
 
