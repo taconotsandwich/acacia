@@ -58,6 +58,55 @@ fn animation_and_timeline_project_modules_are_package_split() {
 }
 
 #[test]
+fn project_asset_import_and_mesh_creation_are_split_from_facade() {
+    let project_src = include_str!("../project.rs");
+    let asset_import_src = include_str!("asset_import.rs");
+    let asset_create_src = include_str!("asset_create.rs");
+    let asset_lifecycle_src = include_str!("asset_lifecycle.rs");
+
+    assert!(
+        project_src.contains("#[path = \"project/asset_import.rs\"]\nmod asset_import;"),
+        "project facade must keep high-level import/reimport orchestration in asset_import"
+    );
+    assert!(
+        project_src.contains(
+            "pub use asset_import::{\n    import_project_asset, import_project_asset_with_options, reimport_project_asset,"
+        ),
+        "project facade must re-export asset import API without owning its implementation"
+    );
+    for token in [
+        "pub struct ProjectImportOptions",
+        "pub struct ProjectImportOutcome",
+        "pub fn import_project_asset(",
+        "pub fn import_project_asset_with_options(",
+        "pub fn reimport_project_asset(",
+        "pub fn reimport_stale_project_assets(",
+    ] {
+        assert!(
+            asset_import_src.contains(token),
+            "asset_import module must own `{token}`"
+        );
+        assert!(
+            !project_src.contains(token),
+            "project facade must not own asset import token `{token}`"
+        );
+    }
+    assert!(
+        asset_lifecycle_src
+            .contains("use super::asset_import::{ProjectImportOptions, ProjectImportOutcome};"),
+        "asset lifecycle must depend on the import module for import API types"
+    );
+    assert!(
+        asset_create_src.contains("pub fn create_primitive_mesh_asset("),
+        "asset creation module must own primitive mesh creation"
+    );
+    assert!(
+        !project_src.contains("pub fn create_primitive_mesh_asset("),
+        "project facade must not own primitive mesh creation"
+    );
+}
+
+#[test]
 fn player_build_args_maps_options_to_cli_flags() {
     // Defaults: dev profile, host target, not headless.
     assert_eq!(
@@ -3800,6 +3849,29 @@ fn project_for_create(manifest: Option<&str>) -> (tempfile::TempDir, EditorState
     // Refresh so the cached type-name list (used by the snapshot) is populated.
     refresh_project_assets(&mut state).unwrap();
     (temp, state)
+}
+
+#[cfg(feature = "editor-package-acacia-render3d")]
+#[test]
+fn create_primitive_mesh_asset_writes_mesh_and_imports() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let mut state = EditorState::default();
+    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+
+    let (relative_path, asset_id) =
+        create_primitive_mesh_asset(&mut state, "cube", "Block").unwrap();
+
+    assert_eq!(relative_path, "assets/meshes/Block.mesh");
+    assert!(!std::fs::read(project_dir.join(&relative_path))
+        .unwrap()
+        .is_empty());
+    assert!(state.snapshot().assets.iter().any(|asset| {
+        asset.id == asset_id.to_string()
+            && asset.path == relative_path
+            && asset.kind == "Mesh"
+            && asset.lifecycle_state == AssetLifecycleState::Imported
+    }));
 }
 
 #[cfg(any(

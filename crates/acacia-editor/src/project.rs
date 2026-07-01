@@ -7,6 +7,7 @@ use acacia_asset::{
     registry::{AssetRegistry, RegistryEntry},
     ImportManifest, PlatformProfile,
 };
+#[cfg(test)]
 use acacia_core::AssetId;
 #[cfg(test)]
 use acacia_import::{compute_input_fingerprint, ImporterRegistry};
@@ -37,6 +38,8 @@ mod asset_create;
 mod asset_field_dispatch;
 #[path = "project/asset_field_edit.rs"]
 mod asset_field_edit;
+#[path = "project/asset_import.rs"]
+mod asset_import;
 #[path = "project/asset_lifecycle.rs"]
 mod asset_lifecycle;
 #[path = "project/asset_registry.rs"]
@@ -85,8 +88,13 @@ pub(crate) use animation::{
     animation_clip2d_set_key_duration, animation_clip2d_set_sample_rate,
     animation_clip3d_set_sample_rate, selected_animation_view,
 };
-pub use asset_create::{create_data_asset, create_material_asset};
+pub use asset_create::{create_data_asset, create_material_asset, create_primitive_mesh_asset};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
+use asset_import::import_project_asset_sources;
+pub use asset_import::{
+    import_project_asset, import_project_asset_with_options, reimport_project_asset,
+    reimport_stale_project_assets, ProjectImportOptions, ProjectImportOutcome,
+};
 pub(super) use asset_lifecycle::{
     asset_entries_from_registry, asset_entry_from_registry_entry, import_project_file,
     load_asset_registry, load_asset_registry_with_scan, load_data_asset_manifest,
@@ -121,13 +129,16 @@ pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};
 pub use node_asset::{
     edit_node_asset_node_field_journaled, write_existing_node_asset, write_node_asset,
 };
+#[cfg(any(
+    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-timeline"
+))]
+use paths::resolve_asset_source_file;
 #[cfg(test)]
 use paths::{apply_asset_file_moves, infer_asset_kind, registry_from_entries};
 use paths::{
-    existing_project_relative_file, normalize_asset_path, normalize_script_class_name,
-    open_project_dir_from_state, parse_asset_id, project_script_namespace,
-    resolve_asset_source_file, script_template, source_path_from_registry_path,
-    writable_project_relative_file,
+    existing_project_relative_file, normalize_script_class_name, open_project_dir_from_state,
+    project_script_namespace, script_template, writable_project_relative_file,
 };
 use scripts::{
     descriptor_status_console, load_script_behavior_manifest, report_descriptor_manifest_status,
@@ -179,34 +190,6 @@ pub use asset_registry::{
 pub struct LoadedProjectInfo {
     pub name: String,
     pub project_dir: PathBuf,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ProjectImportOptions {
-    pub force: bool,
-    pub importer_id: Option<String>,
-}
-
-impl ProjectImportOptions {
-    pub fn new(force: bool) -> Self {
-        Self {
-            force,
-            importer_id: None,
-        }
-    }
-
-    pub fn with_importer(mut self, importer_id: impl Into<String>) -> Self {
-        self.importer_id = Some(importer_id.into());
-        self
-    }
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ProjectImportOutcome {
-    pub asset_id: AssetId,
-    pub importer_id: String,
-    pub source_path: String,
-    pub skipped: bool,
 }
 
 pub fn open_project_into_state(
@@ -341,56 +324,6 @@ fn is_animation_clip_data_type(type_header: &str) -> bool {
     )
 }
 
-/// Generate a primitive mesh (cube/sphere/plane/capsule), write it to
-/// `assets/meshes/<name>.mesh` in the ACM runtime format, and import it so it
-/// becomes a fully loadable `Mesh` asset (cache + registry). Returns the new
-/// asset's project-relative path and id. This lets the editor create geometry
-/// without an external modeling tool.
-pub fn create_primitive_mesh_asset(
-    state: &mut EditorState,
-    shape: &str,
-    name: &str,
-) -> Result<(String, AssetId), EditorProjectError> {
-    #[cfg(not(feature = "editor-package-acacia-render3d"))]
-    {
-        let _ = (state, shape, name);
-        return Err(EditorProjectError::EnginePackageDisabled("acacia-render3d"));
-    }
-
-    #[cfg(feature = "editor-package-acacia-render3d")]
-    {
-        let project_dir = open_project_dir_from_state(state)?;
-        let mesh = match shape {
-            "cube" => acacia_mesh::cube_mesh(),
-            "sphere" => acacia_mesh::sphere_mesh(32, 16),
-            "plane" => acacia_mesh::plane_mesh(),
-            "capsule" => acacia_mesh::capsule_mesh(32, 8),
-            other => return Err(EditorProjectError::UnsupportedPrimitive(other.to_string())),
-        };
-        let stem = normalize_asset_stem(name)?;
-        let relative_path = format!("assets/meshes/{stem}.mesh");
-        let mesh_path = project_dir.join(&relative_path);
-        if mesh_path.exists() {
-            return Err(EditorProjectError::AssetPathExists(
-                mesh_path.display().to_string(),
-            ));
-        }
-        if let Some(parent) = mesh_path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        std::fs::write(&mesh_path, acacia_mesh::encode_mesh(&mesh))?;
-        let asset_id = match import_project_asset(state, &relative_path, false) {
-            Ok(id) => id,
-            Err(err) => {
-                let _ = std::fs::remove_file(&mesh_path);
-                return Err(err);
-            }
-        };
-        state.report_info(format!("Created {shape} mesh {stem}."), "assets");
-        Ok((relative_path, asset_id))
-    }
-}
-
 /// Validate an asset file stem (single path segment, no extension/separators).
 pub(super) fn normalize_asset_stem(name: &str) -> Result<String, EditorProjectError> {
     let trimmed = name.trim();
@@ -404,95 +337,6 @@ pub(super) fn normalize_asset_stem(name: &str) -> Result<String, EditorProjectEr
         return Err(EditorProjectError::InvalidAssetName(name.to_string()));
     }
     Ok(trimmed.to_string())
-}
-
-pub fn import_project_asset(
-    state: &mut EditorState,
-    path: &str,
-    force: bool,
-) -> Result<AssetId, EditorProjectError> {
-    import_project_asset_with_options(state, path, ProjectImportOptions::new(force))
-        .map(|outcome| outcome.asset_id)
-}
-
-pub fn import_project_asset_with_options(
-    state: &mut EditorState,
-    path: &str,
-    options: ProjectImportOptions,
-) -> Result<ProjectImportOutcome, EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let relative_path = normalize_asset_path(path)?;
-    let source_file = resolve_asset_source_file(&project_dir, &relative_path)?
-        .ok_or_else(|| EditorProjectError::InvalidAssetPath(relative_path.clone()))?;
-
-    let outcome = import_project_file(&project_dir, &source_file, options)?;
-    state.set_assets(load_asset_registry(&project_dir)?);
-    state.report_info(
-        format!(
-            "Imported asset {relative_path} with importer {}.",
-            outcome.importer_id
-        ),
-        "assets",
-    );
-    Ok(outcome)
-}
-
-pub fn reimport_project_asset(
-    state: &mut EditorState,
-    asset_id: &str,
-) -> Result<AssetId, EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
-    let id = parse_asset_id(asset_id)?;
-    let entry = registry
-        .lookup(id)
-        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
-    let source_path = source_path_from_registry_path(&entry.path);
-    let source_file = resolve_asset_source_file(&project_dir, &source_path)?
-        .ok_or_else(|| EditorProjectError::InvalidAssetPath(source_path.clone()))?;
-
-    let outcome = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true))?;
-    state.set_assets(load_asset_registry(&project_dir)?);
-    state.report_info(
-        format!(
-            "Reimported asset {source_path} with importer {}.",
-            outcome.importer_id
-        ),
-        "assets",
-    );
-    Ok(outcome.asset_id)
-}
-
-pub fn reimport_stale_project_assets(
-    state: &mut EditorState,
-) -> Result<Vec<AssetId>, EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let assets = load_asset_registry_with_scan(&project_dir, AssetLifecycleScan::Full)?;
-    let stale_source_paths = stale_source_paths_from_assets(&assets);
-    state.set_assets(assets);
-    refresh_data_asset_type_names(state, &project_dir);
-    let imported = import_project_asset_sources(state, stale_source_paths)?;
-
-    if imported.is_empty() {
-        state.report_info("No stale assets to reimport.", "assets");
-    } else {
-        state.report_info(
-            format!("Reimported {} stale assets.", imported.len()),
-            "assets",
-        );
-    }
-    Ok(imported)
-}
-
-fn import_project_asset_sources(
-    state: &mut EditorState,
-    source_paths: Vec<String>,
-) -> Result<Vec<AssetId>, EditorProjectError> {
-    let mut imported = Vec::new();
-    for source_path in source_paths {
-        imported.push(import_project_asset(state, &source_path, true)?);
-    }
-    Ok(imported)
 }
 
 pub fn create_project_into_state(

@@ -12,6 +12,7 @@ use crate::state::{AssetEntry, AssetLifecycleState, EditorState, InspectorField}
 
 #[cfg(feature = "editor-package-acacia-animation")]
 use super::animation::animation_clip_inspector_fields;
+use super::asset_import::{ProjectImportOptions, ProjectImportOutcome};
 use super::data_inspector::{data_inspector_fields, data_kind_label, data_type_name_for_entry};
 use super::import_inspector::import_inspector_fields;
 use super::material_inspector::material_inspector_fields;
@@ -23,7 +24,7 @@ use super::scripts::EDITOR_SCRIPT_OUTPUT_DIR;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::timeline::timeline_inspector_fields;
 use super::video_inspector::video_inspector_fields;
-use super::{EditorProjectError, ProjectImportOptions, ProjectImportOutcome};
+use super::EditorProjectError;
 
 pub(crate) fn load_asset_registry(
     project_dir: &Path,

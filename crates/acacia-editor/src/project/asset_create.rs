@@ -95,6 +95,56 @@ pub fn create_data_asset(
     Ok((relative_path, asset_id))
 }
 
+/// Generate a primitive mesh (cube/sphere/plane/capsule), write it to
+/// `assets/meshes/<name>.mesh` in the ACM runtime format, and import it so it
+/// becomes a fully loadable `Mesh` asset (cache + registry). Returns the new
+/// asset's project-relative path and id. This lets the editor create geometry
+/// without an external modeling tool.
+pub fn create_primitive_mesh_asset(
+    state: &mut EditorState,
+    shape: &str,
+    name: &str,
+) -> Result<(String, AssetId), EditorProjectError> {
+    #[cfg(not(feature = "editor-package-acacia-render3d"))]
+    {
+        let _ = (state, shape, name);
+        return Err(EditorProjectError::EnginePackageDisabled("acacia-render3d"));
+    }
+
+    #[cfg(feature = "editor-package-acacia-render3d")]
+    {
+        let project_dir = open_project_dir_from_state(state)?;
+        let mesh = match shape {
+            "cube" => acacia_mesh::cube_mesh(),
+            "sphere" => acacia_mesh::sphere_mesh(32, 16),
+            "plane" => acacia_mesh::plane_mesh(),
+            "capsule" => acacia_mesh::capsule_mesh(32, 8),
+            other => return Err(EditorProjectError::UnsupportedPrimitive(other.to_string())),
+        };
+        let stem = normalize_asset_stem(name)?;
+        let relative_path = format!("assets/meshes/{stem}.mesh");
+        let mesh_path = project_dir.join(&relative_path);
+        if mesh_path.exists() {
+            return Err(EditorProjectError::AssetPathExists(
+                mesh_path.display().to_string(),
+            ));
+        }
+        if let Some(parent) = mesh_path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&mesh_path, acacia_mesh::encode_mesh(&mesh))?;
+        let asset_id = match import_project_asset(state, &relative_path, false) {
+            Ok(id) => id,
+            Err(err) => {
+                let _ = std::fs::remove_file(&mesh_path);
+                return Err(err);
+            }
+        };
+        state.report_info(format!("Created {shape} mesh {stem}."), "assets");
+        Ok((relative_path, asset_id))
+    }
+}
+
 /// Build the initial TOML body for a freshly created data asset.
 fn default_data_asset_document(schema: &DataTypeSchema) -> String {
     let mut document = format!("type = \"{}\"\n", schema.name);
