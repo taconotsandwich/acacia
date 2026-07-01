@@ -220,6 +220,40 @@ fn timeline_default_authoring_is_split_from_timeline_commands() {
 }
 
 #[test]
+fn project_build_platform_path_is_split_from_script_build() {
+    let build_src = include_str!("build.rs");
+    let platform_src = include_str!("build/platform.rs");
+
+    assert!(
+        build_src.contains("#[path = \"build/platform.rs\"]\nmod platform;"),
+        "project build module must keep platform-build subprocess orchestration in a focused submodule"
+    );
+    assert!(
+        build_src.contains("pub use platform::{")
+            && build_src.contains("run_platform_build_blocking")
+            && build_src.contains("PlatformBuildParams"),
+        "project build module must re-export platform build API through the existing facade"
+    );
+    for token in [
+        "pub struct PlatformBuildParams",
+        "pub struct PlatformBuildSummary",
+        "pub enum PlatformBuildError",
+        "pub fn prepare_platform_build_params(",
+        "pub fn run_platform_build_blocking(",
+        "pub(in crate::project) fn run_streaming_command(",
+    ] {
+        assert!(
+            platform_src.contains(token),
+            "platform build module must own `{token}`"
+        );
+        assert!(
+            !build_src.contains(token),
+            "script build module must not own platform helper `{token}`"
+        );
+    }
+}
+
+#[test]
 fn project_asset_import_and_mesh_creation_are_split_from_facade() {
     let project_src = include_str!("../project.rs");
     let asset_import_src = include_str!("asset_import.rs");
