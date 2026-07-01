@@ -5,7 +5,7 @@ use slint::{ComponentHandle, SharedString};
 
 use crate::{EditorBridge, MainWindow};
 
-use super::dock_actions::for_each_floating_window;
+use super::dock_floating::for_each_floating_window;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PlaySessionState {

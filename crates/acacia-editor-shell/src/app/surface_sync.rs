@@ -4,7 +4,7 @@ use slint::{ComponentHandle, SharedString};
 
 use crate::{dock, EditorBridge, FloatingPanelWindow, MainWindow};
 
-use super::dock_actions::for_each_floating_window;
+use super::dock_floating::for_each_floating_window;
 use super::window_lifecycle::set_main_window_document_edited;
 use super::THUMBS;
 

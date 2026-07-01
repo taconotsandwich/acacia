@@ -1761,6 +1761,35 @@ fn forwarder_block(forwarder_src: &str) -> &str {
     &forwarder_src[start..]
 }
 
+#[test]
+fn floating_panel_lifecycle_is_split_from_dock_callbacks() {
+    let app_src = include_str!("../app.rs");
+    let dock_actions_src = include_str!("dock_actions.rs");
+    let dock_floating_src = include_str!("dock_floating.rs");
+
+    assert!(
+        app_src.contains("mod dock_floating;"),
+        "floating panel lifecycle must have a focused app module"
+    );
+    for token in [
+        "FLOATING_WINDOWS",
+        "for_each_floating_window",
+        "find_floating_window_map",
+        "restore_floating_panels",
+        "show_floating_panel_inner",
+        "order_window_front",
+    ] {
+        assert!(
+            dock_floating_src.contains(token),
+            "dock_floating must own `{token}`"
+        );
+        assert!(
+            !dock_actions_src.contains(token),
+            "dock action callbacks must not own floating lifecycle token `{token}`"
+        );
+    }
+}
+
 /// Every callback the floating window's MenuBar fires must have a matching
 /// `on_<name>` forwarder in `wire_floating_action_forwarders`, or activating
 /// that menu item from a floated window is a silent no-op (the floating

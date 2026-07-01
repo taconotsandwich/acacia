@@ -10,7 +10,7 @@ use crate::{EditorBridge, MainWindow};
 
 use crate::viewport_contract::ViewportViewMode;
 
-use super::dock_actions::{find_floating_window_map, for_each_floating_window};
+use super::dock_floating::{find_floating_window_map, for_each_floating_window};
 use super::surface_sync::sync_hierarchies_surfaces;
 use super::{
     request_viewport_frames, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,

@@ -3,7 +3,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::{EditorBridge, MainWindow, RecentProjectRow};
 
-use super::dock_actions::for_each_floating_window;
+use super::dock_floating::for_each_floating_window;
 
 /// Refresh the File menu's Recent Projects rows from the launcher's persisted
 /// list (most-recent first). Pushed into the main window's bridge and every
