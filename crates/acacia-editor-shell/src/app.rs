@@ -39,6 +39,7 @@ mod inspector_helpers;
 mod inspector_node_asset_actions;
 #[cfg(feature = "editor-package-acacia-ui")]
 mod inspector_ui_actions;
+mod live_capture;
 mod live_control;
 mod live_response;
 mod live_route;
