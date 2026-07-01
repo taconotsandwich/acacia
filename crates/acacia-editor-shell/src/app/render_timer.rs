@@ -29,11 +29,10 @@ use super::play_runtime::{step_play_world, LivePlayFrame};
 use super::play_session::{
     play_should_step_state, viewport_should_consume_play_snapshot, PlaySessionState,
 };
+use super::render_timer_surfaces::{drive_asset_preview_surface, SurfaceFrame};
 use super::surface_sync::{sync_game_view_camera_status_surfaces, sync_profiler_surfaces};
 use super::viewport_input::ViewportInput;
-use super::viewport_preview::{
-    sync_asset_preview, sync_authoring_viewport_preview, ViewportPreviewKey,
-};
+use super::viewport_preview::{sync_authoring_viewport_preview, ViewportPreviewKey};
 use super::viewport_startup::viewport_needs_startup_render;
 use super::viewport_surfaces::{
     asset_preview_size_from_surfaces, game_view_size_from_surfaces,
@@ -138,13 +137,10 @@ pub(super) fn start_viewport_timer(
             let camera_flying = viewport_visible && fly_dir != Vec3::ZERO;
             let world_content_pending = viewport_visible
                 && viewport_needs_startup_render(&renderer.borrow().debug_stats());
-            let asset_preview_content_pending = asset_preview_visible
-                && viewport_needs_startup_render(&asset_preview_renderer.borrow().debug_stats());
             let play_content_pending = game_view_visible
                 && viewport_needs_startup_render(&play_renderer.borrow().debug_stats());
             let drive_world_continuously =
                 profiler_drives_render || camera_flying || world_content_pending;
-            let drive_asset_preview_continuously = asset_preview_content_pending;
             let drive_play_continuously =
                 (stepping && game_view_visible) || play_content_pending;
 
@@ -171,9 +167,7 @@ pub(super) fn start_viewport_timer(
 
             let mut play_error: Option<String> = None;
             let mut preview_error: Option<String> = None;
-            let mut asset_preview_error: Option<String> = None;
             let mut world_frame_to_sync: Option<(Vec<u8>, u32, u32)> = None;
-            let mut asset_preview_frame_to_sync: Option<(Vec<u8>, u32, u32)> = None;
             let mut play_frame_to_sync: Option<(Vec<u8>, u32, u32)> = None;
             let mut play_camera_status: Option<String> = None;
             let mut renderer_advanced = false;
@@ -315,74 +309,20 @@ pub(super) fn start_viewport_timer(
                     }
                 }
             }
-            {
-                let mut r = asset_preview_renderer.borrow_mut();
-                let mut size_changed = false;
-
-                let asset_preview_render_size = asset_preview_visible
-                    .then(|| viewport_render_metrics(asset_surface, scale))
-                    .flatten();
-                if let Some(metrics) = asset_preview_render_size {
-                    let (dw, dh) = metrics.size();
-                    let old_size = (r.width(), r.height());
-                    r.resize_display(dw, dh, metrics.scale_factor);
-                    if (dw, dh) != old_size {
-                        size_changed = true;
-                        request_viewport_frames(
-                            &asset_preview_frame_requests,
-                            VIEWPORT_SINGLE_FRAME_REQUEST,
-                        );
-                    }
-                }
-
-                let pending_readback = r.has_pending_readback();
-                let steady_edit_mode = !drive_asset_preview_continuously;
-                if asset_preview_visible && pending_readback && steady_edit_mode {
-                    if let Some(bytes) = r.poll_pending_frame() {
-                        asset_preview_frame_to_sync = Some((bytes, r.width(), r.height()));
-                        renderer_advanced = true;
-                    }
-                } else {
-                    let requested_frames = *asset_preview_frame_requests.borrow();
-                    let should_render = drive_asset_preview_continuously
-                        || (asset_preview_visible && (requested_frames > 0 || size_changed));
-                    if should_render {
-                        if !playing_now {
-                            match sync_asset_preview(
-                                &window,
-                                &host,
-                                &mut r,
-                                &active_asset_preview_key,
-                            ) {
-                                Ok(changed) => {
-                                    if changed {
-                                        request_viewport_frames(
-                                            &asset_preview_frame_requests,
-                                            VIEWPORT_SETTLE_FRAME_REQUESTS,
-                                        );
-                                    }
-                                }
-                                Err(err) => {
-                                    asset_preview_error = Some(err);
-                                }
-                            }
-                        }
-
-                        if !drive_asset_preview_continuously {
-                            let mut requests = asset_preview_frame_requests.borrow_mut();
-                            if *requests > 0 {
-                                *requests -= 1;
-                            }
-                        }
-
-                        let bytes = r.render();
-                        if asset_preview_visible {
-                            asset_preview_frame_to_sync = Some((bytes, r.width(), r.height()));
-                        }
-                        renderer_advanced = true;
-                    }
-                }
-            }
+            let asset_preview_tick = drive_asset_preview_surface(
+                &window,
+                &host,
+                &asset_preview_renderer,
+                &asset_preview_frame_requests,
+                &active_asset_preview_key,
+                asset_preview_visible,
+                asset_surface,
+                scale,
+                playing_now,
+            );
+            let asset_preview_error = asset_preview_tick.error;
+            let asset_preview_frame_to_sync = asset_preview_tick.frame;
+            renderer_advanced |= asset_preview_tick.advanced;
             {
                 let mut r = play_renderer.borrow_mut();
                 let mut size_changed = false;
@@ -482,9 +422,9 @@ pub(super) fn start_viewport_timer(
                 );
                 sync_viewport_frame_surfaces(&window, slint::Image::from_rgba8(buffer));
             }
-            if let Some((bytes, w, h)) = asset_preview_frame_to_sync {
+            if let Some(SurfaceFrame { bytes, width, height }) = asset_preview_frame_to_sync {
                 let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
-                    &bytes, w, h,
+                    &bytes, width, height,
                 );
                 sync_asset_preview_frame_surfaces(&window, slint::Image::from_rgba8(buffer));
             }

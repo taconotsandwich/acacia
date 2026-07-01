@@ -56,6 +56,7 @@ mod project_settings;
 mod recent_projects;
 mod refresh;
 mod render_timer;
+mod render_timer_surfaces;
 mod script_build;
 mod selection_helpers;
 mod shell_actions;
