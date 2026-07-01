@@ -1,7 +1,4 @@
-use acacia_gizmos::{
-    gizmo_hit_test, gizmo_screen_scale, project_mouse_onto_axis, project_mouse_onto_plane,
-    GizmoAxis, GizmoTool,
-};
+use acacia_gizmos::{gizmo_screen_scale, GizmoAxis, GizmoTool};
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{cube_mesh, Mesh};
@@ -11,6 +8,7 @@ use glam::{Quat, Vec3};
 
 #[cfg(feature = "editor-package-acacia-render2d")]
 use super::drawing::{draw_cross, draw_line, world_point_to_screen_2d};
+use super::gizmo_drag::{hit_test_axis, GizmoCamera, GizmoDrag};
 use super::ViewportRenderer;
 use crate::viewport_contract::TransformValues;
 use acacia_ecs::GlobalTransform3D;
@@ -34,25 +32,6 @@ const EDITOR_GIZMO_2D_TIP_PX: f32 = 6.0;
 
 /// Thin axis-box half-thickness as a fraction of the on-screen gizmo length.
 const GIZMO_THICKNESS: f32 = 0.06;
-
-/// An in-progress gizmo drag. Everything needed to turn an absolute mouse
-/// position into a new transform is captured on mouse-down, so each move
-/// computes an absolute delta from the start and never accumulates drift.
-pub(super) struct GizmoDrag {
-    tool: GizmoTool,
-    axis: GizmoAxis,
-    axis_dir: Vec3,
-    /// World-space gizmo origin (the selected node's world position) at start.
-    origin: Vec3,
-    /// Mouse projection onto the drag axis at start (translate/scale).
-    start_axis_point: Vec3,
-    /// In-plane mouse angle at start (rotate).
-    start_angle: f32,
-    /// The selected node's local transform at start.
-    start: TransformValues,
-    /// On-screen gizmo length at start (scale-tool sensitivity reference).
-    gizmo_scale: f32,
-}
 
 pub(super) fn spawn_gizmo_entities(
     app: &mut acacia_app::App,
@@ -108,27 +87,6 @@ fn spawn_gizmo_entity(
     entity
 }
 
-/// Unit world-space direction for a gizmo axis (`None` collapses to zero).
-fn axis_unit(axis: GizmoAxis) -> Vec3 {
-    match axis {
-        GizmoAxis::X => Vec3::X,
-        GizmoAxis::Y => Vec3::Y,
-        GizmoAxis::Z => Vec3::Z,
-        GizmoAxis::None => Vec3::ZERO,
-    }
-}
-
-/// Signed angle of `v` within the plane whose normal is `axis`, measured from an
-/// arbitrary but stable in-plane reference. Used to turn a rotate-drag into a
-/// delta angle about `axis`.
-fn angle_in_plane(v: Vec3, axis: Vec3) -> f32 {
-    // Build a stable basis (u, w) spanning the plane normal to `axis`.
-    let reference = if axis.x.abs() < 0.9 { Vec3::X } else { Vec3::Y };
-    let u = (reference - axis * reference.dot(axis)).normalize_or_zero();
-    let w = axis.cross(u);
-    v.dot(w).atan2(v.dot(u))
-}
-
 impl ViewportRenderer {
     /// Set the active manipulation tool (translate / rotate / scale).
     pub fn set_gizmo_tool(&mut self, tool: GizmoTool) {
@@ -146,7 +104,7 @@ impl ViewportRenderer {
 
     /// Camera parameters in the form the gizmo math wants: eye, look-at target,
     /// and vertical FOV — the same no-roll view the renderer draws with.
-    fn gizmo_camera(&self) -> ([f64; 3], [f64; 3], f64) {
+    fn gizmo_camera(&self) -> GizmoCamera {
         let eye = self.editor_camera.eye();
         let target = self.editor_camera.target();
         let fov = match self.app.world.get_component::<Camera3D>(self.camera) {
@@ -156,11 +114,13 @@ impl ViewportRenderer {
             },
             None => std::f64::consts::FRAC_PI_4,
         };
-        (
-            [eye.x as f64, eye.y as f64, eye.z as f64],
-            [target.x as f64, target.y as f64, target.z as f64],
+        GizmoCamera {
+            eye: [eye.x as f64, eye.y as f64, eye.z as f64],
+            target: [target.x as f64, target.y as f64, target.z as f64],
             fov,
-        )
+            width: self.width,
+            height: self.height,
+        }
     }
 
     /// Hit-test the gizmo axis handles at viewport pixel `(x, y)`. Always tests
@@ -174,18 +134,7 @@ impl ViewportRenderer {
         let Some(origin) = self.selected_world_position() else {
             return GizmoAxis::None;
         };
-        let (eye, target, fov) = self.gizmo_camera();
-        gizmo_hit_test(
-            origin,
-            eye,
-            target,
-            fov,
-            x,
-            y,
-            self.width,
-            self.height,
-            GizmoTool::Move,
-        )
+        hit_test_axis(origin, &self.gizmo_camera(), x, y)
     }
 
     /// Hit-test the gizmo at `(x, y)` and, if an axis handle is grabbed, begin a
@@ -212,44 +161,18 @@ impl ViewportRenderer {
         let Some(origin) = self.selected_world_position() else {
             return false;
         };
-        let (eye, target, fov) = self.gizmo_camera();
-        let axis_dir = axis_unit(axis);
-        let start_axis_point = project_mouse_onto_axis(
-            x,
-            y,
-            self.width,
-            self.height,
-            eye,
-            target,
-            fov,
-            origin,
-            axis_dir,
-        );
-        let start_angle = match project_mouse_onto_plane(
-            x,
-            y,
-            self.width,
-            self.height,
-            eye,
-            target,
-            fov,
-            origin,
-            axis_dir,
-        ) {
-            Some(point) => angle_in_plane(point - origin, axis_dir),
-            None => 0.0,
-        };
-        let gizmo_scale = gizmo_screen_scale(origin, self.editor_camera.eye());
-        self.gizmo_drag = Some(GizmoDrag {
-            tool: self.gizmo_tool,
+        let Some(drag) = GizmoDrag::begin(
+            self.gizmo_tool,
             axis,
-            axis_dir,
-            origin,
-            start_axis_point,
-            start_angle,
+            x,
+            y,
             start,
-            gizmo_scale,
-        });
+            origin,
+            &self.gizmo_camera(),
+        ) else {
+            return false;
+        };
+        self.gizmo_drag = Some(drag);
         true
     }
 
@@ -258,67 +181,7 @@ impl ViewportRenderer {
     /// captured drag start, so it is deterministic and unit-testable.
     pub fn gizmo_drag_to(&self, x: f64, y: f64) -> Option<TransformValues> {
         let drag = self.gizmo_drag.as_ref()?;
-        let (eye, target, fov) = self.gizmo_camera();
-        let mut result = drag.start;
-        match drag.tool {
-            GizmoTool::Move => {
-                let cur = project_mouse_onto_axis(
-                    x,
-                    y,
-                    self.width,
-                    self.height,
-                    eye,
-                    target,
-                    fov,
-                    drag.origin,
-                    drag.axis_dir,
-                );
-                let delta = cur - drag.start_axis_point;
-                result.position[0] += delta.x;
-                result.position[1] += delta.y;
-                result.position[2] += delta.z;
-            }
-            GizmoTool::Scale => {
-                let cur = project_mouse_onto_axis(
-                    x,
-                    y,
-                    self.width,
-                    self.height,
-                    eye,
-                    target,
-                    fov,
-                    drag.origin,
-                    drag.axis_dir,
-                );
-                let moved = (cur - drag.start_axis_point).dot(drag.axis_dir);
-                let factor = (1.0 + moved / drag.gizmo_scale.max(1e-3)).max(0.01);
-                match drag.axis {
-                    GizmoAxis::X => result.scale[0] *= factor,
-                    GizmoAxis::Y => result.scale[1] *= factor,
-                    GizmoAxis::Z => result.scale[2] *= factor,
-                    GizmoAxis::None => {}
-                }
-            }
-            GizmoTool::Rotate => {
-                let point = project_mouse_onto_plane(
-                    x,
-                    y,
-                    self.width,
-                    self.height,
-                    eye,
-                    target,
-                    fov,
-                    drag.origin,
-                    drag.axis_dir,
-                )?;
-                let angle = angle_in_plane(point - drag.origin, drag.axis_dir);
-                let delta = angle - drag.start_angle;
-                let start_rot = Quat::from_array(drag.start.rotation);
-                let rot = (Quat::from_axis_angle(drag.axis_dir, delta) * start_rot).normalize();
-                result.rotation = rot.to_array();
-            }
-        }
-        Some(result)
+        drag.transform_at(x, y, &self.gizmo_camera())
     }
 
     /// End the current gizmo drag.
