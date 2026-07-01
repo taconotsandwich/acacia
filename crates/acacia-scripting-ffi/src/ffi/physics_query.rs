@@ -1,9 +1,11 @@
 use acacia_ecs::World;
-use acacia_physics::queries::{PhysicsQueryFilter, QueryShape, QueryTriggerMode};
+use acacia_physics::queries::{PhysicsQueryFilter, QueryTriggerMode};
 use acacia_physics::{PhysicsConfig, PhysicsHit, PhysicsWorld};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiBool, FfiEntity, FfiQuat, FfiVec3, StatusCode};
+#[cfg(test)]
+use acacia_scripting_core::FfiBool;
+use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode};
 use glam::{Quat, Vec3};
 
 /// FFI-safe physics query descriptor.
@@ -217,6 +219,11 @@ pub extern "C" fn acacia_physics_set_gravity(gravity: FfiVec3) -> StatusCode {
 mod raycast;
 pub use raycast::{acacia_physics_raycast, acacia_physics_raycast_all};
 
+mod shapecast;
+pub use shapecast::{
+    acacia_physics_boxcast, acacia_physics_capsulecast, acacia_physics_spherecast,
+};
+
 /// Find all entities whose colliders overlap a sphere.
 ///
 /// Returns the number of entities written (capped at `buf_len`). If `out_buf`
@@ -263,202 +270,6 @@ pub unsafe extern "C" fn acacia_physics_overlap_sphere(
     match hits {
         Some(Some(hits)) => copy_overlaps_to_buf(hits, out_buf, buf_len),
         _ => 0,
-    }
-}
-
-/// Cast a sphere along a direction and return the closest hit.
-///
-/// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
-///
-/// # Safety
-///
-/// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
-/// which case `FfiBool::FALSE` is always returned).
-#[no_mangle]
-pub unsafe extern "C" fn acacia_physics_spherecast(
-    origin: FfiVec3,
-    radius: f32,
-    direction: FfiVec3,
-    max_dist: f32,
-    query: FfiPhysicsQuery,
-    out_hit: *mut FfiRaycastHit,
-) -> FfiBool {
-    if out_hit.is_null() {
-        return FfiBool::FALSE;
-    }
-
-    let origin = match vec3_from_ffi_checked(origin, "spherecast origin") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let radius = match require_positive(radius, "spherecast radius") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let direction = match nonzero_vec3_from_ffi_checked(direction, "spherecast direction") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let max_dist = match require_non_negative(max_dist, "max distance") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    if validate_query(query).is_err() {
-        return FfiBool::FALSE;
-    }
-
-    let shape = QueryShape::Sphere { radius };
-    let result = with_world(|world| {
-        let query = match physics_query_filter(world, query) {
-            Ok(value) => value,
-            Err(_) => return None,
-        };
-        world.get_resource::<PhysicsWorld>()?.shapecast_query(
-            &shape,
-            origin,
-            Quat::IDENTITY,
-            direction,
-            max_dist,
-            query,
-        )
-    });
-
-    if let Some(Some(hit)) = result {
-        write_hit(out_hit, hit);
-        FfiBool::TRUE
-    } else {
-        FfiBool::FALSE
-    }
-}
-
-/// Cast a box along a direction and return the closest hit.
-///
-/// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
-///
-/// # Safety
-///
-/// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
-/// which case `FfiBool::FALSE` is always returned).
-#[no_mangle]
-pub unsafe extern "C" fn acacia_physics_boxcast(
-    center: FfiVec3,
-    half_extents: FfiVec3,
-    rotation: FfiQuat,
-    direction: FfiVec3,
-    max_dist: f32,
-    query: FfiPhysicsQuery,
-    out_hit: *mut FfiRaycastHit,
-) -> FfiBool {
-    if out_hit.is_null() {
-        return FfiBool::FALSE;
-    }
-
-    let center = match vec3_from_ffi_checked(center, "boxcast center") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let half_extents = match require_positive_vec3(half_extents, "boxcast half extents") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let rotation = match quat_from_ffi_checked(rotation, "boxcast rotation") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let direction = match nonzero_vec3_from_ffi_checked(direction, "boxcast direction") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let max_dist = match require_non_negative(max_dist, "max distance") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    if validate_query(query).is_err() {
-        return FfiBool::FALSE;
-    }
-
-    let shape = QueryShape::Box { half_extents };
-    let result = with_world(|world| {
-        let query = match physics_query_filter(world, query) {
-            Ok(value) => value,
-            Err(_) => return None,
-        };
-        world
-            .get_resource::<PhysicsWorld>()?
-            .shapecast_query(&shape, center, rotation, direction, max_dist, query)
-    });
-
-    if let Some(Some(hit)) = result {
-        write_hit(out_hit, hit);
-        FfiBool::TRUE
-    } else {
-        FfiBool::FALSE
-    }
-}
-
-/// Cast a capsule along a direction and return the closest hit.
-///
-/// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
-///
-/// # Safety
-///
-/// `out_hit` must point to a valid, writable `FfiRaycastHit`, or be null (in
-/// which case `FfiBool::FALSE` is always returned).
-#[no_mangle]
-pub unsafe extern "C" fn acacia_physics_capsulecast(
-    point_a: FfiVec3,
-    point_b: FfiVec3,
-    radius: f32,
-    direction: FfiVec3,
-    max_dist: f32,
-    query: FfiPhysicsQuery,
-    out_hit: *mut FfiRaycastHit,
-) -> FfiBool {
-    if out_hit.is_null() {
-        return FfiBool::FALSE;
-    }
-
-    if vec3_from_ffi_checked(point_a, "capsule point A").is_err()
-        || vec3_from_ffi_checked(point_b, "capsule point B").is_err()
-    {
-        return FfiBool::FALSE;
-    }
-    let radius = match require_positive(radius, "capsule radius") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let direction = match nonzero_vec3_from_ffi_checked(direction, "capsulecast direction") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let max_dist = match require_non_negative(max_dist, "max distance") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    if validate_query(query).is_err() {
-        return FfiBool::FALSE;
-    }
-
-    let (center, half_height, rotation) = capsule_pose(point_a, point_b);
-    let shape = QueryShape::Capsule {
-        half_height,
-        radius,
-    };
-    let result = with_world(|world| {
-        let query = match physics_query_filter(world, query) {
-            Ok(value) => value,
-            Err(_) => return None,
-        };
-        world
-            .get_resource::<PhysicsWorld>()?
-            .shapecast_query(&shape, center, rotation, direction, max_dist, query)
-    });
-
-    if let Some(Some(hit)) = result {
-        write_hit(out_hit, hit);
-        FfiBool::TRUE
-    } else {
-        FfiBool::FALSE
     }
 }
 
