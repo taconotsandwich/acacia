@@ -1,11 +1,9 @@
 use std::cell::RefCell;
 #[cfg(test)]
 use std::path::Path;
-use std::path::PathBuf;
 use std::rc::Rc;
 
 use acacia_console::{ConsoleTracingLayer, LogCollector};
-use acacia_editor::host::EditorHost;
 use acacia_editor::project::BuildCancelHandle;
 use acacia_editor::recent::LauncherService;
 use acacia_editor::service::EditorJobId;
@@ -20,16 +18,12 @@ use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
 use crate::dock::bind::DockState;
-use crate::managed_editor::ManagedEditorDeclarations;
 use crate::thumbnails::ThumbnailCache;
-#[cfg(feature = "editor-package-acacia-render")]
-use crate::viewport::ViewportRenderer;
-#[cfg(not(feature = "editor-package-acacia-render"))]
-use crate::viewport_base::ViewportRenderer;
 use crate::*;
 use acacia_editor_manifest::build_builtin_manifest;
 use acacia_editor_runtime::RuntimePlayBackend;
 
+mod action_registry;
 mod app_state;
 mod asset_actions;
 mod build_actions;
@@ -77,17 +71,16 @@ mod window_lifecycle;
 mod world_actions;
 mod world_lifecycle;
 
+use self::action_registry::wire_actions;
 use self::app_state::*;
-use self::asset_actions::wire_asset_actions;
-use self::build_actions::wire_build_actions;
 use self::build_jobs::{BuildScriptsCompletion, PlatformBuildMessage};
 #[cfg(test)]
 use self::command_helpers::note_settings_apply_on_next_play;
 #[cfg(test)]
 use self::command_helpers::parse_labels;
 use self::console::{push_console_entry_synced, push_console_error};
-use self::console_actions::wire_console_actions;
 use self::dock_actions::{restore_floating_panels, wire_dock};
+use self::game_view::seed_game_view_profiles;
 #[cfg(test)]
 use self::game_view::{
     game_view_profile, game_view_profile_labels, panel_point_to_buffer_px, RenderBufferMetrics,
@@ -96,8 +89,6 @@ use self::game_view::{
 use self::game_view::{
     game_view_render_metrics, game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
 };
-use self::game_view::{seed_game_view_profiles, wire_game_view_actions};
-use self::inspector_actions::wire_inspector_actions;
 #[cfg(test)]
 use self::live_response::encode_png;
 #[cfg(test)]
@@ -106,14 +97,11 @@ use self::managed_declarations::{
     load_managed_editor_declarations, managed_menu_entries, managed_window_panels,
     node_create_menu_entries,
 };
-use self::play_actions::wire_play_actions;
 #[cfg(test)]
 use self::play_session::play_can_step_one_state;
 use self::play_session::PlaySessionState;
 #[cfg(test)]
 use self::play_session::{play_should_step_state, viewport_should_consume_play_snapshot};
-use self::profiler_actions::wire_profiler_actions;
-use self::project_actions::wire_project_actions;
 #[cfg(test)]
 use self::project_capabilities::{
     build_target_for_project, editor_package_capabilities_for_project,
@@ -136,13 +124,11 @@ use self::project_paths::{
 use self::project_settings::project_settings_categories;
 use self::recent_projects::refresh_recent_project_rows;
 use self::refresh::apply_refresh;
-use self::shell_actions::wire_shell_actions;
 use self::startup_host::{build_startup_host, startup_project_path};
 #[cfg(test)]
 use self::startup_packages::missing_editor_packages_for_project;
 use self::startup_packages::validate_startup_editor_package_support;
 use self::surface_sync::sync_all_surfaces;
-use self::timeline_actions::wire_timeline_actions;
 #[cfg(test)]
 use self::viewport_input::{play_key_name, play_text_input};
 use self::viewport_input::{wire_viewport_input, ViewportInput};
@@ -152,7 +138,6 @@ use self::viewport_preview::ViewportPreviewKey;
 use self::viewport_startup::{create_startup_renderers, summarize};
 use self::viewport_surfaces::sync_viewport_context_from_dock;
 use self::window_lifecycle::request_startup_maximize;
-use self::world_actions::wire_world_actions;
 
 thread_local! {
     /// Shell-side thumbnail cache for the asset browser. Lives on the UI thread
@@ -492,95 +477,6 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     drop(viewport_timer);
     Ok(())
-}
-
-/// Install handlers for every action callback declared on the [`EditorBridge`]
-/// global. Each editor handler upgrades the weak window, then routes through
-/// [`run_command`] so the read-after-write and panel refresh happen in one
-/// place. The profiler callbacks are the exception: they mutate shell-local UI
-/// state (`profiler_ui`) or the live engine's profiler config (`renderer`) only,
-/// and the per-frame timer re-syncs the panel, so they deliberately bypass
-/// [`run_command`]. The pending reparent source is held here (UI-thread only) so
-/// "Mark" / "Move Into" can be a deterministic two-step without drag-and-drop.
-/// `project_root` is the project directory the asset import/move file dialogs
-/// open in and rebase against.
-fn wire_actions(
-    window: &MainWindow,
-    host: &Rc<RefCell<EditorHost>>,
-    project_root: &Rc<PathBuf>,
-    launcher: &Rc<LauncherService>,
-    renderer: &Rc<RefCell<ViewportRenderer>>,
-    play_renderer: &Rc<RefCell<ViewportRenderer>>,
-    dock: &Rc<RefCell<DockState>>,
-    profiler_ui: &Rc<RefCell<ProfilerUiState>>,
-    play_backend: &Rc<RefCell<RuntimePlayBackend>>,
-    play_state: &Rc<RefCell<PlaySessionState>>,
-    playing: &Rc<RefCell<bool>>,
-    paused: &Rc<RefCell<bool>>,
-    managed_editor: &Rc<ManagedEditorDeclarations>,
-    viewport_frame_requests: &Rc<RefCell<u8>>,
-    asset_preview_frame_requests: &Rc<RefCell<u8>>,
-    game_view_frame_requests: &Rc<RefCell<u8>>,
-    build_tx: std::sync::mpsc::Sender<BuildScriptsCompletion>,
-    platform_build_tx: std::sync::mpsc::Sender<PlatformBuildMessage>,
-    active_build: &Rc<RefCell<Option<(EditorJobId, BuildCancelHandle)>>>,
-    pending_play_after_build: &Rc<RefCell<Option<EditorJobId>>>,
-) {
-    wire_world_actions(
-        window,
-        host,
-        play_backend,
-        managed_editor,
-        viewport_frame_requests,
-        asset_preview_frame_requests,
-    );
-
-    wire_inspector_actions(
-        window,
-        host,
-        play_backend,
-        playing,
-        asset_preview_frame_requests,
-    );
-
-    wire_project_actions(window, host, project_root, launcher);
-    wire_shell_actions(window, host);
-
-    wire_play_actions(
-        window,
-        host,
-        project_root,
-        renderer,
-        play_renderer,
-        dock,
-        play_backend,
-        play_state,
-        playing,
-        paused,
-        viewport_frame_requests,
-        game_view_frame_requests,
-        active_build,
-        pending_play_after_build,
-        &build_tx,
-    );
-
-    wire_build_actions(
-        window,
-        host,
-        project_root,
-        dock,
-        active_build,
-        &build_tx,
-        &platform_build_tx,
-    );
-
-    wire_game_view_actions(window);
-
-    wire_timeline_actions(window, host);
-    wire_asset_actions(window, host, project_root, renderer);
-
-    wire_console_actions(window, host, renderer);
-    wire_profiler_actions(window, profiler_ui, renderer);
 }
 
 #[cfg(test)]
