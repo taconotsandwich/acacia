@@ -563,9 +563,9 @@ fn managed_define_contract_report(root: &Path) -> Result<EnginePackageContextRep
     }
 
     for path in [
-        "crates/acacia-dev/src/main.rs",
+        "crates/acacia-dev/src/engine_packages.rs",
         "crates/acacia-launcher/src/lib.rs",
-        "crates/acacia-editor-shell/src/app.rs",
+        "crates/acacia-editor-shell/src/app/startup_packages.rs",
         "dotnet/Acacia/Engine/Acacia.Engine.csproj",
         "dotnet/Acacia/Editor/Acacia.Editor.csproj",
     ] {
@@ -585,7 +585,7 @@ fn managed_define_contract_report(root: &Path) -> Result<EnginePackageContextRep
 
     Ok(EnginePackageContextReport {
         name: "managed-defines",
-        manifest: root.join("crates/acacia-dev/src/main.rs"),
+        manifest: root.join("crates/acacia-dev/src/engine_packages.rs"),
         mismatches,
     })
 }
