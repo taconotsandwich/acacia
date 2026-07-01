@@ -4,167 +4,22 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::{FfiEntity, FfiVec3};
 
-use acacia_physics::{Collider, ColliderProps, CombineMode, PhysicsMaterial};
+use acacia_physics::{Collider, ColliderProps};
 
-pub const COLLIDER_TYPE_SPHERE: u8 = 0;
-pub const COLLIDER_TYPE_BOX: u8 = 1;
-pub const COLLIDER_TYPE_CAPSULE: u8 = 2;
-pub const COLLIDER_TYPE_CYLINDER: u8 = 3;
-pub const COLLIDER_TYPE_CONE: u8 = 4;
-pub const COLLIDER_TYPE_CONVEX_HULL: u8 = 5;
-pub const COLLIDER_TYPE_TRIMESH: u8 = 6;
-pub const COLLIDER_TYPE_HEIGHTFIELD: u8 = 7;
+mod helpers;
+mod types;
 
-const COLLIDER_KIND_KEY: &str = "acacia.collider3d.kind";
-const COLLIDER_PROPS_KEY: &str = "acacia.collider3d.props";
-const COLLIDER_BOX_KEY: &str = "acacia.collider3d.box";
-const COLLIDER_SPHERE_KEY: &str = "acacia.collider3d.sphere";
-const COLLIDER_CAPSULE_KEY: &str = "acacia.collider3d.capsule";
-const COLLIDER_CYLINDER_KEY: &str = "acacia.collider3d.cylinder";
-const COLLIDER_CONE_KEY: &str = "acacia.collider3d.cone";
-
-/// FFI-safe collider properties (flattened PhysicsMaterial into top-level fields).
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiColliderProps {
-    pub offset: FfiVec3,
-    pub friction: f32,
-    pub restitution: f32,
-    pub density: f32,
-    pub contact_skin: f32,
-    pub is_trigger: u8,
-    pub friction_combine: u8,
-    pub restitution_combine: u8,
-}
-
-/// FFI-safe box collider shape data.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiBoxCollider {
-    pub half_extents: FfiVec3,
-}
-
-/// FFI-safe sphere collider shape data.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiSphereCollider {
-    pub radius: f32,
-}
-
-/// FFI-safe capsule collider shape data.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiCapsuleCollider {
-    pub half_height: f32,
-    pub radius: f32,
-}
-
-/// FFI-safe cylinder collider shape data.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiCylinderCollider {
-    pub half_height: f32,
-    pub radius: f32,
-}
-
-/// FFI-safe cone collider shape data.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiConeCollider {
-    pub half_height: f32,
-    pub radius: f32,
-}
-
-fn combine_mode_to_u8(mode: CombineMode) -> u8 {
-    match mode {
-        CombineMode::Average => 0,
-        CombineMode::Minimum => 1,
-        CombineMode::Maximum => 2,
-        CombineMode::Multiply => 3,
-    }
-}
-
-fn invalid_collider<T>(message: &str) -> Result<T, StatusCode> {
-    set_last_error(message);
-    Err(StatusCode::InvalidArgument)
-}
-
-fn require_finite(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() {
-        return invalid_collider(&format!("{name} must be finite"));
-    }
-    Ok(value)
-}
-
-fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() || value < 0.0 {
-        return invalid_collider(&format!("{name} must be finite and non-negative"));
-    }
-    Ok(value)
-}
-
-fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() || value <= 0.0 {
-        return invalid_collider(&format!("{name} must be finite and greater than zero"));
-    }
-    Ok(value)
-}
-
-fn u8_to_combine_mode(v: u8) -> Result<CombineMode, StatusCode> {
-    match v {
-        0 => Ok(CombineMode::Average),
-        1 => Ok(CombineMode::Minimum),
-        2 => Ok(CombineMode::Maximum),
-        3 => Ok(CombineMode::Multiply),
-        _ => invalid_collider("invalid collider material combine mode"),
-    }
-}
-
-impl From<ColliderProps> for FfiColliderProps {
-    fn from(props: ColliderProps) -> Self {
-        FfiColliderProps {
-            offset: FfiVec3 {
-                x: props.offset.x,
-                y: props.offset.y,
-                z: props.offset.z,
-            },
-            friction: props.material.friction,
-            restitution: props.material.restitution,
-            density: props.density,
-            contact_skin: props.contact_skin,
-            is_trigger: if props.is_trigger { 1 } else { 0 },
-            friction_combine: combine_mode_to_u8(props.material.friction_combine),
-            restitution_combine: combine_mode_to_u8(props.material.restitution_combine),
-        }
-    }
-}
-
-fn collider_props_from_ffi(ffi: FfiColliderProps) -> Result<ColliderProps, StatusCode> {
-    Ok(ColliderProps {
-        offset: glam::Vec3::new(
-            require_finite(ffi.offset.x, "collider offset x")?,
-            require_finite(ffi.offset.y, "collider offset y")?,
-            require_finite(ffi.offset.z, "collider offset z")?,
-        ),
-        is_trigger: ffi.is_trigger != 0,
-        material: PhysicsMaterial {
-            friction: require_non_negative(ffi.friction, "collider friction")?,
-            restitution: require_non_negative(ffi.restitution, "collider restitution")?,
-            friction_combine: u8_to_combine_mode(ffi.friction_combine)?,
-            restitution_combine: u8_to_combine_mode(ffi.restitution_combine)?,
-        },
-        density: require_positive(ffi.density, "collider density")?,
-        contact_skin: require_non_negative(ffi.contact_skin, "collider contact skin")?,
-    })
-}
-
-fn pending_collider_kind(entity: acacia_core::Entity) -> Option<u8> {
-    script_commands::overlay_get_value(entity, COLLIDER_KIND_KEY)
-}
-
-fn defer_collider_kind(entity: acacia_core::Entity, kind: u8) {
-    script_commands::overlay_record_value(entity, COLLIDER_KIND_KEY, kind);
-}
+use helpers::{
+    collider_props_from_ffi, defer_collider_kind, pending_collider_kind, COLLIDER_BOX_KEY,
+    COLLIDER_CAPSULE_KEY, COLLIDER_CONE_KEY, COLLIDER_CYLINDER_KEY, COLLIDER_PROPS_KEY,
+    COLLIDER_SPHERE_KEY,
+};
+pub use types::{
+    FfiBoxCollider, FfiCapsuleCollider, FfiColliderProps, FfiConeCollider, FfiCylinderCollider,
+    FfiSphereCollider, COLLIDER_TYPE_BOX, COLLIDER_TYPE_CAPSULE, COLLIDER_TYPE_CONE,
+    COLLIDER_TYPE_CONVEX_HULL, COLLIDER_TYPE_CYLINDER, COLLIDER_TYPE_HEIGHTFIELD,
+    COLLIDER_TYPE_SPHERE, COLLIDER_TYPE_TRIMESH,
+};
 
 /// Copy the entity's `ColliderProps` into `out`.
 ///
