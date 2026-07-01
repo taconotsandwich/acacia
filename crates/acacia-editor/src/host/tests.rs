@@ -70,9 +70,14 @@ impl PlayModeBackend for LogPlayBackend {
 #[test]
 fn inspector_schema_values_are_split_from_route_dispatch() {
     let route_src = include_str!("routes/inspection.rs");
+    let args_src = include_str!("routes/inspection/args.rs");
     let schema_src = include_str!("routes/inspection/schema.rs");
     let scripts_src = include_str!("routes/inspection/scripts.rs");
 
+    assert!(
+        route_src.contains("#[path = \"inspection/args.rs\"]\nmod args;"),
+        "inspection routes must keep request argument parsing in a focused submodule"
+    );
     assert!(
         route_src.contains("#[path = \"inspection/schema.rs\"]\nmod schema;"),
         "inspection routes must keep schema/value conversion in a focused submodule"
@@ -104,6 +109,21 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
         assert!(
             !route_src.contains(&format!("fn {helper}(")),
             "inspection route dispatch must not own script helper `{helper}`"
+        );
+    }
+    for helper in [
+        "node_targets_arg",
+        "component_type_arg",
+        "property_path_arg",
+        "inspector_editor_descriptor_arg",
+    ] {
+        assert!(
+            args_src.contains(&format!("pub(super) fn {helper}(")),
+            "inspection args module must own `{helper}`"
+        );
+        assert!(
+            !route_src.contains(&format!("fn {helper}(")),
+            "inspection route dispatch must not own argument helper `{helper}`"
         );
     }
 }
