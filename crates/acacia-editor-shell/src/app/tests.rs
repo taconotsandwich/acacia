@@ -2295,6 +2295,76 @@ fn node_asset_inspector_actions_are_not_ui_package_owned() {
     }
 }
 
+#[test]
+fn animation_and_timeline_actions_are_package_split() {
+    let app_src = include_str!("../app.rs");
+    let action_registry_src = include_str!("action_registry.rs");
+    let animation_actions_src = include_str!("animation_actions.rs");
+    let timeline_actions_src = include_str!("timeline_actions.rs");
+    let floating_forwarders_src = include_str!("floating_forwarders.rs");
+
+    assert!(
+        app_src.contains(
+            "#[cfg(feature = \"editor-package-acacia-animation\")]\nmod animation_actions;"
+        ) && app_src.contains(
+            "#[cfg(feature = \"editor-package-acacia-timeline\")]\nmod timeline_actions;"
+        ),
+        "Animation and Timeline action modules must be compiled by their package features"
+    );
+    assert!(
+        action_registry_src.contains("#[cfg(feature = \"editor-package-acacia-animation\")]\nuse super::animation_actions::wire_animation_actions;")
+            && action_registry_src.contains("#[cfg(feature = \"editor-package-acacia-animation\")]\n    wire_animation_actions(window, host);")
+            && action_registry_src.contains("#[cfg(feature = \"editor-package-acacia-timeline\")]\nuse super::timeline_actions::wire_timeline_actions;")
+            && action_registry_src.contains("#[cfg(feature = \"editor-package-acacia-timeline\")]\n    wire_timeline_actions(window, host);"),
+        "action registry must wire Animation and Timeline callbacks under separate package features"
+    );
+    for token in [
+        "on_create_animation_clip",
+        "on_animation_set_sample_rate",
+        "on_animation_set_key_duration",
+    ] {
+        assert!(
+            animation_actions_src.contains(token),
+            "Animation action module must own `{token}`"
+        );
+        assert!(
+            !timeline_actions_src.contains(token),
+            "Timeline action module must not own Animation callback `{token}`"
+        );
+    }
+    assert!(
+        timeline_actions_src.contains("on_create_timeline")
+            && timeline_actions_src.contains("on_timeline_add_track")
+            && timeline_actions_src.contains("on_timeline_scrub"),
+        "Timeline action module must own Timeline asset and scrub callbacks"
+    );
+    for (feature, callback) in [
+        (
+            "editor-package-acacia-animation",
+            "on_animation_set_sample_rate",
+        ),
+        (
+            "editor-package-acacia-animation",
+            "on_animation_set_key_duration",
+        ),
+        (
+            "editor-package-acacia-animation",
+            "on_create_animation_clip",
+        ),
+        ("editor-package-acacia-timeline", "on_create_timeline"),
+    ] {
+        let callback_index = floating_forwarders_src
+            .find(callback)
+            .unwrap_or_else(|| panic!("floating forwarders must mention `{callback}`"));
+        let prefix_start = callback_index.saturating_sub(90);
+        assert!(
+            floating_forwarders_src[prefix_start..callback_index]
+                .contains(&format!("#[cfg(feature = \"{feature}\")]")),
+            "floating forwarder `{callback}` must be gated by `{feature}`"
+        );
+    }
+}
+
 /// The editor has one live-world hierarchy and one asset-local structure
 /// surface. Asset Structure owns opened Node assets, UI documents, and CSS
 /// stylesheets, so the old split Node/UI hierarchy panel ids must not return.

@@ -178,11 +178,13 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
         value
     );
     forward2!(on_edit_asset_field, invoke_edit_asset_field, field, value);
+    #[cfg(feature = "editor-package-acacia-animation")]
     forward1!(
         on_animation_set_sample_rate,
         invoke_animation_set_sample_rate,
         value
     );
+    #[cfg(feature = "editor-package-acacia-animation")]
     forward2!(
         on_animation_set_key_duration,
         invoke_animation_set_key_duration,
@@ -349,7 +351,9 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     forward0!(on_create_folder, invoke_create_folder);
     forward0!(on_create_material, invoke_create_material);
     forward1!(on_create_data_asset, invoke_create_data_asset, type_name);
+    #[cfg(feature = "editor-package-acacia-animation")]
     forward0!(on_create_animation_clip, invoke_create_animation_clip);
+    #[cfg(feature = "editor-package-acacia-timeline")]
     forward0!(on_create_timeline, invoke_create_timeline);
     #[cfg(feature = "editor-package-acacia-ui")]
     forward0!(on_create_ui_document, invoke_create_ui_document);

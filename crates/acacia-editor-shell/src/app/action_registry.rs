@@ -16,6 +16,8 @@ use crate::viewport::ViewportRenderer;
 use crate::viewport_base::ViewportRenderer;
 use crate::MainWindow;
 
+#[cfg(feature = "editor-package-acacia-animation")]
+use super::animation_actions::wire_animation_actions;
 use super::app_state::ProfilerUiState;
 use super::asset_actions::wire_asset_actions;
 use super::build_actions::wire_build_actions;
@@ -28,6 +30,7 @@ use super::play_session::PlaySessionState;
 use super::profiler_actions::wire_profiler_actions;
 use super::project_actions::wire_project_actions;
 use super::shell_actions::wire_shell_actions;
+#[cfg(feature = "editor-package-acacia-timeline")]
 use super::timeline_actions::wire_timeline_actions;
 use super::world_actions::wire_world_actions;
 
@@ -107,6 +110,9 @@ pub(super) fn wire_actions(
 
     wire_game_view_actions(window);
 
+    #[cfg(feature = "editor-package-acacia-animation")]
+    wire_animation_actions(window, host);
+    #[cfg(feature = "editor-package-acacia-timeline")]
     wire_timeline_actions(window, host);
     wire_asset_actions(window, host, project_root, renderer);
 

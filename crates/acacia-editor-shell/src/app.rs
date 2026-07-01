@@ -22,6 +22,8 @@ use crate::*;
 use acacia_editor_runtime::RuntimePlayBackend;
 
 mod action_registry;
+#[cfg(feature = "editor-package-acacia-animation")]
+mod animation_actions;
 mod app_state;
 mod asset_actions;
 mod build_actions;
@@ -63,6 +65,7 @@ mod startup_context;
 mod startup_host;
 mod startup_packages;
 mod surface_sync;
+#[cfg(feature = "editor-package-acacia-timeline")]
 mod timeline_actions;
 mod viewport_input;
 mod viewport_preview;
