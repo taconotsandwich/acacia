@@ -1,5 +1,5 @@
 use acacia_input::{
-    ActionId, ActionValue, ActionValueType, ControlId, DeviceId, InputProvider, InputResource,
+    ActionId, ActionValue, ActionValueType, DeviceId, InputProvider, InputResource,
     SchemeChangedEvent,
 };
 
@@ -11,19 +11,13 @@ use acacia_scripting_core::{
     FfiVec2,
 };
 
+mod helpers;
+
+use helpers::{control_id_for, decode_str, write_str_to_buffer};
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/// # Safety
-/// `ptr` must point to valid UTF-8 bytes of length `len`, or be null.
-unsafe fn decode_str<'a>(ptr: *const u8, len: i32) -> Option<&'a str> {
-    if ptr.is_null() || len < 0 {
-        return None;
-    }
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
-    std::str::from_utf8(bytes).ok()
-}
 
 fn lookup_action(input: &InputResource, name: &str) -> Option<ActionId> {
     input.interner.lookup(name).map(ActionId)
@@ -41,26 +35,6 @@ fn action_id_from_ffi(action_id: u64) -> Option<ActionId> {
 
 fn lookup_action_value_type(input: &InputResource, action_id: ActionId) -> Option<ActionValueType> {
     input.action_maps.action_value_type(action_id).cloned()
-}
-
-fn control_id_for(input: &InputResource, path: &str) -> Option<ControlId> {
-    input.interner.lookup(path).map(ControlId)
-}
-
-/// # Safety
-/// `out_ptr` must point to a writable byte buffer of `out_capacity`, or be null.
-unsafe fn write_str_to_buffer(value: &str, out_ptr: *mut u8, out_capacity: i32) -> i32 {
-    if out_capacity < 0 {
-        return 0;
-    }
-    let bytes = value.as_bytes();
-    let required = bytes.len() as i32;
-    if out_ptr.is_null() || out_capacity == 0 {
-        return required;
-    }
-    let to_write = (required as usize).min(out_capacity as usize);
-    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, to_write) };
-    required
 }
 
 fn action_value_to_ffi_control_value(value: &ActionValue) -> FfiControlValue {
