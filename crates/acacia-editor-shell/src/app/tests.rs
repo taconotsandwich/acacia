@@ -2236,6 +2236,36 @@ fn hierarchy_rows_have_no_active_toggle() {
     );
 }
 
+#[test]
+fn node_asset_inspector_actions_are_not_ui_package_owned() {
+    let app_src = include_str!("../app.rs");
+    let inspector_actions_src = include_str!("inspector_actions.rs");
+    let node_asset_actions_src = include_str!("inspector_node_asset_actions.rs");
+    let ui_actions_src = include_str!("inspector_ui_actions.rs");
+
+    assert!(
+        app_src.contains("mod inspector_node_asset_actions;")
+            && !app_src.contains(
+                "#[cfg(feature = \"editor-package-acacia-ui\")]\nmod inspector_node_asset_actions;"
+            ),
+        "Node asset inspector actions must be available without the UI package"
+    );
+    assert!(
+        inspector_actions_src.contains("wire_node_asset_inspector_actions(window, host);"),
+        "main inspector wiring must register Node asset edit actions unconditionally"
+    );
+    assert!(
+        node_asset_actions_src.contains("on_edit_node_asset_field")
+            && node_asset_actions_src.contains("set_node_asset_node_field"),
+        "Node asset edit callback must live in the Node asset inspector action module"
+    );
+    assert!(
+        !ui_actions_src.contains("on_edit_node_asset_field")
+            && !ui_actions_src.contains("set_node_asset_node_field"),
+        "UI inspector actions must not own package-neutral Node asset editing"
+    );
+}
+
 /// The editor has one live-world hierarchy and one asset-local structure
 /// surface. Asset Structure owns opened Node assets, UI documents, and CSS
 /// stylesheets, so the old split Node/UI hierarchy panel ids must not return.

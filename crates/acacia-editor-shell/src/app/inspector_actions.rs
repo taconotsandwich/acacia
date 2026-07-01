@@ -12,6 +12,7 @@ use super::command_helpers::{apply_live_node_edit, note_settings_apply_on_next_p
 use super::inspector_helpers::{
     array_path_from_field_key, component_array_op_from, layer_mask_bit_set, reparent_mark_status,
 };
+use super::inspector_node_asset_actions::wire_node_asset_inspector_actions;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::inspector_ui_actions::wire_ui_document_inspector_actions;
 use super::model_helpers::{id_vec, string_model};
@@ -231,6 +232,7 @@ pub(super) fn wire_inspector_actions(
     wire_ui_document_inspector_actions(window, host, asset_preview_frame_requests);
     #[cfg(not(feature = "editor-package-acacia-ui"))]
     let _ = asset_preview_frame_requests;
+    wire_node_asset_inspector_actions(window, host);
 
     // Pure per-row decode for the layer-mask checklist (window-local, like the
     // floating copy in `dock_floating_panel`).
