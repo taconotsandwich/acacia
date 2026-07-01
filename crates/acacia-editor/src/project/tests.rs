@@ -190,6 +190,35 @@ fn timeline_document_helpers_are_split_from_timeline_authoring() {
     }
 }
 
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[test]
+fn timeline_default_authoring_is_split_from_timeline_commands() {
+    let timeline_src = include_str!("timeline.rs");
+    let defaults_src = include_str!("timeline/defaults.rs");
+
+    assert!(
+        timeline_src.contains("#[path = \"timeline/defaults.rs\"]\nmod defaults;"),
+        "timeline module must keep default binding/keyframe authoring in a focused submodule"
+    );
+    for token in [
+        "pub(super) fn timeline_default_binding_target(",
+        "pub(super) fn timeline_scene_transforms(",
+        "pub(super) fn timeline_ensure_binding_slot(",
+        "pub(super) fn timeline_apply_default_keyframes(",
+        "fn timeline_keyframe_inline(",
+        "fn timeline_ramp_keyframes(",
+    ] {
+        assert!(
+            defaults_src.contains(token),
+            "timeline defaults module must own `{token}`"
+        );
+        assert!(
+            !timeline_src.contains(token),
+            "timeline command module must not own default authoring helper `{token}`"
+        );
+    }
+}
+
 #[test]
 fn project_asset_import_and_mesh_creation_are_split_from_facade() {
     let project_src = include_str!("../project.rs");
