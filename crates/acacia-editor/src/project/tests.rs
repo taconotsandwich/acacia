@@ -13,6 +13,51 @@ use image::{Delay, Frame, Rgba, RgbaImage};
 use uuid::Uuid;
 
 #[test]
+fn animation_and_timeline_project_modules_are_package_split() {
+    let project_src = include_str!("../project.rs");
+    let animation_src = include_str!("animation.rs");
+    let timeline_src = include_str!("timeline.rs");
+    let lifecycle_src = include_str!("asset_lifecycle.rs");
+
+    assert!(
+        project_src.contains(
+            "#[cfg(feature = \"editor-package-acacia-animation\")]\n#[path = \"project/animation.rs\"]\nmod animation;"
+        ) && project_src.contains(
+            "#[cfg(feature = \"editor-package-acacia-timeline\")]\n#[path = \"project/timeline.rs\"]\nmod timeline;"
+        ),
+        "project Animation and Timeline modules must compile behind separate package features"
+    );
+    for token in [
+        "create_animation_clip_asset",
+        "animation_clip2d_set_sample_rate",
+        "animation_clip3d_set_sample_rate",
+        "animation_clip_inspector_fields",
+        "selected_animation_view",
+    ] {
+        assert!(
+            animation_src.contains(token),
+            "project Animation module must own `{token}`"
+        );
+        assert!(
+            !timeline_src.contains(token),
+            "project Timeline module must not own Animation token `{token}`"
+        );
+    }
+    assert!(
+        timeline_src.contains("create_timeline_asset")
+            && timeline_src.contains("timeline_add_track")
+            && timeline_src.contains("selected_timeline_view")
+            && !animation_src.contains("selected_timeline_view"),
+        "project Timeline module must own Timeline creation, edits, and selection"
+    );
+    assert!(
+        lifecycle_src.contains("use super::animation::animation_clip_inspector_fields;")
+            && lifecycle_src.contains("use super::timeline::timeline_inspector_fields;"),
+        "asset lifecycle must source Animation and Timeline inspector rows from their owning modules"
+    );
+}
+
+#[test]
 fn player_build_args_maps_options_to_cli_flags() {
     // Defaults: dev profile, host target, not headless.
     assert_eq!(

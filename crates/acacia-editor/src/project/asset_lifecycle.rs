@@ -10,6 +10,8 @@ use acacia_project::manifest::ProjectManifest;
 use crate::data_fields::DataAssetManifest;
 use crate::state::{AssetEntry, AssetLifecycleState, EditorState, InspectorField};
 
+#[cfg(feature = "editor-package-acacia-animation")]
+use super::animation::animation_clip_inspector_fields;
 use super::data_inspector::{data_inspector_fields, data_kind_label, data_type_name_for_entry};
 use super::import_inspector::import_inspector_fields;
 use super::material_inspector::material_inspector_fields;
@@ -18,8 +20,6 @@ use super::paths::{
     resolve_asset_source_file, source_path_from_registry_path, write_project_file_atomically,
 };
 use super::scripts::EDITOR_SCRIPT_OUTPUT_DIR;
-#[cfg(feature = "editor-package-acacia-animation")]
-use super::timeline::animation_clip_inspector_fields;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::timeline::timeline_inspector_fields;
 use super::video_inspector::video_inspector_fields;

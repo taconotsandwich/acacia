@@ -28,6 +28,9 @@ use crate::state::{NodeDimension, ScriptBehaviorEntry, ScriptDimension};
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 use crate::state::{TimelineClipView, TimelineSampleEdit, TimelineSampleValue, TimelineTrackView};
 
+#[cfg(feature = "editor-package-acacia-animation")]
+#[path = "project/animation.rs"]
+mod animation;
 #[path = "project/asset_create.rs"]
 mod asset_create;
 #[path = "project/asset_field_dispatch.rs"]
@@ -63,10 +66,7 @@ mod paths;
 mod scripts;
 #[path = "project/settings.rs"]
 mod settings;
-#[cfg(any(
-    feature = "editor-package-acacia-animation",
-    feature = "editor-package-acacia-timeline"
-))]
+#[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "project/timeline.rs"]
 mod timeline;
 #[path = "project/toml_edit_value.rs"]
@@ -76,6 +76,15 @@ mod toml_edit_value;
 mod ui_authoring;
 #[path = "project/video_inspector.rs"]
 mod video_inspector;
+#[cfg(all(test, feature = "editor-package-acacia-animation"))]
+use animation::animation_clip_inspector_fields;
+#[cfg(feature = "editor-package-acacia-animation")]
+pub use animation::create_animation_clip_asset;
+#[cfg(feature = "editor-package-acacia-animation")]
+pub(crate) use animation::{
+    animation_clip2d_set_key_duration, animation_clip2d_set_sample_rate,
+    animation_clip3d_set_sample_rate, selected_animation_view,
+};
 pub use asset_create::{create_data_asset, create_material_asset};
 pub use asset_field_dispatch::set_project_asset_field_journaled;
 pub(super) use asset_lifecycle::{
@@ -132,17 +141,12 @@ use scripts::{
 pub use settings::set_project_setting_journaled;
 #[cfg(test)]
 use std::process::Command;
-#[cfg(test)]
-use timeline::animation_clip_inspector_fields;
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub use timeline::create_timeline_asset;
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 use timeline::parse_timeline_tracks;
 #[cfg(all(test, feature = "editor-package-acacia-timeline"))]
 use timeline::sample_timeline_table;
-#[cfg(feature = "editor-package-acacia-animation")]
-pub(crate) use timeline::{
-    animation_clip2d_set_key_duration, animation_clip2d_set_sample_rate,
-    animation_clip3d_set_sample_rate, selected_animation_view,
-};
 #[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) use timeline::{
     apply_timeline_sample, sample_selected_timeline, selected_timeline_view,
@@ -312,49 +316,6 @@ pub fn create_project_script_asset(
     Ok(())
 }
 
-/// Generate a primitive mesh (cube/sphere/plane/capsule), write it to
-/// `assets/meshes/<name>.mesh` in the ACM runtime format, and import it so it
-/// becomes a fully loadable `Mesh` asset (cache + registry). Returns the new
-/// asset's project-relative path and id. This lets the editor create geometry
-/// without an external modeling tool.
-/// Create an empty animation-clip asset at `assets/animations/<name>.acaciadata`
-/// and reconcile it into the registry. Returns the project-relative path. The
-/// clip starts with no skeleton and no tracks; the Animation window inspects it
-/// as an animation-clip context rather than a timeline asset.
-#[cfg(feature = "editor-package-acacia-animation")]
-pub fn create_animation_clip_asset(
-    state: &mut EditorState,
-    name: &str,
-    duration: f32,
-    sample_rate: f32,
-) -> Result<String, EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let stem = normalize_asset_stem(name)?;
-    let relative_path = format!("assets/animations/{stem}.acaciadata");
-    let clip_path = project_dir.join(&relative_path);
-    if clip_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(
-            clip_path.display().to_string(),
-        ));
-    }
-    if let Some(parent) = clip_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let source = format!(
-        "type = \"AnimationClip3D\"\n\
-         schema = \"acacia.animation_clip_3d.v1\"\n\
-         duration = {}\n\
-         sample_rate = {}\n\
-         loop_mode = \"Once\"\n",
-        duration.max(0.0),
-        sample_rate.max(1.0)
-    );
-    std::fs::write(&clip_path, source)?;
-    state.set_assets(load_asset_registry(&project_dir)?);
-    state.report_info(format!("Created animation clip {stem}."), "assets");
-    Ok(relative_path)
-}
-
 /// The `type` header value that marks an `.acaciadata` file as a timeline.
 ///
 /// A timeline is a typed data asset (`.acaciadata`) whose `type` header is
@@ -380,61 +341,11 @@ fn is_animation_clip_data_type(type_header: &str) -> bool {
     )
 }
 
-/// The timeline document schema id the C# `TimelineTomlLoader` requires
-/// (`schema = "acacia.timeline.v1"`); mirrors `TimelineAsset.V1Schema`. Written
-/// on creation so an editor-authored timeline loads through the strict runtime
-/// loader without a separate migration step.
-#[cfg(feature = "editor-package-acacia-timeline")]
-const TIMELINE_SCHEMA_V1: &str = "acacia.timeline.v1";
-
-/// Create an empty timeline asset at `assets/timelines/<name>.acaciadata`.
-///
-/// The document is a typed data asset: a `type = "Timeline"` header followed by
-/// the timeline document fields (`schema` + `duration` plus explicit empty
-/// `bindings` / `tracks` / `markers` / `groups` arrays) at the top level, the
-/// shape consumed by `TimelineTomlText.LoadAsset`. The `schema` key is required
-/// by the runtime loader; the empty arrays give the timeline editor stable
-/// top-level collections to populate.
-#[cfg(feature = "editor-package-acacia-timeline")]
-pub fn create_timeline_asset(
-    state: &mut EditorState,
-    name: &str,
-    duration: f32,
-) -> Result<String, EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let stem = normalize_asset_stem(name)?;
-    let relative_path = format!("assets/timelines/{stem}.acaciadata");
-    let timeline_path = project_dir.join(&relative_path);
-    if timeline_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(
-            timeline_path.display().to_string(),
-        ));
-    }
-    if let Some(parent) = timeline_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let duration = duration.max(0.0);
-    let content = format!(
-        "type = \"{TIMELINE_DATA_TYPE}\"\n\
-         schema = \"{TIMELINE_SCHEMA_V1}\"\n\
-         duration = {duration}\n\
-         bindings = []\n\
-         tracks = []\n\
-         markers = []\n\
-         groups = []\n",
-    );
-    std::fs::write(&timeline_path, content)?;
-    // Import through the copy pipeline (not a bare registry reconcile) so the
-    // `type = "Timeline"` header is stamped onto the registry `type_name`; that is
-    // what gives a built timeline kind `Timeline` rather than the generic `Data`.
-    if let Err(err) = import_project_asset(state, &relative_path, false) {
-        let _ = std::fs::remove_file(&timeline_path);
-        return Err(err);
-    }
-    state.report_info(format!("Created timeline {stem}."), "assets");
-    Ok(relative_path)
-}
-
+/// Generate a primitive mesh (cube/sphere/plane/capsule), write it to
+/// `assets/meshes/<name>.mesh` in the ACM runtime format, and import it so it
+/// becomes a fully loadable `Mesh` asset (cache + registry). Returns the new
+/// asset's project-relative path and id. This lets the editor create geometry
+/// without an external modeling tool.
 pub fn create_primitive_mesh_asset(
     state: &mut EditorState,
     shape: &str,
@@ -481,7 +392,7 @@ pub fn create_primitive_mesh_asset(
 }
 
 /// Validate an asset file stem (single path segment, no extension/separators).
-fn normalize_asset_stem(name: &str) -> Result<String, EditorProjectError> {
+pub(super) fn normalize_asset_stem(name: &str) -> Result<String, EditorProjectError> {
     let trimmed = name.trim();
     if trimmed.is_empty()
         || trimmed.contains('/')
