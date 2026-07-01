@@ -15,9 +15,7 @@ use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::FfiVideoPlayer;
 use acacia_scripting_core::StatusCode;
 
-use acacia_video::{PlaybackState, VideoClip, VideoPlayer, VideoRenderMode, WorldVideoTextures};
-
-use crate::ffi::asset::typed_asset_handle;
+use acacia_video::{PlaybackState, VideoPlayer, VideoRenderMode, WorldVideoTextures};
 
 /// Generic-overlay key for deferred `VideoPlayer` transport writes.
 const VIDEO_PLAYER_KEY: &str = "acacia.video_player.value";
@@ -48,7 +46,9 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiVideoPlayer, is_prepared) == 53);
 };
 
+mod clip;
 mod events;
+pub use clip::{acacia_video_player_clear_clip, acacia_video_player_set_clip};
 pub use events::acacia_video_events_read;
 
 #[derive(Clone, Copy)]
@@ -267,67 +267,6 @@ pub unsafe extern "C" fn acacia_video_player_set(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn acacia_video_player_set_clip(
-    entity: FfiEntity,
-    asset_handle: u64,
-) -> StatusCode {
-    let Some(handle) = typed_asset_handle::<VideoClip>(asset_handle) else {
-        set_last_error("asset handle is not a VideoClip");
-        return StatusCode::InvalidArgument;
-    };
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component_mut::<VideoPlayer>(e) {
-            Some(vp) => {
-                vp.set_clip(handle);
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error(&format!("entity has no {COMPONENT_NAME}"));
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn acacia_video_player_clear_clip(entity: FfiEntity) -> StatusCode {
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component_mut::<VideoPlayer>(e) {
-            Some(vp) => {
-                vp.clear_clip();
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error(&format!("entity has no {COMPONENT_NAME}"));
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-#[no_mangle]
 pub unsafe extern "C" fn acacia_video_player_seek(entity: FfiEntity, seconds: f64) -> StatusCode {
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -394,7 +333,7 @@ mod tests {
     use acacia_material::MaterialStore;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
     use acacia_scripting_core::FfiVideoEvent;
-    use acacia_video::{VideoCodec, VideoEventKind, VideoFrame, VideoState};
+    use acacia_video::{VideoClip, VideoCodec, VideoEventKind, VideoFrame, VideoState};
 
     use crate::ffi::asset::{alloc_asset_handle, release_asset_handle};
 
