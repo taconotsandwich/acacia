@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use acacia_console::{ConsoleTracingLayer, LogCollector};
 use acacia_editor::project::BuildCancelHandle;
-use acacia_editor::recent::LauncherService;
 use acacia_editor::service::EditorJobId;
 #[cfg(test)]
 use acacia_editor::service::{EditorCommandResult, EditorService};
@@ -20,7 +19,6 @@ use tracing_subscriber::util::SubscriberInitExt;
 use crate::dock::bind::DockState;
 use crate::thumbnails::ThumbnailCache;
 use crate::*;
-use acacia_editor_manifest::build_builtin_manifest;
 use acacia_editor_runtime::RuntimePlayBackend;
 
 mod action_registry;
@@ -58,6 +56,7 @@ mod selection_helpers;
 mod shell_actions;
 mod smoke_checks;
 mod smoke_mode;
+mod startup_context;
 mod startup_host;
 mod startup_packages;
 mod surface_sync;
@@ -93,10 +92,9 @@ use self::game_view::{
 use self::live_response::encode_png;
 #[cfg(test)]
 use self::live_route::{parse_live_route, LiveRoute, LiveSurface, PlayAction};
-use self::managed_declarations::{
-    load_managed_editor_declarations, managed_menu_entries, managed_window_panels,
-    node_create_menu_entries,
-};
+use self::managed_declarations::managed_window_panels;
+#[cfg(test)]
+use self::managed_declarations::{managed_menu_entries, node_create_menu_entries};
 #[cfg(test)]
 use self::play_session::play_can_step_one_state;
 use self::play_session::PlaySessionState;
@@ -124,11 +122,9 @@ use self::project_paths::{
 use self::project_settings::project_settings_categories;
 use self::recent_projects::refresh_recent_project_rows;
 use self::refresh::apply_refresh;
-use self::startup_host::{build_startup_host, startup_project_path};
+use self::startup_context::create_startup_context;
 #[cfg(test)]
 use self::startup_packages::missing_editor_packages_for_project;
-use self::startup_packages::validate_startup_editor_package_support;
-use self::surface_sync::sync_all_surfaces;
 #[cfg(test)]
 use self::viewport_input::{play_key_name, play_text_input};
 use self::viewport_input::{wire_viewport_input, ViewportInput};
@@ -191,61 +187,14 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with(ConsoleTracingLayer::new(log_tx))
         .try_init();
 
-    // Build the editor host from the configured startup project so the panels
-    // show real project data. The host lives behind a shared handle so every
-    // action callback can borrow it on the UI thread.
-    let startup_project_root = startup_project_path();
-    validate_startup_editor_package_support(&startup_project_root).map_err(|err| {
-        std::io::Error::new(
-            std::io::ErrorKind::Other,
-            format!("editor package check failed: {err}"),
-        )
-    })?;
-    let smoke_mode =
-        std::env::var_os("ACACIA_EDITOR_SHELL_SMOKE").is_some_and(|value| value == "1");
-    let host = Rc::new(RefCell::new(build_startup_host(
-        &startup_project_root,
-        smoke_mode,
-    )?));
-    let managed_editor = Rc::new(load_managed_editor_declarations().map_err(|err| {
-        std::io::Error::new(
-            std::io::ErrorKind::Other,
-            format!("managed editor startup failed: {err}"),
-        )
-    })?);
-    let snapshot = host.borrow().service().snapshot();
-
-    // Project root for the native file dialog. Asset paths are project-relative,
-    // so import/move closures rebase the dialog's absolute pick against this.
-    let project_root = Rc::new(startup_project_root);
-
-    // Recent-projects launcher backing the File menu's Open Project / Recent
-    // Projects section. Persists to `~/Library/Application Support/acacia/
-    // editor-recents.toml`; the startup project is registered into the list so
-    // the editor it was launched from is itself a recent. Shared into the action
-    // closures via an `Rc`.
-    let launcher = Rc::new(LauncherService::new());
-    if let Err(err) = launcher.register_existing_project(project_root.as_path()) {
-        // A recents failure must never abort startup -- the editor opens fine
-        // without a populated Recent Projects list.
-        eprintln!("acacia-editor-shell: could not register startup project in recents: {err}");
-    }
-
-    let window = MainWindow::new()?;
-    window.window().set_maximized(true);
-    {
-        let bridge = window.global::<EditorBridge>();
-        let manifest = host
-            .borrow()
-            .service()
-            .component_manifest()
-            .cloned()
-            .unwrap_or_else(build_builtin_manifest);
-        bridge.set_node_create_menu_entries(node_create_menu_entries(&managed_editor, &manifest));
-        bridge.set_managed_menu_items(managed_menu_entries(&managed_editor));
-        sync_package_capabilities_for_project(&bridge, project_root.as_path());
-    }
-    sync_all_surfaces(&window, &snapshot);
+    let startup = create_startup_context()?;
+    let smoke_mode = startup.smoke_mode;
+    let host = startup.host;
+    let managed_editor = startup.managed_editor;
+    let snapshot = startup.snapshot;
+    let project_root = startup.project_root;
+    let launcher = startup.launcher;
+    let window = startup.window;
 
     if smoke_mode {
         return smoke_mode::run_smoke_mode(
