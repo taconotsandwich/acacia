@@ -136,6 +136,41 @@ fn project_script_asset_creation_is_split_into_scripts_module() {
 }
 
 #[test]
+fn project_engine_data_type_classifiers_are_split_from_facade() {
+    let project_src = include_str!("../project.rs");
+    let data_types_src = include_str!("data_types.rs");
+
+    assert!(
+        project_src.contains("#[path = \"project/data_types.rs\"]\nmod data_types;"),
+        "project facade must keep engine data type classifiers in a focused module"
+    );
+    for token in [
+        "pub(super) const TIMELINE_DATA_TYPE",
+        "pub(super) const ANIMATION_CLIP_2D_DATA_TYPE",
+        "pub(super) const ANIMATION_CLIP_3D_DATA_TYPE",
+        "pub(super) fn is_timeline_type(",
+        "pub(super) fn is_animation_clip_data_type(",
+    ] {
+        assert!(
+            data_types_src.contains(token),
+            "data_types module must own `{token}`"
+        );
+    }
+    for token in [
+        "const TIMELINE_DATA_TYPE",
+        "const ANIMATION_CLIP_2D_DATA_TYPE",
+        "const ANIMATION_CLIP_3D_DATA_TYPE",
+        "fn is_timeline_type(",
+        "fn is_animation_clip_data_type(",
+    ] {
+        assert!(
+            !project_src.contains(token),
+            "project facade must not own data type token `{token}`"
+        );
+    }
+}
+
+#[test]
 fn player_build_args_maps_options_to_cli_flags() {
     // Defaults: dev profile, host target, not headless.
     assert_eq!(
