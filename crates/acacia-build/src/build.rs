@@ -46,6 +46,10 @@ mod runtime_stage;
 mod runtime_toolchain;
 #[path = "build/wasm.rs"]
 mod wasm;
+#[path = "build/web_boot.rs"]
+mod web_boot;
+#[path = "build/web_bridge.rs"]
+mod web_bridge;
 #[path = "build/web_bundle.rs"]
 mod web_bundle;
 #[path = "build/web_managed.rs"]
@@ -82,11 +86,11 @@ use runtime_stage::step_link;
 #[cfg(test)]
 use wasm::locked_wasm_bindgen_version_from_str;
 #[cfg(test)]
+use web_boot::write_dotnet_boot_config;
+#[cfg(test)]
+use web_bridge::emit_web_browser_exports_cs;
+#[cfg(test)]
 use web_bundle::{copy_web_public_assets, write_web_bundle_files};
-#[cfg(test)]
-use web_managed::emit_web_browser_exports_cs;
-#[cfg(test)]
-use web_managed::write_dotnet_boot_config;
 
 pub fn cmd_build(
     project_dir: &Path,

@@ -194,6 +194,44 @@ fn browser_managed_builds_are_owned_by_web_managed_module() {
 }
 
 #[test]
+fn web_bridge_and_boot_config_are_split_from_web_managed_orchestrator() {
+    let build_src = include_str!("../build.rs");
+    let web_managed_src = include_str!("web_managed.rs");
+    let web_bridge_src = include_str!("web_bridge.rs");
+    let web_boot_src = include_str!("web_boot.rs");
+
+    for module in ["mod web_bridge;", "mod web_boot;"] {
+        assert!(
+            build_src.contains(module),
+            "build module graph must declare `{module}`"
+        );
+    }
+    for token in [
+        "fn write_web_bridge_artifacts",
+        "fn emit_web_browser_exports_cs",
+    ] {
+        assert!(
+            web_bridge_src.contains(token),
+            "web_bridge must own `{token}`"
+        );
+        assert!(
+            !web_managed_src.contains(token),
+            "web_managed orchestrator must not own `{token}`"
+        );
+    }
+    for token in [
+        "fn write_dotnet_boot_config",
+        "fn web_cache_token_for_files",
+    ] {
+        assert!(web_boot_src.contains(token), "web_boot must own `{token}`");
+        assert!(
+            !web_managed_src.contains(token),
+            "web_managed orchestrator must not own `{token}`"
+        );
+    }
+}
+
+#[test]
 fn web_browser_exports_guard_script_boundaries() {
     let generated = emit_web_browser_exports_cs();
     for name in [
