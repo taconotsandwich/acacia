@@ -814,31 +814,18 @@ pub use schemes::{
     acacia_input_active_scheme, acacia_input_drain_scheme_changes, acacia_input_set_scheme,
 };
 
-#[no_mangle]
-pub extern "C" fn acacia_input_has_keyboard() -> FfiBool {
-    FfiBool::TRUE
-}
+mod system;
 
-#[no_mangle]
-pub extern "C" fn acacia_input_has_mouse() -> FfiBool {
-    FfiBool::TRUE
-}
+pub use system::{
+    acacia_input_get_frame_number, acacia_input_get_frame_timestamp, acacia_input_has_keyboard,
+    acacia_input_has_mouse,
+};
 
 mod contexts;
 
 pub use contexts::{
     acacia_input_context_consumer_bit, acacia_input_pop_context, acacia_input_push_context,
 };
-
-#[no_mangle]
-pub extern "C" fn acacia_input_get_frame_number() -> u64 {
-    with_world(|world| world.resource::<InputResource>().frame).unwrap_or(0)
-}
-
-#[no_mangle]
-pub extern "C" fn acacia_input_get_frame_timestamp() -> f64 {
-    with_world(|world| world.resource::<InputResource>().time).unwrap_or(0.0)
-}
 
 mod events;
 
