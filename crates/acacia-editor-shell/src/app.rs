@@ -35,6 +35,7 @@ mod console_actions;
 mod dock_actions;
 mod floating_forwarders;
 mod game_view;
+mod game_view_input;
 mod inspector_actions;
 mod inspector_component_actions;
 mod inspector_helpers;

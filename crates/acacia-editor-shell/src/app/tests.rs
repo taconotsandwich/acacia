@@ -2757,6 +2757,36 @@ fn viewport_is_world_only_and_asset_preview_owns_asset_scope() {
 }
 
 #[test]
+fn game_view_input_is_split_from_world_viewport_input() {
+    let app_src = include_str!("../app.rs");
+    let viewport_input_src = include_str!("viewport_input.rs");
+    let game_view_input_src = include_str!("game_view_input.rs");
+
+    assert!(
+        app_src.contains("mod game_view_input;"),
+        "Game View input forwarding must have a focused app module"
+    );
+    assert!(
+        viewport_input_src.contains("wire_game_view_input(window, input, playing, play_backend);"),
+        "world viewport input wiring must delegate Game View input forwarding"
+    );
+    for callback in [
+        "on_game_view_pointer",
+        "on_game_view_moved",
+        "on_game_view_key",
+    ] {
+        assert!(
+            game_view_input_src.contains(callback),
+            "Game View input module must own `{callback}`"
+        );
+        assert!(
+            !viewport_input_src.contains(callback),
+            "world viewport input module must not own `{callback}`"
+        );
+    }
+}
+
+#[test]
 fn asset_preview_context_has_real_preview_paths() {
     let app_src = include_str!("../app.rs");
     let preview_src = include_str!("viewport_preview.rs");
