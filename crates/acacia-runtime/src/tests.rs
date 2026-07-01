@@ -785,6 +785,32 @@ fn coreclr_managed_hosting_is_split_from_managed_scripts_root() {
     );
 }
 
+#[test]
+fn nativeaot_managed_hosting_is_split_from_managed_scripts_root() {
+    let managed_scripts_src = include_str!("managed_scripts.rs");
+    let nativeaot_src = include_str!("managed_scripts/nativeaot.rs");
+
+    assert!(
+        managed_scripts_src.contains("mod nativeaot;"),
+        "managed scripts root must register the focused NativeAOT host module"
+    );
+    for token in [
+        "load_native_scripts",
+        "ManagedNativeRuntimeResource",
+        "open_native_runtime",
+        "first_native_script_library",
+    ] {
+        assert!(
+            nativeaot_src.contains(token),
+            "nativeaot module must own `{token}`"
+        );
+    }
+    assert!(
+        !managed_scripts_src.contains("fn load_native_scripts"),
+        "managed scripts root must not own NativeAOT hosting"
+    );
+}
+
 // Builds the sibling acacia-dylib `test-plugin` fixture (manifest name
 // `test_plugin`, exports `add`/`get_value`) and returns its compiled dylib
 // path. Mirrors crates/acacia-dylib/tests/phase_gate.rs:5-27.
