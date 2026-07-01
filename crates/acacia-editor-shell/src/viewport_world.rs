@@ -1,14 +1,12 @@
-use std::path::Path;
-
-use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::GlobalTransform3D;
-use acacia_node::file::{component_storage_key, encode_component_payload};
-use acacia_node::{expand_project_node_instances, NodeComponentRegistry, NodeFile, NodePlugin};
+use acacia_node::NodePlugin;
 use acacia_render::RenderPipeline;
 
 #[path = "viewport_world/assets.rs"]
 mod assets;
+#[path = "viewport_world/canonicalize.rs"]
+mod canonicalize;
 #[path = "viewport_world/pipeline.rs"]
 mod pipeline;
 
@@ -28,6 +26,7 @@ mod ui;
 mod video;
 
 pub use assets::{hydrate_material_assets, hydrate_mesh_assets};
+pub use canonicalize::{canonicalize_node_file, canonicalize_project_node_file};
 #[cfg(feature = "editor-package-acacia-ui")]
 pub use ui::hydrate_ui_document_assets;
 
@@ -84,78 +83,12 @@ fn route_editor_viewport_features_through_composite(app: &mut App) {
     render3d::add_composite_feature(&mut pipeline);
 }
 
-pub fn canonicalize_node_file(
-    node_file: &NodeFile,
-    registry: &NodeComponentRegistry,
-    keep_scripts: bool,
-) -> (NodeFile, Vec<String>) {
-    let mut warnings = Vec::new();
-    let mut out = node_file.clone();
-    for node in &mut out.nodes {
-        let mut canonical = toml::Table::new();
-        for (name, value) in node.components.iter() {
-            if name.parse::<DescriptorId>().is_ok() {
-                canonical.insert(name.clone(), value.clone());
-                continue;
-            }
-            let descriptor = registry.get_by_name(name).or_else(|| {
-                DescriptorKey::new(name.clone())
-                    .ok()
-                    .and_then(|key| registry.get_by_descriptor_key(&key))
-            });
-            match descriptor {
-                Some(descriptor) => {
-                    match encode_component_payload(&descriptor.component_descriptor, value.clone())
-                    {
-                        Ok(payload) => {
-                            canonical
-                                .insert(component_storage_key(descriptor.descriptor.id), payload);
-                        }
-                        Err(err) => warnings.push(format!(
-                            "Skipped component '{name}' on '{}': {err}",
-                            node.name
-                        )),
-                    }
-                }
-                None => warnings.push(format!(
-                    "Skipped component '{name}' on '{}': no runtime descriptor registered.",
-                    node.name
-                )),
-            }
-        }
-        node.components = canonical;
-
-        if !keep_scripts && !node.scripts.is_empty() {
-            warnings.push(format!(
-                "Scripts on '{}' are not executed in the Viewport.",
-                node.name
-            ));
-            node.scripts = toml::Table::new();
-        }
-    }
-    (out, warnings)
-}
-
-pub fn canonicalize_project_node_file(
-    node_file: &NodeFile,
-    registry: &NodeComponentRegistry,
-    keep_scripts: bool,
-    project_root: &Path,
-) -> Result<(NodeFile, Vec<String>), String> {
-    let (expanded, metas) = expand_project_node_instances(node_file.clone(), project_root)
-        .map_err(|err| format!("node instance expansion failed: {err}"))?;
-    let (out, mut warnings) = canonicalize_node_file(&expanded, registry, keep_scripts);
-    for meta in metas {
-        warnings.extend(meta.warnings);
-    }
-    Ok((out, warnings))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use acacia_core::AssetId;
     use acacia_loader::Handle;
+    use acacia_node::NodeComponentRegistry;
 
     #[test]
     fn editor_viewport_app_registers_ui_preview_path() {
