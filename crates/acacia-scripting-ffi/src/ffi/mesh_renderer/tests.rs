@@ -5,7 +5,7 @@ mod tests {
     #[cfg(feature = "acacia-animation")]
     use acacia_animation::{MorphTargetData, MorphTargetRef, MorphWeights};
     use acacia_ecs::world::World;
-    use acacia_render::SkinnedMeshRenderer;
+    use acacia_render::{Decal, DecalChannels, SkinnedMeshRenderer};
 
     use super::*;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
