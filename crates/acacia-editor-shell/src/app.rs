@@ -34,6 +34,7 @@ mod floating_forwarders;
 mod game_view;
 mod inspector_actions;
 mod inspector_helpers;
+#[cfg(feature = "editor-package-acacia-ui")]
 mod inspector_ui_actions;
 mod live_control;
 mod live_response;
