@@ -57,6 +57,41 @@ fn animation_and_timeline_project_modules_are_package_split() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[test]
+fn timeline_sampling_is_split_from_timeline_authoring() {
+    let timeline_src = include_str!("timeline.rs");
+    let sampling_src = include_str!("timeline/sampling.rs");
+
+    assert!(
+        timeline_src.contains("#[path = \"timeline/sampling.rs\"]\nmod sampling;"),
+        "timeline module must keep scrub sampling in a focused submodule"
+    );
+    assert!(
+        timeline_src.contains(
+            "pub(crate) use sampling::{apply_timeline_sample, sample_selected_timeline};"
+        ),
+        "timeline module must re-export sampler entry points through the existing API"
+    );
+    for token in [
+        "pub(in crate::project) fn sample_timeline_table(",
+        "pub(crate) fn sample_selected_timeline(",
+        "pub(crate) fn apply_timeline_sample(",
+        "struct TimelineSampleClip",
+        "struct TimelineVec3Pool",
+        "struct TimelineQuatPool",
+    ] {
+        assert!(
+            sampling_src.contains(token),
+            "timeline sampler module must own `{token}`"
+        );
+        assert!(
+            !timeline_src.contains(token),
+            "timeline authoring module must not own sampler token `{token}`"
+        );
+    }
+}
+
 #[test]
 fn project_asset_import_and_mesh_creation_are_split_from_facade() {
     let project_src = include_str!("../project.rs");
