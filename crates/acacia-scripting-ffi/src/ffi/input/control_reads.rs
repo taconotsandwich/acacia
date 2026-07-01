@@ -78,47 +78,6 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
     }
 }
 
-mod action_history;
-
-pub use action_history::{
-    acacia_input_consume, acacia_input_get_phase, acacia_input_phase_duration,
-    acacia_input_press_count, acacia_input_read_history, acacia_input_read_history_with_payloads,
-    acacia_input_was_performed_within, acacia_input_was_released_within,
-};
-
-mod raw_keyboard;
-
-pub use raw_keyboard::{
-    acacia_input_keyboard_is_down, acacia_input_keyboard_is_held, acacia_input_keyboard_is_up,
-    acacia_input_keyboard_text,
-};
-
-mod raw_mouse;
-
-pub use raw_mouse::{
-    acacia_input_mouse_delta, acacia_input_mouse_is_down, acacia_input_mouse_is_held,
-    acacia_input_mouse_is_up, acacia_input_mouse_locked, acacia_input_mouse_position,
-    acacia_input_mouse_scroll_delta, acacia_input_mouse_visible,
-};
-
-mod raw_gamepad;
-
-pub use raw_gamepad::{
-    acacia_input_gamepad_axis, acacia_input_gamepad_count, acacia_input_gamepad_is_connected,
-    acacia_input_gamepad_is_down, acacia_input_gamepad_is_held, acacia_input_gamepad_is_up,
-    acacia_input_gamepad_model, acacia_input_gamepad_name,
-};
-
-mod device_inventory;
-
-pub use device_inventory::{
-    acacia_input_device_control_binding_kind, acacia_input_device_control_count,
-    acacia_input_device_control_name, acacia_input_device_control_value_kind,
-    acacia_input_device_control_value_schema_hash, acacia_input_device_control_value_type_id,
-    acacia_input_device_count, acacia_input_device_id, acacia_input_device_name,
-    acacia_input_device_type,
-};
-
 /// # Safety
 /// `path_ptr` must point to valid UTF-8 bytes of length `path_len`, and
 /// `out_value` must point to writable storage.

@@ -1,16 +1,8 @@
 use acacia_input::{ActionId, ActionValue, ActionValueType, InputResource};
 
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::{
-    FfiActionEvent, FfiActionPhase, FfiBool, FfiControlValue, FfiGamepadModel, FfiIntentEntry,
-    FfiVec2,
-};
+use acacia_scripting_core::FfiControlValue;
 
 mod helpers;
-
-use helpers::decode_str;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -188,9 +180,27 @@ pub use action_state::{
     acacia_input_was_performed, acacia_input_was_pressed, acacia_input_was_released,
 };
 
+mod action_history;
+
+pub use action_history::{
+    acacia_input_consume, acacia_input_get_phase, acacia_input_phase_duration,
+    acacia_input_press_count, acacia_input_read_history, acacia_input_read_history_with_payloads,
+    acacia_input_was_performed_within, acacia_input_was_released_within,
+};
+
 mod control_reads;
 
 pub use control_reads::{acacia_input_read_control, acacia_input_read_control_custom};
+
+mod device_inventory;
+
+pub use device_inventory::{
+    acacia_input_device_control_binding_kind, acacia_input_device_control_count,
+    acacia_input_device_control_name, acacia_input_device_control_value_kind,
+    acacia_input_device_control_value_schema_hash, acacia_input_device_control_value_type_id,
+    acacia_input_device_count, acacia_input_device_id, acacia_input_device_name,
+    acacia_input_device_type,
+};
 
 mod schemes;
 
@@ -214,6 +224,29 @@ pub use contexts::{
 mod events;
 
 pub use events::{acacia_input_drain_events, acacia_input_drain_events_with_payloads};
+
+mod raw_keyboard;
+
+pub use raw_keyboard::{
+    acacia_input_keyboard_is_down, acacia_input_keyboard_is_held, acacia_input_keyboard_is_up,
+    acacia_input_keyboard_text,
+};
+
+mod raw_mouse;
+
+pub use raw_mouse::{
+    acacia_input_mouse_delta, acacia_input_mouse_is_down, acacia_input_mouse_is_held,
+    acacia_input_mouse_is_up, acacia_input_mouse_locked, acacia_input_mouse_position,
+    acacia_input_mouse_scroll_delta, acacia_input_mouse_visible,
+};
+
+mod raw_gamepad;
+
+pub use raw_gamepad::{
+    acacia_input_gamepad_axis, acacia_input_gamepad_count, acacia_input_gamepad_is_connected,
+    acacia_input_gamepad_is_down, acacia_input_gamepad_is_held, acacia_input_gamepad_is_up,
+    acacia_input_gamepad_model, acacia_input_gamepad_name,
+};
 
 mod cursor;
 
