@@ -22,10 +22,12 @@ mod engine_paths;
 mod fs;
 #[path = "build/managed.rs"]
 mod managed;
+#[path = "build/managed_field_scanner.rs"]
+mod managed_field_scanner;
 #[path = "build/managed_packages.rs"]
 mod managed_packages;
-#[path = "build/managed_tools.rs"]
-mod managed_tools;
+#[path = "build/managed_source_generator.rs"]
+mod managed_source_generator;
 #[path = "build/native_plugins.rs"]
 mod native_plugins;
 #[path = "build/packages.rs"]
@@ -61,7 +63,7 @@ use fs::{copy_dir_recursive, walk_files};
 use managed::msbuild_property_arg;
 use managed::step_compile_csharp;
 #[cfg(test)]
-use managed_tools::inject_source_generator_targets_with_extra_compile;
+use managed_source_generator::inject_source_generator_targets_with_extra_compile;
 use native_plugins::step_build_native_plugins;
 use packages::step_resolve_packages;
 use runtime::step_compile_runtime;

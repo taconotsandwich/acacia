@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 
+use super::managed_field_scanner::{generate_field_map_for_nativeaot, run_field_scanner_required};
 use super::managed_packages::{compile_package_scripts, ensure_web_has_no_package_script_exports};
-use super::managed_tools::{
-    ensure_source_generator_dll, generate_field_map_for_nativeaot, inject_source_generator_targets,
-    run_field_scanner_required,
+use super::managed_source_generator::{
+    ensure_source_generator_dll, inject_source_generator_targets,
 };
 use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::build_web_csharp_project;
