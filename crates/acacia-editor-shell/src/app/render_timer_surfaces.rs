@@ -38,6 +38,13 @@ pub(super) struct WorldViewportSurfaceTick {
     pub(super) advanced: bool,
 }
 
+pub(super) struct GameViewSurfaceTick {
+    pub(super) frame: Option<SurfaceFrame>,
+    pub(super) camera_status: Option<String>,
+    pub(super) play_error: Option<String>,
+    pub(super) advanced: bool,
+}
+
 pub(super) fn drive_world_viewport_surface(
     window: &MainWindow,
     host: &Rc<RefCell<EditorHost>>,
@@ -245,6 +252,106 @@ pub(super) fn drive_asset_preview_surface(
             height: renderer.height(),
         }),
         error,
+        advanced: true,
+    }
+}
+
+pub(super) fn drive_game_view_surface(
+    host: &Rc<RefCell<EditorHost>>,
+    renderer: &Rc<RefCell<ViewportRenderer>>,
+    frame_requests: &Rc<RefCell<u8>>,
+    visible: bool,
+    render_surface: Option<RenderBufferMetrics>,
+    stepping: bool,
+    live_frame: Option<&LivePlayFrame>,
+    playing: bool,
+    scrubbing: bool,
+) -> GameViewSurfaceTick {
+    let mut renderer = renderer.borrow_mut();
+    let content_pending = visible && viewport_needs_startup_render(&renderer.debug_stats());
+    let drive_continuously = (stepping && visible) || content_pending;
+    let live_frame_available = live_frame.is_some();
+    let mut size_changed = false;
+
+    if let Some(metrics) = render_surface.filter(|_| visible) {
+        let (width, height) = metrics.size();
+        let old_size = (renderer.width(), renderer.height());
+        renderer.resize_display(width, height, metrics.scale_factor);
+        if (width, height) != old_size {
+            size_changed = true;
+            request_viewport_frames(frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+        }
+    }
+
+    if visible
+        && renderer.has_pending_readback()
+        && editor_surface_can_poll_pending_readback(drive_continuously, live_frame_available)
+    {
+        if let Some(bytes) = renderer.poll_pending_frame() {
+            return GameViewSurfaceTick {
+                frame: Some(SurfaceFrame {
+                    bytes,
+                    width: renderer.width(),
+                    height: renderer.height(),
+                }),
+                camera_status: Some(renderer.runtime_camera_status()),
+                play_error: None,
+                advanced: true,
+            };
+        }
+    }
+
+    let requested_frames = *frame_requests.borrow();
+    let should_render = editor_surface_should_render(
+        drive_continuously,
+        visible,
+        requested_frames,
+        size_changed,
+        live_frame_available,
+    );
+    if !should_render {
+        return GameViewSurfaceTick {
+            frame: None,
+            camera_status: None,
+            play_error: None,
+            advanced: false,
+        };
+    }
+
+    let mut play_error = None;
+    if let Some(frame) = live_frame {
+        if let Err(err) = renderer.apply_runtime_snapshot(&frame.live, &frame.ui_canvases) {
+            play_error = Some(format!("game view snapshot apply failed: {err}"));
+        }
+    } else if !playing && !scrubbing {
+        match host.borrow().service().to_node_file() {
+            Ok(world) => {
+                if let Err(err) = renderer.reload_runtime_world(&world) {
+                    play_error = Some(format!("game view reload failed: {err}"));
+                }
+            }
+            Err(err) => {
+                play_error = Some(format!("game view serialize failed: {err}"));
+            }
+        }
+    }
+
+    if !drive_continuously {
+        let mut requests = frame_requests.borrow_mut();
+        if *requests > 0 {
+            *requests -= 1;
+        }
+    }
+
+    let bytes = renderer.render_runtime();
+    GameViewSurfaceTick {
+        frame: visible.then(|| SurfaceFrame {
+            bytes,
+            width: renderer.width(),
+            height: renderer.height(),
+        }),
+        camera_status: Some(renderer.runtime_camera_status()),
+        play_error,
         advanced: true,
     }
 }

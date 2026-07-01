@@ -29,21 +29,18 @@ use super::play_session::{
     play_should_step_state, viewport_should_consume_play_snapshot, PlaySessionState,
 };
 use super::render_timer_surfaces::{
-    drive_asset_preview_surface, drive_world_viewport_surface, SurfaceFrame,
+    drive_asset_preview_surface, drive_game_view_surface, drive_world_viewport_surface,
+    SurfaceFrame,
 };
 use super::surface_sync::{sync_game_view_camera_status_surfaces, sync_profiler_surfaces};
 use super::viewport_input::ViewportInput;
 use super::viewport_preview::ViewportPreviewKey;
-use super::viewport_startup::viewport_needs_startup_render;
 use super::viewport_surfaces::{
     asset_preview_size_from_surfaces, game_view_size_from_surfaces,
     sync_asset_preview_frame_surfaces, sync_game_view_frame_surfaces, sync_viewport_frame_surfaces,
     viewport_size_from_surfaces,
 };
-use super::{
-    editor_surface_can_poll_pending_readback, editor_surface_should_render,
-    request_viewport_frames, EDITOR_VIEWPORT_FRAME_INTERVAL_MS, VIEWPORT_SINGLE_FRAME_REQUEST,
-};
+use super::EDITOR_VIEWPORT_FRAME_INTERVAL_MS;
 
 pub(super) fn start_viewport_timer(
     window: &MainWindow,
@@ -135,11 +132,6 @@ pub(super) fn start_viewport_timer(
             let stepping = play_should_step_state(play_state_now);
             let fly_dir = input.borrow().fly_dir();
             let camera_flying = viewport_visible && fly_dir != Vec3::ZERO;
-            let play_content_pending = game_view_visible
-                && viewport_needs_startup_render(&play_renderer.borrow().debug_stats());
-            let drive_play_continuously =
-                (stepping && game_view_visible) || play_content_pending;
-
             let scale = window.window().scale_factor();
             let (world_w_log, world_h_log) = viewport_size_from_surfaces(&window);
             let (asset_w_log, asset_h_log) = asset_preview_size_from_surfaces(&window);
@@ -162,8 +154,6 @@ pub(super) fn start_viewport_timer(
             );
 
             let mut play_error: Option<String> = None;
-            let mut play_frame_to_sync: Option<(Vec<u8>, u32, u32)> = None;
-            let mut play_camera_status: Option<String> = None;
             let mut renderer_advanced = false;
             let mut live_frame: Option<LivePlayFrame> = None;
             // Step the runtime one fixed frame per tick while play mode is
@@ -232,88 +222,23 @@ pub(super) fn start_viewport_timer(
             let asset_preview_error = asset_preview_tick.error;
             let asset_preview_frame_to_sync = asset_preview_tick.frame;
             renderer_advanced |= asset_preview_tick.advanced;
-            {
-                let mut r = play_renderer.borrow_mut();
-                let mut size_changed = false;
-
-                if let Some(metrics) = play_render_surface.filter(|_| game_view_visible) {
-                    let (dw, dh) = metrics.size();
-                    let old_size = (r.width(), r.height());
-                    r.resize_display(dw, dh, metrics.scale_factor);
-                    if (dw, dh) != old_size {
-                        size_changed = true;
-                        request_viewport_frames(
-                            &game_view_frame_requests,
-                            VIEWPORT_SINGLE_FRAME_REQUEST,
-                        );
-                    }
-                }
-
-                let pending_readback = r.has_pending_readback();
-                let steady_edit_mode = editor_surface_can_poll_pending_readback(
-                    drive_play_continuously,
-                    live_frame_available,
-                );
-                if game_view_visible && pending_readback && steady_edit_mode {
-                    if let Some(bytes) = r.poll_pending_frame() {
-                        play_frame_to_sync = Some((bytes, r.width(), r.height()));
-                        play_camera_status = Some(r.runtime_camera_status());
-                        renderer_advanced = true;
-                    }
-                } else {
-                    let requested_frames = *game_view_frame_requests.borrow();
-                    let should_render = editor_surface_should_render(
-                        drive_play_continuously,
-                        game_view_visible,
-                        requested_frames,
-                        size_changed,
-                        live_frame_available,
-                    );
-                    if should_render {
-                        if let Some(frame) = live_frame.as_ref() {
-                            if let Err(err) =
-                                r.apply_runtime_snapshot(&frame.live, &frame.ui_canvases)
-                            {
-                                play_error = Some(format!(
-                                    "game view snapshot apply failed: {err}"
-                                ));
-                            }
-                        } else if !playing_now && !*scrubbing.borrow() {
-                            // While scrubbing the timeline, the play view (when
-                            // visible alongside the world view) must not reload
-                            // the authoring scene over the previewed pose --
-                            // `preview_timeline_at` already loaded the sampled
-                            // scene into this renderer.
-                            match host.borrow().service().to_node_file() {
-                                Ok(world) => {
-                                    if let Err(err) = r.reload_runtime_world(&world) {
-                                        play_error =
-                                            Some(format!("game view reload failed: {err}"));
-                                    }
-                                }
-                                Err(err) => {
-                                    play_error =
-                                        Some(format!("game view serialize failed: {err}"));
-                                }
-                            }
-                        }
-
-                        if !drive_play_continuously {
-                            let mut requests = game_view_frame_requests.borrow_mut();
-                            if *requests > 0 {
-                                *requests -= 1;
-                            }
-                        }
-
-                        let bytes = r.render_runtime();
-                        play_camera_status = Some(r.runtime_camera_status());
-                        if game_view_visible {
-                            play_frame_to_sync = Some((bytes, r.width(), r.height()));
-                        }
-                        renderer_advanced = true;
-                    }
-                }
+            let game_view_tick = drive_game_view_surface(
+                &host,
+                &play_renderer,
+                &game_view_frame_requests,
+                game_view_visible,
+                play_render_surface,
+                stepping,
+                live_frame.as_ref(),
+                playing_now,
+                *scrubbing.borrow(),
+            );
+            if let Some(err) = game_view_tick.play_error {
+                play_error = Some(err);
             }
+            let play_frame_to_sync = game_view_tick.frame;
+            let play_camera_status = game_view_tick.camera_status;
+            renderer_advanced |= game_view_tick.advanced;
 
             // Surface any play-step error to the console now the borrows are free.
             if let Some(msg) = play_error {
@@ -337,9 +262,9 @@ pub(super) fn start_viewport_timer(
                 );
                 sync_asset_preview_frame_surfaces(&window, slint::Image::from_rgba8(buffer));
             }
-            if let Some((bytes, w, h)) = play_frame_to_sync {
+            if let Some(SurfaceFrame { bytes, width, height }) = play_frame_to_sync {
                 let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
-                    &bytes, w, h,
+                    &bytes, width, height,
                 );
                 sync_game_view_frame_surfaces(&window, slint::Image::from_rgba8(buffer));
             }
