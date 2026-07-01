@@ -8,10 +8,7 @@ use crate::dock;
 use crate::dock::bind::DockState;
 use crate::{EditorBridge, MainWindow};
 
-#[cfg(feature = "editor-package-acacia-render")]
-use crate::viewport::ViewportViewMode;
-#[cfg(not(feature = "editor-package-acacia-render"))]
-use crate::viewport_base::ViewportViewMode;
+use crate::viewport_contract::ViewportViewMode;
 
 use super::dock_actions::{find_floating_window_map, for_each_floating_window};
 use super::surface_sync::sync_hierarchies_surfaces;

@@ -602,6 +602,54 @@ fn package_capability_sync_sets_asset_creation_flags() {
 }
 
 #[test]
+fn app_viewport_types_flow_through_viewport_contract() {
+    let main_src = include_str!("../main.rs");
+    let contract_src = include_str!("../viewport_contract.rs");
+
+    assert!(
+        main_src
+            .contains("#[cfg(feature = \"editor-package-acacia-editor\")]\nmod viewport_contract;"),
+        "editor shell must expose a single viewport contract facade to app modules"
+    );
+    assert!(
+        contract_src.contains("pub use crate::viewport::{")
+            && contract_src.contains("TransformValues")
+            && contract_src.contains("ViewportDebugStats")
+            && contract_src.contains("ViewportRenderer")
+            && contract_src.contains("ViewportViewMode")
+            && contract_src.contains("pub use crate::viewport_base::{")
+            && contract_src.contains("pub use acacia_gizmos::GizmoTool;"),
+        "viewport contract must re-export the rendered and render-disabled viewport surfaces"
+    );
+
+    for (name, src) in [
+        ("action_registry.rs", include_str!("action_registry.rs")),
+        ("app_state.rs", include_str!("app_state.rs")),
+        ("asset_actions.rs", include_str!("asset_actions.rs")),
+        ("build_jobs.rs", include_str!("build_jobs.rs")),
+        ("console_actions.rs", include_str!("console_actions.rs")),
+        ("live_server.rs", include_str!("live_server.rs")),
+        ("play_actions.rs", include_str!("play_actions.rs")),
+        ("play_runtime.rs", include_str!("play_runtime.rs")),
+        ("profiler_actions.rs", include_str!("profiler_actions.rs")),
+        ("render_timer.rs", include_str!("render_timer.rs")),
+        ("script_build.rs", include_str!("script_build.rs")),
+        ("smoke_mode.rs", include_str!("smoke_mode.rs")),
+        ("viewport_input.rs", include_str!("viewport_input.rs")),
+        ("viewport_preview.rs", include_str!("viewport_preview.rs")),
+        ("viewport_startup.rs", include_str!("viewport_startup.rs")),
+        ("viewport_surfaces.rs", include_str!("viewport_surfaces.rs")),
+    ] {
+        assert!(
+            !src.contains("use crate::viewport::")
+                && !src.contains("use crate::viewport_base::")
+                && !src.contains("use acacia_gizmos::GizmoTool"),
+            "{name} must import viewport types through viewport_contract"
+        );
+    }
+}
+
+#[test]
 fn editor_package_manifest_reports_direct_launch_missing_packages() {
     let temp = tempfile::tempdir().unwrap();
     write_package_test_project(temp.path(), &["acacia-render3d"]);

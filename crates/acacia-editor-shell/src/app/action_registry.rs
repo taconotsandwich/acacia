@@ -10,10 +10,7 @@ use acacia_editor_runtime::RuntimePlayBackend;
 
 use crate::dock::bind::DockState;
 use crate::managed_editor::ManagedEditorDeclarations;
-#[cfg(feature = "editor-package-acacia-render")]
-use crate::viewport::ViewportRenderer;
-#[cfg(not(feature = "editor-package-acacia-render"))]
-use crate::viewport_base::ViewportRenderer;
+use crate::viewport_contract::ViewportRenderer;
 use crate::MainWindow;
 
 #[cfg(feature = "editor-package-acacia-animation")]

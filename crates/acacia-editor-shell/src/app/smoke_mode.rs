@@ -8,10 +8,7 @@ use slint::ComponentHandle;
 
 use crate::dock::bind::DockState;
 use crate::managed_editor::ManagedEditorDeclarations;
-#[cfg(feature = "editor-package-acacia-render")]
-use crate::viewport::ViewportRenderer;
-#[cfg(not(feature = "editor-package-acacia-render"))]
-use crate::viewport_base::ViewportRenderer;
+use crate::viewport_contract::ViewportRenderer;
 use crate::{thumbnails, EditorBridge, MainWindow};
 
 use super::app_state::{INITIAL_DOCK_H, INITIAL_DOCK_W, VIEWPORT_HEIGHT, VIEWPORT_WIDTH};

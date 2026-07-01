@@ -12,10 +12,7 @@ use slint::ComponentHandle;
 
 use crate::control;
 use crate::dock::bind::DockState;
-#[cfg(feature = "editor-package-acacia-render")]
-use crate::viewport::ViewportRenderer;
-#[cfg(not(feature = "editor-package-acacia-render"))]
-use crate::viewport_base::ViewportRenderer;
+use crate::viewport_contract::ViewportRenderer;
 use crate::MainWindow;
 
 use super::app_state::{LiveHandles, LIVE};

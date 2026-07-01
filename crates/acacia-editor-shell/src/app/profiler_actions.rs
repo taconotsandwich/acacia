@@ -5,10 +5,7 @@ use slint::ComponentHandle;
 
 use crate::{EditorBridge, MainWindow};
 
-#[cfg(feature = "editor-package-acacia-render")]
-use crate::viewport::ViewportRenderer;
-#[cfg(not(feature = "editor-package-acacia-render"))]
-use crate::viewport_base::ViewportRenderer;
+use crate::viewport_contract::ViewportRenderer;
 
 use super::ProfilerUiState;
 

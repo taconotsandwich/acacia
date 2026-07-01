@@ -12,10 +12,7 @@ use acacia_editor::service::{
 use acacia_editor::state::ConsoleEntry;
 use acacia_editor_runtime::RuntimePlayBackend;
 
-#[cfg(feature = "editor-package-acacia-render")]
-use crate::viewport::ViewportRenderer;
-#[cfg(not(feature = "editor-package-acacia-render"))]
-use crate::viewport_base::ViewportRenderer;
+use crate::viewport_contract::ViewportRenderer;
 use crate::MainWindow;
 
 use super::console::push_console_error;

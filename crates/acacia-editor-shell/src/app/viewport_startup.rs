@@ -5,10 +5,7 @@ use std::rc::Rc;
 use acacia_editor::host::EditorHost;
 use acacia_node::NodeFile;
 
-#[cfg(feature = "editor-package-acacia-render")]
-use crate::viewport::{ViewportDebugStats, ViewportRenderer};
-#[cfg(not(feature = "editor-package-acacia-render"))]
-use crate::viewport_base::{ViewportDebugStats, ViewportRenderer};
+use crate::viewport_contract::{ViewportDebugStats, ViewportRenderer};
 use crate::MainWindow;
 
 use super::console::{push_console_error, push_missing_runtime_data_notice};

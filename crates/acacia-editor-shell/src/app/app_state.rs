@@ -8,10 +8,7 @@ use acacia_editor::service::EditorJobId;
 use acacia_editor_runtime::RuntimePlayBackend;
 
 use crate::dock::bind::DockState;
-#[cfg(feature = "editor-package-acacia-render")]
-use crate::viewport::ViewportRenderer;
-#[cfg(not(feature = "editor-package-acacia-render"))]
-use crate::viewport_base::ViewportRenderer;
+use crate::viewport_contract::ViewportRenderer;
 
 use super::build_jobs::BuildScriptsCompletion;
 use super::play_session::PlaySessionState;
