@@ -6,10 +6,9 @@ use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use acacia_tween::completion::{CompletionQueueFfi, CompletionTable, TweenCompletedFfiEntry};
 use acacia_tween::ease::EaseKind;
-use acacia_tween::pool::{LoopMode, TweenData, TweenId, TweenPool, TweenState, TweenValue};
+use acacia_tween::pool::{LoopMode, TweenData, TweenId, TweenPool, TweenState};
 use acacia_tween::property::{write_interpolated_value, TweenProperty};
 use acacia_tween::registry::TweenRegistry;
-use glam::{Quat, Vec3, Vec4};
 
 /// FFI-exposed completion record. Layout matches [`TweenCompletedFfiEntry`]
 /// in the engine crate; the two are kept in sync via the bindgen layout
@@ -53,7 +52,7 @@ const LOOP_MODE_LOOP: u8 = 1;
 const LOOP_MODE_PING_PONG: u8 = 2;
 
 #[inline]
-fn ease_from_u8(value: u8) -> Option<EaseKind> {
+pub(super) fn ease_from_u8(value: u8) -> Option<EaseKind> {
     if (value as usize) < EaseKind::ALL.len() {
         Some(EaseKind::ALL[value as usize])
     } else {
@@ -83,7 +82,7 @@ fn loop_mode_to_u8(mode: LoopMode) -> u8 {
 }
 
 #[inline]
-fn loop_mode_from_u8(mode: u8, count: u32) -> Option<LoopMode> {
+pub(super) fn loop_mode_from_u8(mode: u8, count: u32) -> Option<LoopMode> {
     match mode {
         LOOP_MODE_ONCE => Some(LoopMode::Once),
         LOOP_MODE_LOOP => Some(LoopMode::Loop(count)),
@@ -101,6 +100,11 @@ mod create;
 pub use create::{
     acacia_tween_create_color, acacia_tween_create_float, acacia_tween_create_position,
     acacia_tween_create_rotation, acacia_tween_create_scale, acacia_tween_create_uniform_scale,
+};
+
+mod config;
+pub use config::{
+    acacia_tween_set_delay, acacia_tween_set_ease, acacia_tween_set_from, acacia_tween_set_loops,
 };
 
 /// Initialize the tween resources in the active World. No-op when they are
@@ -126,7 +130,7 @@ pub extern "C" fn acacia_tween_init(capacity: u32) -> StatusCode {
 }
 
 #[inline]
-fn with_tween_mut<F>(index: u32, generation: u32, f: F) -> StatusCode
+pub(super) fn with_tween_mut<F>(index: u32, generation: u32, f: F) -> StatusCode
 where
     F: FnOnce(&mut TweenData) -> StatusCode,
 {
@@ -140,76 +144,6 @@ where
         }
     });
     result.unwrap_or(StatusCode::InternalError)
-}
-
-/// Set the easing function for a live tween.
-#[no_mangle]
-pub extern "C" fn acacia_tween_set_ease(index: u32, generation: u32, ease: u8) -> StatusCode {
-    let Some(kind) = ease_from_u8(ease) else {
-        return StatusCode::InvalidArgument;
-    };
-    with_tween_mut(index, generation, |tween| {
-        tween.ease_kind = kind;
-        tween.ease_fn = kind.func();
-        StatusCode::Ok
-    })
-}
-
-/// Set the initial delay (seconds) before interpolation begins.
-#[no_mangle]
-pub extern "C" fn acacia_tween_set_delay(index: u32, generation: u32, delay: f32) -> StatusCode {
-    with_tween_mut(index, generation, |tween| {
-        tween.delay = delay;
-        StatusCode::Ok
-    })
-}
-
-/// Configure loop behaviour. `count == 0` with `Loop` or `PingPong` means
-/// infinite.
-#[no_mangle]
-pub extern "C" fn acacia_tween_set_loops(
-    index: u32,
-    generation: u32,
-    count: u32,
-    mode: u8,
-) -> StatusCode {
-    let Some(loop_mode) = loop_mode_from_u8(mode, count) else {
-        return StatusCode::InvalidArgument;
-    };
-    with_tween_mut(index, generation, |tween| {
-        tween.loop_mode = loop_mode;
-        StatusCode::Ok
-    })
-}
-
-/// Override the tween's `value_from`. The four floats are reinterpreted to
-/// match the tween's property: Position/Scale take (x,y,z) as a Vec3,
-/// Rotation takes (x,y,z,w) as a Quat, UniformScale/Float read `x` as an
-/// `f32`, and Color takes (x,y,z,w) as a Vec4.
-#[no_mangle]
-pub extern "C" fn acacia_tween_set_from(
-    index: u32,
-    generation: u32,
-    x: f32,
-    y: f32,
-    z: f32,
-    w: f32,
-) -> StatusCode {
-    with_tween_mut(index, generation, |tween| {
-        tween.value_from = match tween.property {
-            TweenProperty::Position | TweenProperty::Scale => TweenValue {
-                vec3_val: Vec3::new(x, y, z),
-            },
-            TweenProperty::Rotation => TweenValue {
-                quat_val: Quat::from_xyzw(x, y, z, w),
-            },
-            TweenProperty::UniformScale | TweenProperty::Float { .. } => TweenValue { f32_val: x },
-            TweenProperty::Color { .. } => TweenValue {
-                vec4_val: Vec4::new(x, y, z, w),
-            },
-        };
-        StatusCode::Ok
-    })
 }
 
 /// Pause a running tween. Already-paused tweens are left alone.
