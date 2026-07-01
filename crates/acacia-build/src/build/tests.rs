@@ -1,6 +1,7 @@
-use super::content_groups::{
-    parse_compression, type_name_for_registry_entry, type_name_from_path, CacheFileIndex,
+use super::content_group_assets::{
+    type_name_for_registry_entry, type_name_from_path, CacheFileIndex,
 };
+use super::content_groups::parse_compression;
 use super::native_plugins::{
     dylib_filename_for_target, native_plugin_dylib_output_path,
     native_plugin_staticlib_output_path, staticlib_filename_for_target,
@@ -135,6 +136,39 @@ fn package_script_builds_are_split_from_managed_orchestrator() {
     assert!(
         !managed_src.contains("package '{name}': compiling"),
         "managed orchestrator must not own package script build details"
+    );
+}
+
+#[test]
+fn content_group_asset_lookup_and_format_are_split_from_orchestrator() {
+    let build_src = include_str!("../build.rs");
+    let orchestrator_src = include_str!("content_groups.rs");
+    let assets_src = include_str!("content_group_assets.rs");
+    let format_src = include_str!("content_group_format.rs");
+
+    for module in ["mod content_group_assets;", "mod content_group_format;"] {
+        assert!(
+            build_src.contains(module),
+            "build module graph must declare `{module}`"
+        );
+    }
+    for token in ["struct CacheFileIndex", "fn type_name_for_registry_entry"] {
+        assert!(
+            assets_src.contains(token),
+            "content_group_assets must own `{token}`"
+        );
+        assert!(
+            !orchestrator_src.contains(token),
+            "content_groups orchestrator must not own `{token}`"
+        );
+    }
+    assert!(
+        format_src.contains("fn write_group_file"),
+        "content_group_format must own group file encoding"
+    );
+    assert!(
+        !orchestrator_src.contains("const GROUP_MAGIC"),
+        "content_groups orchestrator must not own group binary format constants"
     );
 }
 

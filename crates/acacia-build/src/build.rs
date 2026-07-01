@@ -12,6 +12,10 @@ mod assets;
 mod browser_wasm;
 #[path = "build/bundle_step.rs"]
 mod bundle_step;
+#[path = "build/content_group_assets.rs"]
+mod content_group_assets;
+#[path = "build/content_group_format.rs"]
+mod content_group_format;
 #[path = "build/content_groups.rs"]
 mod content_groups;
 #[path = "build/context.rs"]
