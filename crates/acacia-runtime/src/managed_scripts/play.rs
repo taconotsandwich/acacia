@@ -3,7 +3,7 @@ use acacia_app::App;
 use crate::coreclr_host::{shared_coreclr_engine_bridge_dll, shared_coreclr_host};
 use crate::pending_scripts::attach_pending_managed_scripts_report;
 
-use super::{
+use super::coreclr::{
     coreclr_runtime_config_stem, first_coreclr_runtime_config, ManagedCoreClrRuntimeResource,
 };
 

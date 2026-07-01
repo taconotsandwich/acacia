@@ -759,6 +759,32 @@ fn web_managed_dispatch_is_split_from_web_boot() {
     );
 }
 
+#[test]
+fn coreclr_managed_hosting_is_split_from_managed_scripts_root() {
+    let managed_scripts_src = include_str!("managed_scripts.rs");
+    let coreclr_src = include_str!("managed_scripts/coreclr.rs");
+
+    assert!(
+        managed_scripts_src.contains("mod coreclr;"),
+        "managed scripts root must register the focused CoreCLR host module"
+    );
+    for token in [
+        "load_coreclr_scripts",
+        "ManagedCoreClrRuntimeResource",
+        "first_coreclr_runtime_config",
+        "shared_coreclr_host",
+    ] {
+        assert!(
+            coreclr_src.contains(token),
+            "coreclr module must own `{token}`"
+        );
+    }
+    assert!(
+        !managed_scripts_src.contains("fn load_coreclr_scripts"),
+        "managed scripts root must not own CoreCLR hosting"
+    );
+}
+
 // Builds the sibling acacia-dylib `test-plugin` fixture (manifest name
 // `test_plugin`, exports `add`/`get_value`) and returns its compiled dylib
 // path. Mirrors crates/acacia-dylib/tests/phase_gate.rs:5-27.
