@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 use acacia_project::{manifest::ProjectManifest, scaffold};
@@ -10,10 +10,24 @@ use super::{
     EDITOR_SCRIPT_OUTPUT_DIR,
 };
 
+#[path = "build/managed.rs"]
+mod managed;
 #[path = "build/platform.rs"]
 mod platform;
 #[path = "build/process.rs"]
 mod process;
+use managed::{
+    ensure_editor_engine_dll, refresh_directory_build_props, resolve_editor_dotnet_tools,
+    run_field_scanner, EditorDotnetTools,
+};
+pub(super) use managed::{
+    ensure_source_generator_dll, managed_package_defines_for_manifest, msbuild_property_arg,
+    resolve_engine_paths, write_directory_build_props_if_available,
+};
+#[cfg(test)]
+pub(super) use managed::{
+    resolve_editor_dotnet_tools_from_candidates, workspace_root, EditorDotnetToolSource,
+};
 pub use platform::{
     prepare_platform_build_params, run_platform_build_blocking, PlatformBuildError,
     PlatformBuildParams, PlatformBuildSummary,
@@ -22,25 +36,6 @@ pub use platform::{
 pub(super) use platform::{run_streaming_command, which_on_path};
 pub(in crate::project) use process::run_cancellable_command;
 pub use process::BuildCancelHandle;
-
-pub(super) struct EditorDotnetTools {
-    pub(super) engine_paths: scaffold::EnginePaths,
-    pub(super) field_scanner_dll: Option<PathBuf>,
-    pub(super) source: EditorDotnetToolSource,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum EditorDotnetToolSource {
-    ExplicitEngineDir,
-    AppBundle,
-    Workspace,
-}
-
-impl EditorDotnetTools {
-    pub(super) fn can_rebuild_workspace_projects(&self) -> bool {
-        self.source == EditorDotnetToolSource::Workspace
-    }
-}
 
 /// Options for a player (game) build, mapped onto the `acacia build` CLI flags.
 #[derive(Debug, Clone)]
@@ -274,339 +269,4 @@ pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjec
     state.set_script_behavior_manifest(outcome.behaviors, None);
     state.mark_scripts_saved();
     Ok(())
-}
-
-pub(super) fn write_directory_build_props_if_available(
-    project_dir: &Path,
-) -> Result<(), EditorProjectError> {
-    let Some(paths) = resolve_engine_paths() else {
-        return Ok(());
-    };
-    let manifest = ProjectManifest::load(project_dir)?;
-    let package_defines = managed_package_defines_for_manifest(&manifest)?;
-    scaffold::generate_directory_build_props(project_dir, &paths, &package_defines)?;
-    Ok(())
-}
-
-fn refresh_directory_build_props(
-    project_dir: &Path,
-    tools: Option<&EditorDotnetTools>,
-    package_defines: &str,
-) -> Result<(), EditorProjectError> {
-    if let Some(tools) = tools {
-        scaffold::generate_directory_build_props(
-            project_dir,
-            &tools.engine_paths,
-            package_defines,
-        )?;
-        return Ok(());
-    }
-    if project_dir.join("Directory.Build.props").exists() {
-        return Ok(());
-    }
-    Err(EditorProjectError::EnginePathsUnavailable)
-}
-
-pub(super) fn resolve_engine_paths() -> Option<scaffold::EnginePaths> {
-    resolve_editor_dotnet_tools().map(|tools| tools.engine_paths)
-}
-
-pub(super) fn managed_package_defines_for_manifest(
-    manifest: &ProjectManifest,
-) -> Result<String, EditorProjectError> {
-    let packages = manifest.resolve_engine_packages()?;
-    Ok(acacia_engine_packages::managed_engine_package_defines(
-        &packages,
-    ))
-}
-
-pub(super) fn msbuild_property_arg(name: &str, value: &str) -> String {
-    format!("-p:{name}={}", msbuild_escape_property_value(value))
-}
-
-fn msbuild_escape_property_value(value: &str) -> String {
-    value.replace('%', "%25").replace(';', "%3B")
-}
-
-fn resolve_editor_dotnet_tools() -> Option<EditorDotnetTools> {
-    let workspace_candidates = workspace_dotnet_tool_candidates();
-
-    if let Ok(dir) = std::env::var("ACACIA_ENGINE_DIR") {
-        let mut candidates = vec![PathBuf::from(dir)];
-        candidates.extend(workspace_candidates.iter().cloned());
-        if let Some(tools) = resolve_editor_dotnet_tools_from_candidates(
-            EditorDotnetToolSource::ExplicitEngineDir,
-            &candidates,
-        ) {
-            return Some(tools);
-        }
-    }
-
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe
-            .parent()
-            .and_then(Path::parent)
-            .map(|path| path.join("lib/dotnet"))
-        {
-            if let Some(tools) = resolve_editor_dotnet_tools_from_candidates(
-                EditorDotnetToolSource::AppBundle,
-                &[dir],
-            ) {
-                return Some(tools);
-            }
-        }
-    }
-
-    if !workspace_candidates.is_empty() {
-        return resolve_editor_dotnet_tools_from_candidates(
-            EditorDotnetToolSource::Workspace,
-            &workspace_candidates,
-        );
-    }
-
-    None
-}
-
-fn workspace_dotnet_tool_candidates() -> Vec<PathBuf> {
-    let Some(workspace) = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .map(Path::to_path_buf)
-    else {
-        return Vec::new();
-    };
-    vec![
-        workspace.join("dotnet/Acacia/Engine/bin/Debug/net10.0"),
-        workspace.join("dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0"),
-        workspace.join("dotnet/Acacia/FieldScanner/bin/Debug/net10.0"),
-    ]
-}
-
-pub(super) fn resolve_editor_dotnet_tools_from_candidates(
-    source: EditorDotnetToolSource,
-    candidates: &[PathBuf],
-) -> Option<EditorDotnetTools> {
-    let engine_dll = candidates
-        .iter()
-        .map(|candidate| candidate.join("Acacia.Engine.dll"))
-        .find(|path| path.exists())?;
-
-    let source_generator_dll = candidates.iter().find_map(|candidate| {
-        [
-            candidate.join("Acacia.SourceGenerator.dll"),
-            candidate.join("analyzers/Acacia.SourceGenerator.dll"),
-        ]
-        .into_iter()
-        .find(|path| path.exists())
-    });
-
-    let field_scanner_dll = candidates
-        .iter()
-        .map(|candidate| candidate.join("FieldScanner.dll"))
-        .find(|path| path.exists());
-
-    Some(EditorDotnetTools {
-        engine_paths: scaffold::EnginePaths {
-            engine_dll,
-            source_generator_dll,
-        },
-        field_scanner_dll,
-        source,
-    })
-}
-
-/// Rebuild the Acacia source generator from source so the prebuilt analyzer DLL
-/// the script build consumes is up to date.
-///
-/// The editor's `Directory.Build.props` wires the generator in as a *prebuilt*
-/// `<Analyzer Include="…/SourceGenerator/bin/Debug/netstandard2.0/Acacia.SourceGenerator.dll" />`
-/// (see `acacia_project::scaffold::generate_directory_build_props`). MSBuild
-/// treats that path as an opaque input and never builds the generator's csproj,
-/// so an engine-side generator edit leaves a stale DLL emitting the old
-/// behaviour-manifest schema. `dotnet build -c Debug` of the csproj rebuilds it
-/// into exactly that `Debug/netstandard2.0` output the props file points at; the
-/// build is incremental (~1s when already current), so running it every time is
-/// cheap. Failures surface in the editor console like any other build failure.
-///
-/// In an installed/packaged editor with no source checkout the generator csproj
-/// is absent — there is nothing to rebuild and the shipped DLL is authoritative,
-/// so we skip silently (mirroring the NativeAOT builder's behaviour).
-pub(super) fn ensure_source_generator_dll(
-    cancel: &BuildCancelHandle,
-    working_dir: &Path,
-) -> Result<(), EditorProjectError> {
-    if cancel.is_cancelled() {
-        return Err(EditorProjectError::BuildCancelled);
-    }
-    let workspace = workspace_root();
-    let generator_project =
-        workspace.join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
-    if !generator_project.exists() {
-        return Ok(());
-    }
-
-    let mut command = Command::new("dotnet");
-    command
-        .arg("build")
-        .arg(&generator_project)
-        .arg("-c")
-        .arg("Debug")
-        .arg("--nologo")
-        .arg("-v")
-        .arg("quiet")
-        .current_dir(working_dir)
-        .env("PWD", working_dir);
-    let output = run_cancellable_command(command, cancel, |err| {
-        EditorProjectError::DotnetUnavailable(err.to_string())
-    })?;
-
-    if output.status.success() {
-        return Ok(());
-    }
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    Err(EditorProjectError::SourceGeneratorBuildFailed(format!(
-        "stdout: {}; stderr: {}",
-        stdout.trim(),
-        stderr.trim()
-    )))
-}
-
-/// Rebuild the editor-facing engine DLL so the scripts-native editor output
-/// references an `Acacia.Engine.dll` that contains editor-only reload entry
-/// points such as `ReloadBridge`.
-fn ensure_editor_engine_dll(
-    cancel: &BuildCancelHandle,
-    working_dir: &Path,
-) -> Result<(), EditorProjectError> {
-    if cancel.is_cancelled() {
-        return Err(EditorProjectError::BuildCancelled);
-    }
-    let workspace = workspace_root();
-    let engine_project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
-    if !engine_project.exists() {
-        return Ok(());
-    }
-
-    let mut command = Command::new("dotnet");
-    command
-        .arg("build")
-        .arg(&engine_project)
-        .arg("-c")
-        .arg("Debug")
-        .arg("--nologo")
-        .arg("-v")
-        .arg("quiet")
-        .arg("-p:AcaciaEditor=true")
-        .current_dir(working_dir)
-        .env("PWD", working_dir);
-    let output = run_cancellable_command(command, cancel, |err| {
-        EditorProjectError::DotnetUnavailable(err.to_string())
-    })?;
-
-    if output.status.success() {
-        return Ok(());
-    }
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    Err(EditorProjectError::EngineBuildFailed(format!(
-        "stdout: {}; stderr: {}",
-        stdout.trim(),
-        stderr.trim()
-    )))
-}
-
-fn run_field_scanner(
-    csproj: &Path,
-    output_dir: &Path,
-    field_scan_output_dir: &Path,
-    tools: Option<&EditorDotnetTools>,
-    cancel: &BuildCancelHandle,
-) -> Result<(), EditorProjectError> {
-    if cancel.is_cancelled() {
-        return Err(EditorProjectError::BuildCancelled);
-    }
-    let assembly = output_dir.join(format!("{}.dll", managed_assembly_name(csproj)));
-    if !assembly.exists() {
-        return Err(EditorProjectError::DotnetBuildFailed(format!(
-            "compiled script assembly {} was not found",
-            assembly.display()
-        )));
-    }
-
-    std::fs::create_dir_all(field_scan_output_dir)?;
-    let mut command = Command::new("dotnet");
-    if let Some(scanner_dll) = tools.and_then(|tools| tools.field_scanner_dll.as_ref()) {
-        command.arg(scanner_dll);
-    } else {
-        let workspace = workspace_root();
-        let scanner_project = workspace.join("dotnet/Acacia/FieldScanner/FieldScanner.csproj");
-        if !scanner_project.exists() {
-            return Err(EditorProjectError::FieldScannerUnavailable(
-                scanner_project.display().to_string(),
-            ));
-        }
-        command
-            .arg("run")
-            .arg("--project")
-            .arg(&scanner_project)
-            .arg("--");
-    }
-    command
-        .arg("--assembly")
-        .arg(&assembly)
-        .arg("--rust-output")
-        .arg(field_scan_output_dir)
-        .arg("--bin-output")
-        .arg(output_dir)
-        .current_dir(output_dir)
-        .env("PWD", output_dir);
-    let output = run_cancellable_command(command, cancel, |err| {
-        EditorProjectError::DotnetUnavailable(err.to_string())
-    })?;
-
-    if output.status.success() {
-        return Ok(());
-    }
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    Err(EditorProjectError::FieldScannerFailed(format!(
-        "stdout: {}; stderr: {}",
-        stdout.trim(),
-        stderr.trim()
-    )))
-}
-
-fn managed_assembly_name(csproj: &Path) -> String {
-    let stem = csproj
-        .file_stem()
-        .and_then(|value| value.to_str())
-        .unwrap_or("GameAssembly");
-    let Ok(text) = std::fs::read_to_string(csproj) else {
-        return stem.to_string();
-    };
-    let Some(start) = text.find("<AssemblyName>") else {
-        return stem.to_string();
-    };
-    let value_start = start + "<AssemblyName>".len();
-    let Some(relative_end) = text[value_start..].find("</AssemblyName>") else {
-        return stem.to_string();
-    };
-    let value = text[value_start..value_start + relative_end].trim();
-    if value.is_empty() {
-        stem.to_string()
-    } else {
-        value.to_string()
-    }
-}
-
-pub(super) fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .unwrap_or_else(|| Path::new("."))
-        .to_path_buf()
 }

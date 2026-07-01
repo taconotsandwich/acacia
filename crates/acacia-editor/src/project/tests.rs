@@ -284,6 +284,38 @@ fn project_build_process_helpers_are_split_from_script_workflow() {
 }
 
 #[test]
+fn project_build_managed_dotnet_helpers_are_split_from_script_workflow() {
+    let build_src = include_str!("build.rs");
+    let managed_src = include_str!("build/managed.rs");
+
+    assert!(
+        build_src.contains("#[path = \"build/managed.rs\"]\nmod managed;"),
+        "project build module must keep managed .NET tooling in a focused submodule"
+    );
+    for token in [
+        "pub(in crate::project) struct EditorDotnetTools",
+        "pub(in crate::project) enum EditorDotnetToolSource",
+        "pub(in crate::project) fn write_directory_build_props_if_available(",
+        "pub(super) fn refresh_directory_build_props(",
+        "pub(super) fn resolve_editor_dotnet_tools(",
+        "pub(in crate::project) fn ensure_source_generator_dll(",
+        "pub(super) fn ensure_editor_engine_dll(",
+        "pub(super) fn run_field_scanner(",
+        "fn managed_assembly_name(",
+        "pub(in crate::project) fn workspace_root(",
+    ] {
+        assert!(
+            managed_src.contains(token),
+            "managed build module must own `{token}`"
+        );
+        assert!(
+            !build_src.contains(token),
+            "script build workflow must not own managed tooling `{token}`"
+        );
+    }
+}
+
+#[test]
 fn project_asset_import_and_mesh_creation_are_split_from_facade() {
     let project_src = include_str!("../project.rs");
     let asset_import_src = include_str!("asset_import.rs");
