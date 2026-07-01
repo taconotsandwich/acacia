@@ -533,19 +533,28 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
         );
     }
     let asset_actions_src = include_str!("asset_actions.rs");
+    let asset_create_actions_src = include_str!("asset_create_actions.rs");
+    assert!(
+        asset_actions_src.contains("wire_asset_create_actions(window, host);"),
+        "generic asset actions must delegate create-menu wiring to asset_create_actions"
+    );
     let floating_forwarders_src = include_str!("floating_forwarders.rs");
     for (feature, callback) in [
         ("editor-package-acacia-render", "on_create_material"),
         ("editor-package-acacia-render3d", "on_create_primitive_mesh"),
     ] {
-        let asset_callback_index = asset_actions_src
+        assert!(
+            !asset_actions_src.contains(callback),
+            "generic asset actions must not own package-specific create callback `{callback}`"
+        );
+        let asset_callback_index = asset_create_actions_src
             .find(callback)
-            .unwrap_or_else(|| panic!("asset actions must mention `{callback}`"));
+            .unwrap_or_else(|| panic!("asset create actions must mention `{callback}`"));
         let asset_prefix_start = asset_callback_index.saturating_sub(90);
         assert!(
-            asset_actions_src[asset_prefix_start..asset_callback_index]
+            asset_create_actions_src[asset_prefix_start..asset_callback_index]
                 .contains(&format!("#[cfg(feature = \"{feature}\")]")),
-            "asset action `{callback}` must be gated by `{feature}`"
+            "asset create action `{callback}` must be gated by `{feature}`"
         );
         let forwarder_callback_index = floating_forwarders_src
             .find(callback)
