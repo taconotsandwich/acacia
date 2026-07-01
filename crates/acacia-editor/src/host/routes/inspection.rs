@@ -1,13 +1,13 @@
 #[path = "inspection/args.rs"]
 mod args;
+#[path = "inspection/registry.rs"]
+mod registry;
 #[path = "inspection/schema.rs"]
 mod schema;
 #[path = "inspection/scripts.rs"]
 mod scripts;
 
-use args::{
-    component_type_arg, inspector_editor_descriptor_arg, node_targets_arg, property_path_arg,
-};
+use args::{component_type_arg, node_targets_arg, property_path_arg};
 use schema::{
     attached_component_descriptors, component_descriptor, component_schema_value,
     inspector_context_value, missing_component_manifest_response, property_value_for_field,
@@ -15,12 +15,9 @@ use schema::{
 };
 use scripts::node_scripts_value;
 
-use crate::{
-    host::{
-        command_response, object, object_string_field, request_number, string_arg, EditorHost,
-        EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-    },
-    service::EditorCommandResult,
+use crate::host::{
+    command_response, object, request_number, string_arg, EditorHost, EditorHostErrorKind,
+    EditorHostRequest, EditorHostResponse, EditorHostValue,
 };
 
 pub(in crate::host) fn dispatch(
@@ -480,38 +477,5 @@ impl EditorHost {
                     format!("Component '{component}' is not in the descriptor manifest."),
                 )
             })
-    }
-
-    fn register_inspector_editor_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let descriptor = match inspector_editor_descriptor_arg(request) {
-            Ok(descriptor) => descriptor,
-            Err(response) => return response,
-        };
-        let EditorHostValue::Object(fields) = &descriptor else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                "Inspector editor descriptor was not an object.",
-            );
-        };
-        let id =
-            object_string_field(fields, "id").unwrap_or_else(|| "inspector-editor".to_string());
-        self.inspector_editor_registry.insert(id, descriptor);
-        command_response(
-            EditorCommandResult::succeeded(
-                "Inspector editor registered.",
-                "inspector",
-                vec![crate::service::EditorRefreshHint::Inspector],
-            ),
-            None,
-        )
-    }
-
-    fn registered_inspector_editors_route(&self) -> EditorHostResponse {
-        EditorHostResponse::success(Some(EditorHostValue::List(
-            self.inspector_editor_registry.values().cloned().collect(),
-        )))
     }
 }

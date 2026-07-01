@@ -71,12 +71,17 @@ impl PlayModeBackend for LogPlayBackend {
 fn inspector_schema_values_are_split_from_route_dispatch() {
     let route_src = include_str!("routes/inspection.rs");
     let args_src = include_str!("routes/inspection/args.rs");
+    let registry_src = include_str!("routes/inspection/registry.rs");
     let schema_src = include_str!("routes/inspection/schema.rs");
     let scripts_src = include_str!("routes/inspection/scripts.rs");
 
     assert!(
         route_src.contains("#[path = \"inspection/args.rs\"]\nmod args;"),
         "inspection routes must keep request argument parsing in a focused submodule"
+    );
+    assert!(
+        route_src.contains("#[path = \"inspection/registry.rs\"]\nmod registry;"),
+        "inspection routes must keep editor registry behavior in a focused submodule"
     );
     assert!(
         route_src.contains("#[path = \"inspection/schema.rs\"]\nmod schema;"),
@@ -131,6 +136,19 @@ fn inspector_schema_values_are_split_from_route_dispatch() {
         assert!(
             !route_src.contains(&format!("fn {helper}(")),
             "inspection route dispatch must not own argument helper `{helper}`"
+        );
+    }
+    for helper in [
+        "register_inspector_editor_route",
+        "registered_inspector_editors_route",
+    ] {
+        assert!(
+            registry_src.contains(&format!("pub(super) fn {helper}(")),
+            "inspection registry module must own `{helper}`"
+        );
+        assert!(
+            !route_src.contains(&format!("fn {helper}(")),
+            "inspection route dispatch must not own registry helper `{helper}`"
         );
     }
 }
