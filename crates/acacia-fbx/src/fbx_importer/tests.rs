@@ -49,6 +49,7 @@ fn triangulate_polygons(
 
 use super::*;
 use acacia_core::AssetId;
+use acacia_mesh::VertexFormat;
 
 // -- Unit tests for triangulation logic --
 
