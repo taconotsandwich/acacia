@@ -697,6 +697,88 @@ fn descriptor_supported_routes_are_split_from_descriptor_contracts() {
 }
 
 #[test]
+fn asset_route_descriptors_are_split_by_asset_domain() {
+    let assets_src = include_str!("routes/descriptors/assets.rs");
+    let browser_src = include_str!("routes/descriptors/assets/browser.rs");
+    let creation_src = include_str!("routes/descriptors/assets/creation.rs");
+    let editing_src = include_str!("routes/descriptors/assets/editing.rs");
+    let ui_src = include_str!("routes/descriptors/assets/ui.rs");
+
+    for module in ["browser", "creation", "editing"] {
+        assert!(
+            assets_src.contains(&format!("#[path = \"assets/{module}.rs\"]\nmod {module};")),
+            "asset descriptor dispatcher must keep `{module}` routes in a focused submodule"
+        );
+    }
+    assert!(
+        assets_src.contains(
+            "#[cfg(feature = \"editor-package-acacia-ui\")]\n#[path = \"assets/ui.rs\"]\nmod ui;"
+        ),
+        "asset descriptor dispatcher must package-gate UI asset descriptors at the module boundary"
+    );
+    assert!(
+        !assets_src.contains("route_descriptor("),
+        "asset descriptor dispatcher must not own concrete route descriptor payloads"
+    );
+    for route in [
+        "AssetImporterRegistry.GetImporters",
+        "EditorAssets.GetAssets",
+        "EditorAssets.Reimport",
+    ] {
+        assert!(
+            browser_src.contains(route),
+            "asset browser descriptor module must own `{route}`"
+        );
+        assert!(
+            !assets_src.contains(route),
+            "asset descriptor dispatcher must not own browser route `{route}`"
+        );
+    }
+    for route in [
+        "EditorAssets.Import",
+        "EditorAssets.CreatePrimitiveMesh",
+        "EditorAssets.CreateDataAsset",
+    ] {
+        assert!(
+            creation_src.contains(route),
+            "asset creation descriptor module must own `{route}`"
+        );
+        assert!(
+            !assets_src.contains(route),
+            "asset descriptor dispatcher must not own creation route `{route}`"
+        );
+    }
+    for route in [
+        "EditorAssets.Rename",
+        "EditorAssets.SetField",
+        "NodeAssets.SetNodeField",
+    ] {
+        assert!(
+            editing_src.contains(route),
+            "asset editing descriptor module must own `{route}`"
+        );
+        assert!(
+            !assets_src.contains(route),
+            "asset descriptor dispatcher must not own editing route `{route}`"
+        );
+    }
+    for route in [
+        "EditorAssets.CreateUIDocument",
+        "UIDocuments.SetStyleProperty",
+        "UIDocuments.PrepareAuthoringIds",
+    ] {
+        assert!(
+            ui_src.contains(route),
+            "UI asset descriptor module must own `{route}`"
+        );
+        assert!(
+            !assets_src.contains(route),
+            "asset descriptor dispatcher must not own UI route `{route}`"
+        );
+    }
+}
+
+#[test]
 fn host_describes_every_supported_route() {
     let mut host = EditorHost::new();
 
