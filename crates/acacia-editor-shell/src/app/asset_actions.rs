@@ -217,6 +217,7 @@ pub(super) fn wire_asset_actions(
         }
     });
 
+    #[cfg(feature = "editor-package-acacia-ui")]
     bridge.on_create_ui_document({
         let host = Rc::clone(host);
         let weak = window.as_weak();
