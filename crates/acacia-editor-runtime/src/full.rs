@@ -30,19 +30,18 @@
 use std::path::Path;
 
 use acacia_api_desc::{DescriptorId, DescriptorKey};
-use acacia_app::console_plugin::{LogReceiverResource, LogStoreResource};
+use acacia_app::console_plugin::LogReceiverResource;
 use acacia_app::{load_all_settings, App, ConsolePlugin, LayerSettings, MinimalPlugins};
-use acacia_console::{LogLevel, LogSource};
 use acacia_core::Entity;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::{
-    DynamicFieldValue, DynamicScriptFields, LocalTransform2D, LocalTransform3D,
-    PendingScriptFields, ScriptTypeId, ScriptTypeMap, World,
+    DynamicFieldValue, DynamicScriptFields, LocalTransform2D, LocalTransform3D, ScriptTypeId,
+    ScriptTypeMap, World,
 };
 use acacia_editor::play::{
     NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayLogLevel, PlayModeBackend,
-    PlayStepResult, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    PlayStepResult, RenderedFrame, ScriptReloadResult,
 };
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_gpu::{read_texture_rgba8, GpuDevice, GpuPlugin, TextureStore};
@@ -75,8 +74,10 @@ use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
 mod input;
+mod logs;
 mod project_config;
 mod render_preview;
+mod script_reload;
 mod ui_bridge;
 
 pub use input::RuntimeInputDebugState;
@@ -452,7 +453,7 @@ impl PlayModeBackend for RuntimePlayBackend {
 
         // Surface any C# logs emitted during attach (Awake/OnEnable run there).
         if let Some(session) = self.session.as_mut() {
-            logs.extend(drain_session_logs(session));
+            logs.extend(logs::drain_session_logs(session));
         }
         Ok(PlayStepResult { frame: 0, logs })
     }
@@ -494,7 +495,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             Self::clear_window_resize_flag(&mut session.app.world);
         }
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        let logs = drain_session_logs(session);
+        let logs = logs::drain_session_logs(session);
         Ok(PlayStepResult {
             frame: session.frame,
             logs,
@@ -531,57 +532,7 @@ impl PlayModeBackend for RuntimePlayBackend {
 
     fn reload_scripts(&mut self, _project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        if session.scripting.is_none() {
-            return Err(PlayError::backend(
-                "no managed scripts are running in this play session",
-            ));
-        }
-
-        let snapshot_entities = reload_snapshot_entities(&session.app.world, &session.entities);
-        let live_script_count = count_live_managed_script_slots(&session.app.world);
-        let snapshot = save_world_node(
-            &session.app.world,
-            session.node_id,
-            &session.node_name,
-            &snapshot_entities,
-        )
-        .map_err(|err| PlayError::backend(format!("script reload snapshot failed: {err}")))?;
-        let staged = stage_reload_pending_script_fields(&mut session.app.world, &snapshot)?;
-        if live_script_count > 0 && staged == 0 {
-            return Err(PlayError::backend(
-                "script reload found live script instances but no audited script field snapshot",
-            ));
-        }
-
-        let report = acacia_runtime::reload_managed_play(&mut session.app.world)
-            .map_err(|err| PlayError::backend(format!("script reload failed: {err}")))?;
-        if report.detached_scripts > 0 && report.reattached_scripts != staged {
-            return Err(PlayError::backend(format!(
-                "script reload reattached {}/{} staged scripts after detaching {} live scripts",
-                report.reattached_scripts, staged, report.detached_scripts
-            )));
-        }
-        session.entities = snapshot_entities;
-
-        let message = if report.patch_requested_without_deltas {
-            format!(
-                "Patch reload was requested, but Build Scripts produced no metadata/IL deltas; ran an explicit full reload and reattached {} script(s).",
-                report.reattached_scripts
-            )
-        } else {
-            format!(
-                "Full script reload completed; reattached {} script(s).",
-                report.reattached_scripts
-            )
-        };
-
-        Ok(ScriptReloadResult {
-            mode: match report.mode {
-                acacia_runtime::ManagedPlayScriptReloadMode::Patch => ScriptReloadMode::Patch,
-                acacia_runtime::ManagedPlayScriptReloadMode::Full => ScriptReloadMode::Full,
-            },
-            message,
-        })
+        script_reload::reload_scripts(session)
     }
 
     fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), PlayError> {
@@ -879,80 +830,6 @@ impl PlayModeBackend for RuntimePlayBackend {
     }
 }
 
-fn reload_snapshot_entities(world: &World, session_entities: &[Entity]) -> Vec<Entity> {
-    let mut entities = session_entities.to_vec();
-    for entity in world.all_entities() {
-        if world.get_entity_id(entity).is_some() && !entities.contains(&entity) {
-            entities.push(entity);
-        }
-    }
-    entities
-}
-
-fn count_live_managed_script_slots(world: &World) -> usize {
-    let Some(script_types) = world.get_resource::<ScriptTypeMap>() else {
-        return 0;
-    };
-    script_types
-        .iter_script_components()
-        .map(|(component_id, _)| world.iter_component_by_id(*component_id).count())
-        .sum()
-}
-
-fn stage_reload_pending_script_fields(
-    world: &mut World,
-    snapshot: &NodeFile,
-) -> Result<usize, PlayError> {
-    let mut staged = 0usize;
-    for node in &snapshot.nodes {
-        if node.scripts.is_empty() {
-            continue;
-        }
-        let Some(entity) = world.lookup_by_id(node.id) else {
-            continue;
-        };
-
-        let mut pending = PendingScriptFields::default();
-        for (script_name, value) in &node.scripts {
-            let bytes = if let Some(script_table) = value.as_table() {
-                if !script_table_enabled(script_table) {
-                    continue;
-                }
-                toml::to_string(&script_fields_without_metadata(script_table))
-                    .map_err(|err| {
-                        PlayError::backend(format!(
-                            "failed to serialize reload fields for script '{script_name}': {err}"
-                        ))
-                    })?
-                    .into_bytes()
-            } else {
-                toml::to_string(value)
-                    .map_err(|err| {
-                        PlayError::backend(format!(
-                            "failed to serialize reload value for script '{script_name}': {err}"
-                        ))
-                    })?
-                    .into_bytes()
-            };
-            pending.scripts.insert(script_name.clone(), bytes);
-            staged += 1;
-        }
-
-        if pending.scripts.is_empty() {
-            continue;
-        }
-        world.register_component::<PendingScriptFields>("PendingScriptFields");
-        if let Some(existing) = world.get_component_mut::<PendingScriptFields>(entity) {
-            for (script_name, bytes) in pending.scripts {
-                existing.scripts.insert(script_name, bytes);
-            }
-        } else {
-            world.add_component(entity, pending);
-        }
-    }
-    Ok(staged)
-}
-
 fn apply_node_to_live_world(world: &mut World, node: &NodeData) -> Result<(), PlayError> {
     let entity = world
         .lookup_by_id(node.id)
@@ -1212,46 +1089,6 @@ fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
             })
         })
         .unwrap_or(false)
-}
-
-/// Drain newly produced console entries (including C# `Debug.Log`) from a
-/// scripting session and convert them to [`PlayLog`]s for the editor console.
-/// Returns empty for physics-only sessions.
-fn drain_session_logs(session: &mut PlaySession) -> Vec<PlayLog> {
-    if session.scripting.is_none() {
-        return Vec::new();
-    }
-    let last_id = session.scripting.as_ref().unwrap().last_log_id;
-    let mut max_id = last_id;
-    let mut out = Vec::new();
-    if let Some(store) = session.app.world.get_resource::<LogStoreResource>() {
-        for entry in store.0.entries_since(last_id) {
-            max_id = max_id.max(entry.id);
-            out.push(PlayLog::new(
-                map_log_level(entry.level),
-                entry.message.to_string(),
-                log_source_label(&entry.source),
-            ));
-        }
-    }
-    session.scripting.as_mut().unwrap().last_log_id = max_id;
-    out
-}
-
-fn map_log_level(level: LogLevel) -> PlayLogLevel {
-    match level {
-        LogLevel::Warning => PlayLogLevel::Warn,
-        LogLevel::Error | LogLevel::Assert => PlayLogLevel::Error,
-        LogLevel::Verbose | LogLevel::Log => PlayLogLevel::Info,
-    }
-}
-
-fn log_source_label(source: &LogSource) -> String {
-    match source {
-        LogSource::CSharp { file, line } => format!("csharp:{file}:{line}"),
-        LogSource::Rust { module, .. } => format!("rust:{module}"),
-        LogSource::Engine => "engine".to_string(),
-    }
 }
 
 #[cfg(test)]
