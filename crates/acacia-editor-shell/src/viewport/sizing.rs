@@ -1,8 +1,8 @@
 use acacia_gpu::TextureStore;
 
 use super::display::{create_frame_target, sanitize_scale_factor, sync_display_resources};
-use super::readback::contain_rgba_nearest;
-use super::{opaque_black, ScreenCameraPreviewTarget, ViewportRenderer};
+use super::readback::{contain_rgba_nearest, opaque_black};
+use super::{ScreenCameraPreviewTarget, ViewportRenderer};
 
 impl ViewportRenderer {
     pub fn width(&self) -> u32 {

@@ -13,7 +13,8 @@ use crate::viewport_world::build_editor_viewport_app;
 use super::camera::spawn_editor_camera_2d;
 use super::camera::{EditorCamera, RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
 use super::display::{create_frame_target, sync_display_resources};
-use super::{gizmo, grid, opaque_black, ViewportRenderer};
+use super::readback::opaque_black;
+use super::{gizmo, grid, ViewportRenderer};
 use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {

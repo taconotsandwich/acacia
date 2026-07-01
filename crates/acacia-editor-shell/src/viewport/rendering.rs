@@ -4,8 +4,8 @@ use acacia_render::camera::{Camera3D, CameraClearMode, Projection};
 use acacia_render::components::MeshRenderer;
 
 use super::camera::{RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
-use super::readback::{poll_readback, start_texture_readback};
-use super::{opaque_black, ViewportRenderer};
+use super::readback::{opaque_black, poll_readback, start_texture_readback};
+use super::ViewportRenderer;
 
 impl ViewportRenderer {
     /// Render one frame from the current editor camera and return the last
