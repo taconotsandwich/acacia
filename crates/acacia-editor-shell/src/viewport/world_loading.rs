@@ -7,19 +7,9 @@ use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry,
 use acacia_render::camera::Camera3D;
 use acacia_render::components::MeshFilter;
 
-#[cfg(feature = "editor-package-acacia-ui")]
-use crate::viewport_world::hydrate_ui_document_assets;
-use crate::viewport_world::{
-    canonicalize_node_file, canonicalize_project_node_file, hydrate_material_assets,
-    hydrate_mesh_assets,
-};
+use crate::viewport_world::{canonicalize_node_file, canonicalize_project_node_file};
 
-#[cfg(feature = "editor-package-acacia-ui")]
-use super::assets::read_html_source_from_registry;
-use super::assets::{
-    preload_viewport_asset_handles, read_source_from_registry, viewport_asset_status,
-    ViewportAssetStatus,
-};
+use super::assets::{viewport_asset_status, ViewportAssetStatus};
 use super::camera::WorldCameraMode;
 use super::transforms::apply_live_node_transform;
 use super::ViewportRenderer;
@@ -120,57 +110,7 @@ impl ViewportRenderer {
         }
         // Track the spawned entities so the next reload can clear exactly them.
         self.world_entities.extend(result.load.all_entities);
-        preload_viewport_asset_handles(&self.app.world);
-        if let Some(cache) = self.mesh_cache_dir.clone() {
-            hydrate_mesh_assets(&mut self.app.world, |id| {
-                std::fs::read(cache.join(format!("{id}.bin"))).ok()
-            });
-        }
-        #[cfg(feature = "editor-package-acacia-ui")]
-        if let Some(root) = self.project_root.clone() {
-            hydrate_ui_document_assets(&mut self.app.world, |id| {
-                read_html_source_from_registry(&root, id)
-            });
-        }
-        // Materials never reach the viewport through the runtime catalog (a
-        // fresh project has none), so resolve their bytes directly: the import
-        // cache first, then the source file named by `assets.registry`.
-        let material_cache = self.mesh_cache_dir.clone();
-        let material_root = self.project_root.clone();
-        if material_cache.is_some() || material_root.is_some() {
-            let texture_cache = material_cache.clone();
-            let texture_root = material_root.clone();
-            hydrate_material_assets(
-                &mut self.app.world,
-                |id| {
-                    if let Some(cache) = material_cache.as_ref() {
-                        if let Ok(bytes) = std::fs::read(cache.join(format!("{id}.bin"))) {
-                            return Some(bytes);
-                        }
-                    }
-                    material_root
-                        .as_ref()
-                        .and_then(|root| read_source_from_registry(root, id))
-                },
-                // Texture import-cache files use the `.tex` extension (ATEX
-                // container); fall back to `.bin`, then the source image named
-                // by `assets.registry`. `ImageLoader` decodes ATEX and raw
-                // source formats alike, so a single decode path covers both.
-                |id| {
-                    if let Some(cache) = texture_cache.as_ref() {
-                        if let Ok(bytes) = std::fs::read(cache.join(format!("{id}.tex"))) {
-                            return Some(bytes);
-                        }
-                        if let Ok(bytes) = std::fs::read(cache.join(format!("{id}.bin"))) {
-                            return Some(bytes);
-                        }
-                    }
-                    texture_root
-                        .as_ref()
-                        .and_then(|root| read_source_from_registry(root, id))
-                },
-            );
-        }
+        self.hydrate_loaded_world_assets();
         if camera_mode == WorldCameraMode::Editor && !self.view_mode_locked {
             self.view_mode = if self.has_2d_editor_surface() && !self.has_3d_editor_surface() {
                 ViewportViewMode::D2
@@ -345,6 +285,36 @@ impl ViewportRenderer {
             if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(entity) {
                 camera.enabled = false;
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn world_asset_hydration_is_split_from_world_loading() {
+        let viewport_root = include_str!("../viewport.rs");
+        let world_loading = include_str!("world_loading.rs");
+        let loading_exports = world_loading.split("#[cfg(test)]").next().unwrap();
+        let hydration = include_str!("world_hydration.rs");
+
+        assert!(
+            viewport_root.contains("mod world_hydration;"),
+            "viewport module graph must declare world_hydration"
+        );
+        for token in [
+            "fn hydrate_loaded_world_assets",
+            "hydrate_material_assets",
+            "hydrate_mesh_assets",
+        ] {
+            assert!(
+                hydration.contains(token),
+                "world_hydration must own `{token}`"
+            );
+            assert!(
+                !loading_exports.contains(token),
+                "world_loading must not own `{token}`"
+            );
         }
     }
 }
