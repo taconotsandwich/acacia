@@ -431,6 +431,7 @@ pub(super) fn descriptor(route: &str) -> Option<EditorHostValue> {
             vec!["Errors when the asset is not a UIDocument source, the href is not a project-local .css file, the stylesheet is missing, the field is unsupported, or the CSS source cannot be edited. Journaled for undo/redo and reimports the owning UIDocument asset."],
         ),
 
+        #[cfg(feature = "editor-package-acacia-ui")]
         "Acacia.Editor.Assets.CssAssets.SetStylesheetField" => route_descriptor(
             route,
             "command",

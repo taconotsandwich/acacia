@@ -74,6 +74,7 @@ pub(in crate::host) fn dispatch(
         "Acacia.Editor.Assets.NodeAssets.SetNodeField" => {
             Some(host.set_node_asset_node_field_route(request))
         }
+        #[cfg(feature = "editor-package-acacia-ui")]
         "Acacia.Editor.Assets.CssAssets.SetStylesheetField" => {
             Some(host.set_css_stylesheet_field_route(request))
         }

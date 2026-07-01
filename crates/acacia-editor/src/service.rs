@@ -17,12 +17,15 @@ mod assets;
 mod jobs;
 #[path = "service/journals.rs"]
 mod journals;
+#[path = "service/node_assets.rs"]
+mod node_assets;
 #[path = "service/nodes.rs"]
 mod nodes;
 #[path = "service/scripts.rs"]
 mod scripts;
 #[path = "service/timeline.rs"]
 mod timeline;
+#[cfg(feature = "editor-package-acacia-ui")]
 #[path = "service/ui_documents.rs"]
 mod ui_documents;
 #[path = "service/worlds.rs"]

@@ -146,6 +146,7 @@ pub(in crate::host) const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Assets.EditorAssets.SetLabels",
     "Acacia.Editor.Assets.EditorAssets.SetField",
     "Acacia.Editor.Assets.NodeAssets.SetNodeField",
+    #[cfg(feature = "editor-package-acacia-ui")]
     "Acacia.Editor.Assets.CssAssets.SetStylesheetField",
     #[cfg(feature = "editor-package-acacia-ui")]
     "Acacia.Editor.UI.UIDocuments.SetElementField",

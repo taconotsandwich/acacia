@@ -105,6 +105,7 @@ impl EditorHost {
         )
     }
 
+    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn set_css_stylesheet_field_route(
         &mut self,
         request: &EditorHostRequest,

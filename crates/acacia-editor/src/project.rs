@@ -64,6 +64,7 @@ mod settings;
 mod timeline;
 #[path = "project/toml_edit_value.rs"]
 mod toml_edit_value;
+#[cfg(feature = "editor-package-acacia-ui")]
 #[path = "project/ui_authoring.rs"]
 mod ui_authoring;
 #[path = "project/video_inspector.rs"]
@@ -134,6 +135,7 @@ pub use timeline::{
     timeline_add_clip, timeline_add_marker, timeline_add_track, timeline_move_clip,
     timeline_remove_clip, timeline_remove_marker, timeline_remove_track, timeline_trim_clip,
 };
+#[cfg(feature = "editor-package-acacia-ui")]
 pub use ui_authoring::{
     create_ui_document_asset, edit_css_stylesheet_field_journaled,
     edit_ui_document_element_field_journaled, edit_ui_document_stylesheet_field_journaled,
