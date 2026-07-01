@@ -12,12 +12,10 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::script_commands::{
-    is_deferred, overlay_get_tilemap_tile, overlay_record_tilemap_tile,
-};
+use acacia_scripting_core::ffi::access::read_world as with_world;
+use acacia_scripting_core::script_commands::{is_deferred, overlay_get_tilemap_tile};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_tilemap::{canonical_tileset_handle, Projection, Tilemap, Tileset};
+use acacia_tilemap::{canonical_tileset_handle, Tilemap, Tileset};
 
 /// Run `f` against the entity's live `Tilemap`, mapping the shared failure
 /// modes (no world, dead entity, missing component) onto status codes.
@@ -61,7 +59,7 @@ pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap) -> Result<Arc<Til
 }
 
 /// Bounds-check a signed FFI cell coordinate against the grid.
-fn checked_cell(tilemap: &Tilemap, x: i32, y: i32) -> Result<(u32, u32), StatusCode> {
+pub(super) fn checked_cell(tilemap: &Tilemap, x: i32, y: i32) -> Result<(u32, u32), StatusCode> {
     let (width, height) = (tilemap.size.x, tilemap.size.y);
     if x < 0 || y < 0 || x as u32 >= width || y as u32 >= height {
         set_last_error(&format!(
@@ -92,7 +90,12 @@ pub(super) fn checked_tile_id(tileset: &Tileset, tile_id: i32) -> Result<u16, St
 
 /// The cell's current tile as a script sees it: the per-script overlay wins
 /// during deferred dispatch, the live component otherwise.
-fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap, x: u32, y: u32) -> Option<u16> {
+pub(super) fn observed_tile(
+    e: acacia_core::Entity,
+    tilemap: &Tilemap,
+    x: u32,
+    y: u32,
+) -> Option<u16> {
     if is_deferred() {
         if let Some(pending) = overlay_get_tilemap_tile(e, x, y) {
             return pending;
@@ -101,222 +104,11 @@ fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap, x: u32, y: u32) -> O
     tilemap.get_tile(x, y)
 }
 
-/// Read the grid dimensions of an entity's `Tilemap` component.
-///
-/// # Safety
-///
-/// `out_width` and `out_height` must be valid, writable `u32` pointers.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_tilemap_get_size(
-    entity: FfiEntity,
-    out_width: *mut u32,
-    out_height: *mut u32,
-) -> StatusCode {
-    if out_width.is_null() || out_height.is_null() {
-        set_last_error("null size output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    with_tilemap(entity, |_, _, tilemap| {
-        unsafe {
-            *out_width = tilemap.size.x;
-            *out_height = tilemap.size.y;
-        }
-        StatusCode::Ok
-    })
-}
-
-/// Read the `Tilemap` projection: 0 = Orthogonal, 1 = Isometric.
-///
-/// # Safety
-///
-/// `out_projection` must be a valid, writable `u8` pointer.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_tilemap_get_projection(
-    entity: FfiEntity,
-    out_projection: *mut u8,
-) -> StatusCode {
-    if out_projection.is_null() {
-        set_last_error("null projection output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    with_tilemap(entity, |_, _, tilemap| {
-        unsafe {
-            *out_projection = match tilemap.projection {
-                Projection::Orthogonal => 0,
-                Projection::Isometric => 1,
-            };
-        }
-        StatusCode::Ok
-    })
-}
-
-/// Read the tile id at a cell (`-1` = empty). During deferred dispatch the
-/// calling script's own pending `set_tile` writes are visible.
-///
-/// # Safety
-///
-/// `out_tile` must be a valid, writable `i32` pointer.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_tilemap_get_tile(
-    entity: FfiEntity,
-    x: i32,
-    y: i32,
-    out_tile: *mut i32,
-) -> StatusCode {
-    if out_tile.is_null() {
-        set_last_error("null tile output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    with_tilemap(entity, |_, e, tilemap| {
-        let (cx, cy) = match checked_cell(tilemap, x, y) {
-            Ok(cell) => cell,
-            Err(status) => return status,
-        };
-        let tile = observed_tile(e, tilemap, cx, cy);
-        unsafe { *out_tile = tile.map_or(-1, i32::from) };
-        StatusCode::Ok
-    })
-}
-
-/// Write the tile id at a cell (`-1` clears). Real ids are validated against
-/// the loaded tileset; the write defers like every other component setter
-/// during script dispatch, with read-through via `acacia_tilemap_get_tile`.
-#[no_mangle]
-pub extern "C" fn acacia_tilemap_set_tile(
-    entity: FfiEntity,
-    x: i32,
-    y: i32,
-    tile_id: i32,
-) -> StatusCode {
-    // Validate against a read-only view first so the deferred path rejects
-    // bad writes at call time instead of dropping them at flush time.
-    let validated = with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return Err(StatusCode::EntityDead);
-        }
-        let Some(tilemap) = world.get_component::<Tilemap>(e) else {
-            set_last_error("entity has no Tilemap");
-            return Err(StatusCode::ComponentNotFound);
-        };
-        let (cx, cy) = checked_cell(tilemap, x, y)?;
-        let tile = if tile_id == -1 {
-            None
-        } else {
-            let tileset = loaded_tileset(world, tilemap)?;
-            Some(checked_tile_id(&tileset, tile_id)?)
-        };
-        Ok((cx, cy, tile))
-    });
-    let (cx, cy, tile) = match validated {
-        Some(Ok(write)) => write,
-        Some(Err(status)) => return status,
-        None => {
-            set_last_error("no world pointer set");
-            return StatusCode::InternalError;
-        }
-    };
-
-    if is_deferred() {
-        let e = acacia_core::Entity::from(entity);
-        overlay_record_tilemap_tile(e, cx, cy, tile);
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Render2dCommand::SetTilemapTile {
-                entity: e,
-                x: cx,
-                y: cy,
-                tile,
-            },
-        );
-        return StatusCode::Ok;
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        let Some(tilemap) = world.get_component_mut::<Tilemap>(e) else {
-            set_last_error("entity has no Tilemap");
-            return StatusCode::ComponentNotFound;
-        };
-        match tilemap.set_tile(cx, cy, tile) {
-            Ok(()) => StatusCode::Ok,
-            Err(err) => {
-                set_last_error(&err.to_string());
-                StatusCode::InvalidArgument
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Whether the cell holds a tile whose tileset definition carries a collision
-/// shape. Sees the calling script's pending writes during deferred dispatch.
-///
-/// # Safety
-///
-/// `out_has_collision` must be a valid, writable `u8` pointer.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_tilemap_cell_has_collision(
-    entity: FfiEntity,
-    x: i32,
-    y: i32,
-    out_has_collision: *mut u8,
-) -> StatusCode {
-    if out_has_collision.is_null() {
-        set_last_error("null collision output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    with_tilemap(entity, |world, e, tilemap| {
-        let (cx, cy) = match checked_cell(tilemap, x, y) {
-            Ok(cell) => cell,
-            Err(status) => return status,
-        };
-        let tileset = match loaded_tileset(world, tilemap) {
-            Ok(tileset) => tileset,
-            Err(status) => return status,
-        };
-        let has = observed_tile(e, tilemap, cx, cy)
-            .and_then(|id| tileset.tiles.get(usize::from(id)))
-            .is_some_and(|def| def.collision.is_some());
-        unsafe { *out_has_collision = u8::from(has) };
-        StatusCode::Ok
-    })
-}
-
-/// Whether a tileset tile definition carries a collision shape.
-///
-/// # Safety
-///
-/// `out_has_collision` must be a valid, writable `u8` pointer.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_tilemap_tile_has_collision(
-    entity: FfiEntity,
-    tile_id: i32,
-    out_has_collision: *mut u8,
-) -> StatusCode {
-    if out_has_collision.is_null() {
-        set_last_error("null collision output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    with_tilemap(entity, |world, _, tilemap| {
-        let tileset = match loaded_tileset(world, tilemap) {
-            Ok(tileset) => tileset,
-            Err(status) => return status,
-        };
-        let id = match checked_tile_id(&tileset, tile_id) {
-            Ok(id) => id,
-            Err(status) => return status,
-        };
-        let has = tileset.tiles[usize::from(id)].collision.is_some();
-        unsafe { *out_has_collision = u8::from(has) };
-        StatusCode::Ok
-    })
-}
+mod cells;
+pub use cells::{
+    acacia_tilemap_cell_has_collision, acacia_tilemap_get_projection, acacia_tilemap_get_size,
+    acacia_tilemap_get_tile, acacia_tilemap_set_tile, acacia_tilemap_tile_has_collision,
+};
 
 mod properties;
 pub use properties::{
@@ -334,12 +126,13 @@ mod tests {
     use acacia_ecs::transform2d::GlobalTransform2D;
     use acacia_loader::Handle;
     use acacia_render2d::{Rect2, TextureAtlas};
+    use acacia_scripting_core::ffi::access::write_world as with_world_mut;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
     use acacia_scripting_core::script_commands::{
         begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
     };
-    use acacia_tilemap::{TileCollision, TileDef};
+    use acacia_tilemap::{Projection, TileCollision, TileDef};
     use glam::{UVec2, Vec2};
 
     fn setup_world() -> World {
