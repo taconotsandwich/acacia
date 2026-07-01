@@ -1,0 +1,436 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use acacia_core::AssetId;
+use acacia_ecs::world::World;
+use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+use acacia_loader::handle::{Handle, UntypedHandle};
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::script_commands::{
+    begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred, exit_deferred,
+    flush_world_commands, take_commands,
+};
+use glam::{Vec2, Vec3};
+
+use super::*;
+
+fn setup_world() -> (World, crossbeam_channel::Receiver<AudioCommand>) {
+    let mut world = World::new();
+    world.register_component::<AudioSource3D>("AudioSource3D");
+    world.register_component::<AudioSource2D>("AudioSource2D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+
+    let (tx, rx) = crossbeam_channel::unbounded();
+    world.insert_resource(AudioState {
+        command_tx: tx,
+        voice_pool: acacia_audio::VoicePool::new(64),
+        tracked_audio_sources: HashMap::new(),
+    });
+    (world, rx)
+}
+
+fn reset_dispatch_state() {
+    exit_deferred();
+    end_script_overlay();
+    let _ = take_commands();
+    clear_world_commands();
+}
+
+fn make_audio_handle() -> u64 {
+    let handle = Handle::<AudioClip>::new(AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(AudioClip::buffered(
+        Arc::from([0.0f32, 0.0, 0.0, 0.0].as_slice()),
+        48_000,
+        2,
+        2,
+        2.0 / 48_000.0,
+    )));
+    crate::ffi::asset::alloc_asset_handle(UntypedHandle::from_typed(&handle))
+}
+
+fn ffi_source_data() -> FfiAudioSource {
+    FfiAudioSource {
+        bus_id: 2,
+        volume: 0.8,
+        pitch: 1.2,
+        pan: -0.25,
+        min_distance: 4.0,
+        max_distance: 40.0,
+        falloff_model: 2,
+        loop_enabled: 1,
+        is_playing: 0,
+    }
+}
+
+fn blank_source_data() -> FfiAudioSource {
+    FfiAudioSource {
+        bus_id: 0,
+        volume: 0.0,
+        pitch: 0.0,
+        pan: 0.0,
+        min_distance: 0.0,
+        max_distance: 0.0,
+        falloff_model: 0,
+        loop_enabled: 0,
+        is_playing: 0,
+    }
+}
+
+fn key(entity: acacia_core::Entity, domain: AudioSourceDomain) -> AudioSourceKey {
+    AudioSourceKey { entity, domain }
+}
+
+#[test]
+fn source_add_creates_only_requested_domain() {
+    let (mut world, _rx) = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let source2d_entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
+    let source2d = acacia_core::Entity::from(source2d_entity);
+    assert_eq!(acacia_audio_source2d_add(source2d_entity), StatusCode::Ok);
+    assert!(world.get_component::<AudioSource2D>(source2d).is_some());
+    assert!(world.get_component::<AudioSource3D>(source2d).is_none());
+
+    let source3d_entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
+    let source3d = acacia_core::Entity::from(source3d_entity);
+    assert_eq!(acacia_audio_source3d_add(source3d_entity), StatusCode::Ok);
+    assert!(world.get_component::<AudioSource3D>(source3d).is_some());
+    assert!(world.get_component::<AudioSource2D>(source3d).is_none());
+
+    clear_world_ptr();
+}
+
+#[test]
+fn source_set_missing_component_returns_not_found_for_both_domains() {
+    let (mut world, _rx) = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
+    let data = ffi_source_data();
+
+    assert_eq!(
+        unsafe { acacia_audio_source3d_set(entity, &data as *const FfiAudioSource) },
+        StatusCode::ComponentNotFound
+    );
+    assert_eq!(
+        unsafe { acacia_audio_source2d_set(entity, &data as *const FfiAudioSource) },
+        StatusCode::ComponentNotFound
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn deferred_source3d_set_reads_through_and_flushes() {
+    reset_dispatch_state();
+    let (mut world, _rx) = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
+    let e = acacia_core::Entity::from(entity);
+    let mut source = AudioSource3D::default();
+    source.volume = 0.2;
+    source.instances.push(VoiceId(3));
+    world.add_component(e, source);
+
+    enter_deferred();
+    begin_script_overlay();
+
+    let data = ffi_source_data();
+    assert_eq!(
+        unsafe { acacia_audio_source3d_set(entity, &data as *const FfiAudioSource) },
+        StatusCode::Ok
+    );
+
+    let mut out = blank_source_data();
+    assert_eq!(
+        unsafe { acacia_audio_source3d_get(entity, &mut out as *mut FfiAudioSource) },
+        StatusCode::Ok
+    );
+    assert_eq!(out.volume, 0.8);
+    assert_eq!(world.get_component::<AudioSource3D>(e).unwrap().volume, 0.2);
+
+    end_script_overlay();
+    exit_deferred();
+    flush_world_commands(&mut world);
+
+    let flushed = world.get_component::<AudioSource3D>(e).unwrap();
+    assert_eq!(flushed.volume, 0.8);
+    assert_eq!(flushed.instances, vec![VoiceId(3)]);
+
+    reset_dispatch_state();
+    clear_world_ptr();
+}
+
+#[test]
+fn deferred_source2d_set_reads_through_and_flushes() {
+    reset_dispatch_state();
+    let (mut world, _rx) = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
+    let e = acacia_core::Entity::from(entity);
+    let mut source = AudioSource2D::default();
+    source.volume = 0.25;
+    source.instances.push(VoiceId(4));
+    world.add_component(e, source);
+
+    enter_deferred();
+    begin_script_overlay();
+
+    let data = ffi_source_data();
+    assert_eq!(
+        unsafe { acacia_audio_source2d_set(entity, &data as *const FfiAudioSource) },
+        StatusCode::Ok
+    );
+
+    let mut out = blank_source_data();
+    assert_eq!(
+        unsafe { acacia_audio_source2d_get(entity, &mut out as *mut FfiAudioSource) },
+        StatusCode::Ok
+    );
+    assert_eq!(out.volume, 0.8);
+    assert_eq!(
+        world.get_component::<AudioSource2D>(e).unwrap().volume,
+        0.25
+    );
+
+    end_script_overlay();
+    exit_deferred();
+    flush_world_commands(&mut world);
+
+    let flushed = world.get_component::<AudioSource2D>(e).unwrap();
+    assert_eq!(flushed.volume, 0.8);
+    assert_eq!(flushed.instances, vec![VoiceId(4)]);
+
+    reset_dispatch_state();
+    clear_world_ptr();
+}
+
+#[test]
+fn source3d_play_tracks_domain_and_world_position() {
+    let (mut world, rx) = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
+    let e = acacia_core::Entity::from(entity);
+    world.add_component(
+        e,
+        AudioSource3D {
+            settings: AudioSourceSettings {
+                volume: 0.35,
+                pitch: 1.25,
+                pan: 0.4,
+                min_distance: 3.0,
+                max_distance: 42.0,
+                attenuation_model: AttenuationModel::Logarithmic,
+                loop_enabled: true,
+                ..Default::default()
+            },
+        },
+    );
+    world.add_component(
+        e,
+        GlobalTransform3D {
+            position: Vec3::new(1.0, 2.0, 3.0),
+            ..Default::default()
+        },
+    );
+
+    let handle = make_audio_handle();
+    let mut voice_id: u32 = 0;
+    let status =
+        unsafe { acacia_audio_source3d_play(entity, handle, std::ptr::null(), &mut voice_id) };
+    assert_eq!(status, StatusCode::Ok);
+
+    let source = world.get_component::<AudioSource3D>(e).unwrap();
+    assert_eq!(source.instances, vec![VoiceId(voice_id)]);
+    let state = world.resource::<AudioState>();
+    assert_eq!(
+        state
+            .tracked_audio_sources
+            .get(&key(e, AudioSourceDomain::Source3D)),
+        Some(&vec![VoiceId(voice_id)])
+    );
+    assert!(!state
+        .tracked_audio_sources
+        .contains_key(&key(e, AudioSourceDomain::Source2D)));
+
+    let command = rx.try_recv().unwrap();
+    match command {
+        AudioCommand::PlayVoice {
+            volume,
+            pitch,
+            pan,
+            looping,
+            spatial,
+            ..
+        } => {
+            assert_eq!(volume, 0.35);
+            assert_eq!(pitch, 1.25);
+            assert_eq!(pan, 0.4);
+            assert!(looping);
+            let spatial = spatial.unwrap();
+            assert_eq!(spatial.position, Vec3::new(1.0, 2.0, 3.0));
+            assert_eq!(spatial.min_distance, 3.0);
+            assert_eq!(spatial.max_distance, 42.0);
+            assert!(matches!(
+                spatial.attenuation_model,
+                AttenuationModel::Logarithmic
+            ));
+        }
+        other => panic!("expected PlayVoice command, got {other:?}"),
+    }
+
+    clear_world_ptr();
+}
+
+#[test]
+fn source2d_play_tracks_domain_and_projects_world_position() {
+    let (mut world, rx) = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
+    let e = acacia_core::Entity::from(entity);
+    world.add_component(
+        e,
+        AudioSource2D {
+            settings: AudioSourceSettings {
+                volume: 0.45,
+                pitch: 0.9,
+                pan: -0.2,
+                min_distance: 2.0,
+                max_distance: 24.0,
+                attenuation_model: AttenuationModel::Inverse,
+                ..Default::default()
+            },
+        },
+    );
+    world.add_component(
+        e,
+        GlobalTransform2D {
+            position: Vec2::new(5.0, 6.0),
+            ..Default::default()
+        },
+    );
+
+    let handle = make_audio_handle();
+    let mut voice_id: u32 = 0;
+    let status =
+        unsafe { acacia_audio_source2d_play(entity, handle, std::ptr::null(), &mut voice_id) };
+    assert_eq!(status, StatusCode::Ok);
+
+    let source = world.get_component::<AudioSource2D>(e).unwrap();
+    assert_eq!(source.instances, vec![VoiceId(voice_id)]);
+    let state = world.resource::<AudioState>();
+    assert_eq!(
+        state
+            .tracked_audio_sources
+            .get(&key(e, AudioSourceDomain::Source2D)),
+        Some(&vec![VoiceId(voice_id)])
+    );
+    assert!(!state
+        .tracked_audio_sources
+        .contains_key(&key(e, AudioSourceDomain::Source3D)));
+
+    let command = rx.try_recv().unwrap();
+    match command {
+        AudioCommand::PlayVoice {
+            volume,
+            pitch,
+            pan,
+            spatial,
+            ..
+        } => {
+            assert_eq!(volume, 0.45);
+            assert_eq!(pitch, 0.9);
+            assert_eq!(pan, -0.2);
+            let spatial = spatial.unwrap();
+            assert_eq!(spatial.position, Vec3::new(5.0, 6.0, 0.0));
+            assert_eq!(spatial.min_distance, 2.0);
+            assert_eq!(spatial.max_distance, 24.0);
+            assert!(matches!(
+                spatial.attenuation_model,
+                AttenuationModel::Inverse
+            ));
+        }
+        other => panic!("expected PlayVoice command, got {other:?}"),
+    }
+
+    clear_world_ptr();
+}
+
+#[test]
+fn source_stop_all_only_clears_matching_domain() {
+    let (mut world, rx) = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_scripting_core::ffi::entity::acacia_entity_create();
+    let e = acacia_core::Entity::from(entity);
+    world.add_component(e, AudioSource3D::default());
+    world.add_component(e, AudioSource2D::default());
+    world.add_component(
+        e,
+        GlobalTransform3D {
+            position: Vec3::new(1.0, 0.0, 0.0),
+            ..Default::default()
+        },
+    );
+    world.add_component(
+        e,
+        GlobalTransform2D {
+            position: Vec2::new(2.0, 0.0),
+            ..Default::default()
+        },
+    );
+
+    let handle = make_audio_handle();
+    let mut voice3d: u32 = 0;
+    let mut voice2d: u32 = 0;
+    assert_eq!(
+        unsafe { acacia_audio_source3d_play(entity, handle, std::ptr::null(), &mut voice3d) },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        unsafe { acacia_audio_source2d_play(entity, handle, std::ptr::null(), &mut voice2d) },
+        StatusCode::Ok
+    );
+
+    while rx.try_recv().is_ok() {}
+
+    assert_eq!(acacia_audio_source2d_stop_all(entity, 50), StatusCode::Ok);
+
+    let mut stop_count = 0;
+    while let Ok(command) = rx.try_recv() {
+        if matches!(command, AudioCommand::StopVoice { .. }) {
+            stop_count += 1;
+        }
+    }
+    assert_eq!(stop_count, 1);
+
+    assert_eq!(
+        world.get_component::<AudioSource3D>(e).unwrap().instances,
+        vec![VoiceId(voice3d)]
+    );
+    assert!(world
+        .get_component::<AudioSource2D>(e)
+        .unwrap()
+        .instances
+        .is_empty());
+
+    let state = world.resource::<AudioState>();
+    assert_eq!(state.voice_pool.virtual_count(), 1);
+    assert_eq!(
+        state
+            .tracked_audio_sources
+            .get(&key(e, AudioSourceDomain::Source3D)),
+        Some(&vec![VoiceId(voice3d)])
+    );
+    assert!(!state
+        .tracked_audio_sources
+        .contains_key(&key(e, AudioSourceDomain::Source2D)));
+
+    clear_world_ptr();
+}
