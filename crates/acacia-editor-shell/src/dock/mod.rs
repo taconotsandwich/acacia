@@ -8,6 +8,7 @@
 //! - [`bind`]: the live tree state + the mutate -> solve -> push loop.
 
 pub mod bind;
+pub(super) mod min_size;
 pub mod model;
 pub mod persist;
 pub(crate) mod projection;

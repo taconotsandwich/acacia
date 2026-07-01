@@ -11,14 +11,11 @@ use std::{path::PathBuf, rc::Rc};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use super::model::{DockNode, DockTree, DropPosition, Side};
-use super::persist;
 use super::projection::{replace_model_rows, splitter_slot};
 use super::registry::{self, PanelRole, Region};
 use super::solve::{self, Layout, LeafLayout, Size};
+use super::{min_size, persist};
 use crate::{EditorBridge, LeafSlot, MainWindow, SplitterSlot, TabSlot, WindowMenuEntry};
-
-/// Fallback minimum leaf extent (px) when a leaf has no known panel role.
-const FALLBACK_MIN_LEAF_PX: f32 = 80.0;
 
 /// Height (px) of a leaf's tab strip, mirroring `Theme.tab-height` in the UI. The
 /// solved leaf rect includes the strip; panel-tab drop zones are classified within
@@ -271,7 +268,7 @@ impl DockState {
             let fraction = ((cursor - sp.axis_origin) / sp.axis_available).clamp(0.0, 1.0);
             let min_fraction = self
                 .splitter_min_fraction(sp.split_path.as_slice(), sp.gutter, sp.vertical)
-                .unwrap_or((FALLBACK_MIN_LEAF_PX / sp.axis_available).clamp(0.0, 0.49));
+                .unwrap_or((min_size::FALLBACK_MIN_LEAF_PX / sp.axis_available).clamp(0.0, 0.49));
             let split_path = sp.split_path.clone();
             let gutter = sp.gutter;
             self.tree
@@ -626,40 +623,14 @@ impl DockState {
         gutter: usize,
         vertical: bool,
     ) -> Option<f32> {
-        let DockNode::Split { children, .. } = self.tree.node_at(split_path)? else {
-            return None;
-        };
-        if gutter + 1 >= children.len() {
-            return None;
-        }
-        let left = node_min_extent(&children[gutter].node, vertical, self);
-        let right = node_min_extent(&children[gutter + 1].node, vertical, self);
-        let axis = self
-            .layout
-            .splitters
-            .iter()
-            .find(|sp| sp.split_path == split_path && sp.gutter == gutter)?
-            .axis_available;
-        Some((left.max(right) / axis).clamp(0.0, 0.49))
-    }
-}
-
-fn node_min_extent(node: &DockNode, vertical_splitter: bool, state: &DockState) -> f32 {
-    match node {
-        DockNode::Leaf { tabs, .. } => {
-            let role = tabs
-                .iter()
-                .find_map(|tab| state.descriptor_for(tab).map(|descriptor| descriptor.role));
-            match role {
-                Some(role) if vertical_splitter => registry::role_min_width(role),
-                Some(role) => registry::role_min_height(role),
-                None => FALLBACK_MIN_LEAF_PX,
-            }
-        }
-        DockNode::Split { children, .. } => children
-            .iter()
-            .map(|child| node_min_extent(&child.node, vertical_splitter, state))
-            .fold(FALLBACK_MIN_LEAF_PX, f32::max),
+        min_size::splitter_min_fraction(
+            &self.tree,
+            &self.layout,
+            split_path,
+            gutter,
+            vertical,
+            |panel| self.descriptor_for(panel).map(|descriptor| descriptor.role),
+        )
     }
 }
 
