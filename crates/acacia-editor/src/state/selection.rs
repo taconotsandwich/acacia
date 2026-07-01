@@ -2,6 +2,109 @@ use super::tool::EditorTool;
 use super::{AssetEntry, ConsoleEntry, EditorCommand, EditorState, Node, SelectionState};
 
 impl EditorState {
+    pub(super) fn current_selection(&self) -> SelectionState {
+        if !self.selected_node_id.is_empty() {
+            return SelectionState::node(self.selected_node_id.clone());
+        }
+
+        if !self.selected_asset_id.is_empty() {
+            return SelectionState::asset(self.selected_asset_id.clone());
+        }
+
+        SelectionState::empty()
+    }
+
+    pub(super) fn inspector_target(&self) -> SelectionState {
+        self.validated_inspector_lock()
+            .unwrap_or_else(|| self.current_selection())
+    }
+
+    pub(super) fn validated_inspector_lock(&self) -> Option<SelectionState> {
+        self.inspector_locked_target
+            .as_ref()
+            .filter(|target| self.target_exists(target))
+            .cloned()
+    }
+
+    pub(super) fn clear_stale_inspector_lock(&mut self) {
+        if self
+            .inspector_locked_target
+            .as_ref()
+            .is_some_and(|target| !self.target_exists(target))
+        {
+            self.inspector_locked_target = None;
+        }
+    }
+
+    fn target_exists(&self, target: &SelectionState) -> bool {
+        if !target.node_id.is_empty() {
+            return self
+                .expanded_nodes
+                .iter()
+                .any(|node| node.id == target.node_id);
+        }
+        if !target.asset_id.is_empty() {
+            return self.assets.iter().any(|asset| asset.id == target.asset_id);
+        }
+        false
+    }
+
+    pub(super) fn apply_selection_state(
+        &mut self,
+        selection: &SelectionState,
+        viewport_status: &str,
+    ) {
+        if !selection.node_id.is_empty()
+            && !self
+                .expanded_nodes
+                .iter()
+                .any(|node| node.id == selection.node_id)
+        {
+            self.selected_node_id.clear();
+            self.selected_asset_id.clear();
+            self.viewport_status = "Selection target no longer exists.".to_string();
+            self.console_entries.push(ConsoleEntry::warn(
+                "Selection target no longer exists.",
+                "history",
+            ));
+            return;
+        }
+
+        if !selection.asset_id.is_empty()
+            && !self
+                .assets
+                .iter()
+                .any(|asset| asset.id == selection.asset_id)
+        {
+            self.selected_node_id.clear();
+            self.selected_asset_id.clear();
+            self.viewport_status = "Selection target no longer exists.".to_string();
+            self.console_entries.push(ConsoleEntry::warn(
+                "Selection target no longer exists.",
+                "history",
+            ));
+            return;
+        }
+
+        // Applying any concrete node/asset selection restores the normal
+        // inspector, leaving the project-settings target mode.
+        if !selection.node_id.is_empty() || !selection.asset_id.is_empty() {
+            self.project_settings_target = false;
+        }
+
+        self.selected_node_id = selection.node_id.clone();
+        self.selected_asset_id = selection.asset_id.clone();
+        // Any selection change collapses the multi-selection set to the new
+        // active node (Unity-style: a plain click clears the extra selection).
+        // `select_nodes` re-widens the set immediately after this applies.
+        self.selected_node_ids = if selection.node_id.is_empty() {
+            Vec::new()
+        } else {
+            vec![selection.node_id.clone()]
+        };
+        self.viewport_status = viewport_status.to_string();
+    }
+
     pub(super) fn clear_stale_asset_selection(&mut self) {
         if !self.selected_asset_id.is_empty()
             && !self
