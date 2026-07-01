@@ -113,6 +113,32 @@ fn managed_engine_package_defines_are_msbuild_safe() {
 }
 
 #[test]
+fn package_script_builds_are_split_from_managed_orchestrator() {
+    let build_src = include_str!("../build.rs");
+    let managed_src = include_str!("managed.rs");
+    let managed_packages_src = include_str!("managed_packages.rs");
+
+    assert!(
+        build_src.contains("mod managed_packages;"),
+        "managed package script builds must have a focused build module"
+    );
+    for token in [
+        "compile_package_scripts",
+        "ensure_web_has_no_package_script_exports",
+        "package '{name}': compiling",
+    ] {
+        assert!(
+            managed_packages_src.contains(token),
+            "managed_packages must own `{token}`"
+        );
+    }
+    assert!(
+        !managed_src.contains("package '{name}': compiling"),
+        "managed orchestrator must not own package script build details"
+    );
+}
+
+#[test]
 fn web_browser_exports_guard_script_boundaries() {
     let generated = emit_web_browser_exports_cs();
     for name in [

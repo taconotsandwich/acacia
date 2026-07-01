@@ -22,6 +22,8 @@ mod engine_paths;
 mod fs;
 #[path = "build/managed.rs"]
 mod managed;
+#[path = "build/managed_packages.rs"]
+mod managed_packages;
 #[path = "build/managed_tools.rs"]
 mod managed_tools;
 #[path = "build/native_plugins.rs"]

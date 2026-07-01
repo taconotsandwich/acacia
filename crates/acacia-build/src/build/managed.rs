@@ -1,11 +1,12 @@
 use std::path::{Path, PathBuf};
 
 use super::browser_wasm::{clean_browser_wasm_publish_cache, stage_relinked_browser_native_assets};
+use super::managed_packages::{compile_package_scripts, ensure_web_has_no_package_script_exports};
 use super::managed_tools::{
     ensure_source_generator_dll, generate_field_map_for_nativeaot,
     generate_field_map_from_debug_il, inject_source_generator_targets,
     inject_source_generator_targets_with_extra_compile, managed_assembly_name,
-    msbuild_absolute_path, run_field_scanner_if_assembly_exists, run_field_scanner_required,
+    msbuild_absolute_path, run_field_scanner_required,
 };
 use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::{
@@ -127,87 +128,15 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
         eprintln!("  NativeAOT compilation complete");
     }
 
-    // Compile package scripts
-    for (name, dir) in &ctx.package_dirs {
-        let manifest = acacia_pkg::manifest::PackageManifest::load(dir)
-            .map_err(|e| CliError::Other(e.to_string()))?;
-
-        let patterns = &manifest.exports.scripts;
-        if patterns.is_empty() {
-            continue;
-        }
-
-        let scripts = acacia_pkg::csharp::collect_package_scripts(dir, patterns)
-            .map_err(|e| CliError::Other(e.to_string()))?;
-        if scripts.is_empty() {
-            return Err(CliError::Other(format!(
-                "package '{name}' declares script exports but no C# scripts matched"
-            )));
-        }
-
-        let assembly_name = acacia_pkg::csharp::package_assembly_name(name);
-        eprintln!(
-            "  package '{name}': compiling {} scripts -> {assembly_name}.dll",
-            scripts.len()
-        );
-
-        // Find .csproj in the package's dotnet directory
-        let dotnet_dir = dir.join(format!("dotnet/{assembly_name}"));
-        let pkg_csproj = find_csproj(&dotnet_dir);
-
-        let Some(pkg_csproj) = pkg_csproj else {
-            return Err(CliError::Other(format!(
-                "package '{name}' declares script exports but no .csproj was found in {}",
-                dotnet_dir.display()
-            )));
-        };
-
-        if !use_aot {
-            let package_output_dir = output_dir.join(&assembly_name);
-            build_coreclr_project(
-                &pkg_csproj,
-                &package_output_dir,
-                "Debug",
-                &ctx.cache_dir
-                    .join("field-scanner/packages")
-                    .join(&assembly_name),
-                &package_defines,
-            )?;
-        } else {
-            let builder = acacia_scripting_build::NativeAotBuilder::new(&pkg_csproj)
-                .output_dir(&output_dir)
-                .configuration("Release")
-                .runtime_identifier(ctx.target.dotnet_rid())
-                .msbuild_property("AcaciaEnginePackageDefines", package_defines.clone())
-                .prepend_path(nativeaot_path_prepends.clone());
-            builder.build()?;
-            run_field_scanner_if_assembly_exists(
-                &pkg_csproj,
-                &output_dir,
-                &ctx.cache_dir
-                    .join("field-scanner/packages")
-                    .join(&assembly_name),
-            )?;
-        }
-
-        eprintln!("  package '{name}': compiled {assembly_name}.dll");
-    }
+    compile_package_scripts(
+        ctx,
+        &output_dir,
+        use_aot,
+        &nativeaot_path_prepends,
+        &package_defines,
+    )?;
 
     Ok(output_dir)
-}
-
-fn ensure_web_has_no_package_script_exports(ctx: &BuildContext) -> Result<(), CliError> {
-    for (name, dir) in &ctx.package_dirs {
-        let manifest = acacia_pkg::manifest::PackageManifest::load(dir)
-            .map_err(|e| CliError::Other(e.to_string()))?;
-        if !manifest.exports.scripts.is_empty() {
-            return Err(CliError::Other(format!(
-                "web target does not support package script exports yet: package '{name}'"
-            )));
-        }
-    }
-
-    Ok(())
 }
 
 fn refresh_project_directory_build_props(ctx: &BuildContext) -> Result<(), CliError> {
@@ -268,7 +197,7 @@ fn ensure_engine_dll_for_scripts() -> Result<(), CliError> {
     Ok(())
 }
 
-fn build_coreclr_project(
+pub(super) fn build_coreclr_project(
     csproj: &Path,
     output_dir: &Path,
     configuration: &str,
