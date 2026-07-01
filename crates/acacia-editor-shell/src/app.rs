@@ -3,12 +3,10 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::Duration;
 
 use acacia_console::{ConsoleTracingLayer, LogCollector};
 use acacia_editor::host::EditorHost;
 use acacia_editor::project::BuildCancelHandle;
-use acacia_editor::protocol;
 use acacia_editor::recent::LauncherService;
 use acacia_editor::service::EditorJobId;
 #[cfg(test)]
@@ -47,6 +45,7 @@ mod inspector_helpers;
 mod live_control;
 mod live_response;
 mod live_route;
+mod live_server;
 mod managed_declarations;
 mod model_helpers;
 mod play_actions;
@@ -101,7 +100,6 @@ use self::game_view::{
 };
 use self::game_view::{seed_game_view_profiles, wire_game_view_actions};
 use self::inspector_actions::wire_inspector_actions;
-use self::live_control::control_dispatch_on_ui;
 #[cfg(test)]
 use self::live_response::encode_png;
 #[cfg(test)]
@@ -540,69 +538,25 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
         platform_build_rx,
     );
 
-    // Optional live-control server: when `ACACIA_EDITOR_SHELL_SERVE=<socket>` is
-    // set, expose the RUNNING editor over a Unix socket so an external MCP/agent
-    // drives this window live (edits repaint here, not on a separate headless
-    // host). Off by default -- a normal launch starts no thread and binds no
-    // socket. The guard outlives `run()` so the socket is served for the window's
-    // lifetime and removed on exit.
-    let _control_guard = control::socket_path_from_env().and_then(|socket_path| {
-        LIVE.with(|cell| {
-            *cell.borrow_mut() = Some(LiveHandles {
-                host: Rc::clone(&host),
-                renderer: Rc::clone(&renderer),
-                play_renderer: Rc::clone(&play_renderer),
-                dock: Rc::clone(&dock),
-                play_state: Rc::clone(&play_state),
-                playing: Rc::clone(&playing),
-                paused: Rc::clone(&paused),
-                play_backend: Rc::clone(&play_backend),
-                viewport_frame_requests: Rc::clone(&viewport_frame_requests),
-                game_view_frame_requests: Rc::clone(&game_view_frame_requests),
-                project_root: Rc::clone(&project_root),
-                active_build: Rc::clone(&active_build),
-                build_tx: build_tx.clone(),
-            });
-        });
-        let weak = window.as_weak();
-        let handler = move |line: &str| -> String {
-            let line = line.to_owned();
-            let weak = weak.clone();
-            // Buffer of 1 so the posted reply never blocks the UI thread, even if
-            // this request already timed out and dropped the receiver.
-            let (tx, rx) = std::sync::mpsc::sync_channel::<String>(1);
-            let posted = slint::invoke_from_event_loop(move || {
-                let reply = match weak.upgrade() {
-                    Some(window) => control_dispatch_on_ui(&window, &line),
-                    None => protocol::session_error_json("editor window is gone"),
-                };
-                let _ = tx.send(reply);
-            });
-            if posted.is_err() {
-                return protocol::session_error_json("editor event loop is not running");
-            }
-            rx.recv_timeout(Duration::from_secs(10))
-                .unwrap_or_else(|_| protocol::session_error_json("editor did not respond in time"))
-        };
-        match control::spawn(socket_path.clone(), handler) {
-            Ok(guard) => {
-                eprintln!(
-                    "acacia-editor-shell: live control server listening on {}",
-                    socket_path.display()
-                );
-                Some(guard)
-            }
-            Err(err) => {
-                eprintln!(
-                    "acacia-editor-shell: failed to start live control server on {}: {err}",
-                    socket_path.display()
-                );
-                None
-            }
-        }
-    });
+    let _control_guard = live_server::start_live_control_server(
+        &window,
+        &host,
+        &renderer,
+        &play_renderer,
+        &dock,
+        &play_state,
+        &playing,
+        &paused,
+        &play_backend,
+        &viewport_frame_requests,
+        &game_view_frame_requests,
+        &project_root,
+        &active_build,
+        &build_tx,
+    );
 
     window.show()?;
+
     request_startup_maximize(&window);
     // Recreate a real, fully-wired OS window for every panel restored as floating
     // from the saved layout. Done AFTER the main window is shown so each float
