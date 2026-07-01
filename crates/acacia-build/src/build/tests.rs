@@ -139,6 +139,27 @@ fn package_script_builds_are_split_from_managed_orchestrator() {
 }
 
 #[test]
+fn browser_managed_builds_are_owned_by_web_managed_module() {
+    let managed_src = include_str!("managed.rs");
+    let web_managed_src = include_str!("web_managed.rs");
+
+    for token in [
+        "build_web_csharp_project",
+        "build_browser_engine_dll",
+        "dotnet publish browser-wasm failed",
+    ] {
+        assert!(
+            web_managed_src.contains(token),
+            "web_managed must own `{token}`"
+        );
+    }
+    assert!(
+        !managed_src.contains("dotnet publish browser-wasm failed"),
+        "managed orchestrator must not own browser-wasm publish details"
+    );
+}
+
+#[test]
 fn web_browser_exports_guard_script_boundaries() {
     let generated = emit_web_browser_exports_cs();
     for name in [

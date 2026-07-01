@@ -1,6 +1,14 @@
 use std::path::{Path, PathBuf};
 
+use super::browser_wasm::{clean_browser_wasm_publish_cache, stage_relinked_browser_native_assets};
+use super::managed::{managed_engine_package_defines, msbuild_property_arg};
+use super::managed_tools::{
+    ensure_source_generator_dll, generate_field_map_from_debug_il,
+    inject_source_generator_targets_with_extra_compile, managed_assembly_name,
+    msbuild_absolute_path,
+};
 use super::{workspace_root, BuildContext, CliError};
+use crate::platform::BuildProfile;
 
 pub(super) fn write_web_bridge_artifacts(
     ctx: &BuildContext,
@@ -26,6 +34,151 @@ pub(super) fn write_web_bridge_artifacts(
     std::fs::write(&host_js_path, "export {};\n")?;
     std::fs::write(&browser_exports_cs_path, emit_web_browser_exports_cs())?;
     Ok((c_path, js_path, host_js_path, browser_exports_cs_path))
+}
+
+pub(super) fn build_web_csharp_project(
+    ctx: &BuildContext,
+    csproj: &Path,
+    output_dir: &Path,
+) -> Result<(), CliError> {
+    if output_dir.exists() {
+        std::fs::remove_dir_all(output_dir)?;
+    }
+    std::fs::create_dir_all(output_dir)?;
+
+    ensure_source_generator_dll()?;
+    let (bridge_c, bridge_js, host_js, browser_exports_cs) = write_web_bridge_artifacts(ctx)?;
+    let configuration = match ctx.profile {
+        BuildProfile::Dev => "Debug",
+        BuildProfile::Release => "Release",
+    };
+    let browser_engine_dll = build_browser_engine_dll(ctx, configuration)?;
+    let injected_targets = inject_source_generator_targets_with_extra_compile(
+        csproj,
+        Some(&browser_exports_cs),
+        Some(&browser_engine_dll),
+    )?;
+    let host_js_arg = msbuild_absolute_path(&host_js)?;
+    let bridge_c_arg = msbuild_absolute_path(&bridge_c)?;
+    let package_defines = managed_engine_package_defines(ctx);
+
+    clean_browser_wasm_publish_cache(&ctx.project_dir, csproj, configuration)?;
+
+    let publish_output = std::process::Command::new("dotnet")
+        .arg("publish")
+        .arg(csproj)
+        .arg("-c")
+        .arg(configuration)
+        .arg("-r")
+        .arg(ctx.target.dotnet_rid())
+        .arg("-o")
+        .arg(output_dir)
+        .arg("--nologo")
+        .arg("-p:WasmAppHost=false")
+        .arg("-p:OutputType=Exe")
+        .arg("-p:StartupObject=Acacia.Engine.GeneratedRuntimeBootstrap")
+        .arg("-p:InvariantGlobalization=true")
+        .arg("-p:UsingMicrosoftNETSdkWebAssembly=true")
+        .arg("-p:WasmBuildNative=true")
+        .arg(format!("-p:WasmMainJSPath={}", host_js_arg.display()))
+        .arg("-p:AcaciaBrowser=true")
+        .arg(msbuild_property_arg(
+            "AcaciaEnginePackageDefines",
+            &package_defines,
+        ))
+        .arg(format!("-p:AcaciaWebBridgeC={}", bridge_c_arg.display()))
+        .output();
+
+    let _ = injected_targets.cleanup();
+    let output = publish_output
+        .map_err(|e| CliError::Other(format!("failed to run dotnet publish: {e}")))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        return Err(CliError::Other(format!(
+            "dotnet publish browser-wasm failed: stdout: {}\nstderr: {}",
+            stdout.trim(),
+            stderr.trim()
+        )));
+    }
+
+    stage_relinked_browser_native_assets(ctx, output_dir, configuration)?;
+    generate_field_map_from_debug_il(
+        csproj,
+        output_dir,
+        &ctx.cache_dir.join("field-scanner/browser-il"),
+        &ctx.cache_dir.join("field-scanner/browser"),
+        &package_defines,
+    )?;
+    let assembly_name = managed_assembly_name(csproj);
+    let browser_runtime_token = web_cache_token_for_files(
+        output_dir,
+        &[
+            "dotnet.native.wasm",
+            "dotnet.native.js",
+            "dotnet.runtime.js",
+            "dotnet.diagnostics.js",
+        ],
+    )?;
+    write_dotnet_boot_config(output_dir, &assembly_name, Some(&browser_runtime_token))?;
+    write_web_managed_config(output_dir, &assembly_name)?;
+    std::fs::copy(&bridge_js, output_dir.join("acacia_web_bridge.js"))?;
+    Ok(())
+}
+
+pub(super) fn build_browser_engine_dll(
+    ctx: &BuildContext,
+    configuration: &str,
+) -> Result<PathBuf, CliError> {
+    let csproj = workspace_root().join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
+    let output_dir = ctx.build_dir.join("engine-browser");
+    if output_dir.exists() {
+        std::fs::remove_dir_all(&output_dir)?;
+    }
+    std::fs::create_dir_all(&output_dir)?;
+
+    let output = std::process::Command::new("dotnet")
+        .arg("build")
+        .arg(&csproj)
+        .arg("-c")
+        .arg(configuration)
+        .arg("-o")
+        .arg(&output_dir)
+        .arg("--nologo")
+        .arg("-v")
+        .arg("quiet")
+        .arg("-p:AcaciaBrowser=true")
+        .arg(msbuild_property_arg(
+            "AcaciaEnginePackageDefines",
+            &managed_engine_package_defines(ctx),
+        ))
+        .output()
+        .map_err(|err| {
+            CliError::Other(format!(
+                "failed to invoke browser Acacia.Engine build: {err}"
+            ))
+        })?;
+
+    if !output.status.success() {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(CliError::Other(format!(
+            "browser Acacia.Engine build failed (exit {:?}).\nstdout:\n{}\nstderr:\n{}",
+            output.status.code(),
+            stdout,
+            stderr,
+        )));
+    }
+
+    let dll = output_dir.join("Acacia.Engine.dll");
+    if !dll.exists() {
+        return Err(CliError::Other(format!(
+            "browser Acacia.Engine build did not produce {}",
+            dll.display()
+        )));
+    }
+    Ok(dll)
 }
 
 pub(super) fn emit_web_browser_exports_cs() -> &'static str {
