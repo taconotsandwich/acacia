@@ -10,13 +10,16 @@ use slint::{Color, Model, ModelRc, SharedString, VecModel};
 use crate::dock::bind::replace_model_rows;
 use crate::{EditorBridge, InspectorRow};
 
-use super::asset_inspector::{css_asset_inspector_rows, node_asset_inspector_rows};
+#[cfg(feature = "editor-package-acacia-ui")]
+use super::asset_inspector::css_asset_inspector_rows;
+use super::asset_inspector::node_asset_inspector_rows;
 use super::assets::asset_object_label;
 use super::options::{
     component_options, component_picker_message, entity_label, reference_options,
 };
-use super::target::set_inspector_target;
-use super::ui_document::{ui_document_inspector_rows, UiElementInspectorTarget};
+use super::target::{set_inspector_target, UiElementInspectorTarget};
+#[cfg(feature = "editor-package-acacia-ui")]
+use super::ui_document::ui_document_inspector_rows;
 use super::vec_model;
 
 /// Collect a Slint `[string]` model into a set of owned ids.
@@ -28,17 +31,21 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
     // Build the asset/node option models once per sync; every "asset"/"node"
     // row shares the same picker model via cheap ref-count clones.
     let options = InspectorOptions::from_snapshot(snapshot);
+    #[cfg(feature = "editor-package-acacia-ui")]
     let ui_rows = ui_document_inspector_rows(
         snapshot,
         bridge.get_ui_document_selected_asset_id().as_str(),
         bridge.get_ui_document_selected_element_id().as_str(),
         bridge.get_ui_document_section_collapsed(),
     );
+    #[cfg(not(feature = "editor-package-acacia-ui"))]
+    let ui_rows: Option<()> = None;
 
     // Flatten the section model into a single row list for the inspector: a
     // header pseudo-row per section, followed by its field rows unless the
     // section is collapsed.
     let mut rows = Vec::new();
+    #[cfg(feature = "editor-package-acacia-ui")]
     let ui_element_focused = ui_rows.as_ref().is_some_and(|ui_rows| {
         ui_rows.focused_element
             && bridge.get_asset_structure_selected_asset_id().as_str()
@@ -46,10 +53,15 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
             && bridge.get_asset_structure_selected_id().as_str()
                 == ui_rows.selected_element_id.as_str()
     });
+    #[cfg(not(feature = "editor-package-acacia-ui"))]
+    let ui_element_focused = false;
+    #[cfg(feature = "editor-package-acacia-ui")]
     let focused_ui_element_target = ui_rows
         .as_ref()
         .filter(|_| ui_element_focused)
         .map(UiElementInspectorTarget::from);
+    #[cfg(not(feature = "editor-package-acacia-ui"))]
+    let focused_ui_element_target: Option<UiElementInspectorTarget> = None;
     if !ui_element_focused {
         for section in snapshot
             .inspector_sections
@@ -67,13 +79,18 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
         {
             rows.extend(node_rows);
         }
-        if let Some(css_rows) =
-            css_asset_inspector_rows(snapshot, bridge.get_asset_structure_selected_id().as_str())
+        #[cfg(feature = "editor-package-acacia-ui")]
         {
-            rows.extend(css_rows);
+            if let Some(css_rows) = css_asset_inspector_rows(
+                snapshot,
+                bridge.get_asset_structure_selected_id().as_str(),
+            ) {
+                rows.extend(css_rows);
+            }
         }
     }
 
+    #[cfg(feature = "editor-package-acacia-ui")]
     if let Some(ui_rows) = ui_rows {
         bridge.set_ui_document_selected_asset_id(SharedString::from(
             ui_rows.selected_asset_id.as_str(),
@@ -87,6 +104,8 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
         bridge.set_ui_document_selected_element_id(SharedString::new());
         bridge.set_ui_document_section_collapsed(false);
     }
+    #[cfg(not(feature = "editor-package-acacia-ui"))]
+    let _ = ui_rows;
     set_inspector_rows_preserving(bridge, rows);
     bridge.set_selected_node_id(SharedString::from(snapshot.selected_node_id.as_str()));
     bridge.set_selected_node_name(SharedString::from(snapshot.selected_node_name.as_str()));

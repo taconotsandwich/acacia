@@ -10,10 +10,11 @@ use slint::SharedString;
 
 use crate::InspectorRow;
 
+#[cfg(feature = "editor-package-acacia-ui")]
 use super::asset_structure::{
-    css_structure_id_exists, is_css_stylesheet_asset, is_node_asset, read_css_asset_source,
-    read_node_asset_nodes,
+    css_structure_id_exists, is_css_stylesheet_asset, read_css_asset_source,
 };
+use super::asset_structure::{is_node_asset, read_node_asset_nodes};
 use super::hierarchy::preorder_indices;
 use super::options::component_display_name;
 use super::{blank_inspector_row, inspector_row, section_header_row, InspectorOptions};
@@ -350,6 +351,7 @@ fn read_only_section_rows(
     rows
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn css_asset_inspector_rows(
     snapshot: &EditorPanelSnapshot,
     selected_structure_id: &str,
@@ -417,6 +419,7 @@ pub(super) fn css_asset_inspector_rows(
     Some(rows)
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn css_asset_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEntry> {
     match snapshot.inspector_target_type.as_str() {
         "asset" => snapshot.assets.iter().find(|asset| {
@@ -426,6 +429,7 @@ fn css_asset_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEntry>
     }
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn css_asset_note_row(asset: &AssetEntry, name: &str, value: &str) -> InspectorRow {
     let mut row = blank_inspector_row("none");
     row.group = SharedString::from("CSS Stylesheet");
@@ -435,6 +439,7 @@ fn css_asset_note_row(asset: &AssetEntry, name: &str, value: &str) -> InspectorR
     row
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn css_asset_field_row(asset: &AssetEntry, name: &str, field: &str, value: &str) -> InspectorRow {
     let mut row = blank_inspector_row("css-stylesheet-field");
     row.group = SharedString::from("CSS Stylesheet");

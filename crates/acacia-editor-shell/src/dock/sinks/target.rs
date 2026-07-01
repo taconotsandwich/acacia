@@ -7,13 +7,17 @@ use super::asset_inspector::node_asset_target_asset;
 use super::asset_structure::read_node_asset_nodes;
 use super::assets::{asset_data_type_label, asset_icon};
 use super::hierarchy::preorder_indices;
-use super::ui_document::UiElementInspectorTarget;
+#[cfg(feature = "editor-package-acacia-ui")]
+pub(super) use super::ui_document::UiElementInspectorTarget;
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+pub(super) struct UiElementInspectorTarget;
 
 pub(super) fn set_inspector_target(
     bridge: &EditorBridge,
     snapshot: &EditorPanelSnapshot,
     focused_ui_element: Option<&UiElementInspectorTarget>,
 ) {
+    #[cfg(feature = "editor-package-acacia-ui")]
     if let Some(target) = focused_ui_element {
         bridge.set_has_inspector_selection(true);
         bridge.set_inspector_target_name(SharedString::from(target.name.as_str()));
@@ -27,6 +31,8 @@ pub(super) fn set_inspector_target(
         bridge.set_inspector_target_enabled(true);
         return;
     }
+    #[cfg(not(feature = "editor-package-acacia-ui"))]
+    let _ = focused_ui_element;
 
     // The project-settings target carries an empty target id (the category lives
     // in each row's `field_key`), so it can't be resolved against a node/asset.

@@ -34,6 +34,7 @@ mod status;
 mod target;
 #[path = "sinks/timeline.rs"]
 mod timeline;
+#[cfg(feature = "editor-package-acacia-ui")]
 #[path = "sinks/ui_document.rs"]
 mod ui_document;
 
@@ -119,7 +120,7 @@ use status::{
 #[cfg(test)]
 use timeline::{animation_rows, animation_selected_key, animation_selected_key_index};
 use timeline::{set_animation, set_timeline};
-#[cfg(test)]
+#[cfg(all(test, feature = "editor-package-acacia-ui"))]
 use ui_document::{
     css_swatch_color, read_ui_document_outline, ui_document_error_row, ui_document_inspector_rows,
     ui_document_prepare_authoring_row, ui_document_target_asset,

@@ -7,7 +7,8 @@ use slint::SharedString;
 use crate::{EditorBridge, HierarchyRow};
 
 use super::hierarchy::{flatten_hierarchy, hierarchy_issue_summaries};
-use super::ui_document::{is_ui_document_asset, project_source_file, read_ui_document_outline};
+#[cfg(feature = "editor-package-acacia-ui")]
+use super::ui_document::{is_ui_document_asset, read_ui_document_outline};
 use super::{id_set, vec_model};
 
 pub(super) fn set_asset_structure(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
@@ -18,16 +19,45 @@ pub(super) fn set_asset_structure(bridge: &EditorBridge, snapshot: &EditorPanelS
 
     if is_node_asset(asset) {
         set_node_asset_structure(bridge, snapshot, asset);
-    } else if is_ui_document_asset(asset) {
+    } else if cfg!(feature = "editor-package-acacia-ui") && is_ui_document_asset_cfg(asset) {
+        #[cfg(feature = "editor-package-acacia-ui")]
         set_ui_document_structure(bridge, snapshot, asset);
-    } else if is_css_stylesheet_asset(asset) {
+    } else if cfg!(feature = "editor-package-acacia-ui") && is_css_stylesheet_asset_cfg(asset) {
+        #[cfg(feature = "editor-package-acacia-ui")]
         set_css_stylesheet_structure(bridge, snapshot, asset);
     } else {
-        clear_asset_structure(
-            bridge,
-            "Select a Node asset, UI document, or CSS stylesheet.",
-        );
+        clear_asset_structure(bridge, asset_structure_empty_message());
     }
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+fn is_ui_document_asset_cfg(asset: &AssetEntry) -> bool {
+    is_ui_document_asset(asset)
+}
+
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+fn is_ui_document_asset_cfg(_asset: &AssetEntry) -> bool {
+    false
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+fn is_css_stylesheet_asset_cfg(asset: &AssetEntry) -> bool {
+    is_css_stylesheet_asset(asset)
+}
+
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+fn is_css_stylesheet_asset_cfg(_asset: &AssetEntry) -> bool {
+    false
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+fn asset_structure_empty_message() -> &'static str {
+    "Select a Node asset, UI document, or CSS stylesheet."
+}
+
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+fn asset_structure_empty_message() -> &'static str {
+    "Select a Node asset to inspect its structure."
 }
 
 fn clear_asset_structure(bridge: &EditorBridge, status: &str) {
@@ -96,6 +126,7 @@ fn set_node_asset_structure(
     }
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn set_ui_document_structure(
     bridge: &EditorBridge,
     snapshot: &EditorPanelSnapshot,
@@ -140,6 +171,7 @@ fn set_ui_document_structure(
     }
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn set_css_stylesheet_structure(
     bridge: &EditorBridge,
     snapshot: &EditorPanelSnapshot,
@@ -193,6 +225,7 @@ pub(super) fn is_node_asset(asset: &AssetEntry) -> bool {
     asset.kind == "Node" || node_asset_source_path(&asset.path).is_some()
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn is_css_stylesheet_asset(asset: &AssetEntry) -> bool {
     asset.kind == "CSS" || css_stylesheet_source_path(&asset.path).is_some()
 }
@@ -205,6 +238,7 @@ fn node_asset_source_path(path: &str) -> Option<String> {
     matches!(ext, "acacia").then(|| source.to_string())
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn css_stylesheet_source_path(path: &str) -> Option<String> {
     let source = path.split_once('#').map(|(file, _)| file).unwrap_or(path);
     let ext = Path::new(source)
@@ -233,6 +267,19 @@ pub(super) fn read_node_asset_nodes(
         .collect())
 }
 
+fn project_source_file(project_path: &str, source: &str) -> Option<PathBuf> {
+    let project_dir = Path::new(project_path);
+    for candidate in [
+        project_dir.join(source),
+        project_dir.join("assets").join(source),
+    ] {
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
 pub(super) fn selected_node_asset_row(
     nodes: &[Node],
     requested_asset_id: &str,
@@ -245,6 +292,7 @@ pub(super) fn selected_node_asset_row(
     String::new()
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn selected_ui_structure_row(
     outline: &[acacia_editor::ui_document::UiDocumentOutlineRow],
     requested_asset_id: &str,
@@ -257,6 +305,7 @@ fn selected_ui_structure_row(
     String::new()
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn flatten_ui_structure(
     outline: &[acacia_editor::ui_document::UiDocumentOutlineRow],
     selected_element_id: &str,
@@ -308,6 +357,7 @@ pub(super) fn flatten_ui_structure(
     rows
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn read_css_asset_source(
     snapshot: &EditorPanelSnapshot,
     asset: &AssetEntry,
@@ -321,6 +371,7 @@ pub(super) fn read_css_asset_source(
     Ok((source_file, css))
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn selected_css_structure_row(
     rules: &[acacia_editor::ui_document::UiStylesheetRule],
     requested_asset_id: &str,
@@ -335,6 +386,7 @@ fn selected_css_structure_row(
         .unwrap_or_default()
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn css_structure_id_exists(
     rules: &[acacia_editor::ui_document::UiStylesheetRule],
     id: &str,
@@ -361,6 +413,7 @@ pub(super) fn css_structure_id_exists(
     false
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn flatten_css_structure(
     rules: &[acacia_editor::ui_document::UiStylesheetRule],
     selected_id: &str,
@@ -427,6 +480,7 @@ pub(super) fn flatten_css_structure(
     rows
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn css_structure_row(
     id: &str,
     name: &str,
@@ -451,6 +505,7 @@ fn css_structure_row(
     }
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_document_outline_matches(
     row: &acacia_editor::ui_document::UiDocumentOutlineRow,
     filter: &str,
@@ -461,6 +516,7 @@ fn ui_document_outline_matches(
         || row.classes.to_lowercase().contains(filter)
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_structure_row(
     outline: &acacia_editor::ui_document::UiDocumentOutlineRow,
     selected_element_id: &str,

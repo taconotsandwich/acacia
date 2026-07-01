@@ -5,6 +5,7 @@ use crate::EditorBridge;
 
 use super::asset_structure::{is_node_asset, read_node_asset_nodes, selected_asset};
 use super::hierarchy::{hierarchy_row_name, preorder_indices};
+#[cfg(feature = "editor-package-acacia-ui")]
 use super::ui_document::is_ui_document_asset;
 
 pub(super) fn set_viewport_context(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
@@ -22,7 +23,10 @@ pub(super) fn set_asset_preview_context(bridge: &EditorBridge, snapshot: &Editor
     bridge.set_asset_preview_detail(SharedString::from(detail.as_str()));
     bridge.set_asset_preview_message(SharedString::from(message.as_str()));
     bridge.set_asset_preview_has_preview(has_preview);
+    #[cfg(feature = "editor-package-acacia-ui")]
     let ui_document = selected_asset(snapshot).is_some_and(is_ui_document_asset);
+    #[cfg(not(feature = "editor-package-acacia-ui"))]
+    let ui_document = false;
     bridge.set_asset_preview_ui_document(ui_document);
 }
 
@@ -57,11 +61,14 @@ fn asset_preview_context(
     let kind = bridge.get_asset_structure_kind().to_string();
     let component_summary =
         node_asset_preview_component_summary(snapshot, asset, selected_id.as_str());
+    #[cfg(feature = "editor-package-acacia-ui")]
     let ui_preview_message = if is_ui_document_asset(asset) {
         ui_preview_mode_message(bridge.get_asset_preview_ui_mode())
     } else {
         String::new()
     };
+    #[cfg(not(feature = "editor-package-acacia-ui"))]
+    let ui_preview_message = String::new();
     let detail = if let Some(name) = selected_name {
         if component_summary.is_empty() {
             format!("Selected structure row: {name}")
@@ -73,7 +80,7 @@ fn asset_preview_context(
     } else {
         format!("Authoring {}", asset.path)
     };
-    let has_preview = is_node_asset(asset) || is_ui_document_asset(asset);
+    let has_preview = is_node_asset(asset) || is_ui_document_preview_asset_cfg(asset);
     (
         format!("{kind}: {}", asset.name),
         detail,
@@ -114,6 +121,17 @@ fn node_asset_preview_component_summary(
     }
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
+fn is_ui_document_preview_asset_cfg(asset: &AssetEntry) -> bool {
+    is_ui_document_asset(asset)
+}
+
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+fn is_ui_document_preview_asset_cfg(_asset: &AssetEntry) -> bool {
+    false
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_preview_mode_message(mode: i32) -> String {
     match mode {
         1 => "Screen-space overlay preview using the asset preview surface.".to_string(),
