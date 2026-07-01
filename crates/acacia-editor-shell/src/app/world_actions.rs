@@ -20,6 +20,7 @@ use super::selection_helpers::{active_after_selection, compute_selection, effect
 use super::surface_sync::{
     sync_hierarchies_surfaces, sync_hints_surfaces, sync_inspector_surfaces,
 };
+#[cfg(feature = "editor-package-acacia-ui")]
 use super::viewport_preview::is_ui_document_preview_asset;
 use super::viewport_surfaces::{
     is_known_viewport_context_kind, set_viewport_context_kind_surfaces,
@@ -443,9 +444,11 @@ pub(super) fn wire_world_actions(
                 return;
             };
             let bridge = window.global::<EditorBridge>();
+            #[cfg(feature = "editor-package-acacia-ui")]
             let asset = bridge.get_asset_structure_selected_asset_id();
             bridge.set_asset_structure_selected_id(id.clone());
             let snapshot = host.borrow().service().snapshot();
+            #[cfg(feature = "editor-package-acacia-ui")]
             if snapshot
                 .assets
                 .iter()
@@ -460,6 +463,7 @@ pub(super) fn wire_world_actions(
         }
     });
 
+    #[cfg(feature = "editor-package-acacia-ui")]
     bridge.on_set_asset_preview_ui_mode({
         let host = Rc::clone(host);
         let asset_preview_frame_requests = Rc::clone(asset_preview_frame_requests);
