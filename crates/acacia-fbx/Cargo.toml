@@ -6,7 +6,7 @@ edition = "2021"
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset" }
-acacia-animation = { path = "../acacia-animation" }
+acacia-animation = { path = "../acacia-animation", features = ["runtime"] }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
