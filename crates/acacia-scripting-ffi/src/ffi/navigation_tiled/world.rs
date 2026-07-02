@@ -2,7 +2,7 @@ use acacia_navigation::NavigationWorld;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
-use super::{ffi_bool, lock_registry, FFI_ERROR, FFI_TRUE};
+use super::{ffi_bool, registry, FFI_ERROR, FFI_TRUE};
 
 /// Register the tiled navmesh identified by `handle` with the world's
 /// [`NavigationWorld`] so spawned [`acacia_navigation::NavMeshAgent`]s of
@@ -18,15 +18,9 @@ pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_hand
         set_last_error("tiled_handle must not be zero");
         return FFI_ERROR;
     }
-    let tiled = {
-        let reg = lock_registry();
-        match reg.entries.get(&tiled_handle) {
-            Some(e) => e.tiled.clone(),
-            None => {
-                set_last_error("tiled navmesh handle not found in registry");
-                return FFI_ERROR;
-            }
-        }
+    let Some(tiled) = registry::tiled(tiled_handle) else {
+        set_last_error("tiled navmesh handle not found in registry");
+        return FFI_ERROR;
     };
     match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld>() {
         Some(nav) => {

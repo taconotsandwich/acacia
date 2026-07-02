@@ -16,11 +16,6 @@
 //! on either side are visible to ECS agents without re-registration. The
 //! [`TiledNavMesh`] generation counter drives per-agent path invalidation.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
-
-use acacia_navigation::tiled::{TiledNavMesh, TiledNavMeshQuery};
-use acacia_navigation::TileCoord;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::FfiVec3;
 use glam::Vec3;
@@ -41,44 +36,7 @@ fn ffi_bool(value: bool) -> u8 {
     }
 }
 
-struct TiledEntry {
-    /// The owning tiled navmesh. Tile load/unload mutations go through
-    /// [`TiledNavMesh`]'s interior locks; the `Arc` is stable across the
-    /// lifetime of the registry entry so other holders (e.g.
-    /// [`acacia_navigation::NavigationWorld::tiled_navmeshes`]) sharing the
-    /// same `Arc` observe every mutation in place.
-    tiled: Arc<TiledNavMesh>,
-    /// Cached query engine over `tiled`. Reused across find_path calls; the
-    /// `Arc<TiledNavMesh>` it carries is the same one as the entry's, so
-    /// tile-set updates take effect for the query without recreating it.
-    query: Arc<TiledNavMeshQuery>,
-}
-
-struct TiledRegistry {
-    next_id: u64,
-    entries: HashMap<u64, TiledEntry>,
-}
-
-impl TiledRegistry {
-    fn new() -> Self {
-        Self {
-            next_id: 1,
-            entries: HashMap::new(),
-        }
-    }
-}
-
-fn registry() -> &'static Mutex<TiledRegistry> {
-    static REG: OnceLock<Mutex<TiledRegistry>> = OnceLock::new();
-    REG.get_or_init(|| Mutex::new(TiledRegistry::new()))
-}
-
-fn lock_registry() -> std::sync::MutexGuard<'static, TiledRegistry> {
-    match registry().lock() {
-        Ok(g) => g,
-        Err(poison) => poison.into_inner(),
-    }
-}
+mod registry;
 
 fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
@@ -92,14 +50,7 @@ pub extern "C" fn acacia_tiled_nav_create(tile_size: f32, agent_type_id: u32) ->
         set_last_error("tile_size must be > 0");
         return 0;
     }
-    let tiled = TiledNavMesh::new(tile_size, agent_type_id);
-    let arc = Arc::new(tiled);
-    let query = Arc::new(TiledNavMeshQuery::new(arc.clone()));
-    let mut reg = lock_registry();
-    let id = reg.next_id;
-    reg.next_id = reg.next_id.checked_add(1).unwrap_or(1);
-    reg.entries.insert(id, TiledEntry { tiled: arc, query });
-    id
+    registry::insert_new_tiled(tile_size, agent_type_id)
 }
 
 /// Release the tiled navmesh identified by `handle`. No-op when the handle
@@ -109,8 +60,7 @@ pub extern "C" fn acacia_tiled_nav_destroy(handle: u64) {
     if handle == 0 {
         return;
     }
-    let mut reg = lock_registry();
-    reg.entries.remove(&handle);
+    registry::remove_tiled(handle);
 }
 
 /// Load an ATIL-encoded tile blob into the tiled navmesh `handle`. The tile
@@ -131,23 +81,14 @@ pub unsafe extern "C" fn acacia_tiled_nav_load_tile_from_bytes(
         return ERROR_INVALID_ARG;
     }
     let slice = unsafe { std::slice::from_raw_parts(bytes, len as usize) };
-    let reg = lock_registry();
-    let entry = match reg.entries.get(&handle) {
-        Some(e) => e,
-        None => return ERROR_INVALID_HANDLE,
-    };
-    // Mutate the shared TiledNavMesh in place via its interior lock. The
-    // generation counter advances on success, so every observer holding the
-    // same `Arc<TiledNavMesh>` (e.g. NavigationWorld::tiled_navmeshes) sees
-    // the new tile set on the next read.
-    let coord = match entry.tiled.load_tile_from_bytes(slice) {
-        Ok(c) => c,
-        Err(_) => {
+    match registry::load_tile_from_bytes(handle, slice) {
+        Some(Ok(coord)) => coord.x,
+        Some(Err(_)) => {
             set_last_error("failed to decode tile blob");
-            return ERROR_INVALID_ARG;
+            ERROR_INVALID_ARG
         }
-    };
-    coord.x
+        None => ERROR_INVALID_HANDLE,
+    }
 }
 
 /// Unload the tile at `(x, z)` from the tiled navmesh. Returns 1 if the tile
@@ -159,15 +100,13 @@ pub extern "C" fn acacia_tiled_nav_unload_tile(handle: u64, x: i32, z: i32) -> u
         set_last_error("tiled navmesh handle must not be zero");
         return FFI_ERROR;
     }
-    let reg = lock_registry();
-    let entry = match reg.entries.get(&handle) {
-        Some(e) => e,
+    match registry::unload_tile(handle, x, z) {
+        Some(removed) => ffi_bool(removed),
         None => {
             set_last_error("tiled navmesh handle not found");
-            return FFI_ERROR;
+            FFI_ERROR
         }
-    };
-    ffi_bool(entry.tiled.unload_tile(TileCoord::new(x, z)))
+    }
 }
 
 /// Compute a cross-tile path. Mirrors the contract of
@@ -195,12 +134,8 @@ pub unsafe extern "C" fn acacia_tiled_nav_find_path(
     if handle == 0 {
         return ERROR_INVALID_HANDLE;
     }
-    let query = {
-        let reg = lock_registry();
-        match reg.entries.get(&handle) {
-            Some(e) => e.query.clone(),
-            None => return ERROR_INVALID_HANDLE,
-        }
+    let Some(query) = registry::query(handle) else {
+        return ERROR_INVALID_HANDLE;
     };
     let path = query.find_path(vec3_from_ffi(start), vec3_from_ffi(goal));
     let waypoints = path.waypoints();

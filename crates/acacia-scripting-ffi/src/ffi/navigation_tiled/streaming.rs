@@ -9,7 +9,7 @@ use acacia_navigation::{TileRetryPolicy, TileStreamingPolicy};
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
 
-use super::lock_registry;
+use super::registry;
 
 /// Process-global tokio runtime for the streaming subsystem. Lazily
 /// initialized on the first streaming call. Modest 2-thread pool so it
@@ -114,19 +114,13 @@ fn set_streaming_policy_impl(
         set_last_error("streaming policy arguments must be finite and radius >= 0");
         return false;
     }
-    let reg = lock_registry();
-    let entry = match reg.entries.get(&handle) {
-        Some(e) => e,
-        None => return false,
-    };
     let policy = TileStreamingPolicy {
         anchor: Vec3::new(anchor_x, anchor_y, anchor_z),
         prefetch_radius: radius,
         max_loaded_tiles: max_tiles as usize,
         retry_policy: retry,
     };
-    entry.tiled.set_streaming_policy(policy);
-    true
+    registry::set_streaming_policy(handle, policy)
 }
 
 /// Install a [`FilesystemTileSource`] on the tiled navmesh `handle` rooted
@@ -163,14 +157,8 @@ pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(
                 return false;
             }
         };
-        let reg = lock_registry();
-        let entry = match reg.entries.get(&handle) {
-            Some(e) => e,
-            None => return false,
-        };
         let source = std::sync::Arc::new(FilesystemTileSource::new(path));
-        entry.tiled.set_streaming_source(source);
-        true
+        registry::set_streaming_source(handle, source)
     }
 }
 
@@ -202,12 +190,8 @@ pub unsafe extern "C" fn acacia_tiled_nav_tick_streaming(
     if handle == 0 {
         return false;
     }
-    let tiled = {
-        let reg = lock_registry();
-        match reg.entries.get(&handle) {
-            Some(e) => e.tiled.clone(),
-            None => return false,
-        }
+    let Some(tiled) = registry::tiled(handle) else {
+        return false;
     };
     let runtime = streaming_runtime();
     let result = tiled.tick_streaming(runtime.handle());
