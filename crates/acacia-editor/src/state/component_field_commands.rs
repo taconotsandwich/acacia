@@ -1,0 +1,249 @@
+use acacia_api_desc::FieldType;
+
+use super::command_state::EditorCommand;
+use super::component_tables::ensure_component_table;
+use super::console::ConsoleEntry;
+use super::field_path::{
+    array_at_path, default_toml_for_type, parse_field_path, resolve_leaf_type,
+    set_field_path_value, ComponentArrayOp, FieldPathSeg,
+};
+use super::field_values::{invalid_component_input, parse_component_field_value};
+use super::{EditorState, EditorStateError};
+
+impl EditorState {
+    pub fn set_selected_node_component_field(
+        &mut self,
+        component: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<(), EditorStateError> {
+        if self.selected_node_id.is_empty() {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before editing components.",
+                "inspector",
+            ));
+            return Err(EditorStateError::NoSelectedNode);
+        }
+        let node_id = self.selected_node_id.clone();
+        self.set_node_component_field(&node_id, component, field, value)
+    }
+
+    pub fn set_node_component_field(
+        &mut self,
+        node_id: &str,
+        component: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<(), EditorStateError> {
+        let segments = parse_field_path(field).ok_or_else(|| {
+            invalid_component_input(component, field, value, "malformed field path")
+        })?;
+        let nested = segments.len() > 1;
+        let FieldPathSeg::Key(root_field) = segments[0].clone() else {
+            return Err(invalid_component_input(
+                component,
+                field,
+                value,
+                "field path must start with a field name",
+            ));
+        };
+
+        if let Some(meta) = self.expansion.get(node_id).cloned() {
+            if nested {
+                return Err(invalid_component_input(
+                    component,
+                    field,
+                    value,
+                    "nested field editing on node instances is not supported yet",
+                ));
+            }
+            return self.set_instance_override_field(&meta, component, field, value);
+        }
+
+        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+
+        let leaf_ty = {
+            let descriptor = self
+                .find_component_descriptor(component)
+                .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
+            let root_ty = &descriptor
+                .fields
+                .iter()
+                .find(|candidate| candidate.name == root_field)
+                .ok_or_else(|| EditorStateError::UnknownComponentField {
+                    component: component.to_string(),
+                    field: root_field.clone(),
+                })?
+                .ty;
+            resolve_leaf_type(root_ty, &segments[1..])
+                .ok_or_else(|| {
+                    invalid_component_input(
+                        component,
+                        field,
+                        value,
+                        "field path does not match the component's shape",
+                    )
+                })?
+                .clone()
+        };
+        let parsed = parse_component_field_value(&leaf_ty, value, component, field)?;
+
+        let mut next_node = self.nodes[index].clone();
+        {
+            let table = ensure_component_table(&mut next_node.components, component);
+            if !nested && table.get(&root_field) == Some(&parsed) {
+                return Ok(());
+            }
+            set_field_path_value(table, &segments, parsed)
+                .map_err(|message| invalid_component_input(component, field, value, message))?;
+        }
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.nodes[index].label_for_status();
+        let mut after = self.current_world_state();
+        after.nodes[index] = next_node;
+        after.viewport_status = format!("Edited {label_name} {component}.");
+
+        self.execute_command(EditorCommand::World {
+            label: format!("Edit {label_name} {component}.{field}"),
+            before: self.current_world_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    /// Insert / remove / reorder an element of an array field inside the selected
+    /// node's component. `path` addresses the array (e.g. `waypoints` or
+    /// `groups[0].items`). Inserts append a default-valued element typed from the
+    /// array's element type.
+    pub fn mutate_selected_node_component_array(
+        &mut self,
+        component: &str,
+        path: &str,
+        op: ComponentArrayOp,
+    ) -> Result<(), EditorStateError> {
+        if self.selected_node_id.is_empty() {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before editing components.",
+                "inspector",
+            ));
+            return Err(EditorStateError::NoSelectedNode);
+        }
+        let node_id = self.selected_node_id.clone();
+        self.mutate_node_component_array(&node_id, component, path, op)
+    }
+
+    /// Insert / remove / reorder an element of an array field inside the named
+    /// node's component, without changing the current selection. The selected
+    /// variant delegates here after resolving the active node.
+    pub fn mutate_node_component_array(
+        &mut self,
+        node_id: &str,
+        component: &str,
+        path: &str,
+        op: ComponentArrayOp,
+    ) -> Result<(), EditorStateError> {
+        let segments = parse_field_path(path)
+            .ok_or_else(|| invalid_component_input(component, path, "", "malformed field path"))?;
+        let FieldPathSeg::Key(root_field) = segments[0].clone() else {
+            return Err(invalid_component_input(
+                component,
+                path,
+                "",
+                "field path must start with a field name",
+            ));
+        };
+        if self.expansion.contains_key(node_id) {
+            return Err(invalid_component_input(
+                component,
+                path,
+                "",
+                "array editing on node instances is not supported yet",
+            ));
+        }
+        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+
+        let element_ty = {
+            let descriptor = self
+                .find_component_descriptor(component)
+                .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
+            let root_ty = &descriptor
+                .fields
+                .iter()
+                .find(|candidate| candidate.name == root_field)
+                .ok_or_else(|| EditorStateError::UnknownComponentField {
+                    component: component.to_string(),
+                    field: root_field.clone(),
+                })?
+                .ty;
+            match resolve_leaf_type(root_ty, &segments[1..]) {
+                Some(FieldType::Array { element }) => (**element).clone(),
+                _ => {
+                    return Err(invalid_component_input(
+                        component,
+                        path,
+                        "",
+                        "field path does not point to an array",
+                    ))
+                }
+            }
+        };
+
+        let mut next_node = self.nodes[index].clone();
+        {
+            let table = ensure_component_table(&mut next_node.components, component);
+            let array = array_at_path(table, &segments)
+                .map_err(|message| invalid_component_input(component, path, "", message))?;
+            match op {
+                ComponentArrayOp::Insert => array.push(default_toml_for_type(&element_ty)),
+                ComponentArrayOp::Remove(i) => {
+                    if i >= array.len() {
+                        return Err(invalid_component_input(
+                            component,
+                            path,
+                            "",
+                            "array index out of bounds",
+                        ));
+                    }
+                    array.remove(i);
+                }
+                ComponentArrayOp::Move { from, to } => {
+                    if from >= array.len() || to >= array.len() {
+                        return Err(invalid_component_input(
+                            component,
+                            path,
+                            "",
+                            "array index out of bounds",
+                        ));
+                    }
+                    let value = array.remove(from);
+                    array.insert(to, value);
+                }
+            }
+        }
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.nodes[index].label_for_status();
+        let mut after = self.current_world_state();
+        after.nodes[index] = next_node;
+        after.viewport_status = format!("Edited {label_name} {component}.");
+        self.execute_command(EditorCommand::World {
+            label: format!("Edit {label_name} {component}.{path}"),
+            before: self.current_world_state(),
+            after,
+        });
+        Ok(())
+    }
+}
