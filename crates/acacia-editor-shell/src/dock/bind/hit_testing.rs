@@ -1,5 +1,5 @@
-use super::{DockState, DropPosition, TAB_STRIP_PX};
-use crate::dock::model::drop_zone;
+use super::{DockState, TAB_STRIP_PX};
+use crate::dock::model::{drop_zone, DropPosition};
 
 impl DockState {
     /// Pixel hit-test: the solve-order index of the leaf whose solved rect

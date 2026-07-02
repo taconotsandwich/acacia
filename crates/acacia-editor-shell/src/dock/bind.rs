@@ -10,7 +10,7 @@ use std::{path::PathBuf, rc::Rc};
 
 use slint::VecModel;
 
-use super::model::{DockNode, DockTree, DropPosition, Side};
+use super::model::DockTree;
 use super::registry::{self, PanelRole, Region};
 use super::solve::{Layout, Size};
 use super::{min_size, persist};
@@ -22,6 +22,8 @@ mod descriptors;
 mod hit_testing;
 #[path = "bind/model_push.rs"]
 mod model_push;
+#[path = "bind/panels.rs"]
+mod panels;
 
 /// Height (px) of a leaf's tab strip, mirroring `Theme.tab-height` in the UI. The
 /// solved leaf rect includes the strip; panel-tab drop zones are classified within
@@ -228,32 +230,6 @@ impl DockState {
             .unwrap_or_else(|| panel.to_string())
     }
 
-    pub fn select_panel(&mut self, panel: &str) -> bool {
-        self.tree.select_panel(panel)
-    }
-
-    pub fn open_or_select_panel(&mut self, panel: &str) -> bool {
-        if self.is_floating(panel) {
-            return true;
-        }
-        if self.tree.is_mounted(panel) {
-            return self.tree.select_panel(panel);
-        }
-        if !self.is_known_panel(panel) {
-            return false;
-        }
-        self.open_panel(panel);
-        self.tree.select_panel(panel)
-    }
-
-    /// Select tab `tab_index` in the leaf at solve-order `leaf_index`.
-    pub fn select_tab(&mut self, leaf_index: usize, tab_index: usize) {
-        if let Some(leaf) = self.layout.leaves.get(leaf_index) {
-            let path = leaf.path.clone();
-            self.tree.select_tab(&path, tab_index);
-        }
-    }
-
     /// Drag splitter `splitter_index` so its boundary follows `cursor` (px along
     /// the split's axis, dock-area coords).
     pub fn drag_splitter(&mut self, splitter_index: usize, cursor: f32) {
@@ -270,170 +246,6 @@ impl DockState {
             self.tree
                 .set_split_boundary(&split_path, gutter, fraction, min_fraction);
         }
-    }
-
-    /// Toggle a panel from the Window menu: close it if open (unless it is
-    /// non-closable, like the viewport), otherwise open it.
-    pub fn toggle_panel(&mut self, panel: &str) {
-        if self.is_floating(panel) {
-            self.floating.retain(|floating| floating != panel);
-        } else if self.tree.is_mounted(panel) {
-            let closable = self
-                .descriptor_for(panel)
-                .map(|descriptor| descriptor.closable)
-                .unwrap_or(true);
-            if closable {
-                self.tree.close_panel(panel);
-            }
-        } else if self.is_known_panel(panel) {
-            self.open_panel(panel);
-        }
-    }
-
-    pub fn float_panel(&mut self, panel: &str) -> bool {
-        if !self.is_known_panel(panel) || self.is_floating(panel) {
-            return false;
-        }
-        self.tree.detach_panel(panel);
-        self.tree.normalize();
-        self.floating.push(panel.to_string());
-        true
-    }
-
-    pub fn dock_floating_panel(&mut self, panel: &str) -> bool {
-        if !self.is_floating(panel) {
-            return false;
-        }
-        self.floating.retain(|floating| floating != panel);
-        self.open_panel(panel);
-        true
-    }
-
-    /// Open a currently-closed panel by adding it as a tab in a leaf near its
-    /// home region, falling back to the first leaf.
-    fn open_panel(&mut self, panel: &str) {
-        let Some(descriptor) = self.descriptor_for(panel) else {
-            return;
-        };
-        if descriptor.default_floating {
-            if !self.is_floating(panel) {
-                self.floating.push(panel.to_string());
-            }
-            return;
-        }
-        let default_region = descriptor.default_region;
-
-        if let Some(target) = self.pick_same_role_target(descriptor.role) {
-            self.tree.move_panel(panel, &target, DropPosition::Center);
-            return;
-        }
-
-        match default_region {
-            Region::Left => self.tree.insert_panel_at_root_edge(panel, Side::Left, 0.20),
-            Region::Right => self
-                .tree
-                .insert_panel_at_root_edge(panel, Side::Right, 0.24),
-            Region::Top => self.tree.insert_panel_at_root_edge(panel, Side::Top, 0.22),
-            Region::Bottom => self
-                .tree
-                .insert_panel_at_root_edge(panel, Side::Bottom, 0.26),
-            Region::Center => {
-                let target = self
-                    .tree
-                    .leaf_paths()
-                    .into_iter()
-                    .next()
-                    .unwrap_or_default();
-                self.tree.move_panel(panel, &target, DropPosition::Center);
-            }
-        }
-    }
-
-    /// Choose a leaf already holding a panel of the same role.
-    fn pick_same_role_target(&self, role: PanelRole) -> Option<Vec<usize>> {
-        let paths = self.tree.leaf_paths();
-        for path in &paths {
-            if let Some(DockNode::Leaf { tabs, .. }) = self.tree.node_at(path) {
-                let same_role = tabs.iter().any(|tab| {
-                    self.descriptor_for(tab)
-                        .map(|descriptor| descriptor.role == role)
-                        .unwrap_or(false)
-                });
-                if same_role {
-                    return Some(path.clone());
-                }
-            }
-        }
-        None
-    }
-
-    /// Drop a panel onto the leaf at solve-order `leaf_index`. `nx`/`ny` are the
-    /// drop position normalized within the leaf body (0..1); the center adds a
-    /// tab, an edge splits the leaf on that side.
-    pub fn drop_panel(&mut self, leaf_index: usize, panel: &str, nx: f32, ny: f32) {
-        if !self.is_known_panel(panel) || self.is_floating(panel) {
-            return;
-        }
-        if let Some(leaf) = self.layout.leaves.get(leaf_index) {
-            let path = leaf.path.clone();
-            let position = super::model::drop_zone(nx, ny);
-            if !self.can_drop_panel_on_leaf(panel, &path, position) {
-                return;
-            }
-            self.tree.move_panel(panel, &path, position);
-        }
-    }
-
-    /// Drop a panel onto the leaf at solve-order `leaf_index` at an already-resolved
-    /// [`DropPosition`]. The hand-rolled drag computes the zone live (via
-    /// [`DockState::hover_zone`]) for its preview, so the dropped handler reuses it
-    /// rather than re-classifying from a normalized point.
-    pub fn drop_panel_zone(&mut self, leaf_index: usize, panel: &str, position: DropPosition) {
-        if !self.is_known_panel(panel) || self.is_floating(panel) {
-            return;
-        }
-        if let Some(leaf) = self.layout.leaves.get(leaf_index) {
-            let path = leaf.path.clone();
-            if !self.can_drop_panel_on_leaf(panel, &path, position) {
-                return;
-            }
-            self.tree.move_panel(panel, &path, position);
-        }
-    }
-
-    fn select_default_panel(&mut self) {
-        for panel in [
-            registry::VIEWPORT,
-            registry::ASSET_PREVIEW,
-            registry::GAME_VIEW,
-            registry::ASSETS,
-            registry::WORLD_HIERARCHY,
-        ] {
-            if self.tree.select_panel(panel) {
-                return;
-            }
-        }
-    }
-
-    fn can_drop_panel_on_leaf(
-        &self,
-        panel: &str,
-        target_path: &[usize],
-        _position: DropPosition,
-    ) -> bool {
-        let Some(panel_role) = self.descriptor_for(panel).map(|descriptor| descriptor.role) else {
-            return false;
-        };
-        let Some(DockNode::Leaf { tabs, .. }) = self.tree.node_at(target_path) else {
-            return false;
-        };
-        tabs.iter().all(|tab| {
-            tab == panel
-                || self
-                    .descriptor_for(tab)
-                    .map(|descriptor| descriptor.role == panel_role)
-                    .unwrap_or(false)
-        })
     }
 
     fn splitter_min_fraction(
@@ -524,6 +336,36 @@ mod tests {
 
         assert!(state.is_viewport_visible());
         assert!(!state.is_game_view_visible());
+    }
+
+    #[test]
+    fn panel_lifecycle_policy_is_split_from_dock_state_root() {
+        let bind_src = include_str!("bind.rs");
+        let panels_src = include_str!("bind/panels.rs");
+
+        assert!(
+            bind_src.contains("#[path = \"bind/panels.rs\"]\nmod panels;"),
+            "dock state root must load panel lifecycle policy through a focused module"
+        );
+        for (prefix, name) in [
+            ("pub fn ", "open_or_select_panel("),
+            ("pub fn ", "toggle_panel("),
+            ("pub fn ", "float_panel("),
+            ("pub fn ", "dock_floating_panel("),
+            ("pub fn ", "drop_panel("),
+            ("fn ", "open_panel("),
+            ("fn ", "pick_same_role_target("),
+        ] {
+            let helper = format!("{prefix}{name}");
+            assert!(
+                !bind_src.contains(&helper),
+                "dock state root must not own panel lifecycle helper `{helper}`"
+            );
+            assert!(
+                panels_src.contains(&helper),
+                "panel lifecycle module must own helper `{helper}`"
+            );
+        }
     }
 
     #[test]
