@@ -1,4 +1,7 @@
+use acacia_ecs::script_host::ScriptTypeId;
+use acacia_ecs::script_type_map::ScriptTypeMap;
 use acacia_ecs::world::World;
+use acacia_ecs::{DynamicFieldEncoding, DynamicScriptFields, PendingScriptFields};
 
 use super::*;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
@@ -6,8 +9,9 @@ use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::field_map::{
     dynamic_binary_to_toml, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
-    DYNAMIC_TAG_STRING, VERSION,
+    FieldMapResource, DYNAMIC_TAG_STRING, VERSION,
 };
+use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
 use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
