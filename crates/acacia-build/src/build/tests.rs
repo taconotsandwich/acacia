@@ -140,6 +140,30 @@ fn package_script_builds_are_split_from_managed_orchestrator() {
 }
 
 #[test]
+fn package_dependency_conversion_is_split_from_package_checkout() {
+    let build_src = include_str!("../build.rs");
+    let packages_src = include_str!("packages.rs");
+    let package_dependencies_src = include_str!("package_dependencies.rs");
+
+    assert!(
+        build_src.contains("mod package_dependencies;"),
+        "package dependency conversion must have a focused build module"
+    );
+    assert!(
+        !packages_src.contains("fn convert_raw_deps("),
+        "package checkout module must not own manifest dependency conversion"
+    );
+    assert!(
+        package_dependencies_src.contains("pub(super) fn convert_raw_deps("),
+        "package dependency module must own manifest dependency conversion"
+    );
+    assert!(
+        package_dependencies_src.contains("pub(super) fn parse_engine_version("),
+        "package dependency module must own engine version parsing for resolution"
+    );
+}
+
+#[test]
 fn coreclr_builds_are_split_from_managed_orchestrator() {
     let build_src = include_str!("../build.rs");
     let managed_src = include_str!("managed.rs");

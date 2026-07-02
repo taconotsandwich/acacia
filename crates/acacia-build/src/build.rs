@@ -40,6 +40,8 @@ mod managed_packages;
 mod managed_source_generator;
 #[path = "build/native_plugins.rs"]
 mod native_plugins;
+#[path = "build/package_dependencies.rs"]
+mod package_dependencies;
 #[path = "build/packages.rs"]
 mod packages;
 #[path = "build/runtime.rs"]
