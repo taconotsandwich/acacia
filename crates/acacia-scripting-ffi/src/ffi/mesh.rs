@@ -46,9 +46,12 @@ mod tests {
     use super::*;
     use acacia_ecs::world::World;
     use acacia_loader::{AssetServer, HandleState};
+    use acacia_mesh::encode_mesh;
     use acacia_mesh::{Mesh, MeshLoader, VertexFormat};
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
     use acacia_scripting_core::StatusCode;
+
+    use super::data::{build_mesh_from_channels, MeshChannels};
 
     fn setup_world() -> World {
         let mut world = World::new();

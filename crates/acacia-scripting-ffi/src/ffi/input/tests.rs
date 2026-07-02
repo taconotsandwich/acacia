@@ -2,6 +2,9 @@ use acacia_ecs::world::World;
 use acacia_input::{ActionId, ActionPhase, ActionValue, DeviceId, InputResource, RawInputEvent};
 
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::{
+    FfiActionEvent, FfiActionPhase, FfiBool, FfiGamepadModel, FfiIntentEntry, FfiVec2, StatusCode,
+};
 
 use super::*;
 

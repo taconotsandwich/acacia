@@ -8,12 +8,12 @@ use super::{asset_id_from_ptr, with_world};
 /// The vertex channels supplied by a `Mesh.Create`/`Update` call, gathered from
 /// the raw FFI pointers into owned `Vec`s. Each optional channel is either empty
 /// or exactly `positions.len()` long.
-struct MeshChannels {
-    positions: Vec<[f32; 3]>,
-    normals: Vec<[f32; 3]>,
-    uvs: Vec<[f32; 2]>,
-    colors: Vec<[f32; 4]>,
-    indices: Vec<u32>,
+pub(super) struct MeshChannels {
+    pub(super) positions: Vec<[f32; 3]>,
+    pub(super) normals: Vec<[f32; 3]>,
+    pub(super) uvs: Vec<[f32; 2]>,
+    pub(super) colors: Vec<[f32; 4]>,
+    pub(super) indices: Vec<u32>,
 }
 
 /// Read `count` little-endian `[f32; N]` tuples from `ptr`. Returns an empty
@@ -63,7 +63,7 @@ fn compute_bounds(positions: &[[f32; 3]]) -> BoundingBox {
 /// channel must be empty or exactly the vertex count. The vertex format is
 /// derived from which channels are present; tangents are generated when both
 /// normals and UVs exist so the mesh shades like an imported one.
-fn build_mesh_from_channels(channels: MeshChannels) -> Result<Mesh, String> {
+pub(super) fn build_mesh_from_channels(channels: MeshChannels) -> Result<Mesh, String> {
     let MeshChannels {
         positions,
         normals,
