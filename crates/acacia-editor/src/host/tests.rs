@@ -740,6 +740,98 @@ fn descriptor_supported_routes_are_split_from_descriptor_contracts() {
 }
 
 #[test]
+fn render_route_args_are_split_from_common_host_args() {
+    let route_args_src = include_str!("route_args.rs");
+    let render_route_args_src = include_str!("route_args/render.rs");
+
+    assert!(
+        route_args_src.contains("#[path = \"route_args/render.rs\"]\nmod render;"),
+        "common route_args must load render-specific helpers through a focused submodule"
+    );
+    for helper in [
+        "pub(crate) fn host_vec3(",
+        "pub(crate) fn host_vec4(",
+        "pub(crate) fn optional_color_arg(",
+        "pub(crate) fn parse_bake_directional_lights(",
+        "pub(crate) fn parse_bake_point_lights(",
+    ] {
+        assert!(
+            !route_args_src.contains(helper),
+            "common route_args module must not own render helper `{helper}`"
+        );
+        assert!(
+            render_route_args_src.contains(helper),
+            "render route_args module must own render helper `{helper}`"
+        );
+    }
+    assert!(
+        route_args_src.contains("pub(crate) fn vec3_arg("),
+        "generic world transform vector parsing stays in common route_args"
+    );
+}
+
+#[cfg(feature = "editor-package-acacia-render")]
+#[test]
+fn shader_graph_compile_route_accepts_render_color_vector_args() {
+    fn numbers(values: [f64; 4]) -> EditorHostValue {
+        EditorHostValue::List(values.into_iter().map(EditorHostValue::F64).collect())
+    }
+
+    let mut host = EditorHost::new();
+    let response = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Authoring.ShaderGraph.Compile")
+            .with_argument(
+                "nodes",
+                EditorHostValue::List(vec![object([
+                    ("id", EditorHostValue::F64(1.0)),
+                    ("kind", "color".into()),
+                    ("value", numbers([0.2, 0.4, 0.6, 1.0])),
+                ])]),
+            )
+            .with_argument("output", EditorHostValue::F64(1.0)),
+    );
+
+    assert!(response.is_success(), "{response:?}");
+}
+
+#[cfg(feature = "editor-package-acacia-render3d")]
+#[test]
+fn lighting_bake_route_accepts_render3d_vector_and_light_args() {
+    fn vec3(values: [f64; 3]) -> EditorHostValue {
+        EditorHostValue::List(values.into_iter().map(EditorHostValue::F64).collect())
+    }
+
+    let mut host = EditorHost::new();
+    let response = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Authoring.Lighting.BakeProbes")
+            .with_argument("probes", EditorHostValue::List(vec![vec3([0.0, 1.0, 0.0])]))
+            .with_argument("ambient", vec3([0.1, 0.2, 0.3]))
+            .with_argument(
+                "directionalLights",
+                EditorHostValue::List(vec![object([
+                    ("color", vec3([1.0, 0.9, 0.8])),
+                    ("intensity", EditorHostValue::F64(0.5)),
+                ])]),
+            )
+            .with_argument(
+                "pointLights",
+                EditorHostValue::List(vec![object([
+                    ("position", vec3([0.0, 2.0, 0.0])),
+                    ("color", vec3([0.3, 0.4, 0.5])),
+                    ("intensity", EditorHostValue::F64(1.0)),
+                    ("range", EditorHostValue::F64(4.0)),
+                ])]),
+            ),
+    );
+
+    assert!(response.is_success(), "{response:?}");
+    let Some(EditorHostValue::List(samples)) = response.value else {
+        panic!("expected baked probe sample list");
+    };
+    assert_eq!(samples.len(), 1);
+}
+
+#[test]
 fn asset_route_descriptors_are_split_by_asset_domain() {
     let assets_src = include_str!("routes/descriptors/assets.rs");
     let browser_src = include_str!("routes/descriptors/assets/browser.rs");
