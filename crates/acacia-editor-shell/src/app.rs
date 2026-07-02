@@ -17,7 +17,6 @@ use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
 use crate::dock::bind::DockState;
-use crate::thumbnails::ThumbnailCache;
 use crate::*;
 use acacia_editor_runtime::RuntimePlayBackend;
 
@@ -70,6 +69,7 @@ mod render_timer;
 mod render_timer_surfaces;
 mod script_build;
 mod selection_helpers;
+mod shared_state;
 mod shell_actions;
 mod smoke_checks;
 mod smoke_mode;
@@ -142,6 +142,10 @@ use self::project_paths::{
 use self::project_settings::project_settings_categories;
 use self::recent_projects::refresh_recent_project_rows;
 use self::refresh::apply_refresh;
+use self::shared_state::{
+    editor_surface_can_poll_pending_readback, editor_surface_should_render,
+    request_viewport_frames, REFLECT, THUMBS,
+};
 use self::startup_context::create_startup_context;
 #[cfg(test)]
 use self::startup_packages::missing_editor_packages_for_project;
@@ -154,49 +158,6 @@ use self::viewport_preview::ViewportPreviewKey;
 use self::viewport_startup::{create_startup_renderers, summarize};
 use self::viewport_surfaces::sync_viewport_context_from_dock;
 use self::window_lifecycle::request_startup_maximize;
-
-thread_local! {
-    /// Shell-side thumbnail cache for the asset browser. Lives on the UI thread
-    /// (it holds non-`Send` `slint::Image`s) and is consulted by the panel sink
-    /// layer while building the asset grid; threading it explicitly through every
-    /// action closure would be noise, so the single-threaded shell reaches it
-    /// here at each sync seam.
-    static THUMBS: ThumbnailCache = ThumbnailCache::default();
-}
-
-thread_local! {
-    /// Handles the inspector->viewport reflect loop reaches at the `run_command`
-    /// seam: after an edit produces an `EditorRefreshHint::World`, the edited
-    /// world is re-serialized and reloaded into the live renderer so the viewport
-    /// reflects the change. Set once at startup; like THUMBS, threading the
-    /// renderer through every action closure would be noise on the single-threaded
-    /// shell. `playing` suppresses authoring reflect while Game View owns runtime
-    /// output.
-    static REFLECT: RefCell<Option<ReflectHandles>> = RefCell::new(None);
-}
-
-fn request_viewport_frames(requests: &Rc<RefCell<u8>>, frames: u8) {
-    let mut pending = requests.borrow_mut();
-    *pending = (*pending).max(frames);
-}
-
-fn editor_surface_should_render(
-    drive_continuously: bool,
-    visible: bool,
-    requested_frames: u8,
-    size_changed: bool,
-    live_frame_available: bool,
-) -> bool {
-    drive_continuously
-        || (visible && (requested_frames > 0 || size_changed || live_frame_available))
-}
-
-fn editor_surface_can_poll_pending_readback(
-    drive_continuously: bool,
-    live_frame_available: bool,
-) -> bool {
-    !drive_continuously && !live_frame_available
-}
 
 pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Route engine `tracing` events into a channel the editor drains into the

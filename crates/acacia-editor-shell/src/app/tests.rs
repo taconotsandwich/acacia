@@ -1300,6 +1300,37 @@ fn editor_surface_render_predicate_redraws_visible_live_frames() {
 }
 
 #[test]
+fn app_shared_state_is_split_from_app_root() {
+    let app_root = include_str!("../app.rs")
+        .split("\n#[cfg(test)]\nmod tests;")
+        .next()
+        .expect("app root source prefix");
+    let shared_state = include_str!("shared_state.rs");
+
+    assert!(
+        app_root.contains("mod shared_state;"),
+        "app root must register a focused shared state module"
+    );
+    assert!(
+        app_root.contains("use self::shared_state::{"),
+        "app root must re-export the shared state surface for child modules"
+    );
+    for token in [
+        "static THUMBS",
+        "static REFLECT",
+        "fn request_viewport_frames(",
+        "fn editor_surface_should_render(",
+        "fn editor_surface_can_poll_pending_readback(",
+    ] {
+        assert!(
+            shared_state.contains(token),
+            "shared state module must own `{token}`"
+        );
+        assert!(!app_root.contains(token), "app root must not own `{token}`");
+    }
+}
+
+#[test]
 fn game_view_keyboard_bridge_separates_text_from_key_names() {
     assert_eq!(play_key_name("w").as_deref(), Some("W"));
     assert_eq!(play_key_name("7").as_deref(), Some("Alpha7"));
