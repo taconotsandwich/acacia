@@ -11,7 +11,8 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::StatusCode;
 
-use super::{build_pipeline_from_config, builtin_feature, is_initial_native_feature};
+use super::builder::{build_pipeline_from_config, is_initial_native_feature};
+use super::builtin_feature;
 
 fn rebuild_shadow_depth_pipeline(world: &mut World, shadow_config: &ShadowConfig) {
     let Some(model_bg_layout) = world

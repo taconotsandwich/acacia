@@ -1,4 +1,5 @@
 use acacia_post::{AntiAliasingMode, ColorGradingMode};
+use acacia_render::IndirectDrawConfig;
 
 pub(super) fn setting_u32(settings: &toml::Table, key: &str, default: u32) -> Result<u32, String> {
     let Some(value) = settings.get(key) else {
@@ -83,6 +84,24 @@ pub(super) fn anti_aliasing_mode_from_settings(
             "setting \"mode\" must be 0 (None) or 1 (Fxaa); got unsupported value {value}"
         )),
     }
+}
+
+pub(super) fn indirect_draw_config_from_settings(
+    settings: &toml::Table,
+) -> Result<IndirectDrawConfig, String> {
+    Ok(IndirectDrawConfig {
+        max_draws: setting_u32_at_least(
+            settings,
+            "max_draws",
+            IndirectDrawConfig::default().max_draws,
+            1,
+        )?,
+        compact_draws: setting_bool(
+            settings,
+            "compact_draws",
+            IndirectDrawConfig::default().compact_draws,
+        )?,
+    })
 }
 
 pub(super) fn setting_u32_at_least(

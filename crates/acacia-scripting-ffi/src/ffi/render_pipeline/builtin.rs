@@ -12,10 +12,10 @@ use acacia_render::RenderFeature;
 #[cfg(feature = "acacia-ui")]
 use acacia_ui_paint::{UiOverlayFeature, UiScreenCameraFeature, UiWorldSpaceFeature};
 
-use super::indirect_draw_config_from_settings;
 use super::settings::{
-    anti_aliasing_mode_from_settings, color_grading_mode_from_settings, setting_bool, setting_f32,
-    setting_f32_in_range, setting_non_negative_f32, setting_u32, setting_u32_at_least,
+    anti_aliasing_mode_from_settings, color_grading_mode_from_settings,
+    indirect_draw_config_from_settings, setting_bool, setting_f32, setting_f32_in_range,
+    setting_non_negative_f32, setting_u32, setting_u32_at_least,
 };
 
 pub(super) fn builtin_feature(
