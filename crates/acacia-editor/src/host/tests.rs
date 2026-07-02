@@ -800,6 +800,7 @@ fn render_route_args_are_split_from_common_host_args() {
 fn command_host_values_are_split_from_snapshot_values() {
     let values_src = include_str!("values.rs");
     let command_values_src = include_str!("values/commands.rs");
+    let snapshot_values_src = include_str!("values/snapshot.rs");
 
     assert!(
         values_src.contains("#[path = \"values/commands.rs\"]\nmod commands;"),
@@ -820,8 +821,41 @@ fn command_host_values_are_split_from_snapshot_values() {
         );
     }
     assert!(
-        values_src.contains("pub(crate) fn snapshot_value("),
-        "snapshot serialization remains in general host values for a separate focused split"
+        values_src.contains("#[path = \"values/snapshot.rs\"]\nmod snapshot;"),
+        "host values must load snapshot serialization through a focused submodule"
+    );
+    for helper in [
+        "snapshot_value",
+        "world_node_value_with_children",
+        "asset_value",
+        "console_entry_value",
+    ] {
+        assert!(
+            !values_src.contains(&format!("pub(crate) fn {helper}(")),
+            "general host values module must not own exported snapshot helper `{helper}`"
+        );
+        assert!(
+            snapshot_values_src.contains(&format!("pub(crate) fn {helper}")),
+            "snapshot values module must own exported snapshot helper `{helper}`"
+        );
+    }
+    for helper in [
+        "world_node_value",
+        "inspector_field_value",
+        "diagnostic_value",
+    ] {
+        assert!(
+            !values_src.contains(&format!("fn {helper}(")),
+            "general host values module must not own private snapshot helper `{helper}`"
+        );
+        assert!(
+            snapshot_values_src.contains(&format!("fn {helper}(")),
+            "snapshot values module must own private snapshot helper `{helper}`"
+        );
+    }
+    assert!(
+        values_src.contains("pub(crate) use snapshot::{"),
+        "host values must re-export snapshot helpers through the existing API"
     );
 }
 
