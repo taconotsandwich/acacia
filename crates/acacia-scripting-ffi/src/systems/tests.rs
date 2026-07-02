@@ -7,9 +7,10 @@ use acacia_ecs::script_slot::ScriptSlot;
 use acacia_ecs::script_type_map::ScriptTypeMap;
 use acacia_ecs::world::World;
 
+use super::slots::ScriptDispatchScratch;
 use super::*;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
-use acacia_scripting_core::ffi::world_ptr::clear_world_ptr;
+use acacia_scripting_core::ffi::world_ptr::{self, clear_world_ptr};
 
 thread_local! {
     static START_COUNT: Cell<u32> = const { Cell::new(0) };
@@ -1731,4 +1732,36 @@ fn compatibility_parallel_dispatch_is_split_from_systems_root() {
         !systems_src.contains("fn dispatch_slots_tick"),
         "systems root must not own compatibility parallel slot ticking"
     );
+}
+
+#[test]
+fn sequential_dispatch_is_split_from_systems_root() {
+    let systems_src = include_str!("../systems.rs");
+    let sequential_src = include_str!("sequential.rs");
+
+    assert!(
+        systems_src.contains("mod sequential;"),
+        "systems root must register a focused sequential module"
+    );
+    assert!(
+        systems_src.contains("pub use sequential::{"),
+        "systems root must re-export sequential lifecycle entry points"
+    );
+    for token in [
+        "pub fn script_update(",
+        "pub fn script_active_transitions(",
+        "pub fn script_fixed_update(",
+        "pub fn script_late_update(",
+        "pub fn script_swap_events(",
+        "fn flush_script_commands(",
+    ] {
+        assert!(
+            sequential_src.contains(token),
+            "sequential module must own `{token}`"
+        );
+        assert!(
+            !systems_src.contains(token),
+            "systems root must not own `{token}`"
+        );
+    }
 }
