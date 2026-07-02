@@ -760,6 +760,44 @@ fn web_managed_dispatch_is_split_from_web_boot() {
 }
 
 #[test]
+fn web_boot_data_and_fetch_are_split_from_web_entrypoint() {
+    let web_src = include_str!("web.rs");
+    let boot_data_src = include_str!("web/boot_data.rs");
+    let fetch_src = include_str!("web/fetch.rs");
+
+    for module in ["mod boot_data;", "mod fetch;"] {
+        assert!(
+            web_src.contains(module),
+            "web entrypoint must register focused `{module}`"
+        );
+    }
+    for token in [
+        "load_web_boot_data",
+        "catalog_groups",
+        "project_setting_key",
+    ] {
+        assert!(
+            boot_data_src.contains(token),
+            "web boot-data module must own `{token}`"
+        );
+        assert!(
+            !web_src.contains(&format!("fn {token}")),
+            "web entrypoint must not own `{token}`"
+        );
+    }
+    for token in ["fetch_text", "fetch_optional_bytes", "fetch_response"] {
+        assert!(
+            fetch_src.contains(token),
+            "web fetch module must own `{token}`"
+        );
+        assert!(
+            !web_src.contains(&format!("fn {token}")),
+            "web entrypoint must not own `{token}`"
+        );
+    }
+}
+
+#[test]
 fn coreclr_managed_hosting_is_split_from_managed_scripts_root() {
     let managed_scripts_src = include_str!("managed_scripts.rs");
     let coreclr_src = include_str!("managed_scripts/coreclr.rs");
