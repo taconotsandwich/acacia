@@ -1,0 +1,195 @@
+use acacia_navigation::bake::{BakeAreaModifier, BakeObstacle, BakeSurface};
+use acacia_navigation::components::AreaModifierShape;
+use acacia_navigation::obstacle::ObstacleShape;
+use acacia_navigation::off_mesh_link::OffMeshLink;
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::FfiVec3;
+use glam::{Quat, Vec3};
+
+use super::registry;
+
+fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
+    Vec3::new(v.x, v.y, v.z)
+}
+
+/// Append a triangle surface (vertices + indices) to the builder. `area_id`
+/// becomes the per-surface area override; pass 0xFF to keep the bake's
+/// default (Walkable) area.
+///
+/// Returns `false` on invalid handle / null pointer / zero count
+/// arguments.
+///
+/// # Safety
+///
+/// `vertices_ptr` must point to `vertex_count` valid `FfiVec3` elements;
+/// `indices_ptr` must point to `index_count` valid `u32` elements. Pointers
+/// may be null when the matching count is zero, in which case the call
+/// returns `false` (no surface added).
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_builder_add_surface(
+    handle: u64,
+    vertices_ptr: *const FfiVec3,
+    vertex_count: u32,
+    indices_ptr: *const u32,
+    index_count: u32,
+    area_id: u8,
+) -> bool {
+    if handle == 0 {
+        return false;
+    }
+    if vertex_count == 0 || index_count == 0 {
+        set_last_error("add_surface requires non-empty vertices and indices");
+        return false;
+    }
+    if vertices_ptr.is_null() || indices_ptr.is_null() {
+        set_last_error("add_surface vertex / index pointer is null");
+        return false;
+    }
+    // SAFETY: caller asserts pointer validity for the declared lengths.
+    let raw_verts: &[FfiVec3] =
+        unsafe { std::slice::from_raw_parts(vertices_ptr, vertex_count as usize) };
+    let raw_indices: &[u32] =
+        unsafe { std::slice::from_raw_parts(indices_ptr, index_count as usize) };
+    let verts: Vec<Vec3> = raw_verts.iter().map(|v| Vec3::new(v.x, v.y, v.z)).collect();
+
+    registry::with_builder_mut(handle, |entry| {
+        entry.add_surface(BakeSurface {
+            vertices: verts,
+            indices: raw_indices.to_vec(),
+            // `u8::MAX` is the FFI sentinel for "no override"; any other value
+            // becomes the per-surface area override.
+            area_override: if area_id == u8::MAX {
+                None
+            } else {
+                Some(area_id)
+            },
+        });
+    })
+    .is_some()
+}
+
+/// Append a box obstacle to the builder. `rotation_y` is a rotation around
+/// the world Y axis (radians). Returns `false` on invalid handle.
+#[no_mangle]
+pub extern "C" fn acacia_nav_builder_add_obstacle_box(
+    handle: u64,
+    center: FfiVec3,
+    half_extents: FfiVec3,
+    rotation_y: f32,
+) -> bool {
+    if handle == 0 {
+        return false;
+    }
+    let rot = if rotation_y.is_finite() && rotation_y != 0.0 {
+        Quat::from_axis_angle(Vec3::Y, rotation_y)
+    } else {
+        Quat::IDENTITY
+    };
+    registry::with_builder_mut(handle, |entry| {
+        entry.add_obstacle(BakeObstacle {
+            shape: ObstacleShape::Box {
+                half_extents: vec3_from_ffi(half_extents),
+            },
+            transform: (vec3_from_ffi(center), rot),
+        });
+    })
+    .is_some()
+}
+
+/// Append a cylinder obstacle ("capsule" in C# convention) to the builder.
+/// The cylinder is vertically oriented and `base` is the world-space origin
+/// of the cylinder's axis -- the carving pipeline interprets this as the
+/// center for cylinders, matching [`ObstacleShape::Cylinder`].
+#[no_mangle]
+pub extern "C" fn acacia_nav_builder_add_obstacle_capsule(
+    handle: u64,
+    base: FfiVec3,
+    height: f32,
+    radius: f32,
+) -> bool {
+    if handle == 0 {
+        return false;
+    }
+    if !(height.is_finite() && height > 0.0) || !(radius.is_finite() && radius > 0.0) {
+        set_last_error("add_obstacle_capsule requires positive finite height and radius");
+        return false;
+    }
+    registry::with_builder_mut(handle, |entry| {
+        entry.add_obstacle(BakeObstacle {
+            shape: ObstacleShape::Cylinder { radius, height },
+            transform: (vec3_from_ffi(base), Quat::IDENTITY),
+        });
+    })
+    .is_some()
+}
+
+/// Append a box area modifier volume to the builder. `min` and `max` are
+/// the world-space AABB corners of the modifier; the call computes the
+/// equivalent center + half-extents internally so the C# side passes
+/// intuitive bounds without juggling quaternions.
+#[no_mangle]
+pub extern "C" fn acacia_nav_builder_add_area_modifier(
+    handle: u64,
+    min: FfiVec3,
+    max: FfiVec3,
+    area_id: u8,
+) -> bool {
+    if handle == 0 {
+        return false;
+    }
+    let mn = vec3_from_ffi(min);
+    let mx = vec3_from_ffi(max);
+    if !(mn.is_finite() && mx.is_finite()) {
+        set_last_error("add_area_modifier bounds must be finite");
+        return false;
+    }
+    let center = (mn + mx) * 0.5;
+    let half = (mx - mn).abs() * 0.5;
+    registry::with_builder_mut(handle, |entry| {
+        entry.add_area_modifier(BakeAreaModifier {
+            area: area_id,
+            shape: AreaModifierShape::Box { half_extents: half },
+            transform_pos: center,
+            transform_rot: Quat::IDENTITY,
+        });
+    })
+    .is_some()
+}
+
+/// Append an off-mesh link to the builder. `area_id` is the link's traversal
+/// area (use [`acacia_navigation::area::AREA_JUMP`] = 2 for the default
+/// jump tag). The tag is left blank; callers needing tag metadata should
+/// stamp it via a future tag-aware export.
+#[no_mangle]
+pub extern "C" fn acacia_nav_builder_add_off_mesh_link(
+    handle: u64,
+    start: FfiVec3,
+    end: FfiVec3,
+    radius: f32,
+    bidirectional: bool,
+    area_id: u8,
+) -> bool {
+    if handle == 0 {
+        return false;
+    }
+    if !radius.is_finite() || radius <= 0.0 {
+        set_last_error("add_off_mesh_link radius must be positive and finite");
+        return false;
+    }
+    registry::with_builder_mut(handle, |entry| {
+        entry.add_off_mesh_link(OffMeshLink {
+            start: vec3_from_ffi(start),
+            end: vec3_from_ffi(end),
+            bidirectional,
+            area: area_id,
+            // OffMeshLink's `width` is the agent-radius threshold for who can
+            // use the link (per the field doc: "agents wider than this cannot
+            // use it"). The FFI surface names it `radius` to match the C# API
+            // expectations; the units agree (matching the default 0.5m for a
+            // standard humanoid agent).
+            width: radius,
+            tag: String::new(),
+        });
+    })
+    .is_some()
+}
