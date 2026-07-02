@@ -6,12 +6,13 @@ edition = "2021"
 [features]
 default = []
 http = ["dep:reqwest", "dep:ureq"]
+zstd = ["acacia-asset/zstd", "dep:zstd"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
-acacia-asset = { path = "../acacia-asset" }
+acacia-asset = { path = "../acacia-asset", default-features = false }
 arc-swap.workspace = true
 dashmap.workspace = true
 flume.workspace = true
@@ -25,7 +26,7 @@ uuid.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "fs", "sync", "macros"] }
 reqwest = { workspace = true, optional = true }
 ureq = { workspace = true, optional = true }
-zstd.workspace = true
+zstd = { workspace = true, optional = true }
 
 [dev-dependencies]
 wiremock.workspace = true

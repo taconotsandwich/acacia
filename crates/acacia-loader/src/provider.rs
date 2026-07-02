@@ -769,7 +769,7 @@ mod tests {
         let root = unique_temp_dir("local-async-fetch");
         std::fs::create_dir_all(&root).unwrap();
         let id = AssetId::new();
-        let (body, group, entry) = packed_group_for(id, b"payload", Compression::Zstd);
+        let (body, group, entry) = packed_group_for(id, b"payload", Compression::Lz4);
         std::fs::write(root.join("test.bin"), body).unwrap();
 
         let provider = LocalProvider::new(&root);
@@ -892,7 +892,7 @@ mod tests {
     async fn http_provider_async_fetch_returns_correct_slice() {
         let mock_server = wiremock::MockServer::start().await;
         let id = AssetId::new();
-        let (body, group, entry) = packed_group_for(id, b"payload", Compression::Zstd);
+        let (body, group, entry) = packed_group_for(id, b"payload", Compression::Lz4);
         wiremock::Mock::given(wiremock::matchers::method("GET"))
             .and(wiremock::matchers::path("/test.bin"))
             .respond_with(wiremock::ResponseTemplate::new(200).set_body_bytes(body))

@@ -5,12 +5,12 @@ edition = "2021"
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
-acacia-asset = { path = "../acacia-asset" }
+acacia-asset = { path = "../acacia-asset", default-features = false, features = ["zstd"] }
 acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-core = { path = "../acacia-core" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-import = { path = "../acacia-import" }
-acacia-loader = { path = "../acacia-loader" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["zstd"] }
 acacia-node = { path = "../acacia-node" }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }

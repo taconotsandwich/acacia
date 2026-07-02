@@ -3,6 +3,10 @@ name = "acacia-asset"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+zstd = ["dep:zstd"]
+
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 aes-gcm.workspace = true
@@ -21,7 +25,7 @@ base64.workspace = true
 web-sys = { workspace = true, features = ["Storage", "Window"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-zstd.workspace = true
+zstd = { workspace = true, optional = true }
 
 [dev-dependencies]
 insta = { workspace = true }

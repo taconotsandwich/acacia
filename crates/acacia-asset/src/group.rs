@@ -29,13 +29,13 @@ impl GroupCompression {
         match self {
             GroupCompression::None => Ok(data.to_vec()),
             GroupCompression::Lz4 => Ok(lz4_flex::compress_prepend_size(data)),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
             GroupCompression::Zstd => {
                 zstd::encode_all(std::io::Cursor::new(data), 3).map_err(AssetRegistryError::Io)
             }
-            #[cfg(target_arch = "wasm32")]
+            #[cfg(not(all(not(target_arch = "wasm32"), feature = "zstd")))]
             GroupCompression::Zstd => Err(AssetRegistryError::Import(
-                "zstd compression is not supported by the web runtime".to_string(),
+                "zstd compression is not enabled for this build".to_string(),
             )),
         }
     }
@@ -73,7 +73,7 @@ impl GroupCompression {
                 }
                 Ok(out)
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
             GroupCompression::Zstd => {
                 use std::io::Read;
 
@@ -98,9 +98,9 @@ impl GroupCompression {
                 }
                 Ok(out)
             }
-            #[cfg(target_arch = "wasm32")]
+            #[cfg(not(all(not(target_arch = "wasm32"), feature = "zstd")))]
             GroupCompression::Zstd => Err(AssetRegistryError::Import(
-                "zstd-compressed asset groups are not supported by the web runtime".to_string(),
+                "zstd-compressed asset groups are not enabled for this build".to_string(),
             )),
         }
     }
@@ -389,7 +389,7 @@ mod tests {
         assert_eq!(extracted, data);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
     #[test]
     fn round_trip_zstd_compression() {
         let id = make_id();
