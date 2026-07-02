@@ -1331,6 +1331,44 @@ fn app_shared_state_is_split_from_app_root() {
 }
 
 #[test]
+fn app_bootstrap_lifecycle_is_split_from_app_root() {
+    let app_root = include_str!("../app.rs")
+        .split("\n#[cfg(test)]\nmod tests;")
+        .next()
+        .expect("app root source prefix");
+    let bootstrap = include_str!("bootstrap.rs");
+
+    assert!(
+        app_root.contains("mod bootstrap;"),
+        "app root must register a focused bootstrap module"
+    );
+    assert!(
+        app_root.contains("bootstrap::run()"),
+        "public app entry point must delegate to bootstrap"
+    );
+    assert!(
+        !app_root.contains("let startup = create_startup_context()?;"),
+        "app root must not own editor startup lifecycle"
+    );
+    assert!(
+        !app_root.contains("window.run()?;"),
+        "app root must not own the UI run loop"
+    );
+    assert!(
+        bootstrap.contains("pub(super) fn run()"),
+        "bootstrap module must own the app lifecycle entry point"
+    );
+    assert!(
+        bootstrap.contains("let startup = create_startup_context()?;"),
+        "bootstrap module must own startup context creation"
+    );
+    assert!(
+        bootstrap.contains("window.run()?;"),
+        "bootstrap module must own the UI run loop"
+    );
+}
+
+#[test]
 fn game_view_keyboard_bridge_separates_text_from_key_names() {
     assert_eq!(play_key_name("w").as_deref(), Some("W"));
     assert_eq!(play_key_name("7").as_deref(), Some("Alpha7"));
