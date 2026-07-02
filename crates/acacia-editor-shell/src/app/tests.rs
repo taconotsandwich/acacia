@@ -2648,6 +2648,60 @@ fn inspector_actions_are_split_by_domain() {
 }
 
 #[test]
+fn build_actions_are_split_by_domain() {
+    let coordinator_src = include_str!("build_actions.rs");
+    let window_src = include_str!("build_actions/window.rs");
+    let platform_src = include_str!("build_actions/platform.rs");
+    let tasks_src = include_str!("build_actions/tasks.rs");
+
+    for delegate in [
+        "window::wire_build_window_actions(window, project_root, dock);",
+        "platform::wire_platform_build_actions(",
+        "tasks::wire_build_task_actions(window, host, active_build, build_tx);",
+    ] {
+        assert!(
+            coordinator_src.contains(delegate),
+            "build action coordinator must delegate `{delegate}`"
+        );
+    }
+
+    for callback in ["on_open_build_window", "on_set_build_target"] {
+        assert!(
+            window_src.contains(callback),
+            "build window module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "build action coordinator must not own `{callback}`"
+        );
+    }
+
+    assert!(
+        platform_src.contains("on_start_build"),
+        "platform build module must own `on_start_build`"
+    );
+    assert!(
+        !coordinator_src.contains("on_start_build"),
+        "build action coordinator must not own `on_start_build`"
+    );
+
+    for callback in [
+        "on_build_scripts",
+        "on_cancel_job",
+        "on_clear_finished_jobs",
+    ] {
+        assert!(
+            tasks_src.contains(callback),
+            "build task module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "build action coordinator must not own `{callback}`"
+        );
+    }
+}
+
+#[test]
 fn animation_and_timeline_actions_are_package_split() {
     let app_src = include_str!("../app.rs");
     let action_registry_src = include_str!("action_registry.rs");
