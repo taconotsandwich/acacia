@@ -15,12 +15,9 @@ mod process;
 #[path = "dev_bundle/stage.rs"]
 mod stage;
 
+use cargo::{binary_name, build_cli_bin, build_desktop_bins, cargo_target_dir, CliBundleFeatures};
 #[cfg(test)]
-use cargo::cli_bundle_cargo_args;
-use cargo::{
-    binary_name, build_cli_bin, build_editor_shell, build_launcher_bin, cargo_target_dir,
-    CliBundleFeatures,
-};
+use cargo::{cli_bundle_cargo_args, desktop_bundle_cargo_args};
 use dotnet::{build_dotnet, clean_dotnet};
 use file_ops::remove_dir_if_exists;
 use options::{print_build_bundle_help, BuildBundleOptions, BundleProfile};
@@ -101,9 +98,7 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
             let platform = HostPlatform::detect()?;
             let plan = prepare_bundle_editor_plan(&root, profile, &options.engine_packages)?;
             build_dotnet(&root, dotnet_config, &plan.managed_defines)?;
-            build_editor_shell(&root, options.release, &plan.cargo_features)?;
-            build_launcher_bin(&root, options.release)?;
-            build_cli_bin(&root, options.release, CliBundleFeatures::Desktop)?;
+            build_desktop_bins(&root, options.release, &plan.cargo_features)?;
 
             let profile_dir = cargo_target_dir(&root).join(profile);
             let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
@@ -244,6 +239,32 @@ mod tests {
                 "--no-default-features",
                 "--features",
                 "full"
+            ]
+        );
+    }
+
+    #[test]
+    fn desktop_bundle_builds_editor_launcher_and_cli_together() {
+        assert_eq!(
+            desktop_bundle_cargo_args(
+                true,
+                &[
+                    "editor-package-acacia-render3d".to_string(),
+                    "editor-package-acacia-ui".to_string(),
+                ],
+            ),
+            vec![
+                "build",
+                "-p",
+                "acacia-editor-shell",
+                "-p",
+                "acacia-launcher",
+                "-p",
+                "acacia-cli",
+                "--no-default-features",
+                "--release",
+                "--features",
+                "acacia-editor-shell/editor-package-acacia-render3d,acacia-editor-shell/editor-package-acacia-ui,acacia-cli/full",
             ]
         );
     }

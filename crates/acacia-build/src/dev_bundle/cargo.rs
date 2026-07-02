@@ -5,36 +5,39 @@ use std::{
 
 use super::process::run_status;
 
-pub(super) fn build_editor_shell(
-    root: &Path,
-    release: bool,
-    cargo_features: &[String],
-) -> Result<(), String> {
+pub(super) fn desktop_bundle_cargo_args(release: bool, cargo_features: &[String]) -> Vec<String> {
     let mut args = vec![
         "build".to_string(),
         "-p".to_string(),
         "acacia-editor-shell".to_string(),
+        "-p".to_string(),
+        "acacia-launcher".to_string(),
+        "-p".to_string(),
+        "acacia-cli".to_string(),
         "--no-default-features".to_string(),
     ];
     if release {
         args.push("--release".to_string());
     }
-    if !cargo_features.is_empty() {
-        args.push("--features".to_string());
-        args.push(cargo_features.join(","));
-    }
-    run_status(root, "cargo", &args)
+    let mut features = cargo_features
+        .iter()
+        .map(|feature| format!("acacia-editor-shell/{feature}"))
+        .collect::<Vec<_>>();
+    features.push(format!(
+        "acacia-cli/{}",
+        CliBundleFeatures::Desktop.cargo_feature_set()
+    ));
+    args.push("--features".to_string());
+    args.push(features.join(","));
+    args
 }
 
-pub(super) fn build_launcher_bin(root: &Path, release: bool) -> Result<(), String> {
-    let mut args = vec![
-        "build".to_string(),
-        "-p".to_string(),
-        "acacia-launcher".to_string(),
-    ];
-    if release {
-        args.push("--release".to_string());
-    }
+pub(super) fn build_desktop_bins(
+    root: &Path,
+    release: bool,
+    cargo_features: &[String],
+) -> Result<(), String> {
+    let args = desktop_bundle_cargo_args(release, cargo_features);
     run_status(root, "cargo", &args)
 }
 
