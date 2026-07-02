@@ -8,17 +8,18 @@
 
 use std::{path::PathBuf, rc::Rc};
 
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::VecModel;
 
 use super::model::{DockNode, DockTree, DropPosition, Side};
-use super::projection::{replace_model_rows, splitter_slot};
 use super::registry::{self, PanelRole, Region};
-use super::solve::{self, Layout, LeafLayout, Size};
+use super::solve::{Layout, Size};
 use super::{min_size, persist};
-use crate::{EditorBridge, LeafSlot, MainWindow, SplitterSlot, TabSlot, WindowMenuEntry};
+use crate::{LeafSlot, SplitterSlot, WindowMenuEntry};
 
 #[path = "bind/descriptors.rs"]
 mod descriptors;
+#[path = "bind/model_push.rs"]
+mod model_push;
 
 /// Height (px) of a leaf's tab strip, mirroring `Theme.tab-height` in the UI. The
 /// solved leaf rect includes the strip; panel-tab drop zones are classified within
@@ -451,34 +452,6 @@ impl DockState {
         Some((r.x, r.y, r.w, r.h))
     }
 
-    /// Re-solve against the current area, caching the result for index
-    /// resolution.
-    fn resolve(&mut self) {
-        self.layout = solve::solve(&self.tree, self.area);
-    }
-
-    /// Re-solve and push fresh leaf/splitter models into the bridge.
-    pub fn push_models(&mut self, window: &MainWindow) {
-        self.resolve();
-        let bridge = window.global::<EditorBridge>();
-        let leaves: Vec<LeafSlot> = self
-            .layout
-            .leaves
-            .iter()
-            .map(|leaf| self.leaf_slot(leaf))
-            .collect();
-        let splitters: Vec<SplitterSlot> =
-            self.layout.splitters.iter().map(splitter_slot).collect();
-        replace_model_rows(&self.leaf_model, leaves);
-        replace_model_rows(&self.splitter_model, splitters);
-        bridge.set_dock_leaves(ModelRc::from(Rc::clone(&self.leaf_model)));
-        bridge.set_dock_splitters(ModelRc::from(Rc::clone(&self.splitter_model)));
-
-        // Refresh the Window menu's open-state alongside the layout.
-        replace_model_rows(&self.window_menu_model, self.window_menu_entries());
-        bridge.set_window_menu(ModelRc::from(Rc::clone(&self.window_menu_model)));
-    }
-
     fn select_default_panel(&mut self) {
         for panel in [
             registry::VIEWPORT,
@@ -490,29 +463,6 @@ impl DockState {
             if self.tree.select_panel(panel) {
                 return;
             }
-        }
-    }
-
-    fn leaf_slot(&self, leaf: &LeafLayout) -> LeafSlot {
-        let tabs: Vec<TabSlot> = leaf
-            .tabs
-            .iter()
-            .enumerate()
-            .map(|(index, panel)| TabSlot {
-                panel_id: SharedString::from(panel.as_str()),
-                title: SharedString::from(self.title_for(panel)),
-                active: index == leaf.selected,
-            })
-            .collect();
-        let selected_panel = leaf.tabs.get(leaf.selected).cloned().unwrap_or_default();
-        LeafSlot {
-            x: leaf.rect.x,
-            y: leaf.rect.y,
-            w: leaf.rect.w,
-            h: leaf.rect.h,
-            tabs: ModelRc::new(VecModel::from(tabs)),
-            selected_panel: SharedString::from(selected_panel),
-            empty: leaf.tabs.is_empty(),
         }
     }
 
