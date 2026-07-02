@@ -1651,6 +1651,35 @@ enabled = []
         .exists());
 }
 
+#[test]
+fn ios_bundle_xcode_project_generation_is_split_from_staging() {
+    let ios_src = include_str!("../bundle/ios.rs");
+    let xcode_src = include_str!("../bundle/ios/xcode.rs");
+
+    assert!(
+        ios_src.contains("#[path = \"ios/xcode.rs\"]\nmod xcode;"),
+        "iOS bundle staging must load Xcode project generation through a focused module"
+    );
+    assert!(
+        ios_src.contains("xcode::ios_pbxproj("),
+        "iOS bundle staging must delegate pbxproj generation"
+    );
+    assert!(
+        !ios_src.contains("fn ios_pbxproj("),
+        "iOS bundle staging must not own the pbxproj template"
+    );
+    assert!(
+        xcode_src.contains("pub(super) fn ios_pbxproj("),
+        "Xcode project module must own pbxproj generation"
+    );
+    for marker in ["PBXProject", "OTHER_LDFLAGS", "PRODUCT_BUNDLE_IDENTIFIER"] {
+        assert!(
+            xcode_src.contains(marker),
+            "Xcode project module must own pbxproj marker `{marker}`"
+        );
+    }
+}
+
 fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
     let mut s = String::new();
     for (id, path) in entries {
