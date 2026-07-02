@@ -1,4 +1,11 @@
+use acacia_app::App;
 use acacia_render::{RenderFeature, RenderPipeline};
+
+use super::render3d;
+#[cfg(feature = "editor-package-acacia-ui")]
+use super::ui;
+#[cfg(feature = "editor-package-acacia-render2d")]
+use super::{render2d, tilemap};
 
 pub struct EditorViewportPipeline<'a> {
     pipeline: &'a mut RenderPipeline,
@@ -19,6 +26,27 @@ impl<'a> EditorViewportPipeline<'a> {
     pub fn add_feature(&mut self, feature: Box<dyn RenderFeature>) {
         self.pipeline.add_feature(feature);
     }
+}
+
+pub(super) fn route_editor_viewport_features_through_composite(app: &mut App) {
+    let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() else {
+        return;
+    };
+    let mut pipeline = EditorViewportPipeline::new(pipeline);
+    #[cfg(feature = "editor-package-acacia-render2d")]
+    tilemap::remove_pipeline_features(&mut pipeline);
+    #[cfg(feature = "editor-package-acacia-render2d")]
+    render2d::remove_pipeline_features(&mut pipeline);
+    render3d::remove_pipeline_features(&mut pipeline);
+
+    render3d::add_tonemap_feature(&mut pipeline);
+    #[cfg(feature = "editor-package-acacia-render2d")]
+    tilemap::add_pipeline_features(&mut pipeline);
+    #[cfg(feature = "editor-package-acacia-render2d")]
+    render2d::add_pipeline_features(&mut pipeline);
+    #[cfg(feature = "editor-package-acacia-ui")]
+    ui::add_pipeline_features(&mut pipeline);
+    render3d::add_composite_feature(&mut pipeline);
 }
 
 #[cfg(test)]

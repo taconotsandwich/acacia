@@ -1,6 +1,7 @@
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::GlobalTransform3D;
 use acacia_node::NodePlugin;
+#[cfg(test)]
 use acacia_render::RenderPipeline;
 
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -28,7 +29,7 @@ pub fn build_editor_viewport_app() -> App {
     // render-graph splice is `VideoCutsceneRenderPlugin` below.
     #[cfg(feature = "editor-package-acacia-video")]
     video::add_world_plugin(&mut app);
-    route_editor_viewport_features_through_composite(&mut app);
+    pipeline::route_editor_viewport_features_through_composite(&mut app);
     #[cfg(feature = "editor-package-acacia-ui")]
     ui::add_plugins(&mut app);
     // After UiPlugin so the fullscreen cutscene splices at the `ui_overlay`
@@ -40,27 +41,6 @@ pub fn build_editor_viewport_app() -> App {
     app
 }
 
-fn route_editor_viewport_features_through_composite(app: &mut App) {
-    let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() else {
-        return;
-    };
-    let mut pipeline = pipeline::EditorViewportPipeline::new(pipeline);
-    #[cfg(feature = "editor-package-acacia-render2d")]
-    tilemap::remove_pipeline_features(&mut pipeline);
-    #[cfg(feature = "editor-package-acacia-render2d")]
-    render2d::remove_pipeline_features(&mut pipeline);
-    render3d::remove_pipeline_features(&mut pipeline);
-
-    render3d::add_tonemap_feature(&mut pipeline);
-    #[cfg(feature = "editor-package-acacia-render2d")]
-    tilemap::add_pipeline_features(&mut pipeline);
-    #[cfg(feature = "editor-package-acacia-render2d")]
-    render2d::add_pipeline_features(&mut pipeline);
-    #[cfg(feature = "editor-package-acacia-ui")]
-    ui::add_pipeline_features(&mut pipeline);
-    render3d::add_composite_feature(&mut pipeline);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -70,6 +50,44 @@ mod tests {
 
     #[cfg(feature = "editor-package-acacia-ui")]
     use super::super::ui::hydrate_ui_document_assets;
+
+    #[test]
+    fn editor_viewport_pipeline_routing_is_split_from_app_bootstrap() {
+        let app_src = include_str!("app.rs");
+        let pipeline_src = include_str!("pipeline.rs");
+        let route_call = format!(
+            "{}{}",
+            "pipeline::route_editor_viewport_features", "_through_composite(&mut app);"
+        );
+        let route_fn = format!(
+            "{}{}",
+            "route_editor_viewport_features", "_through_composite("
+        );
+
+        assert!(
+            app_src.contains(&route_call),
+            "editor viewport app bootstrap must delegate pipeline rerouting"
+        );
+        assert!(
+            !app_src.contains(&format!("fn {route_fn}")),
+            "editor viewport app bootstrap must not own pipeline rerouting"
+        );
+        assert!(
+            pipeline_src.contains(&format!("pub(super) fn {route_fn}")),
+            "editor viewport pipeline module must own pipeline rerouting"
+        );
+        for marker in [
+            "remove_pipeline_features",
+            "add_tonemap_feature",
+            "add_pipeline_features",
+            "add_composite_feature",
+        ] {
+            assert!(
+                pipeline_src.contains(marker),
+                "editor viewport pipeline module must own `{marker}` routing"
+            );
+        }
+    }
 
     #[test]
     fn editor_viewport_app_registers_ui_preview_path() {
