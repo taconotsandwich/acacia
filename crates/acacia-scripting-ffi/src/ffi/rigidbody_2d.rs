@@ -15,12 +15,12 @@
 
 use acacia_core::Entity;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::PendingRigidbody2D;
-use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+#[cfg(test)]
+use acacia_scripting_core::FfiEntity;
+use acacia_scripting_core::{FfiVec2, StatusCode};
 
 use acacia_physics2d::ffi::{FfiBVec2, FfiRigidbody2D, FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE};
-use acacia_physics2d::resources::PhysicsWorlds2D;
 use acacia_physics2d::{ForceMode2D, Rigidbody2D, World2DId};
 
 fn invalid_rigidbody2d<T>(message: &str) -> Result<T, StatusCode> {
@@ -117,52 +117,15 @@ pub use velocity::{
     acacia_rigidbody2d_set_angular_velocity, acacia_rigidbody2d_set_linear_velocity,
 };
 
-/// Wake a sleeping rigid body.
-#[no_mangle]
-pub extern "C" fn acacia_rigidbody2d_wake_up(entity: FfiEntity) -> StatusCode {
-    if acacia_scripting_core::script_commands::is_deferred() {
-        crate::domain_commands::push_domain_command(
-            crate::domain_commands::Physics2dCommand::WakeUp2D {
-                entity: Entity::from(entity),
-            },
-        );
-        return StatusCode::Ok;
-    }
-    match with_world_mut(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let world_id = entity_world_id(world, e);
-        let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
-            set_last_error("PhysicsWorlds2D resource not found");
-            return StatusCode::InternalError;
-        };
-        let Some(pw) = worlds.get_mut(world_id) else {
-            set_last_error("entity's physics world has not been created");
-            return StatusCode::ComponentNotFound;
-        };
-        if pw.lookup_body(e).is_none() {
-            set_last_error("entity has no 2D physics body");
-            return StatusCode::ComponentNotFound;
-        }
-        pw.wake_up(e);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
+mod wake;
+pub use wake::acacia_rigidbody2d_wake_up;
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use acacia_ecs::World;
-    use acacia_physics2d::resources::ForceBuffer2D;
+    use acacia_physics2d::ffi::rigidbody_from_ffi;
+    use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
     use acacia_physics2d::{Collider2D, CollisionMatrix2D, Layers2D, Physics2DConfig};
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
