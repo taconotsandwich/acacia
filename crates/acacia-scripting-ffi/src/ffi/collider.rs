@@ -1,20 +1,18 @@
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::StatusCode;
-
+#[cfg(test)]
 use acacia_physics::Collider;
 #[cfg(test)]
 use acacia_physics::ColliderProps;
+#[cfg(test)]
+use acacia_scripting_core::{FfiEntity, StatusCode};
 
 mod complex_shapes;
 mod helpers;
 mod props;
 mod simple_shapes;
+mod type_query;
 mod types;
 
 pub use complex_shapes::{acacia_heightfield_collider_set, acacia_trimesh_collider_set};
-use helpers::pending_collider_kind;
 pub use props::{acacia_collider_props_get, acacia_collider_props_set};
 pub use simple_shapes::{
     acacia_box_collider_get, acacia_box_collider_set, acacia_capsule_collider_get,
@@ -22,63 +20,13 @@ pub use simple_shapes::{
     acacia_cylinder_collider_get, acacia_cylinder_collider_set, acacia_sphere_collider_get,
     acacia_sphere_collider_set,
 };
+pub use type_query::acacia_collider_get_type;
 pub use types::{
     FfiBoxCollider, FfiCapsuleCollider, FfiColliderProps, FfiConeCollider, FfiCylinderCollider,
     FfiSphereCollider, COLLIDER_TYPE_BOX, COLLIDER_TYPE_CAPSULE, COLLIDER_TYPE_CONE,
     COLLIDER_TYPE_CONVEX_HULL, COLLIDER_TYPE_CYLINDER, COLLIDER_TYPE_HEIGHTFIELD,
     COLLIDER_TYPE_SPHERE, COLLIDER_TYPE_TRIMESH,
 };
-
-/// Write the discriminant of the entity's `Collider` enum variant to `out`.
-///
-/// # Safety
-///
-/// `out` must point to a valid, writable `u8`. Must not be null.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_collider_get_type(entity: FfiEntity, out: *mut u8) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        if let Some(kind) = pending_collider_kind(e) {
-            unsafe { *out = kind };
-            return StatusCode::Ok;
-        }
-        match world.get_component::<Collider>(e) {
-            Some(collider) => {
-                let disc = match collider {
-                    Collider::Sphere { .. } => COLLIDER_TYPE_SPHERE,
-                    Collider::Box { .. } => COLLIDER_TYPE_BOX,
-                    Collider::Capsule { .. } => COLLIDER_TYPE_CAPSULE,
-                    Collider::Cylinder { .. } => COLLIDER_TYPE_CYLINDER,
-                    Collider::Cone { .. } => COLLIDER_TYPE_CONE,
-                    Collider::ConvexHull { .. } => COLLIDER_TYPE_CONVEX_HULL,
-                    Collider::TriMesh { .. } => COLLIDER_TYPE_TRIMESH,
-                    Collider::Heightfield { .. } => COLLIDER_TYPE_HEIGHTFIELD,
-                };
-                unsafe { *out = disc };
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no Collider");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
 
 #[cfg(test)]
 mod tests {
