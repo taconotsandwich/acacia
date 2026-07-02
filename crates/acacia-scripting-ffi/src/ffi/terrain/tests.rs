@@ -4,8 +4,10 @@ use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_terrain::authoring::write_heights_region;
 use acacia_terrain::{
-    HeightmapFormat, StreamingConfig, Terrain, TerrainData, TerrainTile, TerrainTileData, TileState,
+    HeightmapFormat, StreamingConfig, Terrain, TerrainData, TerrainTile, TerrainTileData,
+    TexelRect, TileState,
 };
 
 fn register_components(world: &mut World) {
