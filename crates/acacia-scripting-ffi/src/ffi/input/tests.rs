@@ -3,9 +3,11 @@ use acacia_input::{ActionId, ActionPhase, ActionValue, DeviceId, InputResource, 
 
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{
-    FfiActionEvent, FfiActionPhase, FfiBool, FfiGamepadModel, FfiIntentEntry, FfiVec2, StatusCode,
+    FfiActionEvent, FfiActionPhase, FfiBool, FfiControlValue, FfiGamepadModel, FfiIntentEntry,
+    FfiVec2, StatusCode,
 };
 
+use super::common::ffi_control_value_none;
 use super::*;
 
 fn setup_world_with_input() -> World {

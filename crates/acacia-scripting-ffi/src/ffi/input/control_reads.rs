@@ -1,5 +1,5 @@
+use super::common::{action_value_to_ffi_control_value, validated_control_value};
 use super::helpers::decode_str;
-use super::{action_value_to_ffi_control_value, validated_control_value};
 use acacia_input::{ActionValue, InputResource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;

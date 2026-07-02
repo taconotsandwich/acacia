@@ -1,4 +1,4 @@
-use super::{action_id_from_ffi, custom_payload_required, write_custom_payload};
+use super::common::{action_id_from_ffi, custom_payload_required, write_custom_payload};
 use acacia_input::InputResource;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
