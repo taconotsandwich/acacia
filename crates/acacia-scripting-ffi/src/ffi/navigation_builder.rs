@@ -16,12 +16,8 @@
 //! and the C# wrapper surfaces the error via the engine's standard
 //! last-error buffer.
 
-use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
-
 use acacia_navigation::bake::{
-    BakeAreaModifier, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
-    TiledBakeOutput,
+    BakeAreaModifier, BakeObstacle, BakeSurface, NavMeshBakeSettings, TiledBakeOutput,
 };
 use acacia_navigation::components::AreaModifierShape;
 use acacia_navigation::obstacle::ObstacleShape;
@@ -33,33 +29,8 @@ use glam::{Quat, Vec3};
 
 use crate::ffi::navigation::{insert_bake_tiled_output_for_builder, FfiNavMeshBakeSettings};
 
-/// Process-global registry of active builders, keyed by non-zero `u64`
-/// handle.
-struct BuilderRegistry {
-    next_id: u64,
-    entries: HashMap<u64, NavMeshBuilder>,
-}
-
-impl BuilderRegistry {
-    fn new() -> Self {
-        Self {
-            next_id: 1,
-            entries: HashMap::new(),
-        }
-    }
-}
-
-fn builder_registry() -> &'static Mutex<BuilderRegistry> {
-    static REG: OnceLock<Mutex<BuilderRegistry>> = OnceLock::new();
-    REG.get_or_init(|| Mutex::new(BuilderRegistry::new()))
-}
-
-fn lock_registry() -> std::sync::MutexGuard<'static, BuilderRegistry> {
-    match builder_registry().lock() {
-        Ok(g) => g,
-        Err(poison) => poison.into_inner(),
-    }
-}
+#[path = "navigation_builder/registry.rs"]
+mod registry;
 
 fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
@@ -70,11 +41,7 @@ fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
 /// never).
 #[no_mangle]
 pub extern "C" fn acacia_nav_builder_create() -> u64 {
-    let mut reg = lock_registry();
-    let id = reg.next_id;
-    reg.next_id = reg.next_id.checked_add(1).unwrap_or(1);
-    reg.entries.insert(id, NavMeshBuilder::new());
-    id
+    registry::insert_new_builder()
 }
 
 /// Release the builder identified by `handle`. Returns `true` when an entry
@@ -84,8 +51,7 @@ pub extern "C" fn acacia_nav_builder_destroy(handle: u64) -> bool {
     if handle == 0 {
         return false;
     }
-    let mut reg = lock_registry();
-    reg.entries.remove(&handle).is_some()
+    registry::remove_builder(handle)
 }
 
 /// Clear the builder's staged input (surfaces, obstacles, modifiers, links)
@@ -95,15 +61,9 @@ pub extern "C" fn acacia_nav_builder_clear(handle: u64) -> bool {
     if handle == 0 {
         return false;
     }
-    let mut reg = lock_registry();
-    let entry = match reg.entries.get_mut(&handle) {
-        Some(b) => b,
-        None => return false,
-    };
     // Reset by overwriting with a fresh builder; preserves the entry's
     // handle so caller code holding the id keeps working.
-    *entry = NavMeshBuilder::new();
-    true
+    registry::replace_with_new_builder(handle)
 }
 
 /// Append a triangle surface (vertices + indices) to the builder. `area_id`
@@ -146,23 +106,20 @@ pub unsafe extern "C" fn acacia_nav_builder_add_surface(
         unsafe { std::slice::from_raw_parts(indices_ptr, index_count as usize) };
     let verts: Vec<Vec3> = raw_verts.iter().map(|v| Vec3::new(v.x, v.y, v.z)).collect();
 
-    let mut reg = lock_registry();
-    let entry = match reg.entries.get_mut(&handle) {
-        Some(b) => b,
-        None => return false,
-    };
-    entry.add_surface(BakeSurface {
-        vertices: verts,
-        indices: raw_indices.to_vec(),
-        // `u8::MAX` is the FFI sentinel for "no override"; any other value
-        // becomes the per-surface area override.
-        area_override: if area_id == u8::MAX {
-            None
-        } else {
-            Some(area_id)
-        },
-    });
-    true
+    registry::with_builder_mut(handle, |entry| {
+        entry.add_surface(BakeSurface {
+            vertices: verts,
+            indices: raw_indices.to_vec(),
+            // `u8::MAX` is the FFI sentinel for "no override"; any other value
+            // becomes the per-surface area override.
+            area_override: if area_id == u8::MAX {
+                None
+            } else {
+                Some(area_id)
+            },
+        });
+    })
+    .is_some()
 }
 
 /// Append a box obstacle to the builder. `rotation_y` is a rotation around
@@ -177,23 +134,20 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_box(
     if handle == 0 {
         return false;
     }
-    let mut reg = lock_registry();
-    let entry = match reg.entries.get_mut(&handle) {
-        Some(b) => b,
-        None => return false,
-    };
     let rot = if rotation_y.is_finite() && rotation_y != 0.0 {
         Quat::from_axis_angle(Vec3::Y, rotation_y)
     } else {
         Quat::IDENTITY
     };
-    entry.add_obstacle(BakeObstacle {
-        shape: ObstacleShape::Box {
-            half_extents: vec3_from_ffi(half_extents),
-        },
-        transform: (vec3_from_ffi(center), rot),
-    });
-    true
+    registry::with_builder_mut(handle, |entry| {
+        entry.add_obstacle(BakeObstacle {
+            shape: ObstacleShape::Box {
+                half_extents: vec3_from_ffi(half_extents),
+            },
+            transform: (vec3_from_ffi(center), rot),
+        });
+    })
+    .is_some()
 }
 
 /// Append a cylinder obstacle ("capsule" in C# convention) to the builder.
@@ -214,16 +168,13 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_capsule(
         set_last_error("add_obstacle_capsule requires positive finite height and radius");
         return false;
     }
-    let mut reg = lock_registry();
-    let entry = match reg.entries.get_mut(&handle) {
-        Some(b) => b,
-        None => return false,
-    };
-    entry.add_obstacle(BakeObstacle {
-        shape: ObstacleShape::Cylinder { radius, height },
-        transform: (vec3_from_ffi(base), Quat::IDENTITY),
-    });
-    true
+    registry::with_builder_mut(handle, |entry| {
+        entry.add_obstacle(BakeObstacle {
+            shape: ObstacleShape::Cylinder { radius, height },
+            transform: (vec3_from_ffi(base), Quat::IDENTITY),
+        });
+    })
+    .is_some()
 }
 
 /// Append a box area modifier volume to the builder. `min` and `max` are
@@ -248,18 +199,15 @@ pub extern "C" fn acacia_nav_builder_add_area_modifier(
     }
     let center = (mn + mx) * 0.5;
     let half = (mx - mn).abs() * 0.5;
-    let mut reg = lock_registry();
-    let entry = match reg.entries.get_mut(&handle) {
-        Some(b) => b,
-        None => return false,
-    };
-    entry.add_area_modifier(BakeAreaModifier {
-        area: area_id,
-        shape: AreaModifierShape::Box { half_extents: half },
-        transform_pos: center,
-        transform_rot: Quat::IDENTITY,
-    });
-    true
+    registry::with_builder_mut(handle, |entry| {
+        entry.add_area_modifier(BakeAreaModifier {
+            area: area_id,
+            shape: AreaModifierShape::Box { half_extents: half },
+            transform_pos: center,
+            transform_rot: Quat::IDENTITY,
+        });
+    })
+    .is_some()
 }
 
 /// Append an off-mesh link to the builder. `area_id` is the link's traversal
@@ -282,25 +230,22 @@ pub extern "C" fn acacia_nav_builder_add_off_mesh_link(
         set_last_error("add_off_mesh_link radius must be positive and finite");
         return false;
     }
-    let mut reg = lock_registry();
-    let entry = match reg.entries.get_mut(&handle) {
-        Some(b) => b,
-        None => return false,
-    };
-    entry.add_off_mesh_link(OffMeshLink {
-        start: vec3_from_ffi(start),
-        end: vec3_from_ffi(end),
-        bidirectional,
-        area: area_id,
-        // OffMeshLink's `width` is the agent-radius threshold for who can
-        // use the link (per the field doc: "agents wider than this cannot
-        // use it"). The FFI surface names it `radius` to match the C# API
-        // expectations; the units agree (matching the default 0.5m for a
-        // standard humanoid agent).
-        width: radius,
-        tag: String::new(),
-    });
-    true
+    registry::with_builder_mut(handle, |entry| {
+        entry.add_off_mesh_link(OffMeshLink {
+            start: vec3_from_ffi(start),
+            end: vec3_from_ffi(end),
+            bidirectional,
+            area: area_id,
+            // OffMeshLink's `width` is the agent-radius threshold for who can
+            // use the link (per the field doc: "agents wider than this cannot
+            // use it"). The FFI surface names it `radius` to match the C# API
+            // expectations; the units agree (matching the default 0.5m for a
+            // standard humanoid agent).
+            width: radius,
+            tag: String::new(),
+        });
+    })
+    .is_some()
 }
 
 /// Bake a tile-aware navmesh through the builder. Returns a non-zero
@@ -326,15 +271,9 @@ pub extern "C" fn acacia_nav_builder_bake_tiled(
     // Clone the builder under the registry lock so we release it before the
     // (potentially long) bake runs. The bake pipeline is pure and Send so
     // the clone is fine -- it shares no mutable state.
-    let builder = {
-        let reg = lock_registry();
-        match reg.entries.get(&handle) {
-            Some(b) => b.clone(),
-            None => {
-                set_last_error("nav builder handle not found in registry");
-                return 0;
-            }
-        }
+    let Some(builder) = registry::clone_builder(handle) else {
+        set_last_error("nav builder handle not found in registry");
+        return 0;
     };
 
     let mut agent = AgentType::default();
