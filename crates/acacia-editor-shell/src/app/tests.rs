@@ -2765,6 +2765,45 @@ fn dock_actions_are_split_by_domain() {
 }
 
 #[test]
+fn play_actions_are_split_by_domain() {
+    let coordinator_src = include_str!("play_actions.rs");
+    let session_src = include_str!("play_actions/session.rs");
+    let control_src = include_str!("play_actions/control.rs");
+
+    for delegate in [
+        "session::wire_play_session_actions(",
+        "control::wire_play_control_actions(",
+    ] {
+        assert!(
+            coordinator_src.contains(delegate),
+            "play action coordinator must delegate `{delegate}`"
+        );
+    }
+
+    for callback in ["on_enter_play", "on_exit_play"] {
+        assert!(
+            session_src.contains(callback),
+            "play session module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "play action coordinator must not own `{callback}`"
+        );
+    }
+
+    for callback in ["on_pause_play", "on_step_frame"] {
+        assert!(
+            control_src.contains(callback),
+            "play control module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "play action coordinator must not own `{callback}`"
+        );
+    }
+}
+
+#[test]
 fn animation_and_timeline_actions_are_package_split() {
     let app_src = include_str!("../app.rs");
     let action_registry_src = include_str!("action_registry.rs");
