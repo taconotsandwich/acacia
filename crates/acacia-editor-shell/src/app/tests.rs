@@ -2809,7 +2809,13 @@ fn animation_and_timeline_actions_are_package_split() {
     let action_registry_src = include_str!("action_registry.rs");
     let animation_actions_src = include_str!("animation_actions.rs");
     let timeline_actions_src = include_str!("timeline_actions.rs");
+    let timeline_create_src = include_str!("timeline_actions/create.rs");
+    let timeline_edit_src = include_str!("timeline_actions/edit.rs");
+    let timeline_scrub_src = include_str!("timeline_actions/scrub.rs");
     let floating_forwarders_src = include_str!("floating_forwarders.rs");
+    let timeline_domain_src = format!(
+        "{timeline_actions_src}{timeline_create_src}{timeline_edit_src}{timeline_scrub_src}"
+    );
 
     assert!(
         app_src.contains(
@@ -2836,14 +2842,14 @@ fn animation_and_timeline_actions_are_package_split() {
             "Animation action module must own `{token}`"
         );
         assert!(
-            !timeline_actions_src.contains(token),
+            !timeline_domain_src.contains(token),
             "Timeline action module must not own Animation callback `{token}`"
         );
     }
     assert!(
-        timeline_actions_src.contains("on_create_timeline")
-            && timeline_actions_src.contains("on_timeline_add_track")
-            && timeline_actions_src.contains("on_timeline_scrub"),
+        timeline_create_src.contains("on_create_timeline")
+            && timeline_edit_src.contains("on_timeline_add_track")
+            && timeline_scrub_src.contains("on_timeline_scrub"),
         "Timeline action module must own Timeline asset and scrub callbacks"
     );
     for (feature, callback) in [
@@ -2869,6 +2875,62 @@ fn animation_and_timeline_actions_are_package_split() {
             floating_forwarders_src[prefix_start..callback_index]
                 .contains(&format!("#[cfg(feature = \"{feature}\")]")),
             "floating forwarder `{callback}` must be gated by `{feature}`"
+        );
+    }
+}
+
+#[test]
+fn timeline_actions_are_split_by_domain() {
+    let coordinator_src = include_str!("timeline_actions.rs");
+    let create_src = include_str!("timeline_actions/create.rs");
+    let edit_src = include_str!("timeline_actions/edit.rs");
+    let scrub_src = include_str!("timeline_actions/scrub.rs");
+
+    for delegate in [
+        "create::wire_timeline_create_actions(window, host);",
+        "edit::wire_timeline_edit_actions(window, host);",
+        "scrub::wire_timeline_scrub_actions(window, host);",
+    ] {
+        assert!(
+            coordinator_src.contains(delegate),
+            "timeline action coordinator must delegate `{delegate}`"
+        );
+    }
+
+    assert!(
+        create_src.contains("on_create_timeline"),
+        "timeline create module must own `on_create_timeline`"
+    );
+    assert!(
+        !coordinator_src.contains("on_create_timeline"),
+        "timeline action coordinator must not own `on_create_timeline`"
+    );
+
+    for callback in [
+        "on_timeline_add_track",
+        "on_timeline_add_clip",
+        "on_timeline_remove_clip",
+        "on_timeline_move_clip",
+        "on_timeline_trim_clip",
+    ] {
+        assert!(
+            edit_src.contains(callback),
+            "timeline edit module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "timeline action coordinator must not own `{callback}`"
+        );
+    }
+
+    for callback in ["on_timeline_scrub", "on_timeline_scrub_end"] {
+        assert!(
+            scrub_src.contains(callback),
+            "timeline scrub module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "timeline action coordinator must not own `{callback}`"
         );
     }
 }
