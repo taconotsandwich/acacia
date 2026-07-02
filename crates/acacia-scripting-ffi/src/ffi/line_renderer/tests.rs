@@ -1,4 +1,3 @@
-
 use acacia_ecs::world::World;
 
 use super::*;
