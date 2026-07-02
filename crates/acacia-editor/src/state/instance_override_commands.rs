@@ -3,10 +3,11 @@ use acacia_node::NodeFile;
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::field_values::parse_component_field_value;
-use super::node_instances::{
+use super::node_instance_overrides::{
     apply_node_asset_overrides_to_node_file, prune_overrides, remove_override_field,
-    set_override_field, ExpansionMeta,
+    set_override_field,
 };
+use super::node_instances::ExpansionMeta;
 use super::{EditorState, EditorStateError};
 
 impl EditorState {
