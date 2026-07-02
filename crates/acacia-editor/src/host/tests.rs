@@ -720,6 +720,7 @@ fn inspect_surfaces_registered_custom_editors() {
 fn descriptor_supported_routes_are_split_from_descriptor_contracts() {
     let descriptor_src = include_str!("routes/descriptors.rs");
     let catalog_src = include_str!("routes/descriptors/catalog.rs");
+    let contract_src = include_str!("routes/descriptors/contract.rs");
 
     assert!(
         descriptor_src.contains("#[path = \"descriptors/catalog.rs\"]\nmod catalog;"),
@@ -737,6 +738,31 @@ fn descriptor_supported_routes_are_split_from_descriptor_contracts() {
         !descriptor_src.contains("const SUPPORTED_ROUTES"),
         "descriptor contract/lookup module must not own the route catalog"
     );
+    assert!(
+        descriptor_src.contains("#[path = \"descriptors/contract.rs\"]\nmod contract;"),
+        "descriptor module must keep route contract validation in a focused submodule"
+    );
+    assert!(
+        descriptor_src
+            .contains("pub(in crate::host) use contract::validate_route_descriptor_contract;"),
+        "descriptor module must re-export route contract validation through the existing API"
+    );
+    for helper in [
+        "validate_route_descriptor_contract",
+        "host_object_fields",
+        "host_string_field",
+        "host_u64_field",
+        "host_bool_field",
+    ] {
+        assert!(
+            !descriptor_src.contains(&format!("fn {helper}")),
+            "descriptor provider registry must not own contract helper `{helper}`"
+        );
+        assert!(
+            contract_src.contains(&format!("fn {helper}")),
+            "descriptor contract module must own contract helper `{helper}`"
+        );
+    }
 }
 
 #[test]
