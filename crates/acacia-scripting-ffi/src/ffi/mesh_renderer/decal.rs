@@ -5,7 +5,7 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::script_commands::PendingDecal;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use super::require_bool_byte;
+use super::common::require_bool_byte;
 
 /// FFI-safe decal component.
 #[repr(C)]
