@@ -32,6 +32,8 @@ mod project_context;
 mod scripts;
 #[path = "service/selection.rs"]
 mod selection;
+#[path = "service/settings.rs"]
+mod settings;
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[path = "service/timeline.rs"]
 mod timeline;
@@ -165,39 +167,6 @@ impl Default for EditorService {
 }
 
 impl EditorService {
-    /// Edit one project-settings field, identified by the qualified `field_key`
-    /// (`<category>/<field>`, optionally suffixed `[i]` for an indexed CSV slot)
-    /// the inspector row reports. The value is validated and clamped against the
-    /// category's schema, the `ProjectSettings/<category>.acaciadata` TOML is
-    /// rewritten in place (preserving unrelated keys), and the edit is journaled
-    /// so undo restores the prior bytes (or deletes a file the edit created).
-    pub fn set_project_setting(&mut self, field_key: &str, value: &str) -> EditorCommandResult {
-        match project::set_project_setting_journaled(&mut self.state, field_key, value) {
-            Ok(operation) => {
-                let refresh_hints = vec![
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ];
-                if operation.has_effect() {
-                    self.settings_journal.push(operation);
-                    EditorCommandResult::succeeded(
-                        format!("Edited setting {field_key}."),
-                        "settings",
-                        refresh_hints,
-                    )
-                } else {
-                    EditorCommandResult::no_op(
-                        format!("Setting {field_key} already has that value."),
-                        "settings",
-                        refresh_hints,
-                    )
-                }
-            }
-            Err(err) => self.report_project_error("Setting edit failed", "settings", err),
-        }
-    }
-
     pub fn open_selected_asset(&mut self) -> EditorCommandResult {
         let snapshot = self.snapshot();
         if let Some(asset) = snapshot
