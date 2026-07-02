@@ -4,11 +4,9 @@ use std::sync::{Arc, OnceLock};
 use dashmap::DashMap;
 
 use acacia_core::AssetId;
-use acacia_loader::handle::{HandleState, UntypedHandle};
-use acacia_loader::AssetServer;
+use acacia_loader::handle::UntypedHandle;
 
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::StatusCode;
 
 pub(crate) struct FfiAssetHandle {
@@ -155,164 +153,9 @@ pub(super) unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetI
     Some(AssetId::from_uuid(uuid))
 }
 
-/// Load an asset by key string. Returns a handle via `out_handle`.
-///
-/// # Safety
-///
-/// `key_ptr` must point to valid UTF-8 bytes of length `key_len`.
-/// `key_len` must be non-negative.
-/// `out_handle` must point to a writable `u64`.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_asset_load(
-    key_ptr: *const u8,
-    key_len: i32,
-    out_handle: *mut u64,
-) -> StatusCode {
-    if key_ptr.is_null() || key_len < 0 || out_handle.is_null() {
-        set_last_error("invalid arguments");
-        return StatusCode::InvalidArgument;
-    }
-
-    let key_slice = unsafe { std::slice::from_raw_parts(key_ptr, key_len as usize) };
-    let key_str = match std::str::from_utf8(key_slice) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("key is not valid UTF-8");
-            return StatusCode::InvalidArgument;
-        }
-    };
-    if key_str.trim().is_empty() {
-        set_last_error("key cannot be empty");
-        return StatusCode::InvalidArgument;
-    }
-
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return StatusCode::InternalError;
-            }
-        };
-
-        match server.load_by_key_untyped(key_str) {
-            Ok(handle) => {
-                let ffi_handle = alloc_asset_handle(handle);
-                unsafe { *out_handle = ffi_handle };
-                StatusCode::Ok
-            }
-            Err(e) => {
-                set_last_error(&format!("{e}"));
-                StatusCode::InternalError
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Load an asset by stable asset ID. Returns a handle via `out_handle`.
-///
-/// # Safety
-///
-/// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-/// `out_handle` must point to a writable `u64`.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_asset_load_ref(
-    asset_id_ptr: *const u8,
-    out_handle: *mut u64,
-) -> StatusCode {
-    if out_handle.is_null() {
-        set_last_error("invalid arguments");
-        return StatusCode::InvalidArgument;
-    }
-
-    let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
-        return StatusCode::InvalidArgument;
-    };
-
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return StatusCode::InternalError;
-            }
-        };
-
-        match server.load_by_id_untyped(id) {
-            Ok(handle) => {
-                let ffi_handle = alloc_asset_handle(handle);
-                unsafe { *out_handle = ffi_handle };
-                StatusCode::Ok
-            }
-            Err(e) => {
-                set_last_error(&format!("{e}"));
-                StatusCode::InternalError
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
-
-/// Reload an already tracked asset from raw bytes using its registered loader.
-///
-/// # Safety
-///
-/// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
-/// `data_ptr` must point to `data_len` readable bytes when `data_len` is positive.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_asset_reload_ref(
-    asset_id_ptr: *const u8,
-    data_ptr: *const u8,
-    data_len: i32,
-) -> StatusCode {
-    if data_len < 0 || (data_ptr.is_null() && data_len > 0) {
-        set_last_error("invalid reload data");
-        return StatusCode::InvalidArgument;
-    }
-    let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
-        return StatusCode::InvalidArgument;
-    };
-    let data = if data_len == 0 {
-        &[][..]
-    } else {
-        unsafe { std::slice::from_raw_parts(data_ptr, data_len as usize) }
-    };
-
-    match with_world(|world| {
-        let server = match world.get_resource::<AssetServer>() {
-            Some(s) => s,
-            None => {
-                set_last_error("AssetServer not found");
-                return StatusCode::InternalError;
-            }
-        };
-
-        match server.perform_reload(id, data) {
-            Ok(()) => StatusCode::Ok,
-            Err(err) => {
-                set_last_error(&format!("{err}"));
-                StatusCode::InternalError
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
+#[path = "asset/loading.rs"]
+mod loading;
+pub use loading::{acacia_asset_load, acacia_asset_load_ref, acacia_asset_reload_ref};
 
 mod group;
 use group::group_handles;
@@ -323,93 +166,15 @@ pub use group::{
     acacia_group_loaded_count, acacia_group_total_count,
 };
 
-/// Get the loading state of an asset handle.
-#[no_mangle]
-pub extern "C" fn acacia_handle_state(handle: u64) -> u8 {
-    match asset_handles().get(&handle) {
-        Some(h) => h.handle().state() as u8,
-        None => {
-            set_last_error("invalid asset handle");
-            u8::MAX
-        }
-    }
-}
-
-/// Get the loading progress of an asset or group handle (0.0 to 1.0).
-#[no_mangle]
-pub extern "C" fn acacia_handle_progress(handle: u64) -> f32 {
-    if let Some(asset) = asset_handles().get(&handle) {
-        return if asset.handle().state() == HandleState::Loaded {
-            1.0
-        } else {
-            0.0
-        };
-    }
-
-    group_handles()
-        .get(&handle)
-        .map(|g| g.progress())
-        .unwrap_or_else(|| {
-            set_last_error("invalid asset or group handle");
-            -1.0
-        })
-}
-
-/// Get the loading error message for an asset handle.
-///
-/// Returns the required UTF-8 byte length. If `out_ptr` is null or `out_len`
-/// is zero, no bytes are written. Returns 0 when the handle has no error and
-/// -1 when the handle is invalid.
-#[no_mangle]
-pub unsafe extern "C" fn acacia_handle_error(handle: u64, out_ptr: *mut u8, out_len: i32) -> i32 {
-    if out_len < 0 {
-        set_last_error("invalid output buffer length");
-        return -1;
-    }
-
-    let Some(asset) = asset_handles().get(&handle) else {
-        set_last_error("invalid asset handle");
-        return -1;
-    };
-
-    let Some(message) = asset.error_message() else {
-        return 0;
-    };
-    let bytes = message.as_bytes();
-    if out_ptr.is_null() || out_len == 0 {
-        return bytes.len() as i32;
-    }
-
-    let copy_len = bytes.len().min(out_len as usize);
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, copy_len);
-    }
-    bytes.len() as i32
-}
+#[path = "asset/handle_ops.rs"]
+mod handle_ops;
+pub use handle_ops::{
+    acacia_handle_add_ref, acacia_handle_error, acacia_handle_progress, acacia_handle_release,
+    acacia_handle_state,
+};
 
 mod loaded;
 pub use loaded::*;
-
-/// Release an asset handle, decrementing its reference count.
-#[no_mangle]
-pub extern "C" fn acacia_handle_release(handle: u64) -> StatusCode {
-    release_asset_handle(handle)
-}
-
-/// Add a reference to an asset handle.
-#[no_mangle]
-pub extern "C" fn acacia_handle_add_ref(handle: u64) -> StatusCode {
-    let Some(entry) = asset_handles().get(&handle) else {
-        set_last_error("invalid asset handle");
-        return StatusCode::InvalidArgument;
-    };
-
-    if !entry.add_ref() {
-        set_last_error("asset handle is released or reference count overflowed");
-        return StatusCode::InternalError;
-    }
-    StatusCode::Ok
-}
 
 #[cfg(test)]
 #[path = "asset/tests.rs"]

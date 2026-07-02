@@ -10,7 +10,7 @@ mod tests {
     use acacia_image::Image;
     #[cfg(any(feature = "acacia-audio", feature = "acacia-render"))]
     use acacia_loader::handle::{Handle, UntypedHandle};
-    use acacia_loader::{HandleState, TextAsset, TextAssetLoader, TomlCatalog};
+    use acacia_loader::{AssetServer, HandleState, TextAsset, TextAssetLoader, TomlCatalog};
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
     use std::sync::{Mutex, MutexGuard};
 
