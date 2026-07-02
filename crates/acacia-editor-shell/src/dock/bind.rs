@@ -11,9 +11,9 @@ use std::{path::PathBuf, rc::Rc};
 use slint::VecModel;
 
 use super::model::DockTree;
+use super::persist;
 use super::registry::{self, PanelRole, Region};
 use super::solve::{Layout, Size};
-use super::{min_size, persist};
 use crate::{LeafSlot, SplitterSlot, WindowMenuEntry};
 
 #[path = "bind/descriptors.rs"]
@@ -24,6 +24,8 @@ mod hit_testing;
 mod model_push;
 #[path = "bind/panels.rs"]
 mod panels;
+#[path = "bind/splitters.rs"]
+mod splitters;
 
 /// Height (px) of a leaf's tab strip, mirroring `Theme.tab-height` in the UI. The
 /// solved leaf rect includes the strip; panel-tab drop zones are classified within
@@ -229,40 +231,6 @@ impl DockState {
             .map(|descriptor| descriptor.title.to_string())
             .unwrap_or_else(|| panel.to_string())
     }
-
-    /// Drag splitter `splitter_index` so its boundary follows `cursor` (px along
-    /// the split's axis, dock-area coords).
-    pub fn drag_splitter(&mut self, splitter_index: usize, cursor: f32) {
-        if let Some(sp) = self.layout.splitters.get(splitter_index) {
-            if sp.axis_available <= f32::EPSILON {
-                return;
-            }
-            let fraction = ((cursor - sp.axis_origin) / sp.axis_available).clamp(0.0, 1.0);
-            let min_fraction = self
-                .splitter_min_fraction(sp.split_path.as_slice(), sp.gutter, sp.vertical)
-                .unwrap_or((min_size::FALLBACK_MIN_LEAF_PX / sp.axis_available).clamp(0.0, 0.49));
-            let split_path = sp.split_path.clone();
-            let gutter = sp.gutter;
-            self.tree
-                .set_split_boundary(&split_path, gutter, fraction, min_fraction);
-        }
-    }
-
-    fn splitter_min_fraction(
-        &self,
-        split_path: &[usize],
-        gutter: usize,
-        vertical: bool,
-    ) -> Option<f32> {
-        min_size::splitter_min_fraction(
-            &self.tree,
-            &self.layout,
-            split_path,
-            gutter,
-            vertical,
-            |panel| self.descriptor_for(panel).map(|descriptor| descriptor.role),
-        )
-    }
 }
 
 #[cfg(test)]
@@ -364,6 +332,31 @@ mod tests {
             assert!(
                 panels_src.contains(&helper),
                 "panel lifecycle module must own helper `{helper}`"
+            );
+        }
+    }
+
+    #[test]
+    fn splitter_drag_policy_is_split_from_dock_state_root() {
+        let bind_src = include_str!("bind.rs");
+        let splitters_src = include_str!("bind/splitters.rs");
+
+        assert!(
+            bind_src.contains("#[path = \"bind/splitters.rs\"]\nmod splitters;"),
+            "dock state root must load splitter drag policy through a focused module"
+        );
+        for (prefix, name) in [
+            ("pub fn ", "drag_splitter("),
+            ("fn ", "splitter_min_fraction("),
+        ] {
+            let helper = format!("{prefix}{name}");
+            assert!(
+                !bind_src.contains(&helper),
+                "dock state root must not own splitter helper `{helper}`"
+            );
+            assert!(
+                splitters_src.contains(&helper),
+                "splitter module must own splitter helper `{helper}`"
             );
         }
     }
