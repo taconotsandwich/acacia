@@ -14,6 +14,7 @@ mod builder;
 mod apply;
 mod features;
 mod merge;
+mod replacement;
 pub use apply::acacia_render_pipeline_apply_config;
 pub use features::{
     acacia_render_pipeline_get_feature_count, acacia_render_pipeline_get_feature_enabled,
