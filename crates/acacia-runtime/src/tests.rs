@@ -277,6 +277,42 @@ fn runtime_plugin_composition_is_split_from_plugins_root() {
     );
 }
 
+#[test]
+fn legacy_ffi_export_retention_is_split_from_runtime_entrypoint() {
+    let ffi_exports_src = include_str!("ffi_exports.rs");
+    let legacy_src = include_str!("ffi_exports/legacy.rs");
+
+    assert!(
+        ffi_exports_src.contains("#[path = \"ffi_exports/legacy.rs\"]\nmod legacy;"),
+        "runtime FFI exports entrypoint must load legacy retainers through a focused module"
+    );
+    assert!(
+        ffi_exports_src.contains("legacy::retain_legacy_ffi_exports();"),
+        "runtime FFI exports entrypoint must delegate hand-retained exports"
+    );
+    assert!(
+        ffi_exports_src.contains("retain_generated_ffi_exports();"),
+        "runtime FFI exports entrypoint must still retain generated API-described exports"
+    );
+    for symbol in [
+        "acacia_audio_play",
+        "acacia_render2d_sprite_renderer2d_set_flip_x",
+        "acacia_collision_matrix_2d_get",
+        "acacia_particle_death_events_read",
+        "acacia_terrain_create_tile",
+        "acacia_net_listen",
+    ] {
+        assert!(
+            !ffi_exports_src.contains(symbol),
+            "runtime FFI exports entrypoint must not own legacy symbol `{symbol}`"
+        );
+        assert!(
+            legacy_src.contains(symbol),
+            "legacy FFI export module must own legacy symbol `{symbol}`"
+        );
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn runtime_2d_only_skips_project_renderer_merge() {
