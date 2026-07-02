@@ -141,6 +141,37 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
+    fn builtins_registration_is_split_by_package_domain() {
+        let builtins_src = include_str!("registry/builtins.rs");
+        let packages_src = include_str!("registry/builtins/packages.rs");
+
+        assert!(
+            builtins_src.contains("packages::register_enabled_importers"),
+            "built-in importer registry root must delegate package importer registration"
+        );
+        for token in [
+            "register_render_importers",
+            "register_render2d_importers",
+            "register_render3d_importers",
+            "register_acaciadata_importers",
+            "register_fbx_importer",
+            "register_audio_importers",
+            "register_video_importers",
+            "register_terrain_importers",
+            "register_ui_importers",
+        ] {
+            assert!(
+                packages_src.contains(token),
+                "package importer registry module must own `{token}`"
+            );
+            assert!(
+                !builtins_src.contains(token),
+                "built-in importer registry root must not own `{token}`"
+            );
+        }
+    }
+
+    #[test]
     fn fallback_returned_for_unknown_extension() {
         let registry = ImporterRegistry::new(CopyImporter);
         let importer = registry.get_for_file(Path::new("archive.zip"));
