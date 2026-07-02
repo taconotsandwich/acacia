@@ -4,28 +4,13 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
 use acacia_window::{
-    WindowCommand, WindowCommands, WindowDescriptor, WindowId, WindowState, Windows,
-    PRIMARY_WINDOW_ID,
+    WindowCommand, WindowCommands, WindowId, WindowState, Windows, PRIMARY_WINDOW_ID,
 };
 
 pub(super) const FFI_ERROR_BOOL: u8 = 255;
 pub(super) const FFI_ERROR_ENUM: u8 = 255;
 
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FfiWindowDescriptor {
-    pub title_ptr: *const u8,
-    pub title_len: i32,
-    pub width: i32,
-    pub height: i32,
-    pub resizable: u8,
-    pub mode: u8,
-    pub vsync: u8,
-    pub cursor_visible: u8,
-    pub cursor_lock_mode: u8,
-}
-
-fn ensure_window_resources(world: &mut World) {
+pub(super) fn ensure_window_resources(world: &mut World) {
     if world.get_resource::<WindowState>().is_none() {
         world.insert_resource(WindowState::default());
     }
@@ -108,47 +93,6 @@ pub(super) fn update_state_and_queue_by_id(
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");
         StatusCode::InternalError
-    })
-}
-
-unsafe fn descriptor_from_ffi(
-    ptr: *const FfiWindowDescriptor,
-) -> Result<WindowDescriptor, StatusCode> {
-    if ptr.is_null() {
-        set_last_error("window descriptor pointer must not be null");
-        return Err(StatusCode::InvalidArgument);
-    }
-    let ffi = unsafe { *ptr };
-    let title = unsafe { read_string(ffi.title_ptr, ffi.title_len) }?;
-    if title.trim().is_empty() {
-        set_last_error("window title must not be empty");
-        return Err(StatusCode::InvalidArgument);
-    }
-    if ffi.width <= 0 || ffi.height <= 0 {
-        set_last_error("window size must be greater than zero");
-        return Err(StatusCode::InvalidArgument);
-    }
-    let Some(fullscreen) = fullscreen_from_u8(ffi.mode) else {
-        set_last_error("invalid window mode");
-        return Err(StatusCode::InvalidArgument);
-    };
-    let resizable = bool_from_u8(ffi.resizable, "resizable")?;
-    let vsync = bool_from_u8(ffi.vsync, "vsync")?;
-    let cursor_visible = bool_from_u8(ffi.cursor_visible, "cursor visible")?;
-    let Some(cursor_grab) = cursor_lock_from_u8(ffi.cursor_lock_mode) else {
-        set_last_error("invalid cursor lock mode");
-        return Err(StatusCode::InvalidArgument);
-    };
-
-    Ok(WindowDescriptor {
-        title,
-        width: ffi.width as u32,
-        height: ffi.height as u32,
-        resizable,
-        fullscreen,
-        vsync,
-        cursor_visible,
-        cursor_grab,
     })
 }
 
@@ -236,102 +180,11 @@ pub(super) unsafe fn write_string(value: &str, out_buf: *mut u8, buf_len: i32) -
     len
 }
 
-#[no_mangle]
-pub extern "C" fn acacia_window_primary_id() -> u64 {
-    PRIMARY_WINDOW_ID.0
-}
-
-#[no_mangle]
-pub extern "C" fn acacia_window_exists(window_id: u64) -> u8 {
-    read_world(|world| {
-        let id = WindowId(window_id);
-        if let Some(windows) = world.get_resource::<Windows>() {
-            u8::from(windows.contains(id))
-        } else {
-            u8::from(id == PRIMARY_WINDOW_ID)
-        }
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        FFI_ERROR_BOOL
-    })
-}
-
-#[no_mangle]
-pub extern "C" fn acacia_windows_count() -> i32 {
-    read_world(|world| {
-        world
-            .get_resource::<Windows>()
-            .map(|windows| windows.len().min(i32::MAX as usize) as i32)
-            .unwrap_or(1)
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        i32::MIN
-    })
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32) -> i32 {
-    if out_len < 0 {
-        set_last_error("window id buffer length must be non-negative");
-        return i32::MIN;
-    }
-
-    let Some(ids) = read_world(|world| {
-        world
-            .get_resource::<Windows>()
-            .map(|windows| windows.ids().map(|id| id.0).collect::<Vec<_>>())
-            .unwrap_or_else(|| vec![PRIMARY_WINDOW_ID.0])
-    }) else {
-        set_last_error("no world pointer set");
-        return i32::MIN;
-    };
-
-    let required = ids.len().min(i32::MAX as usize) as i32;
-    if out_ids.is_null() || out_len < required {
-        return -required;
-    }
-
-    unsafe {
-        std::ptr::copy_nonoverlapping(ids.as_ptr(), out_ids, ids.len());
-    }
-    required
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn acacia_window_create(
-    descriptor: *const FfiWindowDescriptor,
-    out_window_id: *mut u64,
-) -> StatusCode {
-    if out_window_id.is_null() {
-        set_last_error("out_window_id must not be null");
-        return StatusCode::InvalidArgument;
-    }
-    let descriptor = match unsafe { descriptor_from_ffi(descriptor) } {
-        Ok(descriptor) => descriptor,
-        Err(status) => return status,
-    };
-
-    with_world_mut(|world| {
-        ensure_window_resources(world);
-        let id = world.resource_mut::<Windows>().create(&descriptor);
-        if world.get_resource::<WindowCommands>().is_none() {
-            world.insert_resource(WindowCommands::default());
-        }
-        world
-            .resource_mut::<WindowCommands>()
-            .create_for(id, descriptor);
-        unsafe {
-            *out_window_id = id.0;
-        }
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
-    })
-}
+mod lifecycle;
+pub use lifecycle::{
+    acacia_window_create, acacia_window_exists, acacia_window_primary_id, acacia_windows_count,
+    acacia_windows_get_ids, FfiWindowDescriptor,
+};
 
 mod properties;
 pub use properties::{
@@ -354,6 +207,7 @@ mod tests {
     use super::*;
     use acacia_ecs::World;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use acacia_window::WindowDescriptor;
 
     fn setup_world() -> World {
         let mut world = World::new();
