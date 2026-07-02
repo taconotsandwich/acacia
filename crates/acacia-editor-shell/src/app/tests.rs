@@ -660,6 +660,78 @@ fn app_viewport_types_flow_through_viewport_contract() {
 }
 
 #[test]
+fn asset_actions_are_split_by_domain() {
+    let coordinator_src = include_str!("asset_actions.rs");
+    let browser_src = include_str!("asset_actions/browser.rs");
+    let edit_src = include_str!("asset_actions/edit.rs");
+    let world_src = include_str!("asset_actions/world.rs");
+
+    for delegate in [
+        "browser::wire_asset_browser_actions(window, host, project_root);",
+        "edit::wire_asset_edit_actions(window, host, project_root);",
+        "world::wire_asset_world_actions(window, host, renderer);",
+    ] {
+        assert!(
+            coordinator_src.contains(delegate),
+            "asset action coordinator must delegate `{delegate}`"
+        );
+    }
+
+    for callback in [
+        "on_select_asset",
+        "on_open_reference_asset",
+        "on_select_project_settings",
+        "on_select_folder",
+        "on_import_asset",
+        "on_reimport_asset",
+        "on_reimport_stale_assets",
+        "on_refresh_assets",
+    ] {
+        assert!(
+            browser_src.contains(callback),
+            "asset browser module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "asset action coordinator must not own `{callback}`"
+        );
+    }
+
+    for callback in [
+        "on_rename_asset",
+        "on_set_asset_labels",
+        "on_move_asset",
+        "on_delete_asset",
+        "on_open_asset",
+        "on_reveal_asset",
+    ] {
+        assert!(
+            edit_src.contains(callback),
+            "asset edit module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "asset action coordinator must not own `{callback}`"
+        );
+    }
+
+    for callback in [
+        "on_instantiate_node_asset",
+        "on_drop_asset_onto_node",
+        "on_drop_asset_onto_viewport",
+    ] {
+        assert!(
+            world_src.contains(callback),
+            "asset world module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "asset action coordinator must not own `{callback}`"
+        );
+    }
+}
+
+#[test]
 fn editor_package_manifest_reports_direct_launch_missing_packages() {
     let temp = tempfile::tempdir().unwrap();
     write_package_test_project(temp.path(), &["acacia-render3d"]);
