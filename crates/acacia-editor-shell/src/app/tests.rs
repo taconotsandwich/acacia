@@ -3383,9 +3383,15 @@ fn world_actions_are_split_by_domain() {
 #[test]
 fn asset_preview_context_has_real_preview_paths() {
     let app_src = include_str!("../app.rs");
+    let app_state_src = include_str!("app_state.rs");
+    let bootstrap_src = include_str!("bootstrap.rs");
+    let render_timer_src = include_str!("render_timer.rs");
     let preview_src = include_str!("viewport_preview.rs");
+    let viewport_startup_src = include_str!("viewport_startup.rs");
     let viewport_surfaces_src = include_str!("viewport_surfaces.rs");
-    let shell_src = format!("{app_src}\n{preview_src}\n{viewport_surfaces_src}");
+    let shell_src = format!(
+        "{app_src}\n{app_state_src}\n{bootstrap_src}\n{render_timer_src}\n{preview_src}\n{viewport_startup_src}\n{viewport_surfaces_src}"
+    );
     let sinks_src = include_str!("../dock/sinks.rs");
     for token in [
         "enum ViewportPreviewKey",
