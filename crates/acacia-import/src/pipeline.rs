@@ -13,6 +13,10 @@ mod cache_rollback;
 mod discovery;
 #[path = "pipeline/fingerprint.rs"]
 mod fingerprint;
+#[path = "pipeline/importers.rs"]
+mod importers;
+#[path = "pipeline/paths.rs"]
+mod paths;
 #[path = "pipeline/stale.rs"]
 mod stale;
 #[path = "pipeline/state.rs"]
@@ -311,60 +315,6 @@ impl ImportPipeline {
         }
 
         import_result
-    }
-
-    fn select_importer(
-        &self,
-        path: &Path,
-        ext: &str,
-        importer_id: Option<&str>,
-    ) -> Result<usize, AssetRegistryError> {
-        if let Some(importer_id) = importer_id {
-            let Some(index) = self
-                .importers
-                .iter()
-                .position(|importer| importer.id() == importer_id)
-            else {
-                return Err(AssetRegistryError::Import(format!(
-                    "importer '{importer_id}' is not registered"
-                )));
-            };
-            if !self.importers[index].extensions().contains(&ext) {
-                return Err(AssetRegistryError::Import(format!(
-                    "importer '{}' does not support extension '{}' (path: {})",
-                    importer_id,
-                    ext,
-                    path.display()
-                )));
-            }
-            return Ok(index);
-        }
-
-        self.importers
-            .iter()
-            .position(|imp| imp.extensions().contains(&ext))
-            .ok_or_else(|| {
-                AssetRegistryError::Import(format!(
-                    "no importer for extension '{}' (path: {})",
-                    ext,
-                    path.display()
-                ))
-            })
-    }
-
-    fn relative_asset_path(&self, path: &Path) -> String {
-        path.strip_prefix(&self.asset_dir)
-            .unwrap_or(path)
-            .to_string_lossy()
-            .replace('\\', "/")
-    }
-
-    fn asset_ids_by_path(&self) -> std::collections::HashMap<String, AssetId> {
-        self.registry
-            .all_entries()
-            .iter()
-            .map(|entry| (entry.path.clone(), entry.id))
-            .collect()
     }
 }
 
