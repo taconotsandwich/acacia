@@ -686,6 +686,7 @@ fn asset_actions_are_split_by_domain() {
         "on_reimport_asset",
         "on_reimport_stale_assets",
         "on_refresh_assets",
+        "on_asset_filter_changed",
     ] {
         assert!(
             browser_src.contains(callback),

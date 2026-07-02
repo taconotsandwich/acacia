@@ -3,12 +3,14 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use acacia_editor::host::EditorHost;
+use acacia_editor::service::EditorRefreshHint;
 use slint::ComponentHandle;
 
 use crate::{EditorBridge, MainWindow};
 
 use super::super::command_helpers::run_command;
 use super::super::project_paths::project_relative_path;
+use super::super::surface_sync::sync_hints_surfaces;
 
 pub(super) fn wire_asset_browser_actions(
     window: &MainWindow,
@@ -128,6 +130,19 @@ pub(super) fn wire_asset_browser_actions(
                 return;
             };
             run_command(&host, &window, |service| service.refresh_assets());
+        }
+    });
+
+    bridge.on_asset_filter_changed({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            window.global::<EditorBridge>().set_asset_filter(value);
+            let snapshot = host.borrow().service().snapshot();
+            sync_hints_surfaces(&window, &snapshot, &[EditorRefreshHint::Assets]);
         }
     });
 }

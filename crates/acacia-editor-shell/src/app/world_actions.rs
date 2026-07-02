@@ -2,7 +2,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use acacia_editor::host::EditorHost;
-use acacia_editor::service::EditorRefreshHint;
 use acacia_editor::state::DropPosition;
 use acacia_editor_runtime::RuntimePlayBackend;
 use slint::{ComponentHandle, Model, SharedString};
@@ -18,7 +17,7 @@ use super::console::push_console_error;
 use super::model_helpers::{id_vec, string_model};
 use super::project_paths::{node_asset_stem, unique_asset_stem};
 use super::selection_helpers::{active_after_selection, compute_selection, effective_selection};
-use super::surface_sync::{sync_hierarchies_surfaces, sync_hints_surfaces};
+use super::surface_sync::sync_hierarchies_surfaces;
 use super::viewport_surfaces::{
     is_known_viewport_context_kind, set_viewport_context_kind_surfaces,
 };
@@ -391,20 +390,4 @@ pub(super) fn wire_world_actions(
     });
 
     wire_asset_structure_actions(window, host, asset_preview_frame_requests);
-
-    // Live asset search. Stores the text on the bridge (so it survives command
-    // refreshes and re-tabbed panels) and rebuilds only the asset grid via the
-    // Assets refresh path, which reads the filter back in `set_assets`.
-    bridge.on_asset_filter_changed({
-        let host = Rc::clone(host);
-        let weak = window.as_weak();
-        move |value| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            window.global::<EditorBridge>().set_asset_filter(value);
-            let snapshot = host.borrow().service().snapshot();
-            sync_hints_surfaces(&window, &snapshot, &[EditorRefreshHint::Assets]);
-        }
-    });
 }
