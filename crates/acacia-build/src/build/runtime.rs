@@ -5,7 +5,8 @@ use acacia_engine_packages::{runtime_cargo_features_for_package, ResolvedEngineP
 use crate::platform::TargetPlatform;
 
 use super::{
-    runtime_toolchain::configure_runtime_build_env, workspace_root, BuildContext, CliError,
+    cargo_jobs::append_explicit_jobs, runtime_toolchain::configure_runtime_build_env,
+    workspace_root, BuildContext, CliError,
 };
 
 pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
@@ -57,6 +58,7 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
         .arg(ctx.profile.cargo_profile())
         .arg("--target-dir")
         .arg(&target_dir);
+    append_explicit_jobs(&mut command);
     let features = runtime_cargo_features_for_build(&ctx.engine_packages, ctx.headless, ctx.target);
     if !features.is_empty() {
         command.arg("--features").arg(features.join(","));

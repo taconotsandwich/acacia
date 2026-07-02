@@ -12,6 +12,8 @@ mod assets;
 mod browser_wasm;
 #[path = "build/bundle_step.rs"]
 mod bundle_step;
+#[path = "build/cargo_jobs.rs"]
+mod cargo_jobs;
 #[path = "build/content_group_assets.rs"]
 mod content_group_assets;
 #[path = "build/content_group_format.rs"]

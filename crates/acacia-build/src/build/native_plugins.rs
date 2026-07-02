@@ -88,7 +88,9 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 .arg("--target")
                 .arg(target_triple)
                 .arg("--crate-type")
-                .arg("staticlib")
+                .arg("staticlib");
+            super::cargo_jobs::append_explicit_jobs(&mut command);
+            command
                 .arg("--")
                 .arg("-Ccodegen-units=1")
                 .current_dir(&crate_dir);
@@ -101,6 +103,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             if release {
                 command.arg("--release");
             }
+            super::cargo_jobs::append_explicit_jobs(&mut command);
         }
         configure_runtime_build_env(ctx.target, &mut command)?;
         let output = command.output().map_err(|e| {

@@ -49,14 +49,17 @@ fn resolve_wasm_bindgen_cli(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         root.display()
     );
     std::fs::create_dir_all(&root)?;
-    let status = std::process::Command::new("cargo")
+    let mut command = std::process::Command::new("cargo");
+    command
         .arg("install")
         .arg("wasm-bindgen-cli")
         .arg("--version")
         .arg(&version)
         .arg("--root")
         .arg(&root)
-        .arg("--locked")
+        .arg("--locked");
+    super::cargo_jobs::append_explicit_jobs(&mut command);
+    let status = command
         .status()
         .map_err(|err| CliError::Other(format!("failed to install wasm-bindgen-cli: {err}")))?;
     if !status.success() {
