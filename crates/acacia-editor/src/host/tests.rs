@@ -770,6 +770,35 @@ fn render_route_args_are_split_from_common_host_args() {
     );
 }
 
+#[test]
+fn command_host_values_are_split_from_snapshot_values() {
+    let values_src = include_str!("values.rs");
+    let command_values_src = include_str!("values/commands.rs");
+
+    assert!(
+        values_src.contains("#[path = \"values/commands.rs\"]\nmod commands;"),
+        "host values must load command result conversion through a focused submodule"
+    );
+    for helper in [
+        "pub(crate) fn command_response(",
+        "fn command_error_kind(",
+        "pub(crate) fn project_error_response(",
+    ] {
+        assert!(
+            !values_src.contains(helper),
+            "general host values module must not own command helper `{helper}`"
+        );
+        assert!(
+            command_values_src.contains(helper),
+            "command values module must own command helper `{helper}`"
+        );
+    }
+    assert!(
+        values_src.contains("pub(crate) fn snapshot_value("),
+        "snapshot serialization remains in general host values for a separate focused split"
+    );
+}
+
 #[cfg(feature = "editor-package-acacia-render")]
 #[test]
 fn shader_graph_compile_route_accepts_render_color_vector_args() {
