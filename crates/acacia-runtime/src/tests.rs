@@ -278,6 +278,40 @@ fn runtime_plugin_composition_is_split_from_plugins_root() {
 }
 
 #[test]
+fn runtime_render_package_plugins_are_split_from_render_pipeline() {
+    let render_src = include_str!("plugins/render.rs");
+    let render_packages_src = include_str!("plugins/render/packages.rs");
+
+    assert!(
+        render_src.contains("#[path = \"render/packages.rs\"]\nmod packages;"),
+        "runtime render entrypoint must load package render composition through a focused module"
+    );
+    assert!(
+        render_src.contains("packages::add_platform_render_plugins_after_gpu(app, config);"),
+        "runtime render entrypoint must delegate package render composition"
+    );
+    assert!(
+        render_src.contains("add_2d_render_pipeline"),
+        "runtime render entrypoint must still own the shared 2D render pipeline helper"
+    );
+    for marker in [
+        "UnlitPlugin",
+        "TerrainRenderPlugin",
+        "AnimationPlugin",
+        "VfxRenderPlugin",
+    ] {
+        assert!(
+            !render_src.contains(marker),
+            "runtime render entrypoint must not own package render plugin `{marker}`"
+        );
+        assert!(
+            render_packages_src.contains(marker),
+            "runtime render package module must own package render plugin `{marker}`"
+        );
+    }
+}
+
+#[test]
 fn legacy_ffi_export_retention_is_split_from_runtime_entrypoint() {
     let ffi_exports_src = include_str!("ffi_exports.rs");
     let legacy_src = include_str!("ffi_exports/legacy.rs");

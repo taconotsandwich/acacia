@@ -4,40 +4,12 @@ use crate::RuntimeConfig;
 
 use super::tail::add_platform_tail_plugins;
 
+#[path = "render/packages.rs"]
+mod packages;
+
 pub(crate) fn add_platform_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) {
-    add_platform_render_plugins_after_gpu(app, config);
+    packages::add_platform_render_plugins_after_gpu(app, config);
     add_platform_tail_plugins(app, config);
-}
-
-fn add_platform_render_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) {
-    let _ = (&mut *app, config);
-
-    #[cfg(all(feature = "acacia-render3d", not(feature = "server")))]
-    if config.has_package("acacia-render3d") {
-        app.add_plugin(acacia_material::UnlitPlugin);
-        app.add_plugin(acacia_material::LitPlugin);
-        app.add_plugin(acacia_material::PbrPlugin);
-    }
-    #[cfg(all(feature = "acacia-terrain", not(feature = "server")))]
-    if config.has_package("acacia-terrain") {
-        app.add_plugin(acacia_terrain::TerrainRenderPlugin);
-    }
-    #[cfg(all(
-        feature = "acacia-animation",
-        feature = "acacia-render3d",
-        not(feature = "server")
-    ))]
-    if config.has_package("acacia-animation") && config.has_package("acacia-render3d") {
-        app.add_plugin(acacia_animation::AnimationPlugin);
-    }
-    // `VfxRenderPlugin` appends the vfx billboard feature after the geometry
-    // passes that produce the `"depth"` slot (the GBuffer from `UnlitPlugin` /
-    // `TerrainRenderPlugin`) and before the UI features, so particles
-    // depth-test against the world and draw under the HUD.
-    #[cfg(all(feature = "internal-particles", not(feature = "server")))]
-    if config.has_particles() {
-        app.add_plugin(acacia_vfx::VfxRenderPlugin);
-    }
 }
 
 /// Install the 2D render pipeline used when a project skips the 3D material
