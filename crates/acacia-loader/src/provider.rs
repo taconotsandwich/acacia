@@ -483,7 +483,7 @@ pub trait AsyncAssetProvider: Send + Sync + 'static {
 }
 
 // ---------------------------------------------------------------------------
-// HttpProvider (native only)
+// HttpProvider (native http feature only)
 // ---------------------------------------------------------------------------
 
 /// Fetches assets from a remote HTTP(S) server.
@@ -493,14 +493,14 @@ pub trait AsyncAssetProvider: Send + Sync + 'static {
 ///
 /// Stores a `reqwest::Client` (async) and `ureq::Agent` (sync) for connection
 /// pooling across requests.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
 pub struct HttpProvider {
     base_url: String,
     async_client: reqwest::Client,
     sync_agent: ureq::Agent,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
 impl HttpProvider {
     /// Create a new HttpProvider with the given base URL.
     ///
@@ -528,7 +528,7 @@ impl HttpProvider {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
 impl AssetProvider for HttpProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true
@@ -548,7 +548,7 @@ impl AssetProvider for HttpProvider {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
 impl AsyncAssetProvider for HttpProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true
@@ -826,18 +826,21 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn http_provider_base_url() {
         let provider = HttpProvider::new("https://cdn.example.com/assets");
         assert_eq!(provider.base_url(), "https://cdn.example.com/assets");
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn http_provider_strips_trailing_slash() {
         let provider = HttpProvider::new("https://cdn.example.com/assets/");
         assert_eq!(provider.base_url(), "https://cdn.example.com/assets");
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn http_provider_group_url() {
         let provider = HttpProvider::new("https://cdn.example.com/assets");
@@ -848,12 +851,14 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn http_provider_can_serve_any_group() {
         let provider = HttpProvider::new("https://cdn.example.com");
         assert!(AssetProvider::can_serve(&provider, &test_group()));
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn http_provider_sync_fetch_returns_correct_slice() {
         let rt = tokio::runtime::Runtime::new().unwrap();
@@ -872,6 +877,7 @@ mod tests {
         assert_eq!(result, b"payload");
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn http_provider_sync_fetch_network_error() {
         let provider = HttpProvider::new("http://127.0.0.1:1");
@@ -881,6 +887,7 @@ mod tests {
         assert!(result.is_err());
     }
 
+    #[cfg(feature = "http")]
     #[tokio::test]
     async fn http_provider_async_fetch_returns_correct_slice() {
         let mock_server = wiremock::MockServer::start().await;
@@ -899,6 +906,7 @@ mod tests {
         assert_eq!(result, b"payload");
     }
 
+    #[cfg(feature = "http")]
     #[tokio::test]
     async fn http_provider_fetch_group_returns_all_bytes() {
         let mock_server = wiremock::MockServer::start().await;
@@ -914,6 +922,7 @@ mod tests {
         assert_eq!(result, b"entiregroupfile");
     }
 
+    #[cfg(feature = "http")]
     #[tokio::test]
     async fn http_provider_async_fetch_out_of_bounds() {
         let mock_server = wiremock::MockServer::start().await;

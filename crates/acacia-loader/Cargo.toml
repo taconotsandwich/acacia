@@ -3,6 +3,10 @@ name = "acacia-loader"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+http = ["dep:reqwest", "dep:ureq"]
+
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
@@ -19,8 +23,8 @@ uuid.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = { workspace = true, features = ["rt-multi-thread", "fs", "sync", "macros"] }
-reqwest.workspace = true
-ureq.workspace = true
+reqwest = { workspace = true, optional = true }
+ureq = { workspace = true, optional = true }
 zstd.workspace = true
 
 [dev-dependencies]
