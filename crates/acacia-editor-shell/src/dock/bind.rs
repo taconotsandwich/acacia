@@ -11,7 +11,6 @@ use std::{path::PathBuf, rc::Rc};
 use slint::VecModel;
 
 use super::model::DockTree;
-use super::persist;
 use super::registry::{self, PanelRole, Region};
 use super::solve::{Layout, Size};
 use crate::{LeafSlot, SplitterSlot, WindowMenuEntry};
@@ -24,6 +23,8 @@ mod hit_testing;
 mod model_push;
 #[path = "bind/panels.rs"]
 mod panels;
+#[path = "bind/project.rs"]
+mod project;
 #[path = "bind/splitters.rs"]
 mod splitters;
 
@@ -87,65 +88,6 @@ impl DockState {
             splitter_model: Rc::new(VecModel::default()),
             window_menu_model: Rc::new(VecModel::default()),
         }
-    }
-
-    /// Point persistence at a project root and restore any saved current-v1
-    /// layout. Falls back to the factory tree when the saved file is absent or
-    /// invalid.
-    ///
-    /// Panels saved as floating are restored into the `floating` set here; the
-    /// caller recreates a real window for each (see [`DockState::floating_panels`]).
-    pub fn bind_project(&mut self, project_root: PathBuf) {
-        self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
-        self.floating.clear();
-        if let Some(restored) = persist::load(&project_root, &self.available_builtin_panels) {
-            self.tree = restored.tree;
-            self.floating = restored.floating;
-        }
-        self.select_default_panel();
-        self.layout_root = Some(project_root);
-    }
-
-    pub fn set_panel_availability(&mut self, availability: registry::PanelAvailability) {
-        self.available_builtin_panels = availability;
-        self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
-        self.floating.clear();
-        self.select_default_panel();
-    }
-
-    pub fn set_managed_panels(&mut self, panels: Vec<ManagedPanelDescriptor>) {
-        self.managed_panels = panels
-            .into_iter()
-            .filter(|panel| !registry::is_known(panel.id.as_str()))
-            .collect();
-    }
-
-    /// The panels currently torn out into their own floating OS windows, in
-    /// restore order. The startup path iterates this to recreate a window per
-    /// restored float through the same wiring runtime floating uses.
-    pub fn floating_panels(&self) -> Vec<String> {
-        self.floating.clone()
-    }
-
-    /// Persist the current layout, if bound to a project. Best-effort: an I/O
-    /// failure is logged but never blocks editing.
-    pub fn save(&self) {
-        if let Some(root) = &self.layout_root {
-            if let Err(err) = persist::save(root, &self.tree, &self.floating) {
-                eprintln!("acacia-editor-shell: failed to save dock layout: {err}");
-                // Surface the persistence failure in the editor log too. This
-                // call site has no window/host handle, so route through `tracing`,
-                // which the ConsoleTracingLayer drains into the Log panel.
-                tracing::error!("failed to save dock layout: {err}");
-            }
-        }
-    }
-
-    /// Reset to the factory layout (the Reset Layout menu action).
-    pub fn reset(&mut self) {
-        self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
-        self.floating.clear();
-        self.select_default_panel();
     }
 
     /// Record a new dock-area size (re-solved on the next push).
@@ -236,6 +178,7 @@ impl DockState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dock::persist;
     use crate::dock::projection::zone_to_int;
     use crate::dock::registry::{
         ASSETS, ASSET_PREVIEW, GAME_VIEW, INSPECTOR, LOG, PROFILER, TASKS, TIMELINE, VIEWPORT,
@@ -357,6 +300,35 @@ mod tests {
             assert!(
                 splitters_src.contains(&helper),
                 "splitter module must own splitter helper `{helper}`"
+            );
+        }
+    }
+
+    #[test]
+    fn project_lifecycle_policy_is_split_from_dock_state_root() {
+        let bind_src = include_str!("bind.rs");
+        let project_src = include_str!("bind/project.rs");
+
+        assert!(
+            bind_src.contains("#[path = \"bind/project.rs\"]\nmod project;"),
+            "dock state root must load project lifecycle policy through a focused module"
+        );
+        for (prefix, name) in [
+            ("pub fn ", "bind_project("),
+            ("pub fn ", "set_panel_availability("),
+            ("pub fn ", "set_managed_panels("),
+            ("pub fn ", "floating_panels("),
+            ("pub fn ", "save("),
+            ("pub fn ", "reset("),
+        ] {
+            let helper = format!("{prefix}{name}");
+            assert!(
+                !bind_src.contains(&helper),
+                "dock state root must not own project lifecycle helper `{helper}`"
+            );
+            assert!(
+                project_src.contains(&helper),
+                "project lifecycle module must own helper `{helper}`"
             );
         }
     }
