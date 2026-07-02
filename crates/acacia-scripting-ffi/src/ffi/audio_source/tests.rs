@@ -1,6 +1,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use acacia_audio::{
+    AttenuationModel, AudioClip, AudioCommand, AudioSource2D, AudioSource3D, AudioSourceDomain,
+    AudioSourceKey, AudioSourceSettings, AudioState, VoiceId,
+};
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
@@ -10,6 +14,7 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred, exit_deferred,
     flush_world_commands, take_commands,
 };
+use acacia_scripting_core::{FfiAudioSource, StatusCode};
 use glam::{Vec2, Vec3};
 
 use super::*;

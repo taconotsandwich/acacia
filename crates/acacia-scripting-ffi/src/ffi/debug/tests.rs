@@ -1,4 +1,3 @@
-
 use acacia_ecs::world::World;
 
 use acacia_scripting_core::error_buffer::{acacia_clear_error, acacia_get_last_error};
