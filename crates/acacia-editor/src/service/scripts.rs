@@ -54,6 +54,18 @@ impl EditorService {
         self.script_reload_lock_count > 0
     }
 
+    pub fn create_script_asset(&mut self, script_name: &str) -> EditorCommandResult {
+        let result = project::create_project_script_asset(&mut self.state, script_name);
+        match result {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Created C# script {script_name}."),
+                "scripting",
+                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+            ),
+            Err(err) => self.report_project_error("Script create failed", "scripting", err),
+        }
+    }
+
     pub fn build_scripts(&mut self) -> EditorCommandResult {
         // Synchronous build is not user-cancellable: pass a fresh, never-tripped
         // handle so it runs to completion exactly as before.

@@ -1,6 +1,48 @@
-use super::{project, EditorCommandResult, EditorRefreshHint, EditorService};
+use super::{
+    project, EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorService,
+};
 
 impl EditorService {
+    /// Save the subtree rooted at `node_id` as a reusable node asset `.acacia`
+    /// under `assets/node-assets/`. Returns the command result plus the new
+    /// asset's project-relative path.
+    pub fn create_node_asset(
+        &mut self,
+        node_id: &str,
+        name: &str,
+    ) -> (EditorCommandResult, Option<String>) {
+        let node_asset = match self.state.subtree_node_file(node_id, name) {
+            Ok(node_asset) => node_asset,
+            Err(err) => {
+                let message = format!("Create node asset failed: {err}");
+                self.state.report_error(&message, "assets");
+                return (
+                    EditorCommandResult::failed(
+                        message,
+                        "assets",
+                        EditorCommandErrorKind::Validation,
+                        vec![EditorRefreshHint::Console],
+                    ),
+                    None,
+                );
+            }
+        };
+        match project::write_node_asset(&mut self.state, name, &node_asset) {
+            Ok(path) => (
+                EditorCommandResult::succeeded(
+                    format!("Created node asset {path}."),
+                    "assets",
+                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+                ),
+                Some(path),
+            ),
+            Err(err) => (
+                self.report_project_error("Create node asset failed", "assets", err),
+                None,
+            ),
+        }
+    }
+
     /// Edit one local node field inside a Node asset source file. This is the
     /// Asset Structure counterpart to UIDocument element edits: the source asset
     /// is rewritten directly and journaled for undo/redo.

@@ -1,4 +1,11 @@
-use super::{project, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorService};
+use std::path::PathBuf;
+
+use crate::asset_tree::{join_asset_folder, normalize_folder_arg};
+
+use super::{
+    project, EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
+    EditorService,
+};
 
 impl EditorService {
     pub fn refresh_assets(&mut self) -> EditorCommandResult {
@@ -304,5 +311,155 @@ impl EditorService {
             }
             Err(err) => self.report_project_error("Asset field edit failed", "assets", err),
         }
+    }
+
+    pub fn open_selected_asset(&mut self) -> EditorCommandResult {
+        let snapshot = self.snapshot();
+        if let Some(asset) = snapshot
+            .assets
+            .iter()
+            .find(|asset| asset.id == snapshot.selected_asset_id)
+        {
+            self.state
+                .report_info(format!("Selected asset path: {}", asset.path), "assets");
+            return EditorCommandResult::succeeded(
+                format!("Selected asset path: {}", asset.path),
+                "assets",
+                vec![EditorRefreshHint::Console],
+            );
+        }
+        EditorCommandResult::no_op(
+            "No asset selected.",
+            "assets",
+            vec![EditorRefreshHint::Console],
+        )
+    }
+
+    pub fn create_primitive_mesh(
+        &mut self,
+        shape: &str,
+        name: &str,
+    ) -> (EditorCommandResult, Option<String>) {
+        match project::create_primitive_mesh_asset(&mut self.state, shape, name) {
+            Ok((path, id)) => (
+                EditorCommandResult::succeeded(
+                    format!("Created {shape} mesh asset {path}."),
+                    "assets",
+                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+                ),
+                Some(id.to_string()),
+            ),
+            Err(err) => (
+                self.report_project_error("Primitive create failed", "assets", err),
+                None,
+            ),
+        }
+    }
+
+    pub fn create_material(
+        &mut self,
+        name: &str,
+        base_color: [f32; 4],
+    ) -> (EditorCommandResult, Option<String>) {
+        match project::create_material_asset(&mut self.state, name, base_color) {
+            Ok((path, id)) => (
+                EditorCommandResult::succeeded(
+                    format!("Created material asset {path}."),
+                    "assets",
+                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+                ),
+                Some(id.to_string()),
+            ),
+            Err(err) => (
+                self.report_project_error("Material create failed", "assets", err),
+                None,
+            ),
+        }
+    }
+
+    /// Create a data asset of the harvested type `type_name` at `assets/data/<name>`
+    /// and return the new asset's id. Mirrors [`Self::create_material`]: the project
+    /// layer validates the type against the built schema and rolls the file back on
+    /// import failure.
+    pub fn create_data_asset(
+        &mut self,
+        type_name: &str,
+        name: &str,
+    ) -> (EditorCommandResult, Option<String>) {
+        match project::create_data_asset(&mut self.state, type_name, name) {
+            Ok((path, id)) => (
+                EditorCommandResult::succeeded(
+                    format!("Created data asset {path}."),
+                    "assets",
+                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+                ),
+                Some(id.to_string()),
+            ),
+            Err(err) => (
+                self.report_project_error("Data asset create failed", "assets", err),
+                None,
+            ),
+        }
+    }
+
+    /// Create an asset folder named `name` under the project-relative `parent`
+    /// folder, creating intermediate folders as needed. The resolved folder is
+    /// the normalized join of `parent` and `name` (no `assets/` prefix). Returns
+    /// the command result; the folder path is carried in the message.
+    pub fn create_asset_folder(&mut self, parent: &str, name: &str) -> EditorCommandResult {
+        let folder = normalize_folder_arg(&join_asset_folder(parent, name));
+        let folder_path = match self.resolve_asset_folder_path(&folder) {
+            Ok(path) => path,
+            Err(result) => return result,
+        };
+        match std::fs::create_dir_all(&folder_path) {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Created asset folder {folder}."),
+                "assets",
+                vec![EditorRefreshHint::Assets],
+            ),
+            Err(err) => EditorCommandResult::failed(
+                format!("Create asset folder failed: {err}"),
+                "assets",
+                EditorCommandErrorKind::Io,
+                Vec::new(),
+            ),
+        }
+    }
+
+    /// Resolve a normalized project-relative asset `folder` (no `assets/`
+    /// prefix) to an absolute filesystem path under the open project's `assets/`
+    /// directory. Rejects empty folders, missing projects, and `.`/`..`
+    /// segments, mirroring the headless `EditorAssets.CreateFolder` route.
+    fn resolve_asset_folder_path(&self, folder: &str) -> Result<PathBuf, EditorCommandResult> {
+        if folder.is_empty() {
+            return Err(EditorCommandResult::failed(
+                "Asset folder path cannot be empty.",
+                "assets",
+                EditorCommandErrorKind::Validation,
+                Vec::new(),
+            ));
+        }
+        let project_path = self.state.project_path();
+        if project_path.is_empty() {
+            return Err(EditorCommandResult::failed(
+                "No project is open.",
+                "assets",
+                EditorCommandErrorKind::Project,
+                Vec::new(),
+            ));
+        }
+        if folder
+            .split('/')
+            .any(|part| !part.is_empty() && (part == "." || part == ".."))
+        {
+            return Err(EditorCommandResult::failed(
+                format!("Invalid asset folder path '{folder}'."),
+                "assets",
+                EditorCommandErrorKind::Validation,
+                Vec::new(),
+            ));
+        }
+        Ok(PathBuf::from(project_path).join("assets").join(folder))
     }
 }
