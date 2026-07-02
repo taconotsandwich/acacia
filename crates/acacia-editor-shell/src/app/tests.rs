@@ -2702,6 +2702,69 @@ fn build_actions_are_split_by_domain() {
 }
 
 #[test]
+fn dock_actions_are_split_by_domain() {
+    let coordinator_src = include_str!("dock_actions.rs");
+    let layout_src = include_str!("dock_actions/layout.rs");
+    let panels_src = include_str!("dock_actions/panels.rs");
+    let drag_src = include_str!("dock_actions/drag.rs");
+
+    for delegate in [
+        "layout::wire_dock_layout_actions(window, dock, host, viewport_frame_requests);",
+        "panels::wire_dock_panel_actions(window, dock, host, managed_editor);",
+        "drag::wire_panel_drag_actions(window, dock, host);",
+    ] {
+        assert!(
+            coordinator_src.contains(delegate),
+            "dock action coordinator must delegate `{delegate}`"
+        );
+    }
+
+    for callback in [
+        "on_dock_area_resized",
+        "on_dock_area_origin",
+        "on_select_tab",
+        "on_drag_splitter",
+        "on_reset_layout",
+        "on_save_layout",
+    ] {
+        assert!(
+            layout_src.contains(callback),
+            "dock layout module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "dock action coordinator must not own `{callback}`"
+        );
+    }
+
+    for callback in ["on_toggle_panel", "on_drop_panel", "on_dock_floating_panel"] {
+        assert!(
+            panels_src.contains(callback),
+            "dock panel module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "dock action coordinator must not own `{callback}`"
+        );
+    }
+
+    for callback in [
+        "on_panel_drag_started",
+        "on_panel_drag_moved",
+        "on_panel_drag_dropped",
+    ] {
+        assert!(
+            drag_src.contains(callback),
+            "dock drag module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "dock action coordinator must not own `{callback}`"
+        );
+    }
+}
+
+#[test]
 fn animation_and_timeline_actions_are_package_split() {
     let app_src = include_str!("../app.rs");
     let action_registry_src = include_str!("action_registry.rs");
