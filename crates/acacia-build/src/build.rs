@@ -28,8 +28,12 @@ mod engine_paths;
 mod fs;
 #[path = "build/managed.rs"]
 mod managed;
+#[path = "build/managed_coreclr.rs"]
+mod managed_coreclr;
 #[path = "build/managed_field_scanner.rs"]
 mod managed_field_scanner;
+#[path = "build/managed_msbuild.rs"]
+mod managed_msbuild;
 #[path = "build/managed_packages.rs"]
 mod managed_packages;
 #[path = "build/managed_source_generator.rs"]
@@ -69,9 +73,9 @@ pub use context::BuildContext;
 use engine_paths::{resolve_engine_paths, workspace_root};
 #[cfg(test)]
 use fs::{copy_dir_recursive, walk_files};
-#[cfg(test)]
-use managed::msbuild_property_arg;
 use managed::step_compile_csharp;
+#[cfg(test)]
+use managed_msbuild::msbuild_property_arg;
 #[cfg(test)]
 use managed_source_generator::inject_source_generator_targets_with_extra_compile;
 use native_plugins::step_build_native_plugins;

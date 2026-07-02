@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use super::fs::find_csproj;
-use super::managed::build_coreclr_project;
+use super::managed_coreclr::build_coreclr_project;
 use super::managed_field_scanner::run_field_scanner_if_assembly_exists;
 use super::{BuildContext, CliError};
 

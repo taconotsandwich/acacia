@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use super::browser_wasm::{clean_browser_wasm_publish_cache, stage_relinked_browser_native_assets};
-use super::managed::{managed_engine_package_defines, msbuild_property_arg};
+use super::managed::managed_engine_package_defines;
 use super::managed_field_scanner::{generate_field_map_from_debug_il, managed_assembly_name};
+use super::managed_msbuild::msbuild_property_arg;
 use super::managed_source_generator::{
     ensure_source_generator_dll, inject_source_generator_targets_with_extra_compile,
     msbuild_absolute_path,

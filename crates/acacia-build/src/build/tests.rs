@@ -140,6 +140,39 @@ fn package_script_builds_are_split_from_managed_orchestrator() {
 }
 
 #[test]
+fn coreclr_builds_are_split_from_managed_orchestrator() {
+    let build_src = include_str!("../build.rs");
+    let managed_src = include_str!("managed.rs");
+    let coreclr_src = include_str!("managed_coreclr.rs");
+    let msbuild_src = include_str!("managed_msbuild.rs");
+
+    assert!(
+        build_src.contains("mod managed_coreclr;"),
+        "CoreCLR build/publish commands must have a focused build module"
+    );
+    assert!(
+        build_src.contains("mod managed_msbuild;"),
+        "MSBuild property formatting must have a focused helper module"
+    );
+    assert!(
+        !managed_src.contains("pub(super) fn build_coreclr_project("),
+        "managed orchestrator must not own CoreCLR build command details"
+    );
+    assert!(
+        coreclr_src.contains("pub(super) fn build_coreclr_project("),
+        "managed_coreclr must own CoreCLR build command details"
+    );
+    assert!(
+        coreclr_src.contains("pub(super) fn publish_coreclr_self_contained("),
+        "managed_coreclr must own CoreCLR publish command details"
+    );
+    assert!(
+        msbuild_src.contains("pub(super) fn msbuild_property_arg("),
+        "managed_msbuild must own MSBuild property formatting"
+    );
+}
+
+#[test]
 fn content_group_asset_lookup_and_format_are_split_from_orchestrator() {
     let build_src = include_str!("../build.rs");
     let orchestrator_src = include_str!("content_groups.rs");

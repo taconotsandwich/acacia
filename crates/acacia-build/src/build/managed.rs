@@ -1,6 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use super::managed_field_scanner::{generate_field_map_for_nativeaot, run_field_scanner_required};
+use super::managed_coreclr::{build_coreclr_project, publish_coreclr_self_contained};
+use super::managed_field_scanner::generate_field_map_for_nativeaot;
 use super::managed_packages::{compile_package_scripts, ensure_web_has_no_package_script_exports};
 use super::managed_source_generator::{
     ensure_source_generator_dll, inject_source_generator_targets,
@@ -12,14 +13,6 @@ use crate::platform::{BuildProfile, TargetPlatform};
 
 pub(super) fn managed_engine_package_defines(ctx: &BuildContext) -> String {
     acacia_engine_packages::managed_engine_package_defines(&ctx.engine_packages)
-}
-
-pub(super) fn msbuild_property_arg(name: &str, value: &str) -> String {
-    format!("-p:{name}={}", msbuild_escape_property_value(value))
-}
-
-fn msbuild_escape_property_value(value: &str) -> String {
-    value.replace('%', "%25").replace(';', "%3B")
 }
 
 pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
@@ -189,134 +182,4 @@ fn ensure_engine_dll_for_scripts() -> Result<(), CliError> {
         )));
     }
     Ok(())
-}
-
-pub(super) fn build_coreclr_project(
-    csproj: &Path,
-    output_dir: &Path,
-    configuration: &str,
-    field_scan_output_dir: &Path,
-    package_defines: &str,
-) -> Result<(), CliError> {
-    std::fs::create_dir_all(output_dir)?;
-
-    // The script csproj only needs to reference Acacia.Engine -- we silently
-    // attach the source generator here so the user's project doesn't have
-    // to know about engine-internal analyzers. Without this the FieldScanner
-    // step downstream fails with "Generated ECS field manifest not found".
-    let injected_targets = inject_source_generator_targets(csproj)?;
-
-    let mut command = std::process::Command::new("dotnet");
-    command
-        .arg("build")
-        .arg(csproj)
-        .arg("-c")
-        .arg(configuration)
-        .arg("-o")
-        .arg(output_dir)
-        .arg("-p:GenerateRuntimeConfigurationFiles=true");
-    if !package_defines.is_empty() {
-        command.arg(msbuild_property_arg(
-            "AcaciaEnginePackageDefines",
-            package_defines,
-        ));
-    }
-    let build_status = command.output();
-
-    // Always tear down the injected targets file before propagating errors.
-    let _ = injected_targets.cleanup();
-
-    let output =
-        build_status.map_err(|e| CliError::Other(format!("failed to run dotnet build: {e}")))?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        return Err(CliError::Other(format!(
-            "dotnet build failed: stdout: {}\nstderr: {}",
-            stdout.trim(),
-            stderr.trim()
-        )));
-    }
-
-    run_field_scanner_required(csproj, output_dir, field_scan_output_dir)
-}
-
-/// Publish the game's C# scripts as a self-contained CoreCLR (JIT) payload for a
-/// desktop release build.
-///
-/// Unlike the framework-dependent dev build, this bundles the entire .NET
-/// runtime — CoreCLR, `libhostfxr`, and the framework assemblies — next to the
-/// game assembly, so a shipped game needs nothing installed on the player's
-/// machine, and precompiles the framework with ReadyToRun (crossgen2) to cut
-/// JIT startup cost. The runtime resolves this bundled `libhostfxr` because it
-/// sits in the same directory as the game's `*.runtimeconfig.json`.
-///
-/// `GenerateRuntimeConfigurationFiles=true` is required: a class-library project
-/// emits no `*.runtimeconfig.json` by default, but on a `--self-contained`
-/// publish the generated config carries `includedFrameworks`, which tells the
-/// bundled hostfxr to resolve CoreCLR from this directory rather than a shared
-/// framework. The runtime loader keys managed hosting on that config's presence.
-///
-/// Like a CoreCLR build, the published `GameAssembly.dll` is still IL (ReadyToRun
-/// adds precompiled native code alongside it, it does not strip the IL), so
-/// `Acacia.FieldScanner` reflects over it directly here — no separate IL build is
-/// needed (that dance is only required for NativeAOT, which emits no IL).
-fn publish_coreclr_self_contained(
-    csproj: &Path,
-    output_dir: &Path,
-    rid: &str,
-    field_scan_output_dir: &Path,
-    package_defines: &str,
-) -> Result<(), CliError> {
-    if output_dir.exists() {
-        std::fs::remove_dir_all(output_dir)?;
-    }
-    std::fs::create_dir_all(output_dir)?;
-
-    // Attach the Acacia source generator (GeneratedRuntimeBootstrap + the ECS
-    // field manifest the FieldScanner needs), exactly as the dev CoreCLR build
-    // does. Without it the user assembly has no managed hosting surface.
-    let injected_targets = inject_source_generator_targets(csproj)?;
-
-    let mut command = std::process::Command::new("dotnet");
-    command
-        .arg("publish")
-        .arg(csproj)
-        .arg("-c")
-        .arg("Release")
-        .arg("-r")
-        .arg(rid)
-        .arg("--self-contained")
-        .arg("true")
-        .arg("-p:PublishReadyToRun=true")
-        .arg("-p:GenerateRuntimeConfigurationFiles=true")
-        .arg("-o")
-        .arg(output_dir);
-    if !package_defines.is_empty() {
-        command.arg(msbuild_property_arg(
-            "AcaciaEnginePackageDefines",
-            package_defines,
-        ));
-    }
-    let publish_status = command.output();
-
-    // Always tear down the injected targets file before propagating errors so a
-    // cleanup failure can't mask the actual publish error.
-    let _ = injected_targets.cleanup();
-
-    let output = publish_status
-        .map_err(|e| CliError::Other(format!("failed to run dotnet publish: {e}")))?;
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        return Err(CliError::Other(format!(
-            "dotnet publish (self-contained CoreCLR) failed: stdout: {}\nstderr: {}",
-            stdout.trim(),
-            stderr.trim()
-        )));
-    }
-
-    run_field_scanner_required(csproj, output_dir, field_scan_output_dir)
 }

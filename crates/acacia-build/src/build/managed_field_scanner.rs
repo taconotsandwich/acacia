@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::managed::msbuild_property_arg;
+use super::managed_msbuild::msbuild_property_arg;
 use super::managed_source_generator::inject_source_generator_targets;
 use super::{workspace_root, CliError};
 
