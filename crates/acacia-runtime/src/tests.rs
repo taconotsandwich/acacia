@@ -246,6 +246,37 @@ fn runtime_2d_only_tail_targets_graph_output() {
         .unwrap_or_else(|errors| panic!("2D-only runtime pipeline must validate: {errors:?}"));
 }
 
+#[test]
+fn runtime_plugin_composition_is_split_from_plugins_root() {
+    let plugins_root = include_str!("plugins.rs");
+    let pipeline_src = include_str!("plugins/pipeline.rs");
+
+    assert!(
+        plugins_root.contains("mod pipeline;"),
+        "runtime plugins root must register a focused pipeline module"
+    );
+    assert!(
+        plugins_root.contains("pub(crate) use pipeline::add_platform_plugins_for_config;"),
+        "runtime plugins root must re-export the pipeline entry point"
+    );
+    assert!(
+        !plugins_root.contains("fn add_standard_platform_plugins("),
+        "runtime plugins root must not own standard pipeline composition"
+    );
+    assert!(
+        !plugins_root.contains("fn add_2d_only_platform_plugins("),
+        "runtime plugins root must not own 2D-only pipeline composition"
+    );
+    assert!(
+        pipeline_src.contains("fn add_standard_platform_plugins("),
+        "pipeline module must own standard runtime plugin composition"
+    );
+    assert!(
+        pipeline_src.contains("fn add_2d_only_platform_plugins("),
+        "pipeline module must own 2D-only runtime plugin composition"
+    );
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn runtime_2d_only_skips_project_renderer_merge() {
