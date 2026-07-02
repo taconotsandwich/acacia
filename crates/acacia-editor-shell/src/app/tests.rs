@@ -2569,6 +2569,85 @@ fn component_inspector_actions_are_split_from_generic_inspector_wiring() {
 }
 
 #[test]
+fn inspector_actions_are_split_by_domain() {
+    let coordinator_src = include_str!("inspector_actions.rs");
+    let fields_src = include_str!("inspector_actions/fields.rs");
+    let view_src = include_str!("inspector_actions/view.rs");
+    let overrides_src = include_str!("inspector_actions/overrides.rs");
+    let reparent_src = include_str!("inspector_actions/reparent.rs");
+
+    for delegate in [
+        "fields::wire_inspector_field_actions(window, host, play_backend, playing);",
+        "view::wire_inspector_view_actions(window, host);",
+        "overrides::wire_instance_override_actions(window, host);",
+        "reparent::wire_inspector_reparent_actions(window, host);",
+    ] {
+        assert!(
+            coordinator_src.contains(delegate),
+            "inspector action coordinator must delegate `{delegate}`"
+        );
+    }
+
+    for callback in [
+        "on_rename_node",
+        "on_edit_transform_field",
+        "on_edit_component_field",
+        "on_edit_array",
+        "on_edit_script_field",
+        "on_edit_asset_field",
+        "on_edit_project_setting",
+    ] {
+        assert!(
+            fields_src.contains(callback),
+            "inspector field module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "inspector action coordinator must not own `{callback}`"
+        );
+    }
+
+    for callback in [
+        "on_set_inspector_locked",
+        "on_set_inspector_debug",
+        "on_component_filter_changed",
+        "on_toggle_section_fold",
+        "on_set_all_sections_folded",
+    ] {
+        assert!(
+            view_src.contains(callback),
+            "inspector view module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "inspector action coordinator must not own `{callback}`"
+        );
+    }
+
+    for callback in ["on_revert_field", "on_revert_all"] {
+        assert!(
+            overrides_src.contains(callback),
+            "inspector overrides module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "inspector action coordinator must not own `{callback}`"
+        );
+    }
+
+    for callback in ["on_mark_reparent_source", "on_move_into_selected"] {
+        assert!(
+            reparent_src.contains(callback),
+            "inspector reparent module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "inspector action coordinator must not own `{callback}`"
+        );
+    }
+}
+
+#[test]
 fn animation_and_timeline_actions_are_package_split() {
     let app_src = include_str!("../app.rs");
     let action_registry_src = include_str!("action_registry.rs");
