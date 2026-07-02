@@ -1,4 +1,3 @@
-
 use acacia_ecs::world::World;
 
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
