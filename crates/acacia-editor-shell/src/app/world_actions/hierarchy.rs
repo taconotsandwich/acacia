@@ -1,0 +1,131 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use acacia_editor::host::EditorHost;
+use acacia_editor::state::DropPosition;
+use slint::{ComponentHandle, Model, SharedString};
+
+use crate::{EditorBridge, MainWindow};
+
+use super::super::command_helpers::run_command;
+use super::super::model_helpers::{id_vec, string_model};
+use super::super::selection_helpers::{
+    active_after_selection, compute_selection, effective_selection,
+};
+use super::super::surface_sync::sync_hierarchies_surfaces;
+use super::super::viewport_surfaces::set_viewport_context_kind_surfaces;
+
+pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
+    let bridge = window.global::<EditorBridge>();
+
+    bridge.on_select_node({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |id| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            set_viewport_context_kind_surfaces(&window, "world");
+            let id = id.to_string();
+            run_command(&host, &window, move |service| service.select_node(&id));
+        }
+    });
+
+    bridge.on_select_node_at({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |id, additive, range| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            set_viewport_context_kind_surfaces(&window, "world");
+            let id = id.to_string();
+            let active = host.borrow().service().snapshot().selected_node_id;
+            let visible = bridge
+                .get_world_hierarchy_rows()
+                .iter()
+                .map(|row| row.id.to_string())
+                .collect::<Vec<_>>();
+            let base = effective_selection(&window, &active);
+            let anchor = bridge.get_world_hierarchy_anchor_id().to_string();
+            let next = compute_selection(&id, additive, range, &anchor, &base, &visible);
+            if !range {
+                bridge.set_world_hierarchy_anchor_id(SharedString::from(id.as_str()));
+            }
+            let next_active = active_after_selection(&next, &id);
+            bridge.set_world_hierarchy_selected_ids(string_model(next.clone()));
+            let mut ordered = vec![next_active.clone()];
+            ordered.extend(next.into_iter().filter(|node_id| node_id != &next_active));
+            run_command(&host, &window, move |service| {
+                service.select_nodes(&ordered)
+            });
+        }
+    });
+
+    bridge.on_toggle_expand({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |id| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            set_viewport_context_kind_surfaces(&window, "world");
+            let bridge = window.global::<EditorBridge>();
+            let id = id.to_string();
+            let mut collapsed = id_vec(&bridge.get_world_hierarchy_collapsed());
+            if let Some(pos) = collapsed.iter().position(|existing| *existing == id) {
+                collapsed.remove(pos);
+            } else {
+                collapsed.push(id);
+            }
+            bridge.set_world_hierarchy_collapsed(string_model(collapsed));
+            let snapshot = host.borrow().service().snapshot();
+            sync_hierarchies_surfaces(&window, &snapshot);
+        }
+    });
+
+    bridge.on_drop_node({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |source_id, target_index, zone| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            bridge.set_world_hierarchy_drag_active(false);
+            let source_id = source_id.to_string();
+            let Some(target) = bridge
+                .get_world_hierarchy_rows()
+                .row_data(target_index.max(0) as usize)
+            else {
+                return;
+            };
+            let target_id = target.id.to_string();
+            let position = match zone {
+                0 => DropPosition::Before,
+                2 => DropPosition::After,
+                _ => DropPosition::Inside,
+            };
+            run_command(&host, &window, move |service| {
+                service.move_node(&source_id, &target_id, position)
+            });
+        }
+    });
+
+    bridge.on_world_hierarchy_filter_changed({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            window
+                .global::<EditorBridge>()
+                .set_world_hierarchy_filter(value);
+            set_viewport_context_kind_surfaces(&window, "world");
+            let snapshot = host.borrow().service().snapshot();
+            sync_hierarchies_surfaces(&window, &snapshot);
+        }
+    });
+}

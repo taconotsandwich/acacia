@@ -2921,6 +2921,73 @@ fn asset_structure_actions_are_split_from_world_hierarchy_actions() {
 }
 
 #[test]
+fn world_actions_are_split_by_domain() {
+    let coordinator_src = include_str!("world_actions.rs");
+    let context_src = include_str!("world_actions/context.rs");
+    let hierarchy_src = include_str!("world_actions/hierarchy.rs");
+    let nodes_src = include_str!("world_actions/nodes.rs");
+
+    for delegate in [
+        "context::wire_world_context_actions(window, host, viewport_frame_requests);",
+        "nodes::wire_world_node_actions(window, host, play_backend, managed_editor);",
+        "hierarchy::wire_world_hierarchy_actions(window, host);",
+        "wire_asset_structure_actions(window, host, asset_preview_frame_requests);",
+    ] {
+        assert!(
+            coordinator_src.contains(delegate),
+            "world action coordinator must delegate `{delegate}`"
+        );
+    }
+
+    for callback in ["on_run_managed_command", "on_set_viewport_context"] {
+        assert!(
+            context_src.contains(callback),
+            "world context module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "world action coordinator must not own `{callback}`"
+        );
+    }
+
+    for callback in [
+        "on_select_node",
+        "on_select_node_at",
+        "on_toggle_expand",
+        "on_drop_node",
+        "on_world_hierarchy_filter_changed",
+    ] {
+        assert!(
+            hierarchy_src.contains(callback),
+            "world hierarchy module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "world action coordinator must not own `{callback}`"
+        );
+    }
+
+    for callback in [
+        "on_create_node_preset",
+        "on_duplicate_node",
+        "on_save_node_asset",
+        "on_apply_node_asset",
+        "on_unpack_node_instance",
+        "on_delete_node",
+        "on_set_node_active",
+    ] {
+        assert!(
+            nodes_src.contains(callback),
+            "world node module must own `{callback}`"
+        );
+        assert!(
+            !coordinator_src.contains(callback),
+            "world action coordinator must not own `{callback}`"
+        );
+    }
+}
+
+#[test]
 fn asset_preview_context_has_real_preview_paths() {
     let app_src = include_str!("../app.rs");
     let preview_src = include_str!("viewport_preview.rs");
