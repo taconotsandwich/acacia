@@ -22,6 +22,8 @@ mod render2d;
 #[path = "domain_commands/render3d.rs"]
 mod render3d;
 
+#[path = "domain_commands/apply.rs"]
+mod apply;
 mod types;
 
 #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
@@ -62,27 +64,7 @@ pub fn take_domain_commands() -> Vec<DomainCommand> {
 /// Apply domain commands to the world.
 pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<DomainCommand>) {
     for cmd in commands {
-        apply_domain_command(world, cmd);
-    }
-}
-
-fn apply_domain_command(world: &mut acacia_ecs::World, cmd: DomainCommand) {
-    let _ = world;
-    match cmd {
-        #[cfg(feature = "acacia-render3d")]
-        DomainCommand::Render3d(cmd) => render3d::apply(world, cmd),
-        #[cfg(feature = "acacia-render2d")]
-        DomainCommand::Render2d(cmd) => render2d::apply(world, cmd),
-        #[cfg(feature = "internal-physics")]
-        DomainCommand::Joint(cmd) => joints::apply(world, cmd),
-        #[cfg(feature = "acacia-physics3d")]
-        DomainCommand::Physics3d(cmd) => physics3d::apply(world, cmd),
-        #[cfg(feature = "acacia-physics2d")]
-        DomainCommand::Physics2d(cmd) => physics2d::apply(world, cmd),
-        #[cfg(feature = "acacia-animation")]
-        DomainCommand::Animation(cmd) => animation::apply(world, cmd),
-        #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
-        DomainCommand::Animation2d(cmd) => animation2d::apply(world, cmd),
+        apply::apply_domain_command(world, cmd);
     }
 }
 
@@ -114,5 +96,43 @@ mod tests {
             assert!(commands.is_empty());
             assert_eq!(commands.capacity(), capacity);
         });
+    }
+}
+
+#[cfg(test)]
+mod source_tests {
+    #[test]
+    fn domain_command_dispatch_is_split_from_queue_api() {
+        let domain_src = include_str!("domain_commands.rs");
+        let apply_src = include_str!("domain_commands/apply.rs");
+
+        assert!(
+            domain_src.contains("apply::apply_domain_command(world, cmd);"),
+            "domain command queue API must delegate command dispatch"
+        );
+        assert!(
+            !domain_src.contains(&format!("{}{}", "DomainCommand::", "Render3d(cmd)"))
+                && !domain_src.contains(&format!("{}{}", "DomainCommand::", "Render2d(cmd)"))
+                && !domain_src.contains(&format!("{}{}", "DomainCommand::", "Physics3d(cmd)"))
+                && !domain_src.contains(&format!("{}{}", "DomainCommand::", "Physics2d(cmd)"))
+                && !domain_src.contains(&format!("{}{}", "DomainCommand::", "Joint(cmd)"))
+                && !domain_src.contains(&format!("{}{}", "DomainCommand::", "Animation(cmd)"))
+                && !domain_src.contains(&format!("{}{}", "DomainCommand::", "Animation2d(cmd)")),
+            "domain command queue API must not own package-specific dispatch arms"
+        );
+        for token in [
+            format!("{}{}", "DomainCommand::", "Render3d(cmd)"),
+            format!("{}{}", "DomainCommand::", "Render2d(cmd)"),
+            format!("{}{}", "DomainCommand::", "Physics3d(cmd)"),
+            format!("{}{}", "DomainCommand::", "Physics2d(cmd)"),
+            format!("{}{}", "DomainCommand::", "Joint(cmd)"),
+            format!("{}{}", "DomainCommand::", "Animation(cmd)"),
+            format!("{}{}", "DomainCommand::", "Animation2d(cmd)"),
+        ] {
+            assert!(
+                apply_src.contains(&token),
+                "domain command dispatch module must own `{token}`"
+            );
+        }
     }
 }
