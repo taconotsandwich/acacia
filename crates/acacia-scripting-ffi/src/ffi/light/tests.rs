@@ -1,0 +1,378 @@
+
+use acacia_ecs::world::World;
+
+use super::*;
+use acacia_scripting_core::ffi::entity::acacia_entity_create;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::{FfiEntity, FfiLight, FfiLightType, StatusCode};
+
+fn setup_world() -> World {
+    let mut world = World::new();
+    world.register_component::<acacia_render::DirectionalLight>("DirectionalLight3D");
+    world.register_component::<acacia_render::PointLight>("PointLight3D");
+    world.register_component::<acacia_render::SpotLight>("SpotLight3D");
+    world
+}
+
+#[test]
+fn directional_light_round_trip() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+
+    let light = FfiLight {
+        light_type: FfiLightType::DIRECTIONAL,
+        color_r: 1.0,
+        color_g: 0.9,
+        color_b: 0.8,
+        intensity: 2.5,
+        range: 0.0,
+        inner_angle: 0.0,
+        outer_angle: 0.0,
+        enabled: 1,
+    };
+
+    let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
+    assert_eq!(status, StatusCode::Ok);
+
+    let mut out = FfiLight {
+        light_type: FfiLightType::DIRECTIONAL,
+        color_r: 0.0,
+        color_g: 0.0,
+        color_b: 0.0,
+        intensity: 0.0,
+        range: 0.0,
+        inner_angle: 0.0,
+        outer_angle: 0.0,
+        enabled: 0,
+    };
+    let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(out.light_type, FfiLightType::DIRECTIONAL);
+    assert_eq!(out.color_r, 1.0);
+    assert_eq!(out.color_g, 0.9);
+    assert_eq!(out.color_b, 0.8);
+    assert_eq!(out.intensity, 2.5);
+    assert_eq!(out.enabled, 1);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn point_light_round_trip() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+
+    let light = FfiLight {
+        light_type: FfiLightType::POINT,
+        color_r: 1.0,
+        color_g: 0.5,
+        color_b: 0.0,
+        intensity: 800.0,
+        range: 25.0,
+        inner_angle: 0.0,
+        outer_angle: 0.0,
+        enabled: 1,
+    };
+
+    let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
+    assert_eq!(status, StatusCode::Ok);
+
+    let mut out = FfiLight {
+        light_type: FfiLightType::DIRECTIONAL,
+        color_r: 0.0,
+        color_g: 0.0,
+        color_b: 0.0,
+        intensity: 0.0,
+        range: 0.0,
+        inner_angle: 0.0,
+        outer_angle: 0.0,
+        enabled: 0,
+    };
+    let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(out.light_type, FfiLightType::POINT);
+    assert_eq!(out.range, 25.0);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn spot_light_round_trip() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+
+    let light = FfiLight {
+        light_type: FfiLightType::SPOT,
+        color_r: 0.8,
+        color_g: 0.8,
+        color_b: 1.0,
+        intensity: 400.0,
+        range: 15.0,
+        inner_angle: 0.2,
+        outer_angle: 0.5,
+        enabled: 1,
+    };
+
+    let status = unsafe { acacia_light_set(entity, &light as *const FfiLight) };
+    assert_eq!(status, StatusCode::Ok);
+
+    let mut out = FfiLight {
+        light_type: FfiLightType::DIRECTIONAL,
+        color_r: 0.0,
+        color_g: 0.0,
+        color_b: 0.0,
+        intensity: 0.0,
+        range: 0.0,
+        inner_angle: 0.0,
+        outer_angle: 0.0,
+        enabled: 0,
+    };
+    let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(out.light_type, FfiLightType::SPOT);
+    assert_eq!(out.inner_angle, 0.2);
+    assert_eq!(out.outer_angle, 0.5);
+    assert_eq!(out.range, 15.0);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn light_set_rejects_invalid_ffi_values() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+    let mut light = FfiLight {
+        light_type: FfiLightType::POINT,
+        color_r: 1.0,
+        color_g: 0.5,
+        color_b: 0.0,
+        intensity: 800.0,
+        range: 25.0,
+        inner_angle: 0.0,
+        outer_angle: 0.0,
+        enabled: 1,
+    };
+
+    light.light_type = FfiLightType(255);
+    assert_eq!(
+        unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+        StatusCode::InvalidArgument
+    );
+
+    light.light_type = FfiLightType::POINT;
+    light.enabled = 2;
+    assert_eq!(
+        unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+        StatusCode::InvalidArgument
+    );
+
+    light.enabled = 1;
+    light.color_r = f32::NAN;
+    assert_eq!(
+        unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+        StatusCode::InvalidArgument
+    );
+
+    light.color_r = 1.0;
+    light.intensity = -1.0;
+    assert_eq!(
+        unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+        StatusCode::InvalidArgument
+    );
+
+    light.intensity = 800.0;
+    light.range = 0.0;
+    assert_eq!(
+        unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+        StatusCode::InvalidArgument
+    );
+
+    light.light_type = FfiLightType::SPOT;
+    light.range = 25.0;
+    light.inner_angle = 0.8;
+    light.outer_angle = 0.5;
+    assert_eq!(
+        unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+        StatusCode::InvalidArgument
+    );
+
+    light.inner_angle = 0.2;
+    light.outer_angle = std::f32::consts::PI + 0.1;
+    assert_eq!(
+        unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+        StatusCode::InvalidArgument
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn light_get_no_component() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+    let mut out = FfiLight {
+        light_type: FfiLightType::DIRECTIONAL,
+        color_r: 0.0,
+        color_g: 0.0,
+        color_b: 0.0,
+        intensity: 0.0,
+        range: 0.0,
+        inner_angle: 0.0,
+        outer_angle: 0.0,
+        enabled: 0,
+    };
+    let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
+    assert_eq!(status, StatusCode::ComponentNotFound);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn light_get_null_ptr() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+    let status = unsafe { acacia_light_get(entity, std::ptr::null_mut()) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn light_get_dead_entity() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+    acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
+
+    let mut out = FfiLight {
+        light_type: FfiLightType::DIRECTIONAL,
+        color_r: 0.0,
+        color_g: 0.0,
+        color_b: 0.0,
+        intensity: 0.0,
+        range: 0.0,
+        inner_angle: 0.0,
+        outer_angle: 0.0,
+        enabled: 0,
+    };
+    let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
+    assert_eq!(status, StatusCode::EntityDead);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn light_get_no_world() {
+    clear_world_ptr();
+    let mut out = FfiLight {
+        light_type: FfiLightType::DIRECTIONAL,
+        color_r: 0.0,
+        color_g: 0.0,
+        color_b: 0.0,
+        intensity: 0.0,
+        range: 0.0,
+        inner_angle: 0.0,
+        outer_angle: 0.0,
+        enabled: 0,
+    };
+    let status = unsafe { acacia_light_get(FfiEntity(1), &mut out as *mut FfiLight) };
+    assert_eq!(status, StatusCode::InternalError);
+}
+
+// --- Deferred read-through overlay (read-your-writes) ---
+
+use acacia_scripting_core::script_commands::{
+    begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
+};
+
+fn reset_dispatch_state() {
+    clear_world_ptr();
+    exit_deferred();
+    end_script_overlay();
+    let _ = crate::domain_commands::take_domain_commands();
+}
+
+/// Read-your-writes: in deferred mode, `acacia_light_set` then
+/// `acacia_light_get` returns the freshly written value within the same
+/// overlay scope, while the live world stays untouched.
+#[test]
+fn deferred_light_read_your_writes() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    let entity = acacia_entity_create();
+    let e = acacia_core::Entity::from(entity);
+    write_light(
+        &mut world,
+        e,
+        &FfiLight {
+            light_type: FfiLightType::POINT,
+            color_r: 0.0,
+            color_g: 0.0,
+            color_b: 0.0,
+            intensity: 1.0,
+            range: 5.0,
+            inner_angle: 0.0,
+            outer_angle: 0.0,
+            enabled: 1,
+        },
+    );
+
+    enter_deferred();
+    begin_script_overlay();
+
+    let written = FfiLight {
+        light_type: FfiLightType::POINT,
+        color_r: 1.0,
+        color_g: 0.5,
+        color_b: 0.25,
+        intensity: 9.0,
+        range: 20.0,
+        inner_angle: 0.0,
+        outer_angle: 0.0,
+        enabled: 1,
+    };
+    let status = unsafe { acacia_light_set(entity, &written as *const FfiLight) };
+    assert_eq!(status, StatusCode::Ok);
+
+    let mut out = FfiLight {
+        light_type: FfiLightType::DIRECTIONAL,
+        color_r: 0.0,
+        color_g: 0.0,
+        color_b: 0.0,
+        intensity: 0.0,
+        range: 0.0,
+        inner_angle: 0.0,
+        outer_angle: 0.0,
+        enabled: 0,
+    };
+    let status = unsafe { acacia_light_get(entity, &mut out as *mut FfiLight) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(
+        out.intensity, 9.0,
+        "getter must read its own deferred write"
+    );
+    assert_eq!(out.range, 20.0);
+
+    // Live component is untouched (write was only deferred + overlaid).
+    let live = world.get_component::<acacia_render::PointLight>(e).unwrap();
+    assert_eq!(live.intensity, 1.0, "live world must not be mutated");
+
+    end_script_overlay();
+    exit_deferred();
+    let _ = crate::domain_commands::take_domain_commands();
+    clear_world_ptr();
+}
