@@ -551,6 +551,40 @@ fn every_action_has_non_happy_path_coverage() {
 }
 
 #[test]
+fn action_coverage_mapping_is_split_from_action_catalog() {
+    let actions_src = include_str!("actions.rs");
+    let coverage_map_src = include_str!("actions/coverage_map.rs");
+
+    assert!(
+        actions_src.contains("#[path = \"actions/coverage_map.rs\"]\nmod coverage_map;"),
+        "actions root must load coverage mapping through a focused submodule"
+    );
+    assert!(
+        actions_src.contains("pub(crate) use coverage_map::action_coverage;"),
+        "actions root must preserve the existing action_coverage API"
+    );
+    for helper in [
+        "pub(crate) fn action_coverage(",
+        "fn play_action_coverage(",
+        "fn viewport_action_coverage(",
+        "fn dogfood_runtime_action_coverage(",
+    ] {
+        assert!(
+            !actions_src.contains(helper),
+            "actions root must not own coverage helper `{helper}`"
+        );
+        assert!(
+            coverage_map_src.contains(helper),
+            "coverage map module must own coverage helper `{helper}`"
+        );
+    }
+    assert!(
+        actions_src.contains("pub(crate) const ACTIONS: &[ActionSpec]"),
+        "static action catalog remains in the actions root for this focused split"
+    );
+}
+
+#[test]
 fn linux_ui_tier_is_graphical_session_gated() {
     let steps = ui_linux_steps();
     assert_eq!(steps.len(), 3);
