@@ -45,6 +45,9 @@ mod navigation;
 #[cfg(feature = "editor-package-acacia-render2d")]
 #[path = "viewport/picking2d.rs"]
 mod picking2d;
+#[cfg(feature = "editor-package-acacia-render2d")]
+#[path = "viewport/picking2d_geometry.rs"]
+mod picking2d_geometry;
 #[path = "viewport/picking3d.rs"]
 mod picking3d;
 #[path = "viewport/presentation.rs"]
