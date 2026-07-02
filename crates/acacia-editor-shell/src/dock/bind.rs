@@ -17,6 +17,9 @@ use super::solve::{self, Layout, LeafLayout, Size};
 use super::{min_size, persist};
 use crate::{EditorBridge, LeafSlot, MainWindow, SplitterSlot, TabSlot, WindowMenuEntry};
 
+#[path = "bind/descriptors.rs"]
+mod descriptors;
+
 /// Height (px) of a leaf's tab strip, mirroring `Theme.tab-height` in the UI. The
 /// solved leaf rect includes the strip; panel-tab drop zones are classified within
 /// the BODY below it (where a panel actually mounts), so the strip is subtracted.
@@ -54,16 +57,6 @@ pub struct ManagedPanelDescriptor {
     pub role: PanelRole,
     pub default_region: Region,
     pub default_floating: bool,
-}
-
-#[derive(Clone, Copy)]
-struct PanelDescriptorView<'a> {
-    id: &'a str,
-    title: &'a str,
-    closable: bool,
-    role: PanelRole,
-    default_region: Region,
-    default_floating: bool,
 }
 
 impl Default for DockState {
@@ -486,10 +479,6 @@ impl DockState {
         bridge.set_window_menu(ModelRc::from(Rc::clone(&self.window_menu_model)));
     }
 
-    fn is_known_panel(&self, panel: &str) -> bool {
-        self.descriptor_for(panel).is_some()
-    }
-
     fn select_default_panel(&mut self) {
         for panel in [
             registry::VIEWPORT,
@@ -502,75 +491,6 @@ impl DockState {
                 return;
             }
         }
-    }
-
-    fn descriptor_for<'a>(&'a self, id: &str) -> Option<PanelDescriptorView<'a>> {
-        registry::descriptor(id)
-            .filter(|descriptor| self.available_builtin_panels.contains(descriptor.id))
-            .map(|descriptor| PanelDescriptorView {
-                id: descriptor.id,
-                title: descriptor.title,
-                closable: descriptor.closable,
-                role: descriptor.role,
-                default_region: descriptor.default_region,
-                default_floating: false,
-            })
-            .or_else(|| {
-                self.managed_panels
-                    .iter()
-                    .find(|descriptor| descriptor.id == id)
-                    .map(|descriptor| PanelDescriptorView {
-                        id: descriptor.id.as_str(),
-                        title: descriptor.title.as_str(),
-                        closable: descriptor.closable,
-                        role: descriptor.role,
-                        default_region: descriptor.default_region,
-                        default_floating: descriptor.default_floating,
-                    })
-            })
-    }
-
-    fn descriptors_for_menu(&self) -> Vec<PanelDescriptorView<'_>> {
-        let mut descriptors =
-            registry::descriptors_for_availability(&self.available_builtin_panels)
-                .iter()
-                .map(|descriptor| PanelDescriptorView {
-                    id: descriptor.id,
-                    title: descriptor.title,
-                    closable: descriptor.closable,
-                    role: descriptor.role,
-                    default_region: descriptor.default_region,
-                    default_floating: false,
-                })
-                .collect::<Vec<_>>();
-        let mut managed = self
-            .managed_panels
-            .iter()
-            .map(|descriptor| PanelDescriptorView {
-                id: descriptor.id.as_str(),
-                title: descriptor.title.as_str(),
-                closable: descriptor.closable,
-                role: descriptor.role,
-                default_region: descriptor.default_region,
-                default_floating: descriptor.default_floating,
-            })
-            .collect::<Vec<_>>();
-        managed.sort_by(|a, b| a.title.cmp(b.title).then_with(|| a.id.cmp(b.id)));
-        descriptors.extend(managed);
-        descriptors
-    }
-
-    fn window_menu_entries(&self) -> Vec<WindowMenuEntry> {
-        self.descriptors_for_menu()
-            .into_iter()
-            .map(|descriptor| WindowMenuEntry {
-                id: SharedString::from(descriptor.id),
-                title: SharedString::from(descriptor.title),
-                open: self.tree.is_mounted(descriptor.id)
-                    || self.floating.iter().any(|panel| panel == descriptor.id),
-                closable: descriptor.closable,
-            })
-            .collect()
     }
 
     fn leaf_slot(&self, leaf: &LeafLayout) -> LeafSlot {
