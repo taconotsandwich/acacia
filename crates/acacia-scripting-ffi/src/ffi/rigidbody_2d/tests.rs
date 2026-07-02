@@ -1,4 +1,3 @@
-
 use super::*;
 use acacia_ecs::World;
 use acacia_physics2d::ffi::rigidbody_from_ffi;
