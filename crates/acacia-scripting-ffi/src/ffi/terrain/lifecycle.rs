@@ -1,4 +1,4 @@
-use super::{coord_in_grid, find_tile_child, tile_state_to_u32};
+use super::common::{coord_in_grid, find_tile_child, tile_state_to_u32};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
