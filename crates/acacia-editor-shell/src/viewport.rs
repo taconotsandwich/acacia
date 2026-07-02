@@ -28,6 +28,9 @@ mod display;
 mod drawing;
 #[path = "viewport/gizmo.rs"]
 mod gizmo;
+#[cfg(feature = "editor-package-acacia-render2d")]
+#[path = "viewport/gizmo_2d.rs"]
+mod gizmo_2d;
 #[path = "viewport/gizmo_drag.rs"]
 mod gizmo_drag;
 #[path = "viewport/grid.rs"]
@@ -103,8 +106,6 @@ use drawing::draw_editor_2d_grid;
 use drawing::draw_screen_rect;
 #[cfg(test)]
 use drawing::restore_rgba_rect;
-#[cfg(test)]
-use gizmo::{EDITOR_GIZMO_2D_X, EDITOR_GIZMO_2D_Y};
 use gizmo_drag::GizmoDrag;
 #[cfg(test)]
 use glam::Mat4;
