@@ -7,7 +7,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::StatusCode;
 
-use super::RemovedTextureGpuResources;
+use super::gpu_resources::RemovedTextureGpuResources;
 
 /// Blit (copy) a source runtime texture to a destination render texture.
 #[no_mangle]
