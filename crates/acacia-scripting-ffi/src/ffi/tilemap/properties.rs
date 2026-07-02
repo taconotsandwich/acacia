@@ -1,7 +1,7 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use super::{checked_tile_id, loaded_tileset, with_tilemap};
+use super::common::{checked_tile_id, loaded_tileset, with_tilemap};
 
 /// Decode a UTF-8 property key passed as pointer + length.
 ///

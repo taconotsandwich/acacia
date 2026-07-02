@@ -4,7 +4,7 @@ use acacia_scripting_core::script_commands::{is_deferred, overlay_record_tilemap
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_tilemap::{Projection, Tilemap};
 
-use super::{
+use super::common::{
     checked_cell, checked_tile_id, loaded_tileset, observed_tile, with_tilemap, with_world,
 };
 

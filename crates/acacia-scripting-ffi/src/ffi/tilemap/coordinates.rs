@@ -6,7 +6,7 @@ use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use acacia_tilemap::{Projection, Tilemap};
 use glam::{IVec2, Vec2};
 
-use super::{loaded_tileset, with_tilemap};
+use super::common::{loaded_tileset, with_tilemap};
 
 /// The tilemap's world-space frame: grid origin, per-cell world size, and
 /// projection. Everything the shared `Projection` cell<->local math needs.
