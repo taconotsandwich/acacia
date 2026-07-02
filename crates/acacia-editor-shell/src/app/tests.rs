@@ -534,25 +534,52 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
     }
     let asset_actions_src = include_str!("asset_actions.rs");
     let asset_create_actions_src = include_str!("asset_create_actions.rs");
+    let asset_create_core_src = include_str!("asset_create_actions/core.rs");
+    let asset_create_packages_src = include_str!("asset_create_actions/packages.rs");
     assert!(
         asset_actions_src.contains("wire_asset_create_actions(window, host);"),
         "generic asset actions must delegate create-menu wiring to asset_create_actions"
     );
+    assert!(
+        asset_create_actions_src.contains("core::wire_core_asset_create_actions(window, host);")
+            && asset_create_actions_src
+                .contains("packages::wire_package_asset_create_actions(window, host);"),
+        "asset create coordinator must delegate core and package create callbacks"
+    );
+    for callback in [
+        "on_create_folder",
+        "on_create_data_asset",
+        "on_create_script",
+    ] {
+        assert!(
+            asset_create_core_src.contains(callback),
+            "core asset create module must own `{callback}`"
+        );
+        assert!(
+            !asset_create_actions_src.contains(callback),
+            "asset create coordinator must not own `{callback}`"
+        );
+    }
     let floating_forwarders_src = include_str!("floating_forwarders.rs");
     for (feature, callback) in [
         ("editor-package-acacia-render", "on_create_material"),
         ("editor-package-acacia-render3d", "on_create_primitive_mesh"),
+        ("editor-package-acacia-ui", "on_create_ui_document"),
     ] {
         assert!(
             !asset_actions_src.contains(callback),
             "generic asset actions must not own package-specific create callback `{callback}`"
         );
-        let asset_callback_index = asset_create_actions_src
+        assert!(
+            !asset_create_actions_src.contains(callback),
+            "asset create coordinator must not own package-specific create callback `{callback}`"
+        );
+        let asset_callback_index = asset_create_packages_src
             .find(callback)
             .unwrap_or_else(|| panic!("asset create actions must mention `{callback}`"));
         let asset_prefix_start = asset_callback_index.saturating_sub(90);
         assert!(
-            asset_create_actions_src[asset_prefix_start..asset_callback_index]
+            asset_create_packages_src[asset_prefix_start..asset_callback_index]
                 .contains(&format!("#[cfg(feature = \"{feature}\")]")),
             "asset create action `{callback}` must be gated by `{feature}`"
         );
