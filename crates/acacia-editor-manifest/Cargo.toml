@@ -57,6 +57,7 @@ editor-package-acacia-video = [
 editor-package-acacia-physics2d = [
     "dep:acacia-physics2d",
     "acacia-tilemap?/physics-2d",
+    "acacia-vfx?/physics-2d",
 ]
 editor-package-acacia-physics3d = ["dep:acacia-physics"]
 editor-package-acacia-cloth = [

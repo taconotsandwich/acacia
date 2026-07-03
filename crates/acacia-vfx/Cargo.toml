@@ -4,9 +4,14 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-default = ["particles2d", "particles3d"]
-particles2d = ["dep:acacia-physics2d", "dep:acacia-render2d"]
+default = ["particles2d", "particles3d", "physics-2d"]
+particles2d = ["dep:acacia-render2d"]
 particles3d = []
+# 2D particle collision against the physics world. Off unless the
+# acacia-physics2d engine package weakly re-enables it, so enabling only the
+# particle packages does not drag in acacia-physics2d. Mirrors the
+# acacia-tilemap crate's physics-2d gate.
+physics-2d = ["dep:acacia-physics2d"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }

@@ -51,6 +51,7 @@ acacia-physics2d = [
     "internal-physics",
     "internal-core2d",
     "acacia-tilemap?/physics-2d",
+    "acacia-vfx?/physics-2d",
 ]
 acacia-physics3d = [
     "acacia-core",

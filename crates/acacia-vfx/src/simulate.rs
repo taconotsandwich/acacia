@@ -38,7 +38,7 @@ use acacia_ecs::{Active, EventWriter, GlobalTransform3D, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 use acacia_physics::queries::{PhysicsQueryFilter, QueryTriggerMode};
 use acacia_physics::PhysicsWorld;
-#[cfg(feature = "particles2d")]
+#[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 use acacia_physics2d::{
     PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, World2DId,
 };
@@ -177,12 +177,12 @@ impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
     }
 }
 
-#[cfg(feature = "particles2d")]
+#[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 struct PhysicsCollisionProvider2D<'a> {
     world: &'a PhysicsWorld2D,
 }
 
-#[cfg(feature = "particles2d")]
+#[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
     fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
         let origin = prev.truncate();
@@ -709,7 +709,7 @@ pub fn particle_simulate_2d(
     mut emitters: Query<'_, (&'static mut ParticleEmitter2D, &'static GlobalTransform2D), Active>,
     time: Option<Res<'_, Time>>,
     server: Option<Res<'_, AssetServer>>,
-    physics: Option<Res<'_, PhysicsWorlds2D>>,
+    #[cfg(feature = "physics-2d")] physics: Option<Res<'_, PhysicsWorlds2D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
     mut death_writer: EventWriter<'_, ParticleDeathEvent>,
     mut collision_writer: EventWriter<'_, ParticleCollisionEvent>,
@@ -718,8 +718,18 @@ pub fn particle_simulate_2d(
     let Some(server) = server else {
         return;
     };
+    #[cfg(feature = "physics-2d")]
     let collision_world = physics.as_ref().and_then(|worlds| worlds.get(World2DId(0)));
+    #[cfg(feature = "physics-2d")]
     let collision_provider = collision_world.map(|world| PhysicsCollisionProvider2D { world });
+    #[cfg(feature = "physics-2d")]
+    let collision_provider = collision_provider
+        .as_ref()
+        .map(|provider| provider as &dyn CollisionProvider);
+    // Without the physics-2d gate there is no 2D collision backend; particles
+    // simulate with collision disabled.
+    #[cfg(not(feature = "physics-2d"))]
+    let collision_provider: Option<&dyn CollisionProvider> = None;
     for (emitter, transform) in emitters.iter_mut() {
         let Some(effect) = resolve_effect(&server, emitter.effect.id()) else {
             continue;
@@ -735,9 +745,7 @@ pub fn particle_simulate_2d(
             budget.as_deref_mut(),
             // 2D emitters have no mesh-surface shape, so no mesh data is needed.
             None,
-            collision_provider
-                .as_ref()
-                .map(|provider| provider as &dyn CollisionProvider),
+            collision_provider,
         );
         if effect.events.death {
             for event in emitter.drain_death_events() {
