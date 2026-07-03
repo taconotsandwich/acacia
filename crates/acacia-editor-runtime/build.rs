@@ -7,7 +7,13 @@
 // `acacia` CLI binary) gets the same flag from crates/acacia-cli/build.rs.
 //
 // macOS and Windows export differently and do not need this flag.
+//
+// Keyed on `CARGO_CFG_TARGET_OS` (the build *target*), not `cfg!(target_os)`:
+// build scripts are compiled for the host, so a `cfg!` check would emit this
+// GNU-ld flag for every cross compile from a Linux host.
 fn main() {
-    #[cfg(target_os = "linux")]
-    println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic");
+    println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+        println!("cargo:rustc-link-arg-tests=-Wl,--export-dynamic");
+    }
 }
