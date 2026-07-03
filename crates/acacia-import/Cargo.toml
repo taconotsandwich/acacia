@@ -68,7 +68,11 @@ acacia-render3d = [
     "dep:acacia-gltf",
     "acacia-fbx?/mesh",
 ]
-acacia-terrain = ["acacia-render3d"]
+acacia-terrain = [
+    "acacia-render3d",
+    "dep:acacia-terrain-import",
+    "dep:acacia-terrain",
+]
 acacia-ui = [
     "acacia-input",
     "acacia-render",
@@ -115,6 +119,10 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
+# default = [] on acacia-terrain today, so this is a no-op now; kept explicit
+# so a future default-on feature there does not silently leak in here.
+acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
+acacia-terrain-import = { path = "../acacia-terrain-import", optional = true }
 bincode.workspace = true
 thiserror.workspace = true
 serde_json.workspace = true

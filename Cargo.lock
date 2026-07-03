@@ -603,6 +603,8 @@ dependencies = [
  "acacia-mesh",
  "acacia-node",
  "acacia-render2d",
+ "acacia-terrain",
+ "acacia-terrain-import",
  "acacia-tilemap",
  "acacia-video",
  "asefile",
