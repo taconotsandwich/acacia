@@ -1,6 +1,7 @@
 pub mod feature_sync;
 
 mod catalog;
+mod editor_build_plan;
 mod features;
 mod managed;
 mod manifest;
@@ -11,6 +12,7 @@ mod resolution;
 pub use catalog::{
     catalog, catalog_hash, package_spec, EnginePackageDomain, EnginePackageKind, EnginePackageSpec,
 };
+pub use editor_build_plan::{resolve_editor_build_plan, EditorBuildPlan};
 pub use features::{
     cargo_feature_entries_for_package, cargo_features_for_package, cargo_features_for_packages,
     editor_cargo_features_for_package, editor_cargo_features_for_packages,
@@ -736,6 +738,7 @@ mod tests {
 
         for module in [
             "mod catalog;",
+            "mod editor_build_plan;",
             "mod features;",
             "mod managed;",
             "mod manifest;",
@@ -760,6 +763,48 @@ mod tests {
         assert!(
             resolution_src.contains("fn enable_package("),
             "resolution module must own dependency closure resolution"
+        );
+    }
+
+    #[test]
+    fn feature_sync_module_delegates_to_focused_submodules() {
+        let feature_sync_src = include_str!("feature_sync.rs");
+        let cargo_manifest_src = include_str!("feature_sync/cargo_manifest.rs");
+        let contracts_src = include_str!("feature_sync/contracts.rs");
+        let editor_build_plan_src = include_str!("editor_build_plan.rs");
+
+        for module in ["mod cargo_manifest;", "mod contracts;"] {
+            assert!(
+                feature_sync_src.contains(module),
+                "feature_sync must register `{module}`"
+            );
+        }
+
+        assert!(
+            !feature_sync_src.contains("fn read_cargo_dependencies"),
+            "cargo manifest introspection must not live in feature_sync"
+        );
+        assert!(
+            cargo_manifest_src.contains("fn read_cargo_dependencies"),
+            "cargo_manifest module must own Cargo.toml dependency parsing"
+        );
+
+        assert!(
+            !feature_sync_src.contains("fn managed_define_contract_report"),
+            "contract reports must not live in feature_sync"
+        );
+        assert!(
+            contracts_src.contains("fn managed_define_contract_report"),
+            "contracts module must own the managed-define contract report"
+        );
+
+        assert!(
+            !feature_sync_src.contains("pub fn resolve_editor_build_plan"),
+            "editor build plan resolution must not be defined in feature_sync"
+        );
+        assert!(
+            editor_build_plan_src.contains("pub fn resolve_editor_build_plan"),
+            "editor_build_plan module must own build plan resolution"
         );
     }
 }
