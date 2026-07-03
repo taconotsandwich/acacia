@@ -3,6 +3,9 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
+#[cfg(feature = "acacia-animation")]
+pub(super) const FFI_ERROR_I32: i32 = i32::MIN;
+
 /// FFI-safe four-bone influence data for one skinned vertex.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]

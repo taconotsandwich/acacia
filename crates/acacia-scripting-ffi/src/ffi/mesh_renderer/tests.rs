@@ -4,7 +4,11 @@ use super::*;
 mod tests {
     #[cfg(feature = "acacia-animation")]
     use acacia_animation::{MorphTargetData, MorphTargetRef, MorphWeights};
+    #[cfg(feature = "acacia-animation")]
+    use acacia_core::AssetId;
     use acacia_ecs::world::World;
+    #[cfg(feature = "acacia-animation")]
+    use acacia_loader::Handle;
     use acacia_render::{
         BillboardRenderer, Decal, DecalChannels, MeshFilter, MeshRenderer, SkinnedMeshRenderer,
     };

@@ -6,7 +6,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-const FFI_ERROR_I32: i32 = i32::MIN;
+use super::FFI_ERROR_I32;
 
 unsafe fn read_utf8<'a>(ptr: *const u8, len: i32, field: &str) -> Result<&'a str, StatusCode> {
     if ptr.is_null() || len < 0 {
