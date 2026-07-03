@@ -1405,6 +1405,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-image",
  "acacia-render",
+ "acacia-render2d",
  "acacia-ui-layout",
  "acacia-ui-text",
  "acacia-window",

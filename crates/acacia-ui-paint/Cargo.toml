@@ -22,3 +22,6 @@ wgpu = { workspace = true }
 bytemuck = { workspace = true }
 glam = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+acacia-render2d = { path = "../acacia-render2d" }
