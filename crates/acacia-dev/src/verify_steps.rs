@@ -681,18 +681,63 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "check",
                 "-p",
                 "acacia-runtime",
+                "--no-default-features",
                 "--target",
                 "wasm32-unknown-unknown",
             ],
         )
         .with_timeout(Duration::from_secs(600)),
         Step::command(
-            "runtime wasm32 web-entry check",
+            "runtime wasm32 render-neutral check",
             "cargo",
             vec![
                 "check",
                 "-p",
                 "acacia-runtime",
+                "--target",
+                "wasm32-unknown-unknown",
+                "--features",
+                "acacia-render,internal-window",
+            ],
+        )
+        .with_timeout(Duration::from_secs(600)),
+        Step::command(
+            "runtime wasm32 combined render check",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia-runtime",
+                "--target",
+                "wasm32-unknown-unknown",
+                "--features",
+                "acacia-render2d,acacia-render3d,internal-window",
+            ],
+        )
+        .with_timeout(Duration::from_secs(600)),
+        // `--lib` restricts these two builds to the cdylib/rlib targets that
+        // actually carry the web boot export. The `[[bin]]` target must be
+        // excluded here: acacia-runtime/build.rs unconditionally emits
+        // `cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic` under
+        // `#[cfg(target_os = "linux")]`, which -- because build scripts
+        // compile for the *host*, not the build `--target` -- fires on every
+        // host-Linux invocation regardless of cross-compile target and hands
+        // rust-lld's wasm flavor a GNU-ld-style flag it does not understand,
+        // failing the link. That bug is pre-existing, orthogonal to the web
+        // module cfg gate under test here, and out of scope for this change
+        // (it needs a `CARGO_CFG_TARGET_OS`-keyed fix in build.rs, mirroring
+        // the Android helper already in that file); `--lib` sidesteps it
+        // without masking it, since the wasm32 bin target is a no-op stub
+        // (see acacia-runtime/src/main.rs) that never references the web
+        // exports anyway.
+        Step::command(
+            "runtime wasm32 web-entry build",
+            "cargo",
+            vec![
+                "build",
+                "-p",
+                "acacia-runtime",
+                "--lib",
                 "--target",
                 "wasm32-unknown-unknown",
                 "--features",
@@ -700,13 +745,15 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
             ],
         )
         .with_timeout(Duration::from_secs(600)),
+        runtime_wasm32_export_tripwire_step("runtime wasm32 web-entry export tripwire"),
         Step::command(
-            "runtime wasm32 scaffold web check",
+            "runtime wasm32 scaffold web build",
             "cargo",
             vec![
-                "check",
+                "build",
                 "-p",
                 "acacia-runtime",
+                "--lib",
                 "--target",
                 "wasm32-unknown-unknown",
                 "--features",
@@ -714,6 +761,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
             ],
         )
         .with_timeout(Duration::from_secs(600)),
+        runtime_wasm32_export_tripwire_step("runtime wasm32 scaffold web export tripwire"),
         Step::command(
             "runtime render3d-without-animation link",
             "cargo",
@@ -728,6 +776,28 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(600)),
     ]
+}
+
+// `cargo check` cannot catch a silently-excluded module: if a cfg predicate
+// wrongly drops `mod web` (and its re-exports), the compile still succeeds
+// with zero errors because nothing else in the crate references those
+// symbols. Only inspecting the linked artifact can catch that regression
+// class -- which is how it was originally found (`cargo build` + `strings`
+// on the .wasm). This asserts the one load-bearing export name
+// (`acacia_runtime_run_web`); the paired bridge alloc/free exports live in
+// the same cfg-gated module, so their presence is all-or-nothing with it.
+fn runtime_wasm32_export_tripwire_step(name: &'static str) -> Step {
+    Step::command(
+        name,
+        "grep",
+        vec![
+            "-q",
+            "-a",
+            "acacia_runtime_run_web",
+            "target/wasm32-unknown-unknown/debug/acacia_runtime.wasm",
+        ],
+    )
+    .with_timeout(Duration::from_secs(30))
 }
 
 pub(crate) fn release_steps() -> Vec<Step> {
