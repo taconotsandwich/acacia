@@ -141,6 +141,7 @@ pub(super) enum VerifyTier {
     UiMac,
     Dogfood,
     DogfoodRuntime,
+    FeatureIsolation,
     Release,
     BuildMatrix,
     DeviceSmoke,
@@ -169,6 +170,7 @@ impl VerifyTier {
         Self::UiMac,
         Self::Dogfood,
         Self::DogfoodRuntime,
+        Self::FeatureIsolation,
         Self::Release,
         Self::BuildMatrix,
         Self::DeviceSmoke,
@@ -197,6 +199,9 @@ impl VerifyTier {
             "ui-mac" | "mac-ui" | "ui-macos" | "macos-ui" => Ok(Self::UiMac),
             "dogfood" => Ok(Self::Dogfood),
             "dogfood-runtime" | "runtime-dogfood" | "chess-runtime" => Ok(Self::DogfoodRuntime),
+            "feature-isolation" | "feature-isolation-builds" | "isolation" => {
+                Ok(Self::FeatureIsolation)
+            }
             "release" => Ok(Self::Release),
             "build-matrix" | "platform-builds" | "player-builds" => Ok(Self::BuildMatrix),
             "device-smoke" | "sim-smoke" | "simulator-smoke" => Ok(Self::DeviceSmoke),
@@ -206,7 +211,7 @@ impl VerifyTier {
             "all" | "all-available" => Ok(Self::AllAvailable),
             "all-strict" => Ok(Self::AllStrict),
             other => Err(format!(
-                "unknown verify tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, release, build-matrix, device-smoke, mac, linux, android, all-available, all-strict, or all)"
+                "unknown verify tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, build-matrix, device-smoke, mac, linux, android, all-available, all-strict, or all)"
             )),
         }
     }
@@ -229,6 +234,7 @@ impl VerifyTier {
             Self::UiMac => "ui-mac",
             Self::Dogfood => "dogfood",
             Self::DogfoodRuntime => "dogfood-runtime",
+            Self::FeatureIsolation => "feature-isolation",
             Self::Release => "release",
             Self::BuildMatrix => "build-matrix",
             Self::DeviceSmoke => "device-smoke",
@@ -258,6 +264,7 @@ impl VerifyTier {
             Self::UiMac => ui_mac_steps(),
             Self::Dogfood => dogfood_steps(),
             Self::DogfoodRuntime => dogfood_runtime_steps(),
+            Self::FeatureIsolation => feature_isolation_steps(),
             Self::Release => release_steps(),
             Self::BuildMatrix => build_matrix_steps(),
             Self::DeviceSmoke => device_smoke_steps(),

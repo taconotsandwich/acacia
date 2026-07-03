@@ -14,6 +14,7 @@ pub(crate) fn headless_validation_steps() -> Vec<Step> {
     steps.extend(gpu_steps());
     steps.extend(dogfood_steps());
     steps.extend(dogfood_runtime_steps());
+    steps.extend(feature_isolation_steps());
     dedup_steps(steps)
 }
 
@@ -596,6 +597,80 @@ pub(crate) fn dogfood_runtime_steps() -> Vec<Step> {
             "runtime_api_probe",
             "runtime_window_input_and_asset_server_apis",
         ),
+    ]
+}
+
+pub(crate) fn feature_isolation_steps() -> Vec<Step> {
+    vec![
+        Step::command(
+            "node scripting-off tests",
+            "cargo",
+            vec!["test", "-p", "acacia-node", "--no-default-features"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "vfx no-default-features build",
+            "cargo",
+            vec!["build", "-p", "acacia-vfx", "--no-default-features"],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "terrain no-default-features build",
+            "cargo",
+            vec!["build", "-p", "acacia-terrain", "--no-default-features"],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "terrain runtime-only build",
+            "cargo",
+            vec![
+                "build",
+                "-p",
+                "acacia-terrain",
+                "--no-default-features",
+                "--features",
+                "runtime",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "cloth runtime-only build",
+            "cargo",
+            vec![
+                "build",
+                "-p",
+                "acacia-cloth",
+                "--no-default-features",
+                "--features",
+                "runtime",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "fbx no-default-features build",
+            "cargo",
+            vec!["build", "-p", "acacia-fbx", "--no-default-features"],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "runtime no-default-features build",
+            "cargo",
+            vec!["build", "-p", "acacia-runtime", "--no-default-features"],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "tween FFI test compile",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-tween",
+                "--test",
+                "ffi_tests",
+                "--no-run",
+            ],
+        )
+        .with_timeout(Duration::from_secs(180)),
     ]
 }
 
