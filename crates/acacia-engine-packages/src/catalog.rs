@@ -1,4 +1,7 @@
-use std::{collections::HashSet, sync::OnceLock};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::OnceLock,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnginePackageKind {
@@ -23,6 +26,7 @@ pub struct EnginePackageSpec {
     pub kind: EnginePackageKind,
     pub domain: EnginePackageDomain,
     pub requires: &'static [&'static str],
+    pub crates: &'static [&'static str],
     pub runtime_features: &'static [&'static str],
     pub import_features: &'static [&'static str],
     pub scripting_features: &'static [&'static str],
@@ -59,6 +63,8 @@ struct RawEnginePackageSpec {
     domain: String,
     #[serde(default)]
     requires: Vec<String>,
+    #[serde(default)]
+    crates: Vec<String>,
     #[serde(default)]
     runtime_features: Vec<String>,
     #[serde(default)]
@@ -127,6 +133,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     kind: parse_package_kind(&raw.kind),
                     domain: parse_package_domain(&raw.domain),
                     requires: leak_string_slice(raw.requires),
+                    crates: leak_string_slice(raw.crates),
                     runtime_features: leak_string_slice(runtime_features),
                     import_features: leak_string_slice(import_features),
                     scripting_features: leak_string_slice(scripting_features),
@@ -158,6 +165,18 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
     })
 }
 
+/// Crate names permitted to be listed in more than one engine package's
+/// `crates` ownership list. Kept to genuinely shared-domain crates (e.g. a
+/// mesh crate consumed by both the 2D and 3D render packages).
+pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &[
+    "acacia-mesh",
+    "acacia-physics",
+    "acacia-vfx",
+    "acacia-navigation",
+    "acacia-window",
+    "acacia-winit",
+];
+
 fn validate_raw_catalog(packages: &[RawEnginePackageSpec]) {
     let mut ids = HashSet::new();
     for package in packages {
@@ -180,6 +199,32 @@ fn validate_raw_catalog(packages: &[RawEnginePackageSpec]) {
                 package.id,
                 dep
             );
+        }
+    }
+    let mut crate_owners: HashMap<&str, &str> = HashMap::new();
+    for package in packages {
+        let mut owned_in_package = HashSet::new();
+        for owned in &package.crates {
+            assert!(
+                owned_in_package.insert(owned.as_str()),
+                "engine package {} lists crate {} more than once",
+                package.id,
+                owned
+            );
+            match crate_owners.get(owned.as_str()) {
+                Some(existing_owner) => {
+                    assert!(
+                        ALLOWED_SHARED_CRATES.contains(&owned.as_str()),
+                        "crate {} is owned by both {} and {}, but is not in ALLOWED_SHARED_CRATES",
+                        owned,
+                        existing_owner,
+                        package.id
+                    );
+                }
+                None => {
+                    crate_owners.insert(owned.as_str(), package.id.as_str());
+                }
+            }
         }
     }
 }
@@ -245,6 +290,10 @@ pub fn catalog_hash() -> String {
         feed_hash(&mut hash, engine_package_domain_token(spec.domain));
         for required in spec.requires {
             feed_hash(&mut hash, required);
+        }
+        feed_hash(&mut hash, "|");
+        for owned in spec.crates {
+            feed_hash(&mut hash, owned);
         }
         feed_hash(&mut hash, "|");
         for feature in spec.runtime_features {
