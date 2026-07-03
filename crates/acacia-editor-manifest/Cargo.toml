@@ -68,6 +68,7 @@ editor-package-acacia-cloth = [
     "editor-package-acacia-render3d",
     "editor-package-acacia-physics3d",
     "dep:acacia-cloth",
+    "acacia-cloth/runtime-render",
 ]
 editor-package-acacia-animation = [
     "dep:acacia-animation",

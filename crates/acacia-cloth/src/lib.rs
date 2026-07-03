@@ -1,20 +1,33 @@
+#[cfg(feature = "runtime")]
 pub mod cloth_data;
+#[cfg(feature = "runtime")]
 pub mod collision;
+#[cfg(feature = "runtime")]
 pub mod constraint;
+#[cfg(feature = "runtime-render")]
 pub mod mesh_output;
+#[cfg(feature = "runtime")]
 pub mod node_descriptor;
+#[cfg(feature = "runtime-render")]
 pub mod plugin;
+#[cfg(feature = "runtime")]
 pub mod solver;
 
+#[cfg(feature = "runtime")]
 pub use cloth_data::{
     BendConstraint, CapsuleColliderDef, ClothData, ClothParticle, ClothSkinningCoefficient,
     DistanceConstraint, SphereColliderDef,
 };
+#[cfg(feature = "runtime")]
 pub use constraint::{generate_bend_constraints, generate_stretch_constraints};
+#[cfg(feature = "runtime-render")]
 pub use mesh_output::{
     cloth_mesh_output_sync_system, cloth_mesh_output_upload_system, ClothMeshGpuStore,
     ClothMeshOutput,
 };
+#[cfg(feature = "runtime")]
 pub use node_descriptor::register_cloth_descriptor;
+#[cfg(feature = "runtime-render")]
 pub use plugin::{cloth_fixed_update_system, ClothPlugin};
+#[cfg(feature = "runtime")]
 pub use solver::simulate;
