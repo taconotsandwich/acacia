@@ -95,8 +95,11 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "acacia-editor-shell",
                 "--bin",
                 "acacia-editor-shell",
+                "--",
+                "--test-threads=1",
             ],
         )
+        .with_env("RUST_TEST_THREADS", "1")
         .with_timeout(Duration::from_secs(300)),
         Step::command(
             "editor CLI session tests",
