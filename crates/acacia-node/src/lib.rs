@@ -32,14 +32,16 @@ pub use node_instance::{
     InstanceRootMeta, NodeInstanceResolver, OverrideDelta,
 };
 pub use operation::{NodeLoadOpState, NodeLoadOperation};
+#[cfg(feature = "console")]
+pub use plugin::register_node_console_commands;
 pub use plugin::{
     create_node, ensure_node_runtime, is_node_entity, load_node_async, load_node_file_into_world,
     load_node_file_into_world_with_sources, load_node_into_world, loaded_node_id_for_root,
     mark_node_entities, mark_node_entity, mark_node_subtree, node_dimension,
-    register_layers_node_descriptor, register_node_console_commands,
-    register_node_runtime_components, remove_loaded_node_owner_subtree, save_world_node,
-    unload_node, validate_dimension_edge_kinds, LoadedNode, LoadedNodeOwner, LoadedNodeRegistry,
-    NodeDimension, NodeMarker, NodePlugin,
+    register_layers_node_descriptor, register_node_runtime_components,
+    remove_loaded_node_owner_subtree, save_world_node, unload_node,
+    validate_dimension_edge_kinds, LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension,
+    NodeMarker, NodePlugin,
 };
 pub use registry::{
     default_descriptor_key_for_component, default_descriptor_ref_for_component, AssetDependencyFn,

@@ -1,6 +1,7 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::{Phase, World};
 
+#[cfg(feature = "console")]
 #[path = "plugin/console.rs"]
 mod console;
 #[path = "plugin/descriptors.rs"]
@@ -14,6 +15,7 @@ mod runtime;
 #[path = "plugin/world_io.rs"]
 mod world_io;
 
+#[cfg(feature = "console")]
 pub use console::register_node_console_commands;
 pub use lifecycle::{load_node_async, unload_node};
 pub use registry::{LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, NodeMarker};

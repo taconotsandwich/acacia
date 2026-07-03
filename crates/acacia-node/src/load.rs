@@ -12,6 +12,7 @@ use acacia_ecs::World;
 use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
+#[cfg(feature = "scripting")]
 use acacia_scripting_core::PendingScriptFields;
 
 use crate::error::NodeError;
@@ -737,6 +738,7 @@ fn load_parsed(
     }
 
     // Fourth pass: attach PendingScriptFields for nodes with script data.
+    #[cfg(feature = "scripting")]
     for node in &sorted_nodes {
         if !node.scripts.is_empty() {
             let entity = match spawned_entity(&uuid_to_entity, node.id) {
@@ -781,6 +783,17 @@ fn load_parsed(
                 world.register_component::<PendingScriptFields>("PendingScriptFields");
                 world.add_component(entity, pending);
             }
+        }
+    }
+    // Without the `scripting` feature there is nothing to stage script tables
+    // into; surface the dropped data instead of silently discarding it.
+    #[cfg(not(feature = "scripting"))]
+    for node in &sorted_nodes {
+        if !node.scripts.is_empty() {
+            warnings.push(format!(
+                "Node {} has script tables, but this build has no scripting support; scripts were ignored",
+                node.id
+            ));
         }
     }
 
@@ -1136,6 +1149,7 @@ fn instantiate_node_file_internal(
     // NodeId of their target; for refs that point inside this same asset we
     // rewrite them to the freshly-spawned NodeId below so the reference resolves
     // within the new instance instead of dangling on the unused authoring UUID.
+    #[cfg(feature = "scripting")]
     let authoring_to_new: HashMap<Uuid, Uuid> = uuid_to_entity
         .iter()
         .filter_map(|(authoring_id, entity)| {
@@ -1146,6 +1160,7 @@ fn instantiate_node_file_internal(
         .collect();
 
     // Fourth pass: attach PendingScriptFields for nodes with script data.
+    #[cfg(feature = "scripting")]
     for node in &sorted_nodes {
         if !node.scripts.is_empty() {
             let entity = match spawned_entity(&uuid_to_entity, node.id) {
@@ -1196,6 +1211,17 @@ fn instantiate_node_file_internal(
             }
         }
     }
+    // Without the `scripting` feature there is nothing to stage script tables
+    // into; surface the dropped data instead of silently discarding it.
+    #[cfg(not(feature = "scripting"))]
+    for node in &sorted_nodes {
+        if !node.scripts.is_empty() {
+            warnings.push(format!(
+                "Node {} has script tables, but this build has no scripting support; scripts were ignored",
+                node.id
+            ));
+        }
+    }
 
     // Propagate transforms. 2D and 3D operate on disjoint archetypes; running
     // both is safe and required when a single file mixes 2D and 3D root nodes.
@@ -1230,6 +1256,7 @@ fn instantiate_node_file_internal(
 /// the new UUID. Refs to nodes outside this asset (absent from the map) and
 /// asset refs ([`FIELD_TAG_ASSET_REF`], whose AssetId is stable) are left
 /// untouched. A no-op when no field map is loaded or the script type is unknown.
+#[cfg(feature = "scripting")]
 fn remap_node_ref_fields(
     world: &World,
     script_name: &str,

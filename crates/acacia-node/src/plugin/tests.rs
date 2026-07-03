@@ -8,6 +8,7 @@ use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 use crate::save::{to_toml_string, write_node_file};
 use acacia_api_desc::{FieldDescriptor, FieldType};
 use acacia_app::App;
+#[cfg(feature = "console")]
 use acacia_console::{CommandRegistry, CommandResult};
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::hierarchy::{Children, Parent};
@@ -449,6 +450,7 @@ fn load_node_async_missing_node_file_fails_operation() {
     assert_eq!(op.state(), NodeLoadOpState::Failed);
 }
 
+#[cfg(feature = "console")]
 #[test]
 fn node_load_console_command_loads_node_immediately() {
     let path = temp_node_path("console_load");

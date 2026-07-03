@@ -8,9 +8,13 @@ use acacia_ecs::tags::Name;
 use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::World;
+#[cfg(feature = "scripting")]
 use acacia_scripting_core::field_map::{blob_to_toml, dynamic_binary_to_toml, FieldMapResource};
+#[cfg(feature = "scripting")]
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
+#[cfg(feature = "scripting")]
 use acacia_scripting_core::DynamicScriptFields;
+#[cfg(feature = "scripting")]
 use acacia_scripting_core::PendingScriptFields;
 use uuid::Uuid;
 
@@ -195,7 +199,13 @@ pub(crate) fn save_node_with_root_policy(
             }
         }
 
+        #[cfg(feature = "scripting")]
         let scripts = collect_script_tables(world, entity);
+        // Without the `scripting` feature no managed-script state can exist in
+        // the world (the staging component types are not even linked), so the
+        // serialized `scripts` table is exactly empty.
+        #[cfg(not(feature = "scripting"))]
+        let scripts = toml::Table::new();
 
         // Persist node instance data if the entity is a node instance root.
         let instance = if let Some(inst) = world.get_component::<NodeInstance>(entity) {
@@ -229,6 +239,7 @@ pub(crate) fn save_node_with_root_policy(
     Ok(NodeFile { header, nodes })
 }
 
+#[cfg(feature = "scripting")]
 pub(crate) fn collect_script_tables(world: &World, entity: Entity) -> toml::Table {
     let mut scripts = toml::Table::new();
 
@@ -578,18 +589,23 @@ mod tests {
     use super::*;
     use crate::registry::NodeComponentRegistry;
     use acacia_api_desc::{FieldDescriptor, FieldType};
+    #[cfg(feature = "scripting")]
     use acacia_core::ComponentTypeId;
     use acacia_ecs::hierarchy::{Children, Parent};
     use acacia_ecs::transform2d::LocalTransform2D;
     use acacia_ecs::transform3d::LocalTransform3D;
     use acacia_ecs::World;
-    use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
-    use acacia_scripting_core::DynamicFieldValue;
+    #[cfg(feature = "scripting")]
     use acacia_scripting_core::field_map::{
         DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, DYNAMIC_TAG_STRING,
     };
+    #[cfg(feature = "scripting")]
+    use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
+    #[cfg(feature = "scripting")]
+    use acacia_scripting_core::DynamicFieldValue;
     use glam::{Quat, Vec2, Vec3};
     use serde::{Deserialize, Serialize};
+    #[cfg(feature = "scripting")]
     use std::alloc::Layout;
     use uuid::Uuid;
 
@@ -789,6 +805,7 @@ mod tests {
         assert!(parsed.nodes[0].transform_2d.is_none());
     }
 
+    #[cfg(feature = "scripting")]
     #[test]
     fn save_scripts_from_active_ecs_field_blob() {
         let mut world = setup_world();

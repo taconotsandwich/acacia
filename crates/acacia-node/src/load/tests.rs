@@ -827,6 +827,7 @@ value = 3.5
     assert_eq!(world.alive_count(), 0);
 }
 
+#[cfg(feature = "scripting")]
 #[test]
 fn load_attaches_pending_script_fields() {
     let registry = setup_registry();
@@ -868,6 +869,7 @@ Target = [10.0, 0.0, 0.0]
     assert_eq!(parsed["Speed"], toml::Value::Float(5.0));
 }
 
+#[cfg(feature = "scripting")]
 #[test]
 fn load_skips_disabled_pending_script_fields() {
     let registry = setup_registry();
@@ -914,6 +916,7 @@ enabled = false
     assert!(!parsed.contains_key(crate::file::SCRIPT_METADATA_TABLE));
 }
 
+#[cfg(feature = "scripting")]
 #[test]
 fn load_no_scripts_no_pending_component() {
     let registry = setup_registry();
@@ -946,6 +949,7 @@ scale = [1.0, 1.0, 1.0]
     );
 }
 
+#[cfg(feature = "scripting")]
 #[test]
 fn save_preserves_pending_script_fields() {
     let registry = setup_registry();
@@ -998,10 +1002,64 @@ Speed = 5.0
     }
 }
 
+/// Without the `scripting` feature there is no PendingScriptFields staging
+/// component: a file carrying script tables still loads its nodes, transforms,
+/// and components, the script tables are ignored, and a re-save emits an empty
+/// `scripts` table.
+#[cfg(not(feature = "scripting"))]
+#[test]
+fn scripting_off_round_trip_loads_nodes_and_drops_scripts() {
+    let registry = setup_registry();
+    let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Script Round Trip"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Enemy"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [1.0, 2.0, 3.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.scripts.EnemyAI]
+Speed = 5.0
+"#;
+
+    let mut world = setup_world();
+    let result = load_node(&mut world, &registry, toml_str).unwrap();
+    assert_eq!(result.all_entities.len(), 1);
+
+    let entity = result.all_entities[0];
+    let transform = world
+        .get_component::<LocalTransform3D>(entity)
+        .expect("node with script tables must still load its transform");
+    assert_eq!(transform.position, Vec3::new(1.0, 2.0, 3.0));
+
+    let tree = save_node(
+        &world,
+        &registry,
+        result.node_id,
+        &result.node_name,
+        &result.all_entities,
+    )
+    .unwrap();
+    assert!(
+        tree.nodes[0].scripts.is_empty(),
+        "without the scripting feature the saved scripts table must be empty"
+    );
+}
+
 /// Instantiating a node asset whose script holds a node-ref pointing at a
 /// sibling node in the same asset must rewrite the stored authoring UUID to
 /// the sibling's freshly-spawned NodeId, so the reference resolves inside the
 /// new instance instead of dangling on the unused authoring UUID.
+#[cfg(feature = "scripting")]
 #[test]
 fn instantiate_remaps_node_ref_to_freshly_spawned_sibling() {
     use acacia_scripting_core::field_map::{
@@ -1099,6 +1157,7 @@ scale = [1.0, 1.0, 1.0]
 
 /// A node ref pointing OUTSIDE the asset (an authoring UUID not present among
 /// the instantiated nodes) is left untouched — there is nothing to remap it to.
+#[cfg(feature = "scripting")]
 #[test]
 fn instantiate_leaves_external_node_ref_untouched() {
     use acacia_scripting_core::field_map::{
