@@ -125,6 +125,7 @@ fn play_apps_register_ui_canvas_descriptor() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-storage")]
 #[test]
 fn enter_configures_project_scoped_persistence() {
     let project = tempfile::tempdir().unwrap();
@@ -154,6 +155,7 @@ fn enter_configures_project_scoped_persistence() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-storage")]
 #[test]
 fn enter_without_persistence_package_does_not_install_persistence() {
     let project = tempfile::tempdir().unwrap();
@@ -173,6 +175,7 @@ fn enter_without_persistence_package_does_not_install_persistence() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-storage")]
 #[test]
 fn enter_uses_manifest_save_slot_limit() {
     let project = tempfile::tempdir().unwrap();
@@ -194,6 +197,7 @@ fn enter_uses_manifest_save_slot_limit() {
     assert_eq!(manager.max_save_slots(), 2);
 }
 
+#[cfg(feature = "editor-package-acacia-storage")]
 #[test]
 fn enter_rejects_protected_persistence_without_downgrading() {
     let project = tempfile::tempdir().unwrap();

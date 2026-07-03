@@ -101,7 +101,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
 }
 
 pub(super) fn configure_play_persistence(
-    app: &mut App,
+    _app: &mut App,
     project_root: &Path,
 ) -> Result<(), PlayError> {
     let manifest = load_manifest(project_root, "play mode persistence")?;
@@ -110,41 +110,41 @@ pub(super) fn configure_play_persistence(
             "failed to resolve engine packages for play mode persistence: {err}"
         ))
     })?;
-    if !packages.contains("acacia-storage") {
-        return Ok(());
-    }
+    let _ = (&manifest, &packages);
+    #[cfg(feature = "editor-package-acacia-storage")]
+    if packages.contains("acacia-storage") {
+        let encryption = manifest
+            .persistence
+            .encryption
+            .parse::<acacia_storage::PersistenceEncryption>()
+            .map_err(|err| {
+                PlayError::backend(format!(
+                    "invalid play mode persistence encryption config: {err}"
+                ))
+            })?;
+        let integrity = manifest
+            .persistence
+            .integrity
+            .parse::<acacia_storage::PersistenceIntegrity>()
+            .map_err(|err| {
+                PlayError::backend(format!(
+                    "invalid play mode persistence integrity config: {err}"
+                ))
+            })?;
+        if encryption != acacia_storage::PersistenceEncryption::None
+            || integrity != acacia_storage::PersistenceIntegrity::None
+        {
+            return Err(PlayError::backend(
+                "editor play mode persistence does not support protected save data yet; set persistence encryption and integrity to 'none' for play mode",
+            ));
+        }
 
-    let encryption = manifest
-        .persistence
-        .encryption
-        .parse::<acacia_storage::PersistenceEncryption>()
-        .map_err(|err| {
-            PlayError::backend(format!(
-                "invalid play mode persistence encryption config: {err}"
-            ))
-        })?;
-    let integrity = manifest
-        .persistence
-        .integrity
-        .parse::<acacia_storage::PersistenceIntegrity>()
-        .map_err(|err| {
-            PlayError::backend(format!(
-                "invalid play mode persistence integrity config: {err}"
-            ))
-        })?;
-    if encryption != acacia_storage::PersistenceEncryption::None
-        || integrity != acacia_storage::PersistenceIntegrity::None
-    {
-        return Err(PlayError::backend(
-            "editor play mode persistence does not support protected save data yet; set persistence encryption and integrity to 'none' for play mode",
-        ));
+        let root = project_root.join(".acacia").join("play-user-data");
+        _app.world
+            .insert_resource(acacia_storage::PersistenceManager::filesystem(
+                root,
+                manifest.persistence.max_save_slots,
+            ));
     }
-
-    let root = project_root.join(".acacia").join("play-user-data");
-    app.world
-        .insert_resource(acacia_storage::PersistenceManager::filesystem(
-            root,
-            manifest.persistence.max_save_slots,
-        ));
     Ok(())
 }
