@@ -59,7 +59,10 @@ editor-package-acacia-physics2d = [
     "acacia-tilemap?/physics-2d",
     "acacia-vfx?/physics-2d",
 ]
-editor-package-acacia-physics3d = ["dep:acacia-physics"]
+editor-package-acacia-physics3d = [
+    "dep:acacia-physics",
+    "acacia-vfx?/physics-3d",
+]
 editor-package-acacia-cloth = [
     "editor-package-acacia-render3d",
     "editor-package-acacia-physics3d",

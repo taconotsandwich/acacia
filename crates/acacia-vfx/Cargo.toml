@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-default = ["particles2d", "particles3d", "physics-2d"]
+default = ["particles2d", "particles3d", "physics-2d", "physics-3d"]
 particles2d = ["dep:acacia-render2d"]
 particles3d = []
 # 2D particle collision against the physics world. Off unless the
@@ -12,6 +12,11 @@ particles3d = []
 # particle packages does not drag in acacia-physics2d. Mirrors the
 # acacia-tilemap crate's physics-2d gate.
 physics-2d = ["dep:acacia-physics2d"]
+# 3D particle collision against the physics world. Off unless the
+# acacia-physics3d engine package weakly re-enables it, so enabling only the
+# particle packages does not drag in acacia-physics. Mirrors the physics-2d
+# gate above.
+physics-3d = ["dep:acacia-physics"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
@@ -21,7 +26,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
-acacia-physics = { path = "../acacia-physics" }
+acacia-physics = { path = "../acacia-physics", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }

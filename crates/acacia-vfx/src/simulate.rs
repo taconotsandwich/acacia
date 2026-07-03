@@ -36,7 +36,9 @@ use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::{Active, EventWriter, GlobalTransform3D, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
+#[cfg(feature = "physics-3d")]
 use acacia_physics::queries::{PhysicsQueryFilter, QueryTriggerMode};
+#[cfg(feature = "physics-3d")]
 use acacia_physics::PhysicsWorld;
 #[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 use acacia_physics2d::{
@@ -147,10 +149,12 @@ where
     pub collision_provider: Option<&'a dyn CollisionProvider>,
 }
 
+#[cfg(feature = "physics-3d")]
 struct PhysicsCollisionProvider3D<'a> {
     world: &'a PhysicsWorld,
 }
 
+#[cfg(feature = "physics-3d")]
 impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
     fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
         let delta = curr - prev;
@@ -642,7 +646,7 @@ pub fn particle_simulate_3d(
     mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform3D), Active>,
     time: Option<Res<'_, Time>>,
     server: Option<Res<'_, AssetServer>>,
-    physics: Option<Res<'_, PhysicsWorld>>,
+    #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
     mut mesh_cache: ResMut<'_, crate::shape::MeshSampleDataCache>,
     mut death_writer: EventWriter<'_, ParticleDeathEvent>,
@@ -652,9 +656,18 @@ pub fn particle_simulate_3d(
     let Some(server) = server else {
         return;
     };
+    #[cfg(feature = "physics-3d")]
     let collision_provider = physics
         .as_ref()
         .map(|world| PhysicsCollisionProvider3D { world: &**world });
+    #[cfg(feature = "physics-3d")]
+    let collision_provider = collision_provider
+        .as_ref()
+        .map(|provider| provider as &dyn CollisionProvider);
+    // Without the physics-3d gate there is no 3D collision backend; particles
+    // simulate with collision disabled.
+    #[cfg(not(feature = "physics-3d"))]
+    let collision_provider: Option<&dyn CollisionProvider> = None;
     for (emitter, transform) in emitters.iter_mut() {
         let Some(effect) = resolve_effect(&server, emitter.effect.id()) else {
             continue;
@@ -682,9 +695,7 @@ pub fn particle_simulate_3d(
             true,
             budget.as_deref_mut(),
             mesh_data,
-            collision_provider
-                .as_ref()
-                .map(|provider| provider as &dyn CollisionProvider),
+            collision_provider,
         );
         if effect.events.death {
             for event in emitter.drain_death_events() {
