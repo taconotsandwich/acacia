@@ -1,4 +1,3 @@
-
 //! Coverage for `camera_render_jobs` guard branches not hit by the tests in
 //! the module above: disabled cameras, an empty camera set, and overlay
 //! cameras when no `CameraOverlayStack` resource exists.

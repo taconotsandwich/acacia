@@ -56,7 +56,11 @@ fn component_registration_uniqueness() {
 
     let registered = world
         .get_resource::<acacia_scripting_core::ScriptTypeMap>()
-        .map(|m| m.is_registered(acacia_scripting_core::script_host::ScriptTypeId(0xCAFE_BABE_1234_5678)))
+        .map(|m| {
+            m.is_registered(acacia_scripting_core::script_host::ScriptTypeId(
+                0xCAFE_BABE_1234_5678,
+            ))
+        })
         .unwrap_or(false);
     assert!(
         registered,

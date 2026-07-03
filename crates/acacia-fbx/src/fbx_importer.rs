@@ -36,10 +36,10 @@ use uuid::Uuid;
 mod geometry;
 mod materials;
 mod settings;
-#[cfg(all(test, feature = "mesh"))]
-use geometry::{compute_bounds, deduplicate_vertices};
 #[cfg(feature = "mesh")]
 use geometry::extract_meshes;
+#[cfg(all(test, feature = "mesh"))]
+use geometry::{compute_bounds, deduplicate_vertices};
 use materials::{
     collect_fbx_diagnostics, extract_materials, extract_referenced_texture_files,
     first_material_by_geometry, MeshAssetBinding,

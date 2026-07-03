@@ -5,7 +5,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportOutput, ImportResult, Importer};
+use acacia_asset::{
+    hash_file, AssetRegistryError, ImportContext, ImportOutput, ImportResult, Importer,
+};
 
 use crate::terrain_settings::{TerrainImportRole, TerrainImportSettings};
 
@@ -116,9 +118,11 @@ pub(crate) fn try_import_terrain_source_image(
         return Ok(None);
     }
 
-    let base_dir = source.parent().unwrap_or_else(|| Path::new(".")).to_path_buf();
-    let heightmap =
-        acacia_terrain_import::load_image(&source, "heightmap").map_err(import_err)?;
+    let base_dir = source
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .to_path_buf();
+    let heightmap = acacia_terrain_import::load_image(&source, "heightmap").map_err(import_err)?;
 
     let mut splatmaps = Vec::with_capacity(settings.splatmaps.len());
     for relative in &settings.splatmaps {
@@ -140,10 +144,7 @@ pub(crate) fn try_import_terrain_source_image(
         Some(relative) => {
             let path = base_dir.join(relative);
             ctx.add_input_file(path.clone());
-            Some(
-                acacia_terrain_import::load_image(&path, "detail_density")
-                    .map_err(import_err)?,
-            )
+            Some(acacia_terrain_import::load_image(&path, "detail_density").map_err(import_err)?)
         }
         None => None,
     };
@@ -228,8 +229,8 @@ fn import_split_tiles(
     detail_density: Option<&image::DynamicImage>,
 ) -> Result<Vec<ImportOutput>, AssetRegistryError> {
     let resolution = settings.resolution;
-    let h_tiles =
-        acacia_terrain_import::split_master_image(heightmap, split, resolution).map_err(import_err)?;
+    let h_tiles = acacia_terrain_import::split_master_image(heightmap, split, resolution)
+        .map_err(import_err)?;
     let splat_tile_sets: Vec<Vec<_>> = splatmaps
         .iter()
         .map(|s| acacia_terrain_import::split_master_image(s, split, resolution))

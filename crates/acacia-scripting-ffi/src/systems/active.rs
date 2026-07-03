@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_scripting_core::script_host::CallbackMask;
 use acacia_ecs::world::World;
 use acacia_ecs::Resource;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::script_commands;
+use acacia_scripting_core::script_host::CallbackMask;
 
 use super::slots::{collect_script_slots_into, ScriptDispatchScratch};
 

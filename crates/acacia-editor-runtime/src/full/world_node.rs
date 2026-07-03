@@ -3,7 +3,6 @@ use std::path::Path;
 use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_core::Entity;
 use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
-use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields, ScriptTypeId, ScriptTypeMap};
 use acacia_editor::play::{PlayError, PlayLog, PlayLogLevel};
 use acacia_node::file::{
     component_storage_key, decode_component_fields, encode_component_payload,
@@ -14,6 +13,7 @@ use acacia_node::{
     NodeComponentDescriptor, NodeComponentRegistry, NodeData, NodeFile,
 };
 use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
+use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields, ScriptTypeId, ScriptTypeMap};
 use glam::{Quat, Vec2, Vec3};
 
 pub(super) fn apply_to_live_world(world: &mut World, node: &NodeData) -> Result<(), PlayError> {

@@ -39,9 +39,8 @@ pub use plugin::{
     load_node_file_into_world_with_sources, load_node_into_world, loaded_node_id_for_root,
     mark_node_entities, mark_node_entity, mark_node_subtree, node_dimension,
     register_layers_node_descriptor, register_node_runtime_components,
-    remove_loaded_node_owner_subtree, save_world_node, unload_node,
-    validate_dimension_edge_kinds, LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension,
-    NodeMarker, NodePlugin,
+    remove_loaded_node_owner_subtree, save_world_node, unload_node, validate_dimension_edge_kinds,
+    LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, NodeMarker, NodePlugin,
 };
 pub use registry::{
     default_descriptor_key_for_component, default_descriptor_ref_for_component, AssetDependencyFn,

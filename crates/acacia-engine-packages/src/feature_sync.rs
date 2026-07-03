@@ -558,8 +558,12 @@ mod tests {
             ),
         ]);
 
-        let mismatches =
-            crate_ownership_mismatches("acacia-fake-leaf", &["acacia-render3d"], &dependencies, &owners);
+        let mismatches = crate_ownership_mismatches(
+            "acacia-fake-leaf",
+            &["acacia-render3d"],
+            &dependencies,
+            &owners,
+        );
 
         assert!(
             mismatches.is_empty(),
@@ -585,10 +589,18 @@ mod tests {
             },
         )]);
 
-        let mismatches =
-            crate_ownership_mismatches("acacia-fake-leaf", &["acacia-render3d"], &dependencies, &owners);
+        let mismatches = crate_ownership_mismatches(
+            "acacia-fake-leaf",
+            &["acacia-render3d"],
+            &dependencies,
+            &owners,
+        );
 
-        assert_eq!(mismatches.len(), 1, "expected exactly one mismatch: {mismatches:?}");
+        assert_eq!(
+            mismatches.len(),
+            1,
+            "expected exactly one mismatch: {mismatches:?}"
+        );
         assert!(mismatches[0].contains("acacia-fake-unreachable"));
     }
 
@@ -613,8 +625,12 @@ mod tests {
             },
         )]);
 
-        let mismatches =
-            crate_ownership_mismatches("acacia-fake-leaf", &["acacia-render2d"], &dependencies, &owners);
+        let mismatches = crate_ownership_mismatches(
+            "acacia-fake-leaf",
+            &["acacia-render2d"],
+            &dependencies,
+            &owners,
+        );
 
         assert!(
             mismatches.is_empty(),

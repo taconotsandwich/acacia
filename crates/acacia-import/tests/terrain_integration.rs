@@ -135,7 +135,10 @@ detail_density = "detail.png"
     })
     .expect("direct import_tile");
     let written = fs::read(&result.outputs[0].output_path).expect("read output blob");
-    assert_eq!(written, expected, "pipeline blob differs from direct library call");
+    assert_eq!(
+        written, expected,
+        "pipeline blob differs from direct library call"
+    );
     assert_eq!(result.outputs[0].output_hash, hash_bytes(&expected));
 
     // Companion images must land in the fingerprint inputs so edits to them
@@ -204,10 +207,16 @@ fn split_sidecar_emits_primary_and_subasset_tiles() {
         let output = &result.outputs[i];
         assert_eq!(output.type_name, "TerrainTileData");
         if i > 0 {
-            assert_eq!(output.subasset.as_deref(), Some(format!("tile/x{x}-y{y}").as_str()));
+            assert_eq!(
+                output.subasset.as_deref(),
+                Some(format!("tile/x{x}-y{y}").as_str())
+            );
         }
         let written = fs::read(&output.output_path).expect("read tile blob");
-        assert_eq!(written, expected, "tile ({x}, {y}) differs from direct library call");
+        assert_eq!(
+            written, expected,
+            "tile ({x}, {y}) differs from direct library call"
+        );
     }
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -225,7 +234,9 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain() {
     fs::create_dir_all(&terrain_dir).expect("terrain dir");
     let resolution = 5u32;
     let height_png = terrain_dir.join("height.png");
-    write_luma_png(&height_png, resolution, |x, y| ((x * 11 + y * 3) % 241) as u8);
+    write_luma_png(&height_png, resolution, |x, y| {
+        ((x * 11 + y * 3) % 241) as u8
+    });
     fs::write(
         terrain_dir.join("height.png.terrainimport"),
         "role = \"heightmap\"\nresolution = 5\n",
@@ -255,7 +266,10 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain() {
         .lookup_by_path("terrain/height.png")
         .expect("heightmap registry entry")
         .id;
-    let height_entry = pipeline.manifest().get(height_id).expect("heightmap manifest");
+    let height_entry = pipeline
+        .manifest()
+        .get(height_id)
+        .expect("heightmap manifest");
     assert_eq!(height_entry.output_hash, hash_bytes(&expected_tile));
 
     let terrain_id = pipeline
@@ -263,7 +277,10 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain() {
         .lookup_by_path("world.terrain")
         .expect("terrain registry entry")
         .id;
-    let terrain_entry = pipeline.manifest().get(terrain_id).expect("terrain manifest");
+    let terrain_entry = pipeline
+        .manifest()
+        .get(terrain_id)
+        .expect("terrain manifest");
     assert_eq!(terrain_entry.output_hash, hash_bytes(terrain_payload));
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -279,7 +296,9 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     let asset_dir = temp_dir("noop");
     let cache_dir = temp_dir("noop-cache");
     let resolution = 5u32;
-    write_luma_png(&asset_dir.join("height.png"), resolution, |x, _| (x * 17) as u8);
+    write_luma_png(&asset_dir.join("height.png"), resolution, |x, _| {
+        (x * 17) as u8
+    });
     write_rgba_png(&asset_dir.join("splat0.png"), resolution, [0, 128, 0, 255]);
     fs::write(
         asset_dir.join("height.png.terrainimport"),
@@ -304,7 +323,9 @@ fn editing_terrain_sidecar_triggers_reimport() {
     let asset_dir = temp_dir("sidecar-edit");
     let cache_dir = temp_dir("sidecar-edit-cache");
     let resolution = 5u32;
-    write_luma_png(&asset_dir.join("height.png"), resolution, |_, y| (y * 31) as u8);
+    write_luma_png(&asset_dir.join("height.png"), resolution, |_, y| {
+        (y * 31) as u8
+    });
     let sidecar = asset_dir.join("height.png.terrainimport");
     fs::write(&sidecar, "role = \"heightmap\"\nresolution = 5\n").expect("sidecar v1");
 
@@ -335,7 +356,10 @@ fn editing_terrain_sidecar_triggers_reimport() {
         .expect("manifest entry")
         .input_fingerprint
         .clone();
-    assert_ne!(fp_before, fp_after, "sidecar edit should change fingerprint");
+    assert_ne!(
+        fp_before, fp_after,
+        "sidecar edit should change fingerprint"
+    );
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();

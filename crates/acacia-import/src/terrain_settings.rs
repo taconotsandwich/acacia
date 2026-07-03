@@ -147,7 +147,10 @@ mod tests {
     fn sidecar_path_appends_terrainimport_extension() {
         let source = Path::new("/assets/terrain/height.png");
         let sidecar = sidecar_path(source).expect("sidecar path");
-        assert_eq!(sidecar, Path::new("/assets/terrain/height.png.terrainimport"));
+        assert_eq!(
+            sidecar,
+            Path::new("/assets/terrain/height.png.terrainimport")
+        );
     }
 
     #[test]
@@ -219,6 +222,9 @@ resolution = 513
 
     #[test]
     fn default_heightmap_format_is_r16unorm() {
-        assert_eq!(TerrainHeightmapFormat::default(), TerrainHeightmapFormat::R16Unorm);
+        assert_eq!(
+            TerrainHeightmapFormat::default(),
+            TerrainHeightmapFormat::R16Unorm
+        );
     }
 }

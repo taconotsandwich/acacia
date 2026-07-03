@@ -1,10 +1,10 @@
 use acacia_core::Entity;
-use acacia_scripting_core::script_slot::ScriptSlot;
-use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_ecs::world::World;
 use acacia_physics::events::{CollisionEvent, CollisionEventKind, TriggerEvent, TriggerEventKind};
 use acacia_physics::PhysicsWorld;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
+use acacia_scripting_core::script_slot::ScriptSlot;
+use acacia_scripting_core::script_type_map::ScriptTypeMap;
 
 use super::FfiContactPoint;
 

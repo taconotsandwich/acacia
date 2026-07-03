@@ -232,7 +232,8 @@ fn clear_serialized_reload_snapshot(
 
 fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Result<usize, String> {
     let slots = {
-        let Some(script_types) = world.get_resource::<acacia_scripting_core::ScriptTypeMap>() else {
+        let Some(script_types) = world.get_resource::<acacia_scripting_core::ScriptTypeMap>()
+        else {
             return Ok(0);
         };
         let pairs: Vec<_> = script_types.iter_script_components().copied().collect();

@@ -1,10 +1,10 @@
 use std::collections::HashSet;
 
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_scripting_core::script_slot::ScriptSlot;
-use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_ecs::world::World;
 use acacia_ecs::Resource;
+use acacia_scripting_core::script_slot::ScriptSlot;
+use acacia_scripting_core::script_type_map::ScriptTypeMap;
 
 /// Snapshot of a single script slot used for sorted dispatch.
 pub(super) struct SlotSnapshot {

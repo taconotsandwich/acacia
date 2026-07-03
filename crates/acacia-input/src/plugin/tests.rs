@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::control_path::DeviceId;
 use crate::provider::MockProvider;

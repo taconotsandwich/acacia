@@ -1,6 +1,6 @@
+use acacia_ecs::world::World;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_ecs::world::World;
 use acacia_scripting_core::{DynamicFieldEncoding, DynamicScriptFields, PendingScriptFields};
 
 use super::*;
