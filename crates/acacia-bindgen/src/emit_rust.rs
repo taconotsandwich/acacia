@@ -295,6 +295,19 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
             "acacia-render2d".to_string(),
         ]);
     }
+    // Blend-shape entry points on SkinnedMeshRenderer are only compiled when
+    // acacia-scripting-ffi's `mesh_renderer::skinned::blend_shapes` submodule
+    // is present, which additionally requires `acacia-animation` on top of
+    // the `acacia-render3d` gate that covers the rest of
+    // `acacia_skinned_mesh_renderer_*` (skin matrices/influences).
+    if function.name.starts_with("acacia_skinned_mesh_renderer")
+        && function.name.contains("blend_shape")
+    {
+        return FfiRetentionCfg::All(vec![
+            "acacia-render3d".to_string(),
+            "acacia-animation".to_string(),
+        ]);
+    }
     let package = function.package.trim();
     if !package.is_empty() {
         return retainable_package(package)

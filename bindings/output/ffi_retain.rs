@@ -1294,25 +1294,25 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_skeleton_bone_count();
         #[cfg(feature = "acacia-animation")]
         fn acacia_skeleton_get_bone_index();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
         fn acacia_skinned_mesh_renderer_clear_blend_shape_weights();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
         fn acacia_skinned_mesh_renderer_find_blend_shape();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
         fn acacia_skinned_mesh_renderer_get_blend_shape_count();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
         fn acacia_skinned_mesh_renderer_get_blend_shape_name();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
         fn acacia_skinned_mesh_renderer_get_blend_shape_weight();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
         fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index();
         #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_get_skin_influence_count();
         #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_get_skin_matrix_count();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
         fn acacia_skinned_mesh_renderer_set_blend_shape_weight();
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
         fn acacia_skinned_mesh_renderer_set_blend_shape_weight_index();
         #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_set_skin_influences();
@@ -2914,25 +2914,25 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_skeleton_bone_count as *const () as usize);
     #[cfg(feature = "acacia-animation")]
     black_box(acacia_skeleton_get_bone_index as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
     black_box(acacia_skinned_mesh_renderer_clear_blend_shape_weights as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
     black_box(acacia_skinned_mesh_renderer_find_blend_shape as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
     black_box(acacia_skinned_mesh_renderer_get_blend_shape_count as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
     black_box(acacia_skinned_mesh_renderer_get_blend_shape_name as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
     black_box(acacia_skinned_mesh_renderer_get_blend_shape_weight as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
     black_box(acacia_skinned_mesh_renderer_get_blend_shape_weight_index as *const () as usize);
     #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_get_skin_influence_count as *const () as usize);
     #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_get_skin_matrix_count as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
     black_box(acacia_skinned_mesh_renderer_set_blend_shape_weight as *const () as usize);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
     black_box(acacia_skinned_mesh_renderer_set_blend_shape_weight_index as *const () as usize);
     #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_set_skin_influences as *const () as usize);
