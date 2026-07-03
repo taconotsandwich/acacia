@@ -1,13 +1,30 @@
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-
-use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
-use slint::{Color, SharedString};
+use acacia_editor::state::EditorPanelSnapshot;
 
 use crate::InspectorRow;
 
-use super::asset_structure::selected_asset;
-use super::{blank_inspector_row, parse_swatch_color, vec_model};
+#[path = "ui_document/style_specs.rs"]
+mod style_specs;
+
+#[path = "ui_document/linked_stylesheet.rs"]
+mod linked_stylesheet;
+#[path = "ui_document/outline.rs"]
+mod outline;
+#[path = "ui_document/style_rows.rs"]
+mod style_rows;
+
+pub(super) use outline::{
+    is_ui_document_asset, read_ui_document_outline, ui_document_error_row,
+    ui_document_prepare_authoring_row, ui_document_target_asset,
+};
+#[allow(unused_imports)]
+pub(super) use style_rows::css_swatch_color;
+
+use linked_stylesheet::ui_document_stylesheet_rows;
+use outline::ui_document_element_detail_rows;
+use outline::{
+    read_ui_document_source, selected_ui_element, ui_document_element_row, ui_document_header_row,
+};
+use style_rows::ui_document_style_property_rows;
 
 #[derive(Debug)]
 pub(super) struct UiDocumentRows {
@@ -46,10 +63,6 @@ struct UiDocumentStyleSource {
     key: String,
     css: String,
 }
-
-#[path = "ui_document/style_specs.rs"]
-mod style_specs;
-use style_specs::{UiStyleEditor, UiStylePropertySpec, UI_STYLE_GROUPS};
 
 pub(super) fn ui_document_inspector_rows(
     snapshot: &EditorPanelSnapshot,
@@ -140,608 +153,99 @@ pub(super) fn ui_document_inspector_rows(
     })
 }
 
-pub(super) fn ui_document_target_asset<'a>(
-    snapshot: &'a EditorPanelSnapshot,
-) -> Option<&'a AssetEntry> {
-    if let Some(asset) = selected_asset(snapshot).filter(|asset| is_ui_document_asset(asset)) {
-        return Some(asset);
-    }
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn ui_document_sink_rows_are_split_by_concern() {
+        let root_src = include_str!("ui_document.rs");
+        let outline_src = include_str!("ui_document/outline.rs");
+        let linked_stylesheet_src = include_str!("ui_document/linked_stylesheet.rs");
+        let style_rows_src = include_str!("ui_document/style_rows.rs");
 
-    match snapshot.inspector_target_type.as_str() {
-        "asset" => snapshot
-            .assets
-            .iter()
-            .find(|asset| asset.id == snapshot.inspector_target_id && is_ui_document_asset(asset)),
-        "node" => {
-            let node = snapshot
-                .nodes
-                .iter()
-                .find(|node| node.id == snapshot.inspector_target_id)?;
-            let document_id = node
-                .components
-                .get("UICanvas")
-                .and_then(toml::Value::as_table)
-                .and_then(|table| table.get("Document"))
-                .and_then(toml::Value::as_str)
-                .filter(|value| !value.trim().is_empty())?;
-            snapshot
-                .assets
-                .iter()
-                .find(|asset| asset.id == document_id && is_ui_document_asset(asset))
-        }
-        _ => None,
-    }
-}
-
-pub(super) fn is_ui_document_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "UIDocument" || ui_document_source_path(&asset.path).is_some()
-}
-
-fn ui_document_source_path(path: &str) -> Option<String> {
-    let source = path.split_once('#').map(|(file, _)| file).unwrap_or(path);
-    let ext = Path::new(source)
-        .extension()
-        .and_then(|value| value.to_str())?;
-    matches!(ext, "html" | "htm").then(|| source.to_string())
-}
-
-pub(super) fn read_ui_document_outline(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-) -> Result<Vec<acacia_editor::ui_document::UiDocumentOutlineRow>, String> {
-    let (_source_file, markup) = read_ui_document_source(snapshot, asset)?;
-    let root =
-        acacia_editor::ui_document::parse_ui_document(&markup).map_err(|err| err.to_string())?;
-    Ok(acacia_editor::ui_document::outline_rows(&root))
-}
-
-fn read_ui_document_source(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-) -> Result<(PathBuf, String), String> {
-    let source = ui_document_source_path(&asset.path)
-        .ok_or_else(|| format!("Asset {} is not a UIDocument source.", asset.id))?;
-    let source_file = project_source_file(&snapshot.project_path, &source)
-        .ok_or_else(|| format!("UI document source '{source}' was not found."))?;
-    let markup = std::fs::read_to_string(&source_file)
-        .map_err(|err| format!("Failed to read {}: {err}", source_file.display()))?;
-    Ok((source_file, markup))
-}
-
-fn ui_document_style_sources(
-    snapshot: &EditorPanelSnapshot,
-    source_file: &Path,
-    markup: &str,
-) -> Result<Vec<UiDocumentStyleSource>, String> {
-    let mut sources = acacia_editor::ui_document::embedded_style_blocks(markup)
-        .into_iter()
-        .map(|block| UiDocumentStyleSource {
-            kind: acacia_editor::ui_document::UiStyleSourceKind::EmbeddedStyle,
-            key: format!("style:{}", block.index),
-            css: block.css,
-        })
-        .collect::<Vec<_>>();
-
-    let hrefs = acacia_editor::ui_document::linked_stylesheet_hrefs(markup)
-        .map_err(|err| err.to_string())?;
-    for href in hrefs {
-        let css = read_linked_stylesheet(&snapshot.project_path, source_file, &href)?;
-        sources.push(UiDocumentStyleSource {
-            kind: acacia_editor::ui_document::UiStyleSourceKind::LinkedStylesheet,
-            key: href,
-            css,
-        });
-    }
-
-    Ok(sources)
-}
-
-pub(super) fn project_source_file(project_path: &str, source: &str) -> Option<PathBuf> {
-    let project_dir = Path::new(project_path);
-    for candidate in [
-        project_dir.join(source),
-        project_dir.join("assets").join(source),
-    ] {
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-    None
-}
-
-fn selected_ui_element<'a>(
-    outline: &'a [acacia_editor::ui_document::UiDocumentOutlineRow],
-    asset_id: &str,
-    requested_asset_id: &str,
-    requested_element_id: &str,
-) -> Option<&'a acacia_editor::ui_document::UiDocumentOutlineRow> {
-    if requested_asset_id == asset_id {
-        if let Some(row) = outline.iter().find(|row| row.id == requested_element_id) {
-            return Some(row);
-        }
-    }
-    outline.first()
-}
-
-fn ui_document_style_property_rows(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-    source_file: &Path,
-    markup: &str,
-    root: &acacia_editor::ui_document::UiDocumentElement,
-    selected: &acacia_editor::ui_document::UiDocumentOutlineRow,
-) -> Vec<InspectorRow> {
-    let sources = match ui_document_style_sources(snapshot, source_file, markup) {
-        Ok(sources) => sources,
-        Err(message) => return vec![ui_style_error_row(asset, selected, &message)],
-    };
-    let source_refs = sources
-        .iter()
-        .map(|source| acacia_editor::ui_document::UiStylesheetSource {
-            kind: source.kind,
-            key: source.key.as_str(),
-            css: source.css.as_str(),
-        })
-        .collect::<Vec<_>>();
-    let resolved = match acacia_editor::ui_document::resolve_element_style_properties(
-        root,
-        selected.id.as_str(),
-        &source_refs,
-    ) {
-        Ok(properties) => properties,
-        Err(err) => return vec![ui_style_error_row(asset, selected, &err.to_string())],
-    };
-    let by_property = resolved
-        .into_iter()
-        .map(|property| (property.property.clone(), property))
-        .collect::<HashMap<_, _>>();
-    let add_selector =
-        acacia_editor::ui_document::css_selector_for_element(root, selected.id.as_str()).ok();
-    let mut rows = Vec::new();
-
-    for group in UI_STYLE_GROUPS {
-        rows.push(ui_style_section_row(group.title, group.summary));
-        for property in group.properties {
-            rows.push(ui_style_property_row(
-                asset,
-                selected,
-                group.title,
-                property,
-                by_property.get(property.property),
-                add_selector.as_deref(),
-            ));
-        }
-    }
-
-    rows.push(ui_style_section_row("CSS Source", "Advanced"));
-    rows.push(ui_style_note_row(
-        asset,
-        selected,
-        "Target Rule",
-        add_selector
-            .as_deref()
-            .unwrap_or("Add an id attribute before creating new style properties."),
-    ));
-    if sources.is_empty() {
-        rows.push(ui_style_note_row(
-            asset,
-            selected,
-            "Stylesheets",
-            "No embedded or linked CSS. New properties will create an embedded style block.",
-        ));
-    } else {
-        for source in sources {
-            rows.push(ui_style_note_row(
-                asset,
-                selected,
-                match source.kind {
-                    acacia_editor::ui_document::UiStyleSourceKind::Inline => "Inline",
-                    acacia_editor::ui_document::UiStyleSourceKind::EmbeddedStyle => "Embedded",
-                    acacia_editor::ui_document::UiStyleSourceKind::LinkedStylesheet => "Linked",
-                },
-                &source.key,
-            ));
-        }
-    }
-
-    rows
-}
-
-fn ui_document_header_row(asset: &AssetEntry, collapsed: bool) -> InspectorRow {
-    let mut row = blank_inspector_row("ui-section-header");
-    row.group = SharedString::from("Asset Structure");
-    row.value = SharedString::from(asset.name.as_str());
-    row.field_key = SharedString::from(asset.id.as_str());
-    row.component = SharedString::from("__ui-document");
-    row.collapsed = collapsed;
-    row
-}
-
-fn ui_document_element_row(
-    asset: &AssetEntry,
-    outline: &acacia_editor::ui_document::UiDocumentOutlineRow,
-    selected_element_id: &str,
-) -> InspectorRow {
-    let mut row = blank_inspector_row("ui-element");
-    row.group = SharedString::from("Asset Structure");
-    row.name = SharedString::from(outline.label.as_str());
-    row.value = SharedString::from(outline.text.as_str());
-    row.field_key = SharedString::from(outline.id.as_str());
-    row.raw_value = SharedString::from(asset.id.as_str());
-    row.value_x = SharedString::from(outline.tag.as_str());
-    row.value_y = SharedString::from(outline.classes.as_str());
-    row.value_z = SharedString::from(outline.inline_style.as_str());
-    row.array_index = outline.depth;
-    row.fixed_size = outline.has_children;
-    row.is_modified = outline.id == selected_element_id;
-    row
-}
-
-fn ui_document_element_detail_rows(
-    asset: &AssetEntry,
-    selected: &acacia_editor::ui_document::UiDocumentOutlineRow,
-) -> Vec<InspectorRow> {
-    vec![
-        ui_document_detail_row(asset, selected, "Tag", "tag", selected.tag.as_str(), false),
-        ui_document_detail_row(
-            asset,
-            selected,
-            "Text",
-            "text",
-            selected.text.as_str(),
-            true,
-        ),
-        ui_document_detail_row(
-            asset,
-            selected,
-            "Classes",
-            "class",
-            selected.classes.as_str(),
-            true,
-        ),
-        ui_document_detail_row(
-            asset,
-            selected,
-            "Inline Style",
-            "style",
-            selected.inline_style.as_str(),
-            true,
-        ),
-    ]
-}
-
-fn ui_document_stylesheet_rows(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-) -> Vec<InspectorRow> {
-    let Ok((source_file, markup)) = read_ui_document_source(snapshot, asset) else {
-        return Vec::new();
-    };
-    let hrefs = match acacia_editor::ui_document::linked_stylesheet_hrefs(&markup) {
-        Ok(hrefs) => hrefs,
-        Err(err) => {
-            return vec![ui_stylesheet_error_row(
-                asset,
-                "Stylesheet",
-                &err.to_string(),
-            )];
-        }
-    };
-    if hrefs.is_empty() {
-        return Vec::new();
-    }
-
-    let mut rows = Vec::new();
-    for href in hrefs {
-        match read_linked_stylesheet(&snapshot.project_path, &source_file, &href) {
-            Ok(css) => {
-                let rules = acacia_editor::ui_document::stylesheet_rules(&css);
-                rows.push(ui_stylesheet_header_row(asset, &href, rules.len()));
-                if rules.is_empty() {
-                    rows.push(ui_stylesheet_note_row(
-                        asset,
-                        &href,
-                        "Rules",
-                        "No editable selector rules.",
-                    ));
-                    continue;
-                }
-                for rule in rules {
-                    rows.push(ui_stylesheet_field_row(
-                        asset,
-                        &href,
-                        "Selector",
-                        &format!("selector:{}", rule.index),
-                        &rule.selector,
-                    ));
-                    for declaration in rule.declarations {
-                        rows.push(ui_stylesheet_field_row(
-                            asset,
-                            &href,
-                            &declaration.property,
-                            &format!("decl:{}:{}", rule.index, declaration.index),
-                            &declaration.value,
-                        ));
-                    }
-                }
-            }
-            Err(message) => {
-                rows.push(ui_stylesheet_error_row(asset, &href, &message));
-            }
-        }
-    }
-    rows
-}
-
-fn read_linked_stylesheet(
-    project_path: &str,
-    ui_document_file: &Path,
-    href: &str,
-) -> Result<String, String> {
-    let stylesheet_file = resolve_linked_stylesheet_file(project_path, ui_document_file, href)?;
-    std::fs::read_to_string(&stylesheet_file)
-        .map_err(|err| format!("Failed to read {}: {err}", stylesheet_file.display()))
-}
-
-fn resolve_linked_stylesheet_file(
-    project_path: &str,
-    ui_document_file: &Path,
-    href: &str,
-) -> Result<PathBuf, String> {
-    let href = href.trim();
-    let href_path = Path::new(href);
-    let extension = href_path
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or_default();
-    if href.is_empty()
-        || href.contains("://")
-        || href.contains('?')
-        || href.contains('#')
-        || !href_path.is_relative()
-        || extension.to_ascii_lowercase() != "css"
-    {
-        return Err("Only project-local relative .css stylesheet hrefs are editable.".to_string());
-    }
-
-    let project_dir = Path::new(project_path);
-    let document_dir = ui_document_file.parent().unwrap_or(project_dir);
-    let candidate = document_dir.join(href_path);
-    if !candidate.is_file() {
-        return Err(format!("Stylesheet file '{href}' was not found."));
-    }
-    let project_root = project_dir
-        .canonicalize()
-        .map_err(|err| format!("Failed to resolve project path: {err}"))?;
-    let canonical = candidate
-        .canonicalize()
-        .map_err(|err| format!("Failed to resolve stylesheet '{href}': {err}"))?;
-    if !canonical.starts_with(project_root) {
-        return Err("Stylesheet href must stay inside the project.".to_string());
-    }
-    Ok(candidate)
-}
-
-fn ui_stylesheet_header_row(asset: &AssetEntry, href: &str, rule_count: usize) -> InspectorRow {
-    let mut row = blank_inspector_row("none");
-    row.group = SharedString::from("Stylesheet");
-    row.name = SharedString::from(href);
-    row.value = SharedString::from(format!("{rule_count} rules"));
-    row.raw_value = SharedString::from(asset.id.as_str());
-    row.component = SharedString::from(href);
-    row
-}
-
-fn ui_stylesheet_field_row(
-    asset: &AssetEntry,
-    href: &str,
-    name: &str,
-    field: &str,
-    value: &str,
-) -> InspectorRow {
-    let mut row = blank_inspector_row("ui-stylesheet-field");
-    row.group = SharedString::from(format!("Stylesheet: {href}"));
-    row.name = SharedString::from(name);
-    row.value = SharedString::from(value);
-    row.editable = true;
-    row.field_key = SharedString::from(field);
-    row.component = SharedString::from(href);
-    row.raw_value = SharedString::from(asset.id.as_str());
-    row
-}
-
-fn ui_stylesheet_note_row(asset: &AssetEntry, href: &str, name: &str, value: &str) -> InspectorRow {
-    let mut row = blank_inspector_row("none");
-    row.group = SharedString::from(format!("Stylesheet: {href}"));
-    row.name = SharedString::from(name);
-    row.value = SharedString::from(value);
-    row.raw_value = SharedString::from(asset.id.as_str());
-    row.component = SharedString::from(href);
-    row
-}
-
-fn ui_stylesheet_error_row(asset: &AssetEntry, href: &str, message: &str) -> InspectorRow {
-    let mut row = ui_stylesheet_note_row(asset, href, "Error", message);
-    row.is_modified = true;
-    row
-}
-
-fn ui_document_detail_row(
-    asset: &AssetEntry,
-    selected: &acacia_editor::ui_document::UiDocumentOutlineRow,
-    name: &str,
-    field: &str,
-    value: &str,
-    editable: bool,
-) -> InspectorRow {
-    let mut row = blank_inspector_row(if editable { "ui-element-field" } else { "none" });
-    row.group = SharedString::from("UI Element");
-    row.name = SharedString::from(name);
-    row.value = SharedString::from(value);
-    row.editable = editable;
-    row.field_key = SharedString::from(field);
-    row.component = SharedString::from(selected.id.as_str());
-    row.raw_value = SharedString::from(asset.id.as_str());
-    row
-}
-
-fn ui_style_section_row(title: &str, summary: &str) -> InspectorRow {
-    let mut row = blank_inspector_row("ui-style-section");
-    row.group = SharedString::from("UI Style");
-    row.name = SharedString::from(title);
-    row.value = SharedString::from(summary);
-    row
-}
-
-fn ui_style_property_row(
-    asset: &AssetEntry,
-    selected: &acacia_editor::ui_document::UiDocumentOutlineRow,
-    group: &str,
-    spec: &UiStylePropertySpec,
-    resolved: Option<&acacia_editor::ui_document::UiResolvedStyleProperty>,
-    add_selector: Option<&str>,
-) -> InspectorRow {
-    let mut row = blank_inspector_row(match spec.editor {
-        UiStyleEditor::Text => "ui-style-text",
-        UiStyleEditor::Enum(_) => "ui-style-enum",
-        UiStyleEditor::Color => "ui-style-color",
-    });
-    row.group = SharedString::from(group);
-    row.name = SharedString::from(spec.label);
-    row.value = SharedString::from(resolved.map(|style| style.value.as_str()).unwrap_or(""));
-    row.editable = resolved.is_some() || add_selector.is_some();
-    row.field_key = SharedString::from(spec.property);
-    row.component = SharedString::from(selected.id.as_str());
-    row.raw_value = SharedString::from(asset.id.as_str());
-    row.value_y = SharedString::from(
-        resolved
-            .map(ui_style_source_label)
-            .or_else(|| add_selector.map(|selector| format!("New rule {selector}")))
-            .unwrap_or_else(|| "Needs id".to_string()),
-    );
-    match spec.editor {
-        UiStyleEditor::Enum(variants) => {
-            row.variants = vec_model(
-                variants
-                    .iter()
-                    .map(|variant| SharedString::from(*variant))
-                    .collect(),
+        for module in [
+            ("ui_document/outline.rs", "mod outline;"),
+            ("ui_document/linked_stylesheet.rs", "mod linked_stylesheet;"),
+            ("ui_document/style_rows.rs", "mod style_rows;"),
+        ] {
+            let declaration = format!("{}{}{}{}", "#[path = \"", module.0, "\"]\n", module.1);
+            assert!(
+                root_src.contains(&declaration),
+                "ui document root must load `{}` through a focused module",
+                module.0
             );
-            row.selected_index = variants
-                .iter()
-                .position(|variant| *variant == row.value.as_str())
-                .map(|index| index as i32)
-                .unwrap_or(-1);
         }
-        UiStyleEditor::Color => {
-            row.swatch_color = css_swatch_color(row.value.as_str());
+
+        for helper in [
+            "ui_document_target_asset",
+            "is_ui_document_asset",
+            "ui_document_source_path",
+            "read_ui_document_outline",
+            "read_ui_document_source",
+            "selected_ui_element",
+            "ui_document_header_row",
+            "ui_document_element_row",
+            "ui_document_element_detail_rows",
+            "ui_document_detail_row",
+            "ui_document_error_row",
+            "ui_document_prepare_authoring_row",
+        ] {
+            let signature = format!("{}{}", "fn ", helper);
+            assert!(
+                !root_src.contains(&signature),
+                "ui document root must not own outline helper `{helper}`"
+            );
+            assert!(
+                outline_src.contains(&signature),
+                "outline module must own helper `{helper}`"
+            );
         }
-        UiStyleEditor::Text => {}
-    }
-    row
-}
 
-fn ui_style_note_row(
-    asset: &AssetEntry,
-    selected: &acacia_editor::ui_document::UiDocumentOutlineRow,
-    name: &str,
-    value: &str,
-) -> InspectorRow {
-    let mut row = blank_inspector_row("none");
-    row.group = SharedString::from("CSS Source");
-    row.name = SharedString::from(name);
-    row.value = SharedString::from(value);
-    row.component = SharedString::from(selected.id.as_str());
-    row.raw_value = SharedString::from(asset.id.as_str());
-    row
-}
-
-fn ui_style_error_row(
-    asset: &AssetEntry,
-    selected: &acacia_editor::ui_document::UiDocumentOutlineRow,
-    message: &str,
-) -> InspectorRow {
-    let mut row = ui_style_note_row(asset, selected, "Error", message);
-    row.is_modified = true;
-    row
-}
-
-fn ui_style_source_label(style: &acacia_editor::ui_document::UiResolvedStyleProperty) -> String {
-    match style.source_kind {
-        acacia_editor::ui_document::UiStyleSourceKind::Inline => "Inline style".to_string(),
-        acacia_editor::ui_document::UiStyleSourceKind::EmbeddedStyle
-        | acacia_editor::ui_document::UiStyleSourceKind::LinkedStylesheet => {
-            format!("{} {}", style.source_key, style.selector)
+        for helper in [
+            "ui_document_stylesheet_rows",
+            "read_linked_stylesheet",
+            "resolve_linked_stylesheet_file",
+            "ui_stylesheet_header_row",
+            "ui_stylesheet_field_row",
+            "ui_stylesheet_note_row",
+            "ui_stylesheet_error_row",
+        ] {
+            let signature = format!("{}{}", "fn ", helper);
+            assert!(
+                !root_src.contains(&signature),
+                "ui document root must not own linked stylesheet helper `{helper}`"
+            );
+            assert!(
+                linked_stylesheet_src.contains(&signature),
+                "linked stylesheet module must own helper `{helper}`"
+            );
         }
-    }
-}
 
-pub(super) fn css_swatch_color(value: &str) -> Color {
-    let value = value.trim();
-    if let Some(hex) = value.strip_prefix('#') {
-        return css_hex_swatch_color(hex);
-    }
-    match value.to_ascii_lowercase().as_str() {
-        "black" => Color::from_argb_u8(255, 0, 0, 0),
-        "white" => Color::from_argb_u8(255, 255, 255, 255),
-        "red" => Color::from_argb_u8(255, 255, 0, 0),
-        "green" => Color::from_argb_u8(255, 0, 128, 0),
-        "blue" => Color::from_argb_u8(255, 0, 0, 255),
-        "transparent" => Color::from_argb_u8(0, 0, 0, 0),
-        _ => parse_swatch_color(value),
-    }
-}
+        for helper in [
+            "ui_document_style_sources",
+            "ui_document_style_property_rows",
+            "ui_style_section_row",
+            "ui_style_property_row",
+            "ui_style_note_row",
+            "ui_style_error_row",
+            "ui_style_source_label",
+            "css_swatch_color",
+            "css_hex_swatch_color",
+        ] {
+            let signature = format!("{}{}", "fn ", helper);
+            assert!(
+                !root_src.contains(&signature),
+                "ui document root must not own style row helper `{helper}`"
+            );
+            assert!(
+                style_rows_src.contains(&signature),
+                "style rows module must own helper `{helper}`"
+            );
+        }
 
-fn css_hex_swatch_color(hex: &str) -> Color {
-    let expanded = match hex.len() {
-        3 | 4 => hex
-            .chars()
-            .flat_map(|channel| [channel, channel])
-            .collect::<String>(),
-        6 | 8 => hex.to_string(),
-        _ => return Color::from_argb_u8(0, 0, 0, 0),
-    };
-    let parsed = match u32::from_str_radix(&expanded, 16) {
-        Ok(parsed) => parsed,
-        Err(_) => return Color::from_argb_u8(0, 0, 0, 0),
-    };
-    match expanded.len() {
-        6 => Color::from_argb_u8(
-            255,
-            ((parsed >> 16) & 0xff) as u8,
-            ((parsed >> 8) & 0xff) as u8,
-            (parsed & 0xff) as u8,
-        ),
-        8 => Color::from_argb_u8(
-            (parsed & 0xff) as u8,
-            ((parsed >> 24) & 0xff) as u8,
-            ((parsed >> 16) & 0xff) as u8,
-            ((parsed >> 8) & 0xff) as u8,
-        ),
-        _ => Color::from_argb_u8(0, 0, 0, 0),
-    }
-}
-
-pub(super) fn ui_document_error_row(message: &str) -> InspectorRow {
-    let mut row = blank_inspector_row("none");
-    row.group = SharedString::from("Asset Structure");
-    if message.contains("missing required data-acacia-id") {
-        row.name = SharedString::from("Authoring IDs required");
-        row.value = SharedString::from(
-            "Add data-acacia-id to authored HTML elements before editing this hierarchy.",
+        let entrypoint = format!("{}{}(", "pub(super) fn ", "ui_document_inspector_rows");
+        assert!(
+            root_src.contains(&entrypoint),
+            "ui document root must keep the inspector rows entrypoint"
         );
-    } else {
-        row.name = SharedString::from("Error");
-        row.value = SharedString::from(message);
     }
-    row
-}
-
-pub(super) fn ui_document_prepare_authoring_row(asset: &AssetEntry) -> InspectorRow {
-    let mut row = blank_inspector_row("ui-authoring-action-row");
-    row.group = SharedString::from("Asset Structure");
-    row.name = SharedString::from("Authoring IDs");
-    row.value = SharedString::from("Add Authoring IDs");
-    row.raw_value = SharedString::from(asset.id.as_str());
-    row
 }
