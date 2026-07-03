@@ -14,7 +14,6 @@ use crate::change_detection::{ChangeDetection, ConsumerId};
 use crate::event::{Event, Events};
 use crate::multi_instance::MultiInstanceMap;
 use crate::resource::{Resource, Resources};
-use crate::script_host::ScriptHost;
 
 /// Type-erased hook callback that receives a mutable World reference and the
 /// target entity.
@@ -49,8 +48,6 @@ pub struct World {
     archetypes: Archetypes,
     /// Component type registry.
     component_registry: ComponentRegistry,
-    /// Script host for C# script instances.
-    script_host: ScriptHost,
     /// Singleton resource storage.
     resources: Resources,
     /// Event queues.
@@ -89,7 +86,6 @@ impl World {
             id_to_entity: HashMap::new(),
             archetypes,
             component_registry: ComponentRegistry::new(),
-            script_host: ScriptHost::new(),
             resources: Resources::new(),
             events: Events::new(),
             on_add_hooks: HashMap::new(),
@@ -665,14 +661,6 @@ impl World {
     #[inline]
     pub(crate) fn entity_meta(&self, entity: Entity) -> acacia_core::EntityMeta {
         self.entities[entity.index() as usize]
-    }
-
-    pub fn script_host(&self) -> &ScriptHost {
-        &self.script_host
-    }
-
-    pub fn script_host_mut(&mut self) -> &mut ScriptHost {
-        &mut self.script_host
     }
 
     /// Check whether an entity has a component of the given type by dynamic id.
@@ -1819,8 +1807,7 @@ impl World {
     /// re-populated by the caller if needed.
     ///
     /// Events are transient per-frame data, so the snapshot receives empty
-    /// event queues. The script host holds GC handles that are not
-    /// meaningfully cloneable from Rust, so it is also fresh.
+    /// event queues.
     pub fn snapshot(&self) -> Self {
         Self {
             entities: self.entities.clone(),
@@ -1830,7 +1817,6 @@ impl World {
             id_to_entity: self.id_to_entity.clone(),
             archetypes: self.archetypes.clone_deep(),
             component_registry: self.component_registry.clone(),
-            script_host: ScriptHost::new(),
             resources: Resources::new(),
             events: Events::new(),
             on_add_hooks: HashMap::new(),

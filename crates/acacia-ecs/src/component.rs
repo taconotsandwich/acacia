@@ -99,11 +99,6 @@ pub struct Health {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct Tag;
 
-/// Marker component placed on entities that have script instances attached
-/// via `ScriptHost`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
-pub struct ScriptBinding;
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -118,7 +113,6 @@ mod tests {
         assert_eq!(Velocity::name(), "Velocity");
         assert_eq!(Health::name(), "Health");
         assert_eq!(Tag::name(), "Tag");
-        assert_eq!(ScriptBinding::name(), "ScriptBinding");
     }
 
     #[test]
@@ -212,13 +206,5 @@ mod tests {
         }
 
         assert_eq!(world.get::<Health>(e), Some(&Health { hp: 25 }));
-    }
-
-    #[test]
-    fn script_binding_component() {
-        let mut world = World::new();
-        let e = world.spawn();
-        world.insert(e, ScriptBinding);
-        assert_eq!(world.get::<ScriptBinding>(e), Some(&ScriptBinding));
     }
 }

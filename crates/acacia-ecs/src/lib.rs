@@ -46,7 +46,7 @@ pub use schedule::{
     enable_profiling, take_frame_timings, FixedTimestep, FrameTimingData, IntoSystemConfig, Phase,
     PhaseExecutor, Schedule, SystemConfig, SystemSet, SystemTimingEntry,
 };
-pub use script_host::{CallbackMask, GCHandle, ScriptHost, ScriptTypeId};
+pub use script_host::{CallbackMask, GCHandle, ScriptTypeId};
 pub use script_slot::ScriptSlot;
 pub use script_type_map::ScriptTypeMap;
 pub use system::param::{EventReader, EventWriter, Query, Res, ResMut};
