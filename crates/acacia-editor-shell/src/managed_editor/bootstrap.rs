@@ -1,0 +1,81 @@
+use std::ffi::c_void;
+use std::path::Path;
+
+use super::declarations::{validate_declarations, ManagedEditorDeclarations};
+use super::paths::{editor_plugin_paths, resolve_dotnet_dir};
+use super::{required_file, ManagedEditorLoadError};
+
+pub(super) type LoadStartupDeclarationsFn =
+    unsafe extern "C" fn(*const u8, i32, *mut *mut u8, *mut i32) -> i32;
+pub(super) type FreeStartupDeclarationsFn = unsafe extern "C" fn();
+pub(super) type StartupStringFn = unsafe extern "C" fn(*const u8, i32) -> i32;
+pub(super) type StartupShutdownFn = unsafe extern "C" fn();
+
+pub(super) const BOOTSTRAP_TYPE: &str = "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor";
+
+pub fn load_startup_declarations() -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+    let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorLoadError::DotnetDirNotFound)?;
+    let runtime_config = required_file(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
+    let editor_dll = required_file(dotnet_dir.join("Acacia.Editor.dll"))?;
+    let plugin_paths = editor_plugin_paths();
+    let plugin_paths_json =
+        serde_json::to_string(&plugin_paths).map_err(ManagedEditorLoadError::PluginListEncode)?;
+
+    let host = acacia_runtime::shared_coreclr_host(&runtime_config)?;
+    let load = resolve_callback::<LoadStartupDeclarationsFn>(
+        host.runtime(),
+        &editor_dll,
+        "LoadStartupDeclarations",
+    )?;
+    let free = resolve_callback::<FreeStartupDeclarationsFn>(
+        host.runtime(),
+        &editor_dll,
+        "FreeStartupDeclarations",
+    )?;
+
+    let mut result_ptr: *mut u8 = std::ptr::null_mut();
+    let mut result_len: i32 = 0;
+    let bytes = plugin_paths_json.as_bytes();
+    let bytes_len =
+        i32::try_from(bytes.len()).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
+    let rc = unsafe { load(bytes.as_ptr(), bytes_len, &mut result_ptr, &mut result_len) };
+    if rc != 0 {
+        return Err(ManagedEditorLoadError::BootstrapFailed {
+            code: rc,
+            detail: std::env::var("ACACIA_EDITOR_PLUGIN_LOAD_ERROR")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or_else(|| "no managed error detail was provided".to_string()),
+        });
+    }
+
+    if result_ptr.is_null() || result_len < 0 {
+        unsafe { free() };
+        return Err(ManagedEditorLoadError::InvalidBuffer);
+    }
+
+    let result_len =
+        usize::try_from(result_len).map_err(|_| ManagedEditorLoadError::InvalidBuffer)?;
+    let json = unsafe {
+        let slice = std::slice::from_raw_parts(result_ptr, result_len);
+        std::str::from_utf8(slice)?.to_owned()
+    };
+    unsafe { free() };
+
+    let declarations: ManagedEditorDeclarations = serde_json::from_str(&json)?;
+    validate_declarations(&declarations)?;
+    Ok(declarations)
+}
+
+pub(super) fn resolve_callback<T>(
+    runtime: &acacia_scripting::hosting::runtime::CoreClrRuntime,
+    editor_dll: &Path,
+    method: &str,
+) -> Result<T, acacia_scripting::hosting::runtime::ScriptingError> {
+    assert!(
+        std::mem::size_of::<T>() == std::mem::size_of::<*mut c_void>(),
+        "managed editor callback type size must match pointer size"
+    );
+    let ptr = runtime.get_function_pointer(editor_dll, BOOTSTRAP_TYPE, method)?;
+    Ok(unsafe { std::mem::transmute_copy::<*mut c_void, T>(&ptr) })
+}
