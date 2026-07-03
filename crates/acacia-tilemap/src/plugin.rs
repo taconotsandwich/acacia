@@ -6,13 +6,17 @@
 //! headless / server builds skip that plugin.
 
 use acacia_app::{App, Plugin};
+#[cfg(feature = "physics-2d")]
 use acacia_ecs::hierarchy::{Children, Parent};
+#[cfg(feature = "physics-2d")]
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
+#[cfg(feature = "physics-2d")]
 use acacia_physics2d::{Collider2D, Rigidbody2D};
 
+#[cfg(feature = "physics-2d")]
 use crate::collision::{
     generate_tilemap_colliders_system, TilemapColliderChild, TilemapColliderState,
 };
@@ -30,23 +34,29 @@ impl Plugin for TilemapPlugin {
         app.world.register_component::<Tilemap>("Tilemap");
         app.world
             .register_component::<TilemapHydrationState>("TilemapHydrationState");
-        app.world
-            .register_component::<TilemapColliderState>("TilemapColliderState");
-        app.world
-            .register_component::<TilemapColliderChild>("TilemapColliderChild");
 
-        // Defensively register the physics + transform + hierarchy components
-        // the collision-generation system spawns onto child entities.
+        // Physics collider generation is gated behind the `physics-2d` feature:
+        // it only compiles when both the 2D rendering and 2D physics engine
+        // packages are enabled. Register the collider bookkeeping components,
+        // the physics components, and the transform + hierarchy components the
+        // collision-generation system spawns onto child entities.
         // `register_component` is idempotent, so this plays nicely when
         // `Physics2DPlugin` is also installed (which is the normal case).
-        app.world.register_component::<Rigidbody2D>("Rigidbody2D");
-        app.world.register_component::<Collider2D>("Collider2D");
-        app.world
-            .register_component::<LocalTransform2D>("LocalTransform2D");
-        app.world
-            .register_component::<GlobalTransform2D>("GlobalTransform2D");
-        app.world.register_component::<Parent>("Parent");
-        app.world.register_component::<Children>("Children");
+        #[cfg(feature = "physics-2d")]
+        {
+            app.world
+                .register_component::<TilemapColliderState>("TilemapColliderState");
+            app.world
+                .register_component::<TilemapColliderChild>("TilemapColliderChild");
+            app.world.register_component::<Rigidbody2D>("Rigidbody2D");
+            app.world.register_component::<Collider2D>("Collider2D");
+            app.world
+                .register_component::<LocalTransform2D>("LocalTransform2D");
+            app.world
+                .register_component::<GlobalTransform2D>("GlobalTransform2D");
+            app.world.register_component::<Parent>("Parent");
+            app.world.register_component::<Children>("Children");
+        }
 
         // Node-file descriptor registration (silently no-op when the
         // `NodeComponentRegistry` resource isn't present — mirrors the sprite
@@ -77,7 +87,9 @@ impl Plugin for TilemapPlugin {
         // `Collider2D` entities for tilemaps carrying a `Rigidbody2D`. The
         // generated colliders become visible to the physics step on the
         // following frame's `FixedUpdate` — acceptable for static level
-        // geometry.
+        // geometry. Only scheduled when the `physics-2d` feature brings in
+        // `acacia-physics2d`.
+        #[cfg(feature = "physics-2d")]
         app.add_exclusive_system(Phase::PreRender, generate_tilemap_colliders_system);
     }
 }

@@ -93,6 +93,7 @@ editor-package-acacia-physics2d = [
     "dep:acacia-physics2d",
     "acacia-animation?/physics",
     "acacia-runtime/acacia-physics2d",
+    "acacia-tilemap?/physics-2d",
 ]
 editor-package-acacia-physics3d = [
     "acacia-editor?/editor-package-acacia-physics3d",

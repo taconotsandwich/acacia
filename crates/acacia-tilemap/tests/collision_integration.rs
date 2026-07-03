@@ -9,6 +9,10 @@
 //! The runtime-edit test is the spec gate (lines 876–877): mutating a tile
 //! in-place must cause the system to re-generate the collider set on the next
 //! tick.
+//!
+//! The whole path depends on `acacia-physics2d`, which is only linked when the
+//! `physics-2d` feature is enabled, so gate the entire file behind it.
+#![cfg(feature = "physics-2d")]
 
 use acacia_app::App;
 use acacia_core::{AssetId, Entity};

@@ -39,6 +39,7 @@
 //!   original guidance and CONTRIBUTING.md.
 
 pub mod atlas_upload;
+#[cfg(feature = "physics-2d")]
 pub mod collision;
 pub mod frame_prep;
 pub mod gpu_frame;
@@ -56,6 +57,7 @@ pub mod tilemap_serde;
 pub mod tileset;
 pub mod visible_range;
 
+#[cfg(feature = "physics-2d")]
 pub use collision::{
     generate_tilemap_colliders_system, TilemapColliderChild, TilemapColliderState,
 };
