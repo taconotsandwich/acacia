@@ -15,6 +15,7 @@ mod logging;
 #[cfg(not(target_arch = "wasm32"))]
 mod managed_scripts;
 mod pending_scripts;
+#[cfg(feature = "acacia-storage")]
 mod persistence;
 mod plugins;
 #[cfg(not(target_arch = "wasm32"))]

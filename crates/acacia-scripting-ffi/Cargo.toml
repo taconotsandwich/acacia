@@ -108,7 +108,10 @@ acacia-video = [
     "acacia-audio",
     "dep:acacia-video",
 ]
-acacia-storage = ["acacia-core"]
+acacia-storage = [
+    "acacia-core",
+    "dep:acacia-storage",
+]
 acacia-behavior = ["acacia-core"]
 acacia-collections = [
     "acacia-core",
@@ -155,7 +158,7 @@ acacia-profiler = { path = "../acacia-profiler" }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
-acacia-storage = { path = "../acacia-storage" }
+acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }

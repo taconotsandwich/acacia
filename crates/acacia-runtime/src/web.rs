@@ -7,11 +7,12 @@ mod fetch;
 #[path = "web/managed.rs"]
 mod managed;
 
+#[cfg(feature = "acacia-storage")]
+use crate::persistence::configure_persistence;
 use crate::{
     asset_data::mount_asset_data_web,
     logging::init_logging,
     pending_scripts::attach_pending_managed_scripts,
-    persistence::configure_persistence,
     plugins, retain_managed_pinvoke_exports,
     world_boot::{ensure_visible_world, load_startup_node_bytes},
     RuntimeConfig, RuntimeError,
@@ -98,6 +99,7 @@ async fn build_web_app(
         plugins::tail::add_2d_tail_plugins(&mut app, &config);
     }
     apply_project_name(&mut app, &config);
+    #[cfg(feature = "acacia-storage")]
     configure_persistence(&mut app, &config);
     mount_asset_data_web(&mut app, catalog, provider);
     acacia_app::settings::load_settings_tables(&mut app.world, settings);

@@ -35,13 +35,19 @@ pub(crate) struct RuntimeConfig {
     #[cfg_attr(not(feature = "acacia-render2d"), allow(dead_code))]
     pub(crate) y_sort_scale: Option<f32>,
     #[serde(default = "default_max_save_slots")]
+    #[cfg_attr(not(feature = "acacia-storage"), allow(dead_code))]
     pub(crate) max_save_slots: u32,
     #[serde(default = "default_persistence_encryption")]
+    #[cfg_attr(not(feature = "acacia-storage"), allow(dead_code))]
     pub(crate) persistence_encryption: String,
     #[serde(default = "default_persistence_integrity")]
+    #[cfg_attr(not(feature = "acacia-storage"), allow(dead_code))]
     pub(crate) persistence_integrity: String,
     #[serde(default)]
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    #[cfg_attr(
+        any(target_arch = "wasm32", not(feature = "acacia-storage")),
+        allow(dead_code)
+    )]
     pub(crate) persistence_secret_key_env: Option<String>,
     /// RELEASE static-linked native plugin names. In release builds the CLI
     /// compiles each native plugin as a `staticlib` and force-links it into the

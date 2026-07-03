@@ -8,6 +8,7 @@ use crate::managed_scripts::load_native_plugins;
 use crate::pending_scripts::{
     attach_pending_managed_scripts, attach_pending_managed_scripts_report, script_type_id_from_name,
 };
+#[cfg(feature = "acacia-storage")]
 use crate::persistence::persistence_protection_from_config;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::world_boot::apply_project_renderer_merge;
@@ -782,6 +783,7 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
         );
 }
 
+#[cfg(feature = "acacia-storage")]
 #[test]
 fn persistence_protection_defaults_to_disabled() {
     let config = RuntimeConfig::default();
@@ -789,6 +791,7 @@ fn persistence_protection_defaults_to_disabled() {
     assert!(protection.is_none());
 }
 
+#[cfg(feature = "acacia-storage")]
 #[test]
 fn persistence_protection_requires_configured_secret() {
     let config = RuntimeConfig {
@@ -802,6 +805,7 @@ fn persistence_protection_requires_configured_secret() {
     assert!(err.to_string().contains("is not set"));
 }
 
+#[cfg(feature = "acacia-storage")]
 #[test]
 fn persistence_protection_accepts_env_secret() {
     std::env::set_var("ACACIA_TEST_PRESENT_SAVE_KEY", "test-secret");

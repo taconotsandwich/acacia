@@ -149,6 +149,7 @@ acacia-video = [
 ]
 acacia-storage = [
     "acacia-core",
+    "dep:acacia-storage",
     "acacia-scripting/acacia-storage",
 ]
 acacia-behavior = [
@@ -202,7 +203,7 @@ acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-scripting = { path = "../acacia-scripting" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
-acacia-storage = { path = "../acacia-storage" }
+acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }

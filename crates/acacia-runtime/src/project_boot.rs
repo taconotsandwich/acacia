@@ -1,10 +1,11 @@
 use acacia_app::App;
 
+#[cfg(feature = "acacia-storage")]
+use crate::persistence::configure_persistence;
 use crate::{
     asset_data::{discover_data_dir, mount_asset_data},
     managed_scripts::{load_managed_scripts, load_native_plugins, register_static_native_plugins},
     pending_scripts::attach_pending_managed_scripts,
-    persistence::configure_persistence,
     world_boot::{apply_project_renderer_merge, ensure_visible_world, load_startup_node},
     RuntimeConfig,
 };
@@ -34,6 +35,7 @@ pub(crate) fn boot_project(app: &mut App) {
         }
     }
 
+    #[cfg(feature = "acacia-storage")]
     configure_persistence(app, &config);
     mount_asset_data(app, &data_dir);
     // Apply project settings (e.g. the InputSettings action map) from
