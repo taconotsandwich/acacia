@@ -92,6 +92,14 @@ fn reconcile_source_assets(
     }
     let mut discovered = Vec::new();
     collect_source_asset_files(&assets_dir, &mut discovered)?;
+    // `std::fs::read_dir` makes no ordering guarantee (it reflects raw
+    // directory-entry order on the underlying filesystem, which varies by
+    // machine/OS and even between runs). Sort by path so newly-discovered
+    // source assets are registered in a deterministic order instead of
+    // whatever order the OS happened to hand back - the registration order
+    // here is what every downstream asset listing (editor UI, `GetAssets`,
+    // `Search`, `Headless.Snapshot`) ultimately reflects.
+    discovered.sort();
     let mut changed = false;
     for absolute in discovered {
         let Ok(relative) = absolute.strip_prefix(project_dir) else {
