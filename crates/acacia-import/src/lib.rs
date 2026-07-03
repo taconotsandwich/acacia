@@ -45,6 +45,8 @@ pub mod tiled_map_importer;
 pub mod tileset_importer;
 #[cfg(feature = "acacia-render2d")]
 pub mod tileset_settings;
+#[cfg(feature = "acacia-render2d")]
+pub mod tileset_slicing;
 #[cfg(feature = "acacia-ui")]
 pub mod ui_document_importer;
 #[cfg(feature = "acacia-video")]
@@ -91,11 +93,12 @@ pub use tiled_map_importer::{TiledMapImporter, TILED_MAP_IMPORTER_VERSION};
 pub use tileset_importer::{TilesetImporter, TILESET_IMPORTER_VERSION};
 #[cfg(feature = "acacia-render2d")]
 pub use tileset_settings::{
-    merge_with_defaults, slice_grid, to_stored_tileset, GridParams, SimpleCollision, SlicedTile,
-    SlicingMode, TileCollisionSettings, TileOverride, TilesetColorSpace, TilesetFilter,
-    TilesetImportSettings, TilesetSettingsError, TilesetSliceSettings, TilesetTextureSettings,
-    TilesetWrap,
+    merge_with_defaults, GridParams, SimpleCollision, SlicingMode, TileCollisionSettings,
+    TileOverride, TilesetColorSpace, TilesetFilter, TilesetImportSettings, TilesetSettingsError,
+    TilesetSliceSettings, TilesetTextureSettings, TilesetWrap,
 };
+#[cfg(feature = "acacia-render2d")]
+pub use tileset_slicing::{slice_grid, to_stored_tileset, SlicedTile};
 #[cfg(feature = "acacia-ui")]
 pub use ui_document_importer::{UIDocumentImporter, UI_DOCUMENT_IMPORTER_VERSION};
 pub use watcher::{AssetWatcher, WatchEvent};
