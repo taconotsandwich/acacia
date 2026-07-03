@@ -311,8 +311,9 @@ mod tests {
 
     use super::cargo_manifest::{CargoDependencyInfo, CargoManifestInfo};
     use super::contracts::{
-        activated_engine_dependencies, crate_ownership_mismatches, package_dependency_closure,
-        package_features_for_context, CrateActivation,
+        activated_engine_dependencies, crate_ownership_map, crate_ownership_mismatches,
+        engine_dependency_reachable, package_dependency_closure, package_features_for_context,
+        CrateActivation,
     };
     use super::*;
     use crate::{catalog, editor_build_profile_root, package_spec};
@@ -519,6 +520,125 @@ mod tests {
             },
         )
         .is_empty());
+    }
+
+    #[test]
+    fn activated_engine_dependencies_attributes_weak_forward_to_shared_crate() {
+        // Regression shape for the gap the activation walk used to miss
+        // entirely: acacia-vfx's real `physics-3d` feature is
+        // `["dep:acacia-physics"]`, and acacia-physics is a
+        // ALLOWED_SHARED_CRATES crate owned by both acacia-physics2d and
+        // acacia-physics3d — never equal to a single package id. Before the
+        // fix, `package_ids.contains("acacia-physics")` was false, so this
+        // walk silently attributed nothing and a catalog edit could attach
+        // the forward under an unrelated package without ever being
+        // checked.
+        let package_ids = catalog()
+            .iter()
+            .map(|spec| spec.id)
+            .collect::<BTreeSet<_>>();
+        assert!(!package_ids.contains("acacia-physics"));
+
+        let vfx_manifest = CargoManifestInfo {
+            features: BTreeMap::from([(
+                "physics-3d".to_string(),
+                vec!["dep:acacia-physics".to_string()],
+            )]),
+            dependencies: BTreeMap::from([(
+                "acacia-physics".to_string(),
+                CargoDependencyInfo {
+                    optional: true,
+                    default_features: true,
+                    path: None,
+                },
+            )]),
+        };
+        let activated = activated_engine_dependencies(
+            &vfx_manifest,
+            &package_ids,
+            CrateActivation::Feature("physics-3d"),
+        );
+        assert_eq!(
+            activated.into_iter().collect::<Vec<_>>(),
+            vec!["acacia-physics".to_string()],
+            "a weak forward to a shared crate must attribute the crate, not vanish"
+        );
+
+        let owners = crate_ownership_map();
+
+        // (a) Declared under a package whose closure reaches an owner of
+        // acacia-physics (acacia-physics3d owns it directly) must pass.
+        let mut physics3d_allowed = package_dependency_closure("acacia-physics3d");
+        physics3d_allowed.insert("acacia-physics3d");
+        assert!(
+            engine_dependency_reachable("acacia-physics", &physics3d_allowed, &owners),
+            "acacia-physics3d owns acacia-physics directly, so the forward is reachable"
+        );
+
+        // (b) Declared under a package whose closure reaches neither owner
+        // (acacia-physics2d nor acacia-physics3d) must be flagged.
+        let mut audio_allowed = package_dependency_closure("acacia-audio");
+        audio_allowed.insert("acacia-audio");
+        assert!(
+            !engine_dependency_reachable("acacia-physics", &audio_allowed, &owners),
+            "acacia-audio's closure reaches neither owner of acacia-physics"
+        );
+    }
+
+    #[test]
+    fn activated_engine_dependencies_attributes_dep_entry_to_owned_non_package_crate() {
+        // Same owned-crate resolution as the weak-forward case above, but
+        // exercised through a bare `dep:` entry rather than a `crate?/feature`
+        // forward, proving attribution is not limited to weak forwards.
+        // acacia-mesh is owned by both acacia-render and acacia-render3d —
+        // again never equal to a single package id.
+        let package_ids = catalog()
+            .iter()
+            .map(|spec| spec.id)
+            .collect::<BTreeSet<_>>();
+        assert!(!package_ids.contains("acacia-mesh"));
+
+        let manifest = CargoManifestInfo {
+            features: BTreeMap::from([(
+                "default".to_string(),
+                vec!["dep:acacia-mesh".to_string()],
+            )]),
+            dependencies: BTreeMap::from([(
+                "acacia-mesh".to_string(),
+                CargoDependencyInfo {
+                    optional: true,
+                    default_features: true,
+                    path: None,
+                },
+            )]),
+        };
+        let activated = activated_engine_dependencies(
+            &manifest,
+            &package_ids,
+            CrateActivation::Full {
+                default_features: true,
+            },
+        );
+        assert_eq!(
+            activated.into_iter().collect::<Vec<_>>(),
+            vec!["acacia-mesh".to_string()],
+            "a dep: entry to an owned non-package crate must be attributed"
+        );
+
+        let owners = crate_ownership_map();
+        let mut render3d_allowed = package_dependency_closure("acacia-render3d");
+        render3d_allowed.insert("acacia-render3d");
+        assert!(
+            engine_dependency_reachable("acacia-mesh", &render3d_allowed, &owners),
+            "acacia-render3d owns acacia-mesh directly, so the dep: entry is reachable"
+        );
+
+        let mut navigation2d_allowed = package_dependency_closure("acacia-navigation2d");
+        navigation2d_allowed.insert("acacia-navigation2d");
+        assert!(
+            !engine_dependency_reachable("acacia-mesh", &navigation2d_allowed, &owners),
+            "acacia-navigation2d's closure reaches neither owner of acacia-mesh"
+        );
     }
 
     #[test]

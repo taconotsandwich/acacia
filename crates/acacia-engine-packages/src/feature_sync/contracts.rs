@@ -179,13 +179,15 @@ fn validate_source_crate_dependencies_match_catalog(
     package_ids: &BTreeSet<&'static str>,
     mismatches: &mut Vec<String>,
 ) -> Result<(), String> {
+    let owners = crate_ownership_map();
     for spec in catalog() {
         let manifest_path = root.join("crates").join(spec.id).join("Cargo.toml");
         if !manifest_path.exists() {
             continue;
         }
         let manifest = read_cargo_manifest_info_optional_features(&manifest_path)?;
-        let allowed = package_dependency_closure(spec.id);
+        let mut allowed = package_dependency_closure(spec.id);
+        allowed.insert(spec.id);
         let mut source_edges = BTreeSet::<String>::new();
         for (dependency, info) in &manifest.dependencies {
             if package_ids.contains(dependency.as_str()) && !info.optional {
@@ -200,15 +202,21 @@ fn validate_source_crate_dependencies_match_catalog(
             );
         }
         for dependency in source_edges {
-            if dependency == spec.id {
+            if engine_dependency_reachable(&dependency, &allowed, &owners) {
                 continue;
             }
-            if !allowed.contains(dependency.as_str()) {
-                mismatches.push(format!(
+            mismatches.push(match owners.get(dependency.as_str()) {
+                Some(target_owners) => format!(
+                    "source crate {} depends on shared crate {dependency} (owned by {}), but no package reachable from {} owns {dependency}",
+                    spec.id,
+                    target_owners.join(", "),
+                    spec.id
+                ),
+                None => format!(
                     "source crate {} depends on engine package {dependency}, but {dependency} is not in the catalog requires closure for {}",
                     spec.id, spec.id
-                ));
-            }
+                ),
+            });
         }
     }
     Ok(())
@@ -241,6 +249,7 @@ fn validate_activated_crate_dependencies_match_catalog(
     mismatches: &mut Vec<String>,
 ) -> Result<(), String> {
     let mut findings = BTreeSet::<String>::new();
+    let owners = crate_ownership_map();
     for context in ENGINE_PACKAGE_FEATURE_CONTEXTS {
         let consumer = read_cargo_manifest_info(&root.join(context.manifest))?;
         let generated = generated_cargo_features_for_context(context.context)
@@ -284,7 +293,17 @@ fn validate_activated_crate_dependencies_match_catalog(
                     for dependency in
                         activated_engine_dependencies(&manifest, package_ids, activation)
                     {
-                        if !allowed.contains(dependency.as_str()) {
+                        if engine_dependency_reachable(&dependency, &allowed, &owners) {
+                            continue;
+                        }
+                        if let Some(target_owners) = owners.get(dependency.as_str()) {
+                            findings.insert(format!(
+                                "activated crate {crate_name} (enabled by engine package {} entry {entry}) depends on shared crate {dependency} (owned by {}), but no package reachable from {} owns {dependency}",
+                                spec.id,
+                                target_owners.join(", "),
+                                spec.id
+                            ));
+                        } else {
                             findings.insert(format!(
                                 "activated crate {crate_name} (enabled by engine package {} entry {entry}) depends on engine package {dependency}, but {dependency} is not in the catalog requires closure for {}",
                                 spec.id, spec.id
@@ -307,8 +326,14 @@ pub(super) fn activated_engine_dependencies(
     let mut activated = BTreeSet::new();
     match activation {
         CrateActivation::Full { default_features } => {
+            let owners = crate_ownership_map();
             for (dependency, info) in &manifest.dependencies {
-                if package_ids.contains(dependency.as_str()) && !info.optional {
+                if info.optional {
+                    continue;
+                }
+                if package_ids.contains(dependency.as_str())
+                    || owners.contains_key(dependency.as_str())
+                {
                     activated.insert(dependency.clone());
                 }
             }
@@ -362,9 +387,10 @@ fn collect_feature_activated_engine_dependencies(
     let Some(entries) = manifest.features.get(feature) else {
         return;
     };
+    let owners = crate_ownership_map();
     for entry in entries {
         if let Some(dependency) = entry.strip_prefix("dep:") {
-            if package_ids.contains(dependency) {
+            if package_ids.contains(dependency) || owners.contains_key(dependency) {
                 output.insert(dependency.to_string());
             }
             continue;
@@ -376,7 +402,7 @@ fn collect_feature_activated_engine_dependencies(
             if dependency.ends_with('?') {
                 continue;
             }
-            if package_ids.contains(dependency) {
+            if package_ids.contains(dependency) || owners.contains_key(dependency) {
                 output.insert(dependency.to_string());
             }
             continue;
@@ -449,7 +475,7 @@ pub(super) fn crate_ownership_dependency_closure_contract_report(
 /// under more than one package are exactly the `ALLOWED_SHARED_CRATES`
 /// entries; `validate_raw_catalog` already rejects any other collision at
 /// parse time, so this map does not need to re-check that invariant.
-fn crate_ownership_map() -> BTreeMap<&'static str, Vec<&'static str>> {
+pub(super) fn crate_ownership_map() -> BTreeMap<&'static str, Vec<&'static str>> {
     let mut owners = BTreeMap::<&'static str, Vec<&'static str>>::new();
     for spec in catalog() {
         for owned in spec.crates {
@@ -459,15 +485,38 @@ fn crate_ownership_map() -> BTreeMap<&'static str, Vec<&'static str>> {
     owners
 }
 
+/// True if `dependency` is legal for an activator whose reachable closure is
+/// `allowed`: either `dependency` already names something in the closure
+/// (a package id, including the activator itself when the caller inserts
+/// it), or `dependency` names a crate the catalog assigns to one or more
+/// owning packages and at least one of those owners is in the closure. The
+/// second case is the any-of-owners rule for `ALLOWED_SHARED_CRATES`
+/// crates — the same rule `crate_ownership_mismatches` applies to
+/// first-party dependency edges below, extended here to the
+/// feature-activation walk.
+pub(super) fn engine_dependency_reachable(
+    dependency: &str,
+    allowed: &BTreeSet<&'static str>,
+    owners: &BTreeMap<&'static str, Vec<&'static str>>,
+) -> bool {
+    allowed.contains(dependency)
+        || owners
+            .get(dependency)
+            .is_some_and(|target_owners| target_owners.iter().any(|owner| allowed.contains(owner)))
+}
+
 /// A non-optional first-party dependency edge is legal iff some package
 /// that owns the source crate also reaches (via `requires`, or by being) a
 /// package that owns the target crate. Optional dependencies are the
 /// sanctioned weak-edge pattern this catalog uses throughout (an
 /// `acacia-X?/feat` forward activates them only when another package
 /// selection has already turned the crate on, e.g. commits
-/// `29d77a1a`/`ad4b3167`/`a5048276`); that activation path is already
-/// policed by the engine-dependency-model contract, so weak edges are
-/// exempt here.
+/// `29d77a1a`/`ad4b3167`/`a5048276`); that activation path is policed
+/// separately by the engine-dependency-model contract's feature-activation
+/// walk (`validate_activated_crate_dependencies_match_catalog`, which
+/// resolves a forwarded crate through `crate_ownership_map` when the
+/// forward target is not itself a package id), so weak edges are exempt
+/// here.
 pub(super) fn crate_ownership_mismatches(
     crate_name: &str,
     owning_packages: &[&'static str],
