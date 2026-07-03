@@ -33,8 +33,7 @@
 use glam::{UVec2, Vec3};
 
 use crate::data::HeightmapFormat;
-use crate::hole_mask::HoleMask;
-use crate::physics::HOLE_SENTINEL_HEIGHT;
+use crate::hole_mask::{HoleMask, HOLE_SENTINEL_HEIGHT};
 
 /// Bilinear-sample a heightmap blob at the given normalised UV.
 ///

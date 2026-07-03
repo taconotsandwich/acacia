@@ -84,6 +84,7 @@ acacia-physics3d = [
     "internal-core3d",
     "acacia-scripting/acacia-physics3d",
     "acacia-vfx?/physics-3d",
+    "acacia-terrain?/physics-3d",
 ]
 acacia-audio = [
     "acacia-core",
@@ -201,7 +202,7 @@ acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-scripting = { path = "../acacia-scripting" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
-acacia-terrain = { path = "../acacia-terrain", optional = true }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }

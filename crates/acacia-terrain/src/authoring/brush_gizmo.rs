@@ -57,7 +57,7 @@ use glam::{UVec2, Vec2, Vec3};
 use crate::authoring::brush::BrushFalloff;
 use crate::components::Terrain;
 use crate::data::TerrainData;
-use crate::physics::HOLE_SENTINEL_HEIGHT;
+use crate::hole_mask::HOLE_SENTINEL_HEIGHT;
 use crate::query::{sample_terrain_height_world_xz, TileSampleData};
 
 /// Number of line segments used to tessellate each ring. 64 keeps the

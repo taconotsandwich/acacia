@@ -46,6 +46,7 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::{GlobalTransform3D, Phase, World};
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
+#[cfg(feature = "physics-3d")]
 use acacia_physics::{Collider, ColliderProps, Layers};
 use acacia_render::camera::{Camera3D, CameraRenderType};
 use glam::Vec3;
@@ -54,6 +55,7 @@ use crate::authoring::persist_tile_edits_system;
 use crate::components::{Terrain, TerrainTile};
 use crate::loader::TerrainDataLoader;
 use crate::node_descriptor::register_terrain_descriptor;
+#[cfg(feature = "physics-3d")]
 use crate::physics::{sync_terrain_colliders_system, TerrainCollider};
 use crate::streaming::{despawn_orphaned_terrain_tiles_system, terrain_streaming_system};
 use crate::tile_loader::TerrainTileDataLoader;
@@ -85,18 +87,24 @@ impl Plugin for TerrainPlugin {
         // tile reaches `Active`.
         app.world.register_component::<Terrain>("Terrain");
         app.world.register_component::<TerrainTile>("TerrainTile");
-        app.world
-            .register_component::<TerrainCollider>("TerrainCollider");
-        app.world.register_component::<Collider>("Collider");
-        // `ColliderProps` and `Layers` are owned by `PhysicsPlugin`
-        // but `register_component` is idempotent, and the terrain
-        // collider sync system writes both onto each tile entity
-        // when its state becomes `Active` (per spec §7 `[physics]`).
-        // Registering here keeps tests + plugin-less embeddings
-        // working when `PhysicsPlugin` is absent.
-        app.world
-            .register_component::<ColliderProps>("ColliderProps");
-        app.world.register_component::<Layers>("Layers");
+        // Collider component registration + the collider-sync system
+        // itself only exist when the `physics-3d` feature links
+        // `acacia-physics` into the build.
+        #[cfg(feature = "physics-3d")]
+        {
+            app.world
+                .register_component::<TerrainCollider>("TerrainCollider");
+            app.world.register_component::<Collider>("Collider");
+            // `ColliderProps` and `Layers` are owned by `PhysicsPlugin`
+            // but `register_component` is idempotent, and the terrain
+            // collider sync system writes both onto each tile entity
+            // when its state becomes `Active` (per spec §7 `[physics]`).
+            // Registering here keeps tests + plugin-less embeddings
+            // working when `PhysicsPlugin` is absent.
+            app.world
+                .register_component::<ColliderProps>("ColliderProps");
+            app.world.register_component::<Layers>("Layers");
+        }
 
         // Node-file descriptor registration. Silently no-op when the
         // `NodeComponentRegistry` resource isn't present — e.g. headless
@@ -135,6 +143,7 @@ impl Plugin for TerrainPlugin {
         // in the previous frame.
         app.add_exclusive_system(Phase::EarlyUpdate, despawn_orphaned_terrain_tiles_system);
         app.add_exclusive_system(Phase::EarlyUpdate, terrain_streaming_with_active_camera);
+        #[cfg(feature = "physics-3d")]
         app.add_exclusive_system(Phase::EarlyUpdate, sync_terrain_colliders_system);
         // Persist authoring edits to disk on stroke end. Reads the
         // same `pending_collider_rebuild` latch as

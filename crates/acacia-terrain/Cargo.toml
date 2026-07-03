@@ -3,6 +3,17 @@ name = "acacia-terrain"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+# 3D physics collider + rigidbody wiring (heightfield collider sync from
+# streamed tiles). Off by default so enabling only the `acacia-render3d`
+# engine package (3D rendering, which terrain requires) does not drag in
+# `acacia-physics`; the `acacia-physics3d` engine package weakly re-enables
+# this feature when both 3D rendering and 3D physics are selected. Mirrors
+# the `acacia-tilemap` crate's own `physics-2d = ["dep:acacia-physics2d"]`
+# gate.
+physics-3d = ["dep:acacia-physics"]
+
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app" }
@@ -12,7 +23,7 @@ acacia-gpu = { path = "../acacia-gpu" }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-node = { path = "../acacia-node" }
-acacia-physics = { path = "../acacia-physics" }
+acacia-physics = { path = "../acacia-physics", optional = true }
 acacia-render = { path = "../acacia-render" }
 bytemuck.workspace = true
 lz4_flex.workspace = true
@@ -38,3 +49,18 @@ tempfile.workspace = true
 [[bench]]
 name = "terrain_hot_paths"
 harness = false
+
+[[test]]
+name = "streaming_collider_integration"
+path = "tests/streaming_collider_integration.rs"
+required-features = ["physics-3d"]
+
+[[test]]
+name = "terrain_despawn_cleanup"
+path = "tests/terrain_despawn_cleanup.rs"
+required-features = ["physics-3d"]
+
+[[test]]
+name = "multi_terrain"
+path = "tests/multi_terrain.rs"
+required-features = ["physics-3d"]

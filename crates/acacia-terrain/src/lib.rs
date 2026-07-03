@@ -66,6 +66,7 @@ pub mod layer;
 pub mod layer_upload;
 pub mod loader;
 pub mod node_descriptor;
+#[cfg(feature = "physics-3d")]
 pub mod physics;
 pub mod pipeline;
 pub mod plugin;
@@ -101,6 +102,7 @@ pub use loader::{
     ACACIA_TERRAIN_TILES_DIR, ACACIA_TERRAIN_TILE_STEM,
 };
 pub use node_descriptor::register_terrain_descriptor;
+#[cfg(feature = "physics-3d")]
 pub use physics::{
     create_terrain_collider, create_terrain_physics_props, sync_terrain_colliders_system,
     tile_collider_origin, TerrainCollider,

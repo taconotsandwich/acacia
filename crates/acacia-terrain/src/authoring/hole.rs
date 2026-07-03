@@ -5,9 +5,9 @@
 //! Direction depends on which mouse button is held:
 //!
 //! - [`HoleAction::Set`] — left-click in the editor, marks vertices
-//!   as holes (the vertex shader discards them and the Rapier
-//!   collider substitutes `HOLE_SENTINEL_HEIGHT` per
-//!   [`crate::physics::HOLE_SENTINEL_HEIGHT`]).
+//!   as holes (the vertex shader discards them and, when the
+//!   `physics-3d` feature is enabled, the Rapier collider substitutes
+//!   [`crate::hole_mask::HOLE_SENTINEL_HEIGHT`]).
 //! - [`HoleAction::Clear`] — right-click, removes the hole flag.
 //!
 //! `dt` is ignored: the hole mask is binary, so a hole either is or
