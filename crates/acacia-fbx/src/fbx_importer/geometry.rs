@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
 use acacia_asset::AssetRegistryError;
-use acacia_core::AssetId;
 use acacia_mesh::{generate_tangents, BoundingBox, Mesh, VertexFormat};
 use fbxcel_dom::v7400::data::mesh::layer::{
     LayerElementColorHandle, LayerElementMaterialHandle, LayerElementNormalHandle,
@@ -9,10 +8,10 @@ use fbxcel_dom::v7400::data::mesh::layer::{
 };
 use fbxcel_dom::v7400::data::mesh::{TriangleVertexIndex, TriangleVertices};
 use fbxcel_dom::v7400::object::geometry::TypedGeometryHandle;
-use fbxcel_dom::v7400::object::model::TypedModelHandle;
 use fbxcel_dom::v7400::object::{ObjectId, TypedObjectHandle};
 use fbxcel_dom::v7400::Document;
 
+use super::materials::material_slots_by_geometry;
 use super::settings::FbxImportSettings;
 use super::CoordinateConversion;
 
@@ -21,12 +20,6 @@ pub(super) struct ExtractedMesh {
     pub(super) material_object_id: Option<ObjectId>,
     pub(super) mesh: Mesh,
     pub(super) vertex_control_points: Vec<u32>,
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct MeshAssetBinding {
-    pub(super) asset_id: AssetId,
-    pub(super) material_object_id: Option<ObjectId>,
 }
 
 struct ExtractedMeshGeometry {
@@ -433,38 +426,6 @@ fn extract_mesh_geometry(
     }
 
     Ok(outputs)
-}
-
-fn material_slots_by_geometry(doc: &Document) -> HashMap<ObjectId, Vec<ObjectId>> {
-    let mut out = HashMap::new();
-    for obj in doc.objects() {
-        let TypedObjectHandle::Model(TypedModelHandle::Mesh(mesh)) = obj.get_typed() else {
-            continue;
-        };
-        let Some(geometry_id) = mesh.geometry().ok().map(|geometry| geometry.object_id()) else {
-            continue;
-        };
-        let materials = mesh
-            .materials()
-            .map(|material| material.object_id())
-            .collect::<Vec<_>>();
-        if !materials.is_empty() {
-            out.entry(geometry_id).or_insert(materials);
-        }
-    }
-    out
-}
-
-pub(super) fn first_material_by_geometry(doc: &Document) -> HashMap<ObjectId, ObjectId> {
-    material_slots_by_geometry(doc)
-        .into_iter()
-        .filter_map(|(geometry, materials)| {
-            materials
-                .first()
-                .copied()
-                .map(|material| (geometry, material))
-        })
-        .collect()
 }
 
 fn first_normal_layer(

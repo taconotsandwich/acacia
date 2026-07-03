@@ -5,19 +5,23 @@ use std::path::Path;
 
 use acacia_animation::{
     graph::descriptor::encode_clip_graph_descriptor, AnimationClip3D, AnimationCurve, BoneTrack,
-    BoneTransform, InterpolationMode, Keyframe, LoopMode, MorphTarget, MorphTargetData, MorphTrack,
-    Skeleton, Skin, SkinInfluence,
+    BoneTransform, InterpolationMode, Keyframe, LoopMode, MorphTrack, Skeleton,
 };
+#[cfg(feature = "mesh")]
+use acacia_animation::{MorphTarget, MorphTargetData, Skin, SkinInfluence};
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
     hash_bytes, AssetRegistryError, ImportContext, ImportOutput, ImportResult, Importer,
 };
 use acacia_core::AssetId;
+#[cfg(feature = "mesh")]
 use acacia_mesh::encode_mesh;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform3DData};
+#[cfg(feature = "mesh")]
 use fbxcel::tree::v7400::NodeHandle;
 use fbxcel_dom::any::AnyDocument;
 use fbxcel_dom::v7400::object::deformer::{BlendShapeChannelHandle, TypedSubDeformerHandle};
+#[cfg(feature = "mesh")]
 use fbxcel_dom::v7400::object::geometry::TypedGeometryHandle;
 use fbxcel_dom::v7400::object::model::{LimbNodeHandle, TypedModelHandle};
 use fbxcel_dom::v7400::object::nodeattribute::TypedNodeAttributeHandle;
@@ -28,13 +32,18 @@ use fbxcel_dom::v7400::Document;
 use glam::{EulerRot, Mat4, Quat, Vec3, Vec4};
 use uuid::Uuid;
 
+#[cfg(feature = "mesh")]
 mod geometry;
 mod materials;
 mod settings;
-#[cfg(test)]
+#[cfg(all(test, feature = "mesh"))]
 use geometry::{compute_bounds, deduplicate_vertices};
-use geometry::{extract_meshes, first_material_by_geometry, MeshAssetBinding};
-use materials::{collect_fbx_diagnostics, extract_materials, extract_referenced_texture_files};
+#[cfg(feature = "mesh")]
+use geometry::extract_meshes;
+use materials::{
+    collect_fbx_diagnostics, extract_materials, extract_referenced_texture_files,
+    first_material_by_geometry, MeshAssetBinding,
+};
 pub use settings::fbx_import_settings_path;
 use settings::FbxImportSettings;
 
@@ -59,7 +68,10 @@ impl Importer for FbxImporter {
 
         let settings = FbxImportSettings::load(source, ctx)?;
         let conversion = CoordinateConversion::from_document(&doc).with_scale(settings.scale);
+        #[cfg(feature = "mesh")]
         let meshes = extract_meshes(&doc, conversion, &settings)?;
+        #[cfg(not(feature = "mesh"))]
+        let meshes: Vec<()> = Vec::new();
         let should_import_skeleton = settings.import_skinning || settings.import_animations;
         let skeleton_id = if should_import_skeleton && has_limb_nodes(&doc) {
             Some(if meshes.is_empty() {
@@ -99,15 +111,27 @@ impl Importer for FbxImporter {
         let mut outputs = Vec::new();
         let mut primary_written = false;
 
+        #[cfg(feature = "mesh")]
         let bone_indices_by_id = skeleton
             .as_ref()
             .map(|(_, skeleton)| bone_indices_by_id(&doc, skeleton))
             .unwrap_or_default();
+        #[cfg(feature = "mesh")]
         let mut mesh_outputs = Vec::new();
+        #[cfg(feature = "mesh")]
         let mut mesh_assets_by_geometry: HashMap<ObjectId, Vec<MeshAssetBinding>> = HashMap::new();
+        #[cfg(not(feature = "mesh"))]
+        let mesh_assets_by_geometry: HashMap<ObjectId, Vec<MeshAssetBinding>> = HashMap::new();
+        #[cfg(feature = "mesh")]
         let mut skin_assets_by_mesh: HashMap<AssetId, AssetId> = HashMap::new();
+        #[cfg(not(feature = "mesh"))]
+        let skin_assets_by_mesh: HashMap<AssetId, AssetId> = HashMap::new();
+        #[cfg(feature = "mesh")]
         let mut morph_assets_by_mesh: HashMap<AssetId, AssetId> = HashMap::new();
+        #[cfg(not(feature = "mesh"))]
+        let morph_assets_by_mesh: HashMap<AssetId, AssetId> = HashMap::new();
         let mut animation_binding = None;
+        #[cfg(feature = "mesh")]
         for (index, mesh_data) in meshes.into_iter().enumerate() {
             let (asset_id, subasset) = if index == 0 {
                 primary_written = true;
@@ -200,6 +224,7 @@ impl Importer for FbxImporter {
                 bone_count,
             });
 
+            #[cfg(feature = "mesh")]
             if settings.import_skinning {
                 for (index, mesh_id, mesh_data) in &mesh_outputs {
                     let Some(influences) = extract_skin_influences(
@@ -232,6 +257,7 @@ impl Importer for FbxImporter {
             }
         }
 
+        #[cfg(feature = "mesh")]
         if settings.import_morphs {
             for (index, mesh_id, mesh_data) in &mesh_outputs {
                 let Some(morphs) = extract_morph_targets_for_mesh(
@@ -434,6 +460,7 @@ impl CoordinateConversion {
         self
     }
 
+    #[cfg(feature = "mesh")]
     fn position(self, value: [f32; 3]) -> [f32; 3] {
         let value = if self.up_axis == 2 {
             [value[0], value[2], -value[1]]
@@ -447,6 +474,7 @@ impl CoordinateConversion {
         ]
     }
 
+    #[cfg(feature = "mesh")]
     fn normal(self, value: [f32; 3]) -> [f32; 3] {
         if self.up_axis == 2 {
             [value[0], value[2], -value[1]]
@@ -721,6 +749,7 @@ fn extract_inverse_bind_matrices(
     matrices
 }
 
+#[cfg(feature = "mesh")]
 fn bone_indices_by_id(doc: &Document, skeleton: &Skeleton) -> HashMap<ObjectId, u16> {
     let mut out = HashMap::new();
     for obj in doc.objects() {
@@ -737,6 +766,7 @@ fn bone_indices_by_id(doc: &Document, skeleton: &Skeleton) -> HashMap<ObjectId, 
     out
 }
 
+#[cfg(feature = "mesh")]
 fn extract_skin_influences(
     doc: &Document,
     geometry_id: ObjectId,
@@ -823,6 +853,7 @@ fn extract_skin_influences(
     Ok(Some(influences))
 }
 
+#[cfg(feature = "mesh")]
 fn extract_morph_targets_for_mesh(
     doc: &Document,
     geometry_id: ObjectId,
@@ -928,6 +959,7 @@ fn extract_morph_targets_for_mesh(
     }))
 }
 
+#[cfg(feature = "mesh")]
 fn read_geometry_vec3_array(
     node: NodeHandle<'_>,
     child_name: &str,
@@ -971,6 +1003,7 @@ fn read_geometry_vec3_array(
         .collect())
 }
 
+#[cfg(feature = "mesh")]
 fn read_geometry_i32_array(
     node: NodeHandle<'_>,
     child_name: &str,

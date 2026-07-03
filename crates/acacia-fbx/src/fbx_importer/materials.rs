@@ -6,6 +6,7 @@ use acacia_core::AssetId;
 use fbxcel_dom::v7400::data::mesh::layer::TypedLayerElementHandle;
 use fbxcel_dom::v7400::object::geometry::TypedGeometryHandle;
 use fbxcel_dom::v7400::object::material::MaterialHandle;
+use fbxcel_dom::v7400::object::model::TypedModelHandle;
 use fbxcel_dom::v7400::object::texture::TextureHandle;
 use fbxcel_dom::v7400::object::{ObjectId, TypedObjectHandle};
 use fbxcel_dom::v7400::Document;
@@ -19,6 +20,48 @@ pub(super) struct ExtractedMaterial {
     pub(super) type_name: &'static str,
     pub(super) toml: String,
     pub(super) dependencies: Vec<AssetId>,
+}
+
+/// Binds a generated `Mesh` asset back to the FBX geometry and material it
+/// came from. Independent of the `mesh` feature: node generation still needs
+/// to resolve per-geometry material assignments even when mesh output itself
+/// is disabled (see `first_material_by_geometry` below).
+#[derive(Clone, Copy)]
+pub(super) struct MeshAssetBinding {
+    pub(super) asset_id: AssetId,
+    pub(super) material_object_id: Option<ObjectId>,
+}
+
+pub(super) fn material_slots_by_geometry(doc: &Document) -> HashMap<ObjectId, Vec<ObjectId>> {
+    let mut out = HashMap::new();
+    for obj in doc.objects() {
+        let TypedObjectHandle::Model(TypedModelHandle::Mesh(mesh)) = obj.get_typed() else {
+            continue;
+        };
+        let Some(geometry_id) = mesh.geometry().ok().map(|geometry| geometry.object_id()) else {
+            continue;
+        };
+        let materials = mesh
+            .materials()
+            .map(|material| material.object_id())
+            .collect::<Vec<_>>();
+        if !materials.is_empty() {
+            out.entry(geometry_id).or_insert(materials);
+        }
+    }
+    out
+}
+
+pub(super) fn first_material_by_geometry(doc: &Document) -> HashMap<ObjectId, ObjectId> {
+    material_slots_by_geometry(doc)
+        .into_iter()
+        .filter_map(|(geometry, materials)| {
+            materials
+                .first()
+                .copied()
+                .map(|material| (geometry, material))
+        })
+        .collect()
 }
 
 pub(super) struct EmbeddedTextureOutput {

@@ -49,6 +49,7 @@ fn triangulate_polygons(
 
 use super::*;
 use acacia_core::AssetId;
+#[cfg(feature = "mesh")]
 use acacia_mesh::VertexFormat;
 
 // -- Unit tests for triangulation logic --
@@ -92,6 +93,7 @@ fn triangulate_rejects_unterminated() {
 // -- Unit tests for bounds computation --
 
 #[test]
+#[cfg(feature = "mesh")]
 fn bounds_empty() {
     let (min, max) = compute_bounds(&[]);
     assert_eq!(min, [0.0; 3]);
@@ -99,6 +101,7 @@ fn bounds_empty() {
 }
 
 #[test]
+#[cfg(feature = "mesh")]
 fn bounds_triangle() {
     let positions = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
     let (min, max) = compute_bounds(&positions);
@@ -122,6 +125,7 @@ fn coordinate_conversion_converts_full_transform_matrix() {
 }
 
 #[test]
+#[cfg(feature = "mesh")]
 fn deduplicate_vertices_reuses_identical_attribute_sets() {
     let positions = vec![
         [0.0, 0.0, 0.0],
@@ -267,6 +271,7 @@ fn fbx_importer_rejects_invalid_file() {
 
 /// Write an FBX 7.4 node header, returning the offset of the end_offset
 /// field (to be backfilled later).
+#[cfg(feature = "mesh")]
 fn node_start(buf: &mut Vec<u8>, name: &[u8], props: &[u8], num_props: u32) -> usize {
     let off = buf.len();
     buf.extend_from_slice(&[0u8; 4]); // patched with end_offset in node_end_*
@@ -279,6 +284,7 @@ fn node_start(buf: &mut Vec<u8>, name: &[u8], props: &[u8], num_props: u32) -> u
 }
 
 /// Finalize a parent node (write null record and backfill end_offset).
+#[cfg(feature = "mesh")]
 fn node_end_parent(buf: &mut Vec<u8>, off: usize) {
     buf.extend_from_slice(&[0u8; 13]); // null record for children
     let end = buf.len() as u32;
@@ -286,23 +292,27 @@ fn node_end_parent(buf: &mut Vec<u8>, off: usize) {
 }
 
 /// Finalize a leaf node (backfill end_offset, no null record).
+#[cfg(feature = "mesh")]
 fn node_end_leaf(buf: &mut [u8], off: usize) {
     let end = buf.len() as u32;
     buf[off..off + 4].copy_from_slice(&end.to_le_bytes());
 }
 
+#[cfg(feature = "mesh")]
 fn prop_i32(val: i32) -> Vec<u8> {
     let mut p = vec![b'I'];
     p.extend_from_slice(&val.to_le_bytes());
     p
 }
 
+#[cfg(feature = "mesh")]
 fn prop_i64(val: i64) -> Vec<u8> {
     let mut p = vec![b'L'];
     p.extend_from_slice(&val.to_le_bytes());
     p
 }
 
+#[cfg(feature = "mesh")]
 fn prop_string(s: &[u8]) -> Vec<u8> {
     let mut p = vec![b'S'];
     p.extend_from_slice(&(s.len() as u32).to_le_bytes());
@@ -310,6 +320,7 @@ fn prop_string(s: &[u8]) -> Vec<u8> {
     p
 }
 
+#[cfg(feature = "mesh")]
 fn prop_f64_array(data: &[f64]) -> Vec<u8> {
     let mut p = vec![b'd'];
     p.extend_from_slice(&(data.len() as u32).to_le_bytes());
@@ -321,6 +332,7 @@ fn prop_f64_array(data: &[f64]) -> Vec<u8> {
     p
 }
 
+#[cfg(feature = "mesh")]
 fn prop_i32_array(data: &[i32]) -> Vec<u8> {
     let mut p = vec![b'i'];
     p.extend_from_slice(&(data.len() as u32).to_le_bytes());
@@ -332,6 +344,7 @@ fn prop_i32_array(data: &[i32]) -> Vec<u8> {
     p
 }
 
+#[cfg(feature = "mesh")]
 fn concat_props(props: &[Vec<u8>]) -> Vec<u8> {
     props.iter().flat_map(|p| p.iter().copied()).collect()
 }
@@ -341,6 +354,7 @@ fn concat_props(props: &[Vec<u8>]) -> Vec<u8> {
 /// Required top-level nodes for fbxcel-dom:
 ///   Documents  (with Count + Document children)
 ///   Objects    (with Geometry -> Vertices + PolygonVertexIndex)
+#[cfg(feature = "mesh")]
 fn build_triangle_fbx() -> Vec<u8> {
     let mut buf = Vec::new();
 
@@ -417,6 +431,7 @@ fn build_triangle_fbx() -> Vec<u8> {
 }
 
 #[test]
+#[cfg(feature = "mesh")]
 fn fbx_importer_imports_triangle() {
     let test_dir =
         std::env::temp_dir().join(format!("acacia-fbx-test-triangle-{}", std::process::id()));
