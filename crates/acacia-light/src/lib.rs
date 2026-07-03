@@ -4,9 +4,6 @@
 //! lighting-focused public Rust entrypoint.
 
 pub mod bake;
-pub mod ibl_brdf_lut;
-pub mod ibl_irradiance;
-pub mod ibl_prefilter;
 
 pub use bake::{bake_light_probes, BakeDirectionalLight, BakePointLight, ProbeSample};
 
@@ -18,9 +15,10 @@ pub use acacia_render::{
     register_directional_light_descriptor, register_point_light_descriptor,
     register_spot_light_descriptor,
 };
-pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
-pub use ibl_irradiance::{IblDiffuseIrradiance, IRRADIANCE_FACE_SIZE};
-pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
+pub use acacia_render::{
+    IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, BRDF_LUT_SIZE, IRRADIANCE_FACE_SIZE,
+    PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT,
+};
 
 /// Registers light components and their node serialization descriptors.
 ///

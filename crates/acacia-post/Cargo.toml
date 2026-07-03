@@ -13,7 +13,6 @@ server = []
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu" }
-acacia-light = { path = "../acacia-light" }
 acacia-render = { path = "../acacia-render" }
 wgpu.workspace = true
 tracing.workspace = true

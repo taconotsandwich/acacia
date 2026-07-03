@@ -17,9 +17,9 @@ use std::sync::mpsc;
 
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureDescriptor, TextureHandle, TextureStore};
-use acacia_light::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, IRRADIANCE_FACE_SIZE};
 use acacia_material::{build_ibl_from_skybox, IblBuildState};
 use acacia_render::skybox::Skybox;
+use acacia_render::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, IRRADIANCE_FACE_SIZE};
 
 fn gpu() -> GpuDevice {
     GpuDevice::new(None).expect("a GPU adapter is required for the IBL builder test")

@@ -48,7 +48,6 @@ use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
     TextureHandle, TexturePool, TextureStore,
 };
-use acacia_light::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
 use acacia_material::{
     create_model_bind_group_layout, AdvancedRenderingConfig, AdvancedRenderingPlugin,
     CameraUniformBuffer, CameraUniforms, CompositeFeature, DeferredLightingFeature,
@@ -60,7 +59,10 @@ use acacia_render::camera::{Camera3D, CurrentRenderCameraOutput, Projection};
 use acacia_render::graph::RenderGraph;
 use acacia_render::shadow::ShadowUniformBuffer;
 use acacia_render::skybox::Skybox;
-use acacia_render::{RenderFeature, RenderPipeline, RenderTargetSettings};
+use acacia_render::{
+    IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, RenderFeature, RenderPipeline,
+    RenderTargetSettings,
+};
 use glam::{Mat4, Quat, Vec3};
 use image::{Rgb, RgbImage};
 use image_compare::Algorithm;

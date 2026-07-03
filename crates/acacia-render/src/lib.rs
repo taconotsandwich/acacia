@@ -18,6 +18,9 @@ pub mod gpu_mesh;
 #[cfg(feature = "profiler-gpu")]
 pub mod gpu_profiler;
 pub mod graph;
+pub mod ibl_brdf_lut;
+pub mod ibl_irradiance;
+pub mod ibl_prefilter;
 pub mod immediate;
 pub mod indirect;
 pub mod instance_buffer;
@@ -69,6 +72,9 @@ pub use gpu_mesh::{
 #[cfg(feature = "profiler-gpu")]
 pub use gpu_profiler::GpuProfiler;
 pub use graph::RenderGraph;
+pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
+pub use ibl_irradiance::{IblDiffuseIrradiance, IRRADIANCE_FACE_SIZE};
+pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
 pub use immediate::{ImmediateDrawQueue, ImmediateVertex};
 pub use indirect::{
     dispatch_indirect_draws, should_use_multi_draw, DrawIndexedIndirectArgs, IndirectDispatcher,

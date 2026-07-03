@@ -679,13 +679,8 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-core",
- "acacia-ecs",
- "acacia-gpu",
  "acacia-node",
  "acacia-render",
- "bytemuck",
- "half",
- "wgpu",
 ]
 
 [[package]]
@@ -756,7 +751,6 @@ dependencies = [
  "acacia-ecs",
  "acacia-gpu",
  "acacia-image",
- "acacia-light",
  "acacia-loader",
  "acacia-mesh",
  "acacia-post",
@@ -944,7 +938,6 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
- "acacia-light",
  "acacia-material",
  "acacia-render",
  "bytemuck",
@@ -1005,6 +998,7 @@ dependencies = [
  "acacia-profiler",
  "bytemuck",
  "glam 0.30.10",
+ "half",
  "insta",
  "proptest",
  "serde",

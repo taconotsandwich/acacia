@@ -18,7 +18,6 @@ acacia-gpu = { path = "../acacia-gpu" }
 acacia-shader = { path = "../acacia-shader" }
 acacia-render = { path = "../acacia-render" }
 acacia-mesh = { path = "../acacia-mesh" }
-acacia-light = { path = "../acacia-light" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-image = { path = "../acacia-image" }
 acacia-post = { path = "../acacia-post" }

@@ -9,7 +9,7 @@
 use std::sync::OnceLock;
 
 use acacia_gpu::GpuDevice;
-use acacia_light::{
+use acacia_render::{
     IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, BRDF_LUT_SIZE, IRRADIANCE_FACE_SIZE,
     PREFILTER_MIP_COUNT,
 };
