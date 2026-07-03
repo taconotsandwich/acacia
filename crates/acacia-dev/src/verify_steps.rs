@@ -715,21 +715,19 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
             ],
         )
         .with_timeout(Duration::from_secs(600)),
-        // `--lib` restricts these two builds to the cdylib/rlib targets that
-        // actually carry the web boot export. The `[[bin]]` target must be
-        // excluded here: acacia-runtime/build.rs unconditionally emits
-        // `cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic` under
-        // `#[cfg(target_os = "linux")]`, which -- because build scripts
-        // compile for the *host*, not the build `--target` -- fires on every
-        // host-Linux invocation regardless of cross-compile target and hands
-        // rust-lld's wasm flavor a GNU-ld-style flag it does not understand,
-        // failing the link. That bug is pre-existing, orthogonal to the web
-        // module cfg gate under test here, and out of scope for this change
-        // (it needs a `CARGO_CFG_TARGET_OS`-keyed fix in build.rs, mirroring
-        // the Android helper already in that file); `--lib` sidesteps it
-        // without masking it, since the wasm32 bin target is a no-op stub
-        // (see acacia-runtime/src/main.rs) that never references the web
-        // exports anyway.
+        // Full builds (not `--lib`): besides producing the cdylib the tripwire
+        // greps, they link the wasm32 `[[bin]]` stub, which guards the
+        // `--export-dynamic` keying in acacia-runtime/build.rs's `main` -- a
+        // host-cfg regression there hands rust-lld's wasm flavor a GNU-ld flag
+        // and fails exactly this link. Two limits of that guard: it only
+        // triggers when verify itself runs on a Linux host (elsewhere the
+        // regressed host cfg is false either way), and it never reaches
+        // `link_static_native_plugins` in the same file, which early-returns
+        // unless ACACIA_PLUGIN_STATICLIBS is set (only acacia-build's release
+        // static-plugin path sets it). Each build is preceded by an artifact
+        // reset so its tripwire cannot pass against stale bytes from an
+        // earlier build under `--keep-going`.
+        runtime_wasm32_artifact_reset_step("runtime wasm32 web-entry artifact reset"),
         Step::command(
             "runtime wasm32 web-entry build",
             "cargo",
@@ -737,7 +735,6 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "build",
                 "-p",
                 "acacia-runtime",
-                "--lib",
                 "--target",
                 "wasm32-unknown-unknown",
                 "--features",
@@ -746,6 +743,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(600)),
         runtime_wasm32_export_tripwire_step("runtime wasm32 web-entry export tripwire"),
+        runtime_wasm32_artifact_reset_step("runtime wasm32 scaffold web artifact reset"),
         Step::command(
             "runtime wasm32 scaffold web build",
             "cargo",
@@ -753,7 +751,6 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "build",
                 "-p",
                 "acacia-runtime",
-                "--lib",
                 "--target",
                 "wasm32-unknown-unknown",
                 "--features",
@@ -778,6 +775,19 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
     ]
 }
 
+const RUNTIME_WASM32_CDYLIB: &str = "target/wasm32-unknown-unknown/debug/acacia_runtime.wasm";
+
+// Both wasm32 web builds write the same artifact path with different feature
+// sets, and a build that fails before relinking would otherwise leave the
+// previous build's bytes for the paired tripwire to grep. Deleting the
+// artifact first makes each tripwire attest its own build: after a failed
+// build the file is absent and `grep` exits nonzero (missing file), so the
+// tripwire fails loudly even under `--keep-going`.
+fn runtime_wasm32_artifact_reset_step(name: &'static str) -> Step {
+    Step::command(name, "rm", vec!["-f", RUNTIME_WASM32_CDYLIB])
+        .with_timeout(Duration::from_secs(30))
+}
+
 // `cargo check` cannot catch a silently-excluded module: if a cfg predicate
 // wrongly drops `mod web` (and its re-exports), the compile still succeeds
 // with zero errors because nothing else in the crate references those
@@ -790,12 +800,7 @@ fn runtime_wasm32_export_tripwire_step(name: &'static str) -> Step {
     Step::command(
         name,
         "grep",
-        vec![
-            "-q",
-            "-a",
-            "acacia_runtime_run_web",
-            "target/wasm32-unknown-unknown/debug/acacia_runtime.wasm",
-        ],
+        vec!["-q", "-a", "acacia_runtime_run_web", RUNTIME_WASM32_CDYLIB],
     )
     .with_timeout(Duration::from_secs(30))
 }
