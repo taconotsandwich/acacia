@@ -91,6 +91,7 @@ acacia-navigation3d = [
 acacia-terrain = [
     "acacia-render3d",
     "dep:acacia-terrain",
+    "acacia-terrain/runtime-render",
 ]
 internal-particles = ["dep:acacia-vfx", "acacia-render"]
 acacia-particles2d = [

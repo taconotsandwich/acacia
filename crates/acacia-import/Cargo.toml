@@ -72,6 +72,7 @@ acacia-terrain = [
     "acacia-render3d",
     "dep:acacia-terrain-import",
     "dep:acacia-terrain",
+    "acacia-terrain/runtime",
 ]
 acacia-ui = [
     "acacia-input",
@@ -119,8 +120,10 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
-# default = [] on acacia-terrain today, so this is a no-op now; kept explicit
-# so a future default-on feature there does not silently leak in here.
+# default = [] on acacia-terrain; the `acacia-terrain` feature above
+# (generated from packages.toml) explicitly enables `runtime` only —
+# terrain_data_importer.rs / terrain_settings.rs use only CPU-side
+# types (e.g. `HeightmapFormat`), never the GPU/render half.
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-terrain-import = { path = "../acacia-terrain-import", optional = true }
 bincode.workspace = true

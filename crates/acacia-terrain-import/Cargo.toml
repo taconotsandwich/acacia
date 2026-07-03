@@ -9,7 +9,9 @@ name = "acacia-terrain-import"
 path = "src/main.rs"
 
 [dependencies]
-acacia-terrain = { path = "../acacia-terrain" }
+# CPU-only CLI: encode/decode tile blobs, sample heightmaps, no GPU
+# upload or render pipeline needed.
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["runtime"] }
 clap = { version = "=4.6.1", features = ["derive"] }
 glam.workspace = true
 image.workspace = true

@@ -53,21 +53,66 @@
 //! ([`spawn_tiles_for_terrain`]). When the parent [`Terrain`] entity
 //! is despawned (or its `Terrain` component removed),
 //! [`despawn_orphaned_terrain_tiles_system`] sweeps up the now-
-//! orphaned `TerrainTile` children: it releases any GPU slot the tile
-//! held in the parent's [`crate::gpu_storage::TerrainGpuStorage`]
-//! (when the parent entity itself is still alive) and despawns the
-//! tile entity. Despawning the entity drops its [`crate::physics::TerrainCollider`]
-//! marker plus [`acacia_physics::Collider`] so the physics-side
-//! cleanup system removes the Rapier handle on the same frame.
+//! orphaned `TerrainTile` children: it queues the tile's GPU slot for
+//! release on [`TerrainGpuReleaseQueue`] (when the parent entity
+//! itself is still alive) and despawns the tile entity. Despawning
+//! the entity drops its [`crate::physics::TerrainCollider`] marker
+//! plus [`acacia_physics::Collider`] so the physics-side cleanup
+//! system removes the Rapier handle on the same frame.
+//!
+//! ## GPU slot release is deferred, not direct
+//!
+//! This module (`runtime`) has no dependency on `TerrainGpuStorage`
+//! (`runtime-render`) — a `runtime`-only build has no GPU storage to
+//! release a slot from in the first place. So instead of calling
+//! `TerrainGpuStorage::release_slot` here, eviction records a
+//! `(parent, coord)` pair on [`TerrainGpuReleaseQueue`], a plain
+//! resource with no render-crate dependency. Under `runtime-render`,
+//! `gpu_storage::drain_terrain_gpu_release_queue_system` drains the
+//! queue every `Phase::PreRender` tick and performs the actual
+//! release — see that function's docs for why this cannot grow
+//! unboundedly once `runtime-render` is enabled.
 
 use acacia_core::Entity;
 use acacia_ecs::world::World;
+use acacia_ecs::Resource;
 use acacia_loader::{AssetServer, Handle, HandleState};
 use glam::{UVec2, Vec3};
 
 use crate::components::{StreamingConfig, Terrain, TerrainTile, TileState};
 use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
-use crate::gpu_storage::TerrainGpuStorage;
+
+/// Deferred-release queue for GPU texture-array slots freed by tile
+/// eviction. See the module docs' "GPU slot release is deferred, not
+/// direct" section for why this exists instead of a direct call into
+/// `TerrainGpuStorage`.
+///
+/// Inert by design when only `runtime` is enabled: nothing drains the
+/// queue (there is no `TerrainGpuStorage` to release a slot from), so
+/// entries accumulate for the process lifetime. That costs an
+/// `Entity` + `UVec2` (~12 bytes) per evicted tile — an accepted,
+/// documented cost for a pure-CPU build that has no GPU storage to
+/// leak in the first place. Under `runtime-render`,
+/// `gpu_storage::drain_terrain_gpu_release_queue_system` empties this
+/// every frame, so it cannot grow unboundedly there.
+#[derive(Debug, Default)]
+pub struct TerrainGpuReleaseQueue(Vec<(Entity, UVec2)>);
+
+impl Resource for TerrainGpuReleaseQueue {}
+
+impl TerrainGpuReleaseQueue {
+    fn push(&mut self, parent: Entity, coord: UVec2) {
+        self.0.push((parent, coord));
+    }
+
+    /// Remove and return every queued release. Called by
+    /// `runtime-render`'s drain system; exposed publicly so a custom
+    /// render integration can drain the queue itself if it does not
+    /// use `TerrainRenderPlugin`.
+    pub fn drain(&mut self) -> Vec<(Entity, UVec2)> {
+        std::mem::take(&mut self.0)
+    }
+}
 
 /// A single state transition computed by [`evaluate_tile_transition`].
 /// The streaming system applies these in two passes: first decide every
@@ -262,13 +307,13 @@ pub fn terrain_streaming_system(world: &mut World, camera_world: Vec3) {
 ///   (manual misuse), the tile is also despawned to avoid stale
 ///   `TerrainTile` rows in the archetype.
 ///
-/// For orphaned tiles whose parent is still alive and carries a
-/// [`TerrainGpuStorage`], the slot reserved by
-/// [`TerrainGpuStorage::assign_slot`] is released so the texture-
-/// array layer can be reused by a subsequent terrain (or by the
-/// allocation system after a hot-reload). When the parent is dead
-/// the storage went with it, so no release is needed — the slot
-/// map's lifetime is bounded by the parent entity.
+/// For orphaned tiles whose parent is still alive, the tile's GPU
+/// slot is queued on [`TerrainGpuReleaseQueue`] so a `runtime-render`
+/// drain can release it, freeing the texture-array layer for reuse
+/// by a subsequent terrain (or by the allocation system after a
+/// hot-reload). When the parent is dead the storage went with it, so
+/// no release is needed — the slot map's lifetime is bounded by the
+/// parent entity.
 ///
 /// Despawning the tile drops its [`crate::physics::TerrainCollider`]
 /// marker and any [`acacia_physics::Collider`] in the same step;
@@ -313,12 +358,15 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
     }
 
     for (tile_entity, coord, live_parent) in orphans {
-        // Release the GPU slot on the parent's storage before the
-        // tile vanishes. No-op when the parent has no storage or
-        // the tile never received a slot.
+        // Queue the GPU slot release before the tile vanishes; the
+        // `runtime-render` drain system performs the actual release
+        // (a no-op if the tile never received a slot — see
+        // `TerrainGpuReleaseQueue`'s docs). Silently skipped if the
+        // queue resource was never installed (e.g. `TerrainPlugin`
+        // was not added, as in some low-level unit tests).
         if let Some(parent_entity) = live_parent {
-            if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(parent_entity) {
-                storage.release_slot(coord);
+            if let Some(queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() {
+                queue.push(parent_entity, coord);
             }
             // Detach from the parent so the parent's `Children`
             // list does not retain a reference to the about-to-be-

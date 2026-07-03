@@ -30,7 +30,10 @@ use acacia_ecs::Phase;
 use acacia_render::RenderPipeline;
 
 use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
-use crate::gpu_storage::{allocate_terrain_gpu_storage_system, TerrainGpuStorage};
+use crate::gpu_storage::{
+    allocate_terrain_gpu_storage_system, drain_terrain_gpu_release_queue_system,
+    TerrainGpuStorage,
+};
 use crate::layer_upload::upload_terrain_layer_textures_system;
 use crate::render::{TerrainDebugLodFeature, TerrainGBufferFeature, TerrainShadowFeature};
 use crate::render_resources::register_lazy_init_system;
@@ -73,6 +76,11 @@ impl Plugin for TerrainRenderPlugin {
         // Lazy GPU pipeline init (EarlyUpdate). Safe no-ops without
         // `GpuDevice` / `RenderTargetSettings`.
         register_lazy_init_system(app);
+        // Drain the deferred GPU-slot release queue (see
+        // `TerrainGpuReleaseQueue` docs) before allocation runs, so a
+        // tile evicted this frame frees its slot before any new tile
+        // tries to claim one.
+        app.add_exclusive_system(Phase::PreRender, drain_terrain_gpu_release_queue_system);
         // Per-terrain texture-array allocation (PreRender, after
         // streaming has loaded the asset and before per-tile
         // uploads run).

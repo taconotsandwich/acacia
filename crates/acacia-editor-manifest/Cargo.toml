@@ -42,6 +42,7 @@ editor-package-acacia-render3d = ["editor-package-acacia-render"]
 editor-package-acacia-terrain = [
     "editor-package-acacia-render3d",
     "dep:acacia-terrain",
+    "acacia-terrain/runtime-render",
 ]
 editor-package-acacia-ui = [
     "editor-package-acacia-input",

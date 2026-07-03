@@ -91,6 +91,7 @@ pub trait GizmoSink {
     fn line(&mut self, p0: Vec3, p1: Vec3, color: [f32; 4]);
 }
 
+#[cfg(feature = "runtime-render")]
 impl GizmoSink for acacia_render::ImmediateDrawQueue {
     fn line(&mut self, p0: Vec3, p1: Vec3, color: [f32; 4]) {
         self.push_line(p0.to_array(), p1.to_array(), color);
@@ -659,6 +660,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "runtime-render")]
     #[test]
     fn gizmo_emits_into_immediate_draw_queue() {
         // Sanity-check that the `GizmoSink for ImmediateDrawQueue`

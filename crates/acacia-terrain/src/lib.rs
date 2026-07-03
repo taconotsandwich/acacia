@@ -51,95 +51,145 @@ pub fn is_power_of_two_plus_one_resolution(resolution: u32) -> bool {
     resolution >= 2 && (resolution - 1).is_power_of_two()
 }
 
+#[cfg(feature = "runtime")]
 pub mod authoring;
+#[cfg(feature = "runtime")]
 pub mod blend;
+#[cfg(feature = "runtime")]
 pub mod clipmap;
+#[cfg(feature = "runtime")]
 pub mod components;
+#[cfg(feature = "runtime")]
 pub mod data;
+#[cfg(feature = "runtime-render")]
 pub mod debug;
-#[cfg(test)]
+#[cfg(all(test, feature = "runtime-render"))]
 mod gpu_golden;
+#[cfg(feature = "runtime-render")]
 pub mod gpu_storage;
+#[cfg(feature = "runtime-render")]
 pub mod grid_mesh;
+#[cfg(feature = "runtime")]
 pub mod hole_mask;
+#[cfg(feature = "runtime")]
 pub mod layer;
+#[cfg(feature = "runtime-render")]
 pub mod layer_upload;
+#[cfg(feature = "runtime")]
 pub mod loader;
+#[cfg(feature = "runtime")]
 pub mod node_descriptor;
 #[cfg(feature = "physics-3d")]
 pub mod physics;
+#[cfg(feature = "runtime-render")]
 pub mod pipeline;
+#[cfg(feature = "runtime")]
 pub mod plugin;
+#[cfg(feature = "runtime")]
 pub mod query;
+#[cfg(feature = "runtime-render")]
 pub mod render;
+#[cfg(feature = "runtime-render")]
 pub mod render_plugin;
+#[cfg(feature = "runtime-render")]
 pub mod render_resources;
+#[cfg(feature = "runtime")]
 pub mod stored;
+#[cfg(feature = "runtime")]
 pub mod streaming;
+#[cfg(feature = "runtime")]
 pub mod tile_loader;
+#[cfg(feature = "runtime-render")]
 pub mod upload;
+#[cfg(feature = "runtime-render")]
 pub mod upload_system;
+#[cfg(feature = "runtime-render")]
 pub mod view_buffer;
 
+#[cfg(feature = "runtime")]
 pub use authoring::{persist_path, persist_tile_edits_system};
+#[cfg(feature = "runtime")]
 pub use blend::{height_blend, BLEND_RANGE, MAX_LAYERS};
+#[cfg(feature = "runtime")]
 pub use clipmap::{
     compute_clipmap_state, ring_vertex_positions, snap_to_grid, ClipmapRingInstance, ClipmapState,
 };
+#[cfg(feature = "runtime")]
 pub use components::{StreamingConfig, Terrain, TerrainTile, TexelRect, TileState};
+#[cfg(feature = "runtime")]
 pub use data::{HeightmapFormat, TerrainData, TerrainTileData};
+#[cfg(feature = "runtime-render")]
 pub use debug::{TerrainDebugSettings, TerrainRenderSettings};
+#[cfg(feature = "runtime-render")]
 pub use gpu_storage::{
-    allocate_terrain_gpu_storage_system, SlotError, TerrainGpuStorage, DEFAULT_LAYER_RESOLUTION,
-    MIN_TILE_CAPACITY,
+    allocate_terrain_gpu_storage_system, drain_terrain_gpu_release_queue_system, SlotError,
+    TerrainGpuStorage, DEFAULT_LAYER_RESOLUTION, MIN_TILE_CAPACITY,
 };
+#[cfg(feature = "runtime-render")]
 pub use grid_mesh::{ClipmapGridMesh, MAX_BASE_RESOLUTION, MIN_BASE_RESOLUTION};
+#[cfg(feature = "runtime")]
 pub use hole_mask::{HoleMask, HoleMaskError, HoleMaskOutOfBounds, RawHoleMask};
+#[cfg(feature = "runtime")]
 pub use layer::TerrainLayer;
+#[cfg(feature = "runtime-render")]
 pub use layer_upload::upload_terrain_layer_textures_system;
+#[cfg(feature = "runtime")]
 pub use loader::{
     TerrainDataLoader, ACACIA_TERRAIN_DIR_SUFFIX, ACACIA_TERRAIN_HEADER_FILE,
     ACACIA_TERRAIN_TILES_DIR, ACACIA_TERRAIN_TILE_STEM,
 };
+#[cfg(feature = "runtime")]
 pub use node_descriptor::register_terrain_descriptor;
 #[cfg(feature = "physics-3d")]
 pub use physics::{
     create_terrain_collider, create_terrain_physics_props, sync_terrain_colliders_system,
     tile_collider_origin, TerrainCollider,
 };
+#[cfg(feature = "runtime")]
 pub use plugin::TerrainPlugin;
+#[cfg(feature = "runtime")]
 pub use query::{
     is_hole_at_world_xz, raycast_terrain, sample_height_bilinear, sample_height_nearest,
     sample_normal_central_difference, try_sample_height_with_holes, try_sample_normal_world_xz,
     try_sample_splat_world_xz, try_sample_terrain_height_world_xz, TerrainRaycastHit,
     TileSampleData, TileSplatSample,
 };
+#[cfg(feature = "runtime-render")]
 pub use render::{
     resources as render_resource_names, TerrainDebugLodFeature, TerrainGBufferFeature,
     TerrainShadowFeature, TERRAIN_DEBUG_LOD_PASS, TERRAIN_GBUFFER_PASS, TERRAIN_SHADOW_PASS,
 };
+#[cfg(feature = "runtime-render")]
 pub use render_plugin::TerrainRenderPlugin;
+#[cfg(feature = "runtime-render")]
 pub use render_resources::{
     prepare_terrain_render_resources_system, register_lazy_init_system, TerrainRenderResources,
 };
+#[cfg(feature = "runtime")]
 pub use stored::{
     StoredDirectoryTerrainData, StoredDirectoryTerrainLayer, StoredPhysicsSection,
     StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer,
 };
+#[cfg(feature = "runtime")]
 pub use streaming::{
     camera_tile_xz_distance, despawn_orphaned_terrain_tiles_system, estimated_tile_memory_bytes,
-    evaluate_tile_transition, spawn_tiles_for_terrain, terrain_streaming_system, TileTransition,
+    evaluate_tile_transition, spawn_tiles_for_terrain, terrain_streaming_system,
+    TerrainGpuReleaseQueue, TileTransition,
 };
+#[cfg(feature = "runtime")]
 pub use tile_loader::{
     decompress_tile_if_wrapped, wrap_lz4, TerrainTileDataLoader, TileBlobError,
     LZ4_MAX_DECOMPRESSED_BYTES, LZ4_WRAPPER_MAGIC,
 };
+#[cfg(feature = "runtime-render")]
 pub use upload::{
     heightmap_mip_levels_for, splatmap_layer_index, upload_tile_heightmap,
     upload_tile_heightmap_mip, upload_tile_heightmap_rect, upload_tile_splatmap_chunk,
     upload_tile_splatmap_chunk_rect, SPLATMAP_CHUNKS_PER_TILE,
 };
+#[cfg(feature = "runtime-render")]
 pub use upload_system::upload_active_tiles_system;
+#[cfg(feature = "runtime-render")]
 pub use view_buffer::prepare_terrain_view_uniform_system;
 
 // ---------------------------------------------------------------------------
@@ -158,9 +208,11 @@ pub use view_buffer::prepare_terrain_view_uniform_system;
 // drift in the bind-group layout fails the test without needing a GPU.
 
 /// Shared types and helpers consumed by every other terrain shader.
+#[cfg(feature = "runtime-render")]
 pub const TERRAIN_COMMON_WGSL: &str = include_str!("shaders/terrain/terrain_common.wgsl");
 
 /// Composed GBuffer pipeline source (common + vertex + fragment).
+#[cfg(feature = "runtime-render")]
 pub const TERRAIN_GBUFFER_WGSL: &str = concat!(
     include_str!("shaders/terrain/terrain_common.wgsl"),
     include_str!("shaders/terrain/terrain_vertex.wgsl"),
@@ -168,12 +220,14 @@ pub const TERRAIN_GBUFFER_WGSL: &str = concat!(
 );
 
 /// Composed shadow pipeline source (common + shadow).
+#[cfg(feature = "runtime-render")]
 pub const TERRAIN_SHADOW_WGSL: &str = concat!(
     include_str!("shaders/terrain/terrain_common.wgsl"),
     include_str!("shaders/terrain/terrain_shadow.wgsl"),
 );
 
 /// Composed debug pipeline source (common + debug).
+#[cfg(feature = "runtime-render")]
 pub const TERRAIN_DEBUG_WGSL: &str = concat!(
     include_str!("shaders/terrain/terrain_common.wgsl"),
     include_str!("shaders/terrain/terrain_debug.wgsl"),
