@@ -287,6 +287,54 @@ fn full_pipeline_converts_sidecar_heightmap_and_copies_terrain() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 
+/// A sidecar setting only one of `r32_min_height` / `r32_max_height` must
+/// fail the import instead of silently dropping the partial pair (the two
+/// fields are all-or-nothing, matching the `acacia-terrain-import` CLI's
+/// `--r32-min-height` / `--r32-max-height` validation).
+#[test]
+fn partial_r32_height_range_sidecar_fails_import() {
+    let asset_dir = temp_dir("r32-partial");
+    let cache_dir = temp_dir("r32-partial-cache");
+    let resolution = 5u32;
+    for (case, sidecar_body) in [
+        (
+            "only-min",
+            "role = \"heightmap\"\nresolution = 5\nformat = \"r32_float\"\nr32_min_height = -10.0\n",
+        ),
+        (
+            "only-max",
+            "role = \"heightmap\"\nresolution = 5\nformat = \"r32_float\"\nr32_max_height = 90.0\n",
+        ),
+    ] {
+        let source = asset_dir.join(format!("height-{case}.png"));
+        write_luma_png(&source, resolution, |x, y| ((x + y * 5) * 9) as u8);
+        fs::write(
+            source.with_file_name(format!("height-{case}.png.terrainimport")),
+            sidecar_body,
+        )
+        .expect("sidecar");
+
+        let importer = ImageImporter::default();
+        let mut ctx = ImportContext::new(
+            AssetId::new(),
+            source.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+        let err = match importer.import(&mut ctx) {
+            Err(err) => err,
+            Ok(_) => panic!("{case} sidecar must fail to import"),
+        };
+        let message = err.to_string();
+        assert!(
+            message.contains("--r32-min-height and --r32-max-height must be finite with max >= min"),
+            "{case}: unexpected message: {message}"
+        );
+    }
+
+    fs::remove_dir_all(&asset_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
 /// Re-running the pipeline with unchanged heightmap + sidecar + companions
 /// must not redo work. Guards the `input_files_for` pre-resolution rule:
 /// without pre-declaring the companion images, the pre-flight fingerprint

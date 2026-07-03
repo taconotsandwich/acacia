@@ -76,8 +76,13 @@ pub struct TerrainImportSettings {
     /// matching the CLI. Ignored for non-heightmap roles.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<TerrainHeightmapFormat>,
-    /// Paired with `r32_max_height`; only consulted when `format =
-    /// "r32_float"`. See `acacia_terrain_import::ImportError::InvalidR32HeightRange`.
+    /// Paired with `r32_max_height`; the mapped range is only applied when
+    /// `format = "r32_float"`, but the pairing itself is enforced
+    /// regardless of `format` — setting exactly one of the two fields is a
+    /// hard import error, mirroring the CLI's `--r32-min-height` /
+    /// `--r32-max-height` validation. See
+    /// `acacia_terrain_import::resolve_r32_height_range` and
+    /// `acacia_terrain_import::ImportError::InvalidR32HeightRange`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub r32_min_height: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -150,10 +150,11 @@ pub(crate) fn try_import_terrain_source_image(
     };
 
     let format = settings.format.unwrap_or_default();
-    let r32_height_range = match (settings.r32_min_height, settings.r32_max_height) {
-        (Some(min), Some(max)) => Some((min, max)),
-        _ => None,
-    };
+    let r32_height_range = acacia_terrain_import::resolve_r32_height_range(
+        settings.r32_min_height,
+        settings.r32_max_height,
+    )
+    .map_err(import_err)?;
     let hole_threshold = settings.hole_threshold.unwrap_or(127);
 
     let output_path_str = ctx.cache_path(ctx.asset_id);
@@ -324,6 +325,151 @@ mod tests {
         ));
         std::fs::create_dir_all(&p).expect("mkdir tempdir");
         p
+    }
+
+    fn write_heightmap_png(path: &Path, resolution: u32) {
+        let img: image::GrayImage = image::ImageBuffer::from_fn(resolution, resolution, |x, y| {
+            image::Luma([((x + y * resolution) % 256) as u8])
+        });
+        image::DynamicImage::ImageLuma8(img)
+            .save(path)
+            .expect("write heightmap png");
+    }
+
+    #[test]
+    fn try_import_rejects_sidecar_with_only_r32_min_height() {
+        let asset_dir = temp();
+        let cache_dir = temp();
+        let source = asset_dir.join("height.png");
+        write_heightmap_png(&source, 5);
+        fs::write(
+            source.with_file_name("height.png.terrainimport"),
+            "role = \"heightmap\"\nresolution = 5\nformat = \"r32_float\"\nr32_min_height = -10.0\n",
+        )
+        .expect("sidecar");
+
+        let mut ctx = make_ctx(&cache_dir, &source);
+        let err = match try_import_terrain_source_image(&mut ctx) {
+            Err(err) => err,
+            Ok(_) => panic!("only-min sidecar must fail to import"),
+        };
+        let message = err.to_string();
+        assert!(
+            message
+                .contains("--r32-min-height and --r32-max-height must be finite with max >= min"),
+            "unexpected message: {message}"
+        );
+
+        fs::remove_dir_all(&asset_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn try_import_rejects_sidecar_with_only_r32_max_height() {
+        let asset_dir = temp();
+        let cache_dir = temp();
+        let source = asset_dir.join("height.png");
+        write_heightmap_png(&source, 5);
+        fs::write(
+            source.with_file_name("height.png.terrainimport"),
+            "role = \"heightmap\"\nresolution = 5\nformat = \"r32_float\"\nr32_max_height = 90.0\n",
+        )
+        .expect("sidecar");
+
+        let mut ctx = make_ctx(&cache_dir, &source);
+        let err = match try_import_terrain_source_image(&mut ctx) {
+            Err(err) => err,
+            Ok(_) => panic!("only-max sidecar must fail to import"),
+        };
+        let message = err.to_string();
+        assert!(
+            message
+                .contains("--r32-min-height and --r32-max-height must be finite with max >= min"),
+            "unexpected message: {message}"
+        );
+
+        fs::remove_dir_all(&asset_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn try_import_with_both_r32_fields_round_trips_into_import_tile() {
+        let asset_dir = temp();
+        let cache_dir = temp();
+        let resolution = 5u32;
+        let source = asset_dir.join("height.png");
+        write_heightmap_png(&source, resolution);
+        fs::write(
+            source.with_file_name("height.png.terrainimport"),
+            "role = \"heightmap\"\nresolution = 5\nformat = \"r32_float\"\nr32_min_height = -10.0\nr32_max_height = 90.0\n",
+        )
+        .expect("sidecar");
+
+        let mut ctx = make_ctx(&cache_dir, &source);
+        let result = try_import_terrain_source_image(&mut ctx)
+            .expect("import")
+            .expect("terrain result");
+        let written = fs::read(&result.output_path).expect("read output blob");
+
+        let expected = acacia_terrain_import::import_tile(acacia_terrain_import::TileImportInput {
+            coord: glam::UVec2::new(0, 0),
+            resolution,
+            heightmap_format: acacia_terrain::HeightmapFormat::R32Float,
+            r32_height_range: Some((-10.0, 90.0)),
+            heightmap: image::open(&source).expect("reopen heightmap"),
+            splatmaps: Vec::new(),
+            hole_mask: None,
+            hole_threshold: 127,
+            detail_density: None,
+        })
+        .expect("direct import_tile");
+        assert_eq!(
+            written, expected,
+            "sidecar-driven import must match a direct import_tile call with the same range"
+        );
+
+        fs::remove_dir_all(&asset_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn try_import_with_neither_r32_field_imports_with_none_range() {
+        let asset_dir = temp();
+        let cache_dir = temp();
+        let resolution = 5u32;
+        let source = asset_dir.join("height.png");
+        write_heightmap_png(&source, resolution);
+        fs::write(
+            source.with_file_name("height.png.terrainimport"),
+            "role = \"heightmap\"\nresolution = 5\n",
+        )
+        .expect("sidecar");
+
+        let mut ctx = make_ctx(&cache_dir, &source);
+        let result = try_import_terrain_source_image(&mut ctx)
+            .expect("import")
+            .expect("terrain result");
+        let written = fs::read(&result.output_path).expect("read output blob");
+
+        let expected = acacia_terrain_import::import_tile(acacia_terrain_import::TileImportInput {
+            coord: glam::UVec2::new(0, 0),
+            resolution,
+            heightmap_format: acacia_terrain::HeightmapFormat::R16Unorm,
+            r32_height_range: None,
+            heightmap: image::open(&source).expect("reopen heightmap"),
+            splatmaps: Vec::new(),
+            hole_mask: None,
+            hole_threshold: 127,
+            detail_density: None,
+        })
+        .expect("direct import_tile");
+        assert_eq!(
+            written, expected,
+            "sidecar with no r32 fields must import with r32_height_range: None"
+        );
+
+        fs::remove_dir_all(&asset_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
     }
 
     #[test]

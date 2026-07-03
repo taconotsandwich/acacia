@@ -360,6 +360,31 @@ fn validate_r32_height_range(range: Option<(f32, f32)>) -> Result<(), ImportErro
     Ok(())
 }
 
+/// Resolve the `r32_min_height` / `r32_max_height` pair — the CLI's
+/// `--r32-min-height` / `--r32-max-height` flags and the `.terrainimport`
+/// sidecar's fields of the same name share this shape — into a single
+/// [`TileImportInput::r32_height_range`]. The two fields are all-or-nothing:
+/// neither set yields `None`; both set is validated for finiteness and
+/// `max >= min`; exactly one set is always an error, regardless of the
+/// target [`HeightmapFormat`] (the pairing requirement isn't format-gated,
+/// so a stray single field is rejected up front rather than silently
+/// dropped). Shared by the CLI and the `acacia-import` sidecar-driven
+/// importer so the two stay in lockstep.
+pub fn resolve_r32_height_range(
+    min: Option<f32>,
+    max: Option<f32>,
+) -> Result<Option<(f32, f32)>, ImportError> {
+    match (min, max) {
+        (Some(min), Some(max)) => {
+            validate_r32_height_range(Some((min, max)))?;
+            Ok(Some((min, max)))
+        }
+        (None, None) => Ok(None),
+        (Some(min), None) => Err(ImportError::InvalidR32HeightRange { min, max: f32::NAN }),
+        (None, Some(max)) => Err(ImportError::InvalidR32HeightRange { min: f32::NAN, max }),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -685,5 +710,48 @@ mod tests {
             ImportError::TooManySplatmaps { index } => assert_eq!(index, 4),
             other => panic!("wrong error: {other}"),
         }
+    }
+
+    #[test]
+    fn resolve_r32_height_range_returns_none_when_neither_set() {
+        assert_eq!(resolve_r32_height_range(None, None).unwrap(), None);
+    }
+
+    #[test]
+    fn resolve_r32_height_range_returns_pair_when_both_set() {
+        assert_eq!(
+            resolve_r32_height_range(Some(-10.0), Some(90.0)).unwrap(),
+            Some((-10.0, 90.0))
+        );
+    }
+
+    #[test]
+    fn resolve_r32_height_range_rejects_only_min_set() {
+        match resolve_r32_height_range(Some(-10.0), None).unwrap_err() {
+            ImportError::InvalidR32HeightRange { min, max } => {
+                assert_eq!(min, -10.0);
+                assert!(max.is_nan());
+            }
+            other => panic!("wrong error: {other}"),
+        }
+    }
+
+    #[test]
+    fn resolve_r32_height_range_rejects_only_max_set() {
+        match resolve_r32_height_range(None, Some(90.0)).unwrap_err() {
+            ImportError::InvalidR32HeightRange { min, max } => {
+                assert!(min.is_nan());
+                assert_eq!(max, 90.0);
+            }
+            other => panic!("wrong error: {other}"),
+        }
+    }
+
+    #[test]
+    fn resolve_r32_height_range_rejects_max_less_than_min_even_when_both_set() {
+        assert!(matches!(
+            resolve_r32_height_range(Some(90.0), Some(-10.0)).unwrap_err(),
+            ImportError::InvalidR32HeightRange { .. }
+        ));
     }
 }

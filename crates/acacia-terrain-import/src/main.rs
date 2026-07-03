@@ -234,18 +234,7 @@ fn run(cli: Cli) -> Result<RunSummary, ImportError> {
 }
 
 fn r32_height_range(cli: &Cli) -> Result<Option<(f32, f32)>, ImportError> {
-    match (cli.r32_min_height, cli.r32_max_height) {
-        (Some(min), Some(max)) => {
-            if min.is_finite() && max.is_finite() && max >= min {
-                Ok(Some((min, max)))
-            } else {
-                Err(ImportError::InvalidR32HeightRange { min, max })
-            }
-        }
-        (None, None) => Ok(None),
-        (Some(min), None) => Err(ImportError::InvalidR32HeightRange { min, max: f32::NAN }),
-        (None, Some(max)) => Err(ImportError::InvalidR32HeightRange { min: f32::NAN, max }),
-    }
+    acacia_terrain_import::resolve_r32_height_range(cli.r32_min_height, cli.r32_max_height)
 }
 
 /// Produce the per-tile output path for `--split` mode. Given a
