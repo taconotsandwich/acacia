@@ -35,6 +35,8 @@ pub mod sprite_slicing;
 pub mod systems;
 #[cfg(feature = "acacia-terrain")]
 pub mod terrain_data_importer;
+#[cfg(feature = "acacia-terrain")]
+pub mod terrain_settings;
 #[cfg(feature = "acacia-render2d")]
 pub mod tile_data_importer;
 #[cfg(feature = "acacia-render2d")]
@@ -79,6 +81,8 @@ pub use sprite_sheet_importer::SpriteSheetImporter;
 pub use systems::poll_watcher_system;
 #[cfg(feature = "acacia-terrain")]
 pub use terrain_data_importer::{TerrainDataImporter, TERRAIN_DATA_IMPORTER_VERSION};
+#[cfg(feature = "acacia-terrain")]
+pub use terrain_settings::{TerrainHeightmapFormat, TerrainImportRole, TerrainImportSettings};
 #[cfg(feature = "acacia-render2d")]
 pub use tile_data_importer::TileDataImporter;
 #[cfg(feature = "acacia-render2d")]

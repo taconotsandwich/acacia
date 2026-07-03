@@ -1,7 +1,13 @@
-use std::fs;
-use std::path::Path;
+//! Importer for pre-encoded terrain data (`.terrain` / `.terrain-tile`,
+//! copy-through) plus the source-image conversion path documented on
+//! [`try_import_terrain_source_image`].
 
-use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportOutput, ImportResult, Importer};
+
+use crate::terrain_settings::{TerrainImportRole, TerrainImportSettings};
 
 pub const TERRAIN_DATA_IMPORTER_VERSION: &str = "1";
 
@@ -52,6 +58,241 @@ impl Importer for TerrainDataImporter {
             std::mem::take(&mut ctx.dependencies),
         ))
     }
+}
+
+/// Checks the source for a `.terrainimport` sidecar declaring `role =
+/// "heightmap"`; when present, converts the source (plus any
+/// sidecar-declared splatmap / hole-mask / detail-density companions) into a
+/// `.terrain-tile` blob via `acacia_terrain_import::import_tile`, instead of
+/// the ordinary texture pipeline. Called from [`crate::image_importer`]
+/// (which owns the `png`/`tiff`/`exr`/... extensions in the importer
+/// registry — see the module docs there for why the routing lives on the
+/// caller side rather than as a registry entry of its own).
+///
+/// Returns `Ok(None)` when the source carries no terrain sidecar, or when
+/// its role is not `heightmap` (the other roles are reserved for a future
+/// standalone-companion workflow — see `terrain_settings` module docs).
+/// Pre-flight fingerprint inputs for a potential terrain source image: the
+/// `.terrainimport` sidecar itself plus any companion images it names.
+/// Mirrors `SpriteAtlasImporter::input_files_for`'s pre-resolution rule: the
+/// pre-flight fingerprint must cover the same dynamic inputs `import`
+/// registers via `ctx.add_input_file`, or the pipeline reimports the asset
+/// on every pass. Failures are silent (the sidecar path is still returned,
+/// so a fixed sidecar re-fingerprints) — the real import reports parse
+/// errors with full context.
+pub(crate) fn terrain_input_files_for(source: &Path) -> Vec<PathBuf> {
+    let mut inputs = Vec::new();
+    let Some(sidecar) = crate::terrain_settings::sidecar_path(source) else {
+        return inputs;
+    };
+    inputs.push(sidecar);
+    let Ok(Some(settings)) = TerrainImportSettings::load_for_source(source) else {
+        return inputs;
+    };
+    if settings.role != TerrainImportRole::Heightmap {
+        return inputs;
+    }
+    let base_dir = source.parent().unwrap_or_else(|| Path::new("."));
+    for relative in &settings.splatmaps {
+        inputs.push(base_dir.join(relative));
+    }
+    if let Some(relative) = &settings.holes {
+        inputs.push(base_dir.join(relative));
+    }
+    if let Some(relative) = &settings.detail_density {
+        inputs.push(base_dir.join(relative));
+    }
+    inputs
+}
+
+pub(crate) fn try_import_terrain_source_image(
+    ctx: &mut ImportContext,
+) -> Result<Option<ImportResult>, AssetRegistryError> {
+    let source = Path::new(&ctx.source_path).to_path_buf();
+    let Some(settings) = TerrainImportSettings::load_for_source(&source)? else {
+        return Ok(None);
+    };
+    if settings.role != TerrainImportRole::Heightmap {
+        return Ok(None);
+    }
+
+    let base_dir = source.parent().unwrap_or_else(|| Path::new(".")).to_path_buf();
+    let heightmap =
+        acacia_terrain_import::load_image(&source, "heightmap").map_err(import_err)?;
+
+    let mut splatmaps = Vec::with_capacity(settings.splatmaps.len());
+    for relative in &settings.splatmaps {
+        let path = base_dir.join(relative);
+        ctx.add_input_file(path.clone());
+        splatmaps.push(acacia_terrain_import::load_image(&path, "splatmap").map_err(import_err)?);
+    }
+
+    let hole_mask = match &settings.holes {
+        Some(relative) => {
+            let path = base_dir.join(relative);
+            ctx.add_input_file(path.clone());
+            Some(acacia_terrain_import::load_image(&path, "hole_mask").map_err(import_err)?)
+        }
+        None => None,
+    };
+
+    let detail_density = match &settings.detail_density {
+        Some(relative) => {
+            let path = base_dir.join(relative);
+            ctx.add_input_file(path.clone());
+            Some(
+                acacia_terrain_import::load_image(&path, "detail_density")
+                    .map_err(import_err)?,
+            )
+        }
+        None => None,
+    };
+
+    let format = settings.format.unwrap_or_default();
+    let r32_height_range = match (settings.r32_min_height, settings.r32_max_height) {
+        (Some(min), Some(max)) => Some((min, max)),
+        _ => None,
+    };
+    let hole_threshold = settings.hole_threshold.unwrap_or(127);
+
+    let output_path_str = ctx.cache_path(ctx.asset_id);
+    let output_path = Path::new(&output_path_str).to_path_buf();
+    if let Some(parent) = output_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    if let Some(split) = settings.split {
+        let outputs = import_split_tiles(
+            ctx,
+            split,
+            &settings,
+            format,
+            r32_height_range,
+            hole_threshold,
+            &heightmap,
+            &splatmaps,
+            hole_mask.as_ref(),
+            detail_density.as_ref(),
+        )?;
+        let primary = outputs.first().expect("split produces at least one tile");
+        return Ok(Some(ImportResult {
+            output_path: primary.output_path.clone(),
+            output_hash: primary.output_hash.clone(),
+            dependencies: std::mem::take(&mut ctx.dependencies),
+            outputs,
+        }));
+    }
+
+    let input = acacia_terrain_import::TileImportInput {
+        coord: glam::UVec2::new(settings.tile_x.unwrap_or(0), settings.tile_y.unwrap_or(0)),
+        resolution: settings.resolution,
+        heightmap_format: format.into(),
+        r32_height_range,
+        heightmap,
+        splatmaps,
+        hole_mask,
+        hole_threshold,
+        detail_density,
+    };
+    let bytes = acacia_terrain_import::import_tile(input).map_err(import_err)?;
+    fs::write(&output_path, &bytes)?;
+    let output_hash = hash_file(&output_path)?;
+
+    Ok(Some(ImportResult::single(
+        ctx.asset_id,
+        "TerrainTileData".to_string(),
+        output_path.to_string_lossy().to_string(),
+        output_hash,
+        std::mem::take(&mut ctx.dependencies),
+    )))
+}
+
+/// Convert one master image set into `split x split` tiles. Tile `(0, 0)` is
+/// the primary output (`subasset: None`, the source asset id) — the pipeline
+/// requires the source id to appear in the manifest so its skip/stale check
+/// works (`operations.rs` keys `needs_reimport` on the source id). The
+/// remaining tiles are subassets addressed as `<source>#tile/x{X}-y{Y}`, each
+/// written to its own id-keyed cache path, mirroring the mesh-plus-materials
+/// multi-output convention.
+#[allow(clippy::too_many_arguments)]
+fn import_split_tiles(
+    ctx: &ImportContext,
+    split: u32,
+    settings: &TerrainImportSettings,
+    format: crate::terrain_settings::TerrainHeightmapFormat,
+    r32_height_range: Option<(f32, f32)>,
+    hole_threshold: u8,
+    heightmap: &image::DynamicImage,
+    splatmaps: &[image::DynamicImage],
+    hole_mask: Option<&image::DynamicImage>,
+    detail_density: Option<&image::DynamicImage>,
+) -> Result<Vec<ImportOutput>, AssetRegistryError> {
+    let resolution = settings.resolution;
+    let h_tiles =
+        acacia_terrain_import::split_master_image(heightmap, split, resolution).map_err(import_err)?;
+    let splat_tile_sets: Vec<Vec<_>> = splatmaps
+        .iter()
+        .map(|s| acacia_terrain_import::split_master_image(s, split, resolution))
+        .collect::<Result<_, _>>()
+        .map_err(import_err)?;
+    let hole_tiles = hole_mask
+        .map(|m| acacia_terrain_import::split_master_image(m, split, resolution))
+        .transpose()
+        .map_err(import_err)?;
+    let detail_tiles = detail_density
+        .map(|d| acacia_terrain_import::split_master_image(d, split, resolution))
+        .transpose()
+        .map_err(import_err)?;
+
+    let mut outputs = Vec::with_capacity(h_tiles.len());
+    for (i, tile_height) in h_tiles.into_iter().enumerate() {
+        let i = i as u32;
+        let x = i % split;
+        let y = i / split;
+        let tile_splatmaps: Vec<_> = splat_tile_sets
+            .iter()
+            .map(|set| set[i as usize].clone())
+            .collect();
+        let tile_hole = hole_tiles.as_ref().map(|set| set[i as usize].clone());
+        let tile_detail = detail_tiles.as_ref().map(|set| set[i as usize].clone());
+
+        let input = acacia_terrain_import::TileImportInput {
+            coord: glam::UVec2::new(x, y),
+            resolution,
+            heightmap_format: format.into(),
+            r32_height_range,
+            heightmap: tile_height,
+            splatmaps: tile_splatmaps,
+            hole_mask: tile_hole,
+            hole_threshold,
+            detail_density: tile_detail,
+        };
+        let bytes = acacia_terrain_import::import_tile(input).map_err(import_err)?;
+
+        let (tile_asset_id, subasset) = if i == 0 {
+            (ctx.asset_id, None)
+        } else {
+            let fragment = format!("tile/x{x}-y{y}");
+            (ctx.subasset_id(&fragment), Some(fragment))
+        };
+        let tile_output_path = PathBuf::from(ctx.cache_path(tile_asset_id));
+        fs::write(&tile_output_path, &bytes)?;
+        let output_hash = hash_file(&tile_output_path)?;
+
+        outputs.push(ImportOutput {
+            asset_id: tile_asset_id,
+            subasset,
+            type_name: "TerrainTileData".to_string(),
+            output_path: tile_output_path.to_string_lossy().to_string(),
+            output_hash,
+            dependencies: Vec::new(),
+        });
+    }
+    Ok(outputs)
+}
+
+fn import_err(err: acacia_terrain_import::ImportError) -> AssetRegistryError {
+    AssetRegistryError::Import(err.to_string())
 }
 
 #[cfg(test)]
