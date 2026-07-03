@@ -1,0 +1,86 @@
+use acacia_core::Entity;
+use acacia_ecs::World;
+use uuid::Uuid;
+
+use crate::error::NodeError;
+use crate::file::NodeFile;
+use crate::load::{load_node, load_node_file, NodeInstantiationResult, NodeLoadResult};
+use crate::plugin::runtime::{mark_node_entities, with_removed_node_component_registry};
+use crate::registry::NodeComponentRegistry;
+use crate::save::{save_node_with_root_policy, RootCountPolicy};
+
+/// Convenience: save entities to a NodeFile, pulling registry from world resources.
+pub fn save_world_node(
+    world: &World,
+    node_id: Uuid,
+    name: &str,
+    entities: &[Entity],
+) -> Result<NodeFile, NodeError> {
+    let registry = world.resource::<NodeComponentRegistry>();
+    save_node_with_root_policy(
+        world,
+        registry,
+        node_id,
+        name,
+        entities,
+        RootCountPolicy::OneOrMore,
+    )
+}
+
+/// Convenience: load a node into a world, pulling registry from world resources.
+///
+/// Does NOT attach `LoadedNodeOwner` -- caller is responsible for tagging
+/// entities if they should belong to a specific loaded node.
+pub fn load_node_into_world(
+    world: &mut World,
+    toml_str: &str,
+) -> Result<NodeLoadResult, NodeError> {
+    let result = with_removed_node_component_registry(world, |world, registry| {
+        load_node(world, registry, toml_str)
+    })?;
+    mark_node_entities(world, &result.all_entities);
+    Ok(result)
+}
+
+/// Convenience: load a parsed NodeFile into a world, pulling registry from
+/// world resources.
+///
+/// Does NOT attach `LoadedNodeOwner` -- caller is responsible for tagging
+/// entities if they should belong to a specific loaded node.
+pub fn load_node_file_into_world(
+    world: &mut World,
+    node_file: &NodeFile,
+) -> Result<NodeLoadResult, NodeError> {
+    let result = with_removed_node_component_registry(world, |world, registry| {
+        load_node_file(world, registry, node_file)
+    })?;
+    mark_node_entities(world, &result.all_entities);
+    Ok(result)
+}
+
+/// Like [`load_node_file_into_world`] but also returns the `source node UUID ->
+/// spawned Entity` map (`NodeInstantiationResult::source_entities`).
+///
+/// The plain loader discards that map; the editor viewport needs it to map a
+/// picked entity back to the authoring node id for selection. Behavior is
+/// otherwise identical to `load_node_file_into_world` (no instance source path,
+/// so no `NodeInstanceSource` components are attached).
+pub fn load_node_file_into_world_with_sources(
+    world: &mut World,
+    node_file: &NodeFile,
+) -> Result<NodeInstantiationResult, NodeError> {
+    let source_ids = node_file
+        .nodes
+        .iter()
+        .map(|node| node.id)
+        .collect::<Vec<_>>();
+    let load = load_node_file_into_world(world, node_file)?;
+    let source_entities = source_ids
+        .into_iter()
+        .filter_map(|id| world.lookup_by_id(id).map(|entity| (id, entity)))
+        .collect();
+    Ok(NodeInstantiationResult {
+        load,
+        source_entities,
+    })
+}
