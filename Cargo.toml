@@ -47,6 +47,7 @@ members = [
     "crates/acacia-editor-shell",
     "crates/acacia-launcher",
     "crates/acacia-dev",
+    "crates/acacia-dev-bundle",
     "crates/acacia-ui-style",
     "crates/acacia-ui-layout",
     "crates/acacia-ui-text",

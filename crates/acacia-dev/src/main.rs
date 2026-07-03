@@ -77,7 +77,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
 }
 
 fn build_bundle(args: Vec<String>) -> Result<(), String> {
-    acacia_build::cmd_build_bundle(args)
+    acacia_dev_bundle::cmd_build_bundle(args)
 }
 
 fn workspace_root() -> Result<PathBuf, String> {

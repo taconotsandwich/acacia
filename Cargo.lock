@@ -280,12 +280,20 @@ dependencies = [
 name = "acacia-dev"
 version = "0.1.0"
 dependencies = [
- "acacia-build",
+ "acacia-dev-bundle",
  "acacia-engine-packages",
  "serde_json",
  "tempfile",
  "toml 0.8.23",
  "wait-timeout",
+]
+
+[[package]]
+name = "acacia-dev-bundle"
+version = "0.1.0"
+dependencies = [
+ "acacia-engine-packages",
+ "serde_json",
 ]
 
 [[package]]
