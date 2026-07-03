@@ -22,6 +22,12 @@ use super::target::{set_inspector_target, UiElementInspectorTarget};
 use super::ui_document::ui_document_inspector_rows;
 use super::vec_model;
 
+#[path = "inspector/rgba.rs"]
+mod rgba;
+
+pub(super) use rgba::parse_swatch_color;
+use rgba::{color_channel_parts, rgba_row};
+
 /// Collect a Slint `[string]` model into a set of owned ids.
 fn id_set(model: &ModelRc<SharedString>) -> HashSet<String> {
     model.iter().map(|value| value.to_string()).collect()
@@ -208,71 +214,6 @@ fn is_internal_node_field(field: &InspectorField) -> bool {
     field.group == "Node"
 }
 
-fn color_channel_parts(name: &str) -> Option<(&str, char)> {
-    let (prefix, channel) = name.split_at(name.len().checked_sub(1)?);
-    let channel = channel.chars().next()?;
-    if prefix.is_empty() || !matches!(channel, 'R' | 'G' | 'B' | 'A') {
-        return None;
-    }
-    Some((prefix, channel))
-}
-
-fn find_color_channel<'a>(
-    fields: &'a [&'a InspectorField],
-    prefix: &str,
-    channel: char,
-) -> Option<&'a InspectorField> {
-    fields.iter().copied().find(|field| {
-        color_channel_parts(&field.name)
-            .map(|(candidate, candidate_channel)| {
-                candidate == prefix && candidate_channel == channel
-            })
-            .unwrap_or(false)
-    })
-}
-
-fn rgba_row(prefix: &str, fields: &[&InspectorField]) -> Option<InspectorRow> {
-    let r = find_color_channel(fields, prefix, 'R')?;
-    let g = find_color_channel(fields, prefix, 'G')?;
-    let b = find_color_channel(fields, prefix, 'B')?;
-    let a = find_color_channel(fields, prefix, 'A')?;
-    let value = format!("{}, {}, {}, {}", r.value, g.value, b.value, a.value);
-    let editable = r.editable && g.editable && b.editable && a.editable;
-    Some(InspectorRow {
-        group: SharedString::from(r.group.as_str()),
-        name: SharedString::from(prefix),
-        value: SharedString::from(value.as_str()),
-        editable,
-        field_key: SharedString::from(r.field_key.as_str()),
-        component: SharedString::from(r.component.as_str()),
-        editor_kind: SharedString::from("rgba"),
-        script: r.is_script,
-        variants: vec_model(Vec::new()),
-        value_x: SharedString::from(r.value.as_str()),
-        value_y: SharedString::from(g.value.as_str()),
-        value_z: SharedString::from(b.value.as_str()),
-        value_w: SharedString::from(a.value.as_str()),
-        field_key_x: SharedString::from(r.field_key.as_str()),
-        field_key_y: SharedString::from(g.field_key.as_str()),
-        field_key_z: SharedString::from(b.field_key.as_str()),
-        field_key_w: SharedString::from(a.field_key.as_str()),
-        swatch_color: rgba_swatch(&r.value, &g.value, &b.value, &a.value),
-        raw_value: SharedString::new(),
-        selected_index: -1,
-        is_overridden: r.is_overridden || g.is_overridden || b.is_overridden || a.is_overridden,
-        revert_value: SharedString::new(),
-        is_modified: false,
-        collapsed: false,
-        is_removable: false,
-        enabled: true,
-        // A merged packed-RGBA row is never an array element.
-        array_index: -1,
-        fixed_size: false,
-        // A packed-RGBA row is never an asset reference.
-        asset_type: SharedString::new(),
-    })
-}
-
 /// The asset/node lists a reference row resolves against. The searchable picker
 /// itself reads `reference_options` from the bridge; these borrowed slices only
 /// resolve a stored UUID to its display label (and detect bare asset references)
@@ -289,33 +230,6 @@ impl<'a> InspectorOptions<'a> {
             nodes: &snapshot.nodes,
         }
     }
-}
-
-/// Parse a "r, g, b[, a]" color field into a Slint color. Components are 0..1
-/// floats split on commas or whitespace; a 3-component value implies alpha 1.0.
-/// Empty or malformed input yields a fully transparent color so a broken value
-/// is visibly distinct from an opaque one rather than silently wrong.
-pub(super) fn parse_swatch_color(value: &str) -> Color {
-    let parts = value
-        .split([',', ' '])
-        .filter(|part| !part.trim().is_empty())
-        .collect::<Vec<_>>();
-    if parts.len() != 3 && parts.len() != 4 {
-        return Color::from_argb_u8(0, 0, 0, 0);
-    }
-    let mut channels = [0.0_f32; 4];
-    channels[3] = 1.0;
-    for (slot, part) in channels.iter_mut().zip(parts.iter()) {
-        match part.trim().parse::<f32>() {
-            Ok(parsed) => *slot = parsed,
-            Err(_) => return Color::from_argb_u8(0, 0, 0, 0),
-        }
-    }
-    Color::from_argb_f32(channels[3], channels[0], channels[1], channels[2])
-}
-
-fn rgba_swatch(r: &str, g: &str, b: &str, a: &str) -> Color {
-    parse_swatch_color(&format!("{r}, {g}, {b}, {a}"))
 }
 
 pub(super) fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> InspectorRow {
@@ -556,4 +470,43 @@ fn resolve_reference_label<'a, T: 'a>(
         }
     }
     format!("missing: {id}")
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn color_merge_subsystem_is_split_from_inspector_root() {
+        let root_src = include_str!("inspector.rs");
+        let rgba_src = include_str!("inspector/rgba.rs");
+
+        let module_declaration = format!("{}{}", "#[path = \"inspector/rgba.rs\"]\n", "mod rgba;");
+        assert!(
+            root_src.contains(&module_declaration),
+            "inspector root must load the rgba merge subsystem through a focused module"
+        );
+
+        let reexport = format!("{}{}", "pub(super) use rgba::", "parse_swatch_color;");
+        assert!(
+            root_src.contains(&reexport),
+            "inspector root must preserve the existing parse_swatch_color export"
+        );
+
+        for helper in [
+            "color_channel_parts",
+            "find_color_channel",
+            "rgba_row",
+            "parse_swatch_color",
+            "rgba_swatch",
+        ] {
+            let signature = format!("{}{}", "fn ", helper);
+            assert!(
+                !root_src.contains(&signature),
+                "inspector root must not own rgba helper `{helper}`"
+            );
+            assert!(
+                rgba_src.contains(&signature),
+                "rgba module must own helper `{helper}`"
+            );
+        }
+    }
 }
