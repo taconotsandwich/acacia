@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::ffi::CStr;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_asset::persistence::{PersistenceError, PersistenceManager};
+use acacia_storage::{PersistenceError, PersistenceManager};
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;

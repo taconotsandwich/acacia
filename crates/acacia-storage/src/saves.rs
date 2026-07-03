@@ -119,7 +119,7 @@ fn now_unix_seconds() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::persistence::PersistenceManager;
+    use crate::PersistenceManager;
 
     fn data(level: &str, playtime: f64) -> toml::value::Table {
         let mut table = toml::value::Table::new();

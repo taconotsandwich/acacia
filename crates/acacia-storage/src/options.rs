@@ -92,7 +92,7 @@ fn now_unix_seconds() -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use crate::persistence::PersistenceManager;
+    use crate::PersistenceManager;
 
     fn options(value: &str) -> toml::value::Table {
         let mut table = toml::value::Table::new();

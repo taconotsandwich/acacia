@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_asset::persistence::{
+use acacia_storage::{
     decode_fields, encode_fields, PersistenceError, SaveDocument, SaveSlotInfo,
 };
 use acacia_scripting_core::error_buffer::set_last_error;

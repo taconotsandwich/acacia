@@ -107,19 +107,12 @@ name = "acacia-asset"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
- "aes-gcm",
- "base64 0.22.1",
- "dirs",
- "hmac",
  "insta",
  "lz4_flex",
  "serde",
- "sha2",
- "tempfile",
  "thiserror 2.0.18",
  "toml 0.8.23",
  "uuid",
- "web-sys",
  "xxhash-rust",
  "zstd",
 ]
@@ -175,6 +168,7 @@ dependencies = [
  "acacia-pkg",
  "acacia-project",
  "acacia-scripting-build",
+ "acacia-storage",
  "semver",
  "serde",
  "serde_json",
@@ -440,6 +434,7 @@ dependencies = [
  "acacia-runtime",
  "acacia-scripting",
  "acacia-scripting-ffi",
+ "acacia-storage",
  "acacia-tilemap",
  "acacia-tween",
  "acacia-ui",
@@ -1062,7 +1057,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-animation",
  "acacia-app",
- "acacia-asset",
  "acacia-audio",
  "acacia-cloth",
  "acacia-core",
@@ -1082,6 +1076,7 @@ dependencies = [
  "acacia-render",
  "acacia-render2d",
  "acacia-scripting",
+ "acacia-storage",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-tween",
@@ -1187,6 +1182,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-scripting-core",
  "acacia-shader",
+ "acacia-storage",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-tween",
@@ -1235,6 +1231,25 @@ dependencies = [
  "acacia-core",
  "acacia-material",
  "acacia-render",
+]
+
+[[package]]
+name = "acacia-storage"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "aes-gcm",
+ "base64 0.22.1",
+ "dirs",
+ "hmac",
+ "insta",
+ "serde",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.18",
+ "toml 0.8.23",
+ "uuid",
+ "web-sys",
 ]
 
 [[package]]

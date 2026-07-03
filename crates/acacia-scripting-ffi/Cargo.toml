@@ -155,6 +155,7 @@ acacia-profiler = { path = "../acacia-profiler" }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-storage = { path = "../acacia-storage" }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }

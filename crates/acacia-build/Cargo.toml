@@ -15,6 +15,7 @@ acacia-node = { path = "../acacia-node" }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
+acacia-storage = { path = "../acacia-storage" }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 semver = { workspace = true }

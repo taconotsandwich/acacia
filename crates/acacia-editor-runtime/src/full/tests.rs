@@ -137,7 +137,7 @@ fn enter_configures_project_scoped_persistence() {
     let manager = session
         .app
         .world
-        .get_resource::<acacia_asset::PersistenceManager>()
+        .get_resource::<acacia_storage::PersistenceManager>()
         .expect("play mode must install explicit persistence");
     assert_eq!(manager.max_save_slots(), 10);
 
@@ -167,7 +167,7 @@ fn enter_without_persistence_package_does_not_install_persistence() {
         session
             .app
             .world
-            .get_resource::<acacia_asset::PersistenceManager>()
+            .get_resource::<acacia_storage::PersistenceManager>()
             .is_none(),
         "play mode must not install persistence unless the project enables the persistence package"
     );
@@ -189,7 +189,7 @@ fn enter_uses_manifest_save_slot_limit() {
     let manager = session
         .app
         .world
-        .get_resource::<acacia_asset::PersistenceManager>()
+        .get_resource::<acacia_storage::PersistenceManager>()
         .expect("play mode must install explicit persistence");
     assert_eq!(manager.max_save_slots(), 2);
 }

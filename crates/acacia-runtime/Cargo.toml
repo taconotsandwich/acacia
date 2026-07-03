@@ -186,7 +186,6 @@ uuid.workspace = true
 glam.workspace = true
 xxhash-rust.workspace = true
 acacia-animation = { path = "../acacia-animation", optional = true }
-acacia-asset = { path = "../acacia-asset", default-features = false, features = ["zstd"] }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
@@ -203,6 +202,7 @@ acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-scripting = { path = "../acacia-scripting" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-storage = { path = "../acacia-storage" }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }

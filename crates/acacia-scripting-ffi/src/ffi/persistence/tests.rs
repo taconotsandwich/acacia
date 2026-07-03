@@ -1,5 +1,5 @@
 use super::*;
-use acacia_asset::persistence::{decode_fields, encode_fields, PersistenceManager};
+use acacia_storage::{decode_fields, encode_fields, PersistenceManager};
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world_ptr;
 use acacia_scripting_core::StatusCode;

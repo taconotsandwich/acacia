@@ -13,20 +13,20 @@ pub(crate) fn configure_persistence(app: &mut App, config: &RuntimeConfig) {
     {
         let protection = config
             .persistence_encryption
-            .parse::<acacia_asset::persistence::PersistenceEncryption>()
+            .parse::<acacia_storage::PersistenceEncryption>()
             .and_then(|encryption| {
                 config
                     .persistence_integrity
-                    .parse::<acacia_asset::persistence::PersistenceIntegrity>()
+                    .parse::<acacia_storage::PersistenceIntegrity>()
                     .map(|integrity| (encryption, integrity))
             });
         match protection {
             Ok((
-                acacia_asset::persistence::PersistenceEncryption::None,
-                acacia_asset::persistence::PersistenceIntegrity::None,
+                acacia_storage::PersistenceEncryption::None,
+                acacia_storage::PersistenceIntegrity::None,
             )) => {
                 app.world
-                    .insert_resource(acacia_asset::PersistenceManager::browser(
+                    .insert_resource(acacia_storage::PersistenceManager::browser(
                         app_name,
                         config.max_save_slots,
                     ));
@@ -42,12 +42,12 @@ pub(crate) fn configure_persistence(app: &mut App, config: &RuntimeConfig) {
 
     #[cfg(not(target_arch = "wasm32"))]
     let manager = match persistence_protection_from_config(config) {
-        Ok(Some(protection)) => acacia_asset::PersistenceManager::desktop_with_protection(
+        Ok(Some(protection)) => acacia_storage::PersistenceManager::desktop_with_protection(
             app_name,
             config.max_save_slots,
             protection,
         ),
-        Ok(None) => acacia_asset::PersistenceManager::desktop(app_name, config.max_save_slots),
+        Ok(None) => acacia_storage::PersistenceManager::desktop(app_name, config.max_save_slots),
         Err(err) => {
             tracing::warn!("failed to configure persistence protection: {err}");
             return;
@@ -64,21 +64,20 @@ pub(crate) fn configure_persistence(app: &mut App, config: &RuntimeConfig) {
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn persistence_protection_from_config(
     config: &RuntimeConfig,
-) -> Result<Option<acacia_asset::persistence::PersistenceProtection>, acacia_asset::PersistenceError>
-{
+) -> Result<Option<acacia_storage::PersistenceProtection>, acacia_storage::PersistenceError> {
     let encryption = config
         .persistence_encryption
-        .parse::<acacia_asset::persistence::PersistenceEncryption>()?;
+        .parse::<acacia_storage::PersistenceEncryption>()?;
     let integrity = config
         .persistence_integrity
-        .parse::<acacia_asset::persistence::PersistenceIntegrity>()?;
-    if encryption == acacia_asset::persistence::PersistenceEncryption::None
-        && integrity == acacia_asset::persistence::PersistenceIntegrity::None
+        .parse::<acacia_storage::PersistenceIntegrity>()?;
+    if encryption == acacia_storage::PersistenceEncryption::None
+        && integrity == acacia_storage::PersistenceIntegrity::None
     {
         return Ok(None);
     }
 
-    acacia_asset::persistence::PersistenceProtection::from_env(
+    acacia_storage::PersistenceProtection::from_env(
         encryption,
         integrity,
         config.persistence_secret_key_env.as_deref(),

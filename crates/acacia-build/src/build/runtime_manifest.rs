@@ -55,13 +55,13 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         .manifest
         .persistence
         .encryption
-        .parse::<acacia_asset::persistence::PersistenceEncryption>()
+        .parse::<acacia_storage::PersistenceEncryption>()
         .map_err(|err| CliError::Other(err.to_string()))?;
     let persistence_integrity = ctx
         .manifest
         .persistence
         .integrity
-        .parse::<acacia_asset::persistence::PersistenceIntegrity>()
+        .parse::<acacia_storage::PersistenceIntegrity>()
         .map_err(|err| CliError::Other(err.to_string()))?;
     let persistence_secret_key_env = ctx
         .manifest
@@ -71,8 +71,8 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(str::to_string);
-    if (persistence_encryption != acacia_asset::persistence::PersistenceEncryption::None
-        || persistence_integrity != acacia_asset::persistence::PersistenceIntegrity::None)
+    if (persistence_encryption != acacia_storage::PersistenceEncryption::None
+        || persistence_integrity != acacia_storage::PersistenceIntegrity::None)
         && persistence_secret_key_env.is_none()
     {
         return Err(CliError::Other(

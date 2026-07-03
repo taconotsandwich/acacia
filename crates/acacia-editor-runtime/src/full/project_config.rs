@@ -117,7 +117,7 @@ pub(super) fn configure_play_persistence(
     let encryption = manifest
         .persistence
         .encryption
-        .parse::<acacia_asset::persistence::PersistenceEncryption>()
+        .parse::<acacia_storage::PersistenceEncryption>()
         .map_err(|err| {
             PlayError::backend(format!(
                 "invalid play mode persistence encryption config: {err}"
@@ -126,14 +126,14 @@ pub(super) fn configure_play_persistence(
     let integrity = manifest
         .persistence
         .integrity
-        .parse::<acacia_asset::persistence::PersistenceIntegrity>()
+        .parse::<acacia_storage::PersistenceIntegrity>()
         .map_err(|err| {
             PlayError::backend(format!(
                 "invalid play mode persistence integrity config: {err}"
             ))
         })?;
-    if encryption != acacia_asset::persistence::PersistenceEncryption::None
-        || integrity != acacia_asset::persistence::PersistenceIntegrity::None
+    if encryption != acacia_storage::PersistenceEncryption::None
+        || integrity != acacia_storage::PersistenceIntegrity::None
     {
         return Err(PlayError::backend(
             "editor play mode persistence does not support protected save data yet; set persistence encryption and integrity to 'none' for play mode",
@@ -142,7 +142,7 @@ pub(super) fn configure_play_persistence(
 
     let root = project_root.join(".acacia").join("play-user-data");
     app.world
-        .insert_resource(acacia_asset::PersistenceManager::filesystem(
+        .insert_resource(acacia_storage::PersistenceManager::filesystem(
             root,
             manifest.persistence.max_save_slots,
         ));
