@@ -7,9 +7,16 @@
 // 'acacia_*' in shared library 'acacia_ffi'`.
 //
 // macOS and Windows export differently and do not need this flag.
+//
+// Keyed on `CARGO_CFG_TARGET_OS` (the build *target*), not `cfg!(target_os)`:
+// build scripts are compiled for the host, so a `cfg!` check would emit this
+// GNU-ld flag for every cross compile from a Linux host -- rust-lld's wasm and
+// MSVC flavors reject it and the bin link fails.
 fn main() {
-    #[cfg(target_os = "linux")]
-    println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic");
+    println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+        println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic");
+    }
 
     link_android_cxx_runtime();
     link_static_native_plugins();
@@ -84,11 +91,15 @@ fn link_static_native_plugins() {
         return;
     }
 
+    // Keyed on the build target, not the host, like `main` above.
+    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+
     // macOS: export the plugin symbols from the host binary so the managed
     // resolver can `dlsym` them through `GetMainProgramHandle()`. Emitted once
     // for the whole set (mirrors the Linux `--export-dynamic` above).
-    #[cfg(target_os = "macos")]
-    println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,-export_dynamic");
+    if target_os == "macos" {
+        println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,-export_dynamic");
+    }
 
     for path in &paths {
         let path = path.display();
@@ -98,27 +109,25 @@ fn link_static_native_plugins() {
         // archive itself is added as a regular link input. The platform symbol
         // name differs only in the leading underscore the toolchain prepends to
         // the source-level `_acacia_manifest`.
-        #[cfg(target_os = "macos")]
-        {
-            // Mach-O prepends `_` to C symbols, so `_acacia_manifest` becomes
-            // `__acacia_manifest` at the linker level.
-            println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,-u,__acacia_manifest");
-            println!("cargo:rustc-link-arg-bin=acacia-runtime={path}");
-        }
-
-        #[cfg(target_os = "linux")]
-        {
-            // ELF keeps the source name as-is.
-            println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,-u,_acacia_manifest");
-            println!("cargo:rustc-link-arg-bin=acacia-runtime={path}");
-        }
-
-        #[cfg(target_os = "windows")]
-        {
-            // MSVC: `/INCLUDE` forces symbol retention; the archive is a normal
-            // input. x64 C symbols carry no extra decoration.
-            println!("cargo:rustc-link-arg-bin=acacia-runtime=/INCLUDE:_acacia_manifest");
-            println!("cargo:rustc-link-arg-bin=acacia-runtime={path}");
+        match target_os.as_str() {
+            "macos" => {
+                // Mach-O prepends `_` to C symbols, so `_acacia_manifest` becomes
+                // `__acacia_manifest` at the linker level.
+                println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,-u,__acacia_manifest");
+                println!("cargo:rustc-link-arg-bin=acacia-runtime={path}");
+            }
+            "linux" => {
+                // ELF keeps the source name as-is.
+                println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,-u,_acacia_manifest");
+                println!("cargo:rustc-link-arg-bin=acacia-runtime={path}");
+            }
+            "windows" => {
+                // MSVC: `/INCLUDE` forces symbol retention; the archive is a normal
+                // input. x64 C symbols carry no extra decoration.
+                println!("cargo:rustc-link-arg-bin=acacia-runtime=/INCLUDE:_acacia_manifest");
+                println!("cargo:rustc-link-arg-bin=acacia-runtime={path}");
+            }
+            _ => {}
         }
     }
 }
