@@ -1,0 +1,494 @@
+use std::path::Path;
+
+use super::container::MAGIC;
+use super::dynamic_field::{is_null_toml_value, null_toml_value};
+use super::{
+    blob_to_toml, dynamic_binary_to_toml, dynamic_toml_to_binary, load_field_map, parse_field_map,
+    toml_to_blob, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, DYNAMIC_TAG_I32,
+    DYNAMIC_TAG_STRING, DYNAMIC_TAG_U64, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
+};
+
+fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
+    let mut data = Vec::new();
+    data.extend_from_slice(MAGIC);
+    data.extend_from_slice(&VERSION.to_le_bytes());
+    data.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+
+    for entry in entries {
+        data.extend_from_slice(&entry.type_id.to_le_bytes());
+        data.extend_from_slice(&entry.blob_size.to_le_bytes());
+        data.extend_from_slice(&entry.blob_alignment.to_le_bytes());
+        data.extend_from_slice(&(entry.fields.len() as u16).to_le_bytes());
+
+        for field in &entry.fields {
+            data.push(field.type_tag);
+            data.extend_from_slice(&field.ecs_offset.to_le_bytes());
+            let name_bytes = field.name.as_bytes();
+            data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+            data.extend_from_slice(name_bytes);
+        }
+
+        data.extend_from_slice(&(entry.dynamic_fields.len() as u16).to_le_bytes());
+        for field in &entry.dynamic_fields {
+            data.push(field.kind as u8);
+            data.push(field.element_tag);
+            data.push(field.key_tag);
+            data.push(field.value_tag);
+            let name_bytes = field.name.as_bytes();
+            data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+            data.extend_from_slice(name_bytes);
+        }
+    }
+
+    data
+}
+
+#[test]
+fn parse_empty_field_map() {
+    let data = build_field_map_bin(&[]);
+    let entries = parse_field_map(&data).unwrap();
+    assert!(entries.is_empty());
+}
+
+#[test]
+fn parse_single_entry() {
+    let entry = FieldBlobEntry {
+        type_id: 0xDEADBEEF,
+        blob_size: 8,
+        blob_alignment: 4,
+        fields: vec![
+            FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "Speed".to_owned(),
+            },
+            FieldEntry {
+                type_tag: 1,
+                ecs_offset: 4,
+                name: "Health".to_owned(),
+            },
+        ],
+        dynamic_fields: Vec::new(),
+    };
+    let data = build_field_map_bin(std::slice::from_ref(&entry));
+    let parsed = parse_field_map(&data).unwrap();
+    assert_eq!(parsed.len(), 1);
+    assert_eq!(parsed[0], entry);
+}
+
+#[test]
+fn parse_dynamic_fields() {
+    let entry = FieldBlobEntry {
+        type_id: 0xD1A,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Scalar,
+                element_tag: 0,
+                key_tag: 0,
+                value_tag: DYNAMIC_TAG_STRING,
+                name: "Label".to_owned(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::List,
+                element_tag: DYNAMIC_TAG_I32,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Scores".to_owned(),
+            },
+        ],
+    };
+    let data = build_field_map_bin(std::slice::from_ref(&entry));
+    let parsed = parse_field_map(&data).unwrap();
+    assert_eq!(parsed, vec![entry]);
+}
+
+#[test]
+fn parse_multiple_entries() {
+    let entries = vec![
+        FieldBlobEntry {
+            type_id: 1,
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "Value".to_owned(),
+            }],
+            dynamic_fields: Vec::new(),
+        },
+        FieldBlobEntry {
+            type_id: 2,
+            blob_size: 16,
+            blob_alignment: 8,
+            fields: vec![FieldEntry {
+                type_tag: 3,
+                ecs_offset: 0,
+                name: "Position".to_owned(),
+            }],
+            dynamic_fields: Vec::new(),
+        },
+    ];
+    let data = build_field_map_bin(&entries);
+    let parsed = parse_field_map(&data).unwrap();
+    assert_eq!(parsed, entries);
+}
+
+#[test]
+fn bad_magic_returns_error() {
+    let data = b"XXXX\x01\x00\x00\x00";
+    let result = parse_field_map(data);
+    assert!(result.is_err());
+}
+
+#[test]
+fn unsupported_version_returns_error() {
+    let mut data = Vec::new();
+    data.extend_from_slice(MAGIC);
+    data.extend_from_slice(&99u16.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    let result = parse_field_map(&data);
+    assert!(result.is_err());
+}
+
+#[test]
+fn load_missing_file_returns_empty() {
+    let path = Path::new("/tmp/nonexistent_field_map.bin");
+    let entries = load_field_map(path).unwrap();
+    assert!(entries.is_empty());
+}
+
+#[test]
+fn blob_to_toml_basic_types() {
+    let fields = vec![
+        FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "Speed".to_owned(),
+        },
+        FieldEntry {
+            type_tag: 1,
+            ecs_offset: 4,
+            name: "Health".to_owned(),
+        },
+    ];
+    let mut blob = vec![0u8; 8];
+    blob[0..4].copy_from_slice(&5.0f32.to_le_bytes());
+    blob[4..8].copy_from_slice(&100i32.to_le_bytes());
+
+    let table = blob_to_toml(&blob, &fields);
+    assert_eq!(table.get("Speed").unwrap().as_float().unwrap(), 5.0);
+    assert_eq!(table.get("Health").unwrap().as_integer().unwrap(), 100);
+}
+
+#[test]
+fn blob_to_toml_bool_field() {
+    let fields = vec![FieldEntry {
+        type_tag: 2,
+        ecs_offset: 0,
+        name: "Active".to_owned(),
+    }];
+    let blob = vec![1u8];
+    let table = blob_to_toml(&blob, &fields);
+    assert!(table.get("Active").unwrap().as_bool().unwrap());
+}
+
+#[test]
+fn blob_to_toml_vec3_field() {
+    let fields = vec![FieldEntry {
+        type_tag: 9,
+        ecs_offset: 0,
+        name: "Position".to_owned(),
+    }];
+    let mut blob = vec![0u8; 12];
+    blob[0..4].copy_from_slice(&1.0f32.to_le_bytes());
+    blob[4..8].copy_from_slice(&2.0f32.to_le_bytes());
+    blob[8..12].copy_from_slice(&3.0f32.to_le_bytes());
+
+    let table = blob_to_toml(&blob, &fields);
+    let arr = table.get("Position").unwrap().as_array().unwrap();
+    assert_eq!(arr.len(), 3);
+    assert_eq!(arr[0].as_float().unwrap(), 1.0);
+    assert_eq!(arr[1].as_float().unwrap(), 2.0);
+    assert_eq!(arr[2].as_float().unwrap(), 3.0);
+}
+
+#[test]
+fn toml_to_blob_basic_types() {
+    let fields = vec![
+        FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "Speed".to_owned(),
+        },
+        FieldEntry {
+            type_tag: 1,
+            ecs_offset: 4,
+            name: "Health".to_owned(),
+        },
+    ];
+    let mut table = toml::Table::new();
+    table.insert("Speed".to_owned(), toml::Value::Float(5.0));
+    table.insert("Health".to_owned(), toml::Value::Integer(100));
+
+    let blob = toml_to_blob(&table, &fields, 8);
+    let speed = f32::from_le_bytes(blob[0..4].try_into().unwrap());
+    let health = i32::from_le_bytes(blob[4..8].try_into().unwrap());
+    assert_eq!(speed, 5.0);
+    assert_eq!(health, 100);
+}
+
+#[test]
+fn toml_to_blob_missing_key_stays_zero() {
+    let fields = vec![
+        FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "Speed".to_owned(),
+        },
+        FieldEntry {
+            type_tag: 1,
+            ecs_offset: 4,
+            name: "Health".to_owned(),
+        },
+    ];
+    let mut table = toml::Table::new();
+    table.insert("Speed".to_owned(), toml::Value::Float(3.0));
+
+    let blob = toml_to_blob(&table, &fields, 8);
+    let speed = f32::from_le_bytes(blob[0..4].try_into().unwrap());
+    let health = i32::from_le_bytes(blob[4..8].try_into().unwrap());
+    assert_eq!(speed, 3.0);
+    assert_eq!(health, 0);
+}
+
+#[test]
+fn asset_ref_blob_toml_round_trip() {
+    let fields = vec![FieldEntry {
+        type_tag: FIELD_TAG_ASSET_REF,
+        ecs_offset: 0,
+        name: "Prefab".to_owned(),
+    }];
+    let asset_id = uuid::Uuid::parse_str("6f9619ff-8b86-d011-b42d-00cf4fc964ff").unwrap();
+    let mut original = vec![0u8; 16];
+    original.copy_from_slice(asset_id.as_bytes());
+
+    let table = blob_to_toml(&original, &fields);
+    assert_eq!(
+        table.get("Prefab").and_then(toml::Value::as_str),
+        Some("6f9619ff-8b86-d011-b42d-00cf4fc964ff")
+    );
+
+    let restored = toml_to_blob(&table, &fields, 16);
+    assert_eq!(restored, original);
+}
+
+#[test]
+fn empty_asset_ref_blob_serializes_as_empty_string() {
+    let fields = vec![FieldEntry {
+        type_tag: FIELD_TAG_ASSET_REF,
+        ecs_offset: 0,
+        name: "Prefab".to_owned(),
+    }];
+
+    let table = blob_to_toml(&[0u8; 16], &fields);
+    assert_eq!(table.get("Prefab").and_then(toml::Value::as_str), Some(""));
+
+    let restored = toml_to_blob(&table, &fields, 16);
+    assert_eq!(restored, vec![0u8; 16]);
+}
+
+#[test]
+fn node_ref_blob_toml_round_trip() {
+    let fields = vec![FieldEntry {
+        type_tag: FIELD_TAG_NODE_REF,
+        ecs_offset: 0,
+        name: "TargetNode".to_owned(),
+    }];
+    let node_id = uuid::Uuid::parse_str("6f9619ff-8b86-d011-b42d-00cf4fc964ff").unwrap();
+    let mut original = vec![0u8; 16];
+    original.copy_from_slice(node_id.as_bytes());
+
+    let table = blob_to_toml(&original, &fields);
+    assert_eq!(
+        table.get("TargetNode").and_then(toml::Value::as_str),
+        Some("6f9619ff-8b86-d011-b42d-00cf4fc964ff")
+    );
+
+    let restored = toml_to_blob(&table, &fields, 16);
+    assert_eq!(restored, original);
+}
+
+#[test]
+fn empty_node_ref_blob_serializes_as_empty_string() {
+    let fields = vec![FieldEntry {
+        type_tag: FIELD_TAG_NODE_REF,
+        ecs_offset: 0,
+        name: "TargetNode".to_owned(),
+    }];
+
+    let table = blob_to_toml(&[0u8; 16], &fields);
+    assert_eq!(
+        table.get("TargetNode").and_then(toml::Value::as_str),
+        Some("")
+    );
+
+    let restored = toml_to_blob(&table, &fields, 16);
+    assert_eq!(restored, vec![0u8; 16]);
+}
+
+#[test]
+fn blob_toml_round_trip() {
+    let fields = vec![
+        FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "Speed".to_owned(),
+        },
+        FieldEntry {
+            type_tag: 1,
+            ecs_offset: 4,
+            name: "Health".to_owned(),
+        },
+        FieldEntry {
+            type_tag: 2,
+            ecs_offset: 8,
+            name: "Active".to_owned(),
+        },
+    ];
+    let mut original = vec![0u8; 12];
+    original[0..4].copy_from_slice(&7.5f32.to_le_bytes());
+    original[4..8].copy_from_slice(&42i32.to_le_bytes());
+    original[8] = 1;
+
+    let table = blob_to_toml(&original, &fields);
+    let restored = toml_to_blob(&table, &fields, 12);
+
+    assert_eq!(original[0..9], restored[0..9]);
+}
+
+#[test]
+fn u64_values_above_i64_max_round_trip_as_toml_strings() {
+    let fields = vec![FieldEntry {
+        type_tag: 7,
+        ecs_offset: 0,
+        name: "Mask".to_owned(),
+    }];
+    let original_value = i64::MAX as u64 + 42;
+    let mut original = vec![0u8; 8];
+    original.copy_from_slice(&original_value.to_le_bytes());
+
+    let table = blob_to_toml(&original, &fields);
+    let expected = original_value.to_string();
+    assert_eq!(
+        table.get("Mask").and_then(toml::Value::as_str),
+        Some(expected.as_str())
+    );
+
+    let restored = toml_to_blob(&table, &fields, 8);
+    assert_eq!(
+        u64::from_le_bytes(restored[0..8].try_into().unwrap()),
+        original_value
+    );
+}
+
+#[test]
+fn dynamic_binary_toml_round_trip() {
+    let field = DynamicFieldEntry {
+        kind: DynamicFieldKind::List,
+        element_tag: DYNAMIC_TAG_STRING,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Tags".to_owned(),
+    };
+    let value = toml::Value::Array(vec![
+        toml::Value::String("alpha".to_owned()),
+        toml::Value::String("beta".to_owned()),
+    ]);
+
+    let bytes = dynamic_toml_to_binary(&value, &field).unwrap();
+    let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+
+    assert_eq!(restored, value);
+}
+
+#[test]
+fn dynamic_null_round_trip_uses_explicit_marker() {
+    let field = DynamicFieldEntry {
+        kind: DynamicFieldKind::List,
+        element_tag: DYNAMIC_TAG_STRING,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Tags".to_owned(),
+    };
+    let value = null_toml_value();
+
+    let bytes = dynamic_toml_to_binary(&value, &field).unwrap();
+    let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+
+    assert!(is_null_toml_value(&restored));
+}
+
+#[test]
+fn dynamic_u64_values_above_i64_max_round_trip_as_toml_strings() {
+    let field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Scalar,
+        element_tag: 0,
+        key_tag: 0,
+        value_tag: DYNAMIC_TAG_U64,
+        name: "Mask".to_owned(),
+    };
+    let original_value = i64::MAX as u64 + 42;
+    let value = toml::Value::String(original_value.to_string());
+
+    let bytes = dynamic_toml_to_binary(&value, &field).unwrap();
+    let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+    let expected = original_value.to_string();
+
+    assert_eq!(restored.as_str(), Some(expected.as_str()));
+}
+
+#[test]
+fn round_trip_via_file() {
+    let dir = std::env::temp_dir().join("acacia_field_map_test");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("field_map.bin");
+
+    let entry = FieldBlobEntry {
+        type_id: 42,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 1,
+            ecs_offset: 0,
+            name: "Score".to_owned(),
+        }],
+        dynamic_fields: Vec::new(),
+    };
+    let data = build_field_map_bin(std::slice::from_ref(&entry));
+    std::fs::write(&path, &data).unwrap();
+
+    let parsed = load_field_map(&path).unwrap();
+    assert_eq!(parsed.len(), 1);
+    assert_eq!(parsed[0], entry);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Source-shape guard: the monolith must remain split into focused submodules
+/// and the parent must stay a thin re-export entrypoint, not host the logic.
+#[test]
+fn field_map_module_is_split() {
+    let parent = include_str!("../field_map.rs");
+    assert!(parent.contains("mod types;"));
+    assert!(parent.contains("mod container;"));
+    assert!(parent.contains("mod fixed_blob;"));
+    assert!(parent.contains("mod dynamic_field;"));
+    assert!(parent.contains("mod cursor;"));
+    assert!(parent.contains("mod resource;"));
+    assert!(!parent.contains("pub fn parse_field_map"));
+    assert!(!parent.contains("pub fn blob_to_toml"));
+    assert!(!parent.contains("struct FieldMapResource"));
+}
