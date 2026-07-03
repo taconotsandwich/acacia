@@ -1834,4 +1834,78 @@ mod tests {
             );
         }
     }
+
+    // -----------------------------------------------------------------
+    // Deferred GPU-slot release queue (runtime-only accumulation)
+    // -----------------------------------------------------------------
+
+    /// Runtime-only build note (see this module's "GPU slot release is
+    /// deferred, not direct" docs): with no `runtime-render` drain
+    /// system installed, an evicted tile's release has nowhere to go
+    /// except [`TerrainGpuReleaseQueue`] — entries accumulate for the
+    /// process lifetime. That is an accepted, documented cost (a
+    /// `runtime`-only build has no `TerrainGpuStorage` to leak a slot
+    /// from in the first place).
+    ///
+    /// This test proves the accumulation path is actually inert: two
+    /// separate live-parent eviction events, with nothing ever
+    /// draining the queue in between, grow it by exactly the enqueued
+    /// count each time and never panic. (The GPU-backed counterpart —
+    /// assigning a real slot and proving `drain_terrain_gpu_release_queue_system`
+    /// actually frees and reuses it — lives in
+    /// `tests/terrain_despawn_cleanup.rs`, which has the `runtime-render`
+    /// feature this pure-`runtime` test deliberately does not need.)
+    #[test]
+    fn release_queue_accumulates_without_a_drain_system_and_never_panics() {
+        let mut world = World::new();
+        register(&mut world);
+        world.insert_resource(TerrainGpuReleaseQueue::default());
+        let cfg = config_at(100_000.0, 10_000.0);
+
+        // Terrain A: 2 tiles. Orphan by removing the `Terrain`
+        // component from the still-alive parent — the live-parent
+        // branch in `despawn_orphaned_terrain_tiles_system` that
+        // enqueues a release instead of calling `release_slot`
+        // directly (which this `runtime`-only build cannot do).
+        let terrain_a = world.spawn();
+        world.add_component(terrain_a, terrain_with(UVec2::new(2, 1), 64.0, cfg));
+        spawn_tiles_for_terrain(&mut world, terrain_a);
+        let _ = world.remove_component::<Terrain>(terrain_a);
+        despawn_orphaned_terrain_tiles_system(&mut world);
+        let after_first = world
+            .get_resource::<TerrainGpuReleaseQueue>()
+            .unwrap()
+            .0
+            .len();
+        assert_eq!(after_first, 2, "terrain_a's 2 tiles must be queued");
+
+        // Terrain B: 3 tiles, orphaned the same way, with NOTHING
+        // having drained the queue in between — this is exactly the
+        // "runtime-only, no drain system" scenario from the module
+        // docs.
+        let terrain_b = world.spawn();
+        world.add_component(terrain_b, terrain_with(UVec2::new(3, 1), 64.0, cfg));
+        spawn_tiles_for_terrain(&mut world, terrain_b);
+        let _ = world.remove_component::<Terrain>(terrain_b);
+        despawn_orphaned_terrain_tiles_system(&mut world);
+        let after_second = world
+            .get_resource::<TerrainGpuReleaseQueue>()
+            .unwrap()
+            .0
+            .len();
+        assert_eq!(
+            after_second, 5,
+            "queue must keep growing (2 + 3) with no drain system installed \
+             -- the documented accepted cost for a runtime-only build",
+        );
+
+        // Draining is the only thing that ever shrinks the queue.
+        // Confirm the accumulated entries are exactly what was queued
+        // and that nothing panicked getting here.
+        let drained = world
+            .get_resource_mut::<TerrainGpuReleaseQueue>()
+            .unwrap()
+            .drain();
+        assert_eq!(drained.len(), 5);
+    }
 }
