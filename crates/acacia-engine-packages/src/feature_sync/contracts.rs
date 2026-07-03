@@ -129,6 +129,7 @@ pub(super) fn engine_dependency_model_contract_report(
 
     validate_catalog_requires_in_generated_features(&mut mismatches);
     validate_source_crate_dependencies_match_catalog(root, &package_ids, &mut mismatches)?;
+    validate_activated_crate_dependencies_match_catalog(root, &package_ids, &mut mismatches)?;
 
     Ok(EnginePackageContextReport {
         name: "engine-dependency-model",
@@ -213,6 +214,126 @@ fn validate_source_crate_dependencies_match_catalog(
     Ok(())
 }
 
+/// How a generated feature entry activates a non-package crate.
+///
+/// A `dep:` entry activates the whole crate, so its unconditional
+/// dependencies are attributed to the activating package — plus the default
+/// feature closure, unless the consumer declares the dependency with
+/// `default-features = false`. A `crate/feature` forward attributes only the
+/// forwarded feature's activations; consumer crates named in forwards (for
+/// example `acacia-scripting/acacia-physics2d`) carry large unconditional
+/// dependency sets that are compiled regardless of package selection, so
+/// attributing those to the forwarding package would only produce noise.
+pub(super) enum CrateActivation<'a> {
+    Full { default_features: bool },
+    Feature(&'a str),
+}
+
+/// Catch package-graph/compile-graph drift hidden in crates the catalog
+/// activates without owning: a `dep:` entry can pull in a crate whose own
+/// Cargo.toml links further engine packages (the way `acacia-tilemap`,
+/// activated by the `acacia-render2d` package, once unconditionally linked
+/// `acacia-physics2d`). Every engine dependency such a crate activates must
+/// sit inside the activating package's requires closure.
+fn validate_activated_crate_dependencies_match_catalog(
+    root: &Path,
+    package_ids: &BTreeSet<&'static str>,
+    mismatches: &mut Vec<String>,
+) -> Result<(), String> {
+    let mut findings = BTreeSet::<String>::new();
+    for context in ENGINE_PACKAGE_FEATURE_CONTEXTS {
+        let consumer = read_cargo_manifest_info(&root.join(context.manifest))?;
+        let generated = generated_cargo_features_for_context(context.context)
+            .into_iter()
+            .map(|feature| (feature.name.to_string(), feature.entries.clone()))
+            .collect::<BTreeMap<_, _>>();
+        for spec in catalog() {
+            let mut allowed = package_dependency_closure(spec.id);
+            allowed.insert(spec.id);
+            for feature in package_features_for_context(spec, context.context) {
+                let Some(entries) = generated.get(*feature) else {
+                    continue;
+                };
+                for entry in entries {
+                    let (crate_name, forwarded_feature) =
+                        if let Some(dep) = entry.strip_prefix("dep:") {
+                            (dep, None)
+                        } else if let Some((dep, dep_feature)) = entry.split_once('/') {
+                            (dep.strip_suffix('?').unwrap_or(dep), Some(dep_feature))
+                        } else {
+                            continue;
+                        };
+                    if package_ids.contains(crate_name) {
+                        // Primary crates are validated against their own
+                        // package by validate_source_crate_dependencies_match_catalog.
+                        continue;
+                    }
+                    let Some(dependency_info) = consumer.dependencies.get(crate_name) else {
+                        continue;
+                    };
+                    let Some(target_manifest) = dependency_info.path.as_ref() else {
+                        continue;
+                    };
+                    let activation = match forwarded_feature {
+                        Some(feature) => CrateActivation::Feature(feature),
+                        None => CrateActivation::Full {
+                            default_features: dependency_info.default_features,
+                        },
+                    };
+                    let manifest = read_cargo_manifest_info_optional_features(target_manifest)?;
+                    for dependency in
+                        activated_engine_dependencies(&manifest, package_ids, activation)
+                    {
+                        if !allowed.contains(dependency.as_str()) {
+                            findings.insert(format!(
+                                "activated crate {crate_name} (enabled by engine package {} entry {entry}) depends on engine package {dependency}, but {dependency} is not in the catalog requires closure for {}",
+                                spec.id, spec.id
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    mismatches.extend(findings);
+    Ok(())
+}
+
+pub(super) fn activated_engine_dependencies(
+    manifest: &CargoManifestInfo,
+    package_ids: &BTreeSet<&'static str>,
+    activation: CrateActivation<'_>,
+) -> BTreeSet<String> {
+    let mut activated = BTreeSet::new();
+    match activation {
+        CrateActivation::Full { default_features } => {
+            for (dependency, info) in &manifest.dependencies {
+                if package_ids.contains(dependency.as_str()) && !info.optional {
+                    activated.insert(dependency.clone());
+                }
+            }
+            if default_features {
+                collect_default_activated_engine_dependencies(
+                    manifest,
+                    package_ids,
+                    &mut activated,
+                );
+            }
+        }
+        CrateActivation::Feature(feature) => {
+            let mut seen = BTreeSet::new();
+            collect_feature_activated_engine_dependencies(
+                feature,
+                manifest,
+                package_ids,
+                &mut seen,
+                &mut activated,
+            );
+        }
+    }
+    activated
+}
+
 fn collect_default_activated_engine_dependencies(
     manifest: &CargoManifestInfo,
     package_ids: &BTreeSet<&'static str>,
@@ -249,7 +370,12 @@ fn collect_feature_activated_engine_dependencies(
             continue;
         }
         if let Some((dependency, _)) = entry.split_once('/') {
-            let dependency = dependency.strip_suffix('?').unwrap_or(dependency);
+            // Weak forwards (`crate?/feature`) activate nothing by
+            // themselves — they fire only when another selection has already
+            // enabled the crate, and that selection carries the attribution.
+            if dependency.ends_with('?') {
+                continue;
+            }
             if package_ids.contains(dependency) {
                 output.insert(dependency.to_string());
             }
@@ -259,7 +385,7 @@ fn collect_feature_activated_engine_dependencies(
     }
 }
 
-fn package_dependency_closure(package_id: &str) -> BTreeSet<&'static str> {
+pub(super) fn package_dependency_closure(package_id: &str) -> BTreeSet<&'static str> {
     let mut visited = BTreeSet::new();
     let mut stack = package_spec(package_id)
         .map(|spec| spec.requires.to_vec())

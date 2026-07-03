@@ -304,9 +304,14 @@ fn ensure_generated_feature_section_marker(mut text: String) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::path::Path;
 
-    use super::contracts::package_features_for_context;
+    use super::cargo_manifest::{CargoDependencyInfo, CargoManifestInfo};
+    use super::contracts::{
+        activated_engine_dependencies, package_dependency_closure, package_features_for_context,
+        CrateActivation,
+    };
     use super::*;
     use crate::{catalog, editor_build_profile_root, package_spec};
 
@@ -390,6 +395,122 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn engine_dependency_model_catches_secondary_crate_drift() {
+        // Regression shape for the drift this contract once missed: the
+        // acacia-render2d package activates dep:acacia-tilemap, and the
+        // tilemap crate unconditionally linked acacia-physics2d even though
+        // physics2d is outside render2d's requires closure.
+        let package_ids = catalog()
+            .iter()
+            .map(|spec| spec.id)
+            .collect::<BTreeSet<_>>();
+        assert!(package_ids.contains("acacia-physics2d"));
+
+        let pre_fix_tilemap = CargoManifestInfo {
+            features: BTreeMap::new(),
+            dependencies: BTreeMap::from([(
+                "acacia-physics2d".to_string(),
+                CargoDependencyInfo {
+                    optional: false,
+                    default_features: true,
+                    path: None,
+                },
+            )]),
+        };
+        let activated = activated_engine_dependencies(
+            &pre_fix_tilemap,
+            &package_ids,
+            CrateActivation::Full {
+                default_features: true,
+            },
+        );
+        assert!(
+            activated.contains("acacia-physics2d"),
+            "an unconditional engine dependency of an activated crate must be attributed"
+        );
+        let mut render2d_allowed = package_dependency_closure("acacia-render2d");
+        render2d_allowed.insert("acacia-render2d");
+        assert!(
+            !render2d_allowed.contains("acacia-physics2d"),
+            "render2d's requires closure must not absorb physics2d, or the drift is unobservable"
+        );
+
+        // The fixed shape: the dependency is optional behind a feature, so a
+        // full activation attributes nothing, while the physics2d package's
+        // weak acacia-tilemap?/physics-2d forward attributes exactly the
+        // physics2d crate — which its own closure allows.
+        let fixed_tilemap = CargoManifestInfo {
+            features: BTreeMap::from([(
+                "physics-2d".to_string(),
+                vec!["dep:acacia-physics2d".to_string()],
+            )]),
+            dependencies: BTreeMap::from([(
+                "acacia-physics2d".to_string(),
+                CargoDependencyInfo {
+                    optional: true,
+                    default_features: true,
+                    path: None,
+                },
+            )]),
+        };
+        assert!(activated_engine_dependencies(
+            &fixed_tilemap,
+            &package_ids,
+            CrateActivation::Full {
+                default_features: true,
+            },
+        )
+        .is_empty());
+        let forwarded = activated_engine_dependencies(
+            &fixed_tilemap,
+            &package_ids,
+            CrateActivation::Feature("physics-2d"),
+        );
+        assert_eq!(
+            forwarded.into_iter().collect::<Vec<_>>(),
+            vec!["acacia-physics2d".to_string()]
+        );
+
+        // The vfx shape: the gated feature sits in the crate's own default
+        // set, so the default closure would attribute it — but every
+        // engine-package consumer declares the dependency with
+        // default-features = false, and the contract must honor that.
+        let default_gated_vfx = CargoManifestInfo {
+            features: BTreeMap::from([
+                ("default".to_string(), vec!["physics-2d".to_string()]),
+                (
+                    "physics-2d".to_string(),
+                    vec!["dep:acacia-physics2d".to_string()],
+                ),
+            ]),
+            dependencies: BTreeMap::from([(
+                "acacia-physics2d".to_string(),
+                CargoDependencyInfo {
+                    optional: true,
+                    default_features: true,
+                    path: None,
+                },
+            )]),
+        };
+        assert!(activated_engine_dependencies(
+            &default_gated_vfx,
+            &package_ids,
+            CrateActivation::Full {
+                default_features: true,
+            },
+        )
+        .contains("acacia-physics2d"));
+        assert!(activated_engine_dependencies(
+            &default_gated_vfx,
+            &package_ids,
+            CrateActivation::Full {
+                default_features: false,
+            },
+        )
+        .is_empty());
     }
 
     #[test]

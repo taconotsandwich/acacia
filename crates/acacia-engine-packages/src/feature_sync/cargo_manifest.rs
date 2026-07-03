@@ -6,6 +6,7 @@ use std::{
 #[derive(Debug)]
 pub(super) struct CargoDependencyInfo {
     pub(super) optional: bool,
+    pub(super) default_features: bool,
     pub(super) path: Option<PathBuf>,
 }
 
@@ -62,6 +63,7 @@ pub(super) fn read_cargo_dependencies(
         let info = match value {
             toml::Value::String(_) => CargoDependencyInfo {
                 optional: false,
+                default_features: true,
                 path: None,
             },
             toml::Value::Table(table) => CargoDependencyInfo {
@@ -69,6 +71,10 @@ pub(super) fn read_cargo_dependencies(
                     .get("optional")
                     .and_then(toml::Value::as_bool)
                     .unwrap_or(false),
+                default_features: table
+                    .get("default-features")
+                    .and_then(toml::Value::as_bool)
+                    .unwrap_or(true),
                 path: table
                     .get("path")
                     .and_then(toml::Value::as_str)
