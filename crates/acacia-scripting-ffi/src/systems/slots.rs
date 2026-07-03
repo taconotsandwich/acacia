@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::script_slot::ScriptSlot;
-use acacia_ecs::script_type_map::ScriptTypeMap;
+use acacia_scripting_core::script_slot::ScriptSlot;
+use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_ecs::world::World;
 use acacia_ecs::Resource;
 

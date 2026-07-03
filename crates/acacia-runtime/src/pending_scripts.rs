@@ -196,24 +196,24 @@ pub(crate) fn attach_pending_managed_scripts_report(
 /// pass runs once per frame; without this the same authored scripts would be
 /// re-instantiated every frame.
 fn consume_pending_script_fields(world: &mut acacia_ecs::World) {
-    let type_id = acacia_core::ComponentTypeId::of::<acacia_ecs::PendingScriptFields>();
+    let type_id = acacia_core::ComponentTypeId::of::<acacia_scripting_core::PendingScriptFields>();
     let entities: Vec<_> = world
         .iter_component_by_id(type_id)
         .map(|(entity, _)| entity)
         .collect();
     for entity in entities {
-        world.remove_component::<acacia_ecs::PendingScriptFields>(entity);
+        world.remove_component::<acacia_scripting_core::PendingScriptFields>(entity);
     }
 }
 
 fn collect_pending_managed_script_entries(
     world: &acacia_ecs::World,
 ) -> Vec<PendingManagedScriptEntry> {
-    let type_id = acacia_core::ComponentTypeId::of::<acacia_ecs::PendingScriptFields>();
+    let type_id = acacia_core::ComponentTypeId::of::<acacia_scripting_core::PendingScriptFields>();
     let mut entries = Vec::new();
 
     for (entity, ptr) in world.iter_component_by_id(type_id) {
-        let pending = unsafe { &*(ptr as *const acacia_ecs::PendingScriptFields) };
+        let pending = unsafe { &*(ptr as *const acacia_scripting_core::PendingScriptFields) };
         let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
         for (script_name, field_toml) in &pending.scripts {
             let field_toml = normalized_pending_script_toml(script_name, field_toml);

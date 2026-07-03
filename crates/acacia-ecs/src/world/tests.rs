@@ -695,30 +695,45 @@ fn iter_component_by_id_across_archetypes() {
 
 #[test]
 fn iter_component_by_id_dynamic_registration() {
-    use crate::script_host::{CallbackMask, GCHandle};
-    use crate::script_slot::ScriptSlot;
     use std::alloc::Layout;
+
+    // Test-only repr(C) POD blob standing in for a real dynamic component
+    // (e.g. a script instance slot). The test only cares that an arbitrary
+    // fixed-layout blob round-trips through add_component_by_id /
+    // iter_component_by_id -- it does not need the real script types.
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug)]
+    struct TestBlob {
+        a: u64,
+        b: u64,
+        flag: u8,
+        _pad: [u8; 7],
+    }
 
     let mut world = World::new();
     let comp_id = ComponentTypeId::next_dynamic();
     world.component_registry_mut().register_by_id(
         comp_id,
-        Layout::new::<ScriptSlot>(),
+        Layout::new::<TestBlob>(),
         None,
         None,
-        "TestScript",
+        "TestBlob",
     );
 
     let e = world.spawn();
-    let entity_bits = (e.generation() as u64) << 32 | e.index() as u64;
-    let slot = ScriptSlot::new(GCHandle(42), entity_bits, CallbackMask::ALL);
+    let blob = TestBlob {
+        a: 42,
+        b: 0x0001_0000_0005,
+        flag: 1,
+        _pad: [0; 7],
+    };
     unsafe {
         world
             .add_component_by_id(
                 e,
                 comp_id,
-                &slot as *const ScriptSlot as *const u8,
-                std::mem::size_of::<ScriptSlot>(),
+                &blob as *const TestBlob as *const u8,
+                std::mem::size_of::<TestBlob>(),
             )
             .unwrap();
     }
@@ -727,9 +742,9 @@ fn iter_component_by_id_dynamic_registration() {
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].0, e);
 
-    let read_slot = unsafe { &*(results[0].1 as *const ScriptSlot) };
-    assert_eq!(read_slot.gc_handle, 42);
-    assert!(read_slot.is_enabled());
+    let read_blob = unsafe { &*(results[0].1 as *const TestBlob) };
+    assert_eq!(read_blob.a, 42);
+    assert_eq!(read_blob.flag, 1);
 }
 
 #[test]

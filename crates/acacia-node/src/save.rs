@@ -4,14 +4,14 @@ use std::path::Path;
 
 use acacia_core::Entity;
 use acacia_ecs::hierarchy::{Children, Parent};
-use acacia_ecs::script_type_map::ScriptTypeMap;
 use acacia_ecs::tags::Name;
 use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::transform3d::LocalTransform3D;
-use acacia_ecs::DynamicScriptFields;
-use acacia_ecs::PendingScriptFields;
 use acacia_ecs::World;
 use acacia_scripting_core::field_map::{blob_to_toml, dynamic_binary_to_toml, FieldMapResource};
+use acacia_scripting_core::script_type_map::ScriptTypeMap;
+use acacia_scripting_core::DynamicScriptFields;
+use acacia_scripting_core::PendingScriptFields;
 use uuid::Uuid;
 
 use crate::error::NodeError;
@@ -580,10 +580,11 @@ mod tests {
     use acacia_api_desc::{FieldDescriptor, FieldType};
     use acacia_core::ComponentTypeId;
     use acacia_ecs::hierarchy::{Children, Parent};
-    use acacia_ecs::script_host::{CallbackMask, ScriptTypeId};
     use acacia_ecs::transform2d::LocalTransform2D;
     use acacia_ecs::transform3d::LocalTransform3D;
-    use acacia_ecs::{DynamicFieldValue, World};
+    use acacia_ecs::World;
+    use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
+    use acacia_scripting_core::DynamicFieldValue;
     use acacia_scripting_core::field_map::{
         DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, DYNAMIC_TAG_STRING,
     };

@@ -12,7 +12,7 @@ use acacia_ecs::World;
 use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
-use acacia_ecs::PendingScriptFields;
+use acacia_scripting_core::PendingScriptFields;
 
 use crate::error::NodeError;
 use crate::file::{

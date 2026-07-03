@@ -1,7 +1,7 @@
-use acacia_ecs::script_host::ScriptTypeId;
-use acacia_ecs::script_type_map::ScriptTypeMap;
+use acacia_scripting_core::script_host::ScriptTypeId;
+use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_ecs::world::World;
-use acacia_ecs::{DynamicFieldEncoding, DynamicScriptFields, PendingScriptFields};
+use acacia_scripting_core::{DynamicFieldEncoding, DynamicScriptFields, PendingScriptFields};
 
 use super::*;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
@@ -493,7 +493,7 @@ fn set_enabled_false_disables_script() {
     clear_world_ptr();
 
     let e = acacia_core::Entity::from(entity);
-    let tid = acacia_ecs::script_host::ScriptTypeId::from(TYPE_ID);
+    let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
     let comp_id = world
         .get_resource::<ScriptTypeMap>()
         .and_then(|m| m.component_id(tid))
@@ -502,7 +502,7 @@ fn set_enabled_false_disables_script() {
         world
             .get_component_ptr_mut_by_id(e, comp_id)
             .map(|ptr| {
-                let slot = &*(ptr as *const acacia_ecs::script_slot::ScriptSlot);
+                let slot = &*(ptr as *const acacia_scripting_core::script_slot::ScriptSlot);
                 slot.enabled != 0
             })
             .unwrap_or(true)
@@ -899,7 +899,7 @@ fn set_execution_order_success() {
     let status = acacia_script_set_execution_order(TYPE_ID, -50);
     assert_eq!(status, StatusCode::Ok);
 
-    let tid = acacia_ecs::script_host::ScriptTypeId::from(TYPE_ID);
+    let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
     let order = world
         .get_resource::<ScriptTypeMap>()
         .map(|m| m.execution_order(tid))
@@ -927,7 +927,7 @@ fn set_disallow_multiple_success() {
     let status = acacia_script_set_disallow_multiple(TYPE_ID, 1);
     assert_eq!(status, StatusCode::Ok);
 
-    let tid = acacia_ecs::script_host::ScriptTypeId::from(TYPE_ID);
+    let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
     let disallow = world
         .get_resource::<ScriptTypeMap>()
         .map(|m| m.disallow_multiple(tid))
@@ -1004,7 +1004,7 @@ fn set_required_components_success() {
     let status = unsafe { acacia_script_set_required_components(TYPE_ID, ids.as_ptr(), 2) };
     assert_eq!(status, StatusCode::Ok);
 
-    let tid = acacia_ecs::script_host::ScriptTypeId::from(TYPE_ID);
+    let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
     let required = world
         .get_resource::<ScriptTypeMap>()
         .map(|m| m.required_components(tid).to_vec())
@@ -1062,7 +1062,7 @@ fn set_required_components_zero_count_clears() {
     let status = unsafe { acacia_script_set_required_components(TYPE_ID, std::ptr::null(), 0) };
     assert_eq!(status, StatusCode::Ok);
 
-    let tid = acacia_ecs::script_host::ScriptTypeId::from(TYPE_ID);
+    let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
     let required = world
         .get_resource::<ScriptTypeMap>()
         .map(|m| m.required_components(tid).to_vec())

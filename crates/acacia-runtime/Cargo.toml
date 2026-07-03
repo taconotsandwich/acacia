@@ -202,6 +202,7 @@ acacia-physics = { path = "../acacia-physics", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-scripting = { path = "../acacia-scripting" }
+acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }

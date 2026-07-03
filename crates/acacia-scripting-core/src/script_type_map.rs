@@ -214,7 +214,7 @@ impl ScriptTypeMap {
     }
 }
 
-impl crate::resource::Resource for ScriptTypeMap {}
+impl acacia_ecs::resource::Resource for ScriptTypeMap {}
 
 impl Default for ScriptTypeMap {
     fn default() -> Self {

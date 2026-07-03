@@ -185,6 +185,7 @@ acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-runtime = { path = "../acacia-runtime", default-features = false }
 acacia-scripting = { path = "../acacia-scripting" }
+acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-storage = { path = "../acacia-storage" }

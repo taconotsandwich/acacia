@@ -1,5 +1,6 @@
 use acacia_core::Entity;
-use acacia_ecs::{PendingScriptFields, ScriptTypeMap, World};
+use acacia_ecs::World;
+use acacia_scripting_core::{PendingScriptFields, ScriptTypeMap};
 use acacia_editor::play::{PlayError, ScriptReloadMode, ScriptReloadResult};
 use acacia_node::{
     save_world_node, script_fields_without_metadata, script_table_enabled, NodeFile,
