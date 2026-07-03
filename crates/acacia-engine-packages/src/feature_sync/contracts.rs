@@ -11,8 +11,8 @@ use crate::{
 };
 
 use super::cargo_manifest::{
-    read_cargo_manifest_info, read_cargo_manifest_info_optional_features,
-    read_target_feature_names, CargoManifestInfo,
+    read_cargo_dependencies, read_cargo_manifest_info, read_cargo_manifest_info_optional_features,
+    read_target_feature_names, CargoDependencyInfo, CargoManifestInfo,
 };
 use super::{
     resolve_editor_build_plan, EnginePackageContextReport, ENGINE_PACKAGE_FEATURE_CONTEXTS,
@@ -399,6 +399,105 @@ pub(super) fn package_dependency_closure(package_id: &str) -> BTreeSet<&'static 
         }
     }
     visited
+}
+
+/// Catch ownership drift the activation walk cannot see: that walk only
+/// follows crates a package's *generated feature entries* reach, so a crate
+/// the catalog owns outright (via `crates = [...]`) but never activates
+/// through a `dep:`/`crate?/feature` entry — because it is unconditionally
+/// linked instead — is invisible to it. This report closes that gap by
+/// reading every owned crate's real `[dependencies]` table directly and
+/// checking each first-party edge against its owner's requires closure.
+pub(super) fn crate_ownership_dependency_closure_contract_report(
+    root: &Path,
+) -> Result<EnginePackageContextReport, String> {
+    let owners = crate_ownership_map();
+    let mut mismatches = Vec::new();
+    for (&crate_name, owning_packages) in &owners {
+        let manifest_path = root.join("crates").join(crate_name).join("Cargo.toml");
+        if !manifest_path.exists() {
+            mismatches.push(format!(
+                "owned crate {crate_name} has no crates/{crate_name}/Cargo.toml"
+            ));
+            continue;
+        }
+        let text = std::fs::read_to_string(&manifest_path)
+            .map_err(|err| format!("read {}: {err}", manifest_path.display()))?;
+        let manifest_value = text
+            .parse::<toml::Value>()
+            .map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
+        let dependencies = read_cargo_dependencies(&manifest_path, &manifest_value)?;
+        mismatches.extend(crate_ownership_mismatches(
+            crate_name,
+            owning_packages,
+            &dependencies,
+            &owners,
+        ));
+    }
+
+    Ok(EnginePackageContextReport {
+        name: "crate-ownership-closure",
+        manifest: root.join("crates"),
+        mismatches,
+    })
+}
+
+/// Maps every catalog-owned crate to the package id(s) that list it in
+/// their `crates` field. A crate absent from this map is unowned infra: it
+/// carries no catalog feature-forwarding surface, so a dependency on one is
+/// always legal — there is nothing to police it against. Crates present
+/// under more than one package are exactly the `ALLOWED_SHARED_CRATES`
+/// entries; `validate_raw_catalog` already rejects any other collision at
+/// parse time, so this map does not need to re-check that invariant.
+fn crate_ownership_map() -> BTreeMap<&'static str, Vec<&'static str>> {
+    let mut owners = BTreeMap::<&'static str, Vec<&'static str>>::new();
+    for spec in catalog() {
+        for owned in spec.crates {
+            owners.entry(owned).or_default().push(spec.id);
+        }
+    }
+    owners
+}
+
+/// A non-optional first-party dependency edge is legal iff some package
+/// that owns the source crate also reaches (via `requires`, or by being) a
+/// package that owns the target crate. Optional dependencies are the
+/// sanctioned weak-edge pattern this catalog uses throughout (an
+/// `acacia-X?/feat` forward activates them only when another package
+/// selection has already turned the crate on, e.g. commits
+/// `29d77a1a`/`ad4b3167`/`a5048276`); that activation path is already
+/// policed by the engine-dependency-model contract, so weak edges are
+/// exempt here.
+pub(super) fn crate_ownership_mismatches(
+    crate_name: &str,
+    owning_packages: &[&'static str],
+    dependencies: &BTreeMap<String, CargoDependencyInfo>,
+    owners: &BTreeMap<&'static str, Vec<&'static str>>,
+) -> Vec<String> {
+    let mut mismatches = Vec::new();
+    for (dependency, info) in dependencies {
+        if info.optional || dependency.as_str() == crate_name {
+            continue;
+        }
+        let Some(target_owners) = owners.get(dependency.as_str()) else {
+            continue;
+        };
+        let legal = owning_packages.iter().any(|&owner_source| {
+            let mut closure = package_dependency_closure(owner_source);
+            closure.insert(owner_source);
+            target_owners
+                .iter()
+                .any(|owner_target| closure.contains(owner_target))
+        });
+        if !legal {
+            mismatches.push(format!(
+                "owned crate {crate_name} (owned by {}) depends on {dependency} (owned by {}), but no package that owns {crate_name} reaches a package that owns {dependency} in the catalog requires graph",
+                owning_packages.join(", "),
+                target_owners.join(", "),
+            ));
+        }
+    }
+    mismatches
 }
 
 pub(super) fn package_features_for_context(
