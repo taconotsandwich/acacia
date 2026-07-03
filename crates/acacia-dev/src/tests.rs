@@ -137,6 +137,11 @@ fn parses_engine_package_sync_options() {
 }
 
 #[test]
+fn build_bundle_dispatch_prints_help_without_building() {
+    assert!(run(vec!["build-bundle".into(), "--help".into()]).is_ok());
+}
+
+#[test]
 fn editor_build_plan_resolves_named_toml_profile() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let profile_root = editor_build_profile_root(&workspace);
