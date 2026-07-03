@@ -20,14 +20,18 @@ mod persistence;
 mod plugins;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_boot;
-// The web boot entry needs a canvas-backed GPU device (`acacia-render2d`) and
-// a browser window/winit surface (`internal-window`) to assemble; those are
+// The web boot entry needs a canvas-backed GPU device (`acacia-render`, the
+// feature shared by both `acacia-render2d` and `acacia-render3d`) and a
+// browser window/winit surface (`internal-window`) to assemble; those are
 // the features that provide `acacia_gpu`, `acacia_render`, `acacia_window`
-// and `acacia_winit`, all referenced unconditionally inside `web.rs`. A
-// featureless wasm build legitimately has no web boot entry at all.
+// and `acacia_winit`, all referenced unconditionally inside `web.rs`. The
+// render2d-only pipeline calls inside `web.rs` are separately cfg-gated so a
+// render3d (no render2d) web build -- e.g. the stock scaffold project --
+// still gets a boot entry. A featureless wasm build legitimately has no web
+// boot entry at all.
 #[cfg(all(
     target_arch = "wasm32",
-    feature = "acacia-render2d",
+    feature = "acacia-render",
     feature = "internal-window",
     not(feature = "server")
 ))]
@@ -49,7 +53,7 @@ pub use managed_scripts::{
 };
 #[cfg(all(
     target_arch = "wasm32",
-    feature = "acacia-render2d",
+    feature = "acacia-render",
     feature = "internal-window",
     not(feature = "server")
 ))]
