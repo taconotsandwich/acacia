@@ -674,6 +674,59 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
             ],
         )
         .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "runtime wasm32 featureless check",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia-runtime",
+                "--target",
+                "wasm32-unknown-unknown",
+            ],
+        )
+        .with_timeout(Duration::from_secs(600)),
+        Step::command(
+            "runtime wasm32 web-entry check",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia-runtime",
+                "--target",
+                "wasm32-unknown-unknown",
+                "--features",
+                "acacia-render2d,internal-window",
+            ],
+        )
+        .with_timeout(Duration::from_secs(600)),
+        Step::command(
+            "runtime wasm32 scaffold web check",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia-runtime",
+                "--target",
+                "wasm32-unknown-unknown",
+                "--features",
+                "acacia-render3d,internal-window",
+            ],
+        )
+        .with_timeout(Duration::from_secs(600)),
+        Step::command(
+            "runtime render3d-without-animation link",
+            "cargo",
+            vec![
+                "build",
+                "-p",
+                "acacia-runtime",
+                "--no-default-features",
+                "--features",
+                "acacia-render3d",
+            ],
+        )
+        .with_timeout(Duration::from_secs(600)),
     ]
 }
 
