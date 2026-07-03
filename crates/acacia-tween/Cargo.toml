@@ -19,6 +19,6 @@ smallvec = { workspace = true }
 [dev-dependencies]
 acacia-derive = { path = "../acacia-derive" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
-acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi", features = ["acacia-camera"] }
 insta = { workspace = true }
 proptest = { workspace = true }

@@ -924,8 +924,6 @@ name = "acacia-pkg"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
- "acacia-core",
- "acacia-project",
  "dirs",
  "glob",
  "insta",
@@ -1140,7 +1138,6 @@ dependencies = [
 name = "acacia-scripting-core"
 version = "0.1.0"
 dependencies = [
- "acacia-app",
  "acacia-core",
  "acacia-ecs",
  "criterion 0.5.1",
