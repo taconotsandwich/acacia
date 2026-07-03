@@ -20,7 +20,17 @@ mod persistence;
 mod plugins;
 #[cfg(not(target_arch = "wasm32"))]
 mod project_boot;
-#[cfg(target_arch = "wasm32")]
+// The web boot entry needs a canvas-backed GPU device (`acacia-render2d`) and
+// a browser window/winit surface (`internal-window`) to assemble; those are
+// the features that provide `acacia_gpu`, `acacia_render`, `acacia_window`
+// and `acacia_winit`, all referenced unconditionally inside `web.rs`. A
+// featureless wasm build legitimately has no web boot entry at all.
+#[cfg(all(
+    target_arch = "wasm32",
+    feature = "acacia-render2d",
+    feature = "internal-window",
+    not(feature = "server")
+))]
 mod web;
 mod world_boot;
 
@@ -37,7 +47,12 @@ pub use managed_scripts::{
     reload_managed_play, setup_managed_play, teardown_managed_play, ManagedPlayScriptReloadMode,
     ManagedPlayScriptReloadReport,
 };
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(
+    target_arch = "wasm32",
+    feature = "acacia-render2d",
+    feature = "internal-window",
+    not(feature = "server")
+))]
 pub use web::{acacia_runtime_run_web, acacia_web_bridge_alloc, acacia_web_bridge_free};
 
 pub fn build_app() -> App {

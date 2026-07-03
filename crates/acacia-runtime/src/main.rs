@@ -1,4 +1,4 @@
-#[cfg(feature = "internal-window")]
+#[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
 fn main() {
     if let Err(err) = acacia_runtime::run_native() {
         eprintln!("acacia runtime failed: {err}");
@@ -6,9 +6,15 @@ fn main() {
     }
 }
 
-#[cfg(not(feature = "internal-window"))]
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "internal-window")))]
 fn main() {
     acacia_runtime::init_logging();
     let mut app = acacia_runtime::build_app();
     app.run_once();
 }
+
+// The bin target has no browser boot path (the wasm build ships the cdylib's
+// exported functions instead, see `web.rs`); this stub only exists so
+// `cargo check`/`cargo build` succeed for the `[[bin]]` target on wasm32.
+#[cfg(target_arch = "wasm32")]
+fn main() {}
