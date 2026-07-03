@@ -3044,6 +3044,10 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
     let sinks_src = include_str!("../dock/sinks.rs");
     let hierarchy_sink_src = include_str!("../dock/sinks/hierarchy.rs");
     let asset_structure_sink_src = include_str!("../dock/sinks/asset_structure.rs");
+    let node_asset_sink_src = include_str!("../dock/sinks/asset_structure/node_asset.rs");
+    let ui_document_asset_sink_src = include_str!("../dock/sinks/asset_structure/ui_document.rs");
+    let css_stylesheet_asset_sink_src =
+        include_str!("../dock/sinks/asset_structure/css_stylesheet.rs");
 
     for (id, title, component, rows) in [
         (
@@ -3092,9 +3096,9 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
             && sinks_src.contains("set_asset_structure(&bridge, snapshot);")
             && hierarchy_sink_src.contains("fn set_world_hierarchy")
             && asset_structure_sink_src.contains("fn set_asset_structure")
-            && asset_structure_sink_src.contains("fn set_node_asset_structure")
-            && asset_structure_sink_src.contains("fn set_ui_document_structure")
-            && asset_structure_sink_src.contains("fn set_css_stylesheet_structure"),
+            && node_asset_sink_src.contains("fn set_node_asset_structure")
+            && ui_document_asset_sink_src.contains("fn set_ui_document_structure")
+            && css_stylesheet_asset_sink_src.contains("fn set_css_stylesheet_structure"),
         "sink code must keep one world builder and one typed Asset Structure dispatcher"
     );
     assert!(
