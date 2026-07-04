@@ -24,6 +24,18 @@ export component LogPanel inherits Rectangle {
     callback log-options-changed(bool, bool, bool, bool);
     callback submit-command(string);
 
+    // Auto-scroll to the newest entry, but only when the entry COUNT actually
+    // grows. `rows` is handed a freshly built model on every sync (including a
+    // plain row click or a filter toggle, which re-sends the same entries) -
+    // keying off `row-count` instead of `rows` itself means selecting an old
+    // row to read its detail does not immediately scroll it back out of view,
+    // while genuinely new engine/command-console output still snaps into
+    // reach without a manual scroll (finding E24).
+    property <int> row-count: root.rows.length;
+    changed row-count => {
+        log-list.viewport-y = min(0px, log-list.visible-height - log-list.viewport-height);
+    }
+
     VerticalLayout {
         width: 100%;
         height: 100%;
@@ -45,6 +57,14 @@ export component LogPanel inherits Rectangle {
                         control-height: Theme.field-height;
                         clicked => {
                             root.clear-log();
+                        }
+                    }
+                    FlatButton {
+                        icon: Icons.info;
+                        tooltip: "List available commands";
+                        control-height: Theme.field-height;
+                        clicked => {
+                            root.submit-command("help");
                         }
                     }
                     MonoCheck {
@@ -100,120 +120,121 @@ export component LogPanel inherits Rectangle {
             }
         }
 
-        Rectangle {
+        // A direct ListView child of this VerticalLayout (matching
+        // hierarchy.slint/debugger.slint) gets a real stretch height from the
+        // layout, which is what makes the scrollbar and wheel-scroll work at
+        // all: previously this sat inside an extra Rectangle>VerticalLayout
+        // wrapper with no explicit size, and the list never scrolled past the
+        // first screenful of rows (finding E24).
+        log-list := ListView {
             vertical-stretch: 1;
-            VerticalLayout {
-                ListView {
-                    vertical-stretch: 1;
-                    for row in root.rows: Rectangle {
-                        width: parent.width;
-                        height: Theme.row-height;
-                        background: row.selected ? Theme.selection-bg-dim : transparent;
-                        HorizontalLayout {
-                            padding-left: Theme.content-inset;
-                            padding-right: Theme.content-inset;
-                            spacing: Theme.spacing-norm;
-                            AlignedIcon {
-                                source: row.level == "Error"
-                                    ? Icons.error
-                                    : (row.level == "Warn" ? Icons.warn : Icons.info);
-                                tint: row.level == "Error"
-                                    ? Theme.error-text
-                                    : (row.level == "Warn" ? Theme.warn-text : Theme.dim-text);
-                                width: 14px;
-                                height: 100%;
-                                icon-size: 14px;
-                                y-nudge: Theme.baseline-nudge;
-                            }
-                            Text {
-                                text: row.summary;
-                                color: row.level == "Error"
-                                    ? Theme.error-text
-                                    : (row.level == "Warn" ? Theme.warn-text : Theme.text);
-                                font-size: Theme.font-label;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                overflow: elide;
-                                horizontal-stretch: 1;
-                            }
-                            Text {
-                                text: row.source;
-                                color: Theme.dim-text;
-                                font-size: Theme.font-label;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                width: 120px;
-                                horizontal-alignment: right;
-                                overflow: elide;
-                            }
-                        }
-                        TouchArea {
-                            mouse-cursor: MouseCursor.pointer;
-                            clicked => {
-                                root.select-log(row.index);
-                            }
-                        }
+            for row in root.rows: Rectangle {
+                width: parent.width;
+                height: Theme.row-height;
+                background: row.selected ? Theme.selection-bg-dim : transparent;
+                HorizontalLayout {
+                    padding-left: Theme.content-inset;
+                    padding-right: Theme.content-inset;
+                    spacing: Theme.spacing-norm;
+                    AlignedIcon {
+                        source: row.level == "Error"
+                            ? Icons.error
+                            : (row.level == "Warn" ? Icons.warn : Icons.info);
+                        tint: row.level == "Error"
+                            ? Theme.error-text
+                            : (row.level == "Warn" ? Theme.warn-text : Theme.dim-text);
+                        width: 14px;
+                        height: 100%;
+                        icon-size: 14px;
+                        y-nudge: Theme.baseline-nudge;
+                    }
+                    Text {
+                        text: row.summary;
+                        color: row.level == "Error"
+                            ? Theme.error-text
+                            : (row.level == "Warn" ? Theme.warn-text : Theme.text);
+                        font-size: Theme.font-label;
+                        font-family: Theme.ui-font;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: row.source;
+                        color: Theme.dim-text;
+                        font-size: Theme.font-label;
+                        font-family: Theme.ui-font;
+                        vertical-alignment: center;
+                        width: 120px;
+                        horizontal-alignment: right;
+                        overflow: elide;
                     }
                 }
+                TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => {
+                        root.select-log(row.index);
+                    }
+                }
+            }
+        }
 
-                Rectangle {
-                    height: Math.max(76px, Math.min(160px, root.height / 3));
-                    background: Theme.header-bg;
-                    Rectangle {
-                        y: 0;
-                        height: 1px;
-                        background: Theme.border;
+        Rectangle {
+            height: Math.max(76px, Math.min(160px, root.height / 3));
+            background: Theme.header-bg;
+            Rectangle {
+                y: 0;
+                height: 1px;
+                background: Theme.border;
+            }
+            VerticalLayout {
+                padding-left: Theme.content-inset;
+                padding-right: Theme.content-inset;
+                padding-top: Theme.spacing-tight;
+                padding-bottom: Theme.spacing-tight;
+                spacing: Theme.spacing-tight;
+                HorizontalLayout {
+                    height: Theme.row-height;
+                    spacing: Theme.spacing-norm;
+                    Text {
+                        text: root.selected-level == "" ? "No log selected" : root.selected-level;
+                        color: root.selected-level == "Error"
+                            ? Theme.error-text
+                            : (root.selected-level == "Warn" ? Theme.warn-text : Theme.text);
+                        font-size: Theme.font-label;
+                        font-family: Theme.ui-font;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        width: 56px;
                     }
-                    VerticalLayout {
-                        padding-left: Theme.content-inset;
-                        padding-right: Theme.content-inset;
-                        padding-top: Theme.spacing-tight;
-                        padding-bottom: Theme.spacing-tight;
-                        spacing: Theme.spacing-tight;
-                        HorizontalLayout {
-                            height: Theme.row-height;
-                            spacing: Theme.spacing-norm;
-                            Text {
-                                text: root.selected-level == "" ? "No log selected" : root.selected-level;
-                                color: root.selected-level == "Error"
-                                    ? Theme.error-text
-                                    : (root.selected-level == "Warn" ? Theme.warn-text : Theme.text);
-                                font-size: Theme.font-label;
-                                font-family: Theme.ui-font;
-                                font-weight: 700;
-                                vertical-alignment: center;
-                                width: 56px;
-                            }
-                            Text {
-                                text: root.selected-summary;
-                                color: Theme.text;
-                                font-size: Theme.font-label;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                overflow: elide;
-                                horizontal-stretch: 1;
-                            }
-                            Text {
-                                text: root.selected-source;
-                                color: Theme.dim-text;
-                                font-size: Theme.font-label;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                width: 140px;
-                                horizontal-alignment: right;
-                                overflow: elide;
-                            }
-                        }
-                        Text {
-                            text: root.selected-detail;
-                            color: Theme.dim-text;
-                            font-size: Theme.font-body;
-                            font-family: Theme.ui-font;
-                            wrap: word-wrap;
-                            vertical-stretch: 1;
-                            overflow: elide;
-                        }
+                    Text {
+                        text: root.selected-summary;
+                        color: Theme.text;
+                        font-size: Theme.font-label;
+                        font-family: Theme.ui-font;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
                     }
+                    Text {
+                        text: root.selected-source;
+                        color: Theme.dim-text;
+                        font-size: Theme.font-label;
+                        font-family: Theme.ui-font;
+                        vertical-alignment: center;
+                        width: 140px;
+                        horizontal-alignment: right;
+                        overflow: elide;
+                    }
+                }
+                Text {
+                    text: root.selected-detail;
+                    color: Theme.dim-text;
+                    font-size: Theme.font-body;
+                    font-family: Theme.ui-font;
+                    wrap: word-wrap;
+                    vertical-stretch: 1;
+                    overflow: elide;
                 }
             }
         }

@@ -3473,6 +3473,30 @@ fn panel_body_fallback_excludes_every_known_panel() {
     }
 }
 
+/// `LogPanel` (toolbar, list, and detail pane together) is a single component
+/// that `PanelBody` dispatches identically for a docked leaf and a torn-off
+/// `FloatingPanelWindow` (both instantiate `PanelBody`, never a separate
+/// stripped-down floating variant). A floated Log window dropping its
+/// filters/command input (finding N2) would require a second, divergent Log
+/// surface; this guards against one ever being introduced.
+#[test]
+fn floating_and_docked_log_panel_share_one_component() {
+    let region_src = include_str!("../../ui/dock/region.slint");
+    assert_eq!(
+        region_src.matches("component LogPanel").count()
+            + region_src.matches("import { LogPanel }").count(),
+        1,
+        "region.slint must import exactly one LogPanel component, not a docked/floating pair"
+    );
+    assert_eq!(
+        region_src.matches("PanelBody {").count(),
+        2,
+        "exactly one docked-leaf PanelBody and one FloatingPanelWindow PanelBody \
+             instantiation are expected; a divergent floating panel body would show \
+             up as a third site"
+    );
+}
+
 #[test]
 fn ui_document_asset_preview_is_ui_package_gated() {
     let preview_src = include_str!("viewport_preview.rs");
