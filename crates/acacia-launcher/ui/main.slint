@@ -250,8 +250,14 @@ component PackageCard inherits Rectangle {
 
 export component AppWindow inherits Window {
     title: "Acacia Launcher";
-    width: 1120px;
-    height: 720px;
+    // `preferred-` (not fixed `width`/`height`) so min != max and the winit
+    // backend keeps the window resizable, matching MainWindow (finding N13:
+    // a fixed size drops the maximize control and leaves the 340px sidebar +
+    // detail pane unable to grow).
+    preferred-width: 1120px;
+    preferred-height: 720px;
+    min-width: 760px;
+    min-height: 480px;
     background: Theme.window-bg;
 
     in-out property <[ProjectRow]> projects;
