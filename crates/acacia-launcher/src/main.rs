@@ -441,10 +441,24 @@ fn package_state(package: &ProjectPackageInfo) -> &'static str {
 }
 
 fn package_action(package: &ProjectPackageInfo) -> &'static str {
-    if !package.supported || !package.editable {
+    if !package.supported {
         ""
+    } else if !package.editable {
+        // The only non-editable-but-supported rows are `kind = "required"`
+        // packages (e.g. Acacia Core): always on, never a user choice. Give
+        // them a static label instead of a blank button so the row doesn't
+        // look broken.
+        if package.enabled {
+            "Included"
+        } else {
+            "Unavailable"
+        }
     } else if package.requested {
         "Remove"
+    } else if package.enabled {
+        // Pulled in only because another selected package depends on it;
+        // there is nothing to "Add" since it is already active.
+        ""
     } else {
         "Add"
     }
@@ -513,5 +527,56 @@ mod tests {
         let state = test_state(temp.path().join("projects"));
 
         assert_eq!(preview_project_path(&state, "!!!"), "");
+    }
+
+    fn test_package(
+        supported: bool,
+        requested: bool,
+        enabled: bool,
+        editable: bool,
+    ) -> ProjectPackageInfo {
+        ProjectPackageInfo {
+            id: "acacia-test".to_string(),
+            display_name: "Test".to_string(),
+            description: "Test package".to_string(),
+            domain: "Feature".to_string(),
+            supported,
+            requested,
+            enabled,
+            editable,
+        }
+    }
+
+    #[test]
+    fn package_action_hides_the_button_for_an_unrequested_dependency() {
+        // Pulled in only because another selected package needs it: already
+        // active, so "Add" would be a confusing no-op affordance.
+        let dependency = test_package(true, false, true, true);
+        assert_eq!(package_action(&dependency), "");
+    }
+
+    #[test]
+    fn package_action_offers_add_for_a_truly_unselected_package() {
+        let available = test_package(true, false, false, true);
+        assert_eq!(package_action(&available), "Add");
+    }
+
+    #[test]
+    fn package_action_offers_remove_for_a_selected_package() {
+        let selected = test_package(true, true, true, true);
+        assert_eq!(package_action(&selected), "Remove");
+    }
+
+    #[test]
+    fn package_action_labels_a_non_editable_enabled_package_as_included() {
+        // e.g. Acacia Core: kind = required, always enabled, never editable.
+        let required = test_package(true, false, true, false);
+        assert_eq!(package_action(&required), "Included");
+    }
+
+    #[test]
+    fn package_action_is_blank_for_an_unsupported_package() {
+        let unsupported = test_package(false, false, false, false);
+        assert_eq!(package_action(&unsupported), "");
     }
 }
