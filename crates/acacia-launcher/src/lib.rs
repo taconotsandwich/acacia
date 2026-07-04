@@ -462,7 +462,7 @@ pub fn create_project_with_git(
     Ok(project_info(config, project_dir, Some(now_unix())))
 }
 
-fn slug_from_project_name(name: &str) -> Result<String, LauncherError> {
+pub fn slug_from_project_name(name: &str) -> Result<String, LauncherError> {
     let mut slug = String::new();
     let mut previous_dash = false;
     for ch in name.trim().chars() {

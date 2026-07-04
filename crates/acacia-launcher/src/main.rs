@@ -7,8 +7,8 @@ use acacia_engine_packages::EditorPackageBuildManifest;
 use acacia_launcher::{
     create_project, current_editor_package_manifest, delete_project, launch_project,
     package_options_for_selection_with_editor_manifest, register_project, reveal_project,
-    scan_projects_with_editor_manifest, set_project_root, LauncherConfig, LauncherStore,
-    ProjectInfo, ProjectPackageInfo, SystemTrash,
+    scan_projects_with_editor_manifest, set_project_root, slug_from_project_name, LauncherConfig,
+    LauncherStore, ProjectInfo, ProjectPackageInfo, SystemTrash,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -78,6 +78,15 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
 
     let weak = window.as_weak();
     let callback_state = state.clone();
+    window.on_preview_project_name(move |name| {
+        let preview = preview_project_path(&callback_state.borrow(), name.as_str());
+        if let Some(window) = weak.upgrade() {
+            window.set_new_project_preview(preview.into());
+        }
+    });
+
+    let weak = window.as_weak();
+    let callback_state = state.clone();
     window.on_start_create_project(move || {
         let (rows, project_root) = {
             let mut state = callback_state.borrow_mut();
@@ -93,6 +102,8 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
         if let Some(window) = weak.upgrade() {
             window.set_create_mode(true);
             window.set_new_project_name(SharedString::new());
+            window.set_create_error(SharedString::new());
+            window.set_new_project_preview(SharedString::new());
             window.set_project_root_input(project_root.into());
             window.set_create_package_rows(ModelRc::new(VecModel::from(rows)));
             window.set_status_message("Choose packages for a new project".into());
@@ -104,6 +115,7 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
         if let Some(window) = weak.upgrade() {
             window.set_create_mode(false);
             window.set_new_project_name(SharedString::new());
+            window.set_create_error(SharedString::new());
             window.set_status_message("Create canceled".into());
         }
     });
@@ -147,21 +159,31 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
     let weak = window.as_weak();
     let callback_state = state.clone();
     window.on_create_project(move |name| {
-        let (message, select_path) = {
+        let outcome = {
             let mut state = callback_state.borrow_mut();
             let store = state.store.clone();
             let packages = state.create_packages.iter().cloned().collect::<Vec<_>>();
-            match create_project(&store, &mut state.config, name.as_str(), &packages) {
-                Ok(project) => (format!("Created {}", project.name), Some(project.path)),
-                Err(err) => (format!("Create failed: {err}"), None),
-            }
+            create_project(&store, &mut state.config, name.as_str(), &packages)
         };
-        if let Some(window) = weak.upgrade() {
-            window.set_new_project_name(SharedString::new());
-            window.set_create_mode(false);
-            refresh_window(&window, callback_state.clone(), message);
-            if let Some(path) = select_path {
-                select_project_by_path(&window, callback_state.clone(), &path);
+        let Some(window) = weak.upgrade() else {
+            return;
+        };
+        match outcome {
+            // Only tear down the wizard on success: closing it unconditionally
+            // (even on failure) used to discard the name and every selected
+            // package the user had just entered.
+            Ok(project) => {
+                window.set_new_project_name(SharedString::new());
+                window.set_create_mode(false);
+                window.set_create_error(SharedString::new());
+                let message = format!("Created {}", project.name);
+                refresh_window(&window, callback_state.clone(), message);
+                select_project_by_path(&window, callback_state.clone(), &project.path);
+            }
+            Err(err) => {
+                let message = format!("Create failed: {err}");
+                window.set_create_error(message.clone().into());
+                window.set_status_message(message.into());
             }
         }
     });
@@ -169,17 +191,25 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
     let weak = window.as_weak();
     let callback_state = state.clone();
     window.on_add_external_project(move |path| {
-        let message = {
+        let outcome = {
             let mut state = callback_state.borrow_mut();
             let store = state.store.clone();
-            match register_project(&store, &mut state.config, PathBuf::from(path.as_str())) {
-                Ok(project) => format!("Added {}", project.name),
-                Err(err) => format!("Add external failed: {err}"),
-            }
+            register_project(&store, &mut state.config, PathBuf::from(path.as_str()))
         };
-        if let Some(window) = weak.upgrade() {
-            window.set_external_project_path(SharedString::new());
-            refresh_window(&window, callback_state.clone(), message);
+        let Some(window) = weak.upgrade() else {
+            return;
+        };
+        match outcome {
+            // Same discard-on-error pattern as on_create_project above: only
+            // clear the typed path once it has actually been registered, so a
+            // failed add leaves the text in place for the user to correct.
+            Ok(project) => {
+                window.set_external_project_path(SharedString::new());
+                refresh_window(&window, callback_state.clone(), format!("Added {}", project.name));
+            }
+            Err(err) => {
+                refresh_window(&window, callback_state.clone(), format!("Add external failed: {err}"));
+            }
         }
     });
 
@@ -420,6 +450,19 @@ fn package_action(package: &ProjectPackageInfo) -> &'static str {
     }
 }
 
+/// Preview the folder + acacia.toml `name` the project will actually get: the
+/// display name typed in the wizard is silently slugified for both, and
+/// otherwise never shown anywhere before Create is pressed.
+fn preview_project_path(state: &LauncherUiState, name: &str) -> String {
+    match slug_from_project_name(name) {
+        Ok(slug) => format!(
+            "Will be created as \"{slug}\" at {}",
+            state.config.project_root.join(&slug).display()
+        ),
+        Err(_) => String::new(),
+    }
+}
+
 fn project_details(project: &ProjectInfo) -> String {
     let packages = if project.engine_packages.is_empty() {
         "No engine slices".to_string()
@@ -432,4 +475,43 @@ fn project_details(project: &ProjectInfo) -> String {
         project.platform_targets.join(", ")
     };
     format!("{packages}\nTargets: {targets}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_state(project_root: PathBuf) -> LauncherUiState {
+        LauncherUiState {
+            store: LauncherStore::at(project_root.join(".acacia-state")),
+            config: LauncherConfig {
+                project_root,
+                ..LauncherConfig::default()
+            },
+            editor_manifest: None,
+            projects: Vec::new(),
+            create_packages: BTreeSet::new(),
+            create_package_options: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn preview_project_path_shows_the_slug_create_project_will_actually_use() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("projects");
+        let state = test_state(root.clone());
+
+        let preview = preview_project_path(&state, "Dogfood Quest");
+
+        assert!(preview.contains("dogfood-quest"));
+        assert!(preview.contains(&root.join("dogfood-quest").display().to_string()));
+    }
+
+    #[test]
+    fn preview_project_path_is_blank_for_a_name_with_no_letters_or_digits() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = test_state(temp.path().join("projects"));
+
+        assert_eq!(preview_project_path(&state, "!!!"), "");
+    }
 }

@@ -27,6 +27,7 @@ component LabelField inherits Rectangle {
     in property <string> label;
     in-out property <string> value;
     in property <string> placeholder;
+    in property <bool> invalid: false;
 
     height: Theme.field-height + Theme.font-caption + Theme.spacing-loose + Theme.spacing-tight;
     vertical-stretch: 0;
@@ -51,7 +52,7 @@ component LabelField inherits Rectangle {
         height: Theme.field-height;
         border-radius: Theme.control-radius;
         border-width: 1px;
-        border-color: input.has-focus ? Theme.loud-border : Theme.border;
+        border-color: root.invalid ? Theme.warn-text : (input.has-focus ? Theme.loud-border : Theme.border);
         background: Theme.field-bg;
         input := TextInput {
             x: Theme.content-inset;
@@ -222,6 +223,8 @@ export component AppWindow inherits Window {
     in-out property <string> external-project-path;
     in-out property <string> status-message;
     in-out property <bool> create-mode: false;
+    in-out property <string> create-error;
+    in property <string> new-project-preview;
     in-out property <[PackageRow]> create-package-rows;
     in property <string> selected-name;
     in property <string> selected-path;
@@ -245,6 +248,11 @@ export component AppWindow inherits Window {
     callback confirm-delete-selected(int);
     callback cancel-delete();
     callback select-project(int);
+    callback preview-project-name(string);
+
+    changed new-project-name => {
+        root.preview-project-name(root.new-project-name);
+    }
 
     Rectangle {
         x: 0px;
@@ -487,6 +495,7 @@ export component AppWindow inherits Window {
                         label: "Project name";
                         value <=> root.new-project-name;
                         placeholder: "project name";
+                        invalid: root.new-project-name == "";
                         horizontal-stretch: 1;
                     }
                     LabelField {
@@ -502,6 +511,25 @@ export component AppWindow inherits Window {
                             root.apply-project-root(root.project-root-input);
                         }
                     }
+                }
+                Text {
+                    // One shared caption slot: a failed create takes priority
+                    // (the reason the wizard did NOT close), then guidance for
+                    // why "Create Project" is disabled, then a live preview of
+                    // the slug/path the project will actually be scaffolded at.
+                    x: Theme.content-inset;
+                    y: Theme.spacing-loose + Theme.field-height + Theme.font-caption + Theme.spacing-loose + Theme.spacing-tight;
+                    width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                    height: Theme.font-caption + Theme.spacing-tight;
+                    text: root.create-error != ""
+                        ? root.create-error
+                        : (root.new-project-name == ""
+                            ? "Enter a project name to continue"
+                            : root.new-project-preview);
+                    color: (root.create-error != "" || root.new-project-name == "") ? Theme.warn-text : Theme.dim-text;
+                    font-size: Theme.font-caption;
+                    font-family: Theme.ui-font;
+                    overflow: elide;
                 }
             }
 
