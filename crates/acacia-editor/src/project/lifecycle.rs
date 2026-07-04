@@ -9,7 +9,6 @@ use super::{
     existing_project_relative_file, load_asset_registry, load_script_behavior_manifest,
     refresh_data_asset_type_names, report_descriptor_manifest_status, resolve_engine_paths,
     script_manifest_console_level, writable_project_relative_file, EditorProjectError,
-    ProjectTemplate,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -99,7 +98,7 @@ pub fn save_project_world_from_state(state: &EditorState) -> Result<(), EditorPr
 pub fn create_project_into_state(
     state: &mut EditorState,
     path: impl AsRef<Path>,
-    template: ProjectTemplate,
+    template_id: Option<String>,
 ) -> Result<LoadedProjectInfo, EditorProjectError> {
     let project_dir = project_dir_from_create_path(path.as_ref())?;
     let name = project_dir
@@ -113,7 +112,7 @@ pub fn create_project_into_state(
         &project_dir,
         name,
         scaffold::ScaffoldOptions {
-            template,
+            template_id,
             engine_paths: engine_paths.as_ref(),
             ..Default::default()
         },

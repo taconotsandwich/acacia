@@ -212,7 +212,7 @@ fn service_run_job_executes_save_world_operation() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let root_id = service.snapshot().nodes[0].id.clone();
     service.select_node(&root_id);
@@ -271,7 +271,7 @@ fn service_imports_and_reimports_assets() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let asset_path = project_dir.join("assets/custom/data.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
@@ -329,7 +329,7 @@ fn service_creates_asset_folder_on_disk() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
 
     let result = service.create_asset_folder("textures", "ui");
@@ -345,7 +345,7 @@ fn service_create_asset_folder_into_root_creates_named_folder() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
 
     let result = service.create_asset_folder("", "headless");
@@ -360,7 +360,7 @@ fn service_create_asset_folder_rejects_empty_name() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
 
     let result = service.create_asset_folder("", "");
@@ -375,7 +375,7 @@ fn service_create_asset_folder_rejects_traversal_segments() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
 
     let result = service.create_asset_folder("textures", "..");
@@ -401,7 +401,7 @@ fn service_runs_import_asset_jobs() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let asset_path = project_dir.join("assets/custom/job.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
@@ -429,7 +429,7 @@ fn service_reimports_stale_assets() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let asset_path = project_dir.join("assets/custom/stale.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
@@ -454,7 +454,7 @@ fn service_undo_redo_restores_renamed_asset_files() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let asset_path = project_dir.join("assets/custom/player.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
@@ -499,7 +499,7 @@ fn service_undo_redo_timeline_track_and_clip_edits() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let (created, path) = service.create_timeline("Shot", 8.0);
     assert_eq!(created.status, EditorCommandStatus::Succeeded);
@@ -579,7 +579,7 @@ fn service_noop_asset_move_does_not_block_previous_undo() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let asset_path = project_dir.join("assets/custom/player.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
@@ -615,7 +615,7 @@ fn service_undo_redo_restores_deleted_asset_files() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let asset_path = project_dir.join("assets/custom/delete-me.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
@@ -658,7 +658,7 @@ fn service_asset_undo_conflicts_leave_state_unchanged() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let asset_path = project_dir.join("assets/custom/conflict.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
@@ -886,7 +886,7 @@ fn service_create_edit_save_and_reopen_round_trip() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let root_id = service.snapshot().nodes[0].id.clone();
 
@@ -909,7 +909,7 @@ fn service_reports_failed_asset_registration() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
 
     let result = service.register_asset("../outside.asset");
@@ -937,7 +937,7 @@ fn service_reparents_node_and_reports_refresh_hints() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let root_id = service.snapshot().nodes[0].id.clone();
     service.create_node();
@@ -966,7 +966,7 @@ fn service_reparent_to_current_parent_is_noop() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let root_id = service.snapshot().nodes[0].id.clone();
     service.select_node(&root_id);
@@ -984,7 +984,7 @@ fn service_reparent_under_self_reports_validation_failure() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     service.create_node();
     let child_id = service.snapshot().selected_node_id.clone();
@@ -1023,7 +1023,7 @@ fn preset_service() -> (EditorService, usize) {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     service.set_component_manifest(manifest);
     let before = service.snapshot().nodes.len();
@@ -1101,7 +1101,7 @@ fn preset_service_with_temp_dir() -> (tempfile::TempDir, EditorService, usize) {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     service.set_component_manifest(manifest);
     let before = service.snapshot().nodes.len();
@@ -1191,7 +1191,7 @@ fn with_settings_categories_injects_inspector_sections() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut service = service.with_settings_categories(player_settings_categories());
 
@@ -1207,7 +1207,7 @@ fn service_set_project_setting_writes_and_undo_restores() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     service.set_settings_categories(player_settings_categories());
     // A fresh project already scaffolds ProjectSettings/player.acaciadata, so
@@ -1238,7 +1238,7 @@ fn service_set_project_setting_noop_when_value_unchanged() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     service.set_settings_categories(player_settings_categories());
 
@@ -1252,7 +1252,7 @@ fn service_animation_clip2d_timing_edit_rewrites_asset_and_refreshes_surfaces() 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let relative_path = "assets/sprites/idle.acaciadata";
     let source = project_dir.join(relative_path);
@@ -1297,7 +1297,7 @@ fn service_animation_clip3d_sample_rate_edit_rewrites_asset_and_refreshes_surfac
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let relative_path = "assets/animations/move.acaciadata";
     let source = project_dir.join(relative_path);

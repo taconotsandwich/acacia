@@ -107,10 +107,10 @@ impl LauncherService {
     pub fn create_project(
         &self,
         path: impl AsRef<Path>,
-        template: project::ProjectTemplate,
+        template_id: Option<String>,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
         let mut state = EditorState::default();
-        let project = project::create_project_into_state(&mut state, path, template)?;
+        let project = project::create_project_into_state(&mut state, path, template_id)?;
         self.record_project(
             LauncherProjectAction::Created,
             project.name,
@@ -287,9 +287,7 @@ mod tests {
         .unwrap();
         let service = LauncherService::with_recents_path(&recents);
 
-        let created = service
-            .create_project(&created_project, project::ProjectTemplate::Default)
-            .unwrap();
+        let created = service.create_project(&created_project, None).unwrap();
         let registered = service
             .register_existing_project(&existing_project)
             .unwrap();
@@ -309,11 +307,9 @@ mod tests {
         let recents = temp.path().join("recents.toml");
         let service = LauncherService::with_recents_path(&recents);
 
-        let default_result = service
-            .create_project(&default_project, project::ProjectTemplate::Default)
-            .unwrap();
+        let default_result = service.create_project(&default_project, None).unwrap();
         let two_d_result = service
-            .create_project(&two_d_project, project::ProjectTemplate::Game2D)
+            .create_project(&two_d_project, Some("2d".to_string()))
             .unwrap();
 
         // Both creations are recorded in recents (most-recent first).

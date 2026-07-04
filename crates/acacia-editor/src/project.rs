@@ -16,11 +16,6 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 #[cfg(test)]
 use std::path::{Path, PathBuf};
 
-/// Which scaffold variant a New Project request should emit. Re-exported from
-/// `acacia_project` so the editor shell can select a template without taking a
-/// direct dependency on `acacia-project`.
-pub use acacia_project::scaffold::Template as ProjectTemplate;
-
 #[cfg(test)]
 use crate::data_fields::DataAssetManifest;
 #[cfg(test)]

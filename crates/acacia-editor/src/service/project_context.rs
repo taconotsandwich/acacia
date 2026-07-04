@@ -60,10 +60,10 @@ impl EditorService {
 
     pub fn create_project(
         path: impl AsRef<Path>,
-        template: project::ProjectTemplate,
+        template_id: Option<String>,
     ) -> Result<(Self, LoadedProjectInfo), EditorProjectError> {
         let mut state = EditorState::default();
-        let project = project::create_project_into_state(&mut state, path, template)?;
+        let project = project::create_project_into_state(&mut state, path, template_id)?;
         Ok((Self::from_state(state), project))
     }
 

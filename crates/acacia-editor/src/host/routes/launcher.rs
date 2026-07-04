@@ -5,9 +5,10 @@ use acacia_project::manifest::ProjectManifest;
 use crate::{
     host::{
         launcher_error_response, launcher_project_info_value, launcher_project_result_value,
-        launcher_project_status_value, launcher_settings_value, optional_string_arg,
-        project_error_response, project_path_from_options, string_arg, EditorHost,
-        EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+        launcher_project_status_value, launcher_settings_value, object_field,
+        object_string_field, optional_string_arg, project_error_response,
+        project_path_from_options, string_arg, EditorHost, EditorHostErrorKind,
+        EditorHostRequest, EditorHostResponse, EditorHostValue,
     },
     service::EditorService,
 };
@@ -78,13 +79,8 @@ impl EditorHost {
             Ok(path) => path,
             Err(response) => return response,
         };
-        let template = match optional_string_arg(request, "template").as_deref() {
-            Some("2d") | Some("2D") | Some("game2d") | Some("Game2D") => {
-                crate::project::ProjectTemplate::Game2D
-            }
-            _ => crate::project::ProjectTemplate::Default,
-        };
-        let launcher_result = match self.launcher.create_project(&path, template) {
+        let template_id = template_id_arg(request);
+        let launcher_result = match self.launcher.create_project(&path, template_id) {
             Ok(result) => result,
             Err(err) => return launcher_error_response("Create project failed", err),
         };
@@ -141,5 +137,26 @@ impl EditorHost {
             Ok(_) => EditorHostResponse::success(None),
             Err(err) => launcher_error_response("Remove recent project failed", err),
         }
+    }
+}
+
+/// Extract the requested new-project template id from either the flat
+/// `template` argument or `options.templateId` (the shape the C#
+/// `NewProjectOptions` record sends). An empty string or "default" resolve to
+/// `None`, which the scaffold layer treats as its default template; any other
+/// value is passed through unchanged so an unknown id surfaces as a proper
+/// create-project error instead of being silently coerced to a default.
+fn template_id_arg(request: &EditorHostRequest) -> Option<String> {
+    let raw = optional_string_arg(request, "template").or_else(|| {
+        request
+            .arguments
+            .get("options")
+            .and_then(object_field)
+            .and_then(|options| object_string_field(options, "templateId"))
+    })?;
+    if raw.is_empty() || raw == "default" {
+        None
+    } else {
+        Some(raw)
     }
 }

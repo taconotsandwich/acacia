@@ -544,7 +544,7 @@ fn open_created_project_populates_world_and_assets() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let snapshot = state.snapshot();
 
     assert_eq!(snapshot.project_name, "sample-project");
@@ -1132,7 +1132,7 @@ fn create_rejects_manifest_path() {
     let result = create_project_into_state(
         &mut state,
         temp.path().join("acacia.toml"),
-        ProjectTemplate::Default,
+        None,
     );
 
     assert!(matches!(result, Err(EditorProjectError::InvalidPath(_))));
@@ -1144,7 +1144,7 @@ fn create_default_template_scaffolds_csharp_scripts() {
     let project_dir = temp.path().join("DefaultGame");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     assert!(
         project_dir
@@ -1166,7 +1166,7 @@ fn create_2d_template_skips_csharp_scripts() {
     let project_dir = temp.path().join("TwoDGame");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Game2D).unwrap();
+    create_project_into_state(&mut state, &project_dir, Some("2d".to_string())).unwrap();
 
     assert!(
         !project_dir.join("assets/scripts/TwoDGame.csproj").exists(),
@@ -1189,7 +1189,7 @@ fn save_project_world_persists_node_edits() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let root_id = state.snapshot().nodes[0].id.clone();
     state.select_node(&root_id);
     state.rename_selected_node("Player").unwrap();
@@ -1207,7 +1207,7 @@ fn save_project_world_rejects_missing_roots() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     state.set_nodes(vec![]);
     let result = save_project_world_from_state(&state);
 
@@ -1225,7 +1225,7 @@ fn save_project_world_rejects_escaped_world_document_path() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let header = NodeHeader {
         id: Uuid::new_v4(),
         name: "Escaped World".to_string(),
@@ -1249,7 +1249,7 @@ fn save_project_world_rejects_symlink_world_document_path() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let outside_world = temp.path().join("outside.acacia");
     std::fs::write(&outside_world, "outside").unwrap();
     std::os::unix::fs::symlink(
@@ -1279,7 +1279,7 @@ fn register_refresh_and_delete_project_asset_update_registry() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
     let registered = state
         .snapshot()
@@ -1312,7 +1312,7 @@ fn refresh_project_assets_registers_node_sources_with_canonical_type() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/node-assets")).unwrap();
     std::fs::write(
         project_dir.join("assets/node-assets/card.acacia"),
@@ -1342,7 +1342,7 @@ fn refresh_project_assets_normalizes_untyped_node_source_entry() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/node-assets")).unwrap();
     std::fs::write(
         project_dir.join("assets/node-assets/card.acacia"),
@@ -1368,7 +1368,7 @@ fn refresh_project_assets_normalizes_node_source_entry_matched_by_key() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
@@ -1404,7 +1404,7 @@ fn register_project_asset_rejects_outside_paths() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let result = register_project_asset(&mut state, "../outside.asset");
 
     assert!(matches!(
@@ -1419,7 +1419,7 @@ fn register_project_asset_rejects_registry_unreadable_paths() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     assert!(matches!(
         register_project_asset(&mut state, "assets/.."),
@@ -1440,7 +1440,7 @@ fn register_project_asset_normalizes_dot_prefixes_without_escape() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     register_project_asset(&mut state, ".//assets/foo.png").unwrap();
     register_project_asset(&mut state, ".///assets/bar.png").unwrap();
     let snapshot = state.snapshot();
@@ -1465,7 +1465,7 @@ fn register_project_asset_rejects_absolute_like_prefixes() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     assert!(matches!(
         register_project_asset(&mut state, "/tmp/foo.png"),
@@ -1483,7 +1483,7 @@ fn delete_selected_project_asset_clears_stale_selection_status() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     register_project_asset(&mut state, "assets/custom/player.node_asset").unwrap();
     let asset_id = state
         .snapshot()
@@ -1508,7 +1508,7 @@ fn get_project_asset_by_path_uses_normalized_registry_path() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     register_project_asset(&mut state, ".//assets/custom/player.node_asset").unwrap();
     let asset = get_project_asset_by_path(&state, "assets/custom/player.node_asset")
         .unwrap()
@@ -1524,7 +1524,7 @@ fn project_assets_report_import_lifecycle_state() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     let asset_path = project_dir.join("assets/custom/player.txt");
     std::fs::write(&asset_path, "node_asset-v1").unwrap();
@@ -1591,7 +1591,7 @@ fn project_assets_prefer_imports_manifest_over_legacy_manifest() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     let asset_path = project_dir.join("assets/custom/player.txt");
     std::fs::write(&asset_path, "node_asset-v1").unwrap();
@@ -1643,7 +1643,7 @@ fn import_project_asset_rejects_symlink_source_outside_project() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let outside = temp.path().join("outside.txt");
     std::fs::write(&outside, "outside").unwrap();
     std::os::unix::fs::symlink(&outside, project_dir.join("assets/outside-link.txt")).unwrap();
@@ -1662,7 +1662,7 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/multi.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "v1").unwrap();
@@ -1717,7 +1717,7 @@ fn project_assets_reject_unprefixed_paths() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::write(project_dir.join("assets/player.node_asset"), "node_asset").unwrap();
 
     assert!(matches!(
@@ -1732,7 +1732,7 @@ fn import_project_asset_supports_forced_importer_selection() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/forced.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "forced").unwrap();
@@ -1759,7 +1759,7 @@ fn import_project_asset_rejects_unsupported_extension_without_registry_entry() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/unsupported.binpack");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "unsupported").unwrap();
@@ -1806,7 +1806,7 @@ fn move_project_asset_moves_file_and_updates_registry() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
@@ -1851,7 +1851,7 @@ fn move_project_asset_updates_same_source_subassets() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/multi.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "multi").unwrap();
@@ -1914,7 +1914,7 @@ fn move_project_asset_creates_missing_target_folders() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
@@ -1951,7 +1951,7 @@ fn move_project_asset_rejects_duplicate_target() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
@@ -2020,7 +2020,7 @@ fn rename_project_asset_keeps_parent_folder() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
@@ -2053,7 +2053,7 @@ fn delete_project_asset_removes_file_when_present() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
@@ -2086,7 +2086,7 @@ fn delete_project_asset_removes_same_source_subassets() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let asset_path = project_dir.join("assets/custom/multi.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "multi").unwrap();
@@ -2146,7 +2146,7 @@ fn create_project_script_asset_creates_file_and_registry_entry() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     create_project_script_asset(&mut state, "PlayerController").unwrap();
     let script_path = project_dir.join("assets/scripts/PlayerController.cs");
 
@@ -2168,7 +2168,7 @@ fn create_project_script_asset_rejects_invalid_name() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let result = create_project_script_asset(&mut state, "bad/name");
 
     assert!(matches!(
@@ -2183,7 +2183,7 @@ fn create_project_script_asset_rejects_repeated_extension() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let result = create_project_script_asset(&mut state, "Player.cs.cs");
 
     assert!(matches!(
@@ -2199,7 +2199,7 @@ fn create_project_script_asset_rejects_csharp_keywords() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let result = create_project_script_asset(&mut state, "class");
 
     assert!(matches!(
@@ -2222,7 +2222,7 @@ fn project_with_material() -> (tempfile::TempDir, EditorState, String, PathBuf) 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let (relative_path, asset_id) =
         create_material_asset(&mut state, "metal", [1.0, 1.0, 1.0, 1.0]).unwrap();
     let source_file = project_dir.join(&relative_path);
@@ -2270,7 +2270,7 @@ fn create_timeline_asset_exposes_timeline_inspector_section() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = create_timeline_asset(&mut state, "Opening", 8.5).unwrap();
     assert_eq!(relative_path, "assets/timelines/Opening.acaciadata");
@@ -2407,7 +2407,7 @@ fn set_timeline_duration_rewrites_timeline_file() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let relative_path = create_timeline_asset(&mut state, "Opening", 2.0).unwrap();
     let asset_id = state
         .snapshot()
@@ -2442,7 +2442,7 @@ fn selected_timeline_view_parses_tracks_and_clips() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     // No asset selected -> the Timeline panel shows its empty state.
     assert!(selected_timeline_view(&state).is_none());
@@ -2504,7 +2504,7 @@ fn selected_timeline_view_ignores_animation_clip3d() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = create_animation_clip_asset(&mut state, "Idle", 2.5, 24.0).unwrap();
     let asset_id = get_project_asset_by_path(&state, &relative_path)
@@ -2524,7 +2524,7 @@ fn selected_animation_view_opens_empty_animation_clip3d() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = create_animation_clip_asset(&mut state, "Idle", 2.5, 24.0).unwrap();
     let asset_id = get_project_asset_by_path(&state, &relative_path)
@@ -2554,7 +2554,7 @@ fn selected_animation_view_opens_animation_clip3d_curve_keys() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/animations/Move.acaciadata";
     let source = project_dir.join(relative_path);
@@ -2628,7 +2628,7 @@ fn selected_animation_view_opens_animation_clip2d_frames() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/sprites/idle.acaciadata";
     let source = project_dir.join(relative_path);
@@ -2685,7 +2685,7 @@ fn animation_clip2d_sample_rate_edit_rewrites_frame_duration() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/sprites/idle.acaciadata";
     let source = project_dir.join(relative_path);
@@ -2728,7 +2728,7 @@ fn animation_clip3d_sample_rate_edit_rewrites_sample_rate() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = create_animation_clip_asset(&mut state, "Idle", 2.5, 24.0).unwrap();
     let asset_id = get_project_asset_by_path(&state, &relative_path)
@@ -2752,7 +2752,7 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/animations/broken.acaciadata";
     let source = project_dir.join(relative_path);
@@ -2793,7 +2793,7 @@ fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/sprites/idle.acaciadata";
     let source = project_dir.join(relative_path);
@@ -2835,7 +2835,7 @@ fn animation_clip2d_timing_edits_reject_invalid_values() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/sprites/idle.acaciadata";
     let source = project_dir.join(relative_path);
@@ -2881,7 +2881,7 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/sprites/goblin__idle_down.acaciadata";
     let source = project_dir.join(relative_path);
@@ -2940,7 +2940,7 @@ fn selected_animation_view_reports_missing_animator2d_clip_asset() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let mut animator = toml::Table::new();
     animator.insert(
@@ -2996,7 +2996,7 @@ fn timeline_inspector_duration_preserves_authored_precision() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let relative_path = "assets/timelines/Precise.acaciadata";
     let source = project_dir.join(relative_path);
@@ -3025,7 +3025,7 @@ fn project_with_empty_timeline() -> (tempfile::TempDir, EditorState, String, Pat
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let relative_path = create_timeline_asset(&mut state, "Edit", 10.0).unwrap();
     let asset_id = state
         .snapshot()
@@ -3519,7 +3519,7 @@ fn timeline_add_track_preserves_existing_tracks_and_comments() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let relative_path = "assets/timelines/Hand.acaciadata";
     let source = project_dir.join(relative_path);
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
@@ -3709,7 +3709,7 @@ fn set_asset_field_rejects_non_material_asset() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
     std::fs::write(
         project_dir.join("assets/custom/player.node_asset"),
@@ -3799,7 +3799,7 @@ fn project_with_data_asset(
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     write_data_manifest(&project_dir, manifest);
 
     let abs = project_dir.join(rel);
@@ -4196,7 +4196,7 @@ fn material_header_wins_over_data_dispatch() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     write_data_manifest(&project_dir, Some(manifest));
     let (relative_path, asset_id) =
         create_material_asset(&mut state, "metal", [1.0, 1.0, 1.0, 1.0]).unwrap();
@@ -4245,7 +4245,7 @@ fn project_for_create(manifest: Option<&str>) -> (tempfile::TempDir, EditorState
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     write_data_manifest(&project_dir, manifest);
     // Refresh so the cached type-name list (used by the snapshot) is populated.
     refresh_project_assets(&mut state).unwrap();
@@ -4258,7 +4258,7 @@ fn create_primitive_mesh_asset_writes_mesh_and_imports() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
 
     let (relative_path, asset_id) =
         create_primitive_mesh_asset(&mut state, "cube", "Block").unwrap();
@@ -4399,7 +4399,7 @@ fn project_with_source(
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let abs = project_dir.join("assets").join(rel);
     std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
     std::fs::write(&abs, bytes).unwrap();
@@ -5208,7 +5208,7 @@ fn edit_css_stylesheet_field_journaled_rewrites_css_asset() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
-    create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+    create_project_into_state(&mut state, &project_dir, None).unwrap();
     let css_file = project_dir.join("assets/ui/theme.css");
     std::fs::create_dir_all(css_file.parent().unwrap()).unwrap();
     std::fs::write(&css_file, ".panel {\n  color: white;\n}\n").unwrap();

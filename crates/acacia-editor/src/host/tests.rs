@@ -1200,7 +1200,7 @@ fn host_routes_reject_or_ignore_old_top_level_alias_shapes() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let asset_dir = project_dir.join("assets/custom");
     std::fs::create_dir_all(&asset_dir).unwrap();
@@ -1257,7 +1257,7 @@ fn host_routes_session_from_service_snapshot() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
 
@@ -1400,7 +1400,7 @@ fn error_pause_pauses_play_mode_only_for_runtime_errors() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("play-warning-does-not-pause");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
     host.set_play_backend(Box::new(LogPlayBackend::new(vec![PlayLog::new(
@@ -1436,7 +1436,7 @@ fn error_pause_pauses_play_mode_only_for_runtime_errors() {
 
     let project_dir = temp.path().join("play-error-pauses");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
     host.set_play_backend(Box::new(LogPlayBackend::new(vec![PlayLog::error(
@@ -1473,7 +1473,7 @@ fn host_routes_world_document_surface() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
 
@@ -1566,7 +1566,7 @@ fn host_routes_import_asset_job_into_service() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
     let asset_path = project_dir.join("assets/custom/route.txt");
@@ -1598,7 +1598,7 @@ fn host_refresh_route_scan_only_then_import_stale() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let asset_path = project_dir.join("assets/custom/refresh.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
@@ -1676,7 +1676,7 @@ fn host_routes_ui_document_element_field_edit() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
 
@@ -1726,7 +1726,7 @@ fn host_routes_ui_document_stylesheet_field_edit() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
 
@@ -1775,7 +1775,7 @@ fn host_routes_css_asset_stylesheet_field_edit() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
     let stylesheet_file = project_dir.join("assets/ui/theme.css");
@@ -1812,7 +1812,7 @@ fn host_routes_ui_document_style_property_edit() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
 
@@ -1851,7 +1851,7 @@ fn host_routes_ui_document_template_insert_and_undo() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
 
@@ -1916,7 +1916,7 @@ fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let document_path = project_dir.join("assets/ui/imported.html");
     std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
@@ -1959,7 +1959,7 @@ fn host_routes_asset_rename_delete_and_undo() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let asset_path = project_dir.join("assets/custom/player.txt");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
@@ -2002,7 +2002,7 @@ fn host_routes_asset_preview_reports_image_dimensions() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let texture_dir = project_dir.join("assets/textures");
     std::fs::create_dir_all(&texture_dir).unwrap();
@@ -2043,7 +2043,7 @@ fn host_routes_asset_preview_fails_for_missing_image_source() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     service.register_asset("assets/textures/missing.png");
     let asset_id = service
@@ -2071,7 +2071,7 @@ fn host_routes_world_node_rename_by_node_id() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let root_id = service.snapshot().nodes[0].id.clone();
     let mut host = EditorHost::with_service(service);
@@ -2096,7 +2096,7 @@ fn host_routes_world_node_reparent_by_node_id() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let root_id = service.snapshot().nodes[0].id.clone();
     service.create_node();
@@ -2123,7 +2123,7 @@ fn host_reparent_requires_node_argument() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
 
@@ -2145,7 +2145,7 @@ fn host_create_node_dimension_general_at_top_level() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     // Clear any default selection so the no-parent create lands at top level
     // instead of inheriting the 3D root's kind.
@@ -2204,7 +2204,7 @@ fn host_create_node_dimension_2d_at_top_level() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     service.select_nodes(&[]);
     let mut host = EditorHost::with_service(service);
@@ -2290,7 +2290,7 @@ fn host_get_transform_2d_node_returns_planar_values() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
     let node_id = create_top_level_node(&mut host, "2d");
@@ -2322,7 +2322,7 @@ fn host_get_transform_2d_general_node_errors() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
     let node_id = create_top_level_node(&mut host, "general");
@@ -2349,7 +2349,7 @@ fn host_set_transform_2d_node_writes_transform_2d_directly_and_is_undoable() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
     let node_id = create_top_level_node(&mut host, "2d");
@@ -2403,7 +2403,7 @@ fn host_set_transform_2d_general_node_errors_and_writes_nothing() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
     let node_id = create_top_level_node(&mut host, "general");
@@ -2447,7 +2447,7 @@ fn host_set_then_get_transform_3d_round_trips() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
     let node_id = create_top_level_node(&mut host, "3d");
@@ -2489,7 +2489,7 @@ fn host_transform_routes_reject_wrong_dimension() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
     let node_2d = create_top_level_node(&mut host, "2d");
@@ -2535,7 +2535,7 @@ fn host_create_node_dimension_3d_under_general_parent_fails() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     service.select_nodes(&[]);
     let mut host = EditorHost::with_service(service);
@@ -2577,7 +2577,7 @@ fn host_create_node_unknown_dimension_is_invalid_argument() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
 
@@ -2602,7 +2602,7 @@ fn host_create_node_absent_dimension_is_invalid_argument() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     service.select_nodes(&[]);
     let mut host = EditorHost::with_service(service);
@@ -2627,7 +2627,7 @@ fn host_create_node_absent_parent_ignores_selection_and_lands_top_level() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     // Select an existing node; the route must still create at top level.
     let selected = service.snapshot().nodes[0].id.clone();
@@ -2667,7 +2667,7 @@ fn host_create_node_null_parent_ignores_selection_and_lands_top_level() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let selected = service.snapshot().nodes[0].id.clone();
     service.select_node(&selected);
@@ -2707,7 +2707,7 @@ fn host_create_node_explicit_parent_nests_under_it() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let parent_id = service.snapshot().nodes[0].id.clone();
     let mut host = EditorHost::with_service(service);
@@ -2747,7 +2747,7 @@ fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     service.select_nodes(&[]);
     let mut host = EditorHost::with_service(service);
@@ -2810,7 +2810,7 @@ fn host_with_saved_node_asset() -> (EditorHost, String, tempfile::TempDir) {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     // A child node to capture as a reusable node asset.
     let (_, child_id) = service.create_node_with_options(
@@ -3109,7 +3109,7 @@ fn host_routes_launcher_open_project_and_recents() {
     let recents = temp.path().join("recents.toml");
     let launcher = LauncherService::with_recents_path(&recents);
     launcher
-        .create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        .create_project(&project_dir, None)
         .unwrap();
     let mut host = EditorHost::with_parts(EditorService::new(), launcher);
 
@@ -3162,7 +3162,7 @@ fn host_reapplies_component_manifest_after_open_project() {
     crate::project::create_project_into_state(
         &mut authoring,
         &project_dir,
-        crate::project::ProjectTemplate::Default,
+        None,
     )
     .unwrap();
     let mut nodes = authoring.snapshot().nodes;
@@ -3208,7 +3208,7 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("package-routes");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
 
@@ -3254,7 +3254,7 @@ fn host_engine_packages_set_rejects_required_engine_package() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("package-required");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
 
@@ -3355,7 +3355,7 @@ fn host_lists_builtin_importer_descriptors() {
     let project_dir = temp.path().join("sample-project");
     let launcher = LauncherService::new();
     launcher
-        .create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        .create_project(&project_dir, None)
         .unwrap();
     let mut host = EditorHost::with_parts(EditorService::new(), launcher);
 
@@ -3388,7 +3388,7 @@ fn host_commits_managed_import_outputs_to_project_assets() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let asset_path = project_dir.join("assets/custom/sample.managed");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
@@ -3421,7 +3421,7 @@ fn host_rejects_managed_import_batch_without_partial_commit() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let first_path = project_dir.join("assets/custom/first.managed");
     let second_path = project_dir.join("assets/custom/second.managed");
@@ -3553,7 +3553,7 @@ fn host_dispatches_serialized_json_requests() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (service, _) =
-        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+        EditorService::create_project(&project_dir, None)
             .unwrap();
     let mut host = EditorHost::with_service(service);
     let request = serde_json::to_string(&EditorHostRequest::value(
