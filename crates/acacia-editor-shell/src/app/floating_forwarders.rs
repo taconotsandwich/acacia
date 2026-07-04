@@ -1,4 +1,4 @@
-use slint::{ComponentHandle, LogicalPosition};
+use slint::{ComponentHandle, LogicalPosition, PhysicalPosition};
 
 use crate::{EditorBridge, FloatingPanelWindow, MainWindow};
 
@@ -15,12 +15,45 @@ fn floating_point_to_main_window(
     x: f32,
     y: f32,
 ) -> (f32, f32) {
-    let scale = main.window().scale_factor();
-    let floating_origin = LogicalPosition::from_physical(floating.window().position(), scale);
-    let main_origin = LogicalPosition::from_physical(main.window().position(), scale);
+    translate_floating_point(
+        floating.window().position(),
+        main.window().position(),
+        floating.window().scale_factor(),
+        main.window().scale_factor(),
+        x,
+        y,
+    )
+}
+
+/// Pure core of [`floating_point_to_main_window`], factored out so the mixed-DPI
+/// arithmetic is unit-testable without a live pair of Slint windows.
+///
+/// `floating_pos`/`main_pos` are the two windows' physical screen positions;
+/// `floating_scale`/`main_scale` are their respective DPI scale factors; `(x,
+/// y)` is the point in FLOATING's own logical pixels. Let `Pf`, `Pm` be the
+/// physical positions and `fs`, `ms` the scale factors: the point in MAIN's
+/// logical space is `(Pf - Pm) / ms + (x, y) * (fs / ms)`. The two window
+/// origins are physical values, so they always convert with MAIN's scale; the
+/// incoming point, however, is already in FLOATING's logical space, so at
+/// mismatched DPI it must first be rescaled by the ratio of the two scale
+/// factors (not converted with either origin's own scale, which would mix
+/// logical coordinate spaces) before it can be added to the MAIN-logical
+/// origin diff. With `fs == ms` this reduces exactly to the origin diff plus
+/// the raw point.
+fn translate_floating_point(
+    floating_pos: PhysicalPosition,
+    main_pos: PhysicalPosition,
+    floating_scale: f32,
+    main_scale: f32,
+    x: f32,
+    y: f32,
+) -> (f32, f32) {
+    let floating_origin = LogicalPosition::from_physical(floating_pos, main_scale);
+    let main_origin = LogicalPosition::from_physical(main_pos, main_scale);
+    let ratio = floating_scale / main_scale;
     (
-        floating_origin.x + x - main_origin.x,
-        floating_origin.y + y - main_origin.y,
+        floating_origin.x - main_origin.x + x * ratio,
+        floating_origin.y - main_origin.y + y * ratio,
     )
 }
 
@@ -483,4 +516,35 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     forward0!(on_reset_layout, invoke_reset_layout);
     forward0!(on_save_layout, invoke_save_layout);
     forward1!(on_run_managed_command, invoke_run_managed_command, command);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn translate_floating_point_matches_same_scale_behavior() {
+        // At equal DPI the ratio is 1.0, so this must reduce to plain origin-diff
+        // plus the raw point -- the pre-fix arithmetic for the common case.
+        let floating_pos = PhysicalPosition::new(300, 150);
+        let main_pos = PhysicalPosition::new(100, 50);
+
+        let (mx, my) = translate_floating_point(floating_pos, main_pos, 1.0, 1.0, 20.0, 10.0);
+
+        assert_eq!((mx, my), (220.0, 110.0));
+    }
+
+    #[test]
+    fn translate_floating_point_rescales_the_point_at_mismatched_dpi() {
+        // Floating window lives on a 2x-scaled monitor, main on a 1x monitor.
+        // The origins still convert with MAIN's scale (ms = 1.0): (400-100)/1 =
+        // 300, (200-50)/1 = 150. The incoming point converts with fs/ms = 2.0:
+        // 20*2 = 40, 10*2 = 20.
+        let floating_pos = PhysicalPosition::new(400, 200);
+        let main_pos = PhysicalPosition::new(100, 50);
+
+        let (mx, my) = translate_floating_point(floating_pos, main_pos, 2.0, 1.0, 20.0, 10.0);
+
+        assert_eq!((mx, my), (340.0, 170.0));
+    }
 }
