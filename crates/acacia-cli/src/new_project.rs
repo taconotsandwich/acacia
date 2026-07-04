@@ -1,11 +1,11 @@
 use std::path::{Path, PathBuf};
 
-use acacia_project::scaffold::{ScaffoldOptions, Template};
+use acacia_project::scaffold::ScaffoldOptions;
 
 use crate::error::CliError;
 
 pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<(), CliError> {
-    let template = parse_template(template)?;
+    let template_id = template_id_arg(template);
     let engine_paths = resolve_engine_paths();
     let project_dir = Path::new(name);
     let project_name = project_dir
@@ -14,7 +14,7 @@ pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<
         .unwrap_or(name);
     let options = ScaffoldOptions {
         force,
-        template,
+        template_id,
         skip_git_init: no_git,
         engine_paths: engine_paths.as_ref(),
     };
@@ -28,13 +28,17 @@ pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<
     Ok(())
 }
 
-fn parse_template(s: &str) -> Result<Template, CliError> {
-    match s.to_lowercase().as_str() {
-        "default" | "3d" => Ok(Template::Default),
-        "2d" => Ok(Template::Game2D),
-        other => Err(CliError::Other(format!(
-            "unknown template '{other}'. Valid: default, 2d, 3d"
-        ))),
+/// Map the `--template` flag to a scaffold template id. Empty or "default"
+/// (clap's `default_value`) select the scaffold layer's own default
+/// (`acacia_engine_packages::default_template_id`); any other value is
+/// passed straight through and validated by `acacia_project::scaffold::create_project`,
+/// whose error lists the live ids from `acacia_engine_packages::bundled_template_presets`.
+fn template_id_arg(template: &str) -> Option<String> {
+    let trimmed = template.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
+        None
+    } else {
+        Some(trimmed.to_lowercase())
     }
 }
 
@@ -160,6 +164,56 @@ mod tests {
         let result = cmd_new(project_name.to_str().unwrap(), true, "default", true);
         assert!(result.is_ok());
         assert!(project_name.join("acacia.toml").exists());
+    }
+
+    #[test]
+    fn template_2d_scaffolds_the_2d_flavored_package_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_name = dir.path().join("two-d-project");
+
+        cmd_new(project_name.to_str().unwrap(), false, "2d", true).unwrap();
+
+        let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
+        assert!(manifest
+            .engine
+            .packages
+            .enabled
+            .iter()
+            .any(|id| id == "acacia-render2d"));
+        assert!(!manifest
+            .engine
+            .packages
+            .enabled
+            .iter()
+            .any(|id| id == "acacia-render3d"));
+    }
+
+    #[test]
+    fn unknown_template_is_rejected_with_a_helpful_message() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_name = dir.path().join("bogus-template-project");
+
+        let result = cmd_new(project_name.to_str().unwrap(), false, "does-not-exist", true);
+
+        let err = result.unwrap_err().to_string();
+        assert!(err.contains("does-not-exist"));
+        assert!(!project_name.exists());
+    }
+
+    #[test]
+    fn template_flag_is_case_insensitive() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_name = dir.path().join("upper-case-template");
+
+        cmd_new(project_name.to_str().unwrap(), false, "2D", true).unwrap();
+
+        let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
+        assert!(manifest
+            .engine
+            .packages
+            .enabled
+            .iter()
+            .any(|id| id == "acacia-render2d"));
     }
 
     #[test]

@@ -96,7 +96,10 @@ enum Commands {
         #[arg(long)]
         force: bool,
 
-        /// Project template. `default` (3D-flavored) or `2d` (sprite + tilemap).
+        /// Project template id, or `default` for the engine's built-in
+        /// default. Template ids are data-driven (bundled editor build
+        /// profiles); passing an unrecognized id fails with the current
+        /// list of valid ids.
         #[arg(long, default_value = "default")]
         template: String,
 
