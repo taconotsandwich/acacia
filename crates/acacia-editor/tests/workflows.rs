@@ -272,7 +272,7 @@ fn headless_host_world_asset_and_console_routes_workflow() {
             .with_argument("path", project_dir.display().to_string().into()),
     );
     assert!(created.is_success());
-    host.set_component_manifest(headless_component_manifest());
+    host.set_component_manifest(headless_component_manifest(&project_dir));
 
     let root_id = host.service().snapshot().nodes[0].id.clone();
     let created_child = host.dispatch(
@@ -308,8 +308,13 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     let EditorHostValue::List(children) = children.value.unwrap() else {
         panic!("expected children list");
     };
-    assert_eq!(children.len(), 1);
-    assert_eq!(string_object_field(&children[0], "name"), "Headless Child");
+    // The default 3D template seeds a camera and light under the root; the
+    // created child lands after them.
+    let child_names: Vec<&str> = children
+        .iter()
+        .map(|child| string_object_field(child, "name"))
+        .collect();
+    assert_eq!(child_names, ["Camera", "Directional Light", "Headless Child"]);
 
     let transform = host.dispatch(
         EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform3D")
@@ -505,7 +510,7 @@ fn headless_node_instance_override_workflow() {
                 .with_argument("path", project_dir.display().to_string().into()),
         )
         .is_success());
-    host.set_component_manifest(headless_component_manifest());
+    host.set_component_manifest(headless_component_manifest(&project_dir));
 
     // Author a node_asset with a HeadlessEmitter (gain = 1.5) on its root.
     let node_asset_rel = "assets/node_assets/emitter.acacia";
@@ -583,7 +588,7 @@ fn headless_node_instance_override_workflow() {
     );
 }
 
-fn headless_component_manifest() -> DescriptorManifest {
+fn headless_component_manifest(project_root: &std::path::Path) -> DescriptorManifest {
     let mut descriptor = ComponentDescriptor::new(
         DescriptorKey::new("acacia.test.HeadlessEmitter").unwrap(),
         "HeadlessEmitter",
@@ -595,7 +600,15 @@ fn headless_component_manifest() -> DescriptorManifest {
     let mut gain = FieldDescriptor::new("gain", "Gain", FieldType::F32);
     gain.default_value = Some(DescriptorValue::new(0.75));
     descriptor.fields.push(gain);
-    let mut manifest = DescriptorManifest::new();
+    // The real editor resolves the package-filtered builtin manifest for the
+    // opened project (acacia-editor-shell startup_host.rs); build on top of it
+    // so the components seeded by the default template resolve here too.
+    let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
+        .expect("fixture project manifest must load");
+    let packages = manifest
+        .resolve_engine_packages()
+        .expect("fixture project packages must resolve");
+    let mut manifest = acacia_editor_manifest::build_builtin_manifest_for_packages(&packages);
     manifest.components.push(descriptor);
     manifest
 }
