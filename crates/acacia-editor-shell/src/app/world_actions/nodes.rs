@@ -21,7 +21,7 @@ pub(super) fn wire_world_node_actions(
     window: &MainWindow,
     host: &Rc<RefCell<EditorHost>>,
     play_backend: &Rc<RefCell<RuntimePlayBackend>>,
-    managed_editor: &Rc<ManagedEditorDeclarations>,
+    managed_editor: &Rc<RefCell<ManagedEditorDeclarations>>,
 ) {
     let bridge = window.global::<EditorBridge>();
 
@@ -34,6 +34,7 @@ pub(super) fn wire_world_node_actions(
                 return;
             };
             let key = key.to_string();
+            let managed_editor = managed_editor.borrow();
             let Some(declaration) = managed_editor
                 .node_creations
                 .iter()

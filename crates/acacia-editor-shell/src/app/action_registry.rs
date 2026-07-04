@@ -48,7 +48,7 @@ pub(super) fn wire_actions(
     play_state: &Rc<RefCell<PlaySessionState>>,
     playing: &Rc<RefCell<bool>>,
     paused: &Rc<RefCell<bool>>,
-    managed_editor: &Rc<ManagedEditorDeclarations>,
+    managed_editor: &Rc<RefCell<ManagedEditorDeclarations>>,
     viewport_frame_requests: &Rc<RefCell<u8>>,
     asset_preview_frame_requests: &Rc<RefCell<u8>>,
     game_view_frame_requests: &Rc<RefCell<u8>>,

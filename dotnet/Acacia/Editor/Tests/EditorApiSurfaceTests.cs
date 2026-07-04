@@ -1404,6 +1404,34 @@ public sealed class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void EditorPluginBootstrap_RegistersDefaultManagedMenuCommand()
+    {
+        // Dogfood finding E23: the Managed menu was wired but had nothing
+        // registered, so it rendered permanently empty. Assert the default
+        // command both declares itself (menu content exists) and actually
+        // runs without throwing (it must work in a fresh project that has
+        // never run Build Scripts, since it only reads in-process registries).
+        var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(Array.Empty<string>());
+
+        var command = Assert.Single(
+            declarations.Commands, command => command.Id == "acacia.managed.show-info");
+        Assert.Equal("Managed", command.Category);
+        var menuItem = Assert.Single(
+            declarations.MenuItems, item => item.CommandId == "acacia.managed.show-info");
+        Assert.Equal("Managed/Show Managed Editor Info", menuItem.Path);
+
+        var host = new NativeEditorHost(new RecordingTransport());
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            BuiltinEditorDeclarations.RegisterDefaults();
+
+            var exception = Record.Exception(() => EditorCommands.Execute("acacia.managed.show-info"));
+
+            Assert.Null(exception);
+        }
+    }
+
+    [Fact]
     public void EditorPluginBootstrap_LoadsExplicitPluginAndDisablesIt()
     {
         StartupPlugin.Reset();

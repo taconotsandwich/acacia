@@ -14,7 +14,7 @@ pub(super) fn wire_dock(
     window: &MainWindow,
     dock: &Rc<RefCell<DockState>>,
     host: &Rc<RefCell<EditorHost>>,
-    managed_editor: &Rc<crate::managed_editor::ManagedEditorDeclarations>,
+    managed_editor: &Rc<RefCell<crate::managed_editor::ManagedEditorDeclarations>>,
     viewport_frame_requests: &Rc<RefCell<u8>>,
 ) {
     layout::wire_dock_layout_actions(window, dock, host, viewport_frame_requests);

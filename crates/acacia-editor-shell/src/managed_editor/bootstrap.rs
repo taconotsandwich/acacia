@@ -13,11 +13,22 @@ pub(super) type StartupShutdownFn = unsafe extern "C" fn();
 
 pub(super) const BOOTSTRAP_TYPE: &str = "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor";
 
-pub fn load_startup_declarations() -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+/// Load (or reload) the managed editor's startup declarations. `extra_plugin_assembly`
+/// is appended to the discovered plugin assembly list (see [`editor_plugin_paths`]);
+/// pass the open project's compiled script assembly to pick up any `EditorPlugin`
+/// subclass it defines. Calling this again after the initial startup load is a
+/// supported reload: the CoreCLR host is a process-wide singleton (see
+/// `acacia_runtime::shared_coreclr_host`), and the managed
+/// `EditorPluginBootstrap.LoadStartupDeclarations` entry point disposes the
+/// previous startup session (running every loaded plugin's `OnDisable`) before
+/// re-registering builtins and re-discovering plugin types from the new path list.
+pub fn load_startup_declarations(
+    extra_plugin_assembly: Option<&Path>,
+) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorLoadError::DotnetDirNotFound)?;
     let runtime_config = required_file(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
     let editor_dll = required_file(dotnet_dir.join("Acacia.Editor.dll"))?;
-    let plugin_paths = editor_plugin_paths();
+    let plugin_paths = editor_plugin_paths(extra_plugin_assembly);
     let plugin_paths_json =
         serde_json::to_string(&plugin_paths).map_err(ManagedEditorLoadError::PluginListEncode)?;
 

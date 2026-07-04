@@ -22,7 +22,7 @@ use super::surface_sync::sync_all_surfaces;
 pub(super) struct StartupContext {
     pub(super) smoke_mode: bool,
     pub(super) host: Rc<RefCell<EditorHost>>,
-    pub(super) managed_editor: Rc<ManagedEditorDeclarations>,
+    pub(super) managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
     pub(super) snapshot: EditorPanelSnapshot,
     pub(super) project_root: Rc<PathBuf>,
     pub(super) launcher: Rc<LauncherService>,
@@ -43,12 +43,18 @@ pub(super) fn create_startup_context() -> Result<StartupContext, Box<dyn std::er
         &startup_project_root,
         smoke_mode,
     )?));
-    let managed_editor = Rc::new(load_managed_editor_declarations().map_err(|err| {
-        std::io::Error::new(
-            std::io::ErrorKind::Other,
-            format!("managed editor startup failed: {err}"),
-        )
-    })?);
+    // No project script assembly to consider yet at startup: a project-authored
+    // `EditorPlugin` only becomes discoverable after Build Scripts runs (see
+    // `reload_managed_editor_declarations_after_build`), so the startup load
+    // passes no extra plugin path.
+    let managed_editor = Rc::new(RefCell::new(load_managed_editor_declarations(None).map_err(
+        |err| {
+            std::io::Error::new(
+                std::io::ErrorKind::Other,
+                format!("managed editor startup failed: {err}"),
+            )
+        },
+    )?));
     let snapshot = host.borrow().service().snapshot();
     let project_root = Rc::new(startup_project_root);
 
@@ -67,8 +73,10 @@ pub(super) fn create_startup_context() -> Result<StartupContext, Box<dyn std::er
             .component_manifest()
             .cloned()
             .unwrap_or_else(build_builtin_manifest);
-        bridge.set_node_create_menu_entries(node_create_menu_entries(&managed_editor, &manifest));
-        bridge.set_managed_menu_items(managed_menu_entries(&managed_editor));
+        let declarations = managed_editor.borrow();
+        bridge.set_node_create_menu_entries(node_create_menu_entries(&declarations, &manifest));
+        bridge.set_managed_menu_items(managed_menu_entries(&declarations));
+        drop(declarations);
         sync_package_capabilities_for_project(&bridge, project_root.as_path());
     }
     sync_all_surfaces(&window, &snapshot);

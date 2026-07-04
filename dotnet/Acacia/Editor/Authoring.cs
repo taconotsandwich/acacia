@@ -1,5 +1,6 @@
 using Acacia.Editor.Assets;
 using Acacia.Editor.Viewports;
+using Acacia.Editor.Windows;
 using Acacia.Engine;
 
 namespace Acacia.Editor.Authoring;
@@ -148,6 +149,33 @@ public static class BuiltinEditorDeclarations
             EditorTargetDimensions.General,
             "move",
             40));
+
+        EditorCommands.Register(
+            new CommandDescriptor(
+                "acacia.managed.show-info",
+                "Show Managed Editor Info",
+                "Managed",
+                "Prints the currently registered managed editor commands and node-creation entries to the console."),
+            ShowManagedEditorInfo);
+        EditorCommands.RegisterMenuItem(new MenuItemDescriptor(
+            "Managed/Show Managed Editor Info",
+            "acacia.managed.show-info",
+            0));
+    }
+
+    // Default Managed-menu content (dogfood finding E23): the extensibility
+    // mechanism (EditorCommands/EditorMenuRegistry) was fully wired but had
+    // nothing registered, leaving the Managed menu permanently empty. This
+    // command is fully self-contained (queries the same in-process
+    // registries RegisterDefaults populates) so it always succeeds, including
+    // in a fresh project that has never run Build Scripts.
+    private static void ShowManagedEditorInfo(CommandContext context)
+    {
+        var commandCount = EditorCommands.GetRegisteredCommands().Count;
+        var nodeEntryCount = EditorCreateMenu.GetNodeEntries().Count;
+        Console.WriteLine(
+            $"Acacia managed editor: {commandCount} command(s), {nodeEntryCount} node-creation entr" +
+            (nodeEntryCount == 1 ? "y" : "ies") + " registered.");
     }
 
     private static void RegisterCreate(

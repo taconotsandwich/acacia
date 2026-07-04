@@ -1,17 +1,27 @@
-use slint::{ModelRc, SharedString, VecModel};
+use std::cell::RefCell;
+use std::path::Path;
+use std::rc::Rc;
+
+use acacia_editor::host::EditorHost;
+use acacia_editor::state::ConsoleEntry;
+use acacia_editor_manifest::build_builtin_manifest;
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::dock::{self, bind::ManagedPanelDescriptor};
 use crate::managed_editor::{self, ManagedEditorDeclarations};
-use crate::{ManagedMenuEntry, NodeCreateMenuEntry};
+use crate::{EditorBridge, MainWindow, ManagedMenuEntry, NodeCreateMenuEntry};
+
+use super::console::push_console_entry_synced;
 
 pub(super) fn load_managed_editor_declarations(
+    extra_plugin_assembly: Option<&Path>,
 ) -> Result<ManagedEditorDeclarations, managed_editor::ManagedEditorLoadError> {
     #[cfg(all(
         feature = "editor-package-acacia-render",
         feature = "editor-package-acacia-ui"
     ))]
     {
-        managed_editor::load_startup_declarations()
+        managed_editor::load_startup_declarations(extra_plugin_assembly)
     }
 
     #[cfg(not(all(
@@ -19,7 +29,53 @@ pub(super) fn load_managed_editor_declarations(
         feature = "editor-package-acacia-ui"
     )))]
     {
+        let _ = extra_plugin_assembly;
         Ok(ManagedEditorDeclarations::default())
+    }
+}
+
+/// Reload the managed editor session after a successful Build Scripts
+/// completion (dogfood finding E23): the freshly compiled project script
+/// assembly may define an `EditorPlugin` subclass that registers Managed-menu
+/// commands, which is otherwise never discoverable (an `EditorPlugin` authored
+/// in project scripts can only be found once its assembly exists on disk; see
+/// [`load_managed_editor_declarations`]). Re-pushes the refreshed Managed menu
+/// and Node > Create entries to the bridge. A reload failure does not fail the
+/// (already-succeeded) script build -- it is logged as a console warning and
+/// the previous declarations are left in place.
+pub(super) fn reload_managed_editor_declarations_after_build(
+    window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
+    managed_editor: &Rc<RefCell<ManagedEditorDeclarations>>,
+    script_assembly_path: &Path,
+) {
+    match load_managed_editor_declarations(Some(script_assembly_path)) {
+        Ok(declarations) => {
+            *managed_editor.borrow_mut() = declarations;
+            let manifest = host
+                .borrow()
+                .service()
+                .component_manifest()
+                .cloned()
+                .unwrap_or_else(build_builtin_manifest);
+            let bridge = window.global::<EditorBridge>();
+            let declarations = managed_editor.borrow();
+            bridge.set_node_create_menu_entries(node_create_menu_entries(
+                &declarations,
+                &manifest,
+            ));
+            bridge.set_managed_menu_items(managed_menu_entries(&declarations));
+        }
+        Err(err) => {
+            push_console_entry_synced(
+                window,
+                host,
+                ConsoleEntry::warn(
+                    format!("Reloading managed editor plugins after Build Scripts failed: {err}"),
+                    "managed editor",
+                ),
+            );
+        }
     }
 }
 

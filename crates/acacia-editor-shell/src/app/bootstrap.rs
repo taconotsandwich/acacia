@@ -107,7 +107,7 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     {
         let mut dock_state = dock.borrow_mut();
         dock_state.set_panel_availability(panel_availability_for_project(project_root.as_ref()));
-        dock_state.set_managed_panels(managed_window_panels(&managed_editor));
+        dock_state.set_managed_panels(managed_window_panels(&managed_editor.borrow()));
     }
 
     // Seed the Build window from the open project's enabled platform packages.
@@ -206,6 +206,7 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         &active_build,
         &pending_play_after_build,
         &project_root,
+        &managed_editor,
         build_rx,
         platform_build_rx,
     );

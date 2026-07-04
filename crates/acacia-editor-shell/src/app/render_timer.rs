@@ -65,6 +65,7 @@ pub(super) fn start_viewport_timer(
     active_build: &Rc<RefCell<Option<(EditorJobId, BuildCancelHandle)>>>,
     pending_play_after_build: &Rc<RefCell<Option<EditorJobId>>>,
     project_root: &Rc<PathBuf>,
+    managed_editor: &Rc<RefCell<crate::managed_editor::ManagedEditorDeclarations>>,
     build_rx: std::sync::mpsc::Receiver<BuildScriptsCompletion>,
     platform_build_rx: std::sync::mpsc::Receiver<PlatformBuildMessage>,
 ) -> slint::Timer {
@@ -95,6 +96,7 @@ pub(super) fn start_viewport_timer(
         let active_build = Rc::clone(&active_build);
         let pending_play_after_build = Rc::clone(&pending_play_after_build);
         let timer_project_root = Rc::clone(&project_root);
+        let managed_editor = Rc::clone(&managed_editor);
         // Moved (not cloned): this timer is the sole drain of the build channels.
         let build_rx = build_rx;
         let platform_build_rx = platform_build_rx;
@@ -315,6 +317,7 @@ pub(super) fn start_viewport_timer(
                     active_build: &active_build,
                     pending_play_after_build: &pending_play_after_build,
                     project_root: timer_project_root.as_path(),
+                    managed_editor: &managed_editor,
                 },
             );
 

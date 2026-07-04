@@ -143,6 +143,12 @@ pub struct BuildOutcome {
     /// manifest is missing or broken), so the inspector will show header-only
     /// scripts. `None` when descriptors loaded cleanly or there is nothing to flag.
     pub descriptor_warning: Option<String>,
+    /// Path to the freshly built game script assembly (`<output_dir>/<AssemblyName>.dll`),
+    /// resolved from the same csproj the build just compiled. Lets a caller treat the
+    /// project's own compiled scripts as a Managed-editor plugin assembly (an
+    /// `EditorPlugin` subclass authored in the project can only be discovered once its
+    /// assembly is on disk) without re-deriving the assembly name convention.
+    pub script_assembly_path: PathBuf,
 }
 
 /// Gather the [`BuildScriptsParams`] for the open project. Pure with respect to
@@ -229,7 +235,7 @@ pub fn run_build_scripts_blocking(
         )));
     }
 
-    run_field_scanner(
+    let script_assembly_path = run_field_scanner(
         &csproj,
         &output_dir,
         &project_dir.join(".acacia-cache/field-scanner/editor"),
@@ -249,6 +255,7 @@ pub fn run_build_scripts_blocking(
         output_dir,
         behaviors,
         descriptor_warning,
+        script_assembly_path,
     })
 }
 

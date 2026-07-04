@@ -783,6 +783,7 @@ fn apply_script_build_result_success_marks_scripts_saved_and_reports_info() {
         }],
         info_message: "C# scripts built to /tmp/out.".to_string(),
         descriptor_warning: None,
+        script_assembly_path: std::path::PathBuf::from("/tmp/out/GameAssembly.dll"),
     };
     let result = service.apply_script_build_result(Ok(outcome));
 
@@ -812,6 +813,7 @@ fn apply_script_build_result_surfaces_descriptor_warning() {
                  Build Scripts."
                 .to_string(),
         ),
+        script_assembly_path: std::path::PathBuf::from("/tmp/out/GameAssembly.dll"),
     };
     let result = service.apply_script_build_result(Ok(outcome));
 

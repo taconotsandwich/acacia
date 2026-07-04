@@ -23,7 +23,7 @@ pub(super) fn run_smoke_mode(
     window: &MainWindow,
     host: &Rc<RefCell<EditorHost>>,
     project_root: &Rc<PathBuf>,
-    managed_editor: &Rc<ManagedEditorDeclarations>,
+    managed_editor: &Rc<RefCell<ManagedEditorDeclarations>>,
     snapshot: &EditorPanelSnapshot,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // Smoke mode: prove the snapshot-to-panel wiring and the engine render
@@ -59,7 +59,7 @@ pub(super) fn run_smoke_mode(
     // bridge global (4 leaves: hierarchy, viewport, assets+console, inspector;
     // 3 gutters: 2 in the root row + 1 in the center column).
     let mut dock = DockState::new();
-    dock.set_managed_panels(managed_window_panels(&managed_editor));
+    dock.set_managed_panels(managed_window_panels(&managed_editor.borrow()));
     dock.set_area(INITIAL_DOCK_W, INITIAL_DOCK_H);
     dock.push_models(&window);
     let bridge = window.global::<EditorBridge>();

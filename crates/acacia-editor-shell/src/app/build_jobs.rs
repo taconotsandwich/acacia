@@ -12,10 +12,12 @@ use acacia_editor::service::{
 use acacia_editor::state::ConsoleEntry;
 use acacia_editor_runtime::RuntimePlayBackend;
 
+use crate::managed_editor::ManagedEditorDeclarations;
 use crate::viewport_contract::ViewportRenderer;
 use crate::MainWindow;
 
 use super::console::push_console_error;
+use super::managed_declarations::reload_managed_editor_declarations_after_build;
 use super::play_runtime::enter_play;
 use super::play_session::PlaySessionState;
 use super::script_build::apply_script_build_result_with_live_reload;
@@ -73,6 +75,7 @@ pub(super) struct ScriptBuildDrain<'a> {
     pub(super) active_build: &'a Rc<RefCell<Option<(EditorJobId, BuildCancelHandle)>>>,
     pub(super) pending_play_after_build: &'a Rc<RefCell<Option<EditorJobId>>>,
     pub(super) project_root: &'a Path,
+    pub(super) managed_editor: &'a Rc<RefCell<ManagedEditorDeclarations>>,
 }
 
 pub(super) struct PlatformBuildDrain<'a> {
@@ -105,6 +108,7 @@ pub(super) fn drain_script_build_completions(
         active_build,
         pending_play_after_build,
         project_root,
+        managed_editor,
     } = ctx;
 
     let mut drained_build = false;
@@ -128,6 +132,10 @@ pub(super) fn drain_script_build_completions(
             BuildScriptsCompletion::Cancelled { .. } => {}
             _ if already_cancelled => {}
             BuildScriptsCompletion::Success { job_id, outcome } => {
+                // Captured before `outcome` moves into the call below: reloading
+                // managed declarations (E23) needs the freshly built assembly
+                // path, but only once the build has actually succeeded.
+                let script_assembly_path = outcome.script_assembly_path.clone();
                 let result = apply_script_build_result_with_live_reload(
                     window,
                     host,
@@ -142,15 +150,26 @@ pub(super) fn drain_script_build_completions(
                     project_root,
                     outcome,
                 );
-                let mut host = host.borrow_mut();
-                if result.status == EditorCommandStatus::Failed {
-                    let kind = result.error_kind.unwrap_or(EditorCommandErrorKind::State);
-                    host.service_mut().fail_job(job_id, kind, result.message);
-                } else {
-                    host.service_mut().complete_job(job_id, result.message);
-                    enter_play_after_build = pending_play_after_build
-                        .borrow()
-                        .is_some_and(|pending| pending == job_id);
+                let succeeded = result.status != EditorCommandStatus::Failed;
+                {
+                    let mut host = host.borrow_mut();
+                    if !succeeded {
+                        let kind = result.error_kind.unwrap_or(EditorCommandErrorKind::State);
+                        host.service_mut().fail_job(job_id, kind, result.message);
+                    } else {
+                        host.service_mut().complete_job(job_id, result.message);
+                        enter_play_after_build = pending_play_after_build
+                            .borrow()
+                            .is_some_and(|pending| pending == job_id);
+                    }
+                }
+                if succeeded {
+                    reload_managed_editor_declarations_after_build(
+                        window,
+                        host,
+                        managed_editor,
+                        &script_assembly_path,
+                    );
                 }
             }
             BuildScriptsCompletion::Failure { job_id, error } => {

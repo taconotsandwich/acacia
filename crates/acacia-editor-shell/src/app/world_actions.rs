@@ -17,7 +17,7 @@ pub(super) fn wire_world_actions(
     window: &MainWindow,
     host: &Rc<RefCell<EditorHost>>,
     play_backend: &Rc<RefCell<RuntimePlayBackend>>,
-    managed_editor: &Rc<ManagedEditorDeclarations>,
+    managed_editor: &Rc<RefCell<ManagedEditorDeclarations>>,
     viewport_frame_requests: &Rc<RefCell<u8>>,
     asset_preview_frame_requests: &Rc<RefCell<u8>>,
 ) {

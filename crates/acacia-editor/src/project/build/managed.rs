@@ -252,13 +252,17 @@ pub(super) fn ensure_editor_engine_dll(
     )))
 }
 
+/// Runs the field scanner over the just-built script assembly and returns its
+/// resolved path, so callers (namely [`super::run_build_scripts_blocking`]) can
+/// report the exact assembly the build produced without re-deriving the
+/// `AssemblyName` convention a second time.
 pub(super) fn run_field_scanner(
     csproj: &Path,
     output_dir: &Path,
     field_scan_output_dir: &Path,
     tools: Option<&EditorDotnetTools>,
     cancel: &BuildCancelHandle,
-) -> Result<(), EditorProjectError> {
+) -> Result<PathBuf, EditorProjectError> {
     if cancel.is_cancelled() {
         return Err(EditorProjectError::BuildCancelled);
     }
@@ -302,7 +306,7 @@ pub(super) fn run_field_scanner(
     })?;
 
     if output.status.success() {
-        return Ok(());
+        return Ok(assembly);
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);

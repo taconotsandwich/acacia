@@ -16,7 +16,7 @@ pub(super) fn wire_dock_panel_actions(
     window: &MainWindow,
     dock: &Rc<RefCell<DockState>>,
     host: &Rc<RefCell<EditorHost>>,
-    managed_editor: &Rc<crate::managed_editor::ManagedEditorDeclarations>,
+    managed_editor: &Rc<RefCell<crate::managed_editor::ManagedEditorDeclarations>>,
 ) {
     let bridge = window.global::<EditorBridge>();
 
@@ -41,7 +41,9 @@ pub(super) fn wire_dock_panel_actions(
             if !was_floating && is_floating {
                 show_floating_panel(&window, &dock, &host, panel.as_str());
             }
-            if is_managed_window_id(&managed_editor, panel.as_str()) && was_mounted != is_mounted {
+            if is_managed_window_id(&managed_editor.borrow(), panel.as_str())
+                && was_mounted != is_mounted
+            {
                 let result = if is_mounted {
                     crate::managed_editor::open_window(panel.as_str())
                 } else {
