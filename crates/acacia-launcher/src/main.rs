@@ -245,10 +245,18 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
             // failed add leaves the text in place for the user to correct.
             Ok(project) => {
                 window.set_external_project_path(SharedString::new());
-                refresh_window(&window, callback_state.clone(), format!("Added {}", project.name));
+                refresh_window(
+                    &window,
+                    callback_state.clone(),
+                    format!("Added {}", project.name),
+                );
             }
             Err(err) => {
-                refresh_window(&window, callback_state.clone(), format!("Add external failed: {err}"));
+                refresh_window(
+                    &window,
+                    callback_state.clone(),
+                    format!("Add external failed: {err}"),
+                );
             }
         }
     });
