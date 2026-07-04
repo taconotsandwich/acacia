@@ -876,6 +876,11 @@ component SectionHeader inherits Rectangle {
     property <length> check-x: Theme.content-inset + 24px;
     property <length> title-x: root.can-toggle-enabled ? Theme.content-inset + 48px : Theme.content-inset + 24px;
     property <length> action-right: 6px;
+    // Reserved width for the component-actions button (below) so it never
+    // overlaps the Script badge or "Modified" text; 0 wherever the button
+    // itself is not shown (asset headers, or a non-removable/multi-selection
+    // section never shows it either).
+    property <length> action-button-width: root.node-target && root.item.is-removable && !root.multi-node-target ? 32px : 0px;
 
     height: 34px;
     background: Theme.header-bg;
@@ -941,7 +946,7 @@ component SectionHeader inherits Rectangle {
     InspectorText {
         x: root.title-x;
         y: 0;
-        width: Math.max(0px, root.width - root.title-x - root.action-right - 72px);
+        width: Math.max(0px, root.width - root.title-x - root.action-right - root.action-button-width - 72px);
         height: 100%;
         text: root.item.group;
         content-color: root.item.enabled ? Theme.text : Theme.dim-text;
@@ -950,7 +955,7 @@ component SectionHeader inherits Rectangle {
     }
 
     if root.item.script: InspectorBadge {
-        x: Math.max(root.title-x + 80px, root.width - self.width - root.action-right - 6px);
+        x: Math.max(root.title-x + 80px, root.width - self.width - root.action-right - root.action-button-width - 6px);
         y: 8px;
         text: "Script";
         stroke: Theme.border;
@@ -965,7 +970,7 @@ component SectionHeader inherits Rectangle {
 
     InspectorText {
         visible: root.item.is-modified && !root.item.script && !root.asset-target;
-        x: Math.max(root.title-x + 80px, root.width - root.action-right - 76px);
+        x: Math.max(root.title-x + 80px, root.width - root.action-right - root.action-button-width - 76px);
         y: 7px;
         width: 68px;
         height: 20px;
@@ -976,31 +981,32 @@ component SectionHeader inherits Rectangle {
     }
 
     // Native right-click context menu for component sections that support removal.
-    // Auto-trigger is dead (`enabled: false`): the header TouchArea below swallows
-    // right-down and shows the menu programmatically so `show()` is always the last
-    // statement (the native NSMenu blocks synchronously). Only node-target sections
-    // that are removable and not a multi-node selection expose the menu — matching
-    // the old ellipsis button's visibility condition exactly.
+    // Auto-trigger is dead (`enabled: false`); both the visible affordance button
+    // below and the header TouchArea show the menu programmatically so `show()` is
+    // always the last statement (the native NSMenu blocks synchronously). Only
+    // node-target sections that are removable and not a multi-node selection
+    // expose the menu.
     comp-ctx := ContextMenuArea {
         enabled: false;
         Menu {
-            MenuItem {
+            // Only the actions that apply to this section's kind are built at
+            // all (not merely disabled): a non-script component never showed a
+            // reason for its permanently-greyed "Remove Script" entry, and vice
+            // versa (dogfood finding E14).
+            if !root.item.script: MenuItem {
                 title: "Reset Component";
-                enabled: !root.item.script;
                 activated => {
                     EditorBridge.reset-component(root.item.component);
                 }
             }
-            MenuItem {
+            if !root.item.script: MenuItem {
                 title: "Remove Component";
-                enabled: !root.item.script;
                 activated => {
                     EditorBridge.remove-component(root.item.component);
                 }
             }
-            MenuItem {
+            if root.item.script: MenuItem {
                 title: "Remove Script";
-                enabled: root.item.script;
                 activated => {
                     EditorBridge.detach-script(root.item.component);
                 }
@@ -1008,12 +1014,36 @@ component SectionHeader inherits Rectangle {
         }
     }
 
+    // Visible discoverability affordance for the context menu above: without
+    // this, right-clicking the header was the only way to discover component
+    // removal at all (dogfood finding E14). Only shown where the menu itself
+    // is meaningful, matching the TouchArea's right-click gate below exactly.
+    if root.node-target && root.item.is-removable && !root.multi-node-target: FlatButton {
+        x: root.width - self.width - root.action-right;
+        y: 4px;
+        width: 26px;
+        height: 26px;
+        icon: Icons.ellipsis-vertical;
+        tooltip: "Component actions";
+        clicked => {
+            EditorBridge.tooltip-text = "";
+            comp-ctx.show({
+                x: self.absolute-position.x - comp-ctx.absolute-position.x,
+                y: self.absolute-position.y - comp-ctx.absolute-position.y + self.height,
+            });
+        }
+    }
+
     // Right-click target: covers the title/action area and responds only to
-    // right-button-down. It intentionally starts after the fold/enable columns so
-    // it cannot swallow the chevron or script enable checkbox.
+    // right-button-down. It intentionally starts after the fold/enable columns
+    // (so it cannot swallow the chevron or script enable checkbox) and stops
+    // before the component-actions button's reserved strip (so it cannot
+    // swallow that button's own clicks -- Slint resolves overlapping
+    // TouchAreas by declaration order and this one is declared after the
+    // button).
     TouchArea {
         x: root.title-x;
-        width: Math.max(0px, root.width - root.title-x);
+        width: Math.max(0px, root.width - root.title-x - root.action-button-width);
         height: 100%;
         mouse-cursor: MouseCursor.pointer;
         pointer-event(event) => {
@@ -2227,7 +2257,9 @@ component ComponentOptionItem inherits Rectangle {
         x: 8px;
         width: 16px;
         height: 100%;
-        source: Icons.duplicate;
+        // The row icon now carries the Component/Script distinction that used
+        // to live in the right-side badge's text (dogfood finding E13).
+        source: root.option.kind == "Script" ? Icons.script : Icons.duplicate;
         tint: Theme.dim-text;
         icon-size: 14px;
     }
@@ -2253,10 +2285,13 @@ component ComponentOptionItem inherits Rectangle {
         label-font-size: Theme.font-caption;
     }
 
+    // A fixed "Add" action label, not the row's kind: `option.kind` styled as
+    // a bordered pill read as a mislabeled action button (dogfood finding
+    // E13); the kind is still conveyed, just via the leading icon above.
     InspectorBadge {
         x: Math.max(0px, parent.width - self.width - 8px);
         y: 10px;
-        text: root.option.kind;
+        text: "Add";
         stroke: Theme.border;
         fill: #111111;
     }

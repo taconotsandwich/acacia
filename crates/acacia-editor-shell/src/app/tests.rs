@@ -2238,22 +2238,27 @@ fn asset_actions_use_native_context_menus() {
 }
 
 /// INVARIANT: inspector component section actions live on a NATIVE right-click
-/// context menu on the section header, not the old per-section "..." ellipsis
-/// button (`ComponentActionMenuButton`) and its hand-rolled `component-menu`
-/// PopupWindow. The `ComponentActionMenuButton` component and the `component-menu`
-/// PopupWindow are gone; a `ContextMenuArea` (`comp-ctx`) inside each `SectionHeader`
-/// hosts a `Menu` with the same Reset Component / Remove Component / Remove Script
-/// actions, shown programmatically from a right-button-down branch on the section
-/// header. Only removable node-target sections (non-multi-node selection) expose the
-/// menu — matching the old button's visibility condition. `enabled: false` kills the
-/// auto-trigger; `show()` is the last statement of the right-click branch so the
-/// synchronously-blocking native NSMenu sees the correct state.
+/// context menu on the section header AND a visible icon-button affordance
+/// (dogfood finding E14 — a hidden-only right-click gesture gave zero on-screen
+/// discoverability). The `ComponentActionMenuButton` component and the
+/// hand-rolled `component-menu` PopupWindow from an earlier design stay gone; a
+/// `ContextMenuArea` (`comp-ctx`) inside each `SectionHeader` hosts a `Menu`
+/// whose Reset Component / Remove Component / Remove Script items are each
+/// built conditionally on `root.item.script` (an `if`, not merely `enabled:`),
+/// so a section never shows a permanently-greyed, inapplicable action. Both a
+/// small `FlatButton` (the visible affordance) and a right-button-down branch
+/// on the header show the same `comp-ctx` menu; both are gated on the same
+/// condition (node-target, is-removable, not a multi-node selection).
+/// `enabled: false` kills the ContextMenuArea's own auto-trigger; `show()` is
+/// the last statement of each caller so the synchronously-blocking native
+/// NSMenu sees the correct state.
 #[test]
 fn component_actions_use_native_context_menu() {
     let inspector_src = include_str!("../../ui/panels/inspector.slint");
 
-    // Tombstone: the ellipsis button component and the component-menu PopupWindow
-    // are gone from inspector.slint.
+    // Tombstone: the old ellipsis button component and the component-menu
+    // PopupWindow are gone from inspector.slint (the new affordance is an
+    // inline FlatButton, not a named component of its own).
     assert!(
         !inspector_src.contains("ComponentActionMenuButton"),
         "the per-section ellipsis ComponentActionMenuButton must be removed from inspector.slint"
@@ -2271,13 +2276,11 @@ fn component_actions_use_native_context_menu() {
     );
     assert!(
             inspector_src.contains("enabled: false;"),
-            "the comp-ctx ContextMenuArea auto-trigger must be disabled; the TouchArea shows it via show()"
+            "the comp-ctx ContextMenuArea auto-trigger must be disabled; the button/TouchArea show it via show()"
         );
 
     // The Menu carries all three action titles (Reset Component and Remove Component
-    // for regular sections, Remove Script for script sections). Enabled gates switch
-    // availability based on root.item.script so both axes are always present in the
-    // menu but only the appropriate items are enabled.
+    // for regular sections, Remove Script for script sections).
     for title in ["Reset Component", "Remove Component", "Remove Script"] {
         assert!(
             inspector_src.contains(&format!("title: \"{title}\";")),
@@ -2285,15 +2288,17 @@ fn component_actions_use_native_context_menu() {
         );
     }
 
-    // Reset Component and Remove Component are enabled only for non-script sections.
+    // Reset Component and Remove Component are only BUILT for non-script
+    // sections (not merely disabled): a script section's menu never contains
+    // them at all.
     assert!(
-        inspector_src.contains("enabled: !root.item.script;"),
-        "Reset Component and Remove Component must be gated on !root.item.script"
+        inspector_src.contains("if !root.item.script: MenuItem {"),
+        "Reset Component and Remove Component must be gated with `if !root.item.script`"
     );
-    // Remove Script is enabled only for script sections.
+    // Remove Script is only built for script sections.
     assert!(
-        inspector_src.contains("enabled: root.item.script;"),
-        "Remove Script must be gated on root.item.script"
+        inspector_src.contains("if root.item.script: MenuItem {"),
+        "Remove Script must be gated with `if root.item.script`"
     );
 
     // Each item fires the same callback the popup row fired.
@@ -2307,6 +2312,18 @@ fn component_actions_use_native_context_menu() {
             "comp-ctx must keep firing `{call}`"
         );
     }
+
+    // A visible affordance button shows the same menu (dogfood finding E14):
+    // the ellipsis-vertical glyph, and at least two call sites for
+    // `comp-ctx.show(` (the button's click, and the header's right-click).
+    assert!(
+        inspector_src.contains("icon: Icons.ellipsis-vertical;"),
+        "SectionHeader must expose a visible ellipsis-vertical affordance button for comp-ctx"
+    );
+    assert!(
+        inspector_src.matches("comp-ctx.show(").count() >= 2,
+        "both the visible button and the right-click branch must show comp-ctx"
+    );
 
     // The section title TouchArea toggles fold on left click for every
     // section. The right-click menu branch is still gated on the same
