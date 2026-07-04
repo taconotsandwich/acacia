@@ -30,13 +30,20 @@ pub(super) fn set_asset_preview_context(bridge: &EditorBridge, snapshot: &Editor
     bridge.set_asset_preview_ui_document(ui_document);
 }
 
-fn world_viewport_context(snapshot: &EditorPanelSnapshot) -> (String, String, String, bool) {
+pub(super) fn world_viewport_context(snapshot: &EditorPanelSnapshot) -> (String, String, String, bool) {
     let detail = if snapshot.selected_node_ids.len() > 1 {
         format!("{} selected nodes", snapshot.selected_node_ids.len())
     } else if !snapshot.selected_node_name.is_empty() {
         format!("Selected node: {}", snapshot.selected_node_name)
     } else {
-        snapshot.viewport_status.clone()
+        // NOT `snapshot.viewport_status` -- that is a one-shot per-command
+        // message ("Deleted node: X", "World saved.", ...) that a mutating
+        // command leaves behind after clearing the selection. Falling back to
+        // it here made this caption disagree with the "No selection" the
+        // inspector's own status text shows the same instant (finding N4).
+        // Transient action feedback belongs on the toast overlay (X1), not
+        // recycled as a stale selection caption.
+        "No selection".to_string()
     };
     ("World".to_string(), detail, String::new(), true)
 }

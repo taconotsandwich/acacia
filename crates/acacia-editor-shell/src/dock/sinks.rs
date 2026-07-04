@@ -107,6 +107,8 @@ use options::{
     filter_assets_by_kind, reference_options,
 };
 use preview::{set_asset_preview_context, set_viewport_context};
+#[cfg(test)]
+use preview::world_viewport_context;
 pub use profiler::sync_profiler;
 #[cfg(test)]
 use profiler::{
