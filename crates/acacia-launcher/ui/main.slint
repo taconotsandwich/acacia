@@ -21,6 +21,12 @@ export struct PackageRow {
     requested: bool,
     enabled: bool,
     editable: bool,
+    // True for a non-interactive section-header row (name holds the caption).
+    // Grouping/filtering can reorder and drop rows, so toggle-create-package
+    // is called with option-index (the row's stable position in the
+    // underlying package list) rather than its position in this display list.
+    is-header: bool,
+    option-index: int,
 }
 
 component LabelField inherits Rectangle {
@@ -146,9 +152,12 @@ component PackageCard inherits Rectangle {
     in property <PackageRow> package;
     callback apply(bool);
 
-    height: Theme.row-height * 2 + Theme.spacing-loose;
+    // Section-header rows (N5) are slim, non-interactive dividers that carry
+    // just a caption in `name`; everything else below only applies to real
+    // package rows.
+    height: root.package.is-header ? Theme.row-height : (Theme.row-height * 2 + Theme.spacing-loose);
     vertical-stretch: 0;
-    background: Theme.panel-bg;
+    background: root.package.is-header ? Theme.header-bg : Theme.panel-bg;
 
     Rectangle {
         y: parent.height - 1px;
@@ -156,7 +165,19 @@ component PackageCard inherits Rectangle {
         height: 1px;
         background: Theme.soft-border;
     }
-    Rectangle {
+    if root.package.is-header: Text {
+        x: Theme.content-inset + Theme.spacing-loose;
+        width: Math.max(0px, parent.width - (Theme.content-inset + Theme.spacing-loose) * 2);
+        height: parent.height;
+        text: root.package.name;
+        color: Theme.dim-text;
+        font-size: Theme.font-caption;
+        font-family: Theme.ui-font;
+        font-weight: 700;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if !root.package.is-header: Rectangle {
         x: 0px;
         y: 0px;
         width: 3px;
@@ -165,7 +186,7 @@ component PackageCard inherits Rectangle {
             ? Theme.accent
             : (root.package.enabled ? Theme.loud-border : Theme.soft-border);
     }
-    HorizontalLayout {
+    if !root.package.is-header: HorizontalLayout {
         width: parent.width;
         height: parent.height;
         padding-left: Theme.content-inset + Theme.spacing-loose;
@@ -226,6 +247,7 @@ export component AppWindow inherits Window {
     in-out property <string> create-error;
     in property <string> new-project-preview;
     in-out property <[PackageRow]> create-package-rows;
+    in-out property <string> package-filter;
     in property <string> selected-name;
     in property <string> selected-path;
     in property <string> selected-status;
@@ -243,6 +265,7 @@ export component AppWindow inherits Window {
     callback create-project(string);
     callback toggle-create-package(int, bool);
     callback apply-template-preset(string);
+    callback filter-create-packages(string);
     callback add-external-project(string);
     callback open-selected(int);
     callback reveal-selected(int);
@@ -255,6 +278,9 @@ export component AppWindow inherits Window {
 
     changed new-project-name => {
         root.preview-project-name(root.new-project-name);
+    }
+    changed package-filter => {
+        root.filter-create-packages(root.package-filter);
     }
 
     Rectangle {
@@ -626,19 +652,44 @@ export component AppWindow inherits Window {
                     }
                     FlatButtonChrome {
                         text: "Default (3D)";
+                        prominent: true;
                         clicked => {
                             root.apply-template-preset("3d");
                         }
                     }
                     FlatButtonChrome {
                         text: "2D";
+                        prominent: true;
                         clicked => {
                             root.apply-template-preset("2d");
                         }
                     }
                     Rectangle {
                         horizontal-stretch: 1;
-                        background: transparent;
+                        background: Theme.field-bg;
+                        border-radius: Theme.control-radius;
+                        border-width: 1px;
+                        border-color: filter_input.has-focus ? Theme.loud-border : Theme.border;
+                        filter_input := TextInput {
+                            x: Theme.content-inset;
+                            width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                            height: 100%;
+                            text <=> root.package-filter;
+                            color: Theme.text;
+                            font-size: Theme.font-label;
+                            font-family: Theme.ui-font;
+                            vertical-alignment: center;
+                        }
+                        if root.package-filter == "" && !filter_input.has-focus: Text {
+                            x: Theme.content-inset;
+                            width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                            height: 100%;
+                            text: "Filter packages";
+                            color: Theme.dim-text.darker(0.15);
+                            font-size: Theme.font-label;
+                            font-family: Theme.ui-font;
+                            vertical-alignment: center;
+                        }
                     }
                 }
             }
@@ -659,11 +710,11 @@ export component AppWindow inherits Window {
                 ListView {
                     width: 100%;
                     height: 100%;
-                    for package[index] in root.create-package-rows: PackageCard {
+                    for package in root.create-package-rows: PackageCard {
                         width: Math.max(0px, right_pane.width);
                         package: package;
                         apply(enabled) => {
-                            root.toggle-create-package(index, enabled);
+                            root.toggle-create-package(package.option-index, enabled);
                         }
                     }
                 }

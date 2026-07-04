@@ -22,6 +22,7 @@ struct LauncherUiState {
     projects: Vec<ProjectInfo>,
     create_packages: BTreeSet<String>,
     create_package_options: Vec<ProjectPackageInfo>,
+    create_filter: String,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -35,6 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         projects: Vec::new(),
         create_packages: BTreeSet::new(),
         create_package_options: Vec::new(),
+        create_filter: String::new(),
     }));
 
     let window = AppWindow::new()?;
@@ -92,12 +94,9 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
         let (rows, project_root) = {
             let mut state = callback_state.borrow_mut();
             state.create_packages.clear();
+            state.create_filter.clear();
             refresh_create_package_options(&mut state);
-            let rows = state
-                .create_package_options
-                .iter()
-                .map(package_row)
-                .collect::<Vec<PackageRow>>();
+            let rows = build_create_package_rows(&state);
             (rows, state.config.project_root.display().to_string())
         };
         if let Some(window) = weak.upgrade() {
@@ -106,6 +105,7 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
             window.set_create_error(SharedString::new());
             window.set_new_project_preview(SharedString::new());
             window.set_project_root_input(project_root.into());
+            window.set_package_filter(SharedString::new());
             window.set_create_package_rows(ModelRc::new(VecModel::from(rows)));
             window.set_status_message("Choose packages for a new project".into());
         }
@@ -144,11 +144,7 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
                 None => "Package cannot be changed".to_string(),
             };
             refresh_create_package_options(&mut state);
-            let rows = state
-                .create_package_options
-                .iter()
-                .map(package_row)
-                .collect::<Vec<PackageRow>>();
+            let rows = build_create_package_rows(&state);
             (rows, message)
         };
         if let Some(window) = weak.upgrade() {
@@ -166,28 +162,37 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
                 Ok(packages) => {
                     state.create_packages = packages.into_iter().collect();
                     refresh_create_package_options(&mut state);
-                    let rows = state
-                        .create_package_options
-                        .iter()
-                        .map(package_row)
-                        .collect::<Vec<PackageRow>>();
-                    (rows, format!("Applied {id} template"))
+                    (
+                        build_create_package_rows(&state),
+                        format!("Applied {id} template"),
+                    )
                 }
                 Err(err) => {
                     // Leave the current selection untouched; only the wizard's
                     // status line reports the failure.
-                    let rows = state
-                        .create_package_options
-                        .iter()
-                        .map(package_row)
-                        .collect::<Vec<PackageRow>>();
-                    (rows, format!("Template failed: {err}"))
+                    (
+                        build_create_package_rows(&state),
+                        format!("Template failed: {err}"),
+                    )
                 }
             }
         };
         if let Some(window) = weak.upgrade() {
             window.set_create_package_rows(ModelRc::new(VecModel::from(rows)));
             window.set_status_message(message.into());
+        }
+    });
+
+    let weak = window.as_weak();
+    let callback_state = state.clone();
+    window.on_filter_create_packages(move |filter| {
+        let rows = {
+            let mut state = callback_state.borrow_mut();
+            state.create_filter = filter.to_string();
+            build_create_package_rows(&state)
+        };
+        if let Some(window) = weak.upgrade() {
+            window.set_create_package_rows(ModelRc::new(VecModel::from(rows)));
         }
     });
 
@@ -492,6 +497,66 @@ fn refresh_create_package_options(state: &mut LauncherUiState) {
     .unwrap_or_default();
 }
 
+/// Display order for the wizard's package list. Platform sits right after
+/// Core: it is the one selection that unlocks File > Build in the editor, but
+/// the raw catalog order buries it after ~19 feature rows.
+const PACKAGE_GROUP_ORDER: [&str; 4] = ["Core", "Platform", "Build", "Feature"];
+
+fn package_group_header(domain: &str) -> String {
+    match domain {
+        "Platform" => "Platform target (required for File > Build)".to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// Build the wizard's package rows grouped by domain (Core, Platform, Build,
+/// Feature) with a non-interactive header row per non-empty group, optionally
+/// narrowed by a case-insensitive substring filter over id/name/description.
+/// Each package row carries its stable `option_index` into
+/// `state.create_package_options` so toggling a filtered/grouped row still
+/// targets the right underlying package regardless of display position.
+fn build_create_package_rows(state: &LauncherUiState) -> Vec<PackageRow> {
+    let filter = state.create_filter.trim().to_lowercase();
+    let matches = |package: &ProjectPackageInfo| {
+        filter.is_empty()
+            || package.id.to_lowercase().contains(&filter)
+            || package.display_name.to_lowercase().contains(&filter)
+            || package.description.to_lowercase().contains(&filter)
+    };
+
+    let mut rows = Vec::new();
+    for group in PACKAGE_GROUP_ORDER {
+        let members = state
+            .create_package_options
+            .iter()
+            .enumerate()
+            .filter(|(_, package)| package.domain == group && matches(package));
+        let mut members = members.peekable();
+        if members.peek().is_none() {
+            continue;
+        }
+        rows.push(PackageRow {
+            id: SharedString::new(),
+            name: package_group_header(group).into(),
+            description: SharedString::new(),
+            domain: SharedString::new(),
+            state: SharedString::new(),
+            action: SharedString::new(),
+            requested: false,
+            enabled: false,
+            editable: false,
+            is_header: true,
+            option_index: -1,
+        });
+        for (option_index, package) in members {
+            let mut row = package_row(package);
+            row.option_index = option_index as i32;
+            rows.push(row);
+        }
+    }
+    rows
+}
+
 fn package_row(package: &ProjectPackageInfo) -> PackageRow {
     PackageRow {
         id: package.id.clone().into(),
@@ -503,6 +568,8 @@ fn package_row(package: &ProjectPackageInfo) -> PackageRow {
         requested: package.requested,
         enabled: package.enabled,
         editable: package.editable,
+        is_header: false,
+        option_index: 0,
     }
 }
 
@@ -588,6 +655,7 @@ mod tests {
             projects: Vec::new(),
             create_packages: BTreeSet::new(),
             create_package_options: Vec::new(),
+            create_filter: String::new(),
         }
     }
 
@@ -660,5 +728,102 @@ mod tests {
     fn package_action_is_blank_for_an_unsupported_package() {
         let unsupported = test_package(false, false, false, false);
         assert_eq!(package_action(&unsupported), "");
+    }
+
+    fn test_package_named(id: &str, domain: &str) -> ProjectPackageInfo {
+        ProjectPackageInfo {
+            id: id.to_string(),
+            display_name: format!("{id} display"),
+            description: format!("{id} description"),
+            domain: domain.to_string(),
+            supported: true,
+            requested: false,
+            enabled: false,
+            editable: true,
+        }
+    }
+
+    #[test]
+    fn build_create_package_rows_groups_platform_before_feature() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut state = test_state(temp.path().join("projects"));
+        state.create_package_options = vec![
+            test_package_named("acacia-render2d", "Feature"),
+            test_package_named("acacia-platform-linux", "Platform"),
+            test_package_named("acacia-core", "Core"),
+        ];
+
+        let rows = build_create_package_rows(&state);
+
+        let headers = rows
+            .iter()
+            .filter(|row| row.is_header)
+            .map(|row| row.name.as_str().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            headers,
+            vec![
+                "Core".to_string(),
+                "Platform target (required for File > Build)".to_string(),
+                "Feature".to_string(),
+            ]
+        );
+        let platform_header = rows
+            .iter()
+            .position(|row| row.is_header && row.name.as_str().contains("Platform"))
+            .unwrap();
+        let platform_package = rows
+            .iter()
+            .position(|row| row.id.as_str() == "acacia-platform-linux")
+            .unwrap();
+        let feature_header = rows
+            .iter()
+            .position(|row| row.is_header && row.name.as_str() == "Feature")
+            .unwrap();
+        assert!(platform_header < platform_package);
+        assert!(platform_package < feature_header);
+    }
+
+    #[test]
+    fn build_create_package_rows_option_index_targets_the_underlying_package() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut state = test_state(temp.path().join("projects"));
+        state.create_package_options = vec![
+            test_package_named("acacia-render2d", "Feature"),
+            test_package_named("acacia-render3d", "Feature"),
+        ];
+
+        let rows = build_create_package_rows(&state);
+        let render3d_row = rows
+            .iter()
+            .find(|row| row.id.as_str() == "acacia-render3d")
+            .unwrap();
+
+        // Grouping/filtering reorders the display list, so toggling a row
+        // must key off its stable option-index rather than its position here.
+        assert_eq!(
+            state.create_package_options[render3d_row.option_index as usize].id,
+            "acacia-render3d"
+        );
+    }
+
+    #[test]
+    fn build_create_package_rows_filters_case_insensitively_and_drops_empty_groups() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut state = test_state(temp.path().join("projects"));
+        state.create_package_options = vec![
+            test_package_named("acacia-render2d", "Feature"),
+            test_package_named("acacia-platform-linux", "Platform"),
+        ];
+        state.create_filter = "RENDER".to_string();
+
+        let rows = build_create_package_rows(&state);
+
+        let packages = rows.iter().filter(|row| !row.is_header).collect::<Vec<_>>();
+        assert_eq!(packages.len(), 1);
+        assert_eq!(packages[0].id.as_str(), "acacia-render2d");
+        assert!(rows
+            .iter()
+            .all(|row| !(row.is_header && row.name.as_str().contains("Platform"))));
     }
 }
