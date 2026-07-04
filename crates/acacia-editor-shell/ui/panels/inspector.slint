@@ -2246,6 +2246,20 @@ component ComponentOptionItem inherits Rectangle {
 component ComponentPickerButton inherits Rectangle {
     height: Theme.icon-button-size;
 
+    // Mirrors the hierarchy row context menu's request-open-component-picker
+    // flag (E20): opens this popup the same way the button click does, then
+    // clears the flag so it is a one-shot trigger, not a sticky open state.
+    property <bool> open-requested: EditorBridge.request-open-component-picker;
+    changed open-requested => {
+        if (root.open-requested && EditorBridge.has-selection) {
+            EditorBridge.focus-window-root();
+            EditorBridge.component-filter = "";
+            EditorBridge.component-filter-changed("");
+            component-picker.show();
+        }
+        EditorBridge.request-open-component-picker = false;
+    }
+
     FlatButton {
         width: 100%;
         height: 100%;

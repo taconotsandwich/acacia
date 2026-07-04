@@ -83,6 +83,51 @@ pub(super) fn wire_asset_world_actions(
                 );
                 return;
             }
+            if asset_kind == "Script" {
+                if target_node_id.is_empty() {
+                    push_console_entry_synced(
+                        &window,
+                        &host,
+                        ConsoleEntry::warn(
+                            "Drop a script onto a node to attach it.",
+                            "world",
+                        ),
+                    );
+                    return;
+                }
+                // Scripts have no compiled identity of their own until Build
+                // Scripts runs; resolve the dropped asset's class name (its file
+                // stem, matching the create-script naming convention) to the
+                // compiled behavior's fully-qualified name the same way Add
+                // Component's attach path expects.
+                let full_name = {
+                    let snapshot = host.borrow().service().snapshot();
+                    let stem = std::path::Path::new(&asset_path)
+                        .file_stem()
+                        .and_then(|stem| stem.to_str())
+                        .unwrap_or_default();
+                    snapshot
+                        .script_behaviors
+                        .iter()
+                        .find(|behavior| behavior.simple_name == stem)
+                        .map(|behavior| behavior.full_name.clone())
+                };
+                let Some(full_name) = full_name else {
+                    push_console_entry_synced(
+                        &window,
+                        &host,
+                        ConsoleEntry::warn(
+                            "Script is not compiled yet; run Build Scripts to attach it.",
+                            "world",
+                        ),
+                    );
+                    return;
+                };
+                run_command(&host, &window, move |service| {
+                    service.attach_script_to_node(&target_node_id, &full_name)
+                });
+                return;
+            }
             if asset_kind != "Node" {
                 push_console_entry_synced(
                     &window,
