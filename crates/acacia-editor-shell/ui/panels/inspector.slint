@@ -2361,17 +2361,37 @@ component ComponentPickerButton inherits Rectangle {
                     }
                 }
 
-                if EditorBridge.component-options.length == 0: Text {
+                if EditorBridge.component-options.length == 0: VerticalLayout {
                     width: 100%;
-                    height: 30px;
-                    y: (parent.height - self.height) / 2;
-                    text: EditorBridge.component-picker-message != "" ? EditorBridge.component-picker-message : "No attachable components";
-                    color: EditorBridge.component-picker-message == "" || EditorBridge.component-picker-message == "No attachable components" ? Theme.dim-text : Theme.error-text;
-                    font-size: Theme.font-body;
-                    font-family: Theme.ui-font;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    overflow: elide;
+                    height: 100%;
+                    spacing: 10px;
+                    alignment: center;
+
+                    Text {
+                        text: EditorBridge.component-picker-message != "" ? EditorBridge.component-picker-message : "No attachable components";
+                        color: EditorBridge.component-picker-message == "" || EditorBridge.component-picker-message == "No attachable components" ? Theme.dim-text : Theme.error-text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                        overflow: elide;
+                    }
+
+                    // The one empty state Build Scripts actually resolves: no
+                    // compiled script manifest yet. Lets the user act on the
+                    // error message directly instead of hunting for File > Build
+                    // Scripts (see dogfood finding E21).
+                    if EditorBridge.component-picker-needs-build: HorizontalLayout {
+                        alignment: center;
+                        FlatButton {
+                            text: "Build Scripts";
+                            clicked => {
+                                component-picker.close();
+                                EditorBridge.build-scripts();
+                            }
+                        }
+                    }
                 }
             }
         }

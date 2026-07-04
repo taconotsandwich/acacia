@@ -15,7 +15,8 @@ use super::asset_inspector::css_asset_inspector_rows;
 use super::asset_inspector::node_asset_inspector_rows;
 use super::assets::asset_object_label;
 use super::options::{
-    component_options, component_picker_message, entity_label, reference_options,
+    component_options, component_picker_message, component_picker_needs_build, entity_label,
+    reference_options,
 };
 use super::target::{set_inspector_target, UiElementInspectorTarget};
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -129,6 +130,7 @@ pub(super) fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapsho
         bridge.get_component_filter().as_str(),
     )));
     bridge.set_component_picker_message(SharedString::from(component_picker_message(snapshot)));
+    bridge.set_component_picker_needs_build(component_picker_needs_build(snapshot));
     let collapsed = id_set(&bridge.get_reference_collapsed_folders());
     bridge.set_reference_options(vec_model(reference_options(
         snapshot,

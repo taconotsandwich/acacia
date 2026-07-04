@@ -103,7 +103,8 @@ use inspector::{blank_inspector_row, inspector_row, section_header_row, set_insp
 use inspector::{inspector_section_rows, inspector_section_rows_for_mode};
 #[cfg(test)]
 use options::{
-    component_options, component_picker_message, filter_assets_by_kind, reference_options,
+    component_options, component_picker_message, component_picker_needs_build,
+    filter_assets_by_kind, reference_options,
 };
 use preview::{set_asset_preview_context, set_viewport_context};
 pub use profiler::sync_profiler;
