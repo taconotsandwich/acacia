@@ -5,10 +5,11 @@ use std::rc::Rc;
 
 use acacia_engine_packages::EditorPackageBuildManifest;
 use acacia_launcher::{
-    create_project, current_editor_package_manifest, delete_project, launch_project,
-    package_options_for_selection_with_editor_manifest, packages_for_template, register_project,
-    reveal_project, scan_projects_with_editor_manifest, set_project_root, slug_from_project_name,
-    LauncherConfig, LauncherStore, ProjectInfo, ProjectPackageInfo, SystemTrash,
+    active_session_pid, create_project, current_editor_package_manifest, delete_project,
+    launch_project, package_options_for_selection_with_editor_manifest, packages_for_template,
+    register_project, reveal_project, scan_projects_with_editor_manifest, set_project_root,
+    slug_from_project_name, LauncherConfig, LauncherStore, ProjectInfo, ProjectPackageInfo,
+    SystemTrash,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -255,16 +256,29 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
             match path {
                 Some(path) => {
                     let mut state = callback_state.borrow_mut();
-                    let store = state.store.clone();
-                    match launch_project(&store, &mut state.config, &path) {
-                        Ok(_child) => {
-                            if let Some(window) = weak.upgrade() {
-                                window.hide().ok();
+                    // The launcher is a resident hub now (L9): opening a project
+                    // must not quit the launcher, so check for an already-open
+                    // session first rather than spawning a second editor
+                    // process against the same project directory.
+                    if let Some(pid) = active_session_pid(&mut state.config, &path) {
+                        format!("Already open in editor (pid {pid})")
+                    } else {
+                        let store = state.store.clone();
+                        match launch_project(&store, &mut state.config, &path) {
+                            Ok(mut child) => {
+                                // Reap the child once the editor exits so a
+                                // launcher that now stays resident indefinitely
+                                // doesn't accumulate zombie processes: a zombie
+                                // still answers `kill -0` as alive, which would
+                                // make active_session_pid/delete_project's
+                                // in-use guard permanently wrong for that pid.
+                                std::thread::spawn(move || {
+                                    let _ = child.wait();
+                                });
+                                "Opened project in editor".to_string()
                             }
-                            slint::quit_event_loop().ok();
-                            return;
+                            Err(err) => format!("Open failed: {err}"),
                         }
-                        Err(err) => format!("Open failed: {err}"),
                     }
                 }
                 None => "No project selected".to_string(),

@@ -822,6 +822,20 @@ pub fn delete_project<T: Trash>(
     store.save_config(config)
 }
 
+/// The pid of a still-running editor session for `path`, if the launcher has
+/// one on record; prunes any session whose process has already exited first.
+/// Used by the resident launcher (L9) to avoid spawning a second editor
+/// process against a project that is already open, instead of the previous
+/// one-shot "quit after first Open Editor" behavior.
+pub fn active_session_pid(config: &mut LauncherConfig, path: &Path) -> Option<u32> {
+    clean_inactive_sessions(config);
+    config
+        .active_sessions
+        .iter()
+        .find(|session| session.project_path == path)
+        .map(|session| session.pid)
+}
+
 pub fn reveal_project(path: impl AsRef<Path>) -> Result<(), LauncherError> {
     opener::reveal(path.as_ref()).map_err(|err| LauncherError::RevealFailed(err.to_string()))
 }
@@ -1338,6 +1352,36 @@ mod tests {
         assert_eq!(trash.paths.borrow().as_slice(), &[info.path]);
         assert!(config.known_projects.is_empty());
         assert!(config.recent_projects.is_empty());
+    }
+
+    #[test]
+    fn active_session_pid_reports_a_running_session_and_prunes_stale_ones() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        let running = temp.path().join("running-project");
+        let stale = temp.path().join("stale-project");
+        // A pid that used to be real but has already exited, so
+        // `process_is_running` reports it as gone without relying on any
+        // particular pid_max/reuse assumption of the test host.
+        let mut dead = Command::new("true").spawn().unwrap();
+        let dead_pid = dead.id();
+        dead.wait().unwrap();
+        config.active_sessions.push(EditorSession {
+            project_path: running.clone(),
+            pid: std::process::id(),
+        });
+        config.active_sessions.push(EditorSession {
+            project_path: stale.clone(),
+            pid: dead_pid,
+        });
+
+        assert_eq!(
+            active_session_pid(&mut config, &running),
+            Some(std::process::id())
+        );
+        assert_eq!(active_session_pid(&mut config, &stale), None);
+        assert_eq!(config.active_sessions.len(), 1);
     }
 
     #[test]
