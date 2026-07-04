@@ -54,8 +54,23 @@ impl DockState {
         // Remember the tab's home so a later redock can restore it exactly
         // (finding E26) instead of always landing via the generic same-role
         // heuristic used when a closed panel is reopened from scratch.
-        if let Some(origin) = self.tree.find_panel(panel) {
-            self.floating_origin.insert(panel.to_string(), origin);
+        //
+        // Only do this when `panel` is not its leaf's sole tab. Detaching a
+        // solo tab empties the leaf, and the `normalize()` below removes that
+        // empty leaf and compacts its surviving siblings' indices in the
+        // parent `Split` -- a path recorded here (pre-normalize) can then
+        // resolve to a DIFFERENT, still-valid leaf, and `dock_floating_panel`
+        // would splice the tab into it instead of noticing anything is wrong.
+        // When there is more than one tab the leaf survives normalization
+        // untouched, so the recorded path stays valid.
+        if let Some((path, tab_index)) = self.tree.find_panel(panel) {
+            let leaf_survives = matches!(
+                self.tree.node_at(&path),
+                Some(DockNode::Leaf { tabs, .. }) if tabs.len() > 1
+            );
+            if leaf_survives {
+                self.floating_origin.insert(panel.to_string(), (path, tab_index));
+            }
         }
         self.tree.detach_panel(panel);
         self.tree.normalize();

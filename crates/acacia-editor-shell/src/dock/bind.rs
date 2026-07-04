@@ -1040,4 +1040,91 @@ mod tests {
         assert!(!state.is_floating(INSPECTOR));
         assert!(state.tree.is_mounted(INSPECTOR));
     }
+
+    #[test]
+    fn float_and_redock_a_solo_tab_does_not_splice_into_a_compacted_sibling() {
+        // Regression test for a dock float/redock corruption: three single-tab
+        // sibling leaves under one Split. Floating world-hierarchy (index 0, the
+        // sole tab of its leaf) empties and removes that leaf, and normalize()
+        // compacts the surviving siblings -- assets shifts from index 1 down to
+        // index 0. A path recorded BEFORE that compaction ([0]) would then
+        // resolve to assets' leaf, not world-hierarchy's old one; redocking via
+        // that stale path spliced the tab into assets instead of falling back.
+        // Because world-hierarchy was its leaf's sole tab, `float_panel` must not
+        // record an origin at all, so the redock takes the open_panel fallback.
+        use crate::dock::model::{DockChild, DockNode, Orientation};
+
+        let mut state = DockState::new();
+        state.tree = DockTree::new(DockNode::Split {
+            orientation: Orientation::Horizontal,
+            children: vec![
+                DockChild {
+                    weight: 1.0 / 3.0,
+                    node: DockNode::leaf(WORLD_HIERARCHY),
+                },
+                DockChild {
+                    weight: 1.0 / 3.0,
+                    node: DockNode::leaf(ASSETS),
+                },
+                DockChild {
+                    weight: 1.0 / 3.0,
+                    node: DockNode::leaf(INSPECTOR),
+                },
+            ],
+        });
+
+        assert!(state.float_panel(WORLD_HIERARCHY));
+        assert!(state.dock_floating_panel(WORLD_HIERARCHY));
+
+        assert!(!state.is_floating(WORLD_HIERARCHY));
+        assert!(state.tree.is_mounted(WORLD_HIERARCHY));
+
+        let (assets_path, _) = state.tree.find_panel(ASSETS).expect("assets still mounted");
+        match state.tree.node_at(&assets_path) {
+            Some(DockNode::Leaf { tabs, .. }) => assert_eq!(
+                tabs,
+                &vec![ASSETS.to_string()],
+                "world-hierarchy must not be spliced into assets' leaf"
+            ),
+            other => panic!("unexpected node: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn float_and_redock_a_tab_from_a_multi_tab_leaf_returns_to_the_same_slot() {
+        // Companion to the solo-tab regression above: when the floated panel is
+        // NOT its leaf's sole tab, the leaf survives normalization untouched (no
+        // sibling compaction happens), so the recorded origin path must still
+        // resolve correctly and the redock must land back at the exact same
+        // leaf and tab index.
+        use crate::dock::model::{DockChild, DockNode, Orientation};
+
+        let mut state = DockState::new();
+        state.tree = DockTree::new(DockNode::Split {
+            orientation: Orientation::Horizontal,
+            children: vec![
+                DockChild {
+                    weight: 0.5,
+                    node: DockNode::leaf_tabs(vec![
+                        WORLD_HIERARCHY.to_string(),
+                        ASSETS.to_string(),
+                    ]),
+                },
+                DockChild {
+                    weight: 0.5,
+                    node: DockNode::leaf(INSPECTOR),
+                },
+            ],
+        });
+
+        assert!(state.float_panel(ASSETS));
+        assert!(state.dock_floating_panel(ASSETS));
+
+        assert!(!state.is_floating(ASSETS));
+        assert_eq!(
+            state.tree.find_panel(ASSETS),
+            Some((vec![0], 1)),
+            "redock must restore the exact leaf and tab index"
+        );
+    }
 }
