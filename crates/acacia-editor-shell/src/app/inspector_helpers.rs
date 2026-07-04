@@ -56,3 +56,20 @@ pub(super) fn reparent_mark_status(selected_name: &str) -> String {
         format!("Marked: {selected_name}")
     }
 }
+
+/// Compose a `FieldEditorRow`'s `row-stamp` identity from Rust, matching
+/// `inspector.slint`'s `row-stamp` property exactly (target id + target-type +
+/// component + field-key + raw-value) so a field widget's own `commit-stamp`
+/// compares equal to the stamp a failed commit reports. `raw-value` is always
+/// empty here: only text-committed rows (transform/component/script/asset
+/// scalar fields) reach the commit paths that report an error, never
+/// asset/node reference rows, which commit through a picker selection instead
+/// of typed text.
+pub(super) fn inspector_row_stamp(
+    target_id: &str,
+    target_type: &str,
+    component: &str,
+    field_key: &str,
+) -> String {
+    format!("{target_id}\n{target_type}\n{component}\n{field_key}\n")
+}

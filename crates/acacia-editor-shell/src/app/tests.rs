@@ -1,5 +1,6 @@
 use super::inspector_helpers::{
-    array_path_from_field_key, component_array_op_from, layer_mask_bit_set, reparent_mark_status,
+    array_path_from_field_key, component_array_op_from, inspector_row_stamp, layer_mask_bit_set,
+    reparent_mark_status,
 };
 use super::play_session::{play_chrome_state, play_session_state_label, PlayChromeState};
 use super::selection_helpers::{
@@ -1523,6 +1524,25 @@ fn reparent_mark_status_uses_node_name_when_present() {
 #[test]
 fn reparent_mark_status_falls_back_for_unnamed_node() {
     assert_eq!(reparent_mark_status(""), "Marked: (unnamed node)");
+}
+
+#[test]
+fn inspector_row_stamp_matches_the_slint_row_stamp_concatenation() {
+    // Must byte-for-byte match `FieldEditorRow.row-stamp` in inspector.slint
+    // (target-id + "\n" + target-type + "\n" + component + "\n" + field-key +
+    // "\n" + raw-value), with an empty raw-value: every commit path that
+    // reports a field error (transform/component/script/asset scalar edits)
+    // only ever reaches a "text"/"vec2"/"vec3"/"euler" row, none of which
+    // populate `raw_value` (see dock/sinks/inspector.rs's InspectorRow
+    // construction -- only "asset"/"node"/"flags" rows set it).
+    assert_eq!(
+        inspector_row_stamp("node-1", "node", "", "rotation"),
+        "node-1\nnode\n\nrotation\n"
+    );
+    assert_eq!(
+        inspector_row_stamp("node-1", "node", "AudioListener", "gain"),
+        "node-1\nnode\nAudioListener\ngain\n"
+    );
 }
 
 #[test]

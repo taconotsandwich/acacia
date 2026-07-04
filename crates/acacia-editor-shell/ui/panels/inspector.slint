@@ -101,9 +101,17 @@ component ChannelField inherits Rectangle {
     in property <string> commit-stamp;
     property <string> typed-stamp;
 
+    // True when this channel's row last failed a commit; see FlatField's
+    // has-error for the shared error-stamp convention. A vec/euler row shares
+    // one row-stamp across all of its channels, so a rejected commit (any
+    // channel out of range) highlights every channel in the row, matching
+    // how the backend rejects the whole "x, y, z[, w]" value together.
+    property <bool> has-error: root.commit-stamp != ""
+        && root.commit-stamp == EditorBridge.inspector-field-error-stamp;
+
     height: root.control-height;
     background: root.enabled ? Theme.field-bg : Theme.panel-bg;
-    border-color: input.has-focus ? Theme.accent : Theme.soft-border;
+    border-color: root.has-error ? Theme.error-text : (input.has-focus ? Theme.accent : Theme.soft-border);
     border-width: 1px;
     border-radius: Theme.control-radius;
     clip: true;
@@ -146,6 +154,12 @@ component ChannelField inherits Rectangle {
         accepted => {
             root.user-edited = false;
             root.accepted(self.text);
+            if (root.has-error) {
+                // The commit above ran synchronously and rejected this text
+                // (has-error now reads the fresh bridge stamp); revert
+                // immediately instead of waiting for blur, matching FlatField.
+                self.text = root.text;
+            }
         }
         edited => {
             root.user-edited = true;
@@ -169,6 +183,11 @@ component ChannelField inherits Rectangle {
                     && root.typed-stamp == root.commit-stamp
                     && self.text != root.text) {
                     root.accepted(self.text);
+                    if (root.has-error) {
+                        // Same rejected-commit revert as the Enter path: a
+                        // blur-triggered commit can fail too.
+                        self.text = root.text;
+                    }
                 } else {
                     self.text = root.text;
                 }
@@ -189,6 +208,13 @@ component ChannelField inherits Rectangle {
             }
             return reject;
         }
+    }
+
+    TooltipBubble {
+        x: 0px;
+        y: root.height + 5px;
+        text: EditorBridge.inspector-field-error-message;
+        shown: root.has-error && input.has-focus;
     }
 }
 

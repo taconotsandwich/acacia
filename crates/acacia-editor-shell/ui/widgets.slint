@@ -151,12 +151,22 @@ export component FlatField inherits Rectangle {
     property <string> last-emitted-edit-text;
     property <string> last-emitted-edit-stamp;
 
+    // True when this field's last commit was rejected by the backend (an
+    // inspector row's commit-stamp matches the shared error stamp reported by
+    // inspector_actions::fields after a failed edit-*-field commit). Non-
+    // inspector callers (rename, filters, command console) leave commit-stamp
+    // unbound ("" ), which never matches a real error stamp, so they never
+    // show the error state.
+    property <bool> has-error: root.commit-stamp != ""
+        && root.commit-stamp == EditorBridge.inspector-field-error-stamp;
+
     height: root.control-height;
     border-radius: Theme.control-radius;
     border-width: 1px;
     background: root.enabled ? Theme.field-bg : Theme.panel-bg;
-    // No grey resting border; only the accent ring on focus.
-    border-color: input.has-focus ? Theme.accent : Theme.soft-border;
+    // No grey resting border; only the accent ring on focus -- an invalid
+    // commit's error ring takes priority over the plain focus ring.
+    border-color: root.has-error ? Theme.error-text : (input.has-focus ? Theme.accent : Theme.soft-border);
     forward-focus: input;
 
     // User typing permanently breaks the `text: root.text` binding, so re-seed
@@ -198,6 +208,12 @@ export component FlatField inherits Rectangle {
                     root.accepted(self.text);
                     if (root.clear-on-accept) {
                         self.text = "";
+                    } else if (root.has-error) {
+                        // The commit above ran synchronously and rejected this
+                        // text (has-error now reads the fresh bridge stamp).
+                        // Revert immediately instead of waiting for blur, so
+                        // invalid text cannot linger past Enter.
+                        self.text = root.text;
                     }
                 }
                 edited => {
@@ -245,6 +261,13 @@ export component FlatField inherits Rectangle {
                                 && root.typed-stamp == root.commit-stamp
                                 && self.text != root.text) {
                                 root.accepted(self.text);
+                                if (root.has-error) {
+                                    // Same rejected-commit revert as the Enter
+                                    // path: a blur-triggered commit can fail
+                                    // too, and must not leave invalid text
+                                    // showing once focus has left the field.
+                                    self.text = root.text;
+                                }
                             } else {
                                 self.text = root.text;
                             }
@@ -286,6 +309,13 @@ export component FlatField inherits Rectangle {
                 overflow: elide;
             }
         }
+    }
+
+    TooltipBubble {
+        x: 0px;
+        y: root.height + 5px;
+        text: EditorBridge.inspector-field-error-message;
+        shown: root.has-error && input.has-focus;
     }
 }
 

@@ -266,6 +266,24 @@ pub(super) fn set_is_building_surfaces(window: &MainWindow, building: bool) {
     });
 }
 
+/// Mirror an inspector field commit's error state (or its clearing) onto the
+/// main window and every floating panel, so a field's error border/tooltip
+/// shows wherever that row is displayed. `stamp` is the failing row's
+/// `row-stamp` identity ("" clears the error); `message` is the human-readable
+/// text shown in the field's tooltip.
+pub(super) fn set_inspector_field_error_surfaces(window: &MainWindow, stamp: &str, message: &str) {
+    let stamp = SharedString::from(stamp);
+    let message = SharedString::from(message);
+    let set = |bridge: &EditorBridge<'_>| {
+        bridge.set_inspector_field_error_stamp(stamp.clone());
+        bridge.set_inspector_field_error_message(message.clone());
+    };
+    set(&window.global::<EditorBridge>());
+    for_each_floating_window(|floating| {
+        set(&floating.global::<EditorBridge>());
+    });
+}
+
 pub(super) fn sync_game_view_camera_status_surfaces(window: &MainWindow, status: String) {
     let status = SharedString::from(status);
     window
