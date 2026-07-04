@@ -5355,3 +5355,57 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
         );
     }
 }
+
+/// INVARIANT (dogfood finding X2): a freshly opened/activated text field must
+/// not silently drop the first keystroke. `PopupWindow.show()` constructs a
+/// brand-new content instance and re-runs its `init` handlers on every open
+/// (confirmed in the vendored Slint 1.16 `ShowPopupWindow` codegen: `.show()`
+/// calls `PopupId::new(...)` then `PopupId::user_init(...)`), so a search
+/// field's `init => { self.focus(); }` reclaims focus from the parked root
+/// scope (`EditorBridge.focus-window-root()`, run right before `.show()`) the
+/// moment the popup opens. The Log command field is freshly instantiated
+/// whenever the tab becomes active (region.slint's per-tab
+/// `if panel-id == "log"`), so the same idiom applies there without a popup.
+#[test]
+fn first_focus_keystrokes_are_not_dropped() {
+    let inspector_src = include_str!("../../ui/panels/inspector.slint");
+    let log_src = include_str!("../../ui/panels/log.slint");
+
+    let filter_field_positions: Vec<_> = inspector_src
+        .match_indices("filter-field := FlatField {")
+        .map(|(pos, _)| pos)
+        .collect();
+    assert_eq!(
+        filter_field_positions.len(),
+        2,
+        "expected exactly 2 named popup search fields (reference picker + \
+         component picker)"
+    );
+    for pos in filter_field_positions {
+        // Both fields share a `commit-on-blur: false;` line right after their
+        // `init` block; slice up to it and check the field seeds its own
+        // focus there.
+        let body_end = inspector_src[pos..]
+            .find("commit-on-blur")
+            .map(|rel| pos + rel)
+            .unwrap_or(inspector_src.len());
+        let body = &inspector_src[pos..body_end];
+        assert!(
+            body.contains("init => {") && body.contains("self.focus();"),
+            "popup search field at byte {pos} must focus itself in `init`"
+        );
+    }
+
+    let command_pos = log_src
+        .find("placeholder: \"command (e.g. help, spawn-empty)\";")
+        .expect("log command field not found");
+    let command_end = log_src[command_pos..]
+        .find("accepted(text)")
+        .map(|rel| command_pos + rel)
+        .expect("log command field's accepted handler not found");
+    let command_body = &log_src[command_pos..command_end];
+    assert!(
+        command_body.contains("init => {") && command_body.contains("self.focus();"),
+        "log command field must focus itself in `init` on each tab activation"
+    );
+}

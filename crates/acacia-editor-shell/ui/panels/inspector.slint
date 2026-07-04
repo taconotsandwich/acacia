@@ -606,7 +606,7 @@ component ObjectReferenceField inherits Rectangle {
             border-width: 1px;
             clip: true;
 
-            FlatField {
+            filter-field := FlatField {
                 // Anchored to the shared content inset so the search box lines up
                 // with the separator and option list below.
                 x: Theme.content-inset;
@@ -616,6 +616,14 @@ component ObjectReferenceField inherits Rectangle {
                 text: EditorBridge.reference-filter;
                 control-height: Theme.field-height;
                 text-size: Theme.font-body;
+                // Each `show()` on the enclosing PopupWindow constructs a
+                // fresh instance of its content, so `init` runs again on
+                // every open (unlike a plain always-mounted field) -- forward
+                // focus here or the first keystrokes after opening land on
+                // the parked root scope and are silently dropped (X2).
+                init => {
+                    self.focus();
+                }
                 // Live filter: `edited` already drives the result list; clicking
                 // away must not fire a commit.
                 commit-on-blur: false;
@@ -2395,7 +2403,7 @@ component ComponentPickerButton inherits Rectangle {
                 }
             }
 
-            FlatField {
+            filter-field := FlatField {
                 x: 10px;
                 y: 42px;
                 width: Math.max(0px, parent.width - 20px);
@@ -2403,6 +2411,14 @@ component ComponentPickerButton inherits Rectangle {
                 text: EditorBridge.component-filter;
                 control-height: 26px;
                 text-size: Theme.font-body;
+                // Each `show()` on the enclosing PopupWindow constructs a
+                // fresh instance of its content, so `init` runs again on
+                // every open (unlike a plain always-mounted field) -- forward
+                // focus here or the first keystrokes after opening land on
+                // the parked root scope and are silently dropped (X2).
+                init => {
+                    self.focus();
+                }
                 // Live filter: `edited` already drives the result list; clicking
                 // away must not fire a commit.
                 commit-on-blur: false;

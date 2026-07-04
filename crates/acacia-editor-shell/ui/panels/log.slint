@@ -112,6 +112,13 @@ export component LogPanel inherits Rectangle {
                         horizontal-stretch: 1;
                         clear-on-accept: true;
                         commit-on-blur: false;
+                        // This field is freshly constructed each time the Log
+                        // tab becomes active (region.slint's per-tab `if
+                        // panel-id == "log"` branch), so seed focus here
+                        // instead of relying on a racy first click (X2).
+                        init => {
+                            self.focus();
+                        }
                         accepted(text) => {
                             root.submit-command(text);
                         }
