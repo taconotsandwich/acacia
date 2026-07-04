@@ -73,6 +73,20 @@ pub(super) fn wire_panel_drag_actions(
         }
     });
 
+    // A compositor-cancelled grab never delivers a drop, so it gets its own
+    // path into the one shared reset: without this, a cancelled drag left the
+    // avatar/preview overlay painted and every tab tooltip suppressed until the
+    // next successful drag cleared them.
+    bridge.on_panel_drag_cancelled({
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            clear_panel_drag(&window);
+        }
+    });
+
     bridge.on_panel_drag_dropped({
         let dock = Rc::clone(dock);
         let host = Rc::clone(host);

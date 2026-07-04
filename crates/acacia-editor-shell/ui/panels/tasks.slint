@@ -16,6 +16,23 @@ export component TasksPanel inherits Rectangle {
     callback cancel-job(int);
     callback clear-finished-jobs();
 
+    // Every jobs sync replaces the whole rows model (activity.rs builds a fresh
+    // ModelRc), which tears down and rebuilds all row delegates. A hovered
+    // Cancel button's TooltipBubble dies in that swap while shown, so its
+    // `changed shown` hide never runs and "Cancel task" would stay painted
+    // (finding X4's job-finish path -- the scroll guard on the list below never
+    // fires when nothing scrolled). Detect the swap here and, only when the
+    // dying row bubble's text is the one on screen, invalidate the claim (stops
+    // the dying bubble's refresh timer, exactly like clear_panel_drag's E19
+    // reset) and clear the text. The equality guard keeps unrelated tooltips
+    // elsewhere in the editor alive across background job progress ticks.
+    changed rows => {
+        if (EditorBridge.tooltip-text == "Cancel task") {
+            EditorBridge.tooltip-claim += 1;
+            EditorBridge.tooltip-text = "";
+        }
+    }
+
     VerticalLayout {
         width: 100%;
         height: 100%;
@@ -41,11 +58,12 @@ export component TasksPanel inherits Rectangle {
             if root.rows.length > 0: tasks-list := ListView {
                 width: 100%;
                 height: 100%;
-                // A running row's Cancel button (RowIconButton, which owns its own
-                // "Cancel task" tooltip claim) can be destroyed mid-hover when the
-                // job finishes and ListView recycles the delegate, so its bubble
-                // would stick (finding X4, mirroring hierarchy.slint's row-tooltip
-                // guard).
+                // Scrolling slides rows (and their Cancel buttons) out from under
+                // the pointer without an exit event, so a shown row tooltip would
+                // linger (finding X4, mirroring hierarchy.slint's row-tooltip
+                // guard). Row teardown WITHOUT a scroll -- a job finishing while
+                // its Cancel button is hovered -- never moves viewport-y; that
+                // path is covered by the `changed rows` guard on the panel root.
                 changed viewport-y => {
                     EditorBridge.tooltip-text = "";
                 }

@@ -4589,6 +4589,7 @@ fn panel_drag_callbacks_are_forwarded() {
         "on_panel_drag_started",
         "on_panel_drag_moved",
         "on_panel_drag_dropped",
+        "on_panel_drag_cancelled",
         "on_dock_area_origin",
     ] {
         assert!(
@@ -5407,6 +5408,127 @@ fn clear_panel_drag_clears_stale_tooltip_claim() {
     );
 }
 
+/// INVARIANT (finding E19's cancel path): a compositor-cancelled grab
+/// (PointerEventKind.cancel -- a popup or system gesture steals the pointer
+/// mid-drag) never delivers a drop, so it needs its own route into the one
+/// shared `clear_panel_drag` reset. A bare local `panel-drag-active = false`
+/// write in the cancel branch clears only THAT window's bridge instance: a
+/// drag cancelled in a floating window would leave MAIN's overlay painted and
+/// every main-window tab tooltip suppressed, and the next surface sync would
+/// re-poison the floating bridge from MAIN's stale value.
+#[test]
+fn cancelled_panel_drags_funnel_through_clear_panel_drag() {
+    let bridge_src = include_str!("../../ui/bridge.slint");
+    let region_src = include_str!("../../ui/dock/region.slint");
+    let drag_src = include_str!("dock_actions/drag.rs");
+    let forwarder_src = include_str!("floating_forwarders.rs");
+
+    assert!(
+        bridge_src.contains("callback panel-drag-cancelled();"),
+        "bridge.slint must declare the cancel funnel alongside started/moved/dropped"
+    );
+    assert!(
+        !region_src.contains("EditorBridge.panel-drag-active = false"),
+        "no cancel branch may write panel-drag-active on its LOCAL bridge; it must \
+         invoke panel-drag-cancelled() so the Rust reset clears every surface"
+    );
+    assert_eq!(
+        region_src
+            .matches("EditorBridge.panel-drag-cancelled();")
+            .count(),
+        2,
+        "both drag sources (DockLeaf's tab and the floating drag-back tab) must \
+         funnel their cancel branch through panel-drag-cancelled()"
+    );
+
+    let start = drag_src
+        .find("bridge.on_panel_drag_cancelled({")
+        .expect("drag.rs must wire the cancel funnel");
+    let end = drag_src[start + 1..]
+        .find("bridge.on_")
+        .map(|n| start + 1 + n)
+        .unwrap_or(drag_src.len());
+    assert!(
+        drag_src[start..end].contains("clear_panel_drag(&window)"),
+        "the cancel handler must route into the same clear_panel_drag reset the \
+         dropped path uses"
+    );
+
+    assert!(
+        forwarder_src.contains("forward0!(on_panel_drag_cancelled, invoke_panel_drag_cancelled);"),
+        "floating windows must forward the cancel to MAIN (no coordinates, so the \
+         generic macro is correct here)"
+    );
+}
+
+/// INVARIANT (finding E24): a conditional (`if`) element that is a DIRECT
+/// child of a VerticalLayout never receives its stretch height -- Slint solves
+/// the layout without the conditional's subtree, so the panel body renders
+/// blank and pushes everything after it below the panel's bottom edge (found
+/// live: the Tasks list sat at y=1030 with height 50 inside a panel that ended
+/// at y=1010, footer offscreen). Panel bodies that switch between an empty
+/// state and a list must therefore put the conditionals inside an
+/// UNCONDITIONAL stretchy host Rectangle, each variant filling it with
+/// explicit `width: 100%; height: 100%`. The whole suite was green with the
+/// broken direct-conditional layout before the fix, so only this structural
+/// pin keeps a future "simplification" from silently reverting it.
+#[test]
+fn conditional_panel_bodies_keep_an_unconditional_stretchy_host() {
+    // Strip line comments and collapse all whitespace so the assertion pins
+    // structure, not formatting.
+    fn normalized(src: &str) -> String {
+        src.lines()
+            .map(|line| line.split("//").next().unwrap_or(line))
+            .collect::<Vec<_>>()
+            .join(" ")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    for (name, src, list_name, empty_message) in [
+        (
+            "panels/tasks.slint",
+            include_str!("../../ui/panels/tasks.slint"),
+            "tasks-list",
+            "No queued tasks",
+        ),
+        (
+            "panels/debugger.slint",
+            include_str!("../../ui/panels/debugger.slint"),
+            "debugger-list",
+            "No runtime diagnostics",
+        ),
+    ] {
+        let flat = normalized(src);
+        let host = format!(
+            "Rectangle {{ vertical-stretch: 1; \
+             if root.rows.length == 0: PanelEmptyState {{ \
+             width: 100%; height: 100%; message: \"{empty_message}\"; }} \
+             if root.rows.length > 0: {list_name} := ListView {{ \
+             width: 100%; height: 100%;"
+        );
+        assert!(
+            flat.contains(&host),
+            "{name}: the empty-state/list conditionals must sit inside an \
+             unconditional stretchy host Rectangle, each filling it explicitly \
+             (finding E24); expected structure:\n{host}"
+        );
+        // The pre-fix shape: a conditional child claiming the stretch itself.
+        for broken in [
+            "PanelEmptyState { vertical-stretch",
+            "ListView { vertical-stretch",
+        ] {
+            assert!(
+                !flat.contains(broken),
+                "{name}: a conditional panel-body child must not claim \
+                 vertical-stretch itself (`{broken}`) -- as an `if` direct \
+                 layout child it would never receive that height"
+            );
+        }
+    }
+}
+
 /// INVARIANT (finding X4): `absolute-position` is not reactive to ancestor
 /// layout moves, so a one-shot `changed`-handler read goes stale the moment a
 /// dock reflow, panel resize, or tab reorder shifts a held-open bubble out
@@ -5492,10 +5614,11 @@ fn tooltip_layer_draws_an_anchor_caret() {
 /// still leaves those context-menu clears behind, satisfying a floor on the
 /// substring alone. So this anchors on the guard's own handler instead
 /// (`changed viewport-y => { ... }` for scrollable ListViews, `changed
-/// item-count => { ... }` for the scrollbar-less asset panes) and only
-/// counts a clear that lands within a few lines of one of those openers,
-/// mirroring how `list_views_have_a_wheel_scroll_workaround` anchors on
-/// `scroll-event(event) => {` instead of a bare substring.
+/// item-count => { ... }` for the scrollbar-less asset panes, `changed
+/// rows => { ... }` for wholesale model swaps under a stationary hover)
+/// and only counts a clear that lands within a few lines of one of those
+/// openers, mirroring how `list_views_have_a_wheel_scroll_workaround`
+/// anchors on `scroll-event(event) => {` instead of a bare substring.
 #[test]
 fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
     // Counts occurrences of `anchor` (a `changed <property> => {` handler
@@ -5526,7 +5649,7 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
         (
             "panels/tasks.slint",
             include_str!("../../ui/panels/tasks.slint"),
-            1,
+            2,
         ),
         (
             "panels/inspector.slint",
@@ -5539,19 +5662,45 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
             2,
         ),
     ] {
-        let guard_sites = ["changed viewport-y => {", "changed item-count => {"]
-            .iter()
-            .map(|anchor| guarded_content_change_count(src, anchor, 10))
-            .sum::<usize>();
+        let guard_sites = [
+            "changed viewport-y => {",
+            "changed item-count => {",
+            "changed rows => {",
+        ]
+        .iter()
+        .map(|anchor| guarded_content_change_count(src, anchor, 10))
+        .sum::<usize>();
         assert_eq!(
             guard_sites,
             guarded_lists,
             "{name}: expected exactly {guarded_lists} tooltip-claim scroll/content-change \
-             guard(s) (a `changed viewport-y`/`changed item-count` handler that clears \
-             EditorBridge.tooltip-text within {window_lines} lines), found {guard_sites}",
+             guard(s) (a `changed viewport-y`/`changed item-count`/`changed rows` handler \
+             that clears EditorBridge.tooltip-text within {window_lines} lines), found \
+             {guard_sites}",
             window_lines = 10,
         );
     }
+
+    // The Tasks rows guard fires on a wholesale model swap (every jobs sync
+    // builds a fresh ModelRc, tearing down all row delegates), where a hovered
+    // Cancel button's dying bubble still holds the live claim: clearing the
+    // text alone loses to its 150ms refresh timer (the E19 race), so this
+    // guard must also invalidate the claim -- and it must stay gated on the
+    // row bubble's own text so background job progress ticks cannot wipe an
+    // unrelated tooltip elsewhere in the editor.
+    let tasks_src = include_str!("../../ui/panels/tasks.slint");
+    let rows_guard_pos = tasks_src
+        .find("changed rows => {")
+        .expect("tasks.slint must guard its rows-model swaps (finding X4's job-finish path)");
+    let rows_guard = &tasks_src[rows_guard_pos..(rows_guard_pos + 400).min(tasks_src.len())];
+    assert!(
+        rows_guard.contains("EditorBridge.tooltip-text == \"Cancel task\""),
+        "the tasks rows guard must gate on the row bubble's own text"
+    );
+    assert!(
+        rows_guard.contains("EditorBridge.tooltip-claim += 1;"),
+        "the tasks rows guard must invalidate the tooltip claim, not just clear the text"
+    );
 
     // log.slint/debugger.slint/profiler.slint host no per-row TooltipBubble
     // today (their rows are plain Text with no hover-claimed bubble), so they

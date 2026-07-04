@@ -455,8 +455,10 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     // Panel-tab drag: a tab dragged in a FLOATING window (either its own
     // drag-back tab strip, finding E26, or -- for completeness -- any future
     // floating tab strip) streams its window-relative coordinates to MAIN, which
-    // owns the single DockState and the drag overlay. Unlike the other
-    // forwarders, these three cannot use the generic macros verbatim: MAIN's
+    // owns the single DockState and the drag overlay. (A cancelled grab carries
+    // no coordinates, so panel-drag-cancelled forwards with the generic macro
+    // below.) Unlike the other forwarders, these three cannot use the generic
+    // macros verbatim: MAIN's
     // drop-zone hit-test expects MAIN-window-relative coordinates, but a
     // TouchArea inside the floating window naturally reports points relative to
     // ITS OWN window. `on_panel_drag_started` also has to mirror `panel-drag-
@@ -508,6 +510,7 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
                 .invoke_panel_drag_dropped(mx, my);
         });
     }
+    forward0!(on_panel_drag_cancelled, invoke_panel_drag_cancelled);
     forward1!(on_dock_floating_panel, invoke_dock_floating_panel, panel);
     forward2!(on_select_tab, invoke_select_tab, leaf, tab);
     forward2!(on_drag_splitter, invoke_drag_splitter, index, cursor);
