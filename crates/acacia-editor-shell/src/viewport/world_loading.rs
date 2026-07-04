@@ -121,6 +121,19 @@ impl ViewportRenderer {
         if camera_mode == WorldCameraMode::Editor {
             self.disable_world_cameras();
         }
+        // Freshly spawned entities only carry `LocalTransform3D`/`LocalTransform2D`
+        // (the node loader never writes `GlobalTransform3D` directly); without this,
+        // `GlobalTransform3D` stays absent until the next engine tick's propagation
+        // system runs. `update_gizmo` always runs pre-tick (see `rendering.rs`) and
+        // has no local-transform fallback (see `selection.rs`), so a reload without
+        // this call leaves the gizmo unable to resolve the selected node's position
+        // for at least one frame -- this is what wedges the gizmo after an inspector
+        // transform edit (`reflect_world_to_viewport` reloads the world), since
+        // nothing else forces a tick to happen before the gizmo is drawn again.
+        // Mirrors `apply_runtime_snapshot`, which does the same after mutating
+        // transforms in place.
+        self.app.world.propagate_transforms_3d();
+        self.app.world.propagate_transforms_2d();
         Ok(())
     }
 
