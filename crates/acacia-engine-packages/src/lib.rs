@@ -30,11 +30,13 @@ pub use platform::{
     PlatformBuildTargetSpec, PLATFORM_BUILD_PACKAGE, PLATFORM_BUILD_TARGETS,
 };
 pub use profiles::{
-    editor_build_profile_root, list_bundled_editor_build_profiles, list_editor_build_profiles,
+    bundled_template_presets, default_template_id, editor_build_profile_root,
+    list_bundled_editor_build_profiles, list_editor_build_profiles,
     load_bundled_editor_build_profile, load_editor_build_profile, load_named_editor_build_profile,
     resolve_bundled_editor_build_profile, resolve_custom_editor_build_packages,
     resolve_editor_build_profile, EditorBuildProfile, EditorBuildProfileError,
-    ResolvedEditorBuildProfile, EDITOR_BUILD_PROFILE_DIR, EDITOR_BUILD_PROFILE_SCHEMA,
+    EditorBuildProfileTemplate, ResolvedEditorBuildProfile, TemplatePreset,
+    EDITOR_BUILD_PROFILE_DIR, EDITOR_BUILD_PROFILE_SCHEMA,
 };
 pub use resolution::{
     resolve_editor_engine_packages, resolve_engine_packages, resolve_engine_packages_for_context,
@@ -693,6 +695,24 @@ mod tests {
                 })
                 .count()
         );
+    }
+
+    #[test]
+    fn bundled_template_presets_are_the_3d_and_2d_profiles_in_order() {
+        let presets = bundled_template_presets().unwrap();
+        let ids = presets.iter().map(|preset| preset.id.as_str()).collect::<Vec<_>>();
+        let labels = presets
+            .iter()
+            .map(|preset| preset.label.as_str())
+            .collect::<Vec<_>>();
+
+        assert_eq!(ids, ["3d", "2d"]);
+        assert_eq!(labels, ["Default (3D)", "2D"]);
+    }
+
+    #[test]
+    fn default_template_id_is_the_3d_profile() {
+        assert_eq!(default_template_id().unwrap(), "3d");
     }
 
     #[test]

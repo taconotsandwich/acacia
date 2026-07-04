@@ -23,6 +23,26 @@ pub struct EditorBuildProfile {
     pub id: String,
     pub name: String,
     pub packages: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<EditorBuildProfileTemplate>,
+}
+
+/// New-project template metadata for an editor build profile. Profiles without
+/// this table (e.g. `core`, `full`) are build-only presets and are not offered
+/// as new-project templates.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct EditorBuildProfileTemplate {
+    pub label: String,
+    pub order: u32,
+}
+
+/// A new-project template as surfaced to launcher, editor-shell, and CLI
+/// callers. Derived from the bundled editor build profiles' `[template]`
+/// tables so template identity has a single source of truth.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TemplatePreset {
+    pub id: String,
+    pub label: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,6 +87,21 @@ pub enum EditorBuildProfileError {
 
     #[error("editor build profile '{profile_id}' has an empty name")]
     EmptyName { profile_id: String },
+
+    #[error("editor build profile '{profile_id}' has an empty template label")]
+    EmptyTemplateLabel { profile_id: String },
+
+    #[error(
+        "editor build profiles '{first}' and '{second}' both declare template order {order}"
+    )]
+    DuplicateTemplateOrder {
+        order: u32,
+        first: String,
+        second: String,
+    },
+
+    #[error("no bundled editor build profile declares a [template] table")]
+    NoTemplatePresets,
 
     #[error("editor build profile '{0}' was not found")]
     MissingProfile(String),
@@ -156,6 +191,51 @@ pub fn list_bundled_editor_build_profiles(
         .collect::<Result<Vec<_>, _>>()?;
     profiles.sort_by(|left, right| left.id.cmp(&right.id));
     Ok(profiles)
+}
+
+/// New-project templates derived from the bundled editor build profiles'
+/// `[template]` tables, sorted by `order` then `id`. Profiles without a
+/// `[template]` table (e.g. `core`, `full`) are excluded.
+pub fn bundled_template_presets() -> Result<Vec<TemplatePreset>, EditorBuildProfileError> {
+    template_presets_from_profiles(list_bundled_editor_build_profiles()?)
+}
+
+fn template_presets_from_profiles(
+    profiles: Vec<EditorBuildProfile>,
+) -> Result<Vec<TemplatePreset>, EditorBuildProfileError> {
+    let mut ordered = Vec::new();
+    for profile in profiles {
+        let Some(template) = profile.template else {
+            continue;
+        };
+        if let Some((_, _, first_id)) = ordered
+            .iter()
+            .find(|(order, _, _): &&(u32, String, String)| *order == template.order)
+        {
+            return Err(EditorBuildProfileError::DuplicateTemplateOrder {
+                order: template.order,
+                first: first_id.clone(),
+                second: profile.id,
+            });
+        }
+        ordered.push((template.order, template.label, profile.id));
+    }
+
+    ordered.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.2.cmp(&right.2)));
+    Ok(ordered
+        .into_iter()
+        .map(|(_, label, id)| TemplatePreset { id, label })
+        .collect())
+}
+
+/// The default new-project template id: the first bundled template preset by
+/// `order`. Errors if no bundled profile declares a `[template]` table.
+pub fn default_template_id() -> Result<String, EditorBuildProfileError> {
+    bundled_template_presets()?
+        .into_iter()
+        .next()
+        .map(|preset| preset.id)
+        .ok_or(EditorBuildProfileError::NoTemplatePresets)
 }
 
 pub fn load_named_editor_build_profile(
@@ -249,6 +329,13 @@ fn validate_editor_build_profile(
             profile_id: profile.id.clone(),
         });
     }
+    if let Some(template) = &profile.template {
+        if template.label.trim().is_empty() {
+            return Err(EditorBuildProfileError::EmptyTemplateLabel {
+                profile_id: profile.id.clone(),
+            });
+        }
+    }
     Ok(())
 }
 
@@ -278,4 +365,119 @@ fn is_valid_editor_profile_id(id: &str) -> bool {
         && id
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn profile_with_template(id: &str, label: &str, order: u32) -> EditorBuildProfile {
+        EditorBuildProfile {
+            schema: EDITOR_BUILD_PROFILE_SCHEMA,
+            id: id.to_string(),
+            name: format!("{id} Editor"),
+            packages: Vec::new(),
+            template: Some(EditorBuildProfileTemplate {
+                label: label.to_string(),
+                order,
+            }),
+        }
+    }
+
+    #[test]
+    fn parses_an_optional_template_table() {
+        let profile = parse_editor_build_profile(
+            r#"
+            schema = 1
+            id = "3d"
+            name = "3D Editor"
+            packages = []
+
+            [template]
+            label = "Default (3D)"
+            order = 0
+            "#,
+            "3d.toml",
+        )
+        .unwrap();
+
+        let template = profile.template.expect("template table");
+        assert_eq!(template.label, "Default (3D)");
+        assert_eq!(template.order, 0);
+    }
+
+    #[test]
+    fn profiles_without_a_template_table_parse_as_none() {
+        let profile = parse_editor_build_profile(
+            r#"
+            schema = 1
+            id = "core"
+            name = "Core Editor"
+            packages = []
+            "#,
+            "core.toml",
+        )
+        .unwrap();
+
+        assert!(profile.template.is_none());
+    }
+
+    #[test]
+    fn rejects_an_empty_template_label() {
+        let err = parse_editor_build_profile(
+            r#"
+            schema = 1
+            id = "3d"
+            name = "3D Editor"
+            packages = []
+
+            [template]
+            label = "   "
+            order = 0
+            "#,
+            "3d.toml",
+        )
+        .unwrap_err();
+
+        assert!(matches!(
+            err,
+            EditorBuildProfileError::EmptyTemplateLabel { profile_id } if profile_id == "3d"
+        ));
+    }
+
+    #[test]
+    fn rejects_duplicate_template_order() {
+        let profiles = vec![
+            profile_with_template("3d", "Default (3D)", 0),
+            profile_with_template("2d", "2D", 0),
+        ];
+
+        let err = template_presets_from_profiles(profiles).unwrap_err();
+
+        assert!(matches!(
+            err,
+            EditorBuildProfileError::DuplicateTemplateOrder { order, first, second }
+                if order == 0 && first == "3d" && second == "2d"
+        ));
+    }
+
+    #[test]
+    fn presets_are_sorted_by_order_and_exclude_profiles_without_a_template() {
+        let profiles = vec![
+            profile_with_template("2d", "2D", 1),
+            profile_with_template("3d", "Default (3D)", 0),
+            EditorBuildProfile {
+                schema: EDITOR_BUILD_PROFILE_SCHEMA,
+                id: "core".to_string(),
+                name: "Core Editor".to_string(),
+                packages: Vec::new(),
+                template: None,
+            },
+        ];
+
+        let presets = template_presets_from_profiles(profiles).unwrap();
+        let ids = presets.iter().map(|preset| preset.id.as_str()).collect::<Vec<_>>();
+
+        assert_eq!(ids, ["3d", "2d"]);
+    }
 }

@@ -19,3 +19,7 @@ packages = [
   "acacia-collections",
   "acacia-platform-macos",
 ]
+
+[template]
+label = "Default (3D)"
+order = 0

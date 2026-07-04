@@ -17,3 +17,7 @@ packages = [
   "acacia-collections",
   "acacia-platform-macos",
 ]
+
+[template]
+label = "2D"
+order = 1
