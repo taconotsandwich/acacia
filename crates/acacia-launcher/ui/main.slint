@@ -273,18 +273,14 @@ export component AppWindow inherits Window {
             padding-right: Theme.content-inset;
             spacing: Theme.spacing-norm;
             Text {
-                text: "Acacia Launcher";
+                // The OS title bar already reads "Acacia Launcher"; repeating
+                // it here just to prefix "Local projects" told the user
+                // nothing new (L10). Keep the more informative half only.
+                text: "Local projects";
                 color: Theme.text;
                 font-size: Theme.font-label;
                 font-family: Theme.ui-font;
                 font-weight: 700;
-                vertical-alignment: center;
-            }
-            Text {
-                text: "Local projects";
-                color: Theme.dim-text;
-                font-size: Theme.font-body;
-                font-family: Theme.ui-font;
                 vertical-alignment: center;
             }
             Rectangle {
@@ -293,12 +289,14 @@ export component AppWindow inherits Window {
             }
             FlatButtonChrome {
                 text: "New Project";
+                prominent: true;
                 clicked => {
                     root.start-create-project();
                 }
             }
             FlatButtonChrome {
                 text: "Refresh";
+                prominent: true;
                 clicked => {
                     root.refresh();
                 }
