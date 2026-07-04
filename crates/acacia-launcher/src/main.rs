@@ -6,9 +6,9 @@ use std::rc::Rc;
 use acacia_engine_packages::EditorPackageBuildManifest;
 use acacia_launcher::{
     create_project, current_editor_package_manifest, delete_project, launch_project,
-    package_options_for_selection_with_editor_manifest, register_project, reveal_project,
-    scan_projects_with_editor_manifest, set_project_root, slug_from_project_name, LauncherConfig,
-    LauncherStore, ProjectInfo, ProjectPackageInfo, SystemTrash,
+    package_options_for_selection_with_editor_manifest, packages_for_template, register_project,
+    reveal_project, scan_projects_with_editor_manifest, set_project_root, slug_from_project_name,
+    LauncherConfig, LauncherStore, ProjectInfo, ProjectPackageInfo, SystemTrash,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -149,6 +149,40 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
                 .map(package_row)
                 .collect::<Vec<PackageRow>>();
             (rows, message)
+        };
+        if let Some(window) = weak.upgrade() {
+            window.set_create_package_rows(ModelRc::new(VecModel::from(rows)));
+            window.set_status_message(message.into());
+        }
+    });
+
+    let weak = window.as_weak();
+    let callback_state = state.clone();
+    window.on_apply_template_preset(move |id| {
+        let (rows, message) = {
+            let mut state = callback_state.borrow_mut();
+            match packages_for_template(id.as_str()) {
+                Ok(packages) => {
+                    state.create_packages = packages.into_iter().collect();
+                    refresh_create_package_options(&mut state);
+                    let rows = state
+                        .create_package_options
+                        .iter()
+                        .map(package_row)
+                        .collect::<Vec<PackageRow>>();
+                    (rows, format!("Applied {id} template"))
+                }
+                Err(err) => {
+                    // Leave the current selection untouched; only the wizard's
+                    // status line reports the failure.
+                    let rows = state
+                        .create_package_options
+                        .iter()
+                        .map(package_row)
+                        .collect::<Vec<PackageRow>>();
+                    (rows, format!("Template failed: {err}"))
+                }
+            }
         };
         if let Some(window) = weak.upgrade() {
             window.set_create_package_rows(ModelRc::new(VecModel::from(rows)));

@@ -6,7 +6,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use acacia_engine_packages::{
     catalog, editor_package_manifest_candidates_from_executable, enabled_platform_build_targets,
-    resolve_engine_packages, EditorPackageBuildManifest, EnginePackageDomain, EnginePackageKind,
+    resolve_bundled_editor_build_profile, resolve_engine_packages, EditorPackageBuildManifest,
+    EnginePackageDomain, EnginePackageKind,
 };
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_project::scaffold::PackageScaffoldOptions;
@@ -70,6 +71,9 @@ pub enum LauncherError {
 
     #[error("{0}")]
     EnginePackages(#[from] acacia_engine_packages::EnginePackageError),
+
+    #[error("{0}")]
+    EditorBuildProfile(#[from] acacia_engine_packages::EditorBuildProfileError),
 
     #[error("failed to move project to OS Trash: {0}")]
     TrashFailed(String),
@@ -535,6 +539,19 @@ pub fn package_options_for_selection_with_editor_manifest(
                     .unwrap_or(true),
         })
         .collect())
+}
+
+/// Launcher-facing template presets, backed by the same bundled editor build
+/// profiles the CLI's `--template default|3d|2d` flag resolves to. Returned as
+/// (id, display name) pairs in menu order.
+pub fn template_presets() -> &'static [(&'static str, &'static str)] {
+    &[("3d", "Default (3D)"), ("2d", "2D")]
+}
+
+/// Resolve a template preset id to its bundled package set, for the wizard's
+/// preset buttons to apply over the manual per-package checkboxes.
+pub fn packages_for_template(id: &str) -> Result<Vec<String>, LauncherError> {
+    Ok(resolve_bundled_editor_build_profile(id)?.profile.packages)
 }
 
 fn package_domain_label(domain: EnginePackageDomain) -> &'static str {
@@ -1003,6 +1020,37 @@ mod tests {
                 .unwrap_err();
 
         assert!(matches!(err, LauncherError::ProjectAlreadyExists(_)));
+    }
+
+    #[test]
+    fn template_presets_ids_resolve_to_the_same_packages_as_the_cli_templates() {
+        for (id, _name) in template_presets() {
+            let packages = packages_for_template(id).unwrap();
+            assert_eq!(&packages, &profile_packages(id));
+        }
+    }
+
+    #[test]
+    fn packages_for_template_rejects_an_unknown_id() {
+        let err = packages_for_template("does-not-exist").unwrap_err();
+        assert!(matches!(err, LauncherError::EditorBuildProfile(_)));
+    }
+
+    #[test]
+    fn create_project_with_a_template_preset_scaffolds_the_same_packages_as_the_cli() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+
+        let packages = packages_for_template("2d").unwrap();
+        let info =
+            create_project_with_git(&store, &mut config, "Preset 2D", &packages, true).unwrap();
+
+        assert!(info
+            .engine_packages
+            .iter()
+            .any(|package| package == "acacia-render2d"));
     }
 
     #[test]
