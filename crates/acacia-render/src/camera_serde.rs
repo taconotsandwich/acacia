@@ -446,11 +446,9 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
         "Viewport Height",
         desc::FieldType::F32,
     ));
-    component_descriptor.fields.push(desc::FieldDescriptor::new(
-        "CullingMask",
-        "Culling Mask",
-        desc::FieldType::U32,
-    ));
+    component_descriptor
+        .fields
+        .push(culling_mask_field("CullingMask", "Culling Mask"));
     component_descriptor.fields.push(desc::FieldDescriptor::new(
         "TargetTexture",
         "Target Texture",
@@ -466,6 +464,18 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
         default_fn,
         Vec::new(),
     ));
+}
+
+/// Mark a `U32` field as a 32-bit layer bitmask so the inspector renders the
+/// layer-mask checklist (decoding authored layer names, and "All"/"None"
+/// summaries) instead of a raw integer -- mirrors
+/// `acacia_physics::node_descriptors::layer_mask_field`.
+fn culling_mask_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
+    let mut descriptor = desc::FieldDescriptor::new(name, display_name, desc::FieldType::U32);
+    descriptor
+        .attributes
+        .push(desc::FieldAttribute::marker("Flags"));
+    descriptor
 }
 
 #[cfg(test)]
@@ -515,6 +525,27 @@ mod tests {
 
         assert!(result.is_err());
         assert!(world.get_component::<Camera3D>(entity).is_none());
+    }
+
+    #[test]
+    fn culling_mask_field_carries_flags_marker() {
+        let mut registry = NodeComponentRegistry::new();
+        register_camera_descriptor(&mut registry);
+
+        let descriptor = registry.get_by_name("Camera3D").unwrap();
+        let field = descriptor
+            .component_descriptor
+            .fields
+            .iter()
+            .find(|field| field.name == "CullingMask")
+            .expect("CullingMask field descriptor");
+
+        assert_eq!(field.ty, desc::FieldType::U32);
+        assert!(
+            field.attributes.iter().any(|attribute| attribute.name == "Flags"),
+            "CullingMask must carry the Flags marker so the inspector decodes it \
+             as a layer mask instead of a raw u32"
+        );
     }
 
     #[test]

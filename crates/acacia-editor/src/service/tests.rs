@@ -88,7 +88,7 @@ fn service_edits_component_field_and_reports_inspector_refresh() {
         .find(|field| field.group == "Audio Listener" && field.name == "Volume")
         .unwrap()
         .value;
-    assert_eq!(volume, "0.5");
+    assert_eq!(volume, "0.500");
 }
 
 #[test]

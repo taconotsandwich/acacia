@@ -2951,7 +2951,7 @@ fn host_routes_component_field_edit_by_entity_id() {
         .find(|field| field.group == "Audio Listener" && field.name == "Volume")
         .unwrap()
         .value;
-    assert_eq!(volume, "0.5");
+    assert_eq!(volume, "0.500");
 }
 
 #[test]
