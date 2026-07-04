@@ -217,6 +217,7 @@ export component AppWindow inherits Window {
     in-out property <[ProjectRow]> projects;
     in-out property <int> selected-index: -1;
     in-out property <string> project-root;
+    in-out property <string> project-root-input;
     in-out property <string> new-project-name;
     in-out property <string> external-project-path;
     in-out property <string> status-message;
@@ -490,7 +491,7 @@ export component AppWindow inherits Window {
                     }
                     LabelField {
                         label: "Project root";
-                        value <=> root.project-root;
+                        value <=> root.project-root-input;
                         placeholder: "~/Documents/Acacia";
                         horizontal-stretch: 1;
                     }
@@ -498,7 +499,7 @@ export component AppWindow inherits Window {
                         text: "Apply Root";
                         y: Theme.font-caption + Theme.spacing-loose;
                         clicked => {
-                            root.apply-project-root(root.project-root);
+                            root.apply-project-root(root.project-root-input);
                         }
                     }
                 }
@@ -586,7 +587,7 @@ export component AppWindow inherits Window {
                     spacing: Theme.spacing-norm;
                     LabelField {
                         label: "Project root";
-                        value <=> root.project-root;
+                        value <=> root.project-root-input;
                         placeholder: "~/Documents/Acacia";
                         horizontal-stretch: 1;
                     }
@@ -594,7 +595,7 @@ export component AppWindow inherits Window {
                         text: "Apply Root";
                         y: Theme.font-caption + Theme.spacing-loose;
                         clicked => {
-                            root.apply-project-root(root.project-root);
+                            root.apply-project-root(root.project-root-input);
                         }
                     }
                 }

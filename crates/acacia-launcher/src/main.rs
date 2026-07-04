@@ -79,19 +79,21 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
     let weak = window.as_weak();
     let callback_state = state.clone();
     window.on_start_create_project(move || {
-        let rows = {
+        let (rows, project_root) = {
             let mut state = callback_state.borrow_mut();
             state.create_packages.clear();
             refresh_create_package_options(&mut state);
-            state
+            let rows = state
                 .create_package_options
                 .iter()
                 .map(package_row)
-                .collect::<Vec<PackageRow>>()
+                .collect::<Vec<PackageRow>>();
+            (rows, state.config.project_root.display().to_string())
         };
         if let Some(window) = weak.upgrade() {
             window.set_create_mode(true);
             window.set_new_project_name(SharedString::new());
+            window.set_project_root_input(project_root.into());
             window.set_create_package_rows(ModelRc::new(VecModel::from(rows)));
             window.set_status_message("Choose packages for a new project".into());
         }
@@ -297,7 +299,8 @@ fn refresh_window(
     };
 
     window.set_projects(ModelRc::new(VecModel::from(rows)));
-    window.set_project_root(project_root.into());
+    window.set_project_root(project_root.clone().into());
+    window.set_project_root_input(project_root.into());
     window.set_status_message(message.into().into());
 
     if selected_index >= 0 {
