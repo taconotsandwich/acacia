@@ -91,9 +91,7 @@ pub enum EditorBuildProfileError {
     #[error("editor build profile '{profile_id}' has an empty template label")]
     EmptyTemplateLabel { profile_id: String },
 
-    #[error(
-        "editor build profiles '{first}' and '{second}' both declare template order {order}"
-    )]
+    #[error("editor build profiles '{first}' and '{second}' both declare template order {order}")]
     DuplicateTemplateOrder {
         order: u32,
         first: String,
@@ -476,7 +474,10 @@ mod tests {
         ];
 
         let presets = template_presets_from_profiles(profiles).unwrap();
-        let ids = presets.iter().map(|preset| preset.id.as_str()).collect::<Vec<_>>();
+        let ids = presets
+            .iter()
+            .map(|preset| preset.id.as_str())
+            .collect::<Vec<_>>();
 
         assert_eq!(ids, ["3d", "2d"]);
     }

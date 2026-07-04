@@ -184,7 +184,9 @@ fn fallback_selection_after_delete(
     let mut siblings = before_nodes
         .iter()
         .filter(|node| {
-            node.parent_id == target.parent_id && node.id != target.id && !deleted.contains(&node.id)
+            node.parent_id == target.parent_id
+                && node.id != target.id
+                && !deleted.contains(&node.id)
         })
         .collect::<Vec<_>>();
     siblings.sort_by_key(|node| node.order);

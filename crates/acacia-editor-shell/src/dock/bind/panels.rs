@@ -69,7 +69,8 @@ impl DockState {
                 Some(DockNode::Leaf { tabs, .. }) if tabs.len() > 1
             );
             if leaf_survives {
-                self.floating_origin.insert(panel.to_string(), (path, tab_index));
+                self.floating_origin
+                    .insert(panel.to_string(), (path, tab_index));
             }
         }
         self.tree.detach_panel(panel);
@@ -90,7 +91,9 @@ impl DockState {
         let restored = self
             .floating_origin
             .remove(panel)
-            .is_some_and(|(path, tab_index)| self.tree.move_panel_to_index(panel, &path, tab_index));
+            .is_some_and(|(path, tab_index)| {
+                self.tree.move_panel_to_index(panel, &path, tab_index)
+            });
         if !restored {
             self.open_panel(panel);
         }

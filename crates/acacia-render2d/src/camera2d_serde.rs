@@ -225,7 +225,8 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
         "Target Texture",
         desc::FieldType::U64,
     ));
-    cd.fields.push(culling_mask_field("CullingMask", "Culling Mask"));
+    cd.fields
+        .push(culling_mask_field("CullingMask", "Culling Mask"));
     cd.fields.push(desc::FieldDescriptor::new(
         "Priority",
         "Priority",
@@ -292,7 +293,10 @@ mod tests {
 
         assert_eq!(field.ty, desc::FieldType::U32);
         assert!(
-            field.attributes.iter().any(|attribute| attribute.name == "Flags"),
+            field
+                .attributes
+                .iter()
+                .any(|attribute| attribute.name == "Flags"),
             "CullingMask must carry the Flags marker so the inspector decodes it \
              as a layer mask instead of a raw u32"
         );

@@ -542,7 +542,10 @@ mod tests {
 
         assert_eq!(field.ty, desc::FieldType::U32);
         assert!(
-            field.attributes.iter().any(|attribute| attribute.name == "Flags"),
+            field
+                .attributes
+                .iter()
+                .any(|attribute| attribute.name == "Flags"),
             "CullingMask must carry the Flags marker so the inspector decodes it \
              as a layer mask instead of a raw u32"
         );

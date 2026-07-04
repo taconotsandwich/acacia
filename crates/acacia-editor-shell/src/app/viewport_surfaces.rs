@@ -100,9 +100,7 @@ pub(super) fn sync_game_view_frame_surfaces(window: &MainWindow, frame: slint::I
 /// entry (see `on_enter_play`), so Stop must not steal back whatever tab
 /// (Viewport or Game View) the user has active -- forcibly reselecting
 /// Viewport here was the tab-stealing half of finding E17.
-pub(super) fn restore_viewport_authoring_surface(
-    viewport_frame_requests: &Rc<RefCell<u8>>,
-) {
+pub(super) fn restore_viewport_authoring_surface(viewport_frame_requests: &Rc<RefCell<u8>>) {
     request_viewport_frames(viewport_frame_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
 }
 

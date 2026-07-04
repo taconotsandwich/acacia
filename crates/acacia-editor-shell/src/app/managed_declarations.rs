@@ -60,10 +60,7 @@ pub(super) fn reload_managed_editor_declarations_after_build(
                 .unwrap_or_else(build_builtin_manifest);
             let bridge = window.global::<EditorBridge>();
             let declarations = managed_editor.borrow();
-            bridge.set_node_create_menu_entries(node_create_menu_entries(
-                &declarations,
-                &manifest,
-            ));
+            bridge.set_node_create_menu_entries(node_create_menu_entries(&declarations, &manifest));
             bridge.set_managed_menu_items(managed_menu_entries(&declarations));
         }
         Err(err) => {

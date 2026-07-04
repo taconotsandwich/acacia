@@ -700,7 +700,10 @@ mod tests {
     #[test]
     fn bundled_template_presets_are_the_3d_and_2d_profiles_in_order() {
         let presets = bundled_template_presets().unwrap();
-        let ids = presets.iter().map(|preset| preset.id.as_str()).collect::<Vec<_>>();
+        let ids = presets
+            .iter()
+            .map(|preset| preset.id.as_str())
+            .collect::<Vec<_>>();
         let labels = presets
             .iter()
             .map(|preset| preset.label.as_str())

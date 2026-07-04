@@ -325,7 +325,12 @@ impl DockTree {
     /// wrong for this restore. Returns `false` (no-op) when `target_path` no
     /// longer resolves to a leaf -- the caller falls back to [`DockTree::move_panel`]
     /// or the region-based [`super::bind::DockState::open_panel`] heuristic.
-    pub fn move_panel_to_index(&mut self, panel: &str, target_path: &[usize], tab_index: usize) -> bool {
+    pub fn move_panel_to_index(
+        &mut self,
+        panel: &str,
+        target_path: &[usize],
+        tab_index: usize,
+    ) -> bool {
         if !matches!(self.node_at(target_path), Some(DockNode::Leaf { .. })) {
             return false;
         }
@@ -724,7 +729,14 @@ mod tests {
         assert!(tree.move_panel_to_index("scratch", &[1, 1], 1));
         match tree.node_at(&[1, 1]) {
             Some(DockNode::Leaf { tabs, selected }) => {
-                assert_eq!(tabs, &vec!["assets".to_string(), "scratch".to_string(), "log".to_string()]);
+                assert_eq!(
+                    tabs,
+                    &vec![
+                        "assets".to_string(),
+                        "scratch".to_string(),
+                        "log".to_string()
+                    ]
+                );
                 assert_eq!(*selected, 1);
             }
             other => panic!("unexpected node: {other:?}"),

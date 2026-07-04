@@ -5,10 +5,9 @@ use acacia_project::manifest::ProjectManifest;
 use crate::{
     host::{
         launcher_error_response, launcher_project_info_value, launcher_project_result_value,
-        launcher_project_status_value, launcher_settings_value, object_field,
-        object_string_field, optional_string_arg, project_error_response,
-        project_path_from_options, string_arg, EditorHost, EditorHostErrorKind,
-        EditorHostRequest, EditorHostResponse, EditorHostValue,
+        launcher_project_status_value, launcher_settings_value, object_field, object_string_field,
+        optional_string_arg, project_error_response, project_path_from_options, string_arg,
+        EditorHost, EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
     },
     service::EditorService,
 };

@@ -9,18 +9,18 @@ use super::selection_helpers::{
 use super::{
     append_toast, build_target_for_project, default_new_project_template_id,
     editor_package_capabilities_for_project, editor_surface_can_poll_pending_readback,
-    editor_surface_should_render, enabled_build_targets_for_project, encode_png,
-    game_view_profile, game_view_profile_labels, game_view_render_metrics,
-    game_view_render_metrics_with_fallback, host_target_index, host_target_token,
-    managed_menu_entries, missing_editor_packages_for_project, node_asset_stem,
-    node_create_menu_entries, note_settings_apply_on_next_play, panel_point_to_buffer_px,
-    parse_labels, parse_live_route, play_can_step_one_state, play_key_name, play_should_step_state,
-    play_text_input, project_path_matches_current, project_relative_path,
-    project_settings_categories, remove_toast, render_authoring_capabilities_for_project,
-    save_world_as_filename_seed, template_preset_rows, unique_asset_stem, unique_folder_name,
-    viewport_should_consume_play_snapshot, world_open_argument, AssetEntry, EditorCommandResult,
-    EditorPackageCapabilities, EditorService, LiveRoute, LiveSurface, PlayAction, PlaySessionState,
-    RenderBufferMetrics, ToastKind, ViewportSurfaceMetrics,
+    editor_surface_should_render, enabled_build_targets_for_project, encode_png, game_view_profile,
+    game_view_profile_labels, game_view_render_metrics, game_view_render_metrics_with_fallback,
+    host_target_index, host_target_token, managed_menu_entries,
+    missing_editor_packages_for_project, node_asset_stem, node_create_menu_entries,
+    note_settings_apply_on_next_play, panel_point_to_buffer_px, parse_labels, parse_live_route,
+    play_can_step_one_state, play_key_name, play_should_step_state, play_text_input,
+    project_path_matches_current, project_relative_path, project_settings_categories, remove_toast,
+    render_authoring_capabilities_for_project, save_world_as_filename_seed, template_preset_rows,
+    unique_asset_stem, unique_folder_name, viewport_should_consume_play_snapshot,
+    world_open_argument, AssetEntry, EditorCommandResult, EditorPackageCapabilities, EditorService,
+    LiveRoute, LiveSurface, PlayAction, PlaySessionState, RenderBufferMetrics, ToastKind,
+    ViewportSurfaceMetrics,
 };
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::{ui_document_preview_world, UiDocumentPreviewMode};
@@ -506,7 +506,10 @@ fn add_component_menu_item_is_single_selection_gated_in_every_menu_bar() {
         "EditorBridge.has-selection && EditorBridge.inspector-selection-count <= 1";
     for (label, source) in [
         ("main.slint", include_str!("../../ui/main.slint")),
-        ("dock/region.slint", include_str!("../../ui/dock/region.slint")),
+        (
+            "dock/region.slint",
+            include_str!("../../ui/dock/region.slint"),
+        ),
     ] {
         let title_pos = source
             .find("title: \"Add Component...\";")
@@ -530,7 +533,9 @@ fn add_component_menu_item_is_single_selection_gated_in_every_menu_bar() {
         );
         let handler_end = after_title[activated_pos..]
             .find("\n            }")
-            .unwrap_or_else(|| panic!("{label}: Add Component...'s activated handler never closes"));
+            .unwrap_or_else(|| {
+                panic!("{label}: Add Component...'s activated handler never closes")
+            });
         let handler_body = &after_title[activated_pos..activated_pos + handler_end];
         assert!(
             handler_body.contains(single_selection_gate),
@@ -1785,11 +1790,8 @@ fn project_path_matches_current_canonicalizes_and_distinguishes() {
 fn edit_asset_field_dispatch_rewrites_material_and_refreshes_surfaces() {
     let temp = tempfile::tempdir().expect("tempdir");
     let project_dir = temp.path().join("dispatch-project");
-    let (mut service, _info) = EditorService::create_project(
-        &project_dir,
-        None,
-    )
-    .expect("create project");
+    let (mut service, _info) =
+        EditorService::create_project(&project_dir, None).expect("create project");
     let (create_result, material_id) = service.create_material("Metal", [1.0, 1.0, 1.0, 1.0]);
     assert!(create_result.is_success(), "material create should succeed");
     let asset_id = material_id.expect("created material id");
@@ -1856,11 +1858,8 @@ fn edit_asset_field_dispatch_rewrites_material_and_refreshes_surfaces() {
 fn project_settings_dispatch_selects_and_rewrites_physics_gravity() {
     let temp = tempfile::tempdir().expect("tempdir");
     let project_dir = temp.path().join("settings-project");
-    let (service, _info) = EditorService::create_project(
-        &project_dir,
-        None,
-    )
-    .expect("create project");
+    let (service, _info) =
+        EditorService::create_project(&project_dir, None).expect("create project");
     // Exactly what `build_host` injects: the production provider categories.
     let mut service = service.with_settings_categories(project_settings_categories());
 
@@ -1949,11 +1948,8 @@ fn project_settings_dispatch_selects_and_rewrites_physics_gravity() {
 fn settings_edit_while_playing_hints_applies_on_next_play() {
     let temp = tempfile::tempdir().expect("tempdir");
     let project_dir = temp.path().join("hint-project");
-    let (service, _info) = EditorService::create_project(
-        &project_dir,
-        None,
-    )
-    .expect("create project");
+    let (service, _info) =
+        EditorService::create_project(&project_dir, None).expect("create project");
     let mut service = service.with_settings_categories(project_settings_categories());
 
     let hint = "Settings change applies on next play.";
@@ -3964,13 +3960,12 @@ fn hierarchy_row_actions_use_native_context_menu() {
     // explanation off of. Both must still open with the original action name so
     // the item reads as the same action, just clarified.
     assert!(
-        hierarchy_src.contains(
-            "title: \"Mark for Reparent (or drag a row to move it directly)\";"
-        ),
+        hierarchy_src.contains("title: \"Mark for Reparent (or drag a row to move it directly)\";"),
         "the context menu must keep `Mark for Reparent` as a MenuItem title, with a drag hint"
     );
     assert!(
-        hierarchy_src.contains("\"Move Marked Here (\" + EditorBridge.reparent-mark-status + \")\"")
+        hierarchy_src
+            .contains("\"Move Marked Here (\" + EditorBridge.reparent-mark-status + \")\"")
             && hierarchy_src.contains("\"Move Marked Here (nothing marked)\""),
         "the context menu must keep `Move Marked Here` as a MenuItem title, naming the marked node"
     );
@@ -4900,7 +4895,12 @@ fn append_toast_assigns_monotonic_ids_and_records_kind_and_text() {
     let mut entries = Vec::new();
     let mut next_id = 0;
 
-    let first = append_toast(&mut entries, &mut next_id, ToastKind::Info, "World saved".into());
+    let first = append_toast(
+        &mut entries,
+        &mut next_id,
+        ToastKind::Info,
+        "World saved".into(),
+    );
     let second = append_toast(
         &mut entries,
         &mut next_id,
@@ -5181,7 +5181,9 @@ fn create_script_stamps_a_pending_rename_path_that_the_name_field_consumes_once(
     assert!(
         assets_src.contains("changed commit-stamp =>")
             && assets_src.contains("EditorBridge.pending-asset-rename-path != \"\"")
-            && assets_src.contains("EditorBridge.selected-asset-path == EditorBridge.pending-asset-rename-path")
+            && assets_src.contains(
+                "EditorBridge.selected-asset-path == EditorBridge.pending-asset-rename-path"
+            )
             && assets_src.contains("asset-name-field.focus();"),
         "the name field must watch commit-stamp (bound to selected-asset-path) \
          and steal focus once the pending rename path becomes the live selection"
@@ -5330,7 +5332,8 @@ fn floating_panel_drag_coordinates_are_translated_before_forwarding() {
         "panel-drag-moved must no longer use the raw-passthrough forward2! macro"
     );
     assert!(
-        !forwarder_src.contains("forward2!(on_panel_drag_dropped, invoke_panel_drag_dropped, x, y)"),
+        !forwarder_src
+            .contains("forward2!(on_panel_drag_dropped, invoke_panel_drag_dropped, x, y)"),
         "panel-drag-dropped must no longer use the raw-passthrough forward2! macro"
     );
 
@@ -5378,7 +5381,11 @@ fn clear_panel_drag_clears_stale_tooltip_claim() {
         body.contains("let reset = |bridge: &EditorBridge<'_>| {"),
         "clear_panel_drag must reset through one closure applied to every window"
     );
-    for setter in ["set_tooltip_text(SharedString::new())", "set_tooltip_x(0.0)", "set_tooltip_y(0.0)"] {
+    for setter in [
+        "set_tooltip_text(SharedString::new())",
+        "set_tooltip_x(0.0)",
+        "set_tooltip_y(0.0)",
+    ] {
         assert!(
             body.contains(setter),
             "clear_panel_drag's reset closure must clear the stale tooltip claim: `{setter}`"
@@ -5537,7 +5544,8 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
             .map(|anchor| guarded_content_change_count(src, anchor, 10))
             .sum::<usize>();
         assert_eq!(
-            guard_sites, guarded_lists,
+            guard_sites,
+            guarded_lists,
             "{name}: expected exactly {guarded_lists} tooltip-claim scroll/content-change \
              guard(s) (a `changed viewport-y`/`changed item-count` handler that clears \
              EditorBridge.tooltip-text within {window_lines} lines), found {guard_sites}",
@@ -5670,7 +5678,9 @@ fn list_views_have_no_inert_per_row_wheel_scaffolding() {
     // wheel-scroll markup of its own now either -- the window-level hook
     // covers it automatically.
     assert_eq!(
-        inspector_src.matches("component LayerMaskField inherits Rectangle {").count(),
+        inspector_src
+            .matches("component LayerMaskField inherits Rectangle {")
+            .count(),
         1,
         "LayerMaskField must still exist unmodified"
     );

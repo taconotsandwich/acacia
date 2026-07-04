@@ -1129,11 +1129,7 @@ fn create_rejects_manifest_path() {
     let temp = tempfile::tempdir().unwrap();
     let mut state = EditorState::default();
 
-    let result = create_project_into_state(
-        &mut state,
-        temp.path().join("acacia.toml"),
-        None,
-    );
+    let result = create_project_into_state(&mut state, temp.path().join("acacia.toml"), None);
 
     assert!(matches!(result, Err(EditorProjectError::InvalidPath(_))));
 }

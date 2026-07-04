@@ -30,7 +30,9 @@ pub(super) fn set_asset_preview_context(bridge: &EditorBridge, snapshot: &Editor
     bridge.set_asset_preview_ui_document(ui_document);
 }
 
-pub(super) fn world_viewport_context(snapshot: &EditorPanelSnapshot) -> (String, String, String, bool) {
+pub(super) fn world_viewport_context(
+    snapshot: &EditorPanelSnapshot,
+) -> (String, String, String, bool) {
     let detail = if snapshot.selected_node_ids.len() > 1 {
         format!("{} selected nodes", snapshot.selected_node_ids.len())
     } else if !snapshot.selected_node_name.is_empty() {

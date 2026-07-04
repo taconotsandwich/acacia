@@ -48,14 +48,14 @@ pub(super) fn create_startup_context() -> Result<StartupContext, Box<dyn std::er
     // `EditorPlugin` only becomes discoverable after Build Scripts runs (see
     // `reload_managed_editor_declarations_after_build`), so the startup load
     // passes no extra plugin path.
-    let managed_editor = Rc::new(RefCell::new(load_managed_editor_declarations(None).map_err(
-        |err| {
+    let managed_editor = Rc::new(RefCell::new(
+        load_managed_editor_declarations(None).map_err(|err| {
             std::io::Error::new(
                 std::io::ErrorKind::Other,
                 format!("managed editor startup failed: {err}"),
             )
-        },
-    )?));
+        })?,
+    ));
     let snapshot = host.borrow().service().snapshot();
     let project_root = Rc::new(startup_project_root);
 

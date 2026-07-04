@@ -489,7 +489,9 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
                 return;
             };
             let (mx, my) = floating_point_to_main_window(&floating, &window, x, y);
-            window.global::<EditorBridge>().invoke_panel_drag_moved(mx, my);
+            window
+                .global::<EditorBridge>()
+                .invoke_panel_drag_moved(mx, my);
         });
     }
     {

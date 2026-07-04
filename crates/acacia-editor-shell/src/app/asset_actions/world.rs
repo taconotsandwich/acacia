@@ -88,10 +88,7 @@ pub(super) fn wire_asset_world_actions(
                     push_console_entry_synced(
                         &window,
                         &host,
-                        ConsoleEntry::warn(
-                            "Drop a script onto a node to attach it.",
-                            "world",
-                        ),
+                        ConsoleEntry::warn("Drop a script onto a node to attach it.", "world"),
                     );
                     return;
                 }

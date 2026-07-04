@@ -153,8 +153,7 @@ pub fn create_project(
         Some(id) => id,
         None => default_template_id().map_err(|err| ProjectError::Other(err.to_string()))?,
     };
-    let presets =
-        bundled_template_presets().map_err(|err| ProjectError::Other(err.to_string()))?;
+    let presets = bundled_template_presets().map_err(|err| ProjectError::Other(err.to_string()))?;
     if !presets.iter().any(|preset| preset.id == template_id) {
         let valid_ids = presets
             .iter()
@@ -1220,13 +1219,10 @@ mod tests {
         )
         .unwrap();
 
-        let default_manifest =
-            crate::manifest::ProjectManifest::load(&default_path).unwrap();
-        let explicit_manifest =
-            crate::manifest::ProjectManifest::load(&explicit_path).unwrap();
+        let default_manifest = crate::manifest::ProjectManifest::load(&default_path).unwrap();
+        let explicit_manifest = crate::manifest::ProjectManifest::load(&explicit_path).unwrap();
         assert_eq!(
-            default_manifest.engine.packages.enabled,
-            explicit_manifest.engine.packages.enabled,
+            default_manifest.engine.packages.enabled, explicit_manifest.engine.packages.enabled,
             "template_id: None must scaffold the same package set as Some(\"3d\")"
         );
 

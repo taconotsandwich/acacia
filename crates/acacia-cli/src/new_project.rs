@@ -193,7 +193,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project_name = dir.path().join("bogus-template-project");
 
-        let result = cmd_new(project_name.to_str().unwrap(), false, "does-not-exist", true);
+        let result = cmd_new(
+            project_name.to_str().unwrap(),
+            false,
+            "does-not-exist",
+            true,
+        );
 
         let err = result.unwrap_err().to_string();
         assert!(err.contains("does-not-exist"));
