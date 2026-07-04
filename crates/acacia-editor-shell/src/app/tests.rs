@@ -5355,6 +5355,16 @@ fn clear_panel_drag_clears_stale_tooltip_claim() {
             "clear_panel_drag's reset closure must clear the stale tooltip claim: `{setter}`"
         );
     }
+    // Clearing the text alone loses a race with the dying bubble's 150ms
+    // refresh timer: the tab still holds the current claim and its `shown`
+    // never flips, so the timer re-publishes the text right after the reset
+    // and THEN the tab dies (observed live floating the solo Inspector tab).
+    // Invalidating the claim stops that timer -- its `running` condition
+    // requires holding the current claim -- so the re-publish never fires.
+    assert!(
+        body.contains("set_tooltip_claim(bridge.get_tooltip_claim() + 1)"),
+        "clear_panel_drag must invalidate the tooltip claim, not just clear the text"
+    );
     assert!(
         body.contains("for_each_floating_window"),
         "the tooltip clear must run on every floating window too, not just MAIN"

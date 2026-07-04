@@ -256,7 +256,14 @@ pub(super) fn clear_panel_drag(window: &MainWindow) {
         // is painted forever wherever the pointer lands (finding E19, whose N3
         // upgrade found it occluding the live Game View during Play). Every
         // drag -- dock, float, or cancel -- funnels through this one reset, so
-        // clearing the shared tooltip claim here covers all of them.
+        // clearing the shared tooltip claim here covers all of them. Clearing
+        // the TEXT alone is not enough: the dying bubble still holds the
+        // current claim and its `shown` never flips, so its 150ms refresh
+        // timer re-publishes the text right after this reset and THEN the tab
+        // dies (observed live re-floating the solo Inspector tab). Bumping the
+        // claim counter invalidates the claim, which stops that timer
+        // (`running` requires holding the current claim) before it can fire.
+        bridge.set_tooltip_claim(bridge.get_tooltip_claim() + 1);
         bridge.set_tooltip_text(SharedString::new());
         bridge.set_tooltip_x(0.0);
         bridge.set_tooltip_y(0.0);
