@@ -378,4 +378,12 @@ export global Theme {
     out property <length> inspector-field-height: 24px;
     // Asset list-view row height (holds a 22px thumbnail).
     out property <length> asset-grid-row-height: 30px;
+
+    // Format a direct asset count as a proper singular/plural caption ("1 asset" /
+    // "N assets"). Shared so the folder-pane tree, list view, and grid view all
+    // agree on the same wording for the same underlying FolderRow.asset-count;
+    // callers guard the zero case themselves (an empty caption or "Folder").
+    public pure function asset-count-label(count: int) -> string {
+        count == 1 ? "1 asset" : "\{count} assets"
+    }
 }

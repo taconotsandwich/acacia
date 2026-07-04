@@ -69,7 +69,7 @@ export component AssetsPanel inherits Rectangle {
                             horizontal-stretch: 1;
                         }
                         AlignedText {
-                            text: row.asset-count > 0 ? "\{row.asset-count}" : "";
+                            text: row.asset-count > 0 ? Theme.asset-count-label(row.asset-count) : "";
                             color: Theme.dim-text;
                             label-font-size: Theme.font-body;
                         }
@@ -502,7 +502,7 @@ export component AssetsPanel inherits Rectangle {
                                     overflow: elide;
                                 }
                                 AlignedText {
-                                    text: folder.asset-count > 0 ? "\{folder.asset-count}" : "";
+                                    text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "";
                                     color: Theme.dim-text;
                                     label-font-size: Theme.font-body;
                                     width: 74px;
@@ -667,7 +667,7 @@ export component AssetsPanel inherits Rectangle {
                                     wrap: no-wrap;
                                 }
                                 Text {
-                                    text: folder.asset-count > 0 ? "\{folder.asset-count} assets" : "Folder";
+                                    text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "Folder";
                                     color: Theme.dim-text;
                                     font-size: Theme.font-caption;
                                     font-family: Theme.ui-font;

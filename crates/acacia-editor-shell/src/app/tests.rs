@@ -4736,3 +4736,51 @@ fn remove_toast_drops_only_the_matching_id_and_tolerates_a_missing_one() {
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].id, second);
 }
+
+// --- Assets panel dogfood findings (E4, N18, E27, E28) -----------------------
+
+/// INVARIANT (findings E4, N18): every place the Assets panel renders a
+/// direct-child asset count -- the folder-pane tree, the list-view child-folder
+/// row, and the grid-view folder tile -- must go through the shared
+/// `Theme.asset-count-label` pure function so "1 asset" / "N assets" reads
+/// identically everywhere, instead of three independently hand-rolled ternaries
+/// (one of which, the grid tile, used to render the ungrammatical "1 assets").
+#[test]
+fn asset_counts_share_the_singular_plural_theme_helper() {
+    let theme_src = include_str!("../../ui/theme.slint");
+    let assets_src = include_str!("../../ui/panels/assets.slint");
+
+    assert!(
+        theme_src.contains("public pure function asset-count-label(count: int) -> string"),
+        "Theme must expose a shared asset-count-label(count) formatter"
+    );
+
+    // All three call sites route through the shared helper.
+    assert_eq!(
+        assets_src.matches("Theme.asset-count-label(").count(),
+        3,
+        "the folder-pane row, list-view child-folder row, and grid-view folder \
+         tile must all call Theme.asset-count-label"
+    );
+
+    // Tombstones: none of the old hand-rolled formats survive.
+    assert!(
+        !assets_src.contains("\"\\{row.asset-count}\""),
+        "the folder-pane row must not hand-roll a bare-integer count anymore"
+    );
+    assert!(
+        !assets_src.contains("\"\\{folder.asset-count}\""),
+        "the list-view child-folder row must not hand-roll a bare-integer count anymore"
+    );
+    assert!(
+        !assets_src.contains("\"\\{folder.asset-count} assets\""),
+        "the grid-view folder tile must not hand-roll its own (buggy) pluralization"
+    );
+
+    // The grid tile keeps its separate zero-state "Folder" caption (not part of
+    // the E4 bug); the other two rows keep their empty zero-state.
+    assert!(
+        assets_src.contains("Theme.asset-count-label(folder.asset-count) : \"Folder\""),
+        "the grid-view folder tile must keep its zero-state \"Folder\" caption"
+    );
+}
