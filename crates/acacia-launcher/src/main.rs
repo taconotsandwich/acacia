@@ -8,8 +8,8 @@ use acacia_launcher::{
     active_session_pid, create_project, current_editor_package_manifest, delete_project,
     launch_project, package_options_for_selection_with_editor_manifest, packages_for_template,
     register_project, reveal_project, scan_projects_with_editor_manifest, set_project_root,
-    slug_from_project_name, LauncherConfig, LauncherStore, ProjectInfo, ProjectPackageInfo,
-    SystemTrash,
+    slug_from_project_name, unregister_project, LauncherConfig, LauncherStore, ProjectInfo,
+    ProjectPackageInfo, SystemTrash,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -307,16 +307,22 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
     let weak = window.as_weak();
     let callback_state = state.clone();
     window.on_request_delete_selected(move |index| {
-        let name = callback_state
+        let (name, external) = callback_state
             .borrow()
             .projects
             .get(index as usize)
-            .map(|project| project.name.clone())
-            .unwrap_or_else(|| "selected project".to_string());
+            .map(|project| (project.name.clone(), project.external))
+            .unwrap_or_else(|| ("selected project".to_string(), false));
         if let Some(window) = weak.upgrade() {
             window.set_confirm_delete(true);
             window.set_pending_delete_name(name.into());
-            window.set_status_message("Confirm moving project to Trash".into());
+            window.set_pending_delete_external(external);
+            let prompt = if external {
+                "Confirm removing project from the list or moving it to Trash"
+            } else {
+                "Confirm moving project to Trash"
+            };
+            window.set_status_message(prompt.into());
         }
     });
 
@@ -325,12 +331,13 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
         if let Some(window) = weak.upgrade() {
             window.set_confirm_delete(false);
             window.set_pending_delete_name(SharedString::new());
+            window.set_pending_delete_external(false);
             window.set_status_message("Delete canceled".into());
         }
     });
 
     let weak = window.as_weak();
-    let callback_state = state;
+    let callback_state = state.clone();
     window.on_confirm_delete_selected(move |index| {
         let message = {
             let path = selected_path(&callback_state.borrow(), index);
@@ -350,6 +357,33 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
             window.set_selected_index(-1);
             window.set_confirm_delete(false);
             window.set_pending_delete_name(SharedString::new());
+            window.set_pending_delete_external(false);
+            refresh_window(&window, callback_state.clone(), message);
+        }
+    });
+
+    let weak = window.as_weak();
+    let callback_state = state;
+    window.on_confirm_unregister_selected(move |index| {
+        let message = {
+            let path = selected_path(&callback_state.borrow(), index);
+            match path {
+                Some(path) => {
+                    let mut state = callback_state.borrow_mut();
+                    let store = state.store.clone();
+                    match unregister_project(&store, &mut state.config, &path) {
+                        Ok(()) => "Removed project from list".to_string(),
+                        Err(err) => format!("Remove failed: {err}"),
+                    }
+                }
+                None => "No project selected".to_string(),
+            }
+        };
+        if let Some(window) = weak.upgrade() {
+            window.set_selected_index(-1);
+            window.set_confirm_delete(false);
+            window.set_pending_delete_name(SharedString::new());
+            window.set_pending_delete_external(false);
             refresh_window(&window, callback_state.clone(), message);
         }
     });

@@ -822,6 +822,32 @@ pub fn delete_project<T: Trash>(
     store.save_config(config)
 }
 
+/// Drop a project from the launcher's known/recent lists without touching its
+/// filesystem folder. Unlike `delete_project`, this never moves anything to
+/// Trash: it exists for externally-registered projects, where "remove from
+/// the launcher" and "delete the folder" are two different user intents that
+/// the launcher previously conflated into a single always-Trash action.
+pub fn unregister_project(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    path: impl AsRef<Path>,
+) -> Result<(), LauncherError> {
+    let path = expand_user_path(path.as_ref())?;
+    clean_inactive_sessions(config);
+    if let Some(session) = config
+        .active_sessions
+        .iter()
+        .find(|session| session.project_path == path && process_is_running(session.pid))
+    {
+        return Err(LauncherError::ProjectInUse {
+            path: path.display().to_string(),
+            pid: session.pid,
+        });
+    }
+    remove_project_records(config, &path);
+    store.save_config(config)
+}
+
 /// The pid of a still-running editor session for `path`, if the launcher has
 /// one on record; prunes any session whose process has already exited first.
 /// Used by the resident launcher (L9) to avoid spawning a second editor
@@ -1352,6 +1378,47 @@ mod tests {
         assert_eq!(trash.paths.borrow().as_slice(), &[info.path]);
         assert!(config.known_projects.is_empty());
         assert!(config.recent_projects.is_empty());
+    }
+
+    #[test]
+    fn unregister_project_removes_records_without_trashing() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+        let info = create_project_with_git(
+            &store,
+            &mut config,
+            "Unregister Me",
+            &profile_packages("3d"),
+            true,
+        )
+        .unwrap();
+
+        unregister_project(&store, &mut config, &info.path).unwrap();
+
+        assert!(info.path.exists(), "unregister must not touch the folder");
+        assert!(config.known_projects.is_empty());
+        assert!(config.recent_projects.is_empty());
+    }
+
+    #[test]
+    fn unregister_project_rejects_a_project_with_a_running_session() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+        let info =
+            create_project_with_git(&store, &mut config, "In Use", &profile_packages("3d"), true)
+                .unwrap();
+        config.active_sessions.push(EditorSession {
+            project_path: info.path.clone(),
+            pid: std::process::id(),
+        });
+
+        let err = unregister_project(&store, &mut config, &info.path).unwrap_err();
+
+        assert!(matches!(err, LauncherError::ProjectInUse { .. }));
     }
 
     #[test]
