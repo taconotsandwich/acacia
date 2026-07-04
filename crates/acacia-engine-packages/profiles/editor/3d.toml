@@ -17,7 +17,6 @@ packages = [
   "acacia-cloth",
   "acacia-storage",
   "acacia-collections",
-  "acacia-platform-macos",
 ]
 
 [template]

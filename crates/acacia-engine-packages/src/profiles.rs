@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::catalog;
+use crate::platform::host_platform_package_id;
 use crate::resolution::{
     resolve_engine_packages_for_context, EnginePackageError, PackageResolutionContext,
     ResolvedEnginePackages,
@@ -224,6 +225,19 @@ fn template_presets_from_profiles(
         .into_iter()
         .map(|(_, label, id)| TemplatePreset { id, label })
         .collect())
+}
+
+/// The package set a new project scaffolded from template `id` starts with:
+/// the template profile's packages plus the host platform target. Template
+/// profiles stay platform-neutral (a test enforces it); the host package is
+/// appended here so launcher and CLI scaffolds agree.
+pub fn template_project_packages(id: &str) -> Result<Vec<String>, EditorBuildProfileError> {
+    let mut packages = resolve_bundled_editor_build_profile(id)?.profile.packages;
+    let host = host_platform_package_id();
+    if !packages.iter().any(|package| package == host) {
+        packages.push(host.to_string());
+    }
+    Ok(packages)
 }
 
 /// The default new-project template id: the first bundled template preset by
@@ -457,6 +471,47 @@ mod tests {
             EditorBuildProfileError::DuplicateTemplateOrder { order, first, second }
                 if order == 0 && first == "3d" && second == "2d"
         ));
+    }
+
+    #[test]
+    fn bundled_template_profiles_stay_platform_neutral() {
+        for profile in list_bundled_editor_build_profiles().unwrap() {
+            if profile.template.is_none() {
+                continue;
+            }
+            for package in &profile.packages {
+                if package == "*" {
+                    continue;
+                }
+                let spec = catalog::package_spec(package).unwrap_or_else(|| {
+                    panic!("unknown package '{package}' in profile '{}'", profile.id)
+                });
+                assert_ne!(
+                    spec.domain,
+                    EnginePackageDomain::Platform,
+                    "template profile '{}' hardcodes platform package '{package}'; \
+                     the host platform is appended by template_project_packages",
+                    profile.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn template_project_packages_append_the_host_platform_target() {
+        let host = host_platform_package_id();
+        let spec = catalog::package_spec(host).expect("host platform package is in the catalog");
+        assert_eq!(spec.domain, EnginePackageDomain::Platform);
+
+        for preset in bundled_template_presets().unwrap() {
+            let packages = template_project_packages(&preset.id).unwrap();
+            let mut expected = resolve_bundled_editor_build_profile(&preset.id)
+                .unwrap()
+                .profile
+                .packages;
+            expected.push(host.to_string());
+            assert_eq!(packages, expected, "template '{}'", preset.id);
+        }
     }
 
     #[test]

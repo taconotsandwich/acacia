@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_engine_packages::{
     bundled_template_presets, default_template_id, managed_engine_package_defines,
-    resolve_bundled_editor_build_profile, resolve_engine_packages,
+    resolve_engine_packages, template_project_packages,
 };
 
 mod asset_registry;
@@ -178,9 +178,7 @@ pub fn create_project(
 }
 
 fn profile_requested_packages(profile_id: &str) -> Result<Vec<String>, ProjectError> {
-    let resolved = resolve_bundled_editor_build_profile(profile_id)
-        .map_err(|err| ProjectError::Other(err.to_string()))?;
-    Ok(resolved.profile.packages)
+    template_project_packages(profile_id).map_err(|err| ProjectError::Other(err.to_string()))
 }
 
 pub fn create_project_with_packages(

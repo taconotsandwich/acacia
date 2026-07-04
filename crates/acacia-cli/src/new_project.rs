@@ -189,6 +189,39 @@ mod tests {
     }
 
     #[test]
+    fn templates_seed_the_host_platform_target_and_no_other() {
+        let host_platform = if cfg!(target_os = "windows") {
+            "acacia-platform-windows"
+        } else if cfg!(target_os = "macos") {
+            "acacia-platform-macos"
+        } else {
+            "acacia-platform-linux"
+        };
+
+        for template in ["2d", "3d"] {
+            let dir = tempfile::tempdir().unwrap();
+            let project_name = dir.path().join(format!("host-platform-{template}"));
+
+            cmd_new(project_name.to_str().unwrap(), false, template, true).unwrap();
+
+            let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
+            let enabled = &manifest.engine.packages.enabled;
+            assert!(
+                enabled.iter().any(|id| id == host_platform),
+                "template '{template}' should seed {host_platform}"
+            );
+            assert!(
+                !enabled.iter().any(|id| {
+                    id.starts_with("acacia-platform-")
+                        && id != host_platform
+                        && id != "acacia-platform-build"
+                }),
+                "template '{template}' seeded a non-host platform target: {enabled:?}"
+            );
+        }
+    }
+
+    #[test]
     fn unknown_template_is_rejected_with_a_helpful_message() {
         let dir = tempfile::tempdir().unwrap();
         let project_name = dir.path().join("bogus-template-project");

@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use acacia_engine_packages::{
     bundled_template_presets, catalog, editor_package_manifest_candidates_from_executable,
-    enabled_platform_build_targets, resolve_bundled_editor_build_profile, resolve_engine_packages,
+    enabled_platform_build_targets, resolve_engine_packages, template_project_packages,
     EditorPackageBuildManifest, EnginePackageDomain, EnginePackageKind,
 };
 use acacia_project::manifest::{ManifestError, ProjectManifest};
@@ -557,10 +557,11 @@ pub fn default_template_id() -> Result<String, LauncherError> {
     Ok(acacia_engine_packages::default_template_id()?)
 }
 
-/// Resolve a template preset id to its bundled package set, for the wizard's
+/// Resolve a template preset id to the package set a new project starts with
+/// (the profile's packages plus the host platform target), for the wizard's
 /// preset buttons to apply over the manual per-package checkboxes.
 pub fn packages_for_template(id: &str) -> Result<Vec<String>, LauncherError> {
-    Ok(resolve_bundled_editor_build_profile(id)?.profile.packages)
+    Ok(template_project_packages(id)?)
 }
 
 fn package_domain_label(domain: EnginePackageDomain) -> &'static str {
@@ -953,10 +954,12 @@ mod tests {
     }
 
     fn profile_packages(id: &str) -> Vec<String> {
-        acacia_engine_packages::resolve_bundled_editor_build_profile(id)
+        let mut packages = acacia_engine_packages::resolve_bundled_editor_build_profile(id)
             .unwrap()
             .profile
-            .packages
+            .packages;
+        packages.push(acacia_engine_packages::host_platform_package_id().to_string());
+        packages
     }
 
     fn write_editor_manifest(

@@ -81,6 +81,19 @@ pub fn platform_build_targets() -> &'static [PlatformBuildTargetSpec] {
     PLATFORM_BUILD_TARGETS
 }
 
+/// The platform target package matching the machine this process runs on.
+/// New-project templates seed this package so a fresh project targets the
+/// host out of the box; profile data stays platform-neutral.
+pub fn host_platform_package_id() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "acacia-platform-windows"
+    } else if cfg!(target_os = "macos") {
+        "acacia-platform-macos"
+    } else {
+        "acacia-platform-linux"
+    }
+}
+
 pub fn platform_build_target(token: &str) -> Option<&'static PlatformBuildTargetSpec> {
     PLATFORM_BUILD_TARGETS
         .iter()

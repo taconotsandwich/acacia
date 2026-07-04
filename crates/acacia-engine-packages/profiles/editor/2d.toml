@@ -15,7 +15,6 @@ packages = [
   "acacia-particles2d",
   "acacia-storage",
   "acacia-collections",
-  "acacia-platform-macos",
 ]
 
 [template]
