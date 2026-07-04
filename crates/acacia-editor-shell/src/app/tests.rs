@@ -5461,17 +5461,21 @@ fn cancelled_panel_drags_funnel_through_clear_panel_drag() {
     );
 }
 
-/// INVARIANT (finding E24): a conditional (`if`) element that is a DIRECT
-/// child of a VerticalLayout never receives its stretch height -- Slint solves
-/// the layout without the conditional's subtree, so the panel body renders
-/// blank and pushes everything after it below the panel's bottom edge (found
-/// live: the Tasks list sat at y=1030 with height 50 inside a panel that ended
-/// at y=1010, footer offscreen). Panel bodies that switch between an empty
-/// state and a list must therefore put the conditionals inside an
-/// UNCONDITIONAL stretchy host Rectangle, each variant filling it with
-/// explicit `width: 100%; height: 100%`. The whole suite was green with the
-/// broken direct-conditional layout before the fix, so only this structural
-/// pin keeps a future "simplification" from silently reverting it.
+/// INVARIANT (finding E24): a panel body that switches between an empty state
+/// and a list via `if` cannot get its size from a VerticalLayout -- BOTH
+/// layout shapes fail. A conditional (`if`) direct layout child never receives
+/// its stretch height (Slint solves the layout without the conditional's
+/// subtree), and hosting the conditionals inside a layout-sized stretchy
+/// Rectangle collapses their `height: 100%` to 0px, because parent-relative
+/// height bindings against a layout-managed element resolve before the layout
+/// is sized (region.slint's PanelBody note; found live TWICE: first the Tasks
+/// list below the panel's bottom edge, then -- with the stretchy-host shape --
+/// a 0-tall empty state centered in the overflowing host with the footer
+/// pushed offscreen). The body must instead be an UNCONDITIONAL host with
+/// CONCRETE geometry bindings off root (asset_preview.slint's preview-cell
+/// pattern), inside which each variant's `width/height: 100%` resolves against
+/// real bindings. The whole suite was green with both broken layouts, so only
+/// this structural pin keeps a future "simplification" from reverting it.
 #[test]
 fn conditional_panel_bodies_keep_an_unconditional_stretchy_host() {
     // Strip line comments and collapse all whitespace so the assertion pins
@@ -5486,23 +5490,28 @@ fn conditional_panel_bodies_keep_an_unconditional_stretchy_host() {
             .join(" ")
     }
 
-    for (name, src, list_name, empty_message) in [
+    for (name, src, list_name, empty_message, body_height) in [
         (
             "panels/tasks.slint",
             include_str!("../../ui/panels/tasks.slint"),
             "tasks-list",
             "No queued tasks",
+            // Tasks reserves a bottom strip for the "Clear finished" footer.
+            "Math.max(0px, root.height - Theme.row-height - Theme.toolbar-height)",
         ),
         (
             "panels/debugger.slint",
             include_str!("../../ui/panels/debugger.slint"),
             "debugger-list",
             "No runtime diagnostics",
+            "Math.max(0px, root.height - Theme.row-height)",
         ),
     ] {
         let flat = normalized(src);
         let host = format!(
-            "Rectangle {{ vertical-stretch: 1; \
+            "body := Rectangle {{ \
+             x: 0; y: Theme.row-height; width: root.width; \
+             height: {body_height}; \
              if root.rows.length == 0: PanelEmptyState {{ \
              width: 100%; height: 100%; message: \"{empty_message}\"; }} \
              if root.rows.length > 0: {list_name} := ListView {{ \
@@ -5511,22 +5520,30 @@ fn conditional_panel_bodies_keep_an_unconditional_stretchy_host() {
         assert!(
             flat.contains(&host),
             "{name}: the empty-state/list conditionals must sit inside an \
-             unconditional stretchy host Rectangle, each filling it explicitly \
+             unconditional body host with concrete geometry off root \
              (finding E24); expected structure:\n{host}"
         );
-        // The pre-fix shape: a conditional child claiming the stretch itself.
-        for broken in [
-            "PanelEmptyState { vertical-stretch",
-            "ListView { vertical-stretch",
-        ] {
-            assert!(
-                !flat.contains(broken),
-                "{name}: a conditional panel-body child must not claim \
-                 vertical-stretch itself (`{broken}`) -- as an `if` direct \
-                 layout child it would never receive that height"
-            );
-        }
+        // Both broken shapes relied on layout stretch to size the body; any
+        // vertical-stretch in these panels means the solver is back in charge
+        // of the body height.
+        assert!(
+            !flat.contains("vertical-stretch"),
+            "{name}: the panel body must be sized by concrete bindings, not \
+             layout stretch (finding E24) -- a conditional direct layout child \
+             never receives stretch height, and a layout-sized host collapses \
+             its children's `height: 100%` to 0px"
+        );
     }
+
+    // The Tasks footer only stays visible because it is pinned to the bottom
+    // edge with the same concrete math; a layout would push it offscreen the
+    // moment the body overflows.
+    let tasks_flat = normalized(include_str!("../../ui/panels/tasks.slint"));
+    assert!(
+        tasks_flat.contains("y: root.height - Theme.toolbar-height; width: root.width; height: Theme.toolbar-height;"),
+        "panels/tasks.slint: the Clear-finished footer must be pinned to the \
+         bottom edge with concrete bindings (finding E24)"
+    );
 }
 
 /// INVARIANT (finding X4): `absolute-position` is not reactive to ancestor
