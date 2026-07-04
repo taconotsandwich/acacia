@@ -10,6 +10,7 @@ use crate::{EditorBridge, MainWindow};
 use super::command_helpers::run_command;
 use super::model_helpers::string_model;
 use super::surface_sync::set_text_input_focused_surfaces;
+use super::toast::{push_toast, ToastKind};
 use super::world_lifecycle::world_is_dirty;
 
 /// Shared unsaved-changes guard for both the OS close button and File > Exit.
@@ -34,6 +35,7 @@ fn confirm_quit(host: &Rc<RefCell<EditorHost>>, window: &MainWindow) -> CloseReq
                 // window open so the user does not lose their edits.
                 CloseRequestResponse::KeepWindowShown
             } else {
+                push_toast(window, ToastKind::Info, "World saved");
                 CloseRequestResponse::HideWindow
             }
         }

@@ -7,6 +7,7 @@ use acacia_editor::service::EditorCommandStatus;
 use crate::MainWindow;
 
 use super::command_helpers::run_command;
+use super::toast::{push_toast, ToastKind};
 
 /// Whether the current world has unsaved edits. Read straight off the live
 /// snapshot so the dirty prompt (File menu actions, quit) reflects the same
@@ -47,6 +48,7 @@ pub(super) fn confirm_discard_unsaved_world(
                 // the swap so the user does not silently lose their edits.
                 return false;
             }
+            push_toast(window, ToastKind::Info, "World saved");
             true
         }
         rfd::MessageDialogResult::No => true,
