@@ -5617,6 +5617,86 @@ fn tooltip_layer_draws_an_anchor_caret() {
     );
 }
 
+/// INVARIANT (finding E19/X4 teardown class): a reporter destroyed while shown
+/// never runs its `changed shown` hide, and it can even re-claim inside the
+/// teardown dispatch after clear_panel_drag's reset -- found live when
+/// floating the Inspector by its dock tab left "Drag to dock Inspector"
+/// painted forever. Per-site `changed` guards cannot enumerate every teardown
+/// path, so the always-alive TooltipLayer must clear the paint itself when the
+/// publisher's heartbeat stops: every publish() bumps tooltip-heartbeat, and
+/// the layer's watchdog clears text + invalidates the claim once a full tick
+/// passes with no beat. The watchdog interval must fit at least two refresh
+/// beats so a healthy publisher can never look dead.
+#[test]
+fn tooltip_layer_watchdog_clears_dead_publishers() {
+    let bridge_src = include_str!("../../ui/bridge.slint");
+    let widgets_src = include_str!("../../ui/widgets.slint");
+
+    assert!(
+        bridge_src.contains("in-out property <int> tooltip-heartbeat;"),
+        "bridge.slint must carry the publisher liveness beacon"
+    );
+
+    let bubble_start = widgets_src
+        .find("export component TooltipBubble")
+        .expect("TooltipBubble must exist");
+    let bubble_end = widgets_src[bubble_start..]
+        .find("\nexport component")
+        .map(|n| bubble_start + n)
+        .expect("TooltipBubble must be followed by another export");
+    let bubble = &widgets_src[bubble_start..bubble_end];
+    let publish_start = bubble
+        .find("function publish()")
+        .expect("TooltipBubble must define publish()");
+    let publish_end = publish_start
+        + bubble[publish_start..]
+            .find("\n    }")
+            .expect("publish() body must close");
+    assert!(
+        bubble[publish_start..publish_end].contains("EditorBridge.tooltip-heartbeat += 1;"),
+        "every publish (show, text change, AND each refresh-timer tick) must beat \
+         the heartbeat -- the watchdog treats a silent publisher as dead"
+    );
+
+    let layer_start = widgets_src
+        .find("export component TooltipLayer")
+        .expect("TooltipLayer must exist");
+    let layer = &widgets_src[layer_start..];
+    assert!(
+        layer.contains("root.last-heartbeat = EditorBridge.tooltip-heartbeat;")
+            && layer.contains("init => {"),
+        "the layer must baseline the show-time beat at init, or the first tick \
+         would clear a tooltip younger than one interval"
+    );
+    let watchdog_start = layer
+        .find("watchdog := Timer {")
+        .expect("TooltipLayer must host the watchdog Timer");
+    let watchdog = &layer[watchdog_start..];
+    assert!(
+        watchdog.contains("if (EditorBridge.tooltip-heartbeat == root.last-heartbeat)"),
+        "the watchdog must compare against the recorded baseline, not clear unconditionally"
+    );
+    let clear_pos = watchdog
+        .find("EditorBridge.tooltip-text = \"\";")
+        .expect("the watchdog must clear the orphaned paint");
+    let bump_pos = watchdog
+        .find("EditorBridge.tooltip-claim += 1;")
+        .expect("the watchdog must invalidate the dead reporter's claim");
+    assert!(
+        bump_pos < clear_pos,
+        "the claim bump must precede the text clear so a stale my-claim can \
+         never match and republish between the two writes"
+    );
+
+    // 150ms refresh beats vs the watchdog tick: at least two beats must fit,
+    // or scheduling jitter could starve a healthy publisher into looking dead.
+    assert!(
+        bubble.contains("interval: 150ms;") && watchdog.contains("interval: 450ms;"),
+        "the watchdog interval must stay a comfortable multiple of the refresh \
+         interval (update both together if either changes)"
+    );
+}
+
 /// INVARIANT (finding X4): every ListView (or, for the scrollbar-less asset
 /// panes, row-count-keyed proxy) that hosts a per-row/per-tile TooltipBubble
 /// must clear the shared tooltip claim when its content set can change under a

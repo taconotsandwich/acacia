@@ -47,6 +47,10 @@ export component TooltipBubble inherits Rectangle {
         EditorBridge.tooltip-y = self.absolute-position.y;
         EditorBridge.tooltip-anchor-x = self.absolute-position.x + self.width / 2;
         EditorBridge.tooltip-below = root.below;
+        // Prove this publisher is still alive to TooltipLayer's watchdog; a
+        // reporter that dies mid-show stops beating and the layer clears the
+        // orphaned paint itself (see the bridge's tooltip-heartbeat comment).
+        EditorBridge.tooltip-heartbeat += 1;
     }
 
     changed shown => {
@@ -103,6 +107,34 @@ export component TooltipLayer inherits Rectangle {
     // component's own root cannot read `parent`, so the window passes its rect in.
     in property <length> window-width;
     in property <length> window-height;
+
+    // Watchdog against orphaned tooltips: a reporter torn down while shown (a
+    // job row swapped out under the pointer, a dock tab destroyed when its
+    // panel floats) never runs its `changed shown` hide, and it can even
+    // re-claim inside the teardown dispatch after clear_panel_drag's reset --
+    // no per-site guard can enumerate every teardown path. A live reporter's
+    // refresh timer beats tooltip-heartbeat every 150ms, so this layer (which
+    // only exists while text is painted) clears the paint itself once the
+    // beats stop. The interval fits 3 beats, so a healthy publisher can never
+    // be a full tick stale; init records the show-time beat as the baseline.
+    private property <int> last-heartbeat;
+    init => {
+        root.last-heartbeat = EditorBridge.tooltip-heartbeat;
+    }
+    watchdog := Timer {
+        interval: 450ms;
+        running: true;
+        triggered => {
+            if (EditorBridge.tooltip-heartbeat == root.last-heartbeat) {
+                // Invalidate the dead reporter's claim before wiping the text
+                // so a stale my-claim can never match and republish.
+                EditorBridge.tooltip-claim += 1;
+                EditorBridge.tooltip-text = "";
+            } else {
+                root.last-heartbeat = EditorBridge.tooltip-heartbeat;
+            }
+        }
+    }
 
     x: clamp(EditorBridge.tooltip-x, 0px, Math.max(0px, root.window-width - self.width));
     y: clamp(EditorBridge.tooltip-y, 0px, Math.max(0px, root.window-height - self.height));
