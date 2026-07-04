@@ -5305,8 +5305,39 @@ fn tooltip_layer_draws_an_anchor_caret() {
 /// live hover (scroll, recycle, or a row/tile being added or removed) -- a
 /// delegate destroyed mid-hover never fires its own `changed shown` hide
 /// transition, so the claim (and the bubble it painted) would otherwise stick.
+///
+/// A bare count of the `EditorBridge.tooltip-text = "";` substring cannot
+/// prove this: the exact same substring appears, unrelated, inside every
+/// right-click context-menu handler in these panels (clearing the tooltip so
+/// it does not linger over the native menu) -- deleting every real guard
+/// still leaves those context-menu clears behind, satisfying a floor on the
+/// substring alone. So this anchors on the guard's own handler instead
+/// (`changed viewport-y => { ... }` for scrollable ListViews, `changed
+/// item-count => { ... }` for the scrollbar-less asset panes) and only
+/// counts a clear that lands within a few lines of one of those openers,
+/// mirroring how `list_views_have_a_wheel_scroll_workaround` anchors on
+/// `scroll-event(event) => {` instead of a bare substring.
 #[test]
 fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
+    // Counts occurrences of `anchor` (a `changed <property> => {` handler
+    // opener) whose body clears the shared tooltip claim within the next
+    // `window_lines` lines. Bounded rather than requiring the clear on the
+    // very next line so a guard body that does other bookkeeping first still
+    // counts, while staying far short of reaching into an unrelated handler.
+    fn guarded_content_change_count(src: &str, anchor: &str, window_lines: usize) -> usize {
+        src.match_indices(anchor)
+            .filter(|&(pos, _)| {
+                let after = &src[pos + anchor.len()..];
+                let window_end = after
+                    .match_indices('\n')
+                    .nth(window_lines)
+                    .map(|(i, _)| i)
+                    .unwrap_or(after.len());
+                after[..window_end].contains("EditorBridge.tooltip-text = \"\";")
+            })
+            .count()
+    }
+
     for (name, src, guarded_lists) in [
         (
             "panels/hierarchy.slint",
@@ -5329,11 +5360,16 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
             2,
         ),
     ] {
-        let guard_sites = src.matches("EditorBridge.tooltip-text = \"\";").count();
-        assert!(
-            guard_sites >= guarded_lists,
-            "{name}: expected at least {guarded_lists} tooltip-claim scroll/content-change \
-             guard(s), found {guard_sites}"
+        let guard_sites = ["changed viewport-y => {", "changed item-count => {"]
+            .iter()
+            .map(|anchor| guarded_content_change_count(src, anchor, 10))
+            .sum::<usize>();
+        assert_eq!(
+            guard_sites, guarded_lists,
+            "{name}: expected exactly {guarded_lists} tooltip-claim scroll/content-change \
+             guard(s) (a `changed viewport-y`/`changed item-count` handler that clears \
+             EditorBridge.tooltip-text within {window_lines} lines), found {guard_sites}",
+            window_lines = 10,
         );
     }
 
