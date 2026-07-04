@@ -402,6 +402,7 @@ export component AppWindow inherits Window {
                     }
                     if root.create-mode: FlatButtonChrome {
                         text: "Cancel";
+                        prominent: true;
                         clicked => {
                             root.cancel-create-project();
                         }
@@ -409,6 +410,7 @@ export component AppWindow inherits Window {
                     if root.create-mode: FlatButtonChrome {
                         text: "Create Project";
                         enabled: root.new-project-name != "";
+                        prominent: true;
                         clicked => {
                             root.create-project(root.new-project-name);
                         }
@@ -416,6 +418,7 @@ export component AppWindow inherits Window {
                     if !root.create-mode: FlatButtonChrome {
                         text: "Open Editor";
                         enabled: root.has-selection && root.selected-valid;
+                        prominent: true;
                         clicked => {
                             root.open-selected(root.selected-index);
                         }
@@ -423,6 +426,7 @@ export component AppWindow inherits Window {
                     if !root.create-mode: FlatButtonChrome {
                         text: "Reveal";
                         enabled: root.has-selection;
+                        prominent: true;
                         clicked => {
                             root.reveal-selected(root.selected-index);
                         }
@@ -430,6 +434,7 @@ export component AppWindow inherits Window {
                     if !root.create-mode: FlatButtonChrome {
                         text: "Delete";
                         enabled: root.has-selection;
+                        prominent: true;
                         clicked => {
                             root.request-delete-selected(root.selected-index);
                         }
@@ -515,6 +520,7 @@ export component AppWindow inherits Window {
                     FlatButtonChrome {
                         text: "Apply Root";
                         y: Theme.font-caption + Theme.spacing-loose;
+                        prominent: true;
                         clicked => {
                             root.apply-project-root(root.project-root-input);
                         }
@@ -674,6 +680,7 @@ export component AppWindow inherits Window {
                     FlatButtonChrome {
                         text: "Apply Root";
                         y: Theme.font-caption + Theme.spacing-loose;
+                        prominent: true;
                         clicked => {
                             root.apply-project-root(root.project-root-input);
                         }
@@ -695,6 +702,7 @@ export component AppWindow inherits Window {
                     FlatButtonChrome {
                         text: "Add External";
                         y: Theme.font-caption + Theme.spacing-loose;
+                        prominent: true;
                         clicked => {
                             root.add-external-project(root.external-project-path);
                         }

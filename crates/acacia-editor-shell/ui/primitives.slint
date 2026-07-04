@@ -125,11 +125,17 @@ export component FlatButtonChrome inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> active: false;
     in property <length> control-height: Theme.icon-button-size;
+    // Opt-in resting affordance for standalone text-action buttons (e.g. the
+    // launcher's "New Project"/"Delete"/etc.), which otherwise read as static
+    // labels until hovered (N8). Default false keeps every existing
+    // icon-toolbar consumer byte-for-byte unchanged.
+    in property <bool> prominent: false;
     callback clicked;
 
     property <bool> has-icon: root.icon.width > 0;
     property <bool> has-text: root.text != "";
     property <color> glyph: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
+    property <color> idle-bg: root.prominent ? Theme.field-bg : #ffffff0a;
     out property <bool> has-hover: touch.has-hover;
 
     min-width: Theme.icon-button-size;
@@ -137,13 +143,15 @@ export component FlatButtonChrome inherits Rectangle {
     height: root.control-height;
     vertical-stretch: 0;
     border-radius: Theme.control-radius;
+    border-width: root.prominent && root.enabled ? 1px : 0px;
+    border-color: Theme.border;
     background: !root.enabled
         ? transparent
         : (root.active
             ? Theme.tool-active-bg
             : (touch.pressed
             ? Theme.tool-active-bg
-            : (touch.has-hover ? Theme.tool-hover-bg : #ffffff0a)));
+            : (touch.has-hover ? Theme.tool-hover-bg : root.idle-bg)));
 
     HorizontalLayout {
         alignment: center;
