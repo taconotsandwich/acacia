@@ -17,6 +17,7 @@ const EDITOR_GUIDE_SCREEN_CANVAS: [u8; 4] = [54, 230, 190, 130];
 impl ViewportRenderer {
     pub(super) fn draw_authoring_guides(&self, frame: &mut [u8]) {
         self.draw_camera_guides(frame);
+        self.draw_light_guides(frame);
         #[cfg(feature = "editor-package-acacia-ui")]
         self.draw_canvas_guides(frame);
     }
@@ -183,7 +184,11 @@ mod tests {
                 "guides dispatch must not own `{token}`"
             );
         }
-        for token in ["fn editor_view_projection_3d", "fn draw_camera3d_frustum"] {
+        for token in [
+            "fn editor_view_projection_3d",
+            "fn draw_camera3d_frustum",
+            "fn draw_light_guides",
+        ] {
             assert!(guides3d.contains(token), "guides3d must own `{token}`");
             assert!(
                 !dispatch_exports.contains(token),
