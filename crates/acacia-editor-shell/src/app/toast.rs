@@ -11,11 +11,9 @@ use crate::{EditorBridge, MainWindow, ToastEntry};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum ToastKind {
     Info,
-    // Reserved for the next subsystem that needs a non-fatal caution toast
-    // (e.g. a build warning) -- none of the current call sites need it yet,
-    // but the Slint `ToastChip` and `as_str` mapping already handle it
-    // (kept in step with `LogRow.level`'s three-way split).
-    #[allow(dead_code)]
+    // A non-fatal caution: the action went through, but the result needs a
+    // second look (e.g. a Build Scripts run that succeeded but produced a
+    // descriptor-manifest warning -- see `build_jobs::drain_script_build_completions`).
     Warn,
     Error,
 }

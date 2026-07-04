@@ -490,6 +490,55 @@ fn file_new_world_menu_items_are_package_gated_in_every_menu_bar() {
     }
 }
 
+/// INVARIANT: "Add Component..." must never set `request-open-component-picker`
+/// during a multi-selection. The flag's only consumer/clearer is the
+/// Inspector's `ComponentPickerButton`, which only exists for a single
+/// selection (`if EditorBridge.inspector-selection-count <= 1`). Gating the
+/// menu item on `has-selection` alone let a 2+ node selection set the flag
+/// with nobody left to clear it, wedging until a later single-selection
+/// unexpectedly auto-opened the picker. Both `enabled` and the `activated`
+/// body must carry the same `inspector-selection-count <= 1` check, since a
+/// keyboard activation can fire even when `enabled` has drifted stale.
+#[test]
+fn add_component_menu_item_is_single_selection_gated_in_every_menu_bar() {
+    let single_selection_gate =
+        "EditorBridge.has-selection && EditorBridge.inspector-selection-count <= 1";
+    for (label, source) in [
+        ("main.slint", include_str!("../../ui/main.slint")),
+        ("dock/region.slint", include_str!("../../ui/dock/region.slint")),
+    ] {
+        let title_pos = source
+            .find("title: \"Add Component...\";")
+            .unwrap_or_else(|| panic!("{label}: `Add Component...` MenuItem not found"));
+        let after_title = &source[title_pos..];
+        let enabled_pos = after_title
+            .find("enabled:")
+            .unwrap_or_else(|| panic!("{label}: Add Component... has no `enabled` clause"));
+        let activated_pos = after_title
+            .find("activated => {")
+            .unwrap_or_else(|| panic!("{label}: Add Component... has no `activated` handler"));
+        assert!(
+            enabled_pos < activated_pos,
+            "{label}: `enabled` must precede `activated` on Add Component..."
+        );
+        let enabled_clause = &after_title[enabled_pos..activated_pos];
+        assert!(
+            enabled_clause.contains(single_selection_gate),
+            "{label}: Add Component... must stay disabled during multi-selection, matching \
+             the Inspector's ComponentPickerButton (the only consumer/clearer of the flag)"
+        );
+        let handler_end = after_title[activated_pos..]
+            .find("\n            }")
+            .unwrap_or_else(|| panic!("{label}: Add Component...'s activated handler never closes"));
+        let handler_body = &after_title[activated_pos..activated_pos + handler_end];
+        assert!(
+            handler_body.contains(single_selection_gate),
+            "{label}: Add Component...'s activated handler must re-check the single-selection \
+             gate itself, since a keyboard activation can bypass a stale `enabled`"
+        );
+    }
+}
+
 #[test]
 fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
     for source in [
@@ -4829,17 +4878,30 @@ fn append_toast_assigns_monotonic_ids_and_records_kind_and_text() {
         ToastKind::Error,
         "Save failed: disk full".into(),
     );
+    let third = append_toast(
+        &mut entries,
+        &mut next_id,
+        ToastKind::Warn,
+        "C# scripts built, but no usable script-field descriptors were found.".into(),
+    );
 
     assert_eq!(first, 0);
     assert_eq!(second, 1);
-    assert_eq!(next_id, 2);
-    assert_eq!(entries.len(), 2);
+    assert_eq!(third, 2);
+    assert_eq!(next_id, 3);
+    assert_eq!(entries.len(), 3);
     assert_eq!(entries[0].id, first);
     assert_eq!(entries[0].text, "World saved");
     assert_eq!(entries[0].kind, ToastKind::Info);
     assert_eq!(entries[1].id, second);
     assert_eq!(entries[1].text, "Save failed: disk full");
     assert_eq!(entries[1].kind, ToastKind::Error);
+    assert_eq!(entries[2].id, third);
+    assert_eq!(
+        entries[2].text,
+        "C# scripts built, but no usable script-field descriptors were found."
+    );
+    assert_eq!(entries[2].kind, ToastKind::Warn);
 }
 
 #[test]
@@ -4861,6 +4923,48 @@ fn remove_toast_drops_only_the_matching_id_and_tolerates_a_missing_one() {
     remove_toast(&mut entries, first);
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].id, second);
+}
+
+/// INVARIANT: a successful Build Scripts completion that carries a
+/// descriptor-manifest warning must also raise a `ToastKind::Warn` toast, not
+/// just a buried console entry -- this is `ToastKind::Warn`'s one real
+/// call site (finding: `Warn` must be wired, not left `#[allow(dead_code)]`).
+/// The toast must only fire once the build itself succeeded, using the
+/// `descriptor_warning` captured before `outcome` moves into
+/// `apply_script_build_result_with_live_reload`.
+#[test]
+fn build_completion_raises_a_warn_toast_for_a_descriptor_warning_on_success() {
+    let build_jobs_src = include_str!("build_jobs.rs");
+
+    assert!(
+        build_jobs_src.contains("let descriptor_warning = outcome.descriptor_warning.clone();"),
+        "the descriptor warning must be captured before `outcome` moves into \
+         apply_script_build_result_with_live_reload"
+    );
+
+    let success_arm_start = build_jobs_src
+        .find("BuildScriptsCompletion::Success { job_id, outcome } =>")
+        .expect("BuildScriptsCompletion::Success arm not found");
+    let success_arm_end = success_arm_start
+        + build_jobs_src[success_arm_start..]
+            .find("BuildScriptsCompletion::Failure")
+            .expect("BuildScriptsCompletion::Failure arm not found after Success");
+    let success_arm = &build_jobs_src[success_arm_start..success_arm_end];
+
+    let succeeded_gate = success_arm
+        .find("if succeeded {")
+        .expect("the toast must be gated on the build having succeeded");
+    let toast_pos = success_arm
+        .find("push_toast(window, ToastKind::Warn, warning);")
+        .expect("build_jobs.rs must raise a ToastKind::Warn toast for descriptor_warning");
+    assert!(
+        succeeded_gate < toast_pos,
+        "the warn toast must be inside the `if succeeded` block"
+    );
+    assert!(
+        success_arm[..toast_pos].contains("if let Some(warning) = descriptor_warning {"),
+        "the warn toast must be gated on descriptor_warning being present"
+    );
 }
 
 // --- Assets panel dogfood findings (E4, N18, E27, E28) -----------------------
@@ -5009,6 +5113,35 @@ fn create_script_stamps_a_pending_rename_path_that_the_name_field_consumes_once(
         core_src.contains("set_pending_asset_rename_path(SharedString::from(path))"),
         "on_create_script must stamp the freshly created script's path onto \
          pending-asset-rename-path after revealing it"
+    );
+
+    // A failed create must not leave the flag lingering: it would later steal
+    // focus into the rename editor on an unrelated selection that happens to
+    // match the never-created path. `on_create_script` must capture the
+    // `run_command` result and only stamp behind the same
+    // `status != EditorCommandStatus::Failed` gate `on_create_folder` and
+    // `on_create_data_asset` (via `reveal_created_asset`) already use.
+    let script_fn_start = core_src
+        .find("bridge.on_create_script({")
+        .expect("on_create_script wiring not found in core.rs");
+    let script_fn_end = script_fn_start
+        + core_src[script_fn_start..]
+            .find("\n    });\n")
+            .expect("on_create_script wiring never closes");
+    let script_fn_body = &core_src[script_fn_start..script_fn_end];
+    assert!(
+        script_fn_body.contains("let result = run_command(&host, &window,"),
+        "on_create_script must capture the run_command result instead of discarding it"
+    );
+    let stamp_pos = script_fn_body
+        .find("set_pending_asset_rename_path(SharedString::from(path));")
+        .expect("on_create_script must still stamp pending_asset_rename_path");
+    let guard_pos = script_fn_body
+        .rfind("if result.status != EditorCommandStatus::Failed {")
+        .expect("on_create_script must gate the stamp on the create having succeeded");
+    assert!(
+        guard_pos < stamp_pos,
+        "the success gate must wrap the pending-rename-path stamp"
     );
 
     assert!(

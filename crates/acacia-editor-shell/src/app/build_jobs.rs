@@ -22,6 +22,7 @@ use super::play_runtime::enter_play;
 use super::play_session::PlaySessionState;
 use super::script_build::apply_script_build_result_with_live_reload;
 use super::surface_sync::{set_is_building_surfaces, sync_hints_surfaces};
+use super::toast::{push_toast, ToastKind};
 
 /// Outcome of a background Build Scripts job, sent from the build thread back to
 /// the UI thread over an `mpsc` channel and drained by the viewport timer. All
@@ -136,6 +137,12 @@ pub(super) fn drain_script_build_completions(
                 // managed declarations (E23) needs the freshly built assembly
                 // path, but only once the build has actually succeeded.
                 let script_assembly_path = outcome.script_assembly_path.clone();
+                // Also captured before the move: `apply_script_build_result`
+                // folds this into a console warning, but the console is buried
+                // (see `push_toast`'s doc comment / dogfood finding X1) -- raise
+                // it as a toast too so a header-only script inspector is
+                // explained the moment the build lands.
+                let descriptor_warning = outcome.descriptor_warning.clone();
                 let result = apply_script_build_result_with_live_reload(
                     window,
                     host,
@@ -170,6 +177,9 @@ pub(super) fn drain_script_build_completions(
                         managed_editor,
                         &script_assembly_path,
                     );
+                    if let Some(warning) = descriptor_warning {
+                        push_toast(window, ToastKind::Warn, warning);
+                    }
                 }
             }
             BuildScriptsCompletion::Failure { job_id, error } => {

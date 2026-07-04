@@ -64,7 +64,7 @@ pub(super) fn wire_core_asset_create_actions(window: &MainWindow, host: &Rc<RefC
             let assets = host.borrow().service().snapshot().assets;
             let name = unique_asset_stem(&assets, "scripts", "NewScript");
             let path = format!("assets/scripts/{name}.cs");
-            run_command(&host, &window, {
+            let result = run_command(&host, &window, {
                 let path = path.clone();
                 move |service| {
                     let result = service.create_script_asset(&name);
@@ -74,10 +74,15 @@ pub(super) fn wire_core_asset_create_actions(window: &MainWindow, host: &Rc<RefC
             });
             // Land with the rename field focused, matching hierarchy's F2 inline
             // rename on newly created nodes -- the selection strip watches this
-            // against the just-revealed selected-asset-path and self-clears.
-            window
-                .global::<EditorBridge>()
-                .set_pending_asset_rename_path(SharedString::from(path));
+            // against the just-revealed selected-asset-path and self-clears. Only
+            // on success: a failed create must not leave the flag lingering to
+            // steal focus into the rename editor on a later unrelated selection
+            // that happens to match this path.
+            if result.status != EditorCommandStatus::Failed {
+                window
+                    .global::<EditorBridge>()
+                    .set_pending_asset_rename_path(SharedString::from(path));
+            }
         }
     });
 }
