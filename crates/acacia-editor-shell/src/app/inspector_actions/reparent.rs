@@ -28,15 +28,15 @@ pub(super) fn wire_inspector_reparent_actions(window: &MainWindow, host: &Rc<Ref
             };
             if selected_id.is_empty() {
                 *reparent_source.borrow_mut() = None;
-                window
-                    .global::<EditorBridge>()
-                    .set_reparent_mark_status(SharedString::from(""));
+                let bridge = window.global::<EditorBridge>();
+                bridge.set_reparent_mark_status(SharedString::from(""));
+                bridge.set_reparent_marked_node_id(SharedString::from(""));
             } else {
-                window
-                    .global::<EditorBridge>()
-                    .set_reparent_mark_status(SharedString::from(
-                        reparent_mark_status(&selected_name).as_str(),
-                    ));
+                let bridge = window.global::<EditorBridge>();
+                bridge.set_reparent_mark_status(SharedString::from(
+                    reparent_mark_status(&selected_name).as_str(),
+                ));
+                bridge.set_reparent_marked_node_id(SharedString::from(selected_id.as_str()));
                 *reparent_source.borrow_mut() = Some(selected_id);
             }
         }
@@ -61,9 +61,9 @@ pub(super) fn wire_inspector_reparent_actions(window: &MainWindow, host: &Rc<Ref
                 service.reparent_node(&source, Some(&target))
             });
             *reparent_source.borrow_mut() = None;
-            window
-                .global::<EditorBridge>()
-                .set_reparent_mark_status(SharedString::from(""));
+            let bridge = window.global::<EditorBridge>();
+            bridge.set_reparent_mark_status(SharedString::from(""));
+            bridge.set_reparent_marked_node_id(SharedString::from(""));
         }
     });
 }

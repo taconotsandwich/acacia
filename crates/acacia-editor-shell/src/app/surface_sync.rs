@@ -165,6 +165,7 @@ pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorB
     target.set_ui_document_section_collapsed(source.get_ui_document_section_collapsed());
     target.set_active_tool(source.get_active_tool());
     target.set_reparent_mark_status(source.get_reparent_mark_status());
+    target.set_reparent_marked_node_id(source.get_reparent_marked_node_id());
     target.set_can_create_world_2d(source.get_can_create_world_2d());
     target.set_can_create_world_3d(source.get_can_create_world_3d());
     target.set_can_use_render_view_mode(source.get_can_use_render_view_mode());

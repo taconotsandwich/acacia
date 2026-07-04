@@ -3833,8 +3833,6 @@ fn hierarchy_row_actions_use_native_context_menu() {
         "Rename",
         "Duplicate",
         "Save as Node Asset",
-        "Mark for Reparent",
-        "Move Marked Here",
         "Delete",
     ] {
         assert!(
@@ -3842,6 +3840,25 @@ fn hierarchy_row_actions_use_native_context_menu() {
             "the context menu must keep the `{title}` action as a MenuItem title"
         );
     }
+
+    // "Mark for Reparent" and "Move Marked Here" carry extra explanatory text
+    // (findings E30 and N14): the former documents the drag-and-drop gesture as
+    // an equivalent one-step alternative; the latter folds the marked node's
+    // name (or the lack of one) straight into the title, since native MenuItem
+    // has no separate caption/tooltip slot to hang the enable-state
+    // explanation off of. Both must still open with the original action name so
+    // the item reads as the same action, just clarified.
+    assert!(
+        hierarchy_src.contains(
+            "title: \"Mark for Reparent (or drag a row to move it directly)\";"
+        ),
+        "the context menu must keep `Mark for Reparent` as a MenuItem title, with a drag hint"
+    );
+    assert!(
+        hierarchy_src.contains("\"Move Marked Here (\" + EditorBridge.reparent-mark-status + \")\"")
+            && hierarchy_src.contains("\"Move Marked Here (nothing marked)\""),
+        "the context menu must keep `Move Marked Here` as a MenuItem title, naming the marked node"
+    );
 
     // The Create Child Node submenu iterates managed declarations and gates
     // them to the dimensions a child may legally hang off the selected parent:
