@@ -316,18 +316,20 @@ pub(super) fn inspector_row(field: &InspectorField, options: &InspectorOptions) 
         }
     }
 
-    // A 3D node's Transform rows arrive with the default "text" kind and the
-    // 3D channel shape (vec3 position/scale, quat rotation); upgrade them to the
-    // multi-channel widgets here. A 2D node's rows already carry their native
-    // kind ("vec2" position/scale; a scalar "text" rotation in radians) and a
-    // 2/1-channel value, so they are left untouched — the channel count is the
+    // A 3D node's Position/Scale rows arrive with the default "text" kind and
+    // the 3-channel vec3 shape; upgrade them to the multi-channel widget here.
+    // Rotation arrives pre-tagged "euler" from node_model.rs (it stores a
+    // quaternion but edits as Euler degrees, so it needs no channel-count
+    // upgrade). A 2D node's rows already carry their native kind ("vec2"
+    // position/scale; a scalar "text" rotation in radians) and a 2/1-channel
+    // value, so they are left untouched — the channel count is the
     // discriminator that keeps the 3D upgrade off the 2D shape.
-    if field.editor_kind == "text" && is_transform_group(&field.group) {
-        if matches!(field.field_key.as_str(), "position" | "scale") && values.len() >= 3 {
-            editor_kind = "vec3".to_string();
-        } else if field.field_key == "rotation" && values.len() >= 4 {
-            editor_kind = "quat".to_string();
-        }
+    if field.editor_kind == "text"
+        && is_transform_group(&field.group)
+        && matches!(field.field_key.as_str(), "position" | "scale")
+        && values.len() >= 3
+    {
+        editor_kind = "vec3".to_string();
     }
 
     values.resize(4, String::new());

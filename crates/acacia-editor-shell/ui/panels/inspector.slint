@@ -1258,7 +1258,9 @@ component FieldEditorRow inherits Rectangle {
     in property <string> target-type;
 
     property <bool> vector2-row: root.item.editor-kind == "vec2";
-    property <bool> vector3-row: root.item.editor-kind == "vec3";
+    // "euler" is the 3D Transform Rotation row: a quaternion stored on the node
+    // but edited as an X/Y/Z degrees triple, so it reuses the vec3 widget.
+    property <bool> vector3-row: root.item.editor-kind == "vec3" || root.item.editor-kind == "euler";
     property <bool> vector4-row: root.item.editor-kind == "vec4";
     property <bool> quaternion-row: root.item.editor-kind == "quat";
     property <bool> rgba-row: root.item.editor-kind == "rgba";

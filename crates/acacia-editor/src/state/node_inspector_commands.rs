@@ -3,7 +3,7 @@ use super::console::ConsoleEntry;
 use super::node_validation::{
     validate_node_name, validate_node_transform, validate_node_transform_2d,
 };
-use super::value_format::{parse_f32_scalar, parse_quat, parse_vec2, parse_vec3};
+use super::value_format::{parse_euler_degrees_to_quat, parse_f32_scalar, parse_vec2, parse_vec3};
 use super::{EditorState, EditorStateError, NodeDimension};
 
 impl EditorState {
@@ -31,7 +31,7 @@ impl EditorState {
         let mut next_node = self.nodes[index].clone();
         next_node.name = name.to_string();
         next_node.position = parse_vec3(position)?;
-        next_node.rotation = parse_quat(rotation)?;
+        next_node.rotation = parse_euler_degrees_to_quat(rotation)?;
         next_node.scale = parse_vec3(scale)?;
         validate_node_transform(&next_node)?;
 
@@ -118,7 +118,7 @@ impl EditorState {
                             next_node.position = parse_vec3(value)?;
                         }
                         "rotation" => {
-                            next_node.rotation = parse_quat(value)?;
+                            next_node.rotation = parse_euler_degrees_to_quat(value)?;
                         }
                         "scale" => {
                             next_node.scale = parse_vec3(value)?;
@@ -178,7 +178,7 @@ impl EditorState {
                     next_node.position = parse_vec3(value)?;
                 }
                 "rotation" => {
-                    next_node.rotation = parse_quat(value)?;
+                    next_node.rotation = parse_euler_degrees_to_quat(value)?;
                 }
                 "scale" => {
                     next_node.scale = parse_vec3(value)?;

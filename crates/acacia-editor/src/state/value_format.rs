@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use glam::{EulerRot, Quat};
+
 use super::EditorStateError;
 
 /// Read and parse `ProjectSettings/<key>.acaciadata` from `project_dir`, or
@@ -68,11 +70,23 @@ pub(super) fn format_f32(value: f32) -> String {
     format!("{value:.3}")
 }
 
-pub(super) fn format_quat(value: [f32; 4]) -> String {
-    format!(
-        "{:.3}, {:.3}, {:.3}, {:.3}",
-        value[0], value[1], value[2], value[3]
-    )
+/// Format a 3D node's rotation quaternion as Euler degrees for the inspector's
+/// Transform section, matching the `{:.3}` precision `format_vec3`/`format_f32`
+/// use elsewhere in Transform rows. Storage stays quaternion-based (see
+/// [`parse_euler_degrees_to_quat`]); this is a display-only conversion.
+pub(super) fn format_euler_degrees(value: [f32; 4]) -> String {
+    let (x, y, z) = Quat::from_xyzw(value[0], value[1], value[2], value[3]).to_euler(EulerRot::XYZ);
+    // `to_euler` on an identity-like quaternion can yield -0.0 components;
+    // normalize those to +0.0 so the row never displays a stray "-0.000"
+    // (the same class of noisy-float-display bug this conversion exists to fix).
+    let degrees = [x.to_degrees(), y.to_degrees(), z.to_degrees()].map(|component| {
+        if component == 0.0 {
+            0.0
+        } else {
+            component
+        }
+    });
+    format_vec3(degrees)
 }
 
 pub(super) fn format_vec3_lossless(value: [f32; 3]) -> String {
@@ -121,9 +135,18 @@ pub(super) fn parse_f32_scalar(value: &str) -> Result<f32, EditorStateError> {
     Ok(values[0])
 }
 
-pub(super) fn parse_quat(value: &str) -> Result<[f32; 4], EditorStateError> {
-    let values = parse_f32_list(value, 4)?;
-    Ok([values[0], values[1], values[2], values[3]])
+/// Parse a "x, y, z" Euler-degrees triple (as typed into the Transform
+/// Rotation row) into the quaternion `[x, y, z, w]` the node stores. Inverse of
+/// [`format_euler_degrees`]; uses the same `EulerRot::XYZ` convention.
+pub(super) fn parse_euler_degrees_to_quat(value: &str) -> Result<[f32; 4], EditorStateError> {
+    let values = parse_f32_list(value, 3)?;
+    let quat = Quat::from_euler(
+        EulerRot::XYZ,
+        values[0].to_radians(),
+        values[1].to_radians(),
+        values[2].to_radians(),
+    );
+    Ok([quat.x, quat.y, quat.z, quat.w])
 }
 
 fn parse_f32_list(value: &str, expected_len: usize) -> Result<Vec<f32>, EditorStateError> {
