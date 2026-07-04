@@ -94,7 +94,7 @@ use assets::{
 };
 use hierarchy::{child_indices_sorted, root_indices_sorted, set_world_hierarchy};
 #[cfg(test)]
-use hierarchy::{flatten_hierarchy, hierarchy_issue_summaries};
+use hierarchy::{flatten_hierarchy, hierarchy_issue_summaries, node_kind_icon_token};
 #[cfg(any(test, feature = "editor-package-acacia-ui"))]
 use inspector::parse_swatch_color;
 use inspector::InspectorOptions;

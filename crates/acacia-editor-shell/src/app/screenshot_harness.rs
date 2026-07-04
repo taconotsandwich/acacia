@@ -104,6 +104,7 @@ fn render_editor_screenshot() {
         script_count: 0,
         issue_count: 0,
         issue_tooltip: slint::SharedString::new(),
+        icon_token: slint::SharedString::new(),
     };
     bridge.set_world_hierarchy_rows(model(vec![
         hrow("0", "Chessboard", 0, false, 0, true),

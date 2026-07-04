@@ -75,6 +75,35 @@ fn diagnostic_tooltip(diagnostic: &EditorDiagnostic) -> String {
     }
 }
 
+/// Classify a node's `Icons.kind-icon` token from its attached components,
+/// mirroring the asset browser's `asset_kind_icon` (Rust-side classification,
+/// Slint-side image resolution). Checked in a fixed, most-specific-first order
+/// against the small set of well-known engine component stable ids; a node
+/// with none of them falls back to a script glyph (if it has attached scripts)
+/// or the generic node document glyph.
+pub(super) fn node_kind_icon_token(node: &Node) -> &'static str {
+    const CAMERA: [&str; 2] = ["Camera3D", "Camera2D"];
+    const LIGHT: [&str; 3] = ["DirectionalLight3D", "PointLight3D", "SpotLight3D"];
+    const MESH: [&str; 2] = ["MeshRenderer3D", "MeshFilter3D"];
+    const UI: [&str; 1] = ["UICanvas"];
+
+    let has_any = |names: &[&str]| names.iter().any(|name| node.components.contains_key(*name));
+
+    if has_any(&CAMERA) {
+        "photo"
+    } else if has_any(&LIGHT) {
+        "light-bulb"
+    } else if has_any(&MESH) {
+        "cube"
+    } else if has_any(&UI) {
+        "rectangle-group"
+    } else if !node.scripts.is_empty() {
+        "document-text"
+    } else {
+        "document"
+    }
+}
+
 /// Flatten the world-node tree into the rows the hierarchy panel renders.
 ///
 /// With an empty `filter`, this is a pre-order, depth-annotated,
@@ -134,6 +163,7 @@ pub(super) fn flatten_hierarchy(
                     script_count: node.scripts.len() as i32,
                     issue_count: issues.count,
                     issue_tooltip: SharedString::from(issues.tooltip.as_str()),
+                    icon_token: SharedString::from(node_kind_icon_token(node)),
                 });
             }
         }
@@ -166,6 +196,7 @@ pub(super) fn flatten_hierarchy(
             script_count: node.scripts.len() as i32,
             issue_count: issues.count,
             issue_tooltip: SharedString::from(issues.tooltip.as_str()),
+            icon_token: SharedString::from(node_kind_icon_token(node)),
         });
 
         // Push children in reverse sorted order so they pop in ascending order;

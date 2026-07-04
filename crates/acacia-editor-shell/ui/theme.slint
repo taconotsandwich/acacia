@@ -22,6 +22,9 @@ export struct HierarchyRow {
     // Derived validation issues for this row. Drives warning markers/tooltips.
     issue-count: int,
     issue-tooltip: string,
+    // Per-kind glyph token (`Icons.kind-icon`), classified Rust-side from the
+    // node's attached components: camera/light/mesh/UI/script/plain node.
+    icon-token: string,
 }
 
 export struct AssetRow {

@@ -148,5 +148,8 @@ fn ui_structure_row(
         script_count: 0,
         issue_count: 0,
         issue_tooltip: SharedString::new(),
+        // Not a world node; the row-icon glyph is world-hierarchy-only (falls
+        // back to the generic document glyph).
+        icon_token: SharedString::new(),
     }
 }
