@@ -13,6 +13,7 @@ use super::super::project_paths::{
     default_new_project_location, project_path_matches_current, spawn_editor_for_project,
 };
 use super::super::recent_projects::refresh_recent_project_rows;
+use super::super::template_presets::default_new_project_template_id;
 
 pub(super) fn wire_project_file_actions(
     window: &MainWindow,
@@ -100,7 +101,7 @@ pub(super) fn wire_project_file_actions(
                     .display()
                     .to_string(),
             ));
-            bridge.set_new_project_template(0);
+            bridge.set_new_project_template(SharedString::from(default_new_project_template_id()));
             bridge.set_new_project_error(SharedString::from(""));
             bridge.set_new_project_dialog_open(true);
         }
@@ -157,12 +158,11 @@ pub(super) fn wire_project_file_actions(
             let bridge = window.global::<EditorBridge>();
             let name = bridge.get_new_project_name().to_string();
             let location = bridge.get_new_project_location().to_string();
-            let Some(template) =
-                new_project::ProjectTemplateChoice::from_key(bridge.get_new_project_template())
-            else {
+            let template_id = bridge.get_new_project_template().to_string();
+            if template_id.is_empty() {
                 bridge.set_new_project_error(SharedString::from("Choose a project template."));
                 return;
-            };
+            }
 
             let validated = match new_project::validate_new_project(&name, &location) {
                 Ok(validated) => validated,
@@ -172,16 +172,15 @@ pub(super) fn wire_project_file_actions(
                 }
             };
 
-            let result =
-                match launcher.create_project(&validated.project_dir, template.to_template()) {
-                    Ok(result) => result,
-                    Err(err) => {
-                        bridge.set_new_project_error(SharedString::from(format!(
-                            "Could not create the project:\n{err}"
-                        )));
-                        return;
-                    }
-                };
+            let result = match launcher.create_project(&validated.project_dir, Some(template_id)) {
+                Ok(result) => result,
+                Err(err) => {
+                    bridge.set_new_project_error(SharedString::from(format!(
+                        "Could not create the project:\n{err}"
+                    )));
+                    return;
+                }
+            };
 
             let created_dir = result
                 .project

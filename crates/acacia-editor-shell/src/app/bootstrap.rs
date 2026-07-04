@@ -127,6 +127,7 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         sync_package_capabilities_for_project(&bridge, project_root.as_ref());
         bridge.set_game_view_profile_index(1);
         seed_game_view_profiles(&bridge);
+        seed_new_project_template_presets(&bridge);
     }
 
     wire_actions(

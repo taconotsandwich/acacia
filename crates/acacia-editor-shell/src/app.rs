@@ -78,6 +78,7 @@ mod startup_context;
 mod startup_host;
 mod startup_packages;
 mod surface_sync;
+mod template_presets;
 #[cfg(feature = "editor-package-acacia-timeline")]
 mod timeline_actions;
 mod toast;
@@ -152,6 +153,9 @@ use self::shared_state::{
 use self::startup_context::create_startup_context;
 #[cfg(test)]
 use self::startup_packages::missing_editor_packages_for_project;
+use self::template_presets::seed_new_project_template_presets;
+#[cfg(test)]
+use self::template_presets::{default_new_project_template_id, template_preset_rows};
 #[cfg(test)]
 use self::toast::{append_toast, remove_toast, ToastKind};
 use self::viewport_input::{wire_viewport_input, ViewportInput};

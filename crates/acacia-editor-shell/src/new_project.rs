@@ -7,39 +7,6 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_editor::project::ProjectTemplate;
-
-/// The template options offered by the New Project dialog. Maps to the
-/// `acacia_editor` (re-exported `acacia_project`) `ProjectTemplate` so the shell
-/// never depends on `acacia-project` directly. The integer key is what the Slint
-/// bridge stores and round-trips through `new-project-template`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ProjectTemplateChoice {
-    /// Default 3D project (full deferred/forward+ renderer set, C# scripts).
-    Default3D,
-    /// 2D project (`acacia-render2d`, a `Camera2D`, no C# scaffold).
-    Game2D,
-}
-
-impl ProjectTemplateChoice {
-    /// Decode the bridge's integer template key (0 = Default 3D, 1 = 2D).
-    pub fn from_key(key: i32) -> Option<Self> {
-        match key {
-            0 => Some(ProjectTemplateChoice::Default3D),
-            1 => Some(ProjectTemplateChoice::Game2D),
-            _ => None,
-        }
-    }
-
-    /// The `acacia_editor` template this choice scaffolds.
-    pub fn to_template(self) -> ProjectTemplate {
-        match self {
-            ProjectTemplateChoice::Default3D => ProjectTemplate::Default,
-            ProjectTemplateChoice::Game2D => ProjectTemplate::Game2D,
-        }
-    }
-}
-
 /// Filesystem-illegal characters that must not appear in a project name. The set
 /// covers the union of Windows/macOS/Linux reserved characters plus the path
 /// separators (a name is a single directory component, never a path).
@@ -116,27 +83,6 @@ mod tests {
 
     fn temp_dir() -> tempfile::TempDir {
         tempfile::tempdir().unwrap()
-    }
-
-    #[test]
-    fn template_choice_round_trips_keys() {
-        assert_eq!(
-            ProjectTemplateChoice::from_key(0),
-            Some(ProjectTemplateChoice::Default3D)
-        );
-        assert_eq!(
-            ProjectTemplateChoice::from_key(1),
-            Some(ProjectTemplateChoice::Game2D)
-        );
-        assert_eq!(ProjectTemplateChoice::from_key(7), None);
-        assert_eq!(
-            ProjectTemplateChoice::Default3D.to_template(),
-            ProjectTemplate::Default
-        );
-        assert_eq!(
-            ProjectTemplateChoice::Game2D.to_template(),
-            ProjectTemplate::Game2D
-        );
     }
 
     #[test]

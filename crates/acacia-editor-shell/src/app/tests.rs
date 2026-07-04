@@ -7,16 +7,17 @@ use super::selection_helpers::{
     active_after_selection, compute_selection, viewport_selection_toggle,
 };
 use super::{
-    append_toast, build_target_for_project, editor_package_capabilities_for_project,
-    editor_surface_can_poll_pending_readback, editor_surface_should_render,
-    enabled_build_targets_for_project, encode_png, game_view_profile, game_view_profile_labels,
-    game_view_render_metrics, game_view_render_metrics_with_fallback, host_target_index,
-    host_target_token, managed_menu_entries, missing_editor_packages_for_project, node_asset_stem,
+    append_toast, build_target_for_project, default_new_project_template_id,
+    editor_package_capabilities_for_project, editor_surface_can_poll_pending_readback,
+    editor_surface_should_render, enabled_build_targets_for_project, encode_png,
+    game_view_profile, game_view_profile_labels, game_view_render_metrics,
+    game_view_render_metrics_with_fallback, host_target_index, host_target_token,
+    managed_menu_entries, missing_editor_packages_for_project, node_asset_stem,
     node_create_menu_entries, note_settings_apply_on_next_play, panel_point_to_buffer_px,
     parse_labels, parse_live_route, play_can_step_one_state, play_key_name, play_should_step_state,
     play_text_input, project_path_matches_current, project_relative_path,
     project_settings_categories, remove_toast, render_authoring_capabilities_for_project,
-    save_world_as_filename_seed, unique_asset_stem, unique_folder_name,
+    save_world_as_filename_seed, template_preset_rows, unique_asset_stem, unique_folder_name,
     viewport_should_consume_play_snapshot, world_open_argument, AssetEntry, EditorCommandResult,
     EditorPackageCapabilities, EditorService, LiveRoute, LiveSurface, PlayAction, PlaySessionState,
     RenderBufferMetrics, ToastKind, ViewportSurfaceMetrics,
@@ -1143,6 +1144,34 @@ fn game_view_profiles_cover_desktop_and_mobile_preview_shapes() {
     assert!(game_view_profile(8).is_none());
 }
 
+/// The New Project dialog's template options are entirely data-driven: the
+/// row model must mirror `acacia_engine_packages::bundled_template_presets`
+/// (the bundled editor build profiles' `[template]` metadata) in the same
+/// order, and the default selection must be a real preset from that list, not
+/// a hardcoded index.
+#[test]
+fn template_preset_rows_mirror_the_bundled_presets_in_order() {
+    let expected = acacia_engine_packages::bundled_template_presets()
+        .expect("the bundled editor build profiles must parse");
+    let rows = template_preset_rows();
+    assert_eq!(rows.row_count(), expected.len());
+    for (row, preset) in rows.iter().zip(expected.iter()) {
+        assert_eq!(row.id, preset.id);
+        assert_eq!(row.label, preset.label);
+    }
+}
+
+#[test]
+fn default_new_project_template_id_matches_the_bundled_default() {
+    let expected = acacia_engine_packages::default_template_id()
+        .expect("a bundled default template must exist");
+    assert_eq!(default_new_project_template_id(), expected);
+    // The default must also be one of the selectable rows, or the dialog would
+    // seed a selection no button ever highlights.
+    let rows = template_preset_rows();
+    assert!(rows.iter().any(|row| row.id == expected));
+}
+
 #[test]
 fn game_view_profiles_use_visible_render_surface() {
     let visible = Some(ViewportSurfaceMetrics {
@@ -1758,7 +1787,7 @@ fn edit_asset_field_dispatch_rewrites_material_and_refreshes_surfaces() {
     let project_dir = temp.path().join("dispatch-project");
     let (mut service, _info) = EditorService::create_project(
         &project_dir,
-        acacia_editor::project::ProjectTemplate::Default,
+        None,
     )
     .expect("create project");
     let (create_result, material_id) = service.create_material("Metal", [1.0, 1.0, 1.0, 1.0]);
@@ -1829,7 +1858,7 @@ fn project_settings_dispatch_selects_and_rewrites_physics_gravity() {
     let project_dir = temp.path().join("settings-project");
     let (service, _info) = EditorService::create_project(
         &project_dir,
-        acacia_editor::project::ProjectTemplate::Default,
+        None,
     )
     .expect("create project");
     // Exactly what `build_host` injects: the production provider categories.
@@ -1922,7 +1951,7 @@ fn settings_edit_while_playing_hints_applies_on_next_play() {
     let project_dir = temp.path().join("hint-project");
     let (service, _info) = EditorService::create_project(
         &project_dir,
-        acacia_editor::project::ProjectTemplate::Default,
+        None,
     )
     .expect("create project");
     let mut service = service.with_settings_categories(project_settings_categories());
