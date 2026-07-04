@@ -29,6 +29,7 @@ use super::project_actions::wire_project_actions;
 use super::shell_actions::wire_shell_actions;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::timeline_actions::wire_timeline_actions;
+use super::toast::wire_toast_actions;
 use super::world_actions::wire_world_actions;
 
 /// Install every action callback declared on the [`EditorBridge`] global.
@@ -76,6 +77,7 @@ pub(super) fn wire_actions(
 
     wire_project_actions(window, host, project_root, launcher);
     wire_shell_actions(window, host);
+    wire_toast_actions(window);
 
     wire_play_actions(
         window,

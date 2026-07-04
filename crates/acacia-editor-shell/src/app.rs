@@ -80,6 +80,7 @@ mod startup_packages;
 mod surface_sync;
 #[cfg(feature = "editor-package-acacia-timeline")]
 mod timeline_actions;
+mod toast;
 mod viewport_input;
 mod viewport_play_input;
 mod viewport_preview;
@@ -150,6 +151,8 @@ use self::shared_state::{
 use self::startup_context::create_startup_context;
 #[cfg(test)]
 use self::startup_packages::missing_editor_packages_for_project;
+#[cfg(test)]
+use self::toast::{append_toast, remove_toast, ToastKind};
 use self::viewport_input::{wire_viewport_input, ViewportInput};
 #[cfg(test)]
 use self::viewport_play_input::{play_key_name, play_text_input};

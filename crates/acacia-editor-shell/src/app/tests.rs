@@ -6,7 +6,7 @@ use super::selection_helpers::{
     active_after_selection, compute_selection, viewport_selection_toggle,
 };
 use super::{
-    build_target_for_project, editor_package_capabilities_for_project,
+    append_toast, build_target_for_project, editor_package_capabilities_for_project,
     editor_surface_can_poll_pending_readback, editor_surface_should_render,
     enabled_build_targets_for_project, encode_png, game_view_profile, game_view_profile_labels,
     game_view_render_metrics, game_view_render_metrics_with_fallback, host_target_index,
@@ -14,11 +14,11 @@ use super::{
     node_create_menu_entries, note_settings_apply_on_next_play, panel_point_to_buffer_px,
     parse_labels, parse_live_route, play_can_step_one_state, play_key_name, play_should_step_state,
     play_text_input, project_path_matches_current, project_relative_path,
-    project_settings_categories, render_authoring_capabilities_for_project,
+    project_settings_categories, remove_toast, render_authoring_capabilities_for_project,
     save_world_as_filename_seed, unique_asset_stem, unique_folder_name,
     viewport_should_consume_play_snapshot, world_open_argument, AssetEntry, EditorCommandResult,
     EditorPackageCapabilities, EditorService, LiveRoute, LiveSurface, PlayAction, PlaySessionState,
-    RenderBufferMetrics, ViewportSurfaceMetrics,
+    RenderBufferMetrics, ToastKind, ViewportSurfaceMetrics,
 };
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::{ui_document_preview_world, UiDocumentPreviewMode};
@@ -4420,8 +4420,10 @@ fn panel_drag_overlay_is_gated_and_declared_last() {
         dialog_pos < gate_pos,
         "the drag overlay must be declared after the New Project dialog (last in the root)"
     );
-    // The only ROOT-level gated child permitted after the drag overlay is the
-    // tooltip painter, which must float above even the drag avatar.
+    // The only ROOT-level gated children permitted after the drag overlay are
+    // the toast overlay (finding X1) and the tooltip painter -- and the
+    // tooltip painter must be the LAST of the two, floating above even a
+    // toast and the drag avatar.
     let tail = &main_src[gate_pos + root_gate.len()..];
     let after_overlay: Vec<&str> = tail
         .match_indices("\n    if EditorBridge.")
@@ -4430,9 +4432,14 @@ fn panel_drag_overlay_is_gated_and_declared_last() {
     assert!(
             after_overlay
                 .iter()
-                .all(|line| line.contains("TooltipLayer")),
-            "only the TooltipLayer may be a root-level gated child after the drag overlay, found: {after_overlay:?}"
+                .all(|line| line.contains("TooltipLayer") || line.contains("ToastLayer")),
+            "only the ToastLayer and TooltipLayer may be root-level gated children after the drag overlay, found: {after_overlay:?}"
         );
+    assert_eq!(
+        after_overlay.last().map(|line| line.contains("TooltipLayer")),
+        Some(true),
+        "the TooltipLayer must be the LAST root-level gated child so tooltips float above even a toast, found: {after_overlay:?}"
+    );
     assert!(
         tail.contains("TooltipLayer {"),
         "the TooltipLayer must be declared after the drag overlay so tooltips float on top"
@@ -4665,4 +4672,52 @@ fn menu_action_rows_have_no_tooltips() {
             }
         }
     }
+}
+
+// --- Toast queue (finding X1) ------------------------------------------------
+
+#[test]
+fn append_toast_assigns_monotonic_ids_and_records_kind_and_text() {
+    let mut entries = Vec::new();
+    let mut next_id = 0;
+
+    let first = append_toast(&mut entries, &mut next_id, ToastKind::Info, "World saved".into());
+    let second = append_toast(
+        &mut entries,
+        &mut next_id,
+        ToastKind::Error,
+        "Save failed: disk full".into(),
+    );
+
+    assert_eq!(first, 0);
+    assert_eq!(second, 1);
+    assert_eq!(next_id, 2);
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].id, first);
+    assert_eq!(entries[0].text, "World saved");
+    assert_eq!(entries[0].kind, ToastKind::Info);
+    assert_eq!(entries[1].id, second);
+    assert_eq!(entries[1].text, "Save failed: disk full");
+    assert_eq!(entries[1].kind, ToastKind::Error);
+}
+
+#[test]
+fn remove_toast_drops_only_the_matching_id_and_tolerates_a_missing_one() {
+    let mut entries = Vec::new();
+    let mut next_id = 0;
+    let first = append_toast(&mut entries, &mut next_id, ToastKind::Info, "First".into());
+    let second = append_toast(&mut entries, &mut next_id, ToastKind::Info, "Second".into());
+
+    // Dismissing a live id removes only that entry, keeping the other intact
+    // (a chip's own dismiss click must not clear its siblings).
+    remove_toast(&mut entries, first);
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].id, second);
+
+    // Dismissing an id that is no longer present (e.g. the auto-dismiss timer
+    // firing just after the user already clicked the chip away) is a no-op,
+    // not a panic.
+    remove_toast(&mut entries, first);
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].id, second);
 }
