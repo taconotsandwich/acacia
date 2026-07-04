@@ -120,6 +120,17 @@ pub(super) fn open_project_dir_from_state(
     Ok(PathBuf::from(state.project_path()))
 }
 
+/// Format `path` for a user-facing message: relative to `project_dir` when
+/// it lies inside the project, falling back to the absolute path otherwise
+/// (e.g. an externally-added asset outside the project root). Editor
+/// diagnostics should never leak the host's ~140-char absolute path when a
+/// short, project-relative one exists.
+pub(super) fn display_relative(path: &Path, project_dir: &Path) -> String {
+    path.strip_prefix(project_dir)
+        .map(|relative| relative.display().to_string())
+        .unwrap_or_else(|_| path.display().to_string())
+}
+
 pub(super) fn parse_asset_id(asset_id: &str) -> Result<AssetId, EditorProjectError> {
     asset_id
         .parse::<AssetId>()

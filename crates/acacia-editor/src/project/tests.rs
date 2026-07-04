@@ -694,6 +694,33 @@ fn behavior_manifest_rejects_unknown_dimension_string() {
 }
 
 #[test]
+fn behavior_manifest_missing_error_uses_project_relative_path() {
+    // A brand-new project has no scripts-native output directory at all, so
+    // the manifest lookup fails before ever reading a file. The error text
+    // must name the manifest's location relative to the project root, not
+    // leak the host's absolute temp-dir path (finding N17).
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().to_path_buf();
+
+    let err = load_script_behavior_manifest(&project_dir).unwrap_err();
+    let EditorProjectError::BehaviorManifestUnavailable(message) = err else {
+        panic!("expected BehaviorManifestUnavailable, got {err:?}");
+    };
+    let expected_relative = Path::new(EDITOR_SCRIPT_OUTPUT_DIR)
+        .join(BEHAVIOR_MANIFEST_FILE)
+        .display()
+        .to_string();
+    assert!(
+        message.starts_with(&expected_relative),
+        "expected message to start with the project-relative manifest path, got: {message}"
+    );
+    assert!(
+        !message.contains(project_dir.to_str().unwrap()),
+        "message must not leak the absolute project directory: {message}"
+    );
+}
+
+#[test]
 fn behavior_manifest_rejects_unsupported_schema_version() {
     let json = r#"{
         "schemaVersion": 99,

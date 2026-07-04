@@ -1,5 +1,6 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
+assertion_line: 172
 expression: "normalize_snapshot(snapshot, Some(&project_dir))"
 ---
 {
@@ -528,7 +529,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         },
         {
           "level": "Warn",
-          "message": "compiled script manifest was not found: $PROJECT/build/editor/debug/scripts-native/behavior_manifest.json; run Build Scripts to generate compiled script discovery",
+          "message": "compiled script manifest was not found: build/editor/debug/scripts-native/behavior_manifest.json; run Build Scripts to generate compiled script discovery",
           "source": "scripting"
         },
         {

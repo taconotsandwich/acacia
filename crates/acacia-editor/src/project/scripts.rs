@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 use crate::state::{ConsoleLevel, EditorState, ScriptBehaviorEntry, ScriptDimension};
 
-use super::paths::open_project_dir_from_state;
+use super::paths::{display_relative, open_project_dir_from_state};
 use super::{register_project_asset, write_directory_build_props_if_available, EditorProjectError};
 
 pub(super) const EDITOR_SCRIPT_OUTPUT_DIR: &str = "build/editor/debug/scripts-native";
@@ -248,20 +248,23 @@ pub(super) fn load_script_behavior_manifest(
     if !manifest_path.exists() {
         return Err(EditorProjectError::BehaviorManifestUnavailable(format!(
             "{}; run Build Scripts to generate compiled script discovery",
-            manifest_path.display()
+            display_relative(&manifest_path, project_dir)
         )));
     }
 
     let text = std::fs::read_to_string(&manifest_path)?;
     let parsed: BehaviorManifestFile = serde_json::from_str(&text).map_err(|err| {
-        EditorProjectError::BehaviorManifestInvalid(format!("{}: {err}", manifest_path.display()))
+        EditorProjectError::BehaviorManifestInvalid(format!(
+            "{}: {err}",
+            display_relative(&manifest_path, project_dir)
+        ))
     })?;
     // Accept only the current schema. New manifest shapes must update the editor
     // and generator together instead of relying on hidden forward compatibility.
     if parsed.schema_version != 1 {
         return Err(EditorProjectError::BehaviorManifestInvalid(format!(
             "{}: unsupported schema version {}",
-            manifest_path.display(),
+            display_relative(&manifest_path, project_dir),
             parsed.schema_version
         )));
     }
@@ -273,7 +276,7 @@ pub(super) fn load_script_behavior_manifest(
         let Some(dimension) = ScriptDimension::from_wire_key(&entry.dimension) else {
             return Err(EditorProjectError::BehaviorManifestInvalid(format!(
                 "{}: behavior {} has unsupported dimension {:?}; expected general, 2d, or 3d",
-                manifest_path.display(),
+                display_relative(&manifest_path, project_dir),
                 entry.full_name,
                 entry.dimension
             )));
