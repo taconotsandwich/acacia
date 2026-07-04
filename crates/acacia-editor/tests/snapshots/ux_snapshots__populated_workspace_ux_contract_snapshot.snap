@@ -609,7 +609,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "group": "Node",
           "isScript": false,
           "name": "Order",
-          "value": "0"
+          "value": "1"
         },
         {
           "arrayIndex": -1,
@@ -745,10 +745,26 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         {
           "children": [],
           "isActive": true,
+          "name": "Camera",
+          "node": "$UUID28",
+          "parent": "$UUID27",
+          "siblingIndex": 0
+        },
+        {
+          "children": [],
+          "isActive": true,
+          "name": "Directional Light",
+          "node": "$UUID29",
+          "parent": "$UUID27",
+          "siblingIndex": 0
+        },
+        {
+          "children": [],
+          "isActive": true,
           "name": "Editor Dogfood Actor",
           "node": "$UUID1",
           "parent": "$UUID27",
-          "siblingIndex": 0
+          "siblingIndex": 1
         }
       ],
       "projectName": "ux-product-game",

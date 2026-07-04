@@ -333,6 +333,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-core",
+ "acacia-editor-manifest",
  "acacia-engine-packages",
  "acacia-import",
  "acacia-light",

@@ -142,5 +142,6 @@ uuid.workspace = true
 libc = "=0.2.186"
 
 [dev-dependencies]
+acacia-editor-manifest = { path = "../acacia-editor-manifest" }
 insta.workspace = true
 tempfile.workspace = true

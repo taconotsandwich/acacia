@@ -68,7 +68,7 @@ fn populated_workspace_ux_contract_snapshot() {
     let project_dir = temp.path().join("ux-product-game");
     let mut host = test_host(temp.path());
     create_project(&mut host, &project_dir);
-    host.set_component_manifest(ux_component_manifest());
+    host.set_component_manifest(ux_component_manifest(&project_dir));
 
     let root_id = first_node_id(&mut host);
     let actor_id = dispatch_string(
@@ -178,7 +178,7 @@ fn route_and_error_ux_contract_snapshot() {
     let project_dir = temp.path().join("ux-error-game");
     let mut host = test_host(temp.path());
     create_project(&mut host, &project_dir);
-    host.set_component_manifest(ux_component_manifest());
+    host.set_component_manifest(ux_component_manifest(&project_dir));
 
     let general_id = dispatch_string(
         &mut host,
@@ -856,10 +856,30 @@ fn validation_failure_ux_contract_snapshot() {
 }
 
 fn test_host(root: &Path) -> EditorHost {
-    EditorHost::with_parts(
+    let mut host = EditorHost::with_parts(
         EditorService::new(),
         LauncherService::with_recents_path(root.join("recents.toml")),
-    )
+    );
+    // Mirror the shell's startup wiring (acacia-editor-shell startup_host.rs):
+    // validation and the inspector consult the package-filtered builtin
+    // manifest, so the fixture must resolve component descriptors the same way
+    // the real editor does or seeded components phantom-warn as undescribed.
+    host.set_component_manifest_resolver(resolve_component_manifest_for_project);
+    host.set_component_manifest(acacia_editor_manifest::build_builtin_manifest());
+    host
+}
+
+fn resolve_component_manifest_for_project(
+    project_root: &Path,
+) -> Result<acacia_api_desc::DescriptorManifest, String> {
+    let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
+        .map_err(|err| err.to_string())?;
+    let packages = manifest
+        .resolve_engine_packages()
+        .map_err(|err| err.to_string())?;
+    Ok(acacia_editor_manifest::build_builtin_manifest_for_packages(
+        &packages,
+    ))
 }
 
 fn create_project(host: &mut EditorHost, project_dir: &Path) {
@@ -1038,7 +1058,7 @@ fn spatial_only_type() -> EditorHostValue {
     ])
 }
 
-fn ux_component_manifest() -> acacia_api_desc::DescriptorManifest {
+fn ux_component_manifest(project_root: &Path) -> acacia_api_desc::DescriptorManifest {
     let mut actor = ComponentDescriptor::new(
         DescriptorKey::new("acacia.test.UxActor").unwrap(),
         "UxActor",
@@ -1097,7 +1117,11 @@ fn ux_component_manifest() -> acacia_api_desc::DescriptorManifest {
         .fields
         .push(field_with_default("radius", "Radius", FieldType::F32, 2.0));
 
-    let mut manifest = acacia_api_desc::DescriptorManifest::new();
+    // The real editor's manifest is the package-filtered builtin set; the
+    // fixture appends its custom descriptors on top so seeded components
+    // (camera, light) resolve exactly as they do in production.
+    let mut manifest = resolve_component_manifest_for_project(project_root)
+        .expect("fixture project manifest must resolve");
     manifest.components.push(actor);
     manifest.components.push(spatial);
     manifest
