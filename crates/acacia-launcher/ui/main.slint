@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../../acacia-editor-shell/ui/theme.slint";
-import { AlignedText, FlatButtonChrome, PanelHeaderBar } from "../../acacia-editor-shell/ui/primitives.slint";
+import { AlignedText, FlatButtonChrome, PanelEmptyState, PanelHeaderBar } from "../../acacia-editor-shell/ui/primitives.slint";
 
 export struct ProjectRow {
     name: string,
@@ -333,7 +333,14 @@ export component AppWindow inherits Window {
                 title: "Projects";
                 detail: root.project-root;
             }
-            ListView {
+            if root.projects.length == 0: PanelEmptyState {
+                x: 0px;
+                y: Theme.toolbar-height;
+                width: parent.width;
+                height: Math.max(0px, parent.height - Theme.toolbar-height);
+                message: "No projects yet. Click New Project to create your first one.";
+            }
+            if root.projects.length > 0: ListView {
                 x: 0px;
                 y: Theme.toolbar-height;
                 width: parent.width;
