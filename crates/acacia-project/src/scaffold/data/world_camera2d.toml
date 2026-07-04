@@ -1,0 +1,33 @@
+[node_file]
+id = "{tree_id}"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "{root_id}"
+name = "Root"
+dimension = "2d"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+
+[[node]]
+id = "{camera_id}"
+name = "Camera"
+parent = "{root_id}"
+dimension = "2d"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+
+[node.components.Camera2D]
+Zoom = 1.0
+BackgroundR = 0.08
+BackgroundG = 0.10
+BackgroundB = 0.14
+BackgroundA = 1.0
+Priority = 0

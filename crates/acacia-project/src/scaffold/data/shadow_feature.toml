@@ -1,0 +1,9 @@
+type = "AcaciaShadowFeature"
+order = 0
+atlas_size = 2048
+cascade_count = 4
+max_distance = 100.0
+depth_bias = 0.005
+slope_bias = 1.5
+cascade_split_lambda = 0.5
+quality = 1

@@ -1,0 +1,9 @@
+[node_file]
+id = "{tree_id}"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "{root_id}"
+name = "Root"
+dimension = "3d"

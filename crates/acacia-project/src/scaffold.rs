@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use acacia_engine_packages::{
-    managed_engine_package_defines, resolve_bundled_editor_build_profile, resolve_engine_packages,
+    bundled_template_presets, default_template_id, managed_engine_package_defines,
+    resolve_bundled_editor_build_profile, resolve_engine_packages,
 };
 
 mod asset_registry;
@@ -38,21 +39,6 @@ pub struct EnginePaths {
     pub source_generator_dll: Option<PathBuf>,
 }
 
-/// Which scaffold variant to emit. The variant controls the contents of
-/// `acacia.toml`'s `[engine.packages]` section and the startup world shape.
-/// Other scaffolded files are shared across templates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Template {
-    /// 3D-flavored default: empty `Root` node and 3D rendering package set.
-    #[default]
-    Default,
-
-    /// 2D-flavored: 2D rendering, physics, UI, input, audio, animation, camera,
-    /// navigation, and storage packages. The startup world contains a `Camera2D`
-    /// node ready to render.
-    Game2D,
-}
-
 /// Optional knobs for [`create_project`]. Use `ScaffoldOptions::default()` to
 /// keep prior behavior; set fields to customize.
 #[derive(Default)]
@@ -60,8 +46,10 @@ pub struct ScaffoldOptions<'a> {
     /// Overwrite the target directory if it already exists.
     pub force: bool,
 
-    /// Which template variant to scaffold.
-    pub template: Template,
+    /// Bundled template to scaffold, identified by its editor build profile
+    /// id (see `acacia_engine_packages::bundled_template_presets`). `None`
+    /// resolves to `acacia_engine_packages::default_template_id()`.
+    pub template_id: Option<String>,
 
     /// Skip the `git init` step that the scaffold runs at the end. Useful for
     /// projects that already live inside another repo or shouldn't have their
@@ -74,8 +62,22 @@ pub struct ScaffoldOptions<'a> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StartupWorld {
-    Empty3D,
+    /// Seeded 3D startup world: a `Root` node with a `Camera` (`Camera3D`)
+    /// and a `Directional Light` (`DirectionalLight3D`) child, so Play is
+    /// never a black Game View (finding N1). Used when the package set
+    /// includes `acacia-render3d`.
+    Camera3D,
+
+    /// Seeded 2D startup world: a `Root` node with a `Camera` (`Camera2D`)
+    /// child. Used when the package set includes `acacia-render2d` but not
+    /// `acacia-render3d`.
     Camera2D,
+
+    /// Bare startup world: a `Root` node only, no camera or light. Used when
+    /// the package set has neither `acacia-render2d` nor `acacia-render3d`,
+    /// so no rendering package supplies the seeded camera/light components'
+    /// descriptors.
+    Empty3D,
 }
 
 #[derive(Default)]
@@ -93,7 +95,9 @@ fn startup_world_for_packages(engine_packages: &[String]) -> StartupWorld {
     let has_render3d = engine_packages
         .iter()
         .any(|package| package == "acacia-render3d");
-    if has_render2d && !has_render3d {
+    if has_render3d {
+        StartupWorld::Camera3D
+    } else if has_render2d {
         StartupWorld::Camera2D
     } else {
         StartupWorld::Empty3D
@@ -141,14 +145,28 @@ pub fn create_project(
 ) -> Result<(), ProjectError> {
     let ScaffoldOptions {
         force,
-        template,
+        template_id,
         skip_git_init,
         engine_paths,
     } = options;
-    let (packages, startup_world) = match template {
-        Template::Default => (profile_requested_packages("3d")?, StartupWorld::Empty3D),
-        Template::Game2D => (profile_requested_packages("2d")?, StartupWorld::Camera2D),
+    let template_id = match template_id {
+        Some(id) => id,
+        None => default_template_id().map_err(|err| ProjectError::Other(err.to_string()))?,
     };
+    let presets =
+        bundled_template_presets().map_err(|err| ProjectError::Other(err.to_string()))?;
+    if !presets.iter().any(|preset| preset.id == template_id) {
+        let valid_ids = presets
+            .iter()
+            .map(|preset| preset.id.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(ProjectError::Other(format!(
+            "unknown template '{template_id}'. Valid templates: {valid_ids}"
+        )));
+    }
+    let packages = profile_requested_packages(&template_id)?;
+    let startup_world = startup_world_for_packages(&packages);
     create_project_package_driven(
         project_dir,
         name,
@@ -240,15 +258,18 @@ fn create_project_package_driven(
     }
 
     let world_contents = match startup_world {
-        StartupWorld::Empty3D => DEFAULT_NODE_TREE
+        StartupWorld::Camera3D => DEFAULT_WORLD_CAMERA3D
             .replace("{tree_id}", &tree_id.to_string())
             .replace("{root_id}", &root_id.to_string())
             .replace("{camera_id}", &camera_id.to_string())
             .replace("{light_id}", &light_id.to_string()),
-        StartupWorld::Camera2D => DEFAULT_NODE_TREE_2D
+        StartupWorld::Camera2D => DEFAULT_WORLD_CAMERA2D
             .replace("{tree_id}", &tree_id.to_string())
             .replace("{root_id}", &root_id.to_string())
             .replace("{camera_id}", &camera_id.to_string()),
+        StartupWorld::Empty3D => DEFAULT_WORLD_EMPTY3D
+            .replace("{tree_id}", &tree_id.to_string())
+            .replace("{root_id}", &root_id.to_string()),
     };
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
@@ -793,7 +814,7 @@ mod tests {
             &project_path,
             "template-2d",
             ScaffoldOptions {
-                template: Template::Game2D,
+                template_id: Some("2d".to_string()),
                 skip_git_init: true,
                 ..Default::default()
             },
@@ -828,7 +849,7 @@ mod tests {
             &project_path,
             "template-2d-world",
             ScaffoldOptions {
-                template: Template::Game2D,
+                template_id: Some("2d".to_string()),
                 skip_git_init: true,
                 ..Default::default()
             },
@@ -859,7 +880,7 @@ mod tests {
             &project_path,
             "template-default-world",
             ScaffoldOptions {
-                template: Template::Default,
+                template_id: Some("3d".to_string()),
                 skip_git_init: true,
                 ..Default::default()
             },
@@ -895,7 +916,7 @@ mod tests {
             &project_path,
             "template-2d-no-cs",
             ScaffoldOptions {
-                template: Template::Game2D,
+                template_id: Some("2d".to_string()),
                 skip_git_init: true,
                 ..Default::default()
             },
@@ -945,7 +966,7 @@ mod tests {
             &project_path,
             "template-2d-parse",
             ScaffoldOptions {
-                template: Template::Game2D,
+                template_id: Some("2d".to_string()),
                 skip_git_init: true,
                 ..Default::default()
             },
@@ -1110,6 +1131,138 @@ mod tests {
         assert!(packages.contains("acacia-render"));
         assert!(packages.contains("acacia-render3d"));
         assert!(!packages.contains("acacia-render2d"));
+    }
+
+    #[test]
+    fn package_driven_scaffold_with_no_rendering_packages_writes_empty3d_world() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("package-driven-empty");
+
+        create_project_with_packages(
+            &project_path,
+            "package-driven-empty",
+            PackageScaffoldOptions {
+                engine_packages: vec!["acacia-storage".to_string()],
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let world =
+            std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
+        assert!(
+            world.contains("[node.transform_3d]") || !world.contains("[node.transform_2d]"),
+            "world without a rendering package must not use a 2D transform"
+        );
+        assert!(
+            !world.contains("[node.components.Camera3D]"),
+            "world without acacia-render3d must not seed a Camera3D component"
+        );
+        assert!(
+            !world.contains("[node.components.Camera2D]"),
+            "world without acacia-render2d must not seed a Camera2D component"
+        );
+        assert!(
+            !world.contains("[node.components.DirectionalLight3D]"),
+            "world without acacia-render3d must not seed a DirectionalLight3D component"
+        );
+
+        let parsed: Result<toml::Value, _> = toml::from_str(&world);
+        assert!(parsed.is_ok(), "empty 3D world must parse as valid TOML");
+    }
+
+    #[test]
+    fn package_driven_scaffold_with_render3d_packages_writes_camera3d_world() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("package-driven-3d");
+
+        create_project_with_packages(
+            &project_path,
+            "package-driven-3d",
+            PackageScaffoldOptions {
+                engine_packages: vec!["acacia-render3d".to_string()],
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let world =
+            std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
+        assert!(world.contains("[node.components.Camera3D]"));
+        assert!(world.contains("[node.components.DirectionalLight3D]"));
+    }
+
+    #[test]
+    fn no_template_id_resolves_to_the_default_3d_preset() {
+        let dir = tempfile::tempdir().unwrap();
+        let default_path = dir.path().join("no-template-id");
+        let explicit_path = dir.path().join("explicit-3d");
+
+        create_project(
+            &default_path,
+            "no-template-id",
+            ScaffoldOptions {
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        create_project(
+            &explicit_path,
+            "explicit-3d",
+            ScaffoldOptions {
+                template_id: Some("3d".to_string()),
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let default_manifest =
+            crate::manifest::ProjectManifest::load(&default_path).unwrap();
+        let explicit_manifest =
+            crate::manifest::ProjectManifest::load(&explicit_path).unwrap();
+        assert_eq!(
+            default_manifest.engine.packages.enabled,
+            explicit_manifest.engine.packages.enabled,
+            "template_id: None must scaffold the same package set as Some(\"3d\")"
+        );
+
+        let default_world =
+            std::fs::read_to_string(default_path.join("assets/worlds/main.acacia")).unwrap();
+        let explicit_world =
+            std::fs::read_to_string(explicit_path.join("assets/worlds/main.acacia")).unwrap();
+        assert!(default_world.contains("[node.components.Camera3D]"));
+        assert!(explicit_world.contains("[node.components.Camera3D]"));
+    }
+
+    #[test]
+    fn create_project_rejects_an_unknown_template_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("unknown-template");
+
+        let err = create_project(
+            &project_path,
+            "unknown-template",
+            ScaffoldOptions {
+                template_id: Some("does-not-exist".to_string()),
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap_err();
+
+        let message = err.to_string();
+        assert!(
+            message.contains("does-not-exist"),
+            "error must name the unknown template: {message}"
+        );
+        assert!(
+            message.contains("3d") && message.contains("2d"),
+            "error must list the valid template ids: {message}"
+        );
     }
 
     #[test]
