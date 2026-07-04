@@ -834,4 +834,32 @@ mod tests {
             .iter()
             .all(|row| !(row.is_header && row.name.as_str().contains("Platform"))));
     }
+
+    /// INVARIANT (dogfood finding X3): Slint 1.16's `ListView`/`Flickable`
+    /// only moves its viewport on `TouchPhase::Moved`, so a lone discrete
+    /// wheel notch (`Started` with no follow-up `Moved`) never scrolls it.
+    /// Both launcher lists bypass this with a raw `scroll-event` (the
+    /// project list on its row's own TouchArea; the package list, which has
+    /// no full-row TouchArea, via a local `WheelScrollArea` wrapper).
+    #[test]
+    fn launcher_lists_have_a_wheel_scroll_workaround() {
+        let ui_src = include_str!("../ui/main.slint");
+
+        assert!(
+            ui_src.contains("component WheelScrollArea inherits TouchArea"),
+            "main.slint must define the wheel-scroll wrapper for rows with no \
+             full-row TouchArea of their own"
+        );
+        assert_eq!(
+            ui_src.matches("scroll-event(event) => {").count(),
+            2,
+            "expected 2 scroll-event handlers: WheelScrollArea's own, and the \
+             project list row's TouchArea gaining one directly"
+        );
+        assert_eq!(
+            ui_src.matches("WheelScrollArea {").count(),
+            1,
+            "the package list row must drop in the WheelScrollArea wrapper"
+        );
+    }
 }

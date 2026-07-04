@@ -467,6 +467,12 @@ component ComboOptionItem inherits Rectangle {
     in property <bool> selected: false;
     in property <length> text-size: Theme.font-label;
     callback clicked;
+    // X3: forwarded so this row's TouchArea can clamp a wheel delta into
+    // range without knowing the enclosing ListView's name.
+    in property <length> list-viewport-y;
+    in property <length> list-viewport-height;
+    in property <length> list-visible-height;
+    callback scrolled(length);
 
     height: 26px;
     background: option-touch.has-hover
@@ -490,6 +496,16 @@ component ComboOptionItem inherits Rectangle {
         mouse-cursor: MouseCursor.pointer;
         clicked => {
             root.clicked();
+        }
+        // X3: bypasses Slint 1.16's ListView/Flickable wheel gap; this
+        // TouchArea already covers the full row so its raw scroll-event
+        // (phase-agnostic) reaches every discrete wheel tick.
+        scroll-event(event) => {
+            root.scrolled(Math.max(
+                Math.min(0px, root.list-viewport-y + event.delta-y),
+                -(Math.max(0px, root.list-viewport-height - root.list-visible-height)),
+            ));
+            accept
         }
     }
 }
@@ -563,7 +579,7 @@ export component ComboField inherits Rectangle {
             border-width: 1px;
             clip: true;
 
-            ListView {
+            combo-list := ListView {
                 width: 100%;
                 height: 100%;
 
@@ -572,9 +588,17 @@ export component ComboField inherits Rectangle {
                     label: option;
                     text-size: root.text-size;
                     selected: index == root.selected-index;
+                    // X3: forwarded so this row's TouchArea can clamp a wheel
+                    // delta into range without knowing the list's name.
+                    list-viewport-y: combo-list.viewport-y;
+                    list-viewport-height: combo-list.viewport-height;
+                    list-visible-height: combo-list.visible-height;
                     clicked => {
                         root.selected(option, index);
                         menu.close();
+                    }
+                    scrolled(y) => {
+                        combo-list.viewport-y = y;
                     }
                 }
             }
@@ -659,5 +683,42 @@ export component RowIconButton inherits Rectangle {
         y: root.height + 5px;
         text: root.effective-tooltip;
         shown: touch.has-hover;
+    }
+}
+
+// Bypasses Slint 1.16's ListView/Flickable wheel-scroll gap (X3): a discrete
+// mouse-wheel notch is delivered as a lone `TouchPhase::Started` event with no
+// follow-up `Moved`, which Flickable's built-in handling arms but never
+// applies to the viewport, so the list never visibly scrolls (touchpad/smooth
+// scroll works fine because it generates real `Moved` events). A raw
+// `TouchArea.scroll-event` fires on every wheel tick regardless of phase --
+// exactly what viewport.slint already relies on for zoom -- so this forwards
+// `delta-y` straight into the target ListView's `viewport-y`, clamped to the
+// same bounds Flickable itself uses.
+//
+// A `ListView` may only have a single `for` as its direct child (the Slint
+// compiler rejects any sibling), so this cannot sit next to the `for` -- it
+// must be instantiated INSIDE the row template the `for` produces, as the
+// FIRST child there (before the row's own interactive content). Slint
+// hit-tests siblings front-to-back in reverse declaration order, so the row's
+// own controls (declared after) keep first claim on clicks and their own
+// scroll-event handling; this only catches wheel ticks (and empty space) the
+// row doesn't claim, so it never steals a click. The row template must
+// forward `target-viewport-*` from its call site (which owns the named
+// `ListView`) and apply `scrolled` back to that ListView's `viewport-y`.
+export component WheelScrollArea inherits TouchArea {
+    in property <length> target-viewport-y;
+    in property <length> target-viewport-height;
+    in property <length> target-visible-height;
+    callback scrolled(length);
+
+    width: 100%;
+    height: 100%;
+    scroll-event(event) => {
+        root.scrolled(Math.max(
+            Math.min(0px, root.target-viewport-y + event.delta-y),
+            -(Math.max(0px, root.target-viewport-height - root.target-visible-height)),
+        ));
+        accept
     }
 }

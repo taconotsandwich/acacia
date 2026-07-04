@@ -1,6 +1,6 @@
 import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, TooltipBubble } from "../widgets.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, TooltipBubble, WheelScrollArea } from "../widgets.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -232,6 +232,12 @@ component ReferenceOptionItem inherits Rectangle {
     callback chosen;
     // Fired for a folder branch: toggle its expanded state.
     callback toggled;
+    // X3: forwards a raw wheel-scroll delta to the enclosing ListView; see
+    // option-touch's scroll-event below and the usage site's `list-viewport-*`.
+    in property <length> list-viewport-y;
+    in property <length> list-viewport-height;
+    in property <length> list-visible-height;
+    callback scrolled(length);
 
     property <bool> is-none: !root.option.is-folder && root.option.value == "";
     // Tree indent: each depth step plus the shared leading content inset, so the
@@ -330,6 +336,15 @@ component ReferenceOptionItem inherits Rectangle {
             } else {
                 root.chosen();
             }
+        }
+        // X3: bypasses Slint 1.16's ListView/Flickable wheel gap; this TouchArea
+        // already covers the full row so its raw scroll-event reaches every tick.
+        scroll-event(event) => {
+            root.scrolled(Math.max(
+                Math.min(0px, root.list-viewport-y + event.delta-y),
+                -(Math.max(0px, root.list-viewport-height - root.list-visible-height)),
+            ));
+            accept
         }
     }
 }
@@ -652,7 +667,7 @@ component ObjectReferenceField inherits Rectangle {
                 height: Math.max(0px, parent.height - 56px);
                 clip: true;
 
-                ListView {
+                option-list := ListView {
                     width: 100%;
                     height: 100%;
 
@@ -662,12 +677,20 @@ component ObjectReferenceField inherits Rectangle {
                         // Only a selectable leaf highlights as the current value;
                         // folder rows carry a path in `value` and never match.
                         selected: !option.is-folder && option.value == root.raw-value;
+                        // X3: forwarded so this row's TouchArea can clamp a wheel
+                        // delta into range without knowing the list's name.
+                        list-viewport-y: option-list.viewport-y;
+                        list-viewport-height: option-list.viewport-height;
+                        list-visible-height: option-list.visible-height;
                         chosen => {
                             root.selected(option.value);
                             picker.close();
                         }
                         toggled => {
                             EditorBridge.reference-toggle-folder(option.value);
+                        }
+                        scrolled(y) => {
+                            option-list.viewport-y = y;
                         }
                     }
                 }
@@ -2208,12 +2231,32 @@ component FieldEditorRow inherits Rectangle {
 component InspectorDataRow inherits Rectangle {
     in property <InspectorRow> item;
     in property <string> target-type;
+    // X3: forwards a raw wheel-scroll delta to the enclosing ListView; see the
+    // WheelScrollArea below and the usage site's `list-viewport-*`.
+    in property <length> list-viewport-y;
+    in property <length> list-viewport-height;
+    in property <length> list-visible-height;
+    callback scrolled(length);
 
     property <bool> section-row: root.item.editor-kind == "section-header" || root.item.editor-kind == "ui-section-header" || root.item.editor-kind == "ui-style-section";
     property <bool> ui-authoring-action-row: root.item.editor-kind == "ui-authoring-action-row";
     property <bool> stacked-value: root.width < 360px && !root.section-row && !root.ui-authoring-action-row && root.item.editor-kind != "ui-element" && root.item.editor-kind != "bool";
 
     height: root.section-row ? 34px : (root.ui-authoring-action-row ? 34px : (root.item.editor-kind == "ui-element" ? 30px : (root.stacked-value ? 54px : 32px)));
+
+    // X3: bypasses Slint 1.16's ListView/Flickable wheel gap. Declared FIRST so
+    // it sits behind every branch below in hit-testing (Slint tests siblings
+    // front-to-back in reverse declaration order) -- it only catches wheel
+    // ticks (and empty space) the row's own field widgets don't claim, so it
+    // never steals a click from them.
+    WheelScrollArea {
+        target-viewport-y: root.list-viewport-y;
+        target-viewport-height: root.list-viewport-height;
+        target-visible-height: root.list-visible-height;
+        scrolled(y) => {
+            root.scrolled(y);
+        }
+    }
 
     if root.item.editor-kind == "section-header": SectionHeader {
         width: 100%;
@@ -2257,6 +2300,12 @@ component InspectorDataRow inherits Rectangle {
 component ComponentOptionItem inherits Rectangle {
     in property <ComponentOptionRow> option;
     callback clicked;
+    // X3: forwards a raw wheel-scroll delta to the enclosing ListView; see
+    // option-touch's scroll-event below and the usage site's `list-viewport-*`.
+    in property <length> list-viewport-y;
+    in property <length> list-viewport-height;
+    in property <length> list-visible-height;
+    callback scrolled(length);
 
     height: 38px;
     background: option-touch.has-hover ? Theme.hover-bg : transparent;
@@ -2317,6 +2366,15 @@ component ComponentOptionItem inherits Rectangle {
         mouse-cursor: MouseCursor.pointer;
         clicked => {
             root.clicked();
+        }
+        // X3: bypasses Slint 1.16's ListView/Flickable wheel gap; this TouchArea
+        // already covers the full row so its raw scroll-event reaches every tick.
+        scroll-event(event) => {
+            root.scrolled(Math.max(
+                Math.min(0px, root.list-viewport-y + event.delta-y),
+                -(Math.max(0px, root.list-viewport-height - root.list-visible-height)),
+            ));
+            accept
         }
     }
 }
@@ -2447,16 +2505,24 @@ component ComponentPickerButton inherits Rectangle {
                 height: Math.max(0px, parent.height - 94px);
                 clip: true;
 
-                if EditorBridge.component-options.length > 0: ListView {
+                if EditorBridge.component-options.length > 0: component-list := ListView {
                     width: 100%;
                     height: 100%;
 
                     for option in EditorBridge.component-options: ComponentOptionItem {
                         width: parent.width;
                         option: option;
+                        // X3: forwarded so this row's TouchArea can clamp a wheel
+                        // delta into range without knowing the list's name.
+                        list-viewport-y: component-list.viewport-y;
+                        list-viewport-height: component-list.viewport-height;
+                        list-visible-height: component-list.visible-height;
                         clicked => {
                             EditorBridge.attach-component(option.kind, option.value);
                             component-picker.close();
+                        }
+                        scrolled(y) => {
+                            component-list.viewport-y = y;
                         }
                     }
                 }
@@ -2570,7 +2636,7 @@ export component InspectorPanel inherits Rectangle {
         }
     }
 
-    if EditorBridge.has-inspector-selection: ListView {
+    if EditorBridge.has-inspector-selection: inspector-list := ListView {
         x: 0;
         y: root.content-y;
         width: 100%;
@@ -2591,6 +2657,14 @@ export component InspectorPanel inherits Rectangle {
             width: parent.width;
             item: row;
             target-type: EditorBridge.inspector-target-type;
+            // X3: forwarded so each row's wheel-catcher can clamp a delta into
+            // range without knowing the list's name.
+            list-viewport-y: inspector-list.viewport-y;
+            list-viewport-height: inspector-list.viewport-height;
+            list-visible-height: inspector-list.visible-height;
+            scrolled(y) => {
+                inspector-list.viewport-y = y;
+            }
         }
     }
 

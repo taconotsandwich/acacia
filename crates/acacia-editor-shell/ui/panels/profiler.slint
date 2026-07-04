@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { FlatButton, MonoCheck, PanelScopeHeader } from "../widgets.slint";
+import { FlatButton, MonoCheck, PanelScopeHeader, WheelScrollArea } from "../widgets.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -116,11 +116,21 @@ export component ProfilerPanel inherits Rectangle {
                     vertical-alignment: center;
                     x: Theme.spacing-tight;
                 }
-                ListView {
+                phase-list := ListView {
                     vertical-stretch: 1;
                     for row in EditorBridge.phase-rows: Rectangle {
                         width: parent.width;
                         height: Theme.row-height;
+                        // X3: rows are display-only (no click handling), so the
+                        // wheel-catcher can sit behind the whole row.
+                        WheelScrollArea {
+                            target-viewport-y: phase-list.viewport-y;
+                            target-viewport-height: phase-list.viewport-height;
+                            target-visible-height: phase-list.visible-height;
+                            scrolled(y) => {
+                                phase-list.viewport-y = y;
+                            }
+                        }
                         HorizontalLayout {
                             padding-left: 4px;
                             padding-right: 4px;
@@ -178,11 +188,20 @@ export component ProfilerPanel inherits Rectangle {
                         vertical-alignment: center;
                         x: Theme.spacing-tight;
                     }
-                    ListView {
+                    system-list := ListView {
                         vertical-stretch: 1;
                         for row in EditorBridge.system-rows: Rectangle {
                             width: parent.width;
                             height: Theme.row-height;
+                            // X3: rows are display-only; see phase-list above.
+                            WheelScrollArea {
+                                target-viewport-y: system-list.viewport-y;
+                                target-viewport-height: system-list.viewport-height;
+                                target-visible-height: system-list.visible-height;
+                                scrolled(y) => {
+                                    system-list.viewport-y = y;
+                                }
+                            }
                             HorizontalLayout {
                                 padding-left: 4px;
                                 padding-right: 4px;
@@ -236,11 +255,20 @@ export component ProfilerPanel inherits Rectangle {
                         vertical-alignment: center;
                         x: Theme.spacing-tight;
                     }
-                    ListView {
+                    span-list := ListView {
                         vertical-stretch: 1;
                         for row in EditorBridge.span-rows: Rectangle {
                             width: parent.width;
                             height: Theme.row-height;
+                            // X3: rows are display-only; see phase-list above.
+                            WheelScrollArea {
+                                target-viewport-y: span-list.viewport-y;
+                                target-viewport-height: span-list.viewport-height;
+                                target-visible-height: span-list.visible-height;
+                                scrolled(y) => {
+                                    span-list.viewport-y = y;
+                                }
+                            }
                             HorizontalLayout {
                                 padding-left: 4px + row.depth * Theme.indent-step;
                                 padding-right: 4px;
@@ -297,11 +325,20 @@ export component ProfilerPanel inherits Rectangle {
                         vertical-alignment: center;
                         x: Theme.spacing-tight;
                     }
-                    ListView {
+                    gpu-pass-list := ListView {
                         vertical-stretch: 1;
                         for row in EditorBridge.gpu-pass-rows: Rectangle {
                             width: parent.width;
                             height: Theme.row-height;
+                            // X3: rows are display-only; see phase-list above.
+                            WheelScrollArea {
+                                target-viewport-y: gpu-pass-list.viewport-y;
+                                target-viewport-height: gpu-pass-list.viewport-height;
+                                target-visible-height: gpu-pass-list.visible-height;
+                                scrolled(y) => {
+                                    gpu-pass-list.viewport-y = y;
+                                }
+                            }
                             HorizontalLayout {
                                 padding-left: 4px;
                                 padding-right: 4px;

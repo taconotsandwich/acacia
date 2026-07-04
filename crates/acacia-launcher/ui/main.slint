@@ -102,10 +102,47 @@ component LabelField inherits Rectangle {
     }
 }
 
+// Bypasses Slint 1.16's ListView/Flickable wheel-scroll gap (X3): a discrete
+// mouse-wheel notch arrives as a lone `TouchPhase::Started` event with no
+// follow-up `Moved`, which Flickable's built-in handling arms but never
+// applies to the viewport, so the list never visibly scrolls (smooth/touchpad
+// scroll works because it generates real `Moved` events). A raw
+// `TouchArea.scroll-event` fires on every wheel tick regardless of phase, so
+// this forwards `delta-y` straight into the target ListView's `viewport-y`,
+// clamped to the same bounds Flickable itself uses.
+//
+// Instantiate as the FIRST child inside the target `ListView`, before its row
+// content: Slint hit-tests siblings front-to-back in reverse declaration
+// order, so rows declared after this keep first claim on clicks; this only
+// catches wheel ticks (and empty space) the rows don't claim.
+component WheelScrollArea inherits TouchArea {
+    in property <length> target-viewport-y;
+    in property <length> target-viewport-height;
+    in property <length> target-visible-height;
+    callback scrolled(length);
+
+    width: 100%;
+    height: 100%;
+    scroll-event(event) => {
+        root.scrolled(Math.max(
+            Math.min(0px, root.target-viewport-y + event.delta-y),
+            -(Math.max(0px, root.target-viewport-height - root.target-visible-height)),
+        ));
+        accept
+    }
+}
+
 component ProjectCard inherits Rectangle {
     in property <ProjectRow> project;
     in property <bool> selected;
+    // Forwarded from the enclosing ListView so this row's TouchArea can
+    // clamp a wheel delta into range without the row knowing the list's
+    // name (X3 sweep; see WheelScrollArea above).
+    in property <length> list-viewport-y;
+    in property <length> list-viewport-height;
+    in property <length> list-visible-height;
     callback clicked;
+    callback scrolled(length);
 
     height: Theme.row-height * 2 + Theme.spacing-loose;
     vertical-stretch: 0;
@@ -163,12 +200,31 @@ component ProjectCard inherits Rectangle {
         clicked => {
             root.clicked();
         }
+        // X3: this TouchArea already covers the full row and sits in front
+        // of the enclosing ListView's Flickable in hit-testing, so its raw
+        // scroll-event (phase-agnostic, unlike Flickable's discrete-wheel
+        // handling) reaches every tick.
+        scroll-event(event) => {
+            root.scrolled(Math.max(
+                Math.min(0px, root.list-viewport-y + event.delta-y),
+                -(Math.max(0px, root.list-viewport-height - root.list-visible-height)),
+            ));
+            accept
+        }
     }
 }
 
 component PackageCard inherits Rectangle {
     in property <PackageRow> package;
+    // Forwarded from the enclosing ListView (X3 sweep; see WheelScrollArea
+    // above). This row has no full-row TouchArea of its own -- only its
+    // Add/Remove button is interactive -- so the wheel-catcher below is a
+    // new element rather than an existing handler gaining one.
+    in property <length> list-viewport-y;
+    in property <length> list-viewport-height;
+    in property <length> list-visible-height;
     callback apply(bool);
+    callback scrolled(length);
 
     // Section-header rows (N5) are slim, non-interactive dividers that carry
     // just a caption in `name`; everything else below only applies to real
@@ -176,6 +232,18 @@ component PackageCard inherits Rectangle {
     height: root.package.is-header ? Theme.row-height : (Theme.row-height * 2 + Theme.spacing-loose);
     vertical-stretch: 0;
     background: root.package.is-header ? Theme.header-bg : Theme.panel-bg;
+
+    // Declared first (behind, in Slint's front-to-back hit-testing) so the
+    // Add/Remove button below keeps first claim on clicks; this only catches
+    // wheel ticks (and empty space) the button doesn't claim.
+    WheelScrollArea {
+        target-viewport-y: root.list-viewport-y;
+        target-viewport-height: root.list-viewport-height;
+        target-visible-height: root.list-visible-height;
+        scrolled(y) => {
+            root.scrolled(y);
+        }
+    }
 
     Rectangle {
         y: parent.height - 1px;
@@ -391,7 +459,7 @@ export component AppWindow inherits Window {
                 height: Math.max(0px, parent.height - Theme.toolbar-height);
                 message: "No projects yet. Click New Project to create your first one.";
             }
-            if root.projects.length > 0: ListView {
+            if root.projects.length > 0: project-list := ListView {
                 x: 0px;
                 y: Theme.toolbar-height;
                 width: parent.width;
@@ -400,9 +468,17 @@ export component AppWindow inherits Window {
                     width: 340px;
                     project: project;
                     selected: root.selected-index == index;
+                    // X3 sweep: same discrete-wheel gap as the wizard package
+                    // list below; see ProjectCard's `touch` TouchArea.
+                    list-viewport-y: project-list.viewport-y;
+                    list-viewport-height: project-list.viewport-height;
+                    list-visible-height: project-list.visible-height;
                     clicked => {
                         root.selected-index = index;
                         root.select-project(index);
+                    }
+                    scrolled(y) => {
+                        project-list.viewport-y = y;
                     }
                 }
             }
@@ -731,14 +807,22 @@ export component AppWindow inherits Window {
                     height: 1px;
                     background: Theme.border;
                 }
-                ListView {
+                package-list := ListView {
                     width: 100%;
                     height: 100%;
                     for package in root.create-package-rows: PackageCard {
                         width: Math.max(0px, right_pane.width);
                         package: package;
+                        // L3/X3: discrete wheel ticks never move ListView's
+                        // built-in Flickable; see PackageCard's WheelScrollArea.
+                        list-viewport-y: package-list.viewport-y;
+                        list-viewport-height: package-list.viewport-height;
+                        list-visible-height: package-list.visible-height;
                         apply(enabled) => {
                             root.toggle-create-package(package.option-index, enabled);
+                        }
+                        scrolled(y) => {
+                            package-list.viewport-y = y;
                         }
                     }
                 }
