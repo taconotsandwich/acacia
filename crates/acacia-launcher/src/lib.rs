@@ -5,9 +5,9 @@ use std::process::{Child, Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use acacia_engine_packages::{
-    catalog, editor_package_manifest_candidates_from_executable, enabled_platform_build_targets,
-    resolve_bundled_editor_build_profile, resolve_engine_packages, EditorPackageBuildManifest,
-    EnginePackageDomain, EnginePackageKind,
+    bundled_template_presets, catalog, editor_package_manifest_candidates_from_executable,
+    enabled_platform_build_targets, resolve_bundled_editor_build_profile, resolve_engine_packages,
+    EditorPackageBuildManifest, EnginePackageDomain, EnginePackageKind,
 };
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_project::scaffold::PackageScaffoldOptions;
@@ -541,11 +541,20 @@ pub fn package_options_for_selection_with_editor_manifest(
         .collect())
 }
 
-/// Launcher-facing template presets, backed by the same bundled editor build
-/// profiles the CLI's `--template default|3d|2d` flag resolves to. Returned as
-/// (id, display name) pairs in menu order.
-pub fn template_presets() -> &'static [(&'static str, &'static str)] {
-    &[("3d", "Default (3D)"), ("2d", "2D")]
+/// Launcher-facing template presets, backed by the bundled editor build
+/// profiles' `[template]` metadata (the same profiles the CLI's `--template`
+/// flag resolves to). Returned as (id, display name) pairs in menu order.
+pub fn template_presets() -> Result<Vec<(String, String)>, LauncherError> {
+    Ok(bundled_template_presets()?
+        .into_iter()
+        .map(|preset| (preset.id, preset.label))
+        .collect())
+}
+
+/// The template preset the New Project wizard selects by default, backed by
+/// the bundled editor build profiles' `[template]` metadata.
+pub fn default_template_id() -> Result<String, LauncherError> {
+    Ok(acacia_engine_packages::default_template_id()?)
 }
 
 /// Resolve a template preset id to its bundled package set, for the wizard's
@@ -1064,10 +1073,19 @@ mod tests {
 
     #[test]
     fn template_presets_ids_resolve_to_the_same_packages_as_the_cli_templates() {
-        for (id, _name) in template_presets() {
-            let packages = packages_for_template(id).unwrap();
-            assert_eq!(&packages, &profile_packages(id));
+        for (id, _name) in template_presets().unwrap() {
+            let packages = packages_for_template(&id).unwrap();
+            assert_eq!(&packages, &profile_packages(&id));
         }
+    }
+
+    #[test]
+    fn default_template_id_is_one_of_the_template_presets() {
+        let default_id = default_template_id().unwrap();
+        assert!(template_presets()
+            .unwrap()
+            .iter()
+            .any(|(id, _name)| *id == default_id));
     }
 
     #[test]

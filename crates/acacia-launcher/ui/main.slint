@@ -29,6 +29,15 @@ export struct PackageRow {
     option-index: int,
 }
 
+// One New Project wizard template button, sourced from the bundled editor
+// build profiles' `[template]` metadata
+// (`acacia_engine_packages::bundled_template_presets`). `id` is the profile id
+// passed to `apply-template-preset`; `label` is the button text.
+export struct TemplatePresetRow {
+    id: string,
+    label: string,
+}
+
 component LabelField inherits Rectangle {
     in property <string> label;
     in-out property <string> value;
@@ -270,6 +279,9 @@ export component AppWindow inherits Window {
     in-out property <bool> create-mode: false;
     in-out property <string> create-error;
     in property <string> new-project-preview;
+    // The New Project wizard's template buttons, seeded once at startup from
+    // `acacia_launcher::template_presets`.
+    in property <[TemplatePresetRow]> template-presets;
     in-out property <[PackageRow]> create-package-rows;
     in-out property <string> package-filter;
     in property <string> selected-name;
@@ -674,18 +686,11 @@ export component AppWindow inherits Window {
                         font-family: Theme.ui-font;
                         vertical-alignment: center;
                     }
-                    FlatButtonChrome {
-                        text: "Default (3D)";
+                    for preset in root.template-presets: FlatButtonChrome {
+                        text: preset.label;
                         prominent: true;
                         clicked => {
-                            root.apply-template-preset("3d");
-                        }
-                    }
-                    FlatButtonChrome {
-                        text: "2D";
-                        prominent: true;
-                        clicked => {
-                            root.apply-template-preset("2d");
+                            root.apply-template-preset(preset.id);
                         }
                     }
                     Rectangle {

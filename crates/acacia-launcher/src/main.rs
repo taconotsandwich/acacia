@@ -5,11 +5,11 @@ use std::rc::Rc;
 
 use acacia_engine_packages::EditorPackageBuildManifest;
 use acacia_launcher::{
-    active_session_pid, create_project, current_editor_package_manifest, delete_project,
-    launch_project, package_options_for_selection_with_editor_manifest, packages_for_template,
-    register_project, reveal_project, scan_projects_with_editor_manifest, set_project_root,
-    slug_from_project_name, unregister_project, LauncherConfig, LauncherStore, ProjectInfo,
-    ProjectPackageInfo, SystemTrash,
+    active_session_pid, create_project, current_editor_package_manifest, default_template_id,
+    delete_project, launch_project, package_options_for_selection_with_editor_manifest,
+    packages_for_template, register_project, reveal_project, scan_projects_with_editor_manifest,
+    set_project_root, slug_from_project_name, template_presets, unregister_project,
+    LauncherConfig, LauncherStore, ProjectInfo, ProjectPackageInfo, SystemTrash,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -45,10 +45,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let window = AppWindow::new()?;
     install_wheel_scroll_hook(window.window());
+    seed_template_presets(&window);
     bind_callbacks(&window, state.clone());
     refresh_window(&window, state.clone(), "Ready");
     window.run()?;
     Ok(())
+}
+
+/// Seed the New Project wizard's template buttons from the bundled editor
+/// build profiles' `[template]` metadata (`acacia_launcher::template_presets`).
+/// The preset list is static engine data, not launcher state, so it is seeded
+/// once at startup rather than each time the wizard opens.
+fn seed_template_presets(window: &AppWindow) {
+    let rows = template_presets()
+        .map(|presets| {
+            presets
+                .into_iter()
+                .map(|(id, label)| TemplatePresetRow {
+                    id: id.into(),
+                    label: label.into(),
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_else(|err| {
+            eprintln!("acacia-launcher: loading bundled template presets failed: {err}");
+            Vec::new()
+        });
+    window.set_template_presets(ModelRc::new(VecModel::from(rows)));
 }
 
 fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
@@ -96,13 +119,33 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
     let weak = window.as_weak();
     let callback_state = state.clone();
     window.on_start_create_project(move || {
-        let (rows, project_root) = {
+        let (rows, project_root, status) = {
             let mut state = callback_state.borrow_mut();
-            state.create_packages.clear();
+            // Seed the wizard with the default template's packages instead of
+            // clearing the selection: an untouched wizard used to scaffold
+            // with `[engine.packages] enabled = []` while the scaffold still
+            // seeded a 3D startup world (Camera3D + DirectionalLight3D), so a
+            // project created without ever clicking a template button opened
+            // with missing-component-descriptor warnings (the "Default (3D)"
+            // button looked selected but was display-only until clicked).
+            let status = match default_template_id().and_then(|id| packages_for_template(&id)) {
+                Ok(packages) => {
+                    state.create_packages = packages.into_iter().collect();
+                    "Choose packages for a new project".to_string()
+                }
+                Err(err) => {
+                    state.create_packages.clear();
+                    format!("Default template failed to load: {err}")
+                }
+            };
             state.create_filter.clear();
             refresh_create_package_options(&mut state);
             let rows = build_create_package_rows(&state);
-            (rows, state.config.project_root.display().to_string())
+            (
+                rows,
+                state.config.project_root.display().to_string(),
+                status,
+            )
         };
         if let Some(window) = weak.upgrade() {
             window.set_create_mode(true);
@@ -112,7 +155,7 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
             window.set_project_root_input(project_root.into());
             window.set_package_filter(SharedString::new());
             window.set_create_package_rows(ModelRc::new(VecModel::from(rows)));
-            window.set_status_message("Choose packages for a new project".into());
+            window.set_status_message(status.into());
         }
     });
 
