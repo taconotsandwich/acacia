@@ -63,10 +63,17 @@ impl ViewportRenderer {
 
     #[cfg(feature = "editor-package-acacia-render2d")]
     fn camera2d_count(&self) -> usize {
+        // Exclude the editor's own hidden 2D navigation camera, mirroring the
+        // filter every other census in this file already applies (`active_camera3d`,
+        // `runtime_camera_status`'s inline Camera3D fallback, `active_runtime_camera2d`).
+        // Without it, a pure-3D scene with zero authored Camera2D nodes still
+        // reported "Camera2D 1" here (finding E18).
         self.app
             .world
             .iter_all_instances::<acacia_render2d::Camera2D>()
-            .len()
+            .into_iter()
+            .filter(|(entity, _)| *entity != self.editor_camera_2d)
+            .count()
     }
 
     #[cfg(not(feature = "editor-package-acacia-render2d"))]
