@@ -5533,3 +5533,36 @@ fn wheel_scroll_hook_is_installed_on_every_editor_window() {
         "every floating panel window must install the wheel-scroll hook"
     );
 }
+
+/// INVARIANT (log auto-scroll yank): the `changed row-count` auto-scroll
+/// (finding E24) must only snap the log list to its newest entry while the
+/// user is still pinned to the bottom -- otherwise a row streamed in during
+/// Play mode yanks the view out from under anyone scrolled up to read a past
+/// entry. `pinned-to-bottom` is maintained from `log-list`'s own `changed
+/// viewport-y`, and a Slint element may only have a single `changed` block
+/// per property, so that block must be the sole one on `viewport-y`.
+#[test]
+fn log_auto_scroll_only_snaps_while_pinned_to_bottom() {
+    let log_src = include_str!("../../ui/panels/log.slint");
+
+    assert!(
+        log_src.contains("property <bool> pinned-to-bottom: true;"),
+        "log.slint must track whether the view is pinned to the bottom, defaulting to true"
+    );
+    assert_eq!(
+        log_src.matches("changed viewport-y => {").count(),
+        1,
+        "log-list may only have a single `changed viewport-y` block"
+    );
+    assert!(
+        log_src.contains(
+            "root.pinned-to-bottom = log-list.viewport-y\n                    <= (log-list.visible-height - log-list.viewport-height) + 4px;"
+        ),
+        "the changed viewport-y block must derive pinned-to-bottom from an at-or-below-the-\
+         bottom-bound comparison (viewport-y is 0 at top and most negative at bottom)"
+    );
+    assert!(
+        log_src.contains("if (root.pinned-to-bottom) {\n            log-list.viewport-y = min(0px, log-list.visible-height - log-list.viewport-height);\n        }"),
+        "the row-count auto-scroll snap must be gated on pinned-to-bottom"
+    );
+}
