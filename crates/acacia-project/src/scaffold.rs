@@ -211,6 +211,7 @@ fn create_project_package_driven(
     let tree_id = uuid::Uuid::new_v4();
     let root_id = uuid::Uuid::new_v4();
     let camera_id = uuid::Uuid::new_v4();
+    let light_id = uuid::Uuid::new_v4();
     let render_ids = RenderAssetIds::new();
 
     std::fs::create_dir_all(project_dir.join("assets/worlds"))?;
@@ -241,7 +242,9 @@ fn create_project_package_driven(
     let world_contents = match startup_world {
         StartupWorld::Empty3D => DEFAULT_NODE_TREE
             .replace("{tree_id}", &tree_id.to_string())
-            .replace("{root_id}", &root_id.to_string()),
+            .replace("{root_id}", &root_id.to_string())
+            .replace("{camera_id}", &camera_id.to_string())
+            .replace("{light_id}", &light_id.to_string()),
         StartupWorld::Camera2D => DEFAULT_NODE_TREE_2D
             .replace("{tree_id}", &tree_id.to_string())
             .replace("{root_id}", &root_id.to_string())
@@ -845,6 +848,42 @@ mod tests {
 
         let parsed: Result<toml::Value, _> = toml::from_str(&world);
         assert!(parsed.is_ok(), "2D world must parse as valid TOML");
+    }
+
+    #[test]
+    fn template_default_world_has_camera3d_node() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("template-default-world");
+
+        create_project(
+            &project_path,
+            "template-default-world",
+            ScaffoldOptions {
+                template: Template::Default,
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let world =
+            std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
+        assert!(
+            world.contains("[node.transform_3d]"),
+            "default 3D world must use a 3D transform"
+        );
+        assert!(
+            world.contains("[node.components.Camera3D]"),
+            "default 3D world must contain a Camera3D component so Play is not \
+             a black Game View (finding N1)"
+        );
+        assert!(
+            world.contains("[node.components.DirectionalLight3D]"),
+            "default 3D world must seed a directional light"
+        );
+
+        let parsed: Result<toml::Value, _> = toml::from_str(&world);
+        assert!(parsed.is_ok(), "default 3D world must parse as valid TOML");
     }
 
     #[test]

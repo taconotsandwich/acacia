@@ -60,6 +60,15 @@ done
 exit $exit_code
 "#;
 
+/// 3D-flavored startup world. A `Root` node plus a `Camera` and a
+/// `DirectionalLight` child, mirroring `DEFAULT_NODE_TREE_2D`'s camera +
+/// background seeding so a freshly scaffolded 3D project shows it's rendering
+/// (rather than a black Game View) before any mesh is added (finding N1). The
+/// camera sits behind the origin on -Z with an identity rotation: local +Z is
+/// the node's forward direction (see camera.rs's `view_matrix`), so it already
+/// looks back toward the origin without any rotation math. `ClearColor*`
+/// matches the 2D template's dark blue-gray for visual parity between the two
+/// startup worlds.
 pub(super) const DEFAULT_NODE_TREE: &str = r#"[node_file]
 id = "{tree_id}"
 name = "main"
@@ -69,6 +78,40 @@ format_version = 1
 id = "{root_id}"
 name = "Root"
 dimension = "3d"
+
+[[node]]
+id = "{camera_id}"
+name = "Camera"
+parent = "{root_id}"
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 1.0, -6.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.Camera3D]
+ClearMode = "SolidColor"
+ClearColorR = 0.08
+ClearColorG = 0.10
+ClearColorB = 0.14
+ClearColorA = 1.0
+
+[[node]]
+id = "{light_id}"
+name = "Directional Light"
+parent = "{root_id}"
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.DirectionalLight3D]
+color = [1.0, 1.0, 1.0]
+intensity = 1.0
+enabled = true
 "#;
 
 /// 2D-flavored startup world. One `Root` node and one `Camera` node, both
