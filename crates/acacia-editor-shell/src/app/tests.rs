@@ -5012,3 +5012,133 @@ fn asset_name_labels_show_a_full_name_tooltip_on_hover() {
         "the list row's name tooltip must show while its row is hovered"
     );
 }
+
+/// INVARIANT (finding E26): `FloatingPanelWindow`'s duplicated MenuBar is a
+/// macOS-only concession (per-OS-window menu bars), so it must be gated on a
+/// bridge flag set exactly once, from Rust, via `cfg!(target_os = "macos")` --
+/// never unconditionally instantiated, and never gated by a Slint-side OS
+/// check (which Slint has no portable way to express).
+#[test]
+fn floating_menu_bar_is_gated_to_macos() {
+    let bridge_src = include_str!("../../ui/bridge.slint");
+    let region_src = include_str!("../../ui/dock/region.slint");
+    let dock_floating_src = include_str!("dock_floating.rs");
+
+    assert!(
+        bridge_src.contains("in property <bool> floating-menu-bar-enabled;"),
+        "bridge.slint must declare the floating-menu-bar-enabled flag as an `in` property \
+         (Rust sets it, Slint only reads it)"
+    );
+    assert!(
+        region_src.contains("if EditorBridge.floating-menu-bar-enabled: MenuBar {"),
+        "FloatingPanelWindow must gate its MenuBar on floating-menu-bar-enabled instead of \
+         instantiating it unconditionally"
+    );
+    assert!(
+        dock_floating_src.contains("set_floating_menu_bar_enabled(cfg!(target_os = \"macos\"))"),
+        "dock_floating.rs must set the flag from cfg!(target_os = \"macos\") when showing a \
+         floating panel"
+    );
+}
+
+/// INVARIANT (finding E26): dragging a floating panel's own Slint-rendered tab
+/// label streams through the SAME panel-drag-started/moved/dropped bridge
+/// callbacks the docked tab strip uses, so MainWindow's existing drop-zone
+/// hit-test can redock it on release. This only covers drags that start on the
+/// tab label inside the floating window's content area, not the native OS
+/// title bar (no portable way to observe that from Slint/winit today).
+#[test]
+fn floating_panel_tab_strip_streams_drag_back() {
+    let region_src = include_str!("../../ui/dock/region.slint");
+
+    let start = region_src
+        .find("tab-drag-touch := TouchArea {")
+        .expect("FloatingPanelWindow must host a drag-back TouchArea on its own tab label");
+    let window_start = region_src
+        .find("export component FloatingPanelWindow")
+        .expect("FloatingPanelWindow must exist");
+    assert!(
+        start > window_start,
+        "the drag-back TouchArea must live inside FloatingPanelWindow"
+    );
+
+    let end = region_src[start..]
+        .find("\n                    HorizontalLayout {")
+        .map(|n| start + n)
+        .expect("the tab label layout must follow the drag-back TouchArea");
+    let block = &region_src[start..end];
+
+    assert!(
+        block.contains("EditorBridge.panel-drag-started(root.panel-id)"),
+        "the drag-back gesture must arm using this floating window's own panel-id"
+    );
+    assert!(
+        block.contains("EditorBridge.panel-drag-moved(")
+            && block.contains("EditorBridge.panel-drag-dropped("),
+        "the drag-back gesture must stream moved/dropped like the docked tab strip"
+    );
+    assert!(
+        block.contains("EditorBridge.panel-drag-panel-id == root.panel-id"),
+        "moved/dropped must only fire while THIS panel is the one being dragged"
+    );
+}
+
+/// INVARIANT (finding E26): a floating window's TouchArea naturally reports
+/// points relative to ITS OWN window, but MAIN's drop-zone hit-test expects
+/// MAIN-window-relative coordinates. The panel-drag-moved/dropped forwarders
+/// must translate through the two windows' screen positions rather than
+/// passing the raw floating-relative point straight through (unlike every
+/// other forwarded callback, which is a plain passthrough).
+#[test]
+fn floating_panel_drag_coordinates_are_translated_before_forwarding() {
+    let forwarder_src = include_str!("floating_forwarders.rs");
+
+    assert!(
+        forwarder_src.contains("fn floating_point_to_main_window("),
+        "floating_forwarders.rs must define a floating-to-main coordinate translator"
+    );
+    let translator_start = forwarder_src
+        .find("fn floating_point_to_main_window(")
+        .unwrap();
+    let translator_body = &forwarder_src[translator_start..];
+    assert!(
+        translator_body.contains("floating.window().position()")
+            && translator_body.contains("main.window().position()"),
+        "the translator must diff the two windows' OS screen positions"
+    );
+
+    // Unlike the generic forward2! passthrough used for every other panel
+    // action, the drag callbacks must route through the translator.
+    assert!(
+        forwarder_src.contains("bridge.on_panel_drag_moved(move |x, y| {")
+            && forwarder_src.contains("bridge.on_panel_drag_dropped(move |x, y| {"),
+        "panel-drag-moved/dropped must be hand-wired (not the generic forward2! macro) so \
+         they can translate coordinates"
+    );
+    assert!(
+        !forwarder_src.contains("forward2!(on_panel_drag_moved, invoke_panel_drag_moved, x, y)"),
+        "panel-drag-moved must no longer use the raw-passthrough forward2! macro"
+    );
+    assert!(
+        !forwarder_src.contains("forward2!(on_panel_drag_dropped, invoke_panel_drag_dropped, x, y)"),
+        "panel-drag-dropped must no longer use the raw-passthrough forward2! macro"
+    );
+
+    // The drag-armed flag/panel-id must also be mirrored onto the floating
+    // window's OWN bridge (a separate global instance from MAIN's), since the
+    // floating tab's `moved` handler re-checks them on every subsequent move.
+    let started_start = forwarder_src.find("bridge.on_panel_drag_started(move |panel| {").expect(
+        "on_panel_drag_started must be hand-wired too, to mirror drag state onto the floating bridge",
+    );
+    let started_end = forwarder_src[started_start..]
+        .find("\n    {\n        let weak_main")
+        .map(|n| started_start + n)
+        .unwrap_or(forwarder_src.len());
+    let started_body = &forwarder_src[started_start..started_end];
+    assert!(
+        started_body.contains("floating_bridge.set_panel_drag_active(true)")
+            && started_body.contains("floating_bridge.set_panel_drag_panel_id(panel.clone())"),
+        "on_panel_drag_started must mirror panel-drag-active/panel-drag-panel-id onto the \
+         floating window's own bridge"
+    );
+}

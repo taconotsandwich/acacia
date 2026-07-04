@@ -1,6 +1,28 @@
-use slint::ComponentHandle;
+use slint::{ComponentHandle, LogicalPosition};
 
 use crate::{EditorBridge, FloatingPanelWindow, MainWindow};
+
+/// Translate a point reported in `floating`'s own window-relative logical pixels
+/// (the natural coordinate space a TouchArea inside it reports, mirroring every
+/// other panel-tab drag) into `main`'s window-relative space, by diffing the two
+/// windows' OS screen positions. MAIN's drop-zone hit-test (`DockState::leaf_at`
+/// via `window_to_area`) expects coordinates relative to MAIN's own client area,
+/// so a drag-back gesture armed inside a floating window (finding E26) must be
+/// converted before it reaches MAIN's bridge.
+fn floating_point_to_main_window(
+    floating: &FloatingPanelWindow,
+    main: &MainWindow,
+    x: f32,
+    y: f32,
+) -> (f32, f32) {
+    let scale = main.window().scale_factor();
+    let floating_origin = LogicalPosition::from_physical(floating.window().position(), scale);
+    let main_origin = LogicalPosition::from_physical(main.window().position(), scale);
+    (
+        floating_origin.x + x - main_origin.x,
+        floating_origin.y + y - main_origin.y,
+    )
+}
 
 pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &MainWindow) {
     let bridge = floating.global::<EditorBridge>();
@@ -397,13 +419,60 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     forward1!(on_toggle_profiling, invoke_toggle_profiling, enabled);
     forward1!(on_toggle_follow_live, invoke_toggle_follow_live, enabled);
     forward0!(on_export_trace, invoke_export_trace);
-    // Panel-tab drag: a tab dragged in a FLOATING window streams its window-
-    // relative coordinates to MAIN, which owns the single DockState and the drag
-    // overlay. Without these forwarders, dragging a tab in a floating window would
-    // be inert (the floating bridge's callbacks unconnected).
-    forward1!(on_panel_drag_started, invoke_panel_drag_started, panel);
-    forward2!(on_panel_drag_moved, invoke_panel_drag_moved, x, y);
-    forward2!(on_panel_drag_dropped, invoke_panel_drag_dropped, x, y);
+    // Panel-tab drag: a tab dragged in a FLOATING window (either its own
+    // drag-back tab strip, finding E26, or -- for completeness -- any future
+    // floating tab strip) streams its window-relative coordinates to MAIN, which
+    // owns the single DockState and the drag overlay. Unlike the other
+    // forwarders, these three cannot use the generic macros verbatim: MAIN's
+    // drop-zone hit-test expects MAIN-window-relative coordinates, but a
+    // TouchArea inside the floating window naturally reports points relative to
+    // ITS OWN window. `on_panel_drag_started` also has to mirror `panel-drag-
+    // active`/`panel-drag-panel-id` onto the floating window's own bridge
+    // instance (a separate copy from MAIN's), since the SAME floating tab's
+    // `moved` handler re-checks those properties on every subsequent move to
+    // decide whether the drag is already armed.
+    {
+        let weak_main = window.as_weak();
+        let weak_floating = floating.as_weak();
+        bridge.on_panel_drag_started(move |panel| {
+            if let Some(floating) = weak_floating.upgrade() {
+                let floating_bridge = floating.global::<EditorBridge>();
+                floating_bridge.set_panel_drag_active(true);
+                floating_bridge.set_panel_drag_panel_id(panel.clone());
+            }
+            if let Some(window) = weak_main.upgrade() {
+                window
+                    .global::<EditorBridge>()
+                    .invoke_panel_drag_started(panel);
+            }
+        });
+    }
+    {
+        let weak_main = window.as_weak();
+        let weak_floating = floating.as_weak();
+        bridge.on_panel_drag_moved(move |x, y| {
+            let (Some(floating), Some(window)) = (weak_floating.upgrade(), weak_main.upgrade())
+            else {
+                return;
+            };
+            let (mx, my) = floating_point_to_main_window(&floating, &window, x, y);
+            window.global::<EditorBridge>().invoke_panel_drag_moved(mx, my);
+        });
+    }
+    {
+        let weak_main = window.as_weak();
+        let weak_floating = floating.as_weak();
+        bridge.on_panel_drag_dropped(move |x, y| {
+            let (Some(floating), Some(window)) = (weak_floating.upgrade(), weak_main.upgrade())
+            else {
+                return;
+            };
+            let (mx, my) = floating_point_to_main_window(&floating, &window, x, y);
+            window
+                .global::<EditorBridge>()
+                .invoke_panel_drag_dropped(mx, my);
+        });
+    }
     forward1!(on_dock_floating_panel, invoke_dock_floating_panel, panel);
     forward2!(on_select_tab, invoke_select_tab, leaf, tab);
     forward2!(on_drag_splitter, invoke_drag_splitter, index, cursor);

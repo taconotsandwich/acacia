@@ -95,6 +95,12 @@ fn show_floating_panel_inner(
     floating.set_panel_id(SharedString::from(panel));
     let panel_title = dock.borrow().title_for(panel);
     floating.set_panel_title(SharedString::from(panel_title.as_str()));
+    // The duplicated MenuBar (region.slint's FloatingPanelWindow) only earns its
+    // keep on macOS, where the menu bar is per-key-window; every other platform
+    // already shares MAIN's single native menu bar (finding E26).
+    floating
+        .global::<EditorBridge>()
+        .set_floating_menu_bar_enabled(cfg!(target_os = "macos"));
     floating.window().set_size(LogicalSize::new(520.0, 620.0));
     let main_pos = window.window().position();
     let scale = window.window().scale_factor();

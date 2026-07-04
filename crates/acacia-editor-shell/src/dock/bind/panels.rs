@@ -51,6 +51,12 @@ impl DockState {
         if !self.is_known_panel(panel) || self.is_floating(panel) {
             return false;
         }
+        // Remember the tab's home so a later redock can restore it exactly
+        // (finding E26) instead of always landing via the generic same-role
+        // heuristic used when a closed panel is reopened from scratch.
+        if let Some(origin) = self.tree.find_panel(panel) {
+            self.floating_origin.insert(panel.to_string(), origin);
+        }
         self.tree.detach_panel(panel);
         self.tree.normalize();
         self.floating.push(panel.to_string());
@@ -62,7 +68,17 @@ impl DockState {
             return false;
         }
         self.floating.retain(|floating| floating != panel);
-        self.open_panel(panel);
+        // Restore the exact leaf + tab index recorded by `float_panel`, when that
+        // leaf still exists; the leaf can vanish while floated (its last other
+        // tab closed, or the region reshaped), so this falls back to the normal
+        // near-home-region heuristic rather than silently doing nothing.
+        let restored = self
+            .floating_origin
+            .remove(panel)
+            .is_some_and(|(path, tab_index)| self.tree.move_panel_to_index(panel, &path, tab_index));
+        if !restored {
+            self.open_panel(panel);
+        }
         true
     }
 

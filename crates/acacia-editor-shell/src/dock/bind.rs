@@ -6,7 +6,7 @@
 //! mutation, re-solves against the current area, and pushes fresh
 //! [`LeafSlot`]/[`SplitterSlot`] models into the [`EditorBridge`] global.
 
-use std::{path::PathBuf, rc::Rc};
+use std::{collections::HashMap, path::PathBuf, rc::Rc};
 
 use slint::VecModel;
 
@@ -38,6 +38,12 @@ const TAB_STRIP_PX: f32 = 34.0;
 pub struct DockState {
     tree: DockTree,
     floating: Vec<String>,
+    /// The leaf path + tab index a panel occupied just before it was floated,
+    /// keyed by panel id. `float_panel` records it; `dock_floating_panel`
+    /// consumes it (falling back to the generic `open_panel` heuristic when the
+    /// leaf no longer exists) so a redock restores the panel's original tab
+    /// position instead of always appending it to the end (finding E26).
+    floating_origin: HashMap<String, (Vec<usize>, usize)>,
     available_builtin_panels: registry::PanelAvailability,
     managed_panels: Vec<ManagedPanelDescriptor>,
     area: Size,
@@ -78,6 +84,7 @@ impl DockState {
         DockState {
             tree: registry::default_tree(),
             floating: Vec::new(),
+            floating_origin: HashMap::new(),
             available_builtin_panels: registry::PanelAvailability::all(),
             managed_panels: Vec::new(),
             area: Size { w: 0.0, h: 0.0 },
@@ -994,5 +1001,43 @@ mod tests {
 
         assert!(!state.is_floating(INSPECTOR));
         assert_eq!(state.tree.find_panel(INSPECTOR), Some((vec![2], 0)));
+    }
+
+    #[test]
+    fn dock_floating_panel_restores_its_original_tab_index_not_the_end() {
+        // LOG shares a multi-tab leaf with several siblings (ASSETS, DEBUGGER,
+        // PROFILER, ...); floating it out and redocking must land it back at its
+        // own original slot, not appended after every other tab (finding E26).
+        let mut state = DockState::new();
+        let (home_path, home_index) = state.tree.find_panel(LOG).expect("log mounted");
+        assert_ne!(
+            home_index, 0,
+            "test needs LOG to start mid-stack, not first"
+        );
+
+        assert!(state.float_panel(LOG));
+        assert!(state.dock_floating_panel(LOG));
+
+        assert!(!state.is_floating(LOG));
+        assert_eq!(
+            state.tree.find_panel(LOG),
+            Some((home_path, home_index)),
+            "redock must restore the exact leaf + tab index, not just the leaf"
+        );
+    }
+
+    #[test]
+    fn dock_floating_panel_falls_back_when_the_original_leaf_is_gone() {
+        // INSPECTOR is the sole tab of its leaf, so floating it collapses that
+        // leaf entirely (normalize removes the now-empty node) -- the recorded
+        // origin path no longer resolves to a leaf, so the redock must fall back
+        // to the generic near-home-region heuristic instead of silently failing.
+        let mut state = DockState::new();
+
+        assert!(state.float_panel(INSPECTOR));
+        assert!(state.dock_floating_panel(INSPECTOR));
+
+        assert!(!state.is_floating(INSPECTOR));
+        assert!(state.tree.is_mounted(INSPECTOR));
     }
 }

@@ -317,6 +317,29 @@ impl DockTree {
         self.normalize();
     }
 
+    /// Re-mount `panel` as a tab of the leaf at `target_path`, inserted at
+    /// `tab_index` (clamped to the leaf's current tab count) instead of always
+    /// appended. Used to restore a floated panel to its original tab position on
+    /// redock (finding E26); `move_panel`'s `Center` branch always `push`es,
+    /// which is right for a fresh drag-drop (no prior position to honor) but
+    /// wrong for this restore. Returns `false` (no-op) when `target_path` no
+    /// longer resolves to a leaf -- the caller falls back to [`DockTree::move_panel`]
+    /// or the region-based [`super::bind::DockState::open_panel`] heuristic.
+    pub fn move_panel_to_index(&mut self, panel: &str, target_path: &[usize], tab_index: usize) -> bool {
+        if !matches!(self.node_at(target_path), Some(DockNode::Leaf { .. })) {
+            return false;
+        }
+        self.detach_panel(panel);
+        let Some(DockNode::Leaf { tabs, selected }) = self.node_at_mut(target_path) else {
+            return false;
+        };
+        let index = tab_index.min(tabs.len());
+        tabs.insert(index, panel.to_string());
+        *selected = index;
+        self.normalize();
+        true
+    }
+
     /// Mount `panel` as a new root-edge region. Used when reopening/floating a
     /// panel whose home region disappeared after its last tab was removed.
     pub fn insert_panel_at_root_edge(&mut self, panel: &str, side: Side, weight: f32) {
@@ -690,6 +713,44 @@ mod tests {
             DockNode::Split { children, .. } => assert_eq!(children.len(), 2),
             _ => panic!("root should stay a split"),
         }
+    }
+
+    #[test]
+    fn move_panel_to_index_inserts_at_the_requested_slot_not_the_end() {
+        let mut tree = sample();
+        // The assets/log leaf holds ["assets", "log"]; inserting "scratch" at
+        // index 1 must land it BETWEEN them, unlike move_panel's Center branch
+        // which always appends (finding E26).
+        assert!(tree.move_panel_to_index("scratch", &[1, 1], 1));
+        match tree.node_at(&[1, 1]) {
+            Some(DockNode::Leaf { tabs, selected }) => {
+                assert_eq!(tabs, &vec!["assets".to_string(), "scratch".to_string(), "log".to_string()]);
+                assert_eq!(*selected, 1);
+            }
+            other => panic!("unexpected node: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn move_panel_to_index_clamps_an_out_of_range_index_to_the_end() {
+        let mut tree = sample();
+        assert!(tree.move_panel_to_index("scratch", &[1, 1], 99));
+        match tree.node_at(&[1, 1]) {
+            Some(DockNode::Leaf { tabs, selected }) => {
+                assert_eq!(tabs.last().map(String::as_str), Some("scratch"));
+                assert_eq!(*selected, tabs.len() - 1);
+            }
+            other => panic!("unexpected node: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn move_panel_to_index_is_a_noop_when_the_target_path_is_not_a_leaf() {
+        let mut tree = sample();
+        let before = tree.clone();
+        // `[1]` is the vertical split node itself, not one of its leaf children.
+        assert!(!tree.move_panel_to_index("scratch", &[1], 0));
+        assert_eq!(tree, before);
     }
 
     #[test]
