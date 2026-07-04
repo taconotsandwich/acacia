@@ -95,17 +95,15 @@ pub(super) fn sync_game_view_frame_surfaces(window: &MainWindow, frame: slint::I
     });
 }
 
+/// Refresh the authoring Viewport's pixels after leaving play mode. Does NOT
+/// switch the dock's active tab: Play is what steers the dock to Game View on
+/// entry (see `on_enter_play`), so Stop must not steal back whatever tab
+/// (Viewport or Game View) the user has active -- forcibly reselecting
+/// Viewport here was the tab-stealing half of finding E17.
 pub(super) fn restore_viewport_authoring_surface(
-    window: &MainWindow,
-    dock: &Rc<RefCell<DockState>>,
     viewport_frame_requests: &Rc<RefCell<u8>>,
 ) {
     request_viewport_frames(viewport_frame_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
-    let mut dock = dock.borrow_mut();
-    if dock.select_panel(crate::dock::registry::VIEWPORT) {
-        dock.push_models(window);
-        dock.save();
-    }
 }
 
 pub(super) fn viewport_size_from_surfaces(window: &MainWindow) -> (f32, f32) {

@@ -46,6 +46,7 @@ pub(super) fn wire_play_session_actions(
         let paused = Rc::clone(paused);
         let renderer = Rc::clone(renderer);
         let play_renderer = Rc::clone(play_renderer);
+        let dock = Rc::clone(dock);
         let viewport_frame_requests = Rc::clone(viewport_frame_requests);
         let game_view_frame_requests = Rc::clone(game_view_frame_requests);
         let project_root = Rc::clone(project_root);
@@ -70,32 +71,47 @@ pub(super) fn wire_play_session_actions(
                 &game_view_frame_requests,
                 project_root.as_path(),
             );
-            if let Err(err) = result {
-                if play_error_requires_script_build(&err) {
-                    let (build_result, job_id) =
-                        start_build_scripts_job(&window, &host, &active_build, &build_tx);
-                    if let Some(job_id) = job_id {
-                        *pending_play_after_build.borrow_mut() = Some(job_id);
-                        push_console_info(
-                            &window,
-                            &host,
-                            "Play requires compiled scripts; running Build Scripts first."
-                                .to_string(),
-                            "play",
-                        );
-                    } else {
-                        push_console_error(
-                            &window,
-                            &host,
-                            format!(
-                                "Play requires compiled scripts, but {}",
-                                build_result.message
-                            ),
-                            "play",
-                        );
+            match result {
+                Ok(()) => {
+                    // Play's clear "you are now in Game View" signal, mirroring
+                    // the Unity/Godot convention (finding E17): entering play
+                    // was previously silent apart from the toolbar icon swap
+                    // and a tiny status-bar label. Stop is tab-preserving (see
+                    // `restore_viewport_authoring_surface`); this is the one
+                    // place play mode steers the dock.
+                    let mut dock = dock.borrow_mut();
+                    if dock.select_panel(crate::dock::registry::GAME_VIEW) {
+                        dock.push_models(&window);
+                        dock.save();
                     }
-                } else {
-                    push_console_error(&window, &host, err, "play");
+                }
+                Err(err) => {
+                    if play_error_requires_script_build(&err) {
+                        let (build_result, job_id) =
+                            start_build_scripts_job(&window, &host, &active_build, &build_tx);
+                        if let Some(job_id) = job_id {
+                            *pending_play_after_build.borrow_mut() = Some(job_id);
+                            push_console_info(
+                                &window,
+                                &host,
+                                "Play requires compiled scripts; running Build Scripts first."
+                                    .to_string(),
+                                "play",
+                            );
+                        } else {
+                            push_console_error(
+                                &window,
+                                &host,
+                                format!(
+                                    "Play requires compiled scripts, but {}",
+                                    build_result.message
+                                ),
+                                "play",
+                            );
+                        }
+                    } else {
+                        push_console_error(&window, &host, err, "play");
+                    }
                 }
             }
         }
@@ -109,7 +125,6 @@ pub(super) fn wire_play_session_actions(
         let paused = Rc::clone(paused);
         let renderer = Rc::clone(renderer);
         let play_renderer = Rc::clone(play_renderer);
-        let dock = Rc::clone(dock);
         let viewport_frame_requests = Rc::clone(viewport_frame_requests);
         let game_view_frame_requests = Rc::clone(game_view_frame_requests);
         let weak = window.as_weak();
@@ -131,7 +146,7 @@ pub(super) fn wire_play_session_actions(
             ) {
                 push_console_error(&window, &host, err, "play");
             } else {
-                restore_viewport_authoring_surface(&window, &dock, &viewport_frame_requests);
+                restore_viewport_authoring_surface(&viewport_frame_requests);
             }
         }
     });

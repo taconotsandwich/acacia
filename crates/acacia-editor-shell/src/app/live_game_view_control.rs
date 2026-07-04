@@ -90,11 +90,7 @@ pub(super) fn live_game_view_play(
     match result {
         Ok(()) => {
             if returning_to_authoring {
-                restore_viewport_authoring_surface(
-                    window,
-                    &handles.dock,
-                    &handles.viewport_frame_requests,
-                );
+                restore_viewport_authoring_surface(&handles.viewport_frame_requests);
             }
             let playing = *handles.playing.borrow();
             let paused = *handles.paused.borrow();
