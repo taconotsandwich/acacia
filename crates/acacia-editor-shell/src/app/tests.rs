@@ -4784,3 +4784,80 @@ fn asset_counts_share_the_singular_plural_theme_helper() {
         "the grid-view folder tile must keep its zero-state \"Folder\" caption"
     );
 }
+
+/// INVARIANT (finding E27): the Assets panel's "+ Create"/background context
+/// menu must group creation, import/maintenance, and view-mode as visibly
+/// separate concerns, mirroring the already-correct MenuBar Assets menu
+/// (main.slint). Creation entries nest under a "Create" submenu, "New Data
+/// Asset" is its own nested submenu with an inline disabled hint (never a bare
+/// disabled sibling item), and the grid/list toggle lives in its own "View"
+/// submenu instead of sitting flat among database-maintenance actions.
+#[test]
+fn assets_browser_context_menu_groups_create_import_and_view_as_separate_submenus() {
+    let assets_src = include_str!("../../ui/panels/assets.slint");
+
+    assert!(
+        assets_src.contains("Menu {\n                    title: \"Create\";"),
+        "creation entries must nest under their own \"Create\" submenu, matching \
+         the MenuBar's Assets > Create submenu"
+    );
+    assert!(
+        assets_src.contains("Menu {\n                        title: \"New Data Asset\";"),
+        "\"New Data Asset\" must be its own nested submenu (one item per \
+         harvested type), not a flat disabled sibling item"
+    );
+    assert!(
+        assets_src.contains("title: \"Run Build Scripts to add types\";\n                            enabled: false;"),
+        "the empty New Data Asset submenu must explain itself, matching \
+         main.slint's disabled hint instead of a bare unexplained item"
+    );
+    assert!(
+        !assets_src.contains("title: \"New Data Asset\";\n                    enabled: false;"),
+        "the old flat unexplained disabled \"New Data Asset\" item must be gone"
+    );
+    assert!(
+        assets_src.contains("Menu {\n                    title: \"View\";"),
+        "Thumbnail Grid / Dense List must move into their own \"View\" submenu, \
+         separated from creation and database maintenance"
+    );
+
+    // The View submenu must come after (not interleaved with) the database
+    // maintenance items, so the three concerns read top-to-bottom as separate
+    // groups: Create, Import, [separator], maintenance, [separator], View.
+    let maintenance_idx = assets_src
+        .find("title: \"Reimport Stale Assets\";")
+        .expect("Reimport Stale Assets must still be present");
+    let view_idx = assets_src
+        .find("Menu {\n                    title: \"View\";")
+        .expect("View submenu must be present");
+    assert!(
+        view_idx > maintenance_idx,
+        "the View submenu must come after the database-maintenance group, not \
+         mixed in with it"
+    );
+
+    // No creation/maintenance/view callback was dropped in the regroup.
+    for callback in [
+        "EditorBridge.create-folder();",
+        "EditorBridge.create-material();",
+        "EditorBridge.create-data-asset(type-name);",
+        "EditorBridge.create-animation-clip();",
+        "EditorBridge.create-timeline();",
+        "EditorBridge.create-ui-document();",
+        "EditorBridge.create-script();",
+        "EditorBridge.create-primitive-mesh(\"cube\");",
+        "EditorBridge.create-primitive-mesh(\"sphere\");",
+        "EditorBridge.create-primitive-mesh(\"plane\");",
+        "EditorBridge.create-primitive-mesh(\"capsule\");",
+        "EditorBridge.import-asset();",
+        "EditorBridge.refresh-assets();",
+        "EditorBridge.reimport-stale-assets();",
+        "EditorBridge.assets-list-view = false;",
+        "EditorBridge.assets-list-view = true;",
+    ] {
+        assert!(
+            assets_src.contains(callback),
+            "regrouping the browser context menu must not drop the `{callback}` wire"
+        );
+    }
+}

@@ -282,86 +282,97 @@ export component AssetsPanel inherits Rectangle {
         browser-ctx := ContextMenuArea {
             enabled: false;
             Menu {
-                MenuItem {
-                    title: "New Folder";
-                    activated => {
-                        EditorBridge.create-folder();
+                // Creation entries live under their own submenu, matching the
+                // top-level MenuBar's Assets > Create (main.slint) -- this menu
+                // is otherwise the odd one out, mixing creation, database
+                // maintenance, and view-mode toggles as flat siblings.
+                Menu {
+                    title: "Create";
+                    MenuItem {
+                        title: "New Folder";
+                        activated => {
+                            EditorBridge.create-folder();
+                        }
+                    }
+                    if EditorBridge.can-create-material: MenuItem {
+                        title: "New Material";
+                        activated => {
+                            EditorBridge.create-material();
+                        }
+                    }
+                    // One item per harvested data type. When no schema is built
+                    // the single disabled hint stands in, pointing at Build
+                    // Scripts -- matching main.slint's Assets > Create submenu.
+                    Menu {
+                        title: "New Data Asset";
+                        for type-name in EditorBridge.data-asset-types: MenuItem {
+                            title: type-name;
+                            activated => {
+                                EditorBridge.create-data-asset(type-name);
+                            }
+                        }
+                        if EditorBridge.data-asset-types.length == 0: MenuItem {
+                            title: "Run Build Scripts to add types";
+                            enabled: false;
+                        }
+                    }
+                    if EditorBridge.can-create-animation-clip: MenuItem {
+                        title: "New Animation Clip";
+                        activated => {
+                            EditorBridge.create-animation-clip();
+                        }
+                    }
+                    if EditorBridge.can-create-timeline: MenuItem {
+                        title: "New Timeline";
+                        activated => {
+                            EditorBridge.create-timeline();
+                        }
+                    }
+                    if EditorBridge.can-create-ui-document: MenuItem {
+                        title: "New UI Document";
+                        activated => {
+                            EditorBridge.create-ui-document();
+                        }
+                    }
+                    MenuItem {
+                        title: "New Script";
+                        activated => {
+                            EditorBridge.create-script();
+                        }
+                    }
+                    if EditorBridge.can-create-primitive-mesh: MenuSeparator { }
+                    if EditorBridge.can-create-primitive-mesh: MenuItem {
+                        title: "New Cube";
+                        activated => {
+                            EditorBridge.create-primitive-mesh("cube");
+                        }
+                    }
+                    if EditorBridge.can-create-primitive-mesh: MenuItem {
+                        title: "New Sphere";
+                        activated => {
+                            EditorBridge.create-primitive-mesh("sphere");
+                        }
+                    }
+                    if EditorBridge.can-create-primitive-mesh: MenuItem {
+                        title: "New Plane";
+                        activated => {
+                            EditorBridge.create-primitive-mesh("plane");
+                        }
+                    }
+                    if EditorBridge.can-create-primitive-mesh: MenuItem {
+                        title: "New Capsule";
+                        activated => {
+                            EditorBridge.create-primitive-mesh("capsule");
+                        }
                     }
                 }
-                if EditorBridge.can-create-material: MenuItem {
-                    title: "New Material";
-                    activated => {
-                        EditorBridge.create-material();
-                    }
-                }
-                // One "New <Type>" item per harvested data type; the disabled
-                // hint stands in when no schema has been built yet.
-                for type-name in EditorBridge.data-asset-types: MenuItem {
-                    title: "New " + type-name;
-                    activated => {
-                        EditorBridge.create-data-asset(type-name);
-                    }
-                }
-                if EditorBridge.data-asset-types.length == 0: MenuItem {
-                    title: "New Data Asset";
-                    enabled: false;
-                }
-                if EditorBridge.can-create-animation-clip: MenuItem {
-                    title: "New Animation Clip";
-                    activated => {
-                        EditorBridge.create-animation-clip();
-                    }
-                }
-                if EditorBridge.can-create-timeline: MenuItem {
-                    title: "New Timeline";
-                    activated => {
-                        EditorBridge.create-timeline();
-                    }
-                }
-                if EditorBridge.can-create-ui-document: MenuItem {
-                    title: "New UI Document";
-                    activated => {
-                        EditorBridge.create-ui-document();
-                    }
-                }
-                MenuItem {
-                    title: "New Script";
-                    activated => {
-                        EditorBridge.create-script();
-                    }
-                }
-                if EditorBridge.can-create-primitive-mesh: MenuSeparator { }
-                if EditorBridge.can-create-primitive-mesh: MenuItem {
-                    title: "New Cube";
-                    activated => {
-                        EditorBridge.create-primitive-mesh("cube");
-                    }
-                }
-                if EditorBridge.can-create-primitive-mesh: MenuItem {
-                    title: "New Sphere";
-                    activated => {
-                        EditorBridge.create-primitive-mesh("sphere");
-                    }
-                }
-                if EditorBridge.can-create-primitive-mesh: MenuItem {
-                    title: "New Plane";
-                    activated => {
-                        EditorBridge.create-primitive-mesh("plane");
-                    }
-                }
-                if EditorBridge.can-create-primitive-mesh: MenuItem {
-                    title: "New Capsule";
-                    activated => {
-                        EditorBridge.create-primitive-mesh("capsule");
-                    }
-                }
-                MenuSeparator { }
                 MenuItem {
                     title: "Import Asset";
                     activated => {
                         EditorBridge.import-asset();
                     }
                 }
+                MenuSeparator { }
                 MenuItem {
                     title: "Refresh Database";
                     activated => {
@@ -375,18 +386,21 @@ export component AssetsPanel inherits Rectangle {
                     }
                 }
                 MenuSeparator { }
-                MenuItem {
-                    title: "Thumbnail Grid";
-                    enabled: EditorBridge.assets-list-view;
-                    activated => {
-                        EditorBridge.assets-list-view = false;
+                Menu {
+                    title: "View";
+                    MenuItem {
+                        title: "Thumbnail Grid";
+                        enabled: EditorBridge.assets-list-view;
+                        activated => {
+                            EditorBridge.assets-list-view = false;
+                        }
                     }
-                }
-                MenuItem {
-                    title: "Dense List";
-                    enabled: !EditorBridge.assets-list-view;
-                    activated => {
-                        EditorBridge.assets-list-view = true;
+                    MenuItem {
+                        title: "Dense List";
+                        enabled: !EditorBridge.assets-list-view;
+                        activated => {
+                            EditorBridge.assets-list-view = true;
+                        }
                     }
                 }
             }
