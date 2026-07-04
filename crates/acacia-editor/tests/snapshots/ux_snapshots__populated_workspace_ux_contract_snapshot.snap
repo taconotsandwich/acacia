@@ -1,6 +1,5 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
-assertion_line: 172
 expression: "normalize_snapshot(snapshot, Some(&project_dir))"
 ---
 {
@@ -628,13 +627,13 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "arrayIndex": -1,
           "component": "",
           "editable": true,
-          "editorKind": "text",
+          "editorKind": "euler",
           "enumVariants": [],
           "fieldKey": "rotation",
           "group": "Transform3D",
           "isScript": false,
           "name": "Rotation",
-          "value": "0.000, 0.000, 0.000, 1.000"
+          "value": "0.000, 0.000, 0.000"
         },
         {
           "arrayIndex": -1,
@@ -686,7 +685,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "group": "UX Actor",
           "isScript": false,
           "name": "Gain",
-          "value": "0.42"
+          "value": "0.420"
         },
         {
           "arrayIndex": -1,
@@ -698,7 +697,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "group": "UX Actor",
           "isScript": false,
           "name": "Anchor",
-          "value": "0, 1, 0"
+          "value": "0.000, 1.000, 0.000"
         },
         {
           "arrayIndex": -1,
