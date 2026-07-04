@@ -549,7 +549,10 @@ fn open_created_project_populates_world_and_assets() {
 
     assert_eq!(snapshot.project_name, "sample-project");
     assert_eq!(snapshot.project_path, project_dir.display().to_string());
-    assert_eq!(snapshot.nodes.len(), 1);
+    // The default 3D template seeds a camera and a light alongside the root so
+    // a fresh project renders and plays without manual setup.
+    let node_names: Vec<&str> = snapshot.nodes.iter().map(|n| n.name.as_str()).collect();
+    assert_eq!(node_names, ["Root", "Camera", "Directional Light"]);
     assert!(!snapshot.assets.is_empty());
     assert_eq!(snapshot.viewport_status, "Loaded startup world: main");
 }
