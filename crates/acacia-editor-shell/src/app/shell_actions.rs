@@ -12,14 +12,42 @@ use super::model_helpers::string_model;
 use super::surface_sync::set_text_input_focused_surfaces;
 use super::world_lifecycle::world_is_dirty;
 
+/// Shared unsaved-changes guard for both the OS close button and File > Exit.
+/// A clean world proceeds immediately; a dirty one raises a Yes/No/Cancel
+/// prompt: Yes saves (and keeps the window open if the save fails, so a failed
+/// save never silently discards edits), No discards, Cancel stays.
+fn confirm_quit(host: &Rc<RefCell<EditorHost>>, window: &MainWindow) -> CloseRequestResponse {
+    if !world_is_dirty(host) {
+        return CloseRequestResponse::HideWindow;
+    }
+    match rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title("Unsaved Changes")
+        .set_description("Save changes to the current world before quitting?")
+        .set_buttons(rfd::MessageButtons::YesNoCancel)
+        .show()
+    {
+        rfd::MessageDialogResult::Yes => {
+            let result = run_command(host, window, |service| service.save_world());
+            if result.status == EditorCommandStatus::Failed {
+                // Save failed (error already on the console); keep the
+                // window open so the user does not lose their edits.
+                CloseRequestResponse::KeepWindowShown
+            } else {
+                CloseRequestResponse::HideWindow
+            }
+        }
+        rfd::MessageDialogResult::No => CloseRequestResponse::HideWindow,
+        _ => CloseRequestResponse::KeepWindowShown,
+    }
+}
+
 pub(super) fn wire_shell_actions(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
     let bridge = window.global::<EditorBridge>();
 
-    // Quit-time guard on the main window. A clean world closes immediately; a
-    // dirty one raises the same Yes/No/Cancel prompt: Yes saves (and keeps the
-    // window open if the save fails so edits are not lost), No discards, Cancel
-    // stays. This is the editor's only on-close hook -- the floating panels keep
-    // their own handler that re-docks instead of closing.
+    // Quit-time guard on the main window. This is the editor's only on-close
+    // hook -- the floating panels keep their own handler that re-docks instead
+    // of closing. Shares `confirm_quit` with File > Exit below.
     window.window().on_close_requested({
         let host = Rc::clone(host);
         let weak = window.as_weak();
@@ -27,28 +55,23 @@ pub(super) fn wire_shell_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
             let Some(window) = weak.upgrade() else {
                 return CloseRequestResponse::HideWindow;
             };
-            if !world_is_dirty(&host) {
-                return CloseRequestResponse::HideWindow;
-            }
-            match rfd::MessageDialog::new()
-                .set_level(rfd::MessageLevel::Warning)
-                .set_title("Unsaved Changes")
-                .set_description("Save changes to the current world before quitting?")
-                .set_buttons(rfd::MessageButtons::YesNoCancel)
-                .show()
-            {
-                rfd::MessageDialogResult::Yes => {
-                    let result = run_command(&host, &window, |service| service.save_world());
-                    if result.status == EditorCommandStatus::Failed {
-                        // Save failed (error already on the console); keep the
-                        // window open so the user does not lose their edits.
-                        CloseRequestResponse::KeepWindowShown
-                    } else {
-                        CloseRequestResponse::HideWindow
-                    }
-                }
-                rfd::MessageDialogResult::No => CloseRequestResponse::HideWindow,
-                _ => CloseRequestResponse::KeepWindowShown,
+            confirm_quit(&host, &window)
+        }
+    });
+
+    // File > Exit: the menu-driven equivalent of the OS close button. The
+    // native close-requested hook only fires from an OS window-manager
+    // gesture, so a menu item needs its own path to the same guard; hiding the
+    // main window then ends the process (the shell is single-window).
+    bridge.on_file_exit({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            if confirm_quit(&host, &window) == CloseRequestResponse::HideWindow {
+                let _ = window.window().hide();
             }
         }
     });

@@ -495,9 +495,24 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
         include_str!("../../ui/main.slint"),
         include_str!("../../ui/dock/region.slint"),
     ] {
+        // Build… is intentionally NOT gated by an `if` presence-condition like
+        // the asset-creation items below: it stays in the menu tree, disabled
+        // with an inline explanation, so the user can discover it exists even
+        // without the platform-build package enabled (finding E5).
         assert!(
-            item_has_presence_condition(source, "Build…", "EditorBridge.can-open-build-window"),
-            "Build window entry must be absent without acacia-platform-build"
+            !source.contains("if EditorBridge.can-open-build-window: MenuItem"),
+            "Build… must not be removed from the menu tree by an `if` guard; \
+             it stays present and disabled instead"
+        );
+        assert!(
+            source.contains("Build… (enable a platform-build package in Project Settings)"),
+            "Build… must show an inline explanation when disabled instead of vanishing"
+        );
+        assert!(
+            source.contains(
+                "enabled: EditorBridge.can-open-build-window && !EditorBridge.is-building && !EditorBridge.is-playing;"
+            ),
+            "Build… must still gate its enabled state on can-open-build-window"
         );
         assert!(
             item_has_presence_condition(source, "New Material", "EditorBridge.can-create-material"),

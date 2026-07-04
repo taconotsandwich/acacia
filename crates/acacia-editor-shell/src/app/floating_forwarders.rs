@@ -312,6 +312,10 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     forward0!(on_file_open_world, invoke_file_open_world);
     forward0!(on_file_save_world_as, invoke_file_save_world_as);
     forward0!(on_file_close_world, invoke_file_close_world);
+    // File > Exit from a floating window's menu bar: forward to the main
+    // bridge, which runs the unsaved-changes guard and hides the (single,
+    // main) window.
+    forward0!(on_file_exit, invoke_file_exit);
     forward0!(on_file_open_project, invoke_file_open_project);
     forward0!(on_file_new_project, invoke_file_new_project);
     forward1!(
