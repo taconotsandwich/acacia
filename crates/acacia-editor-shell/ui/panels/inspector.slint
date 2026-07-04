@@ -428,6 +428,13 @@ component LayerMaskField inherits Rectangle {
                 width: Math.max(0px, parent.width - 12px);
                 height: Math.max(0px, parent.height - 12px);
 
+                // See the master inspector ListView's guard (finding X4): each
+                // MonoCheck row owns its own tooltip claim (its layer name), so
+                // the same recycled-delegate-mid-hover risk applies here.
+                changed viewport-y => {
+                    EditorBridge.tooltip-text = "";
+                }
+
                 for name[index] in root.layer-names: MonoCheck {
                     control-height: 26px;
                     text: name;
@@ -2552,6 +2559,17 @@ export component InspectorPanel inherits Rectangle {
         y: root.content-y;
         width: 100%;
         height: root.content-height;
+
+        // A delegate destroyed mid-hover (component add/remove reflowing the
+        // row list, or ListView recycling on scroll) never fires its
+        // tooltip's shown->false handler, so its bubble would stick. Clearing
+        // the shared tooltip on any scroll covers that -- hiding a row's
+        // channel/reference/revert tooltip while the list scrolls is correct
+        // UX regardless of which row last claimed it (finding X4, mirroring
+        // hierarchy.slint's row-tooltip guard).
+        changed viewport-y => {
+            EditorBridge.tooltip-text = "";
+        }
 
         for row in EditorBridge.inspector-rows: InspectorDataRow {
             width: parent.width;

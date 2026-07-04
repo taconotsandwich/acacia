@@ -492,6 +492,16 @@ export component AssetsPanel inherits Rectangle {
                     property <length> row-h: Theme.asset-grid-row-height;
                     property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
                     property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
+                    // A row Rectangle destroyed mid-hover (navigating folders,
+                    // or an import/delete changing the row set) never fires its
+                    // per-row name tooltip's shown->false handler, so its
+                    // bubble would stick (finding X4, same root cause as
+                    // hierarchy.slint's ListView scroll-clear guard -- this
+                    // pane has no scrollbar, so the row-count change itself is
+                    // the available proxy signal instead of viewport-y).
+                    changed item-count => {
+                        EditorBridge.tooltip-text = "";
+                    }
 
                     for folder[folder-index] in EditorBridge.asset-child-folder-rows: Rectangle {
                         width: list-canvas.width;
@@ -666,6 +676,11 @@ export component AssetsPanel inherits Rectangle {
                     property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
                     property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
                     property <float> columns: Math.max(1, Math.floor(self.width / self.tile-w));
+                    // See list-canvas's guard above (finding X4): the same
+                    // per-tile name tooltip can stick past a tile's destroy.
+                    changed item-count => {
+                        EditorBridge.tooltip-text = "";
+                    }
 
                     for folder[idx] in EditorBridge.asset-child-folder-rows: Rectangle {
                         width: grid-canvas.tile-w;

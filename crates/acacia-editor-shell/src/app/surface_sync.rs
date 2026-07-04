@@ -250,6 +250,16 @@ pub(super) fn clear_panel_drag(window: &MainWindow) {
         bridge.set_panel_drag_title(SharedString::new());
         bridge.set_panel_drag_hovered_leaf(-1);
         bridge.set_panel_drag_hovered_zone(-1);
+        // A panel-tab drag that ends in a float destroys the claiming tab's
+        // TooltipBubble mid-hover (the leaf it lived in is torn down), so its
+        // `changed shown` hide transition never fires and "Drag to dock <Panel>"
+        // is painted forever wherever the pointer lands (finding E19, whose N3
+        // upgrade found it occluding the live Game View during Play). Every
+        // drag -- dock, float, or cancel -- funnels through this one reset, so
+        // clearing the shared tooltip claim here covers all of them.
+        bridge.set_tooltip_text(SharedString::new());
+        bridge.set_tooltip_x(0.0);
+        bridge.set_tooltip_y(0.0);
     };
     reset(&window.global::<EditorBridge>());
     for_each_floating_window(|floating| {

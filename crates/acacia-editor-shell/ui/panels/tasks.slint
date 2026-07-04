@@ -1,6 +1,7 @@
 import { Theme, TaskRow } from "../theme.slint";
 import { FlatButton, PanelEmptyState, PanelScopeHeader, RowIconButton } from "../widgets.slint";
 import { Icons } from "../icons.slint";
+import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
 
 // Background-task panel: queued/running imports, builds, and saves list here,
@@ -36,6 +37,14 @@ export component TasksPanel inherits Rectangle {
         }
         if root.rows.length > 0: ListView {
             vertical-stretch: 1;
+            // A running row's Cancel button (RowIconButton, which owns its own
+            // "Cancel task" tooltip claim) can be destroyed mid-hover when the
+            // job finishes and ListView recycles the delegate, so its bubble
+            // would stick (finding X4, mirroring hierarchy.slint's row-tooltip
+            // guard).
+            changed viewport-y => {
+                EditorBridge.tooltip-text = "";
+            }
             for row in root.rows: Rectangle {
                 width: parent.width;
                 height: Theme.row-height;

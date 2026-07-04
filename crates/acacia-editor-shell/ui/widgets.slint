@@ -24,25 +24,56 @@ export component TooltipBubble inherits Rectangle {
 
     width: Math.min(260px, tip-label.preferred-width + 16px);
     height: 24px;
+    // Every host positions this either directly below itself (`y: height +
+    // Npx`) or, when it sets `tooltip-above`, directly above (`y: -height -
+    // Npx`) -- no host places it left/right. That sign is enough to tell
+    // TooltipLayer's caret which way to point without a second property each
+    // host would have to thread through (finding N16).
+    property <bool> below: self.y >= 0px;
 
     // Which claim this reporter holds; only it may clear the shared text on hide.
     private property <int> my-claim;
+
+    // Re-publish this reporter's text + a FRESH `absolute-position` read.
+    // `absolute-position` is not reactive to ancestor layout moves, so a
+    // one-shot read at show time (or at a text change) goes stale the moment a
+    // dock reflow, panel resize, or tab reorder shifts this bubble out from
+    // under the point already painted (finding X4). Called from the `changed`
+    // handlers below AND from a live-refresh Timer so a long-held hover
+    // self-heals within one tick regardless of what moved it.
+    function publish() {
+        EditorBridge.tooltip-text = root.text;
+        EditorBridge.tooltip-x = self.absolute-position.x;
+        EditorBridge.tooltip-y = self.absolute-position.y;
+        EditorBridge.tooltip-anchor-x = self.absolute-position.x + self.width / 2;
+        EditorBridge.tooltip-below = root.below;
+    }
+
     changed shown => {
         if (root.shown && root.text != "") {
             EditorBridge.tooltip-claim += 1;
             root.my-claim = EditorBridge.tooltip-claim;
-            EditorBridge.tooltip-text = root.text;
-            EditorBridge.tooltip-x = self.absolute-position.x;
-            EditorBridge.tooltip-y = self.absolute-position.y;
+            root.publish();
         } else if (EditorBridge.tooltip-claim == root.my-claim) {
             EditorBridge.tooltip-text = "";
         }
     }
     changed text => {
         if (root.shown && EditorBridge.tooltip-claim == root.my-claim) {
-            EditorBridge.tooltip-text = root.text;
-            EditorBridge.tooltip-x = self.absolute-position.x;
-            EditorBridge.tooltip-y = self.absolute-position.y;
+            root.publish();
+        }
+    }
+
+    // Only the current claimant may still be live when this fires: a hidden
+    // (or superseded) bubble's timer is not running, so it cannot clobber a
+    // fresher claim -- the `running` gate below covers that, not this check;
+    // this one guards a claim comparison for defensiveness at the boundary
+    // tick where `shown` is about to flip.
+    refresh-timer := Timer {
+        interval: 150ms;
+        running: root.shown && root.text != "" && EditorBridge.tooltip-claim == root.my-claim;
+        triggered => {
+            root.publish();
         }
     }
 
@@ -93,6 +124,29 @@ export component TooltipLayer inherits Rectangle {
         vertical-alignment: center;
         horizontal-alignment: center;
         overflow: elide;
+    }
+
+    // Anchor caret: a small triangle touching whichever edge faces the
+    // reporter, so a bubble is always visibly tethered to its source instead
+    // of floating free (finding N16). `tooltip-anchor-x` is the reporter's
+    // own horizontal center in window coordinates; clamped into the bubble's
+    // local space so an edge-clamped bubble still gets a caret pointing back
+    // toward the (now off-to-one-side) anchor rather than one drawn outside
+    // its own bounds. `tooltip-below` picks which edge and which way the
+    // triangle's apex faces (up toward an anchor above, down toward one below).
+    Path {
+        width: 12px;
+        height: 7px;
+        x: clamp(EditorBridge.tooltip-anchor-x - root.x, 6px, root.width - 6px) - self.width / 2;
+        y: EditorBridge.tooltip-below ? -self.height : root.height;
+        viewbox-width: 12;
+        viewbox-height: 7;
+        commands: EditorBridge.tooltip-below
+            ? "M 0 7 L 12 7 L 6 0 Z"
+            : "M 0 0 L 12 0 L 6 7 Z";
+        fill: #050505ee;
+        stroke: Theme.loud-border;
+        stroke-width: 1px;
     }
 }
 

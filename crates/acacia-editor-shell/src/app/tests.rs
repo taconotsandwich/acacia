@@ -4445,8 +4445,12 @@ fn panel_drag_state_is_synced_to_floating_windows() {
         .find("fn copy_bridge_view_state")
         .expect("copy_bridge_view_state must exist");
     let body = &surface_sync_src[start..];
+    // Every other function in this file is `pub(super) fn` (not bare `fn`), so
+    // that is the real next-declaration marker; a plain `\nfn ` search never
+    // matches and silently falls through to end-of-file, letting later
+    // functions' unrelated setters leak into this scan.
     let end = body
-        .find("\nfn ")
+        .find("\npub(super) fn ")
         .map(|n| start + n)
         .unwrap_or(surface_sync_src.len());
     let body = &surface_sync_src[start..end];
@@ -4685,8 +4689,15 @@ fn tooltip_globals_not_view_synced() {
         .find("fn copy_bridge_view_state")
         .expect("copy_bridge_view_state must exist");
     let body = &surface_sync_src[start..];
+    // Every other function in this file is `pub(super) fn` (not bare `fn`), so
+    // that is the real next-declaration marker; a plain `\nfn ` search never
+    // matches and silently falls through to end-of-file. That would let this
+    // NEGATIVE assertion wrongly fail on a later, unrelated function's use of
+    // the same setter names (e.g. `clear_panel_drag`'s own tooltip-claim
+    // clear, finding E19 -- a different, legitimate use of these setters that
+    // this test must not see at all).
     let end = body
-        .find("\nfn ")
+        .find("\npub(super) fn ")
         .map(|n| start + n)
         .unwrap_or(surface_sync_src.len());
     let body = &surface_sync_src[start..end];
@@ -5141,4 +5152,169 @@ fn floating_panel_drag_coordinates_are_translated_before_forwarding() {
         "on_panel_drag_started must mirror panel-drag-active/panel-drag-panel-id onto the \
          floating window's own bridge"
     );
+}
+
+/// INVARIANT (finding E19, upgraded by N3): every panel-tab drag legitimately
+/// claims the shared tooltip bubble (it is the tab's own "Drag to dock <Panel>"
+/// tooltip). If the drag ends by floating the tab, that leaf/bubble instance is
+/// torn down mid-claim and its `changed shown` hide transition never fires, so
+/// the claim -- and the chip it painted -- would otherwise persist forever
+/// wherever the pointer last was (including over the live Game View during
+/// Play). `clear_panel_drag` runs at the end of every drag (dock, float, or
+/// cancel) on MAIN and every floating window, so clearing the tooltip claim
+/// there is the one fix point that covers all of them.
+#[test]
+fn clear_panel_drag_clears_stale_tooltip_claim() {
+    let surface_sync_src = include_str!("surface_sync.rs");
+    let start = surface_sync_src
+        .find("pub(super) fn clear_panel_drag(")
+        .expect("clear_panel_drag must exist");
+    let end = surface_sync_src[start..]
+        .find("\npub(super) fn ")
+        .map(|n| start + n)
+        .unwrap_or(surface_sync_src.len());
+    let body = &surface_sync_src[start..end];
+
+    assert!(
+        body.contains("let reset = |bridge: &EditorBridge<'_>| {"),
+        "clear_panel_drag must reset through one closure applied to every window"
+    );
+    for setter in ["set_tooltip_text(SharedString::new())", "set_tooltip_x(0.0)", "set_tooltip_y(0.0)"] {
+        assert!(
+            body.contains(setter),
+            "clear_panel_drag's reset closure must clear the stale tooltip claim: `{setter}`"
+        );
+    }
+    assert!(
+        body.contains("for_each_floating_window"),
+        "the tooltip clear must run on every floating window too, not just MAIN"
+    );
+}
+
+/// INVARIANT (finding X4): `absolute-position` is not reactive to ancestor
+/// layout moves, so a one-shot `changed`-handler read goes stale the moment a
+/// dock reflow, panel resize, or tab reorder shifts a held-open bubble out
+/// from under the point already painted. `TooltipBubble` must self-heal via a
+/// live-refresh Timer that re-publishes a FRESH `absolute-position` on an
+/// interval, guarded so only the current claim holder can still be running.
+#[test]
+fn tooltip_bubble_self_heals_via_refresh_timer() {
+    let widgets_src = include_str!("../../ui/widgets.slint");
+    let start = widgets_src
+        .find("export component TooltipBubble")
+        .expect("TooltipBubble must exist");
+    let end = widgets_src[start..]
+        .find("\nexport component")
+        .map(|n| start + n)
+        .expect("TooltipBubble must be followed by another export");
+    let bubble = &widgets_src[start..end];
+
+    let timer_start = bubble
+        .find("Timer {")
+        .expect("TooltipBubble must host a refresh Timer");
+    let timer = &bubble[timer_start..];
+    assert!(
+        timer.contains("running: root.shown && root.text != \"\" && EditorBridge.tooltip-claim == root.my-claim"),
+        "the refresh timer must only run while THIS reporter still holds the live claim"
+    );
+    assert!(
+        timer.contains("triggered =>") && timer.contains("root.publish()"),
+        "the timer must republish a fresh absolute-position read on every tick"
+    );
+
+    // Both the `changed` handlers and the timer share one publish path, so a
+    // fresh absolute-position read is never duplicated ad hoc.
+    assert_eq!(
+        bubble.matches("root.publish()").count(),
+        3,
+        "publish() must be called from changed-shown, changed-text, and the refresh timer"
+    );
+}
+
+/// INVARIANT (finding N16): a tooltip bubble must carry a visible caret back to
+/// the control that raised it, so a mispositioned/stale bubble (finding X4) is
+/// at least traceable to its claimed anchor instead of floating free. The
+/// caret's side must follow the same `tooltip-below` flag the reporter
+/// publishes, and its x must be clamped into the bubble's own local bounds so
+/// an edge-clamped bubble still gets a caret pointing back toward the anchor.
+#[test]
+fn tooltip_layer_draws_an_anchor_caret() {
+    let bridge_src = include_str!("../../ui/bridge.slint");
+    let widgets_src = include_str!("../../ui/widgets.slint");
+
+    assert!(
+        bridge_src.contains("in-out property <length> tooltip-anchor-x;")
+            && bridge_src.contains("in-out property <bool> tooltip-below"),
+        "bridge.slint must carry the reporter's anchor center + side alongside tooltip-x/y"
+    );
+
+    let layer_start = widgets_src
+        .find("export component TooltipLayer")
+        .expect("TooltipLayer must exist");
+    let layer = &widgets_src[layer_start..];
+    assert!(
+        layer.contains("commands: EditorBridge.tooltip-below"),
+        "the caret's path commands must switch on tooltip-below"
+    );
+    assert!(
+        layer.contains("clamp(EditorBridge.tooltip-anchor-x - root.x, 6px, root.width - 6px)"),
+        "the caret must clamp into the bubble's own local bounds so it never draws outside it"
+    );
+}
+
+/// INVARIANT (finding X4): every ListView (or, for the scrollbar-less asset
+/// panes, row-count-keyed proxy) that hosts a per-row/per-tile TooltipBubble
+/// must clear the shared tooltip claim when its content set can change under a
+/// live hover (scroll, recycle, or a row/tile being added or removed) -- a
+/// delegate destroyed mid-hover never fires its own `changed shown` hide
+/// transition, so the claim (and the bubble it painted) would otherwise stick.
+#[test]
+fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
+    for (name, src, guarded_lists) in [
+        (
+            "panels/hierarchy.slint",
+            include_str!("../../ui/panels/hierarchy.slint"),
+            2,
+        ),
+        (
+            "panels/tasks.slint",
+            include_str!("../../ui/panels/tasks.slint"),
+            1,
+        ),
+        (
+            "panels/inspector.slint",
+            include_str!("../../ui/panels/inspector.slint"),
+            2,
+        ),
+        (
+            "panels/assets.slint",
+            include_str!("../../ui/panels/assets.slint"),
+            2,
+        ),
+    ] {
+        let guard_sites = src.matches("EditorBridge.tooltip-text = \"\";").count();
+        assert!(
+            guard_sites >= guarded_lists,
+            "{name}: expected at least {guarded_lists} tooltip-claim scroll/content-change \
+             guard(s), found {guard_sites}"
+        );
+    }
+
+    // log.slint/debugger.slint/profiler.slint host no per-row TooltipBubble
+    // today (their rows are plain Text with no hover-claimed bubble), so they
+    // need no guard; asserting that here catches a future per-row tooltip
+    // being added to one of them without its matching guard.
+    for name in ["log.slint", "debugger.slint", "profiler.slint"] {
+        let src = match name {
+            "log.slint" => include_str!("../../ui/panels/log.slint"),
+            "debugger.slint" => include_str!("../../ui/panels/debugger.slint"),
+            "profiler.slint" => include_str!("../../ui/panels/profiler.slint"),
+            _ => unreachable!(),
+        };
+        assert!(
+            !src.contains("TooltipBubble"),
+            "{name} now hosts a TooltipBubble -- it needs a scroll/content-change tooltip-\
+             claim guard (finding X4) alongside it, matching the other panels"
+        );
+    }
 }
