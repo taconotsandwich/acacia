@@ -10,7 +10,7 @@ use crate::{EditorBridge, MainWindow};
 
 use super::super::build_jobs::BuildScriptsCompletion;
 use super::super::command_helpers::run_command;
-use super::super::console::push_console_info;
+use super::super::console::{push_console_error, push_console_info};
 use super::super::script_build::start_build_scripts_job;
 use super::super::surface_sync::{set_is_building_surfaces, sync_hints_surfaces};
 
@@ -32,7 +32,16 @@ pub(super) fn wire_build_task_actions(
                 return;
             };
 
-            let _ = start_build_scripts_job(&window, &host, &active_build, &build_tx);
+            let (result, job_id) =
+                start_build_scripts_job(&window, &host, &active_build, &build_tx);
+            // start_build_scripts_job's "already running" guard is the only path
+            // that returns without enqueuing a job; every other path already
+            // reports through Jobs/Console. Surface that one silent case here so
+            // Build Scripts never no-ops with zero feedback (mirrors the
+            // play-mode auto-build handling in play_actions/session.rs).
+            if job_id.is_none() {
+                push_console_error(&window, &host, result.message, "build");
+            }
         }
     });
 
