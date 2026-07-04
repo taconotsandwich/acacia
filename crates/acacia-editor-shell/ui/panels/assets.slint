@@ -55,15 +55,6 @@ export component AssetsPanel inherits Rectangle {
                     clicked => {
                         EditorBridge.select-folder(row.path);
                     }
-                    // X3: bypasses Slint 1.16's ListView/Flickable wheel gap, mirroring
-                    // hierarchy.slint's row TouchArea (this one already covers the row).
-                    scroll-event(event) => {
-                        folder-list.viewport-y = Math.max(
-                            Math.min(0px, folder-list.viewport-y + event.delta-y),
-                            -(Math.max(0px, folder-list.viewport-height - folder-list.visible-height)),
-                        );
-                        accept
-                    }
                     HorizontalLayout {
                         padding-left: Theme.content-inset + row.depth * Theme.indent-step;
                         padding-right: Theme.content-inset;

@@ -15,6 +15,10 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 slint::include_modules!();
 
+mod wheel_scroll;
+
+use wheel_scroll::install_wheel_scroll_hook;
+
 struct LauncherUiState {
     store: LauncherStore,
     config: LauncherConfig,
@@ -40,6 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }));
 
     let window = AppWindow::new()?;
+    install_wheel_scroll_hook(window.window());
     bind_callbacks(&window, state.clone());
     refresh_window(&window, state.clone(), "Ready");
     window.run()?;
@@ -835,31 +840,45 @@ mod tests {
             .all(|row| !(row.is_header && row.name.as_str().contains("Platform"))));
     }
 
-    /// INVARIANT (dogfood finding X3): Slint 1.16's `ListView`/`Flickable`
-    /// only moves its viewport on `TouchPhase::Moved`, so a lone discrete
-    /// wheel notch (`Started` with no follow-up `Moved`) never scrolls it.
-    /// Both launcher lists bypass this with a raw `scroll-event` (the
-    /// project list on its row's own TouchArea; the package list, which has
-    /// no full-row TouchArea, via a local `WheelScrollArea` wrapper).
+    /// INVARIANT (dogfood finding X3, corrected): the originally shipped fix
+    /// (a per-row `scroll-event` handler on `ProjectCard`'s `TouchArea` plus a
+    /// `WheelScrollArea` wrapper inside `PackageCard`) could never fire.
+    /// Slint 1.16's `ListView` is built on `Flickable`, and
+    /// `Flickable::handle_mouse_filter`'s `MouseEvent::Wheel` arm intercepts a
+    /// `TouchPhase::Started` event unconditionally (confirmed in the vendored
+    /// `i-slint-core` `items/flickable.rs`) -- Flickable, an ancestor of every
+    /// row, swallows the event before any row's `TouchArea` ever sees it,
+    /// discrete notch or not. The real fix (`wheel_scroll`) is a
+    /// window-level winit hook that normalizes a `Started` notch into a
+    /// synthetic `PointerScrolled` dispatch, which needs none of the per-row
+    /// plumbing.
     #[test]
-    fn launcher_lists_have_a_wheel_scroll_workaround() {
+    fn launcher_lists_have_no_inert_per_row_wheel_scaffolding() {
         let ui_src = include_str!("../ui/main.slint");
 
         assert!(
-            ui_src.contains("component WheelScrollArea inherits TouchArea"),
-            "main.slint must define the wheel-scroll wrapper for rows with no \
-             full-row TouchArea of their own"
+            !ui_src.contains("WheelScrollArea"),
+            "main.slint: the inert X3 WheelScrollArea workaround must be fully removed"
         );
-        assert_eq!(
-            ui_src.matches("scroll-event(event) => {").count(),
-            2,
-            "expected 2 scroll-event handlers: WheelScrollArea's own, and the \
-             project list row's TouchArea gaining one directly"
+        assert!(
+            !ui_src.contains("list-viewport-y") && !ui_src.contains("target-viewport-y"),
+            "main.slint: the inert X3 forwarded-viewport plumbing must be fully removed"
         );
-        assert_eq!(
-            ui_src.matches("WheelScrollArea {").count(),
-            1,
-            "the package list row must drop in the WheelScrollArea wrapper"
+        assert!(
+            !ui_src.contains("scroll-event(event) => {"),
+            "main.slint: the inert X3 row scroll-event handler must be fully removed"
+        );
+    }
+
+    /// INVARIANT (dogfood finding X3, corrected): the window-level winit hook
+    /// (`wheel_scroll::install_wheel_scroll_hook`) must be installed on the
+    /// launcher's single window.
+    #[test]
+    fn wheel_scroll_hook_is_installed_on_the_launcher_window() {
+        let main_src = include_str!("main.rs");
+        assert!(
+            main_src.contains("install_wheel_scroll_hook(window.window());"),
+            "the launcher window must install the wheel-scroll hook at startup"
         );
     }
 }

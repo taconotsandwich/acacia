@@ -135,11 +135,6 @@ export component LogPanel inherits Rectangle {
         // first screenful of rows (finding E24).
         log-list := ListView {
             vertical-stretch: 1;
-            // A ListView may only have a single `for` as its direct child
-            // (the Slint compiler rejects any sibling), so the X3 wheel-scroll
-            // workaround has to live inside the row template instead of
-            // beside the `for` -- see the row TouchArea's `scroll-event`
-            // below.
             for row in root.rows: Rectangle {
                 width: parent.width;
                 height: Theme.row-height;
@@ -186,24 +181,6 @@ export component LogPanel inherits Rectangle {
                     mouse-cursor: MouseCursor.pointer;
                     clicked => {
                         root.select-log(row.index);
-                    }
-                    // X3: bypasses Slint 1.16's ListView/Flickable wheel gap.
-                    // A discrete wheel notch arrives as a lone
-                    // `TouchPhase::Started` with no follow-up `Moved`, which
-                    // Flickable arms but never applies to the viewport, so
-                    // the list never visibly scrolls. This TouchArea already
-                    // covers the full row and sits in front of Flickable in
-                    // hit-testing, so its raw `scroll-event` (phase-agnostic,
-                    // same mechanism viewport.slint already uses for zoom)
-                    // reaches every tick and forwards it straight to
-                    // `log-list`'s viewport, clamped to the same bounds
-                    // Flickable itself uses.
-                    scroll-event(event) => {
-                        log-list.viewport-y = Math.max(
-                            Math.min(0px, log-list.viewport-y + event.delta-y),
-                            -(Math.max(0px, log-list.viewport-height - log-list.visible-height)),
-                        );
-                        accept
                     }
                 }
             }

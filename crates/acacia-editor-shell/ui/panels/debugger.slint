@@ -1,6 +1,6 @@
 import { Theme, DebuggerRow } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { AlignedIcon, PanelEmptyState, PanelScopeHeader, WheelScrollArea } from "../widgets.slint";
+import { AlignedIcon, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
 import { ListView } from "std-widgets.slint";
 
 // Debugger panel: runtime/play inspection and script-reload diagnostics. General
@@ -38,17 +38,6 @@ export component DebuggerPanel inherits Rectangle {
             for row in root.rows: Rectangle {
                 width: parent.width;
                 height: Theme.row-height;
-                // X3: these rows carry no click handling of their own, so the
-                // wheel-catcher can sit behind the whole row without shadowing
-                // anything -- see WheelScrollArea in widgets.slint.
-                WheelScrollArea {
-                    target-viewport-y: debugger-list.viewport-y;
-                    target-viewport-height: debugger-list.viewport-height;
-                    target-visible-height: debugger-list.visible-height;
-                    scrolled(y) => {
-                        debugger-list.viewport-y = y;
-                    }
-                }
                 HorizontalLayout {
                     padding-left: Theme.content-inset;
                     padding-right: Theme.content-inset;

@@ -54,7 +54,7 @@ acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["world"], optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 glam = { workspace = true }
-slint = { version = "=1.16.0", features = ["raw-window-handle-06"] }
+slint = { version = "=1.16.0", features = ["raw-window-handle-06", "unstable-winit-030"] }
 rfd = "=0.17.2"
 opener = { version = "=0.8.5", features = ["reveal"] }
 serde = { workspace = true }

@@ -5446,17 +5446,20 @@ fn first_focus_keystrokes_are_not_dropped() {
     );
 }
 
-/// INVARIANT (dogfood finding X3): Slint 1.16's `ListView`/`Flickable` only
-/// moves its viewport on `TouchPhase::Moved`, so a lone discrete wheel notch
-/// (`Started` with no follow-up `Moved`) never scrolls it -- confirmed in the
-/// vendored `flickable.rs` source. Every `ListView` in the editor shell needs
-/// an explicit wheel-scroll bypass that reads `scroll-event` directly
-/// (phase-agnostic), mirroring viewport.slint's zoom handling. This asserts
-/// the workaround landed at every swept call site, not just the two
-/// originally reported (Log list, launcher package list -- the launcher is a
-/// separate crate/window and is covered by its own test).
+/// INVARIANT (dogfood finding X3, corrected): the originally shipped fix
+/// (per-row `scroll-event` handlers plus a `WheelScrollArea` wrapper, added
+/// inside every `ListView`'s row template) could never fire. Slint 1.16's
+/// `ListView` is built on `Flickable`, and `Flickable::handle_mouse_filter`'s
+/// `MouseEvent::Wheel` arm intercepts a `TouchPhase::Started` event
+/// unconditionally (confirmed in the vendored `i-slint-core`
+/// `items/flickable.rs`) -- Flickable, an ancestor of every row, swallows the
+/// event before any row's `TouchArea` ever sees it, discrete notch or not.
+/// The real fix (`app::wheel_scroll`) is a window-level winit hook that
+/// normalizes a `Started` notch into a synthetic `PointerScrolled` dispatch,
+/// which needs none of the per-row plumbing. This asserts none of that inert
+/// scaffolding remains anywhere it was added.
 #[test]
-fn list_views_have_a_wheel_scroll_workaround() {
+fn list_views_have_no_inert_per_row_wheel_scaffolding() {
     let widgets_src = include_str!("../../ui/widgets.slint");
     let log_src = include_str!("../../ui/panels/log.slint");
     let hierarchy_src = include_str!("../../ui/panels/hierarchy.slint");
@@ -5466,65 +5469,67 @@ fn list_views_have_a_wheel_scroll_workaround() {
     let profiler_src = include_str!("../../ui/panels/profiler.slint");
     let inspector_src = include_str!("../../ui/panels/inspector.slint");
 
-    assert!(
-        widgets_src.contains("export component WheelScrollArea inherits TouchArea"),
-        "widgets.slint must export the shared wheel-scroll wrapper"
-    );
-
-    // Sites with an existing full-row TouchArea gain a `scroll-event` handler
-    // directly on it instead of stacking a second TouchArea in front of it.
-    // widgets.slint's count covers two unrelated things that share the exact
-    // handler text: WheelScrollArea's own `scroll-event` (its entire reason
-    // to exist) and ComboOptionItem's row TouchArea (the shared enum-dropdown
-    // popup used by every ComboField across the app, e.g. ClearMode/RenderType
-    // fields in the inspector).
-    for (label, src, expected) in [
-        ("log list", log_src, 1),
-        ("hierarchy world + asset-structure lists", hierarchy_src, 2),
-        ("assets folder list", assets_src, 1),
-        (
-            "inspector reference-picker + component-picker option lists",
-            inspector_src,
-            2,
-        ),
-        (
-            "widgets.slint (WheelScrollArea's own handler + ComboField's dropdown row)",
-            widgets_src,
-            2,
-        ),
+    for (name, src) in [
+        ("widgets.slint", widgets_src),
+        ("panels/log.slint", log_src),
+        ("panels/hierarchy.slint", hierarchy_src),
+        ("panels/assets.slint", assets_src),
+        ("panels/debugger.slint", debugger_src),
+        ("panels/tasks.slint", tasks_src),
+        ("panels/profiler.slint", profiler_src),
+        ("panels/inspector.slint", inspector_src),
     ] {
-        assert_eq!(
-            src.matches("scroll-event(event) => {").count(),
-            expected,
-            "{label}: expected {expected} row-touch scroll-event handler(s)"
+        assert!(
+            !src.contains("WheelScrollArea"),
+            "{name}: the inert X3 WheelScrollArea workaround must be fully removed"
         );
-    }
-
-    // Sites with no per-row click handling instead drop in the shared
-    // WheelScrollArea wrapper (declared first, so it stays behind any
-    // interactive row content in hit-testing).
-    for (label, src, expected) in [
-        ("debugger list", debugger_src, 1),
-        ("tasks list", tasks_src, 1),
-        ("profiler phases/systems/spans/gpu lists", profiler_src, 4),
-        ("inspector main body (InspectorDataRow)", inspector_src, 1),
-    ] {
-        assert_eq!(
-            src.matches("WheelScrollArea {").count(),
-            expected,
-            "{label}: expected {expected} WheelScrollArea instance(s)"
+        assert!(
+            !src.contains("list-viewport-y") && !src.contains("target-viewport-y"),
+            "{name}: the inert X3 forwarded-viewport plumbing must be fully removed"
+        );
+        assert!(
+            !src.contains("scroll-event(event) => {"),
+            "{name}: the inert X3 row scroll-event handler must be fully removed"
         );
     }
 
     // LayerMaskField's culling-mask popup (a ListView of shared MonoCheck
-    // rows) is deliberately left out of the sweep: MonoCheck already owns a
-    // full-row TouchArea used everywhere else in the app for plain checkbox
-    // clicks, and stacking a WheelScrollArea in front of it to catch wheel
-    // ticks would also shadow that TouchArea's clicks, breaking every other
-    // MonoCheck usage's toggle behavior.
+    // rows) was always a documented gap in the old sweep and needs no
+    // wheel-scroll markup of its own now either -- the window-level hook
+    // covers it automatically.
     assert_eq!(
         inspector_src.matches("component LayerMaskField inherits Rectangle {").count(),
         1,
-        "LayerMaskField must still exist unmodified (its ListView is a known, documented gap)"
+        "LayerMaskField must still exist unmodified"
+    );
+
+    // viewport.slint's own scroll-event (zoom, phase-agnostic by design and
+    // unrelated to ListView scrolling) predates the X3 sweep and must stay
+    // untouched by its reversal.
+    let viewport_src = include_str!("../../ui/panels/viewport.slint");
+    assert_eq!(
+        viewport_src.matches("scroll-event(event) => {").count(),
+        1,
+        "viewport.slint's zoom scroll-event must be untouched"
+    );
+}
+
+/// INVARIANT (dogfood finding X3, corrected): the window-level winit hook
+/// (`app::wheel_scroll::install_wheel_scroll_hook`) must be installed on
+/// every window that hosts a `ListView` -- the main editor window and every
+/// floating panel window. (The launcher is a separate crate/binary with its
+/// own single window and its own copy of the hook; covered by its own test.)
+#[test]
+fn wheel_scroll_hook_is_installed_on_every_editor_window() {
+    let startup_src = include_str!("startup_context.rs");
+    assert!(
+        startup_src.contains("install_wheel_scroll_hook(window.window());"),
+        "the main editor window must install the wheel-scroll hook at startup"
+    );
+
+    let dock_floating_src = include_str!("dock_floating.rs");
+    assert!(
+        dock_floating_src.contains("install_wheel_scroll_hook(floating.window());"),
+        "every floating panel window must install the wheel-scroll hook"
     );
 }

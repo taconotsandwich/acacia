@@ -87,6 +87,7 @@ mod viewport_preview;
 mod viewport_reflect;
 mod viewport_startup;
 mod viewport_surfaces;
+mod wheel_scroll;
 mod window_lifecycle;
 mod world_actions;
 mod world_lifecycle;

@@ -18,6 +18,7 @@ use super::project_capabilities::sync_package_capabilities_for_project;
 use super::startup_host::{build_startup_host, startup_project_path};
 use super::startup_packages::validate_startup_editor_package_support;
 use super::surface_sync::sync_all_surfaces;
+use super::wheel_scroll::install_wheel_scroll_hook;
 
 pub(super) struct StartupContext {
     pub(super) smoke_mode: bool,
@@ -65,6 +66,7 @@ pub(super) fn create_startup_context() -> Result<StartupContext, Box<dyn std::er
 
     let window = MainWindow::new()?;
     window.window().set_maximized(true);
+    install_wheel_scroll_hook(window.window());
     {
         let bridge = window.global::<EditorBridge>();
         let manifest = host

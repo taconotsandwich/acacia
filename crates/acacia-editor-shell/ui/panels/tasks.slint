@@ -1,5 +1,5 @@
 import { Theme, TaskRow } from "../theme.slint";
-import { FlatButton, PanelEmptyState, PanelScopeHeader, RowIconButton, WheelScrollArea } from "../widgets.slint";
+import { FlatButton, PanelEmptyState, PanelScopeHeader, RowIconButton } from "../widgets.slint";
 import { Icons } from "../icons.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
@@ -48,17 +48,6 @@ export component TasksPanel inherits Rectangle {
             for row in root.rows: Rectangle {
                 width: parent.width;
                 height: Theme.row-height;
-                // X3: declared before the row's own cancel button, so it stays
-                // behind that button in hit-testing and only catches wheel
-                // ticks (and empty space) the button doesn't claim.
-                WheelScrollArea {
-                    target-viewport-y: tasks-list.viewport-y;
-                    target-viewport-height: tasks-list.viewport-height;
-                    target-visible-height: tasks-list.visible-height;
-                    scrolled(y) => {
-                        tasks-list.viewport-y = y;
-                    }
-                }
                 HorizontalLayout {
                     padding-left: Theme.content-inset;
                     padding-right: Theme.content-inset;

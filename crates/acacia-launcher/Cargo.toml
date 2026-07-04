@@ -14,7 +14,7 @@ dirs = { workspace = true }
 opener = { version = "=0.8.5", features = ["reveal"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
-slint = "=1.16.0"
+slint = { version = "=1.16.0", features = ["unstable-winit-030"] }
 thiserror = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]

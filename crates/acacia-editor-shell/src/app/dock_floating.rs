@@ -15,6 +15,7 @@ use super::inspector_helpers::layer_mask_bit_set;
 use super::surface_sync::{
     bind_menu_models, copy_bridge_view_state, sync_all_surfaces_to_floating,
 };
+use super::wheel_scroll::install_wheel_scroll_hook;
 
 thread_local! {
     static FLOATING_WINDOWS: RefCell<Vec<FloatingPanelWindow>> = RefCell::new(Vec::new());
@@ -92,6 +93,7 @@ fn show_floating_panel_inner(
             return;
         }
     };
+    install_wheel_scroll_hook(floating.window());
     floating.set_panel_id(SharedString::from(panel));
     let panel_title = dock.borrow().title_for(panel);
     floating.set_panel_title(SharedString::from(panel_title.as_str()));
