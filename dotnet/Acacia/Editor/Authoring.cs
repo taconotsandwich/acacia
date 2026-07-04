@@ -81,6 +81,32 @@ public static class BuiltinEditorDeclarations
             "photo",
             40,
             new ComponentTypeRef("Camera3D", "Camera3D"));
+        // Lights exist as full 3D components (dogfood finding E9: asymmetric with
+        // Camera3D, which had a Create entry while lights did not).
+        RegisterCreate(
+            "acacia.create.directionallight3d",
+            "Create/Light/Directional Light",
+            "Directional Light",
+            NodeDimension.D3,
+            "light-bulb",
+            50,
+            new ComponentTypeRef("DirectionalLight3D", "DirectionalLight3D"));
+        RegisterCreate(
+            "acacia.create.pointlight3d",
+            "Create/Light/Point Light",
+            "Point Light",
+            NodeDimension.D3,
+            "light-bulb",
+            60,
+            new ComponentTypeRef("PointLight3D", "PointLight3D"));
+        RegisterCreate(
+            "acacia.create.spotlight3d",
+            "Create/Light/Spot Light",
+            "Spot Light",
+            NodeDimension.D3,
+            "light-bulb",
+            70,
+            new ComponentTypeRef("SpotLight3D", "SpotLight3D"));
         RegisterCreate(
             "acacia.create.ui.panel",
             "Create/UI/Panel",

@@ -77,6 +77,7 @@ internal sealed class ManagedEditorDeclarationHost
         "map",
         "rectangle-group",
         "document",
+        "light-bulb",
     };
 
     private readonly Dictionary<string, CommandRegistration> commands = new(StringComparer.Ordinal);

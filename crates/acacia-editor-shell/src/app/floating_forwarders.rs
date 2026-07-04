@@ -369,6 +369,12 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
         invoke_create_primitive_mesh,
         shape
     );
+    #[cfg(feature = "editor-package-acacia-render3d")]
+    forward1!(
+        on_create_primitive_mesh_node,
+        invoke_create_primitive_mesh_node,
+        shape
+    );
     forward1!(on_rename_asset, invoke_rename_asset, name);
     forward1!(on_set_asset_labels, invoke_set_asset_labels, labels);
     forward0!(on_move_asset, invoke_move_asset);

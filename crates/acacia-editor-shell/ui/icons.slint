@@ -65,10 +65,15 @@ export global Icons {
     out property <image> tilemap: @image-url("icons-png/map.png");
     out property <image> ui-document: @image-url("icons-png/rectangle-group.png");
     out property <image> document: @image-url("icons-png/document.png");
+    // Hierarchy-only token (no asset kind maps to it): DirectionalLight3D /
+    // PointLight3D / SpotLight3D nodes, shared with the Node > Create > Light
+    // menu entries.
+    out property <image> light: @image-url("icons-png/light-bulb.png");
 
-    // Resolve an `asset_kind_icon` token to its vendored image. Kept as a pure
-    // function so the token classification stays Rust-side (unit-tested) while the
-    // image resources live here; an unknown token falls back to `document`.
+    // Resolve an `asset_kind_icon` (or hierarchy `icon_token`) to its vendored
+    // image. Kept as a pure function so the token classification stays
+    // Rust-side (unit-tested) while the image resources live here; an unknown
+    // token falls back to `document`.
     public pure function kind-icon(token: string) -> image {
         token == "circle-stack" ? root.data
             : token == "photo" ? root.photo
@@ -80,6 +85,7 @@ export global Icons {
             : token == "document-text" ? root.script
             : token == "map" ? root.tilemap
             : token == "rectangle-group" ? root.ui-document
+            : token == "light-bulb" ? root.light
             : root.document
     }
 }

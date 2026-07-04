@@ -25,6 +25,40 @@ impl EditorState {
         components: &[&str],
         dimension: NodeDimension,
     ) -> Result<String, EditorStateError> {
+        self.create_node_with_preset_and_field(base_name, components, dimension, None)
+    }
+
+    /// Create a MeshFilter3D + MeshRenderer3D node in ONE undoable command,
+    /// pre-seeding `MeshFilter3D.Mesh` with `mesh_asset_id` (dogfood finding E9's
+    /// mesh-primitive track: Node > Create had camera and UI presets but no
+    /// mesh-primitive node, though asset-only primitive-mesh creation already
+    /// existed). `component_default_table` always defaults an AssetRef field to
+    /// empty/NIL, so a bare `create_node_with_preset` call here would create a
+    /// node whose mesh silently does not render (the same invisible-node failure
+    /// class as an empty light gizmo) -- seeding the field at creation time keeps
+    /// asset creation (a project-layer, non-undoable disk write, exactly like
+    /// `create_material`/`create_primitive_mesh`) and the resulting node edit as
+    /// two steps, but the node edit itself stays a single undo step.
+    pub fn create_primitive_mesh_node(
+        &mut self,
+        base_name: &str,
+        mesh_asset_id: &str,
+    ) -> Result<String, EditorStateError> {
+        self.create_node_with_preset_and_field(
+            base_name,
+            &["MeshFilter3D", "MeshRenderer3D"],
+            NodeDimension::D3,
+            Some(("MeshFilter3D", "Mesh", mesh_asset_id)),
+        )
+    }
+
+    fn create_node_with_preset_and_field(
+        &mut self,
+        base_name: &str,
+        components: &[&str],
+        dimension: NodeDimension,
+        field_seed: Option<(&str, &str, &str)>,
+    ) -> Result<String, EditorStateError> {
         if self.world_document.is_none() {
             self.console_entries.push(ConsoleEntry::warn(
                 "Open a world before creating nodes.",
@@ -89,6 +123,11 @@ impl EditorState {
                 descriptor.name.clone(),
                 toml::Value::Table(component_default_table(descriptor)),
             );
+        }
+        if let Some((component, field, value)) = field_seed {
+            if let Some(toml::Value::Table(table)) = node.components.get_mut(component) {
+                table.insert(field.to_string(), toml::Value::String(value.to_string()));
+            }
         }
         node.refresh_inspector_fields();
 

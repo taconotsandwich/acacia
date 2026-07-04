@@ -101,6 +101,66 @@ impl EditorService {
         }
     }
 
+    /// Create a `shape` primitive mesh asset AND a MeshFilter3D+MeshRenderer3D
+    /// node referencing it, as one composed action (dogfood finding E9's
+    /// mesh-primitive track: `create_primitive_mesh` already created the ASSET
+    /// alone -- Node > Create had camera and UI presets but nothing composed
+    /// asset creation with a scene node pointing at it). The asset write is a
+    /// project-layer disk operation (non-undoable, exactly like
+    /// `create_primitive_mesh`/`create_material`); the node it seeds is created
+    /// as one additional undoable command, so Undo removes the node but leaves
+    /// the (harmless, reusable) mesh asset on disk -- the same split every other
+    /// asset-creating action in this file already has.
+    pub fn create_primitive_mesh_node(
+        &mut self,
+        shape: &str,
+        base_name: &str,
+    ) -> (EditorCommandResult, Option<String>) {
+        let (asset_result, asset_id) = self.create_primitive_mesh(shape, base_name);
+        let Some(asset_id) = asset_id else {
+            return (asset_result, None);
+        };
+        match self.state.create_primitive_mesh_node(base_name, &asset_id) {
+            Ok(node_id) => {
+                let mut refresh_hints = asset_result.refresh_hints;
+                for hint in [
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::History,
+                ] {
+                    if !refresh_hints.contains(&hint) {
+                        refresh_hints.push(hint);
+                    }
+                }
+                (
+                    EditorCommandResult::succeeded(
+                        format!("{} Created node: {base_name}.", asset_result.message),
+                        "world nodes",
+                        refresh_hints,
+                    ),
+                    Some(node_id),
+                )
+            }
+            Err(err) => {
+                let message = format!("{} Create node failed: {err}", asset_result.message);
+                self.state.report_error(&message, "world nodes");
+                let mut refresh_hints = asset_result.refresh_hints;
+                if !refresh_hints.contains(&EditorRefreshHint::Console) {
+                    refresh_hints.push(EditorRefreshHint::Console);
+                }
+                (
+                    EditorCommandResult::failed(
+                        message,
+                        "world nodes",
+                        EditorCommandErrorKind::State,
+                        refresh_hints,
+                    ),
+                    None,
+                )
+            }
+        }
+    }
+
     pub fn duplicate_selected_node(&mut self) -> EditorCommandResult {
         self.state.duplicate_selected_node();
         EditorCommandResult::succeeded(

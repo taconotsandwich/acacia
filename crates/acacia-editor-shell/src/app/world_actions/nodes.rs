@@ -78,6 +78,48 @@ pub(super) fn wire_world_node_actions(
         }
     });
 
+    // Node > Create > Primitive (dogfood finding E9's mesh-primitive track):
+    // composes the same primitive-mesh ASSET creation the Assets panel's "New
+    // Cube" etc. already do with a scene node that references it, so the
+    // result is immediately visible instead of a blank MeshFilter3D. Gated the
+    // same way as the asset-only entries: the build feature wraps whether the
+    // callback exists at all, `can-create-primitive-mesh` (checked again here,
+    // not just in the menu's `if`) reflects whether the OPEN PROJECT enabled
+    // the acacia-render3d package.
+    #[cfg(feature = "editor-package-acacia-render3d")]
+    bridge.on_create_primitive_mesh_node({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |shape| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            if !window
+                .global::<EditorBridge>()
+                .get_can_create_primitive_mesh()
+            {
+                tracing::warn!(
+                    "Primitive mesh node creation is unavailable: acacia-render3d is not enabled"
+                );
+                return;
+            }
+            let shape = shape.to_string();
+            let base = match shape.as_str() {
+                "cube" => "Cube",
+                "sphere" => "Sphere",
+                "plane" => "Plane",
+                "capsule" => "Capsule",
+                _ => "Mesh",
+            };
+            let assets = host.borrow().service().snapshot().assets;
+            let name = unique_asset_stem(&assets, "meshes", base);
+            run_command(&host, &window, move |service| {
+                let (result, _) = service.create_primitive_mesh_node(&shape, &name);
+                result
+            });
+        }
+    });
+
     bridge.on_duplicate_node({
         let host = Rc::clone(host);
         let weak = window.as_weak();
