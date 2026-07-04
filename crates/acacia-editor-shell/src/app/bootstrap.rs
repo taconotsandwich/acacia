@@ -2,11 +2,20 @@ use super::*;
 
 pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Route engine `tracing` events into a channel the editor drains into the
-    // console panel. `try_init` (not `init`) so a test harness or a second call
-    // can't panic on an already-installed global subscriber.
+    // console panel, AND into a plain-text stderr layer (dogfood finding E10):
+    // the editor otherwise never writes a byte to its own stdout/stderr, so the
+    // launcher's per-project log file (which redirects the child's stdout and
+    // stderr) is always empty regardless of in-app Log panel activity.
+    // `try_init` (not `init`) so a test harness or a second call can't panic on
+    // an already-installed global subscriber.
     let (log_tx, log_rx) = LogCollector::channel();
     let _ = tracing_subscriber::registry()
         .with(ConsoleTracingLayer::new(log_tx))
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(std::io::stderr)
+                .with_ansi(false),
+        )
         .try_init();
 
     let startup = create_startup_context()?;
