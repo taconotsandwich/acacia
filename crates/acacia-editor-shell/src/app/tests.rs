@@ -4861,3 +4861,76 @@ fn assets_browser_context_menu_groups_create_import_and_view_as_separate_submenu
         );
     }
 }
+
+/// INVARIANT (finding E28, rename-on-create half): a freshly created script
+/// must land with its name field focused for immediate rename, the same way
+/// hierarchy's F2 inline rename works. `on_create_script` stamps a pending
+/// path onto the bridge once the asset is created+revealed, and the selection
+/// strip's name field steals focus the moment the just-created asset becomes
+/// the live selection, then self-clears so it only fires once.
+#[test]
+fn create_script_stamps_a_pending_rename_path_that_the_name_field_consumes_once() {
+    let bridge_src = include_str!("../../ui/bridge.slint");
+    let core_src = include_str!("asset_create_actions/core.rs");
+    let assets_src = include_str!("../../ui/panels/assets.slint");
+
+    assert!(
+        bridge_src.contains("in-out property <string> pending-asset-rename-path;"),
+        "EditorBridge must expose a pending-asset-rename-path transient property"
+    );
+
+    assert!(
+        core_src.contains("set_pending_asset_rename_path(SharedString::from(path))"),
+        "on_create_script must stamp the freshly created script's path onto \
+         pending-asset-rename-path after revealing it"
+    );
+
+    assert!(
+        assets_src.contains("asset-name-field := FlatField {"),
+        "the selection-strip name field must have an id so a changed handler \
+         can steal its focus"
+    );
+    assert!(
+        assets_src.contains("changed commit-stamp =>")
+            && assets_src.contains("EditorBridge.pending-asset-rename-path != \"\"")
+            && assets_src.contains("EditorBridge.selected-asset-path == EditorBridge.pending-asset-rename-path")
+            && assets_src.contains("asset-name-field.focus();"),
+        "the name field must watch commit-stamp (bound to selected-asset-path) \
+         and steal focus once the pending rename path becomes the live selection"
+    );
+    assert!(
+        assets_src.contains("EditorBridge.pending-asset-rename-path = \"\";"),
+        "the name field's changed handler must clear the pending flag so it \
+         only fires once per creation"
+    );
+}
+
+/// INVARIANT (finding E28, tooltip half): asset name labels that elide under
+/// truncation (both the grid tile caption and the list-view row label) must
+/// show the untruncated name in a hover tooltip, mirroring hierarchy.slint's
+/// existing TooltipBubble-per-row pattern.
+#[test]
+fn asset_name_labels_show_a_full_name_tooltip_on_hover() {
+    let assets_src = include_str!("../../ui/panels/assets.slint");
+
+    assert!(
+        assets_src.contains("TooltipBubble"),
+        "assets.slint must import and use TooltipBubble for the truncated name labels"
+    );
+    assert_eq!(
+        assets_src.matches("TooltipBubble {").count(),
+        2,
+        "exactly two TooltipBubble instances: one for the grid tile name, one \
+         for the list-view row name"
+    );
+    assert_eq!(
+        assets_src.matches("shown: grid-touch.has-hover").count(),
+        1,
+        "the grid tile's name tooltip must show while its tile is hovered"
+    );
+    assert_eq!(
+        assets_src.matches("shown: list-touch.has-hover").count(),
+        1,
+        "the list row's name tooltip must show while its row is hovered"
+    );
+}

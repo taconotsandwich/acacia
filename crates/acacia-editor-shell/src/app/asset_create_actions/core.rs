@@ -4,7 +4,7 @@ use std::rc::Rc;
 use acacia_editor::asset_tree::join_asset_folder;
 use acacia_editor::host::EditorHost;
 use acacia_editor::service::EditorCommandStatus;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, SharedString};
 
 use crate::{EditorBridge, MainWindow};
 
@@ -63,11 +63,21 @@ pub(super) fn wire_core_asset_create_actions(window: &MainWindow, host: &Rc<RefC
             };
             let assets = host.borrow().service().snapshot().assets;
             let name = unique_asset_stem(&assets, "scripts", "NewScript");
-            run_command(&host, &window, move |service| {
-                let result = service.create_script_asset(&name);
-                let asset_id = asset_id_for_path(service, &format!("assets/scripts/{name}.cs"));
-                reveal_created_asset(service, result, "scripts", &asset_id)
+            let path = format!("assets/scripts/{name}.cs");
+            run_command(&host, &window, {
+                let path = path.clone();
+                move |service| {
+                    let result = service.create_script_asset(&name);
+                    let asset_id = asset_id_for_path(service, &path);
+                    reveal_created_asset(service, result, "scripts", &asset_id)
+                }
             });
+            // Land with the rename field focused, matching hierarchy's F2 inline
+            // rename on newly created nodes -- the selection strip watches this
+            // against the just-revealed selected-asset-path and self-clears.
+            window
+                .global::<EditorBridge>()
+                .set_pending_asset_rename_path(SharedString::from(path));
         }
     });
 }

@@ -1,6 +1,6 @@
 import { Theme, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
-import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow } from "../widgets.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow, TooltipBubble } from "../widgets.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -226,7 +226,7 @@ export component AssetsPanel inherits Rectangle {
             padding-top: 4px;
             padding-bottom: 4px;
             spacing: 10px;
-            FlatField {
+            asset-name-field := FlatField {
                 text: EditorBridge.selected-asset-name;
                 placeholder: "Asset name";
                 horizontal-stretch: 1;
@@ -234,6 +234,18 @@ export component AssetsPanel inherits Rectangle {
                 // blur commit must be dropped when the selection swapped under
                 // the focused field.
                 commit-stamp: EditorBridge.selected-asset-path;
+                // Rename-on-create: a just-created asset (e.g. New Script) reveals
+                // itself as the selection, which lands here as a commit-stamp
+                // change. If it matches the creation command's pending path,
+                // steal focus into this field so the user can immediately type
+                // the real name, then clear the flag so it only fires once.
+                changed commit-stamp => {
+                    if (EditorBridge.pending-asset-rename-path != ""
+                        && EditorBridge.selected-asset-path == EditorBridge.pending-asset-rename-path) {
+                        EditorBridge.pending-asset-rename-path = "";
+                        asset-name-field.focus();
+                    }
+                }
                 accepted(value) => {
                     EditorBridge.rename-asset(value);
                 }
@@ -634,6 +646,15 @@ export component AssetsPanel inherits Rectangle {
                                 }
                             }
                         }
+                        // Full-name tooltip: the name column elides long names, so
+                        // hovering the row reveals the untruncated string, mirroring
+                        // hierarchy.slint's row tooltip.
+                        TooltipBubble {
+                            x: Math.min(root.width - self.width - 6px, Theme.content-inset);
+                            y: root.height + 3px;
+                            text: tile.name;
+                            shown: list-touch.has-hover;
+                        }
                     }
                 }
 
@@ -783,6 +804,15 @@ export component AssetsPanel inherits Rectangle {
                                     }
                                 }
                             }
+                        }
+                        // Full-name tooltip: the name caption elides long names, so
+                        // hovering the tile reveals the untruncated string, mirroring
+                        // hierarchy.slint's row tooltip.
+                        TooltipBubble {
+                            x: Math.min(root.width - self.width - 6px, 6px);
+                            y: root.height + 3px;
+                            text: tile.name;
+                            shown: grid-touch.has-hover;
                         }
                     }
                 }
