@@ -175,10 +175,18 @@ pub(super) fn wire_world_node_actions(
                 service.delete_nodes(&refs)
             });
             if result.is_success() {
+                // Reflect the state layer's fallback selection (parent, else a
+                // surviving sibling) instead of forcing the hierarchy selection
+                // to empty (finding E29).
+                let snapshot = host.borrow().service().snapshot();
+                let fallback_ids = if snapshot.selected_node_id.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![snapshot.selected_node_id.clone()]
+                };
                 window
                     .global::<EditorBridge>()
-                    .set_world_hierarchy_selected_ids(string_model(Vec::new()));
-                let snapshot = host.borrow().service().snapshot();
+                    .set_world_hierarchy_selected_ids(string_model(fallback_ids));
                 sync_hierarchies_surfaces(&window, &snapshot);
             }
         }
