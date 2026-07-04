@@ -1073,6 +1073,96 @@ fn service_typed_preset_with_unknown_component_fails_without_mutating() {
     assert_eq!(service.snapshot().nodes.len(), before);
 }
 
+// Like `preset_service`, but also keeps the backing `TempDir` alive for the
+// caller: this composed action, unlike the bare preset paths above, writes
+// the primitive-mesh asset to disk, so the project directory must still
+// exist when the test runs (a bare `preset_service()` call drops its
+// `TempDir` -- and deletes the directory -- the moment it returns).
+fn preset_service_with_temp_dir() -> (tempfile::TempDir, EditorService, usize) {
+    fn descriptor(key: &str, name: &str) -> ComponentDescriptor {
+        ComponentDescriptor::new(
+            DescriptorKey::new(key).unwrap(),
+            name,
+            name,
+            ComponentCategory::Custom("test".to_string()),
+            ComponentClassification::authoring(),
+            ComponentDimension::Any,
+        )
+    }
+    let mut manifest = DescriptorManifest::new();
+    manifest
+        .components
+        .push(descriptor("acacia.render3d.MeshFilter3D", "MeshFilter3D"));
+    manifest.components.push(descriptor(
+        "acacia.render3d.MeshRenderer3D",
+        "MeshRenderer3D",
+    ));
+
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut service, _) =
+        EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+            .unwrap();
+    service.set_component_manifest(manifest);
+    let before = service.snapshot().nodes.len();
+    (temp, service, before)
+}
+
+#[test]
+fn service_create_primitive_mesh_node_creates_asset_and_referencing_node() {
+    // Finding E9's mesh-primitive track: a bare MeshFilter3D+MeshRenderer3D
+    // preset would create a node whose Mesh field defaults to empty (no
+    // mechanism seeds an AssetRef field from a just-created asset), so it
+    // would render invisible. `create_primitive_mesh_node` composes asset
+    // creation with a node that already references it.
+    let (_temp, mut service, before) = preset_service_with_temp_dir();
+
+    let (result, node_id) = service.create_primitive_mesh_node("cube", "Cube");
+
+    assert_eq!(result.status, EditorCommandStatus::Succeeded);
+    let node_id = node_id.expect("composed create returns the new node id");
+    assert_eq!(service.snapshot().nodes.len(), before + 1);
+
+    let node = service
+        .snapshot()
+        .nodes
+        .into_iter()
+        .find(|node| node.id == node_id)
+        .unwrap();
+    let filter = node
+        .components
+        .get("MeshFilter3D")
+        .and_then(toml::Value::as_table)
+        .expect("mesh filter component table");
+    let mesh_asset_id = filter
+        .get("Mesh")
+        .and_then(toml::Value::as_str)
+        .expect("Mesh field must be seeded with the created asset id")
+        .to_string();
+
+    assert!(
+        service
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.id == mesh_asset_id && asset.kind == "Mesh"),
+        "the node's Mesh field must reference an asset that actually exists"
+    );
+}
+
+#[test]
+fn service_create_primitive_mesh_node_fails_without_a_node_when_the_asset_write_fails() {
+    let (_temp, mut service, before) = preset_service_with_temp_dir();
+
+    // An unsupported shape fails at the asset-creation step; no node should be
+    // created (the composed action is not "half done").
+    let (result, node_id) = service.create_primitive_mesh_node("dodecahedron", "Weird");
+
+    assert_eq!(result.status, EditorCommandStatus::Failed);
+    assert!(node_id.is_none());
+    assert_eq!(service.snapshot().nodes.len(), before);
+}
+
 // -- Project-settings service surface ---------------------------------
 
 fn player_settings_categories() -> Vec<crate::settings_fields::SettingsCategory> {
