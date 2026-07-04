@@ -66,7 +66,13 @@ component LabelField inherits Rectangle {
             width: parent.width - Theme.content-inset * 2;
             height: Theme.field-height - Theme.spacing-loose;
             text <=> root.value;
-            color: Theme.text;
+            // TextInput has no ellipsis of its own: unfocused, it either
+            // clips mid-character or scrolls to the caret, so the same long
+            // path read differently depending on which field last had focus
+            // (N15). Hide the raw input text at rest and let the Text below
+            // show one consistent elided view; focusing swaps back to the
+            // real (scrollable, caret-editable) input.
+            color: self.has-focus ? Theme.text : transparent;
             font-size: Theme.font-label;
             font-family: Theme.ui-font;
         }
@@ -80,6 +86,18 @@ component LabelField inherits Rectangle {
             font-size: Theme.font-label;
             font-family: Theme.ui-font;
             vertical-alignment: center;
+        }
+        if root.value != "" && !input.has-focus: Text {
+            x: Theme.content-inset;
+            y: Theme.spacing-tight;
+            width: parent.width - Theme.content-inset * 2;
+            height: Theme.field-height - Theme.spacing-loose;
+            text: root.value;
+            color: Theme.text;
+            font-size: Theme.font-label;
+            font-family: Theme.ui-font;
+            vertical-alignment: center;
+            overflow: elide;
         }
     }
 }
