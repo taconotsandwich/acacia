@@ -24,71 +24,77 @@ export component DebuggerPanel inherits Rectangle {
                 : "Play session: " + root.play-state-label;
         }
 
-        if root.rows.length == 0: Rectangle {
+        // Body host: unconditional and stretchy, with the conditional states
+        // inside it. A conditional (`if`) direct layout child never receives
+        // its stretch height (the finding E24 bug class — see log.slint's list
+        // comment), which left this body blank in both states.
+        Rectangle {
             vertical-stretch: 1;
-            PanelEmptyState {
+
+            if root.rows.length == 0: PanelEmptyState {
                 width: 100%;
                 height: 100%;
                 message: "No runtime diagnostics";
             }
-        }
 
-        if root.rows.length > 0: debugger-list := ListView {
-            vertical-stretch: 1;
-            for row in root.rows: Rectangle {
-                width: parent.width;
-                height: Theme.row-height;
-                HorizontalLayout {
-                    padding-left: Theme.content-inset;
-                    padding-right: Theme.content-inset;
-                    spacing: Theme.spacing-norm;
-                    AlignedIcon {
-                        source: row.severity == "Error"
-                            ? Icons.error
-                            : (row.severity == "Warn" ? Icons.warn : Icons.info);
-                        tint: row.severity == "Error"
-                            ? Theme.error-text
-                            : (row.severity == "Warn" ? Theme.warn-text : Theme.dim-text);
-                        width: 14px;
-                        height: 100%;
-                        icon-size: 14px;
-                        y-nudge: Theme.baseline-nudge;
-                    }
-                    Text {
-                        text: row.section;
-                        color: Theme.dim-text;
-                        font-size: Theme.font-label;
-                        font-family: Theme.ui-font;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        width: 96px;
-                    }
-                    Text {
-                        text: row.label;
-                        color: row.severity == "Error" ? Theme.error-text : Theme.text;
-                        font-size: Theme.font-label;
-                        font-family: Theme.ui-font;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        width: 160px;
-                    }
-                    Text {
-                        text: row.value;
-                        color: Theme.text;
-                        font-size: Theme.font-label;
-                        font-family: Theme.ui-font;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        width: 140px;
-                    }
-                    Text {
-                        text: row.detail;
-                        color: Theme.dim-text;
-                        font-size: Theme.font-label;
-                        font-family: Theme.ui-font;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        horizontal-stretch: 1;
+            if root.rows.length > 0: debugger-list := ListView {
+                width: 100%;
+                height: 100%;
+                for row in root.rows: Rectangle {
+                    width: parent.width;
+                    height: Theme.row-height;
+                    HorizontalLayout {
+                        padding-left: Theme.content-inset;
+                        padding-right: Theme.content-inset;
+                        spacing: Theme.spacing-norm;
+                        AlignedIcon {
+                            source: row.severity == "Error"
+                                ? Icons.error
+                                : (row.severity == "Warn" ? Icons.warn : Icons.info);
+                            tint: row.severity == "Error"
+                                ? Theme.error-text
+                                : (row.severity == "Warn" ? Theme.warn-text : Theme.dim-text);
+                            width: 14px;
+                            height: 100%;
+                            icon-size: 14px;
+                            y-nudge: Theme.baseline-nudge;
+                        }
+                        Text {
+                            text: row.section;
+                            color: Theme.dim-text;
+                            font-size: Theme.font-label;
+                            font-family: Theme.ui-font;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            width: 96px;
+                        }
+                        Text {
+                            text: row.label;
+                            color: row.severity == "Error" ? Theme.error-text : Theme.text;
+                            font-size: Theme.font-label;
+                            font-family: Theme.ui-font;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            width: 160px;
+                        }
+                        Text {
+                            text: row.value;
+                            color: Theme.text;
+                            font-size: Theme.font-label;
+                            font-family: Theme.ui-font;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            width: 140px;
+                        }
+                        Text {
+                            text: row.detail;
+                            color: Theme.dim-text;
+                            font-size: Theme.font-label;
+                            font-family: Theme.ui-font;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
                     }
                 }
             }
