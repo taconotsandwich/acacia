@@ -61,7 +61,7 @@ fn parse_json_only_command(name: &str, args: Vec<String>) -> Result<Option<bool>
         match arg.as_str() {
             "--json" => json = true,
             "help" | "-h" | "--help" => {
-                println!("acacia-dev {name}");
+                println!("just {name}");
                 println!();
                 println!("  --json  output machine-readable report");
                 return Ok(None);
@@ -123,12 +123,12 @@ pub(crate) fn engine_package_sync(args: Vec<String>) -> Result<(), String> {
     } else if options.write {
         Err("engine package feature sync wrote changes but drift remains".to_string())
     } else {
-        Err("engine package feature drift detected; run engine-package-sync --write".to_string())
+        Err("engine package feature drift detected; run just engine-package-sync-write".to_string())
     }
 }
 
 fn print_engine_package_sync_help() {
-    println!("acacia-dev engine-package-sync");
+    println!("just engine-package-sync");
     println!();
     println!("  --check  verify managed Cargo feature arrays; default");
     println!("  --write  rewrite managed Cargo feature arrays from the package catalog");
@@ -222,7 +222,7 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
 }
 
 fn print_editor_build_plan_help() {
-    println!("acacia-dev editor-build-plan");
+    println!("just editor-build-plan");
     println!();
     println!("  --engine-packages <profile|package-list>  editor profile id or comma-separated package ids");
     println!("  --manifest-out <path>                     write editor-package-build.json");

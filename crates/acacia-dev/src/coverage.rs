@@ -85,7 +85,7 @@ impl CoverageOptions {
 }
 
 fn print_coverage_help() {
-    println!("Usage: acacia-dev coverage [options]");
+    println!("Usage: just coverage [options]");
     println!();
     println!("Measures test coverage for the Rust workspace and the C# test projects.");
     println!("Report-only: this command never fails because coverage is low.");

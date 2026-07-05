@@ -1295,11 +1295,16 @@ const MAC_KEY_ESCAPE: u16 = 53;
 const MAC_MOD_COMMAND: u32 = 1 << 20;
 
 fn build_macos_editor_app(root: &Path) {
-    let status = Command::new(root.join("scripts/build-editor.sh"))
+    let status = Command::new("just")
         .current_dir(root)
+        .arg("build-editor-app")
+        .arg("macos")
         .status()
         .expect("start macOS editor app bundler");
-    assert!(status.success(), "build-editor.sh failed with {status}");
+    assert!(
+        status.success(),
+        "just build-editor-app failed with {status}"
+    );
 }
 
 fn launch_macos_editor_app(

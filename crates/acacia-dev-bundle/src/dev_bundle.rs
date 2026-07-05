@@ -20,7 +20,7 @@ use cargo::{binary_name, build_cli_bin, build_desktop_bins, cargo_target_dir, Cl
 use cargo::{cli_bundle_cargo_args, desktop_bundle_cargo_args};
 use dotnet::{build_dotnet, clean_dotnet};
 use file_ops::remove_dir_if_exists;
-use options::{print_build_bundle_help, BuildBundleOptions, BundleProfile};
+use options::{print_build_bundle_help, BuildBundleOptions, BundleProfile, DesktopTargetPlatform};
 use plan::prepare_bundle_editor_plan;
 use process::{require_tool_in_path, run_status};
 use stage::{stage_headless_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle};
@@ -45,7 +45,25 @@ impl HostPlatform {
             }
             "linux" => Ok(Self::Linux),
             other => Err(format!(
-                "unsupported OS: {other}. Supported hosts are Fedora, Ubuntu, SteamOS, and Apple Silicon macOS."
+                "unsupported OS: {other}. Supported build hosts are Fedora, Ubuntu, SteamOS, and Apple Silicon macOS."
+            )),
+        }
+    }
+
+    fn validate_target(self, target: DesktopTargetPlatform) -> Result<(), String> {
+        match (self, target) {
+            (Self::MacOs, DesktopTargetPlatform::MacOs) => Ok(()),
+            (Self::Linux, target) if target.is_linux() => Ok(()),
+            (Self::MacOs, target) if target.is_linux() => Err(format!(
+                "target platform '{}' is a Linux desktop bundle and must be built on a Linux host",
+                target.id()
+            )),
+            (Self::Linux, DesktopTargetPlatform::MacOs) => {
+                Err("target platform 'macos' must be built on Apple Silicon macOS".to_string())
+            }
+            _ => Err(format!(
+                "target platform '{}' is not supported on this host",
+                target.id()
             )),
         }
     }
@@ -65,13 +83,18 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
     let profile = if options.release { "release" } else { "debug" };
     let dotnet_config = if options.release { "Release" } else { "Debug" };
     let app_dir = root.join("target/dev-app/acacia.app");
-    let linux_bundle_dir = root.join("target/dev-bundle/acacia");
     let headless_bundle_dir = root.join("target/dev-bundle/acacia-headless");
 
     if options.clean {
         remove_dir_if_exists(&app_dir)?;
         remove_dir_if_exists(&root.join("target/dev-app/acacia-launcher.app"))?;
-        remove_dir_if_exists(&linux_bundle_dir)?;
+        for target in [
+            DesktopTargetPlatform::Fedora,
+            DesktopTargetPlatform::SteamOs,
+            DesktopTargetPlatform::Ubuntu,
+        ] {
+            remove_dir_if_exists(&linux_bundle_dir(&root, target))?;
+        }
         remove_dir_if_exists(&headless_bundle_dir)?;
         if options.bundle_profile == BundleProfile::Desktop {
             clean_dotnet(&root, dotnet_config)?;
@@ -95,7 +118,11 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
 
     match options.bundle_profile {
         BundleProfile::Desktop => {
+            let target = options.target_platform.ok_or_else(|| {
+                "desktop builds require --target-platform fedora|steamos|ubuntu|macos".to_string()
+            })?;
             let platform = HostPlatform::detect()?;
+            platform.validate_target(target)?;
             let plan = prepare_bundle_editor_plan(&root, profile, &options.engine_packages)?;
             build_dotnet(&root, dotnet_config, &plan.managed_defines)?;
             build_desktop_bins(&root, options.release, &plan.cargo_features)?;
@@ -104,8 +131,8 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
             let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
             let launcher_bin = profile_dir.join(binary_name("acacia-launcher"));
             let cli_bin = profile_dir.join(binary_name("acacia"));
-            match platform {
-                HostPlatform::MacOs => {
+            match target {
+                DesktopTargetPlatform::MacOs => {
                     stage_macos_acacia_bundle(
                         &root,
                         &app_dir,
@@ -117,7 +144,8 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
                     )?;
                     println!("bundle: {}", app_dir.display());
                 }
-                HostPlatform::Linux => {
+                target if target.is_linux() => {
+                    let linux_bundle_dir = linux_bundle_dir(&root, target);
                     stage_linux_acacia_bundle(
                         &root,
                         &linux_bundle_dir,
@@ -129,6 +157,7 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
                     )?;
                     println!("bundle: {}", linux_bundle_dir.display());
                 }
+                _ => unreachable!("target was validated before staging"),
             }
         }
         BundleProfile::Headless => {
@@ -141,6 +170,11 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+fn linux_bundle_dir(root: &std::path::Path, target: DesktopTargetPlatform) -> PathBuf {
+    root.join("target/dev-bundle")
+        .join(format!("acacia-{}", target.id()))
 }
 
 fn workspace_root() -> Result<PathBuf, String> {
@@ -172,6 +206,7 @@ mod tests {
         assert!(!options.release);
         assert_eq!(options.engine_packages, "full");
         assert_eq!(options.bundle_profile, BundleProfile::Desktop);
+        assert_eq!(options.target_platform, None);
         assert!(!options.help);
     }
 
@@ -181,6 +216,8 @@ mod tests {
             "--bundle-profile=headless".to_string(),
             "--engine-packages".to_string(),
             "core".to_string(),
+            "--target-platform".to_string(),
+            "fedora".to_string(),
             "--release".to_string(),
             "--clean".to_string(),
         ])
@@ -190,7 +227,19 @@ mod tests {
         assert!(options.release);
         assert_eq!(options.engine_packages, "core");
         assert_eq!(options.bundle_profile, BundleProfile::Headless);
+        assert_eq!(options.target_platform, Some(DesktopTargetPlatform::Fedora));
         assert!(!options.help);
+    }
+
+    #[test]
+    fn build_bundle_options_parse_target_platform() {
+        let options =
+            BuildBundleOptions::parse(vec!["--target-platform=steamos".to_string()]).unwrap();
+
+        assert_eq!(
+            options.target_platform,
+            Some(DesktopTargetPlatform::SteamOs)
+        );
     }
 
     #[test]
@@ -200,6 +249,33 @@ mod tests {
                 .unwrap_err();
 
         assert!(err.contains("unknown bundle profile"));
+    }
+
+    #[test]
+    fn build_bundle_options_reject_unknown_target_platform() {
+        let err =
+            BuildBundleOptions::parse(vec!["--target-platform".to_string(), "arch".to_string()])
+                .unwrap_err();
+
+        assert!(err.contains("unknown target platform"));
+    }
+
+    #[test]
+    fn linux_bundle_dir_is_target_specific() {
+        let root = std::path::Path::new("/repo");
+
+        assert_eq!(
+            linux_bundle_dir(root, DesktopTargetPlatform::Fedora),
+            root.join("target/dev-bundle/acacia-fedora")
+        );
+        assert_eq!(
+            linux_bundle_dir(root, DesktopTargetPlatform::SteamOs),
+            root.join("target/dev-bundle/acacia-steamos")
+        );
+        assert_eq!(
+            linux_bundle_dir(root, DesktopTargetPlatform::Ubuntu),
+            root.join("target/dev-bundle/acacia-ubuntu")
+        );
     }
 
     #[test]

@@ -46,7 +46,7 @@ fn main() -> ExitCode {
     match run(env::args().skip(1).collect()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
-            eprintln!("acacia-dev: {message}");
+            eprintln!("just task: {message}");
             ExitCode::FAILURE
         }
     }
@@ -123,16 +123,11 @@ fn run_status(root: &Path, program: &str, args: &[String]) -> Result<(), String>
 }
 
 fn print_help() {
-    println!("acacia-dev");
+    println!("acacia-dev is an internal implementation binary.");
     println!();
-    println!("  acacia-dev actions [--coverage|--json]");
-    println!("  acacia-dev build-bundle [--bundle-profile desktop|headless] [--clean] [--release] [--engine-packages <profile|package-list>]");
-    println!("  acacia-dev check-bindgen");
-    println!("  acacia-dev coverage [--rust-only|--dotnet-only] [--html] [--open]");
-    println!("  acacia-dev editor-build-plan [--engine-packages <profile|package-list>] [--manifest-out <path>] [--format json|shell]");
-    println!("  acacia-dev engine-package-report [--json]");
-    println!("  acacia-dev engine-package-sync [--check|--write|--json]");
-    println!("  acacia-dev verify [fast|editor|replay|ui-doc|input|viewport|tilemap|coreclr|gpu|gpu-runtime|gpu-readback|gpu-shell|ui-linux|ui-mac|dogfood|dogfood-runtime|release|build-matrix|device-smoke|mac|linux|android|all-available|all-strict|all] [--list|--dry-run|--keep-going|--json|--only <text>|--skip <text>|--timeout <seconds>|--log-dir <path>|--actions]");
+    println!("Use Just from the workspace root:");
+    println!();
+    println!("  just --list");
 }
 
 fn check_bindgen() -> Result<(), String> {
@@ -242,7 +237,7 @@ fn actions(args: Vec<String>) -> Result<(), String> {
 }
 
 fn print_actions_help() {
-    println!("acacia-dev actions");
+    println!("just actions");
     println!();
     println!("  --coverage  include runnable/deferred/not-implemented coverage metadata");
     println!("  --json      emit machine-readable action inventory with coverage metadata");

@@ -591,23 +591,12 @@ impl Step {
     }
 
     fn display_with_timeout(&self, timeout: Duration) -> String {
-        let env = self
-            .env
-            .iter()
-            .map(|(key, value)| format!("{key}={value} "))
-            .collect::<String>();
         let marker = match self.kind {
             StepKind::Command => "",
             StepKind::UiSessionRequired(UiPlatform::LinuxKde) => "[requires-linux-kde-gui] ",
             StepKind::UiSessionRequired(UiPlatform::MacOs) => "[requires-macos-gui] ",
         };
-        format!(
-            "{marker}timeout={}s {}{} {}",
-            timeout.as_secs(),
-            env,
-            self.program,
-            self.args.join(" ")
-        )
+        format!("{marker}timeout={}s {}", timeout.as_secs(), self.name)
     }
 
     fn command_words(&self) -> Vec<String> {

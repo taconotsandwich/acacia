@@ -16,12 +16,48 @@ impl BundleProfile {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum DesktopTargetPlatform {
+    Fedora,
+    MacOs,
+    SteamOs,
+    Ubuntu,
+}
+
+impl DesktopTargetPlatform {
+    pub(super) fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "fedora" => Ok(Self::Fedora),
+            "macos" => Ok(Self::MacOs),
+            "steamos" => Ok(Self::SteamOs),
+            "ubuntu" => Ok(Self::Ubuntu),
+            other => Err(format!(
+                "unknown target platform '{other}'; expected fedora, steamos, ubuntu, or macos"
+            )),
+        }
+    }
+
+    pub(super) fn id(self) -> &'static str {
+        match self {
+            Self::Fedora => "fedora",
+            Self::MacOs => "macos",
+            Self::SteamOs => "steamos",
+            Self::Ubuntu => "ubuntu",
+        }
+    }
+
+    pub(super) fn is_linux(self) -> bool {
+        matches!(self, Self::Fedora | Self::SteamOs | Self::Ubuntu)
+    }
+}
+
 #[derive(Debug)]
 pub(super) struct BuildBundleOptions {
     pub(super) clean: bool,
     pub(super) release: bool,
     pub(super) engine_packages: String,
     pub(super) bundle_profile: BundleProfile,
+    pub(super) target_platform: Option<DesktopTargetPlatform>,
     pub(super) help: bool,
 }
 
@@ -32,6 +68,7 @@ impl Default for BuildBundleOptions {
             release: false,
             engine_packages: "full".to_string(),
             bundle_profile: BundleProfile::Desktop,
+            target_platform: None,
             help: false,
         }
     }
@@ -58,6 +95,18 @@ impl BuildBundleOptions {
                     options.bundle_profile =
                         BundleProfile::parse(&value["--bundle-profile=".len()..])?;
                 }
+                "--target-platform" => {
+                    index += 1;
+                    let value = args
+                        .get(index)
+                        .ok_or_else(|| "--target-platform requires a value".to_string())?;
+                    options.target_platform = Some(DesktopTargetPlatform::parse(value)?);
+                }
+                value if value.starts_with("--target-platform=") => {
+                    options.target_platform = Some(DesktopTargetPlatform::parse(
+                        &value["--target-platform=".len()..],
+                    )?);
+                }
                 "--engine-packages" => {
                     index += 1;
                     options.engine_packages = args
@@ -77,7 +126,7 @@ impl BuildBundleOptions {
 }
 
 pub(super) fn print_build_bundle_help() {
-    println!("Usage: acacia-dev build-bundle [options]");
+    println!("Usage: just build <platform> [profile] [options]");
     println!();
     println!("Builds Acacia desktop or headless CLI bundles.");
     println!(
@@ -90,6 +139,7 @@ pub(super) fn print_build_bundle_help() {
     println!("  --clean                         Clean bundle build artifacts before building.");
     println!("  --release                       Build release artifacts.");
     println!("  --bundle-profile <profile>      desktop (default) or headless.");
+    println!("  --target-platform <platform>    fedora, steamos, ubuntu, or macos. Required for desktop.");
     println!("  --engine-packages <selection>   Editor package profile or comma-separated package ids. Defaults to full.");
     println!("  -h, --help                      Show this help.");
 }
