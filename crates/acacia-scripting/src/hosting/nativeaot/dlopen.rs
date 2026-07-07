@@ -9,10 +9,13 @@ use super::{
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
     ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,
-    OnAwakeFn, OnCollisionFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnFixedUpdateFn,
-    OnLateUpdateFn, OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn, OnTriggerFn, OnUpdateFn,
-    ScriptFrameFn, SwapEventsFn,
+    OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnFixedUpdateFn, OnLateUpdateFn, OnStartFn,
+    OnSyncFromEcsFn, OnSyncToEcsFn, OnUpdateFn, ScriptFrameFn, SwapEventsFn,
 };
+#[cfg(feature = "acacia-physics2d")]
+use crate::dispatch::{OnCollision2DFn, OnTrigger2DFn};
+#[cfg(feature = "acacia-physics3d")]
+use crate::dispatch::{OnCollision3DFn, OnTrigger3DFn};
 use crate::hosting::runtime::ScriptingError;
 
 fn load_symbol<T: Copy>(
@@ -127,18 +130,42 @@ impl NativeAotRuntime {
             "ScriptBridge",
             "managed_on_disable",
         )?;
-        let on_collision = load_symbol::<OnCollisionFn>(
+        #[cfg(feature = "acacia-physics3d")]
+        let on_collision_3d = Some(load_symbol::<OnCollision3DFn>(
             &library,
-            b"managed_on_collision\0",
+            b"managed_on_collision_3d\0",
             "ScriptBridge",
-            "managed_on_collision",
-        )?;
-        let on_trigger = load_symbol::<OnTriggerFn>(
+            "managed_on_collision_3d",
+        )?);
+        #[cfg(not(feature = "acacia-physics3d"))]
+        let on_collision_3d = None;
+        #[cfg(feature = "acacia-physics3d")]
+        let on_trigger_3d = Some(load_symbol::<OnTrigger3DFn>(
             &library,
-            b"managed_on_trigger\0",
+            b"managed_on_trigger_3d\0",
             "ScriptBridge",
-            "managed_on_trigger",
-        )?;
+            "managed_on_trigger_3d",
+        )?);
+        #[cfg(not(feature = "acacia-physics3d"))]
+        let on_trigger_3d = None;
+        #[cfg(feature = "acacia-physics2d")]
+        let on_collision_2d = Some(load_symbol::<OnCollision2DFn>(
+            &library,
+            b"managed_on_collision_2d\0",
+            "ScriptBridge",
+            "managed_on_collision_2d",
+        )?);
+        #[cfg(not(feature = "acacia-physics2d"))]
+        let on_collision_2d = None;
+        #[cfg(feature = "acacia-physics2d")]
+        let on_trigger_2d = Some(load_symbol::<OnTrigger2DFn>(
+            &library,
+            b"managed_on_trigger_2d\0",
+            "ScriptBridge",
+            "managed_on_trigger_2d",
+        )?);
+        #[cfg(not(feature = "acacia-physics2d"))]
+        let on_trigger_2d = None;
         let on_sync_from_ecs = load_symbol::<OnSyncFromEcsFn>(
             &library,
             b"managed_sync_from_ecs\0",
@@ -226,8 +253,10 @@ impl NativeAotRuntime {
             end_script_frame,
             on_enable,
             on_disable,
-            on_collision,
-            on_trigger,
+            on_collision_3d,
+            on_trigger_3d,
+            on_collision_2d,
+            on_trigger_2d,
             on_sync_from_ecs,
             on_sync_to_ecs,
             swap_events,

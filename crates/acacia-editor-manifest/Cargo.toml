@@ -10,6 +10,7 @@ default = [
     "editor-package-acacia-input",
     "editor-package-acacia-render",
     "editor-package-acacia-render2d",
+    "editor-package-acacia-light2d",
     "editor-package-acacia-render3d",
     "editor-package-acacia-terrain",
     "editor-package-acacia-ui",
@@ -34,7 +35,6 @@ editor-package-acacia-input = []
 editor-package-acacia-render = ["dep:acacia-render"]
 editor-package-acacia-render2d = [
     "editor-package-acacia-render",
-    "dep:acacia-light2d",
     "dep:acacia-render2d",
     "dep:acacia-tilemap",
 ]
@@ -97,6 +97,11 @@ editor-package-acacia-particles3d = [
 editor-package-acacia-net = []
 editor-package-acacia-collections = []
 editor-package-acacia-editor = []
+editor-package-acacia-physics-rapier = ["dep:acacia-physics"]
+editor-package-acacia-light2d = [
+    "editor-package-acacia-render2d",
+    "dep:acacia-light2d",
+]
 
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }

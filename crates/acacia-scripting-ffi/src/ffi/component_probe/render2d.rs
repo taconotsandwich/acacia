@@ -25,25 +25,25 @@ pub(super) fn exists(
                 .is_some()
         ),
         37 => gated_component_exists!(
-            feature = "acacia-render2d",
+            feature = "acacia-light2d",
             world
                 .get_component::<acacia_light2d::PointLight2D>(entity)
                 .is_some()
         ),
         38 => gated_component_exists!(
-            feature = "acacia-render2d",
+            feature = "acacia-light2d",
             world
                 .get_component::<acacia_light2d::DirectionalLight2D>(entity)
                 .is_some()
         ),
         39 => gated_component_exists!(
-            feature = "acacia-render2d",
+            feature = "acacia-light2d",
             world
                 .get_component::<acacia_light2d::AmbientLight2D>(entity)
                 .is_some()
         ),
         40 => gated_component_exists!(
-            feature = "acacia-render2d",
+            feature = "acacia-light2d",
             world
                 .get_component::<acacia_light2d::ShadowCaster2D>(entity)
                 .is_some()

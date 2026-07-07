@@ -1679,27 +1679,15 @@ mod tests {
     }
 
     #[test]
-    fn native_frame_interval_uses_monitor_rate_for_vsync() {
-        assert_eq!(
-            native_frame_interval(-1, true, Some(144_000)),
-            Some(Duration::from_secs_f64(1000.0 / 144_000.0))
-        );
-        assert_eq!(
-            native_frame_interval(0, true, Some(120_000)),
-            Some(Duration::from_secs_f64(1000.0 / 120_000.0))
-        );
+    fn native_frame_interval_does_not_manual_limit_vsync() {
+        assert_eq!(native_frame_interval(-1, true, Some(144_000)), None);
+        assert_eq!(native_frame_interval(0, true, Some(120_000)), None);
     }
 
     #[test]
-    fn native_frame_interval_uses_vsync_fallback_when_monitor_rate_is_missing() {
-        assert_eq!(
-            native_frame_interval(-1, true, None),
-            Some(Duration::from_secs_f64(1.0 / 60.0))
-        );
-        assert_eq!(
-            native_frame_interval(0, true, None),
-            Some(Duration::from_secs_f64(1.0 / 60.0))
-        );
+    fn native_frame_interval_does_not_fallback_limit_vsync() {
+        assert_eq!(native_frame_interval(-1, true, None), None);
+        assert_eq!(native_frame_interval(0, true, None), None);
     }
 
     #[test]

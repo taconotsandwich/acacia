@@ -175,7 +175,7 @@ typedef struct acacia_edge_collider2_d {
     acacia_vec2 b;
 } acacia_edge_collider2_d;
 
-typedef struct acacia_ffi_contact_point {
+typedef struct acacia_ffi_contact_point3_d {
     float position_x;
     float position_y;
     float position_z;
@@ -184,7 +184,16 @@ typedef struct acacia_ffi_contact_point {
     float normal_z;
     float penetration;
     float impulse;
-} acacia_ffi_contact_point;
+} acacia_ffi_contact_point3_d;
+
+typedef struct acacia_ffi_contact_point2_d {
+    float position_x;
+    float position_y;
+    float normal_x;
+    float normal_y;
+    float penetration;
+    float impulse;
+} acacia_ffi_contact_point2_d;
 
 typedef uint8_t acacia_action_phase;
 #define ACACIA_ACTION_PHASE_WAITING 0
@@ -964,8 +973,10 @@ acacia_status_code acacia_polygon_collider_2d_get_vertex_count(acacia_entity ent
 int32_t acacia_polygon_collider_2d_get_vertices(acacia_entity entity, float* out_buf, int32_t max_vertex_count);
 acacia_status_code acacia_edge_collider_2d_get(acacia_entity entity, acacia_edge_collider2_d* out);
 acacia_status_code acacia_edge_collider_2d_set(acacia_entity entity, const acacia_edge_collider2_d* data);
-acacia_status_code acacia_script_register_collision_callback(uint64_t callback);
-acacia_status_code acacia_script_register_trigger_callback(uint64_t callback);
+acacia_status_code acacia_script_register_collision_callback_3d(uint64_t callback);
+acacia_status_code acacia_script_register_trigger_callback_3d(uint64_t callback);
+acacia_status_code acacia_script_register_collision_callback_2d(uint64_t callback);
+acacia_status_code acacia_script_register_trigger_callback_2d(uint64_t callback);
 acacia_status_code acacia_component_exists(acacia_entity entity, uint32_t kind);
 acacia_status_code acacia_component_first(acacia_entity entity, uint32_t category, uint32_t* out_kind);
 acacia_status_code acacia_component_count(acacia_entity entity, uint32_t category, uint32_t* out_count);

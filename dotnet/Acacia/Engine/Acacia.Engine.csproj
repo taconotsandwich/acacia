@@ -113,12 +113,14 @@
     <Compile Remove="Cinemachine/CameraBrain2D.cs" />
     <Compile Remove="Cinemachine/CameraState2D.cs" />
     <Compile Remove="Cinemachine/VirtualCamera2D.cs" />
-    <Compile Remove="Lighting2D/**/*.cs" />
     <Compile Remove="Sprite.cs" />
     <Compile Remove="SpriteRenderer2D.cs" />
     <Compile Remove="SpriteRendererNativeMethods.cs" />
     <Compile Remove="TextureAtlas.cs" />
     <Compile Remove="Tilemap.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D'))">
+    <Compile Remove="Lighting2D/**/*.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D'))">
     <Compile Remove="BillboardRenderer3D.cs" />

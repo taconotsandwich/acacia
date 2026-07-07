@@ -78,8 +78,9 @@ namespace Acacia.Engine
         public static void BrowserOnDestroy([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits) =>
             ScriptBridge.Guard(nameof(BrowserOnDestroy), U64(gcHandle), () => ScriptBridge.InvokeDestroy(U64(gcHandle), U64(entityBits)));
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         [JSExport]
-        public static void BrowserOnCollision(
+        public static void BrowserOnCollision3D(
             [JSMarshalAs<JSType.BigInt>] long gcHandle,
             [JSMarshalAs<JSType.BigInt>] long entityBits,
             [JSMarshalAs<JSType.BigInt>] long otherEntityBits,
@@ -87,15 +88,42 @@ namespace Acacia.Engine
             int contactsPtr,
             int contactsLen,
             float totalImpulse) =>
-            ScriptBridge.Guard(nameof(BrowserOnCollision), U64(gcHandle), () => ScriptBridge.InvokeCollision(U64(gcHandle), U64(entityBits), U64(otherEntityBits), U8(kind), (nint)contactsPtr, contactsLen, totalImpulse));
+            ScriptBridge.Guard(nameof(BrowserOnCollision3D), U64(gcHandle), () => ScriptBridge.InvokeCollision3D(U64(gcHandle), U64(entityBits), U64(otherEntityBits), U8(kind), (nint)contactsPtr, contactsLen, totalImpulse));
+#endif
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         [JSExport]
-        public static void BrowserOnTrigger(
+        public static void BrowserOnTrigger3D(
             [JSMarshalAs<JSType.BigInt>] long gcHandle,
             [JSMarshalAs<JSType.BigInt>] long entityBits,
             [JSMarshalAs<JSType.BigInt>] long otherEntityBits,
             int kind) =>
-            ScriptBridge.Guard(nameof(BrowserOnTrigger), U64(gcHandle), () => ScriptBridge.InvokeTrigger(U64(gcHandle), U64(entityBits), U64(otherEntityBits), U8(kind)));
+            ScriptBridge.Guard(nameof(BrowserOnTrigger3D), U64(gcHandle), () => ScriptBridge.InvokeTrigger3D(U64(gcHandle), U64(entityBits), U64(otherEntityBits), U8(kind)));
+#endif
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+        [JSExport]
+        public static void BrowserOnCollision2D(
+            [JSMarshalAs<JSType.BigInt>] long gcHandle,
+            [JSMarshalAs<JSType.BigInt>] long entityBits,
+            [JSMarshalAs<JSType.BigInt>] long otherEntityBits,
+            int kind,
+            int contactsPtr,
+            int contactsLen,
+            float totalNormalImpulse,
+            float totalTangentImpulse) =>
+            ScriptBridge.Guard(nameof(BrowserOnCollision2D), U64(gcHandle), () => ScriptBridge.InvokeCollision2D(U64(gcHandle), U64(entityBits), U64(otherEntityBits), U8(kind), (nint)contactsPtr, contactsLen, totalNormalImpulse, totalTangentImpulse));
+#endif
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+        [JSExport]
+        public static void BrowserOnTrigger2D(
+            [JSMarshalAs<JSType.BigInt>] long gcHandle,
+            [JSMarshalAs<JSType.BigInt>] long entityBits,
+            [JSMarshalAs<JSType.BigInt>] long otherEntityBits,
+            int kind) =>
+            ScriptBridge.Guard(nameof(BrowserOnTrigger2D), U64(gcHandle), () => ScriptBridge.InvokeTrigger2D(U64(gcHandle), U64(entityBits), U64(otherEntityBits), U8(kind)));
+#endif
 
         [JSExport]
         public static void BrowserSyncToEcs([JSMarshalAs<JSType.BigInt>] long gcHandle, int blobPtr, int blobSize) =>

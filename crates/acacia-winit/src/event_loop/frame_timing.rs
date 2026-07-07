@@ -48,17 +48,11 @@ pub(super) fn web_render_scale_from_values(
 #[cfg(any(not(target_arch = "wasm32"), test))]
 pub(super) fn native_frame_interval(
     target_frame_rate: i32,
-    vsync: bool,
-    refresh_rate_millihertz: Option<u32>,
+    _vsync: bool,
+    _refresh_rate_millihertz: Option<u32>,
 ) -> Option<Duration> {
     if target_frame_rate > 0 {
         return Some(Duration::from_secs_f64(1.0 / target_frame_rate as f64));
-    }
-    if vsync {
-        let refresh_rate_millihertz = refresh_rate_millihertz.unwrap_or(60_000);
-        return Some(Duration::from_secs_f64(
-            1000.0 / refresh_rate_millihertz as f64,
-        ));
     }
     None
 }

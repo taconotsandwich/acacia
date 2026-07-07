@@ -221,16 +221,16 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
         RegisterNativeKind<Animator2D>(ManagedComponentKind.Animator2D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.PointLight2D>(ManagedComponentKind.PointLight2D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.DirectionalLight2D>(ManagedComponentKind.DirectionalLight2D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.AmbientLight2D>(ManagedComponentKind.AmbientLight2D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.ShadowCaster2D>(ManagedComponentKind.ShadowCaster2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -468,16 +468,16 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
             ManagedComponentKind.Animator2D => new Animator2D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
             ManagedComponentKind.PointLight2D => new global::Acacia.Engine.Lighting2D.PointLight2D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
             ManagedComponentKind.DirectionalLight2D => new global::Acacia.Engine.Lighting2D.DirectionalLight2D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
             ManagedComponentKind.AmbientLight2D => new global::Acacia.Engine.Lighting2D.AmbientLight2D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
             ManagedComponentKind.ShadowCaster2D => new global::Acacia.Engine.Lighting2D.ShadowCaster2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D

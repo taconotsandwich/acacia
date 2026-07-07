@@ -105,6 +105,15 @@ acacia-cloth = [
     "acacia-physics3d",
     "acacia-scripting-ffi/acacia-cloth",
 ]
+acacia-physics-rapier = [
+    "acacia-core",
+    "internal-physics",
+    "acacia-scripting-ffi/acacia-physics-rapier",
+]
+acacia-light2d = [
+    "acacia-render2d",
+    "acacia-scripting-ffi/acacia-light2d",
+]
 
 [dependencies]
 acacia-dylib = { path = "../acacia-dylib", optional = true }

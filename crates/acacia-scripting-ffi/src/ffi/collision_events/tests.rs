@@ -2,163 +2,296 @@ use std::cell::Cell;
 use std::mem;
 
 use acacia_ecs::world::World;
-use acacia_physics::events::{CollisionEventKind, TriggerEventKind};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::StatusCode;
 
-use super::dispatch::{collision_event_kind_to_u8, trigger_event_kind_to_u8};
 use super::*;
 
 #[test]
-fn ffi_contact_point_size() {
-    assert_eq!(mem::size_of::<FfiContactPoint>(), 32);
-    assert_eq!(mem::align_of::<FfiContactPoint>(), 4);
+fn ffi_contact_point_3d_size() {
+    assert_eq!(mem::size_of::<FfiContactPoint3D>(), 32);
+    assert_eq!(mem::align_of::<FfiContactPoint3D>(), 4);
 }
 
 #[test]
-fn collision_event_kind_encoding() {
-    assert_eq!(collision_event_kind_to_u8(CollisionEventKind::Enter), 0);
-    assert_eq!(collision_event_kind_to_u8(CollisionEventKind::Stay), 1);
-    assert_eq!(collision_event_kind_to_u8(CollisionEventKind::Exit), 2);
+fn ffi_contact_point_2d_size() {
+    assert_eq!(mem::size_of::<FfiContactPoint2D>(), 24);
+    assert_eq!(mem::align_of::<FfiContactPoint2D>(), 4);
 }
 
 #[test]
-fn trigger_event_kind_encoding() {
-    assert_eq!(trigger_event_kind_to_u8(TriggerEventKind::Enter), 0);
-    assert_eq!(trigger_event_kind_to_u8(TriggerEventKind::Stay), 1);
-    assert_eq!(trigger_event_kind_to_u8(TriggerEventKind::Exit), 2);
+#[cfg(feature = "acacia-physics3d")]
+fn collision_event_kind_3d_encoding() {
+    use acacia_physics::events::CollisionEventKind;
+
+    assert_eq!(
+        super::dispatch::collision_event_kind_3d_to_u8(CollisionEventKind::Enter),
+        0
+    );
+    assert_eq!(
+        super::dispatch::collision_event_kind_3d_to_u8(CollisionEventKind::Stay),
+        1
+    );
+    assert_eq!(
+        super::dispatch::collision_event_kind_3d_to_u8(CollisionEventKind::Exit),
+        2
+    );
 }
 
 #[test]
-fn register_collision_callback_success() {
+#[cfg(feature = "acacia-physics2d")]
+fn collision_event_kind_2d_encoding() {
+    use acacia_physics2d::events::CollisionEventKind2D;
+
+    assert_eq!(
+        super::dispatch::collision_event_kind_2d_to_u8(CollisionEventKind2D::Enter),
+        0
+    );
+    assert_eq!(
+        super::dispatch::collision_event_kind_2d_to_u8(CollisionEventKind2D::Stay),
+        1
+    );
+    assert_eq!(
+        super::dispatch::collision_event_kind_2d_to_u8(CollisionEventKind2D::Exit),
+        2
+    );
+}
+
+#[test]
+#[cfg(feature = "acacia-physics3d")]
+fn trigger_event_kind_3d_encoding() {
+    use acacia_physics::events::TriggerEventKind;
+
+    assert_eq!(
+        super::dispatch::trigger_event_kind_3d_to_u8(TriggerEventKind::Enter),
+        0
+    );
+    assert_eq!(
+        super::dispatch::trigger_event_kind_3d_to_u8(TriggerEventKind::Stay),
+        1
+    );
+    assert_eq!(
+        super::dispatch::trigger_event_kind_3d_to_u8(TriggerEventKind::Exit),
+        2
+    );
+}
+
+#[test]
+#[cfg(feature = "acacia-physics2d")]
+fn trigger_event_kind_2d_encoding() {
+    use acacia_physics2d::events::TriggerEventKind2D;
+
+    assert_eq!(
+        super::dispatch::trigger_event_kind_2d_to_u8(TriggerEventKind2D::Enter),
+        0
+    );
+    assert_eq!(
+        super::dispatch::trigger_event_kind_2d_to_u8(TriggerEventKind2D::Stay),
+        1
+    );
+    assert_eq!(
+        super::dispatch::trigger_event_kind_2d_to_u8(TriggerEventKind2D::Exit),
+        2
+    );
+}
+
+unsafe extern "C" fn dummy_collision_3d(
+    _gc: u64,
+    _e: u64,
+    _o: u64,
+    _k: u8,
+    _c: *const u8,
+    _cl: i32,
+    _i: f32,
+) {
+}
+
+unsafe extern "C" fn dummy_collision_2d(
+    _gc: u64,
+    _e: u64,
+    _o: u64,
+    _k: u8,
+    _c: *const u8,
+    _cl: i32,
+    _normal: f32,
+    _tangent: f32,
+) {
+}
+
+unsafe extern "C" fn dummy_trigger(_gc: u64, _e: u64, _o: u64, _k: u8) {}
+
+#[test]
+fn register_collision_callback_3d_success() {
     let mut world = World::new();
     world.insert_resource(ScriptDispatcher::new());
     set_world_ptr(&mut world as *mut World);
 
-    unsafe extern "C" fn dummy(
-        _gc: u64,
-        _e: u64,
-        _o: u64,
-        _k: u8,
-        _c: *const u8,
-        _cl: i32,
-        _i: f32,
-    ) {
-    }
-
-    let status = unsafe { acacia_script_register_collision_callback(Some(dummy)) };
+    let status = unsafe { acacia_script_register_collision_callback_3d(Some(dummy_collision_3d)) };
     assert_eq!(status, StatusCode::Ok);
 
     let d = world.get_resource::<ScriptDispatcher>().unwrap();
-    assert!(d.on_collision.is_some());
+    assert!(d.on_collision_3d.is_some());
 
     clear_world_ptr();
 }
 
 #[test]
-fn register_trigger_callback_success() {
+fn register_trigger_callback_3d_success() {
     let mut world = World::new();
     world.insert_resource(ScriptDispatcher::new());
     set_world_ptr(&mut world as *mut World);
 
-    unsafe extern "C" fn dummy(_gc: u64, _e: u64, _o: u64, _k: u8) {}
-
-    let status = unsafe { acacia_script_register_trigger_callback(Some(dummy)) };
+    let status = unsafe { acacia_script_register_trigger_callback_3d(Some(dummy_trigger)) };
     assert_eq!(status, StatusCode::Ok);
 
     let d = world.get_resource::<ScriptDispatcher>().unwrap();
-    assert!(d.on_trigger.is_some());
+    assert!(d.on_trigger_3d.is_some());
 
     clear_world_ptr();
 }
 
 #[test]
-fn register_collision_callback_no_world() {
+fn register_collision_callback_2d_success() {
+    let mut world = World::new();
+    world.insert_resource(ScriptDispatcher::new());
+    set_world_ptr(&mut world as *mut World);
+
+    let status = unsafe { acacia_script_register_collision_callback_2d(Some(dummy_collision_2d)) };
+    assert_eq!(status, StatusCode::Ok);
+
+    let d = world.get_resource::<ScriptDispatcher>().unwrap();
+    assert!(d.on_collision_2d.is_some());
+
     clear_world_ptr();
-    let status = unsafe { acacia_script_register_collision_callback(None) };
+}
+
+#[test]
+fn register_trigger_callback_2d_success() {
+    let mut world = World::new();
+    world.insert_resource(ScriptDispatcher::new());
+    set_world_ptr(&mut world as *mut World);
+
+    let status = unsafe { acacia_script_register_trigger_callback_2d(Some(dummy_trigger)) };
+    assert_eq!(status, StatusCode::Ok);
+
+    let d = world.get_resource::<ScriptDispatcher>().unwrap();
+    assert!(d.on_trigger_2d.is_some());
+
+    clear_world_ptr();
+}
+
+#[test]
+fn register_collision_callback_3d_no_world() {
+    clear_world_ptr();
+    let status = unsafe { acacia_script_register_collision_callback_3d(None) };
     assert_eq!(status, StatusCode::InternalError);
 }
 
 #[test]
-fn register_trigger_callback_no_world() {
+fn register_trigger_callback_3d_no_world() {
     clear_world_ptr();
-    let status = unsafe { acacia_script_register_trigger_callback(None) };
+    let status = unsafe { acacia_script_register_trigger_callback_3d(None) };
+    assert_eq!(status, StatusCode::InternalError);
+}
+
+#[test]
+fn register_collision_callback_2d_no_world() {
+    clear_world_ptr();
+    let status = unsafe { acacia_script_register_collision_callback_2d(None) };
+    assert_eq!(status, StatusCode::InternalError);
+}
+
+#[test]
+fn register_trigger_callback_2d_no_world() {
+    clear_world_ptr();
+    let status = unsafe { acacia_script_register_trigger_callback_2d(None) };
     assert_eq!(status, StatusCode::InternalError);
 }
 
 thread_local! {
     static COLLISION_CALLS: Cell<u32> = const { Cell::new(0) };
     static TRIGGER_CALLS: Cell<u32> = const { Cell::new(0) };
-    static LAST_COLLISION_KIND: Cell<u8> = const { Cell::new(255) };
-    static LAST_TRIGGER_KIND: Cell<u8> = const { Cell::new(255) };
 }
 
 fn reset_counters() {
     COLLISION_CALLS.with(|c| c.set(0));
     TRIGGER_CALLS.with(|c| c.set(0));
-    LAST_COLLISION_KIND.with(|c| c.set(255));
-    LAST_TRIGGER_KIND.with(|c| c.set(255));
 }
 
-unsafe extern "C" fn mock_on_collision(
+unsafe extern "C" fn mock_on_collision_3d(
     _gc: u64,
     _e: u64,
     _o: u64,
-    kind: u8,
+    _kind: u8,
     _c: *const u8,
     _cl: i32,
     _i: f32,
 ) {
     COLLISION_CALLS.with(|c| c.set(c.get() + 1));
-    LAST_COLLISION_KIND.with(|c| c.set(kind));
 }
 
-unsafe extern "C" fn mock_on_trigger(_gc: u64, _e: u64, _o: u64, kind: u8) {
+unsafe extern "C" fn mock_on_collision_2d(
+    _gc: u64,
+    _e: u64,
+    _o: u64,
+    _kind: u8,
+    _c: *const u8,
+    _cl: i32,
+    _normal: f32,
+    _tangent: f32,
+) {
+    COLLISION_CALLS.with(|c| c.set(c.get() + 1));
+}
+
+unsafe extern "C" fn mock_on_trigger(_gc: u64, _e: u64, _o: u64, _kind: u8) {
     TRIGGER_CALLS.with(|c| c.set(c.get() + 1));
-    LAST_TRIGGER_KIND.with(|c| c.set(kind));
 }
 
 #[test]
-fn dispatch_collision_events_noop_without_callback() {
+fn dispatch_collision_events_3d_noop_without_physics_world() {
     reset_counters();
     let mut world = World::new();
-    world.insert_resource(ScriptDispatcher::new());
+    let mut dispatcher = ScriptDispatcher::new();
+    dispatcher.on_collision_3d = Some(mock_on_collision_3d);
+    world.insert_resource(dispatcher);
 
-    dispatch_collision_events(&mut world);
+    dispatch_collision_events_3d(&mut world);
     assert_eq!(COLLISION_CALLS.with(|c| c.get()), 0);
 }
 
 #[test]
-fn dispatch_trigger_events_noop_without_callback() {
+fn dispatch_trigger_events_3d_noop_without_physics_world() {
     reset_counters();
     let mut world = World::new();
-    world.insert_resource(ScriptDispatcher::new());
+    let mut dispatcher = ScriptDispatcher::new();
+    dispatcher.on_trigger_3d = Some(mock_on_trigger);
+    world.insert_resource(dispatcher);
 
-    dispatch_trigger_events(&mut world);
+    dispatch_trigger_events_3d(&mut world);
     assert_eq!(TRIGGER_CALLS.with(|c| c.get()), 0);
 }
 
 #[test]
-fn dispatch_collision_noop_without_physics_world() {
+fn dispatch_collision_events_2d_noop_without_physics_world() {
     reset_counters();
     let mut world = World::new();
     let mut dispatcher = ScriptDispatcher::new();
-    dispatcher.on_collision = Some(mock_on_collision);
+    dispatcher.on_collision_2d = Some(mock_on_collision_2d);
     world.insert_resource(dispatcher);
 
-    dispatch_collision_events(&mut world);
+    dispatch_collision_events_2d(&mut world);
     assert_eq!(COLLISION_CALLS.with(|c| c.get()), 0);
 }
 
 #[test]
-fn dispatch_trigger_noop_without_physics_world() {
+fn dispatch_trigger_events_2d_noop_without_physics_world() {
     reset_counters();
     let mut world = World::new();
     let mut dispatcher = ScriptDispatcher::new();
-    dispatcher.on_trigger = Some(mock_on_trigger);
+    dispatcher.on_trigger_2d = Some(mock_on_trigger);
     world.insert_resource(dispatcher);
 
-    dispatch_trigger_events(&mut world);
+    dispatch_trigger_events_2d(&mut world);
     assert_eq!(TRIGGER_CALLS.with(|c| c.get()), 0);
 }

@@ -157,11 +157,21 @@ impl PhysicsWorld {
         drained
     }
 
+    /// Return pending collision events without draining them.
+    pub fn collision_events(&self) -> &[CollisionEvent] {
+        &self.pending_collision_events
+    }
+
     /// Drain and return all pending trigger events since the last call.
     pub fn drain_trigger_events(&mut self) -> Vec<TriggerEvent> {
         let mut drained = Vec::with_capacity(self.pending_trigger_events.len());
         drained.extend(self.pending_trigger_events.drain(..));
         drained
+    }
+
+    /// Return pending trigger events without draining them.
+    pub fn trigger_events(&self) -> &[TriggerEvent] {
+        &self.pending_trigger_events
     }
 
     /// Drain and return all pending joint broken events since the last call.

@@ -36,7 +36,7 @@ pub mod joints;
 pub mod layer;
 #[cfg(feature = "acacia-render3d")]
 pub mod light;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-light2d")]
 pub mod light2d;
 #[cfg(feature = "acacia-render3d")]
 pub mod line_renderer;

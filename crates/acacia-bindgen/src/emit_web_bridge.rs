@@ -929,11 +929,16 @@ class AcaciaManagedBridge {
       this.invokeManagedVoid("BrowserOnLateUpdate", () => this.exports.BrowserOnLateUpdate(toManagedI64Bits(gc), toManagedI64Bits(entity), Number(dt)));
     globalThis.__acaciaManagedOnDestroy = (gc, entity) =>
       this.invokeManagedVoid("BrowserOnDestroy", () => this.exports.BrowserOnDestroy(toManagedI64Bits(gc), toManagedI64Bits(entity)));
-    globalThis.__acaciaManagedOnTrigger = (gc, entity, other, kind) =>
-      this.invokeManagedVoid("BrowserOnTrigger", () =>
-        this.exports.BrowserOnTrigger(toManagedI64Bits(gc), toManagedI64Bits(entity), toManagedI64Bits(other), Number(kind)));
-    globalThis.__acaciaManagedOnCollision = (gc, entity, other, kind, contactsPtr, contactsLen, impulse) =>
-      this.invokeManagedVoid("BrowserOnCollision", () => this.invokeCollision(gc, entity, other, kind, contactsPtr, contactsLen, impulse));
+    globalThis.__acaciaManagedOnTrigger3D = (gc, entity, other, kind) =>
+      this.invokeManagedVoid("BrowserOnTrigger3D", () =>
+        this.exports.BrowserOnTrigger3D(toManagedI64Bits(gc), toManagedI64Bits(entity), toManagedI64Bits(other), Number(kind)));
+    globalThis.__acaciaManagedOnCollision3D = (gc, entity, other, kind, contactsPtr, contactsLen, impulse) =>
+      this.invokeManagedVoid("BrowserOnCollision3D", () => this.invokeCollision3D(gc, entity, other, kind, contactsPtr, contactsLen, impulse));
+    globalThis.__acaciaManagedOnTrigger2D = (gc, entity, other, kind) =>
+      this.invokeManagedVoid("BrowserOnTrigger2D", () =>
+        this.exports.BrowserOnTrigger2D(toManagedI64Bits(gc), toManagedI64Bits(entity), toManagedI64Bits(other), Number(kind)));
+    globalThis.__acaciaManagedOnCollision2D = (gc, entity, other, kind, contactsPtr, contactsLen, normalImpulse, tangentImpulse) =>
+      this.invokeManagedVoid("BrowserOnCollision2D", () => this.invokeCollision2D(gc, entity, other, kind, contactsPtr, contactsLen, normalImpulse, tangentImpulse));
     globalThis.__acaciaManagedSyncFromEcs = (gc, blobPtr, blobSize) => this.syncFromEcs(gc, blobPtr, blobSize);
     globalThis.__acaciaManagedSyncToEcs = (gc, blobPtr, blobSize) => this.syncToEcs(gc, blobPtr, blobSize);
     globalThis.__acaciaManagedSwapEvents = () =>
@@ -957,11 +962,11 @@ class AcaciaManagedBridge {
     }
   }
 
-  invokeCollision(gc, entity, other, kind, contactsPtr, contactsLen, impulse) {
+  invokeCollision3D(gc, entity, other, kind, contactsPtr, contactsLen, impulse) {
     const byteLength = Number(contactsLen) * 32;
     const managedPtr = this.copyRustToManaged(contactsPtr, byteLength);
     try {
-      this.exports.BrowserOnCollision(
+      this.exports.BrowserOnCollision3D(
         toManagedI64Bits(gc),
         toManagedI64Bits(entity),
         toManagedI64Bits(other),
@@ -969,6 +974,25 @@ class AcaciaManagedBridge {
         managedPtr,
         Number(contactsLen),
         Number(impulse)
+      );
+    } finally {
+      this.managedFree(managedPtr);
+    }
+  }
+
+  invokeCollision2D(gc, entity, other, kind, contactsPtr, contactsLen, normalImpulse, tangentImpulse) {
+    const byteLength = Number(contactsLen) * 24;
+    const managedPtr = this.copyRustToManaged(contactsPtr, byteLength);
+    try {
+      this.exports.BrowserOnCollision2D(
+        toManagedI64Bits(gc),
+        toManagedI64Bits(entity),
+        toManagedI64Bits(other),
+        Number(kind),
+        managedPtr,
+        Number(contactsLen),
+        Number(normalImpulse),
+        Number(tangentImpulse)
       );
     } finally {
       this.managedFree(managedPtr);
@@ -1201,8 +1225,6 @@ function resolveManagedExports(exportsRoot) {
     "BrowserOnFixedUpdate",
     "BrowserOnLateUpdate",
     "BrowserOnDestroy",
-    "BrowserOnCollision",
-    "BrowserOnTrigger",
     "BrowserSyncToEcs",
     "BrowserSyncFromEcs",
     "BrowserSwapEvents",
@@ -1213,14 +1235,39 @@ function resolveManagedExports(exportsRoot) {
     "BrowserDataEvict",
     "BrowserDataReload",
   ];
+  const optionalNames = [
+    "BrowserOnCollision3D",
+    "BrowserOnTrigger3D",
+    "BrowserOnCollision2D",
+    "BrowserOnTrigger2D",
+  ];
   const resolved = {};
   for (const name of names) {
     resolved[name] = findExport(exportsRoot, name);
+  }
+  for (const name of optionalNames) {
+    resolved[name] = findOptionalExport(exportsRoot, name);
   }
   return resolved;
 }
 
 function findExport(root, name) {
+  const match = findExports(root, name);
+  if (match.length !== 1) {
+    throw new Error(`Expected exactly one managed export named ${name}, found ${match.length}`);
+  }
+  return match[0];
+}
+
+function findOptionalExport(root, name) {
+  const match = findExports(root, name);
+  if (match.length > 1) {
+    throw new Error(`Expected at most one managed export named ${name}, found ${match.length}`);
+  }
+  return match[0];
+}
+
+function findExports(root, name) {
   const matches = [];
   const seen = new Set();
   const visit = value => {
@@ -1238,10 +1285,7 @@ function findExport(root, name) {
     }
   };
   visit(root);
-  if (matches.length !== 1) {
-    throw new Error(`Expected exactly one managed export named ${name}, found ${matches.length}`);
-  }
-  return matches[0];
+  return matches;
 }
 "#;
 

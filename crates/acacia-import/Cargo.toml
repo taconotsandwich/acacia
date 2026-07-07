@@ -10,6 +10,7 @@ default = [
     "acacia-input",
     "acacia-render",
     "acacia-render2d",
+    "acacia-light2d",
     "acacia-render3d",
     "acacia-terrain",
     "acacia-ui",
@@ -102,6 +103,8 @@ acacia-particles2d = ["acacia-render2d"]
 acacia-particles3d = ["acacia-render3d"]
 acacia-net = ["acacia-core"]
 acacia-collections = ["acacia-core"]
+acacia-physics-rapier = ["acacia-core"]
+acacia-light2d = ["acacia-render2d"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }

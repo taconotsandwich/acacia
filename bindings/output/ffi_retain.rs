@@ -692,9 +692,9 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_joint_set();
         fn acacia_layer_get_by_name();
         fn acacia_layer_get_name();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-light2d")]
         fn acacia_light2d_get();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-light2d")]
         fn acacia_light2d_set();
         #[cfg(feature = "acacia-render3d")]
         fn acacia_light_get();
@@ -1270,10 +1270,14 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_detach();
         fn acacia_script_get_dynamic_field();
         #[cfg(feature = "internal-physics")]
-        fn acacia_script_register_collision_callback();
+        fn acacia_script_register_collision_callback_2d();
+        #[cfg(feature = "internal-physics")]
+        fn acacia_script_register_collision_callback_3d();
         fn acacia_script_register_field_blob();
         #[cfg(feature = "internal-physics")]
-        fn acacia_script_register_trigger_callback();
+        fn acacia_script_register_trigger_callback_2d();
+        #[cfg(feature = "internal-physics")]
+        fn acacia_script_register_trigger_callback_3d();
         fn acacia_script_register_type();
         fn acacia_script_set_disallow_multiple();
         fn acacia_script_set_dynamic_field();
@@ -1284,11 +1288,11 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_shader_asset_entry_point_count();
         #[cfg(feature = "acacia-render")]
         fn acacia_shader_asset_name();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-light2d")]
         fn acacia_shadow_caster2d_clear();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-light2d")]
         fn acacia_shadow_caster2d_get();
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-light2d")]
         fn acacia_shadow_caster2d_set();
         #[cfg(feature = "acacia-animation")]
         fn acacia_skeleton_bone_count();
@@ -2312,9 +2316,9 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_joint_set as *const () as usize);
     black_box(acacia_layer_get_by_name as *const () as usize);
     black_box(acacia_layer_get_name as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-light2d")]
     black_box(acacia_light2d_get as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-light2d")]
     black_box(acacia_light2d_set as *const () as usize);
     #[cfg(feature = "acacia-render3d")]
     black_box(acacia_light_get as *const () as usize);
@@ -2890,10 +2894,14 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_detach as *const () as usize);
     black_box(acacia_script_get_dynamic_field as *const () as usize);
     #[cfg(feature = "internal-physics")]
-    black_box(acacia_script_register_collision_callback as *const () as usize);
+    black_box(acacia_script_register_collision_callback_2d as *const () as usize);
+    #[cfg(feature = "internal-physics")]
+    black_box(acacia_script_register_collision_callback_3d as *const () as usize);
     black_box(acacia_script_register_field_blob as *const () as usize);
     #[cfg(feature = "internal-physics")]
-    black_box(acacia_script_register_trigger_callback as *const () as usize);
+    black_box(acacia_script_register_trigger_callback_2d as *const () as usize);
+    #[cfg(feature = "internal-physics")]
+    black_box(acacia_script_register_trigger_callback_3d as *const () as usize);
     black_box(acacia_script_register_type as *const () as usize);
     black_box(acacia_script_set_disallow_multiple as *const () as usize);
     black_box(acacia_script_set_dynamic_field as *const () as usize);
@@ -2904,11 +2912,11 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_shader_asset_entry_point_count as *const () as usize);
     #[cfg(feature = "acacia-render")]
     black_box(acacia_shader_asset_name as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-light2d")]
     black_box(acacia_shadow_caster2d_clear as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-light2d")]
     black_box(acacia_shadow_caster2d_get as *const () as usize);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-light2d")]
     black_box(acacia_shadow_caster2d_set as *const () as usize);
     #[cfg(feature = "acacia-animation")]
     black_box(acacia_skeleton_bone_count as *const () as usize);

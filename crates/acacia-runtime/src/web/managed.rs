@@ -40,8 +40,9 @@ extern "C" {
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnDestroy)]
     fn js_managed_on_destroy(gc_handle: u64, entity_bits: u64);
 
-    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnCollision)]
-    fn js_managed_on_collision(
+    #[cfg(feature = "acacia-physics3d")]
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnCollision3D)]
+    fn js_managed_on_collision_3d(
         gc_handle: u64,
         entity_bits: u64,
         other_entity_bits: u64,
@@ -51,8 +52,26 @@ extern "C" {
         total_impulse: f32,
     );
 
-    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnTrigger)]
-    fn js_managed_on_trigger(gc_handle: u64, entity_bits: u64, other_entity_bits: u64, kind: u8);
+    #[cfg(feature = "acacia-physics3d")]
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnTrigger3D)]
+    fn js_managed_on_trigger_3d(gc_handle: u64, entity_bits: u64, other_entity_bits: u64, kind: u8);
+
+    #[cfg(feature = "acacia-physics2d")]
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnCollision2D)]
+    fn js_managed_on_collision_2d(
+        gc_handle: u64,
+        entity_bits: u64,
+        other_entity_bits: u64,
+        kind: u8,
+        contacts_ptr: u32,
+        contacts_len: i32,
+        total_normal_impulse: f32,
+        total_tangent_impulse: f32,
+    );
+
+    #[cfg(feature = "acacia-physics2d")]
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnTrigger2D)]
+    fn js_managed_on_trigger_2d(gc_handle: u64, entity_bits: u64, other_entity_bits: u64, kind: u8);
 
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedSyncFromEcs)]
     fn js_managed_sync_from_ecs(gc_handle: u64, blob_ptr: u32, blob_size: u32);
@@ -137,8 +156,22 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
             end_script_frame: Some(web_managed_end_script_frame),
             on_enable: Some(web_managed_on_enable),
             on_disable: Some(web_managed_on_disable),
-            on_collision: Some(web_managed_on_collision),
-            on_trigger: Some(web_managed_on_trigger),
+            #[cfg(feature = "acacia-physics3d")]
+            on_collision_3d: Some(web_managed_on_collision_3d),
+            #[cfg(not(feature = "acacia-physics3d"))]
+            on_collision_3d: None,
+            #[cfg(feature = "acacia-physics3d")]
+            on_trigger_3d: Some(web_managed_on_trigger_3d),
+            #[cfg(not(feature = "acacia-physics3d"))]
+            on_trigger_3d: None,
+            #[cfg(feature = "acacia-physics2d")]
+            on_collision_2d: Some(web_managed_on_collision_2d),
+            #[cfg(not(feature = "acacia-physics2d"))]
+            on_collision_2d: None,
+            #[cfg(feature = "acacia-physics2d")]
+            on_trigger_2d: Some(web_managed_on_trigger_2d),
+            #[cfg(not(feature = "acacia-physics2d"))]
+            on_trigger_2d: None,
             on_sync_from_ecs: Some(web_managed_sync_from_ecs),
             on_sync_to_ecs: Some(web_managed_sync_to_ecs),
             swap_events: Some(web_managed_swap_events),
@@ -205,7 +238,8 @@ unsafe extern "C" fn web_managed_on_destroy(gc_handle: u64, entity_bits: u64) {
     js_managed_on_destroy(gc_handle, entity_bits);
 }
 
-unsafe extern "C" fn web_managed_on_collision(
+#[cfg(feature = "acacia-physics3d")]
+unsafe extern "C" fn web_managed_on_collision_3d(
     gc_handle: u64,
     entity_bits: u64,
     other_entity_bits: u64,
@@ -214,7 +248,7 @@ unsafe extern "C" fn web_managed_on_collision(
     contacts_len: i32,
     total_impulse: f32,
 ) {
-    js_managed_on_collision(
+    js_managed_on_collision_3d(
         gc_handle,
         entity_bits,
         other_entity_bits,
@@ -225,13 +259,47 @@ unsafe extern "C" fn web_managed_on_collision(
     );
 }
 
-unsafe extern "C" fn web_managed_on_trigger(
+#[cfg(feature = "acacia-physics3d")]
+unsafe extern "C" fn web_managed_on_trigger_3d(
     gc_handle: u64,
     entity_bits: u64,
     other_entity_bits: u64,
     kind: u8,
 ) {
-    js_managed_on_trigger(gc_handle, entity_bits, other_entity_bits, kind);
+    js_managed_on_trigger_3d(gc_handle, entity_bits, other_entity_bits, kind);
+}
+
+#[cfg(feature = "acacia-physics2d")]
+unsafe extern "C" fn web_managed_on_collision_2d(
+    gc_handle: u64,
+    entity_bits: u64,
+    other_entity_bits: u64,
+    kind: u8,
+    contacts_ptr: *const u8,
+    contacts_len: i32,
+    total_normal_impulse: f32,
+    total_tangent_impulse: f32,
+) {
+    js_managed_on_collision_2d(
+        gc_handle,
+        entity_bits,
+        other_entity_bits,
+        kind,
+        contacts_ptr as u32,
+        contacts_len,
+        total_normal_impulse,
+        total_tangent_impulse,
+    );
+}
+
+#[cfg(feature = "acacia-physics2d")]
+unsafe extern "C" fn web_managed_on_trigger_2d(
+    gc_handle: u64,
+    entity_bits: u64,
+    other_entity_bits: u64,
+    kind: u8,
+) {
+    js_managed_on_trigger_2d(gc_handle, entity_bits, other_entity_bits, kind);
 }
 
 unsafe extern "C" fn web_managed_sync_from_ecs(

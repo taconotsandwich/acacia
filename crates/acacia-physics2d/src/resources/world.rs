@@ -690,6 +690,11 @@ impl PhysicsWorld2D {
         drained
     }
 
+    /// Return pending collision events without draining them.
+    pub fn collision_events(&self) -> &[CollisionEvent2D] {
+        &self.pending_collision_events
+    }
+
     pub(crate) fn drain_collision_events_iter(&mut self) -> std::vec::Drain<'_, CollisionEvent2D> {
         self.pending_collision_events.drain(..)
     }
@@ -699,6 +704,11 @@ impl PhysicsWorld2D {
         let mut drained = Vec::with_capacity(self.pending_trigger_events.len());
         drained.extend(self.pending_trigger_events.drain(..));
         drained
+    }
+
+    /// Return pending trigger events without draining them.
+    pub fn trigger_events(&self) -> &[TriggerEvent2D] {
+        &self.pending_trigger_events
     }
 
     pub(crate) fn drain_trigger_events_iter(&mut self) -> std::vec::Drain<'_, TriggerEvent2D> {

@@ -86,6 +86,7 @@ default = [
     "editor-package-acacia-input",
     "editor-package-acacia-render",
     "editor-package-acacia-render2d",
+    "editor-package-acacia-light2d",
     "editor-package-acacia-render3d",
     "editor-package-acacia-terrain",
     "editor-package-acacia-ui",
@@ -254,4 +255,16 @@ editor-package-acacia-editor = [
     "dep:acacia-editor",
     "acacia-editor-manifest/editor-package-acacia-editor",
     "acacia-editor-runtime/editor-package-acacia-editor",
+]
+editor-package-acacia-physics-rapier = [
+    "dep:acacia-physics",
+    "acacia-editor?/editor-package-acacia-physics-rapier",
+    "acacia-editor-manifest/editor-package-acacia-physics-rapier",
+    "acacia-editor-runtime/editor-package-acacia-physics-rapier",
+]
+editor-package-acacia-light2d = [
+    "editor-package-acacia-render2d",
+    "acacia-editor?/editor-package-acacia-light2d",
+    "acacia-editor-manifest/editor-package-acacia-light2d",
+    "acacia-editor-runtime/editor-package-acacia-light2d",
 ]

@@ -230,9 +230,9 @@ public static class ScriptBridge
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Dispatches a collision event to the managed event bus.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_collision")]
-    public static void OnCollision(
+    /// <summary>Dispatches a 3D collision event to the managed event bus.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_collision_3d")]
+    public static void OnCollision3D(
         ulong gcHandle,
         ulong entityBits,
         ulong otherEntityBits,
@@ -241,11 +241,11 @@ public static class ScriptBridge
         int contactsLen,
         float totalImpulse)
     {
-        Guard(nameof(OnCollision), gcHandle, () =>
-            InvokeCollision(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalImpulse));
+        Guard(nameof(OnCollision3D), gcHandle, () =>
+            InvokeCollision3D(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalImpulse));
     }
 
-    public static void InvokeCollision(
+    public static void InvokeCollision3D(
         ulong gcHandle,
         ulong entityBits,
         ulong otherEntityBits,
@@ -258,14 +258,14 @@ public static class ScriptBridge
         if (behaviour == null) return;
 
         BindScript(behaviour, entityBits);
-        var contacts = new ContactPoint[contactsLen];
+        var contacts = new ContactPoint3D[contactsLen];
         unsafe
         {
-            var ptr = (FfiContactPoint*)contactsPtr;
+            var ptr = (FfiContactPoint3D*)contactsPtr;
             for (int i = 0; i < contactsLen; i++)
             {
                 var c = ptr[i];
-                contacts[i] = new ContactPoint(
+                contacts[i] = new ContactPoint3D(
                     new System.Numerics.Vector3(c.PositionX, c.PositionY, c.PositionZ),
                     new System.Numerics.Vector3(c.NormalX, c.NormalY, c.NormalZ),
                     c.Penetration,
@@ -275,31 +275,29 @@ public static class ScriptBridge
 
         var selfEntity = new Entity { Bits = entityBits };
         var otherEntity = new Entity { Bits = otherEntityBits };
-        var evt = new CollisionEvent(
+        var evt = new CollisionEvent3D(
             Node.TryFromEntity(selfEntity) ?? behaviour.Node,
             Node.TryFromEntity(otherEntity),
             contacts,
             totalImpulse,
-            (PhysicsEventPhase)kind);
+            (PhysicsEventPhase3D)kind);
 
         Events.SendTo(behaviour, evt);
     }
-#endif
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Dispatches a trigger event to the managed event bus.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_trigger")]
-    public static void OnTrigger(
+    /// <summary>Dispatches a 3D trigger event to the managed event bus.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_trigger_3d")]
+    public static void OnTrigger3D(
         ulong gcHandle,
         ulong entityBits,
         ulong otherEntityBits,
         byte kind)
     {
-        Guard(nameof(OnTrigger), gcHandle, () =>
-            InvokeTrigger(gcHandle, entityBits, otherEntityBits, kind));
+        Guard(nameof(OnTrigger3D), gcHandle, () =>
+            InvokeTrigger3D(gcHandle, entityBits, otherEntityBits, kind));
     }
 
-    public static void InvokeTrigger(
+    public static void InvokeTrigger3D(
         ulong gcHandle,
         ulong entityBits,
         ulong otherEntityBits,
@@ -311,10 +309,102 @@ public static class ScriptBridge
         BindScript(behaviour, entityBits);
         var selfEntity = new Entity { Bits = entityBits };
         var otherEntity = new Entity { Bits = otherEntityBits };
-        var evt = new TriggerEvent(
+        var evt = new TriggerEvent3D(
             Node.TryFromEntity(selfEntity) ?? behaviour.Node,
             Node.TryFromEntity(otherEntity),
-            (PhysicsEventPhase)kind);
+            (PhysicsEventPhase3D)kind);
+
+        Events.SendTo(behaviour, evt);
+    }
+#endif
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+    /// <summary>Dispatches a 2D collision event to the managed event bus.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_collision_2d")]
+    public static void OnCollision2D(
+        ulong gcHandle,
+        ulong entityBits,
+        ulong otherEntityBits,
+        byte kind,
+        IntPtr contactsPtr,
+        int contactsLen,
+        float totalNormalImpulse,
+        float totalTangentImpulse)
+    {
+        Guard(nameof(OnCollision2D), gcHandle, () =>
+            InvokeCollision2D(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalNormalImpulse, totalTangentImpulse));
+    }
+
+    public static void InvokeCollision2D(
+        ulong gcHandle,
+        ulong entityBits,
+        ulong otherEntityBits,
+        byte kind,
+        IntPtr contactsPtr,
+        int contactsLen,
+        float totalNormalImpulse,
+        float totalTangentImpulse)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        BindScript(behaviour, entityBits);
+        var contacts = new ContactPoint2D[contactsLen];
+        unsafe
+        {
+            var ptr = (FfiContactPoint2D*)contactsPtr;
+            for (int i = 0; i < contactsLen; i++)
+            {
+                var c = ptr[i];
+                contacts[i] = new ContactPoint2D(
+                    new System.Numerics.Vector2(c.PositionX, c.PositionY),
+                    new System.Numerics.Vector2(c.NormalX, c.NormalY),
+                    c.Penetration,
+                    c.Impulse);
+            }
+        }
+
+        var selfEntity = new Entity { Bits = entityBits };
+        var otherEntity = new Entity { Bits = otherEntityBits };
+        var evt = new CollisionEvent2D(
+            Node.TryFromEntity(selfEntity) ?? behaviour.Node,
+            Node.TryFromEntity(otherEntity),
+            contacts,
+            totalNormalImpulse,
+            totalTangentImpulse,
+            (PhysicsEventPhase2D)kind);
+
+        Events.SendTo(behaviour, evt);
+    }
+
+    /// <summary>Dispatches a 2D trigger event to the managed event bus.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_on_trigger_2d")]
+    public static void OnTrigger2D(
+        ulong gcHandle,
+        ulong entityBits,
+        ulong otherEntityBits,
+        byte kind)
+    {
+        Guard(nameof(OnTrigger2D), gcHandle, () =>
+            InvokeTrigger2D(gcHandle, entityBits, otherEntityBits, kind));
+    }
+
+    public static void InvokeTrigger2D(
+        ulong gcHandle,
+        ulong entityBits,
+        ulong otherEntityBits,
+        byte kind)
+    {
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+
+        BindScript(behaviour, entityBits);
+        var selfEntity = new Entity { Bits = entityBits };
+        var otherEntity = new Entity { Bits = otherEntityBits };
+        var evt = new TriggerEvent2D(
+            Node.TryFromEntity(selfEntity) ?? behaviour.Node,
+            Node.TryFromEntity(otherEntity),
+            (PhysicsEventPhase2D)kind);
 
         Events.SendTo(behaviour, evt);
     }

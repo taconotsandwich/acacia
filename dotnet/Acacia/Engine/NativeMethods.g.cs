@@ -5249,49 +5249,97 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Register the collision event callback function pointer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_collision_callback")]
+    /// <summary>Register the 3D collision event callback function pointer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_collision_callback_3d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_register_collision_callback_native(ulong callback);
+    private static partial StatusCode acacia_script_register_collision_callback_3d_native(ulong callback);
 
-    internal static StatusCode acacia_script_register_collision_callback(ulong callback)
+    internal static StatusCode acacia_script_register_collision_callback_3d(ulong callback)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_script_register_collision_callback_native(callback);
+            return acacia_script_register_collision_callback_3d_native(callback);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_script_register_collision_callback_native(callback);
+            return acacia_script_register_collision_callback_3d_native(callback);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_collision_callback", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_collision_callback_3d", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    /// <summary>Register the trigger event callback function pointer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_trigger_callback")]
+    /// <summary>Register the 3D trigger event callback function pointer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_trigger_callback_3d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_script_register_trigger_callback_native(ulong callback);
+    private static partial StatusCode acacia_script_register_trigger_callback_3d_native(ulong callback);
 
-    internal static StatusCode acacia_script_register_trigger_callback(ulong callback)
+    internal static StatusCode acacia_script_register_trigger_callback_3d(ulong callback)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_script_register_trigger_callback_native(callback);
+            return acacia_script_register_trigger_callback_3d_native(callback);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_script_register_trigger_callback_native(callback);
+            return acacia_script_register_trigger_callback_3d_native(callback);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_trigger_callback", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_trigger_callback_3d", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+    /// <summary>Register the 2D collision event callback function pointer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_collision_callback_2d")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_register_collision_callback_2d_native(ulong callback);
+
+    internal static StatusCode acacia_script_register_collision_callback_2d(ulong callback)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_register_collision_callback_2d_native(callback);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_register_collision_callback_2d_native(callback);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_collision_callback_2d", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+    /// <summary>Register the 2D trigger event callback function pointer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_trigger_callback_2d")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_script_register_trigger_callback_2d_native(ulong callback);
+
+    internal static StatusCode acacia_script_register_trigger_callback_2d(ulong callback)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_register_trigger_callback_2d_native(callback);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_register_trigger_callback_2d_native(callback);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_trigger_callback_2d", __ffiStart);
         }
     }
 

@@ -525,6 +525,9 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-physics3d" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D",
         ),
+        "acacia-light2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D",
+        ),
         "acacia-render2d" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D",
         ),
@@ -620,8 +623,10 @@ fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'stati
         | "Decal3D"
         | "SkinnedMeshRenderer3D"
         | "BillboardRenderer3D" => Some("acacia-render3d"),
-        "SpriteRenderer2D" | "Camera2D" | "Animator2D" | "PointLight2D" | "DirectionalLight2D"
-        | "AmbientLight2D" | "ShadowCaster2D" | "Tilemap" => Some("acacia-render2d"),
+        "SpriteRenderer2D" | "Camera2D" | "Animator2D" | "Tilemap" => Some("acacia-render2d"),
+        "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
+            Some("acacia-light2d")
+        }
         "ParticleEmitter" | "ParticleSystemRenderer3D" => Some("acacia-particles3d"),
         "ParticleEmitter2D" => Some("acacia-particles2d"),
         "Rigidbody2D"
@@ -688,7 +693,7 @@ fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
         | "FfiCapsuleCollider"
         | "FfiCylinderCollider"
         | "FfiConeCollider"
-        | "FfiContactPoint"
+        | "FfiContactPoint3D"
         | "JointType"
         | "FfiJoint"
         | "FfiPhysicsQuery"
@@ -702,6 +707,7 @@ fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
         | "FfiBoxCollider2D"
         | "FfiCapsuleCollider2D"
         | "FfiEdgeCollider2D"
+        | "FfiContactPoint2D"
         | "JointType2D"
         | "FfiJoint2D"
         | "FfiPhysicsQuery2D"

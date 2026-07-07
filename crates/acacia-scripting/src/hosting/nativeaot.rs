@@ -2,9 +2,9 @@ use super::runtime::ScriptingError;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
     ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn,
-    ManagedPlayFreeFn, OnAwakeFn, OnCollisionFn, OnDestroyFn, OnDisableFn, OnEnableFn,
-    OnFixedUpdateFn, OnLateUpdateFn, OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn, OnTriggerFn,
-    OnUpdateFn, ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
+    ManagedPlayFreeFn, OnAwakeFn, OnCollision2DFn, OnCollision3DFn, OnDestroyFn, OnDisableFn,
+    OnEnableFn, OnFixedUpdateFn, OnLateUpdateFn, OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn,
+    OnTrigger2DFn, OnTrigger3DFn, OnUpdateFn, ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
 };
 
 #[cfg(not(target_os = "ios"))]
@@ -44,8 +44,10 @@ pub struct NativeAotRuntime {
     pub end_script_frame: ScriptFrameFn,
     pub on_enable: OnEnableFn,
     pub on_disable: OnDisableFn,
-    pub on_collision: OnCollisionFn,
-    pub on_trigger: OnTriggerFn,
+    pub on_collision_3d: Option<OnCollision3DFn>,
+    pub on_trigger_3d: Option<OnTrigger3DFn>,
+    pub on_collision_2d: Option<OnCollision2DFn>,
+    pub on_trigger_2d: Option<OnTrigger2DFn>,
     pub on_sync_from_ecs: OnSyncFromEcsFn,
     pub on_sync_to_ecs: OnSyncToEcsFn,
     pub swap_events: SwapEventsFn,
@@ -101,8 +103,10 @@ impl NativeAotRuntime {
                 end_script_frame: Some(self.end_script_frame),
                 on_enable: Some(self.on_enable),
                 on_disable: Some(self.on_disable),
-                on_collision: Some(self.on_collision),
-                on_trigger: Some(self.on_trigger),
+                on_collision_3d: self.on_collision_3d,
+                on_trigger_3d: self.on_trigger_3d,
+                on_collision_2d: self.on_collision_2d,
+                on_trigger_2d: self.on_trigger_2d,
                 on_sync_from_ecs: Some(self.on_sync_from_ecs),
                 on_sync_to_ecs: Some(self.on_sync_to_ecs),
                 swap_events: Some(self.swap_events),
@@ -130,7 +134,7 @@ mod tests {
     unsafe extern "C" fn mock_script_frame() {}
     unsafe extern "C" fn mock_enable(_gc: u64, _e: u64) {}
     unsafe extern "C" fn mock_disable(_gc: u64, _e: u64) {}
-    unsafe extern "C" fn mock_collision(
+    unsafe extern "C" fn mock_collision_3d(
         _gc: u64,
         _e: u64,
         _other: u64,
@@ -140,7 +144,19 @@ mod tests {
         _impulse: f32,
     ) {
     }
-    unsafe extern "C" fn mock_trigger(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
+    unsafe extern "C" fn mock_collision_2d(
+        _gc: u64,
+        _e: u64,
+        _other: u64,
+        _kind: u8,
+        _contacts: *const u8,
+        _len: i32,
+        _normal_impulse: f32,
+        _tangent_impulse: f32,
+    ) {
+    }
+    unsafe extern "C" fn mock_trigger_3d(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
+    unsafe extern "C" fn mock_trigger_2d(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
     unsafe extern "C" fn mock_sync_from(_gc: u64, _ptr: *const u8, _sz: u32) {}
     unsafe extern "C" fn mock_sync_to(_gc: u64, _ptr: *mut u8, _sz: u32) {}
 
@@ -157,8 +173,10 @@ mod tests {
             end_script_frame: Some(mock_script_frame),
             on_enable: Some(mock_enable),
             on_disable: Some(mock_disable),
-            on_collision: Some(mock_collision),
-            on_trigger: Some(mock_trigger),
+            on_collision_3d: Some(mock_collision_3d),
+            on_trigger_3d: Some(mock_trigger_3d),
+            on_collision_2d: Some(mock_collision_2d),
+            on_trigger_2d: Some(mock_trigger_2d),
             on_sync_from_ecs: Some(mock_sync_from),
             on_sync_to_ecs: Some(mock_sync_to),
             ..ScriptDispatcher::new()
@@ -173,8 +191,10 @@ mod tests {
         assert!(d.end_script_frame.is_some());
         assert!(d.on_enable.is_some());
         assert!(d.on_disable.is_some());
-        assert!(d.on_collision.is_some());
-        assert!(d.on_trigger.is_some());
+        assert!(d.on_collision_3d.is_some());
+        assert!(d.on_trigger_3d.is_some());
+        assert!(d.on_collision_2d.is_some());
+        assert!(d.on_trigger_2d.is_some());
         assert!(d.on_sync_from_ecs.is_some());
         assert!(d.on_sync_to_ecs.is_some());
     }

@@ -45,9 +45,7 @@ acacia-render2d = [
     "acacia-render",
     "dep:acacia-render2d",
     "dep:acacia-tilemap",
-    "dep:acacia-light2d",
     "internal-core2d",
-    "acacia-render2d/lighting-2d",
     "acacia-scripting/acacia-render2d",
 ]
 acacia-render3d = [
@@ -173,6 +171,17 @@ acacia-cloth = [
     "dep:acacia-cloth",
     "acacia-cloth/runtime-render",
     "acacia-scripting/acacia-cloth",
+]
+acacia-physics-rapier = [
+    "acacia-core",
+    "internal-physics",
+    "acacia-scripting/acacia-physics-rapier",
+]
+acacia-light2d = [
+    "acacia-render2d",
+    "dep:acacia-light2d",
+    "acacia-render2d/lighting-2d",
+    "acacia-scripting/acacia-light2d",
 ]
 
 [dependencies]

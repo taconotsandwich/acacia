@@ -353,7 +353,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("acacia-render2d");
     }
     if name.starts_with("acacia_light2d") || name.starts_with("acacia_shadow_caster2d") {
-        return Some("acacia-render2d");
+        return Some("acacia-light2d");
     }
     if name.starts_with("acacia_terrain") {
         return Some("acacia-terrain");

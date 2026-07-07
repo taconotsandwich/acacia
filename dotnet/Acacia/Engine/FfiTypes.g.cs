@@ -233,7 +233,7 @@ internal struct FfiEdgeCollider2D
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiContactPoint
+internal struct FfiContactPoint3D
 {
     public float PositionX;
     public float PositionY;
@@ -241,6 +241,19 @@ internal struct FfiContactPoint
     public float NormalX;
     public float NormalY;
     public float NormalZ;
+    public float Penetration;
+    public float Impulse;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiContactPoint2D
+{
+    public float PositionX;
+    public float PositionY;
+    public float NormalX;
+    public float NormalY;
     public float Penetration;
     public float Impulse;
 }

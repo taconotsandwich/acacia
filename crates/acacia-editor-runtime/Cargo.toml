@@ -14,6 +14,7 @@ default = [
     "editor-package-acacia-input",
     "editor-package-acacia-render",
     "editor-package-acacia-render2d",
+    "editor-package-acacia-light2d",
     "editor-package-acacia-render3d",
     "editor-package-acacia-terrain",
     "editor-package-acacia-ui",
@@ -122,9 +123,7 @@ editor-package-acacia-storage = [
     "dep:acacia-storage",
     "acacia-runtime/acacia-storage",
 ]
-editor-package-acacia-behavior = [
-    "acacia-runtime/acacia-behavior",
-]
+editor-package-acacia-behavior = ["acacia-runtime/acacia-behavior"]
 editor-package-acacia-particles2d = [
     "editor-package-acacia-render2d",
     "acacia-runtime/acacia-particles2d",
@@ -133,13 +132,18 @@ editor-package-acacia-particles3d = [
     "editor-package-acacia-render3d",
     "acacia-runtime/acacia-particles3d",
 ]
-editor-package-acacia-net = [
-    "acacia-runtime/acacia-net",
-]
-editor-package-acacia-collections = [
-    "acacia-runtime/acacia-collections",
-]
+editor-package-acacia-net = ["acacia-runtime/acacia-net"]
+editor-package-acacia-collections = ["acacia-runtime/acacia-collections"]
 editor-package-acacia-editor = []
+editor-package-acacia-physics-rapier = [
+    "dep:acacia-physics",
+    "acacia-animation?/physics",
+    "acacia-runtime/acacia-physics-rapier",
+]
+editor-package-acacia-light2d = [
+    "editor-package-acacia-render2d",
+    "acacia-runtime/acacia-light2d",
+]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }

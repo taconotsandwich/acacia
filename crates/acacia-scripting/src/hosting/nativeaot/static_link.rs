@@ -2,10 +2,13 @@ use super::{ManagedInitFn, ManagedVersionFn, NativeAotRuntime};
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
     ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,
-    OnAwakeFn, OnCollisionFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnFixedUpdateFn,
-    OnLateUpdateFn, OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn, OnTriggerFn, OnUpdateFn,
-    ScriptFrameFn, SwapEventsFn,
+    OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnFixedUpdateFn, OnLateUpdateFn, OnStartFn,
+    OnSyncFromEcsFn, OnSyncToEcsFn, OnUpdateFn, ScriptFrameFn, SwapEventsFn,
 };
+#[cfg(feature = "acacia-physics2d")]
+use crate::dispatch::{OnCollision2DFn, OnTrigger2DFn};
+#[cfg(feature = "acacia-physics3d")]
+use crate::dispatch::{OnCollision3DFn, OnTrigger3DFn};
 use crate::hosting::runtime::ScriptingError;
 
 impl NativeAotRuntime {
@@ -41,8 +44,14 @@ impl NativeAotRuntime {
             fn managed_end_script_frame();
             fn managed_on_enable();
             fn managed_on_disable();
-            fn managed_on_collision();
-            fn managed_on_trigger();
+            #[cfg(feature = "acacia-physics3d")]
+            fn managed_on_collision_3d();
+            #[cfg(feature = "acacia-physics3d")]
+            fn managed_on_trigger_3d();
+            #[cfg(feature = "acacia-physics2d")]
+            fn managed_on_collision_2d();
+            #[cfg(feature = "acacia-physics2d")]
+            fn managed_on_trigger_2d();
             fn managed_sync_from_ecs();
             fn managed_sync_to_ecs();
             fn managed_swap_events();
@@ -83,8 +92,22 @@ impl NativeAotRuntime {
                 end_script_frame: bind!(managed_end_script_frame as ScriptFrameFn),
                 on_enable: bind!(managed_on_enable as OnEnableFn),
                 on_disable: bind!(managed_on_disable as OnDisableFn),
-                on_collision: bind!(managed_on_collision as OnCollisionFn),
-                on_trigger: bind!(managed_on_trigger as OnTriggerFn),
+                #[cfg(feature = "acacia-physics3d")]
+                on_collision_3d: Some(bind!(managed_on_collision_3d as OnCollision3DFn)),
+                #[cfg(not(feature = "acacia-physics3d"))]
+                on_collision_3d: None,
+                #[cfg(feature = "acacia-physics3d")]
+                on_trigger_3d: Some(bind!(managed_on_trigger_3d as OnTrigger3DFn)),
+                #[cfg(not(feature = "acacia-physics3d"))]
+                on_trigger_3d: None,
+                #[cfg(feature = "acacia-physics2d")]
+                on_collision_2d: Some(bind!(managed_on_collision_2d as OnCollision2DFn)),
+                #[cfg(not(feature = "acacia-physics2d"))]
+                on_collision_2d: None,
+                #[cfg(feature = "acacia-physics2d")]
+                on_trigger_2d: Some(bind!(managed_on_trigger_2d as OnTrigger2DFn)),
+                #[cfg(not(feature = "acacia-physics2d"))]
+                on_trigger_2d: None,
                 on_sync_from_ecs: bind!(managed_sync_from_ecs as OnSyncFromEcsFn),
                 on_sync_to_ecs: bind!(managed_sync_to_ecs as OnSyncToEcsFn),
                 swap_events: bind!(managed_swap_events as SwapEventsFn),
