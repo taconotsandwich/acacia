@@ -15,6 +15,7 @@ use slint::ComponentHandle;
 use slint::Model;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::EnvFilter;
 
 use crate::dock::bind::DockState;
 use crate::*;

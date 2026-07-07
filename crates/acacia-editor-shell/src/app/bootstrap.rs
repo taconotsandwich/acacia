@@ -9,7 +9,9 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     // `try_init` (not `init`) so a test harness or a second call can't panic on
     // an already-installed global subscriber.
     let (log_tx, log_rx) = LogCollector::channel();
+    let env_filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("warn"));
     let _ = tracing_subscriber::registry()
+        .with(env_filter)
         .with(ConsoleTracingLayer::new(log_tx))
         .with(
             tracing_subscriber::fmt::layer()

@@ -6,8 +6,9 @@ import { ListView } from "std-widgets.slint";
 
 // Background-task panel: queued/running imports, builds, and saves list here,
 // fed from the editor job queue. When there are no rows the body shows the
-// centered empty state; either way a footer strip is pinned to the bottom (the
-// inspector footer convention) carrying a "Clear finished" action.
+// centered empty state. The footer strip is pinned to the bottom only while
+// rows exist, carrying a "Clear finished" action without stealing empty-state
+// space.
 //
 // The header/body/footer chrome is positioned with concrete bindings instead
 // of a VerticalLayout because BOTH layout shapes fail here (the finding E24
@@ -59,7 +60,7 @@ export component TasksPanel inherits Rectangle {
         x: 0;
         y: Theme.row-height;
         width: root.width;
-        height: Math.max(0px, root.height - Theme.row-height - Theme.toolbar-height);
+        height: Math.max(0px, root.height - Theme.row-height - (root.rows.length > 0 ? Theme.toolbar-height : 0px));
 
         if root.rows.length == 0: PanelEmptyState {
             width: 100%;
@@ -160,6 +161,7 @@ export component TasksPanel inherits Rectangle {
     // Footer strip pinned to the bottom edge: caption slack on the left,
     // Clear-finished action on the right.
     Rectangle {
+        visible: root.rows.length > 0;
         x: 0;
         y: root.height - Theme.toolbar-height;
         width: root.width;

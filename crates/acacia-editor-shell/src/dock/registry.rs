@@ -44,6 +44,16 @@ pub enum PanelRole {
     Inspector,
 }
 
+/// Which layer owns a built-in panel.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PanelOwner {
+    /// Editor shell UI, available for every project the editor can open.
+    Editor,
+    /// Project package feature, available only when the opened project resolves
+    /// the package id.
+    ProjectPackage(&'static str),
+}
+
 /// Static metadata for one panel kind.
 pub struct PanelDescriptor {
     pub id: &'static str,
@@ -54,8 +64,8 @@ pub struct PanelDescriptor {
     pub role: PanelRole,
     /// Where the panel lands when opened without a drop target.
     pub default_region: Region,
-    /// Package that owns this panel, or `None` for editor-core chrome.
-    pub package: Option<&'static str>,
+    /// The editor or project package layer that owns this panel.
+    pub owner: PanelOwner,
 }
 
 const DESCRIPTORS: &[PanelDescriptor] = &[
@@ -65,7 +75,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Structure,
         default_region: Region::Left,
-        package: None,
+        owner: PanelOwner::Editor,
     },
     PanelDescriptor {
         id: ASSET_STRUCTURE,
@@ -73,7 +83,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Structure,
         default_region: Region::Left,
-        package: None,
+        owner: PanelOwner::Editor,
     },
     PanelDescriptor {
         id: VIEWPORT,
@@ -81,7 +91,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: false,
         role: PanelRole::Render,
         default_region: Region::Center,
-        package: Some("acacia-render"),
+        owner: PanelOwner::ProjectPackage("acacia-render"),
     },
     PanelDescriptor {
         id: ASSET_PREVIEW,
@@ -89,7 +99,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Render,
         default_region: Region::Center,
-        package: Some("acacia-render"),
+        owner: PanelOwner::ProjectPackage("acacia-render"),
     },
     PanelDescriptor {
         id: GAME_VIEW,
@@ -97,7 +107,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Render,
         default_region: Region::Center,
-        package: Some("acacia-render"),
+        owner: PanelOwner::ProjectPackage("acacia-render"),
     },
     PanelDescriptor {
         id: INSPECTOR,
@@ -105,7 +115,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Inspector,
         default_region: Region::Right,
-        package: None,
+        owner: PanelOwner::Editor,
     },
     PanelDescriptor {
         id: ASSETS,
@@ -113,7 +123,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
-        package: None,
+        owner: PanelOwner::Editor,
     },
     PanelDescriptor {
         id: LOG,
@@ -121,7 +131,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
-        package: None,
+        owner: PanelOwner::Editor,
     },
     PanelDescriptor {
         id: DEBUGGER,
@@ -129,7 +139,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
-        package: None,
+        owner: PanelOwner::Editor,
     },
     PanelDescriptor {
         id: PROFILER,
@@ -137,7 +147,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
-        package: None,
+        owner: PanelOwner::Editor,
     },
     PanelDescriptor {
         id: TIMELINE,
@@ -145,7 +155,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
-        package: Some("acacia-timeline"),
+        owner: PanelOwner::ProjectPackage("acacia-timeline"),
     },
     PanelDescriptor {
         id: ANIMATION,
@@ -153,7 +163,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
-        package: Some("acacia-animation"),
+        owner: PanelOwner::ProjectPackage("acacia-animation"),
     },
     PanelDescriptor {
         id: BUILD,
@@ -161,7 +171,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
-        package: Some(PLATFORM_BUILD_PACKAGE),
+        owner: PanelOwner::ProjectPackage(PLATFORM_BUILD_PACKAGE),
     },
     PanelDescriptor {
         id: TASKS,
@@ -169,7 +179,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
-        package: None,
+        owner: PanelOwner::Editor,
     },
 ];
 
@@ -192,11 +202,9 @@ impl PanelAvailability {
         Self {
             ids: DESCRIPTORS
                 .iter()
-                .filter(|descriptor| {
-                    descriptor
-                        .package
-                        .map(|package| packages.contains(package))
-                        .unwrap_or(true)
+                .filter(|descriptor| match descriptor.owner {
+                    PanelOwner::Editor => true,
+                    PanelOwner::ProjectPackage(package) => packages.contains(package),
                 })
                 .map(|descriptor| descriptor.id.to_string())
                 .collect(),
@@ -367,13 +375,15 @@ mod tests {
 
         assert!(mounted.contains(&VIEWPORT.to_string()));
         assert!(mounted.contains(&GAME_VIEW.to_string()));
+        assert!(mounted.contains(&DEBUGGER.to_string()));
+        assert!(mounted.contains(&PROFILER.to_string()));
         assert!(!mounted.contains(&TIMELINE.to_string()));
         assert!(!mounted.contains(&ANIMATION.to_string()));
         assert!(!mounted.contains(&BUILD.to_string()));
     }
 
     #[test]
-    fn render_panels_are_hidden_without_render_package() {
+    fn render_panels_are_unavailable_without_render_package() {
         let packages =
             acacia_engine_packages::resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
         let availability = PanelAvailability::for_packages(&packages);
@@ -383,6 +393,8 @@ mod tests {
         assert!(!mounted.contains(&VIEWPORT.to_string()));
         assert!(!mounted.contains(&ASSET_PREVIEW.to_string()));
         assert!(!mounted.contains(&GAME_VIEW.to_string()));
+        assert!(mounted.contains(&DEBUGGER.to_string()));
+        assert!(mounted.contains(&PROFILER.to_string()));
         assert!(mounted.contains(&WORLD_HIERARCHY.to_string()));
         assert!(mounted.contains(&INSPECTOR.to_string()));
         assert!(mounted.contains(&TASKS.to_string()));
@@ -465,5 +477,23 @@ mod tests {
         assert!(!is_known("nope"));
         assert!(!descriptor(VIEWPORT).unwrap().closable);
         assert!(descriptor(INSPECTOR).unwrap().closable);
+    }
+
+    #[test]
+    fn debugger_and_profiler_are_editor_owned_panels() {
+        assert_eq!(descriptor(DEBUGGER).unwrap().owner, PanelOwner::Editor);
+        assert_eq!(descriptor(PROFILER).unwrap().owner, PanelOwner::Editor);
+        assert_eq!(
+            descriptor(VIEWPORT).unwrap().owner,
+            PanelOwner::ProjectPackage("acacia-render")
+        );
+        assert_eq!(
+            descriptor(GAME_VIEW).unwrap().owner,
+            PanelOwner::ProjectPackage("acacia-render")
+        );
+        assert_eq!(
+            descriptor(ASSET_PREVIEW).unwrap().owner,
+            PanelOwner::ProjectPackage("acacia-render")
+        );
     }
 }

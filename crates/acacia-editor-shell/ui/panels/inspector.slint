@@ -2329,7 +2329,9 @@ component ComponentPickerButton inherits Rectangle {
     // clears the flag so it is a one-shot trigger, not a sticky open state.
     property <bool> open-requested: EditorBridge.request-open-component-picker;
     changed open-requested => {
-        if (root.open-requested && EditorBridge.has-selection) {
+        if (root.open-requested
+            && EditorBridge.has-selection
+            && (EditorBridge.component-options.length > 0 || EditorBridge.component-picker-needs-build)) {
             EditorBridge.focus-window-root();
             EditorBridge.component-filter = "";
             EditorBridge.component-filter-changed("");
@@ -2343,16 +2345,21 @@ component ComponentPickerButton inherits Rectangle {
         height: 100%;
         text: "Add Component";
         icon: Icons.plus;
-        tooltip: "Add a component or script to the selected node";
+        tooltip: EditorBridge.component-options.length > 0 || EditorBridge.component-picker-needs-build
+            ? "Add a component or script to the selected node"
+            : "No attachable components";
         tooltip-above: true;
-        enabled: EditorBridge.has-selection;
+        enabled: EditorBridge.has-selection
+            && (EditorBridge.component-options.length > 0 || EditorBridge.component-picker-needs-build);
         clicked => {
             // See ObjectReferenceField: park focus on the root scope so the
             // search field closing by any path unwedges the window.
-            EditorBridge.focus-window-root();
-            EditorBridge.component-filter = "";
-            EditorBridge.component-filter-changed("");
-            component-picker.show();
+            if (EditorBridge.component-options.length > 0 || EditorBridge.component-picker-needs-build) {
+                EditorBridge.focus-window-root();
+                EditorBridge.component-filter = "";
+                EditorBridge.component-filter-changed("");
+                component-picker.show();
+            }
         }
     }
 

@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use acacia_editor::host::EditorHost;
 use acacia_node::NodeFile;
+use acacia_project::manifest::ProjectManifest;
 
 use crate::viewport_contract::{ViewportDebugStats, ViewportRenderer};
 use crate::MainWindow;
@@ -35,15 +36,46 @@ pub(super) fn create_startup_renderers(
         super::VIEWPORT_HEIGHT,
     )));
 
-    configure_project_assets_for_renderer(window, host, &renderer, "viewport");
-    configure_project_assets_for_renderer(window, host, &play_renderer, "game view");
-    configure_project_assets_for_renderer(window, host, &asset_preview_renderer, "asset preview");
-    load_startup_world(window, host, &renderer, &play_renderer);
+    if loaded_project_supports_render(host) {
+        configure_project_assets_for_renderer(window, host, &renderer, "viewport");
+        configure_project_assets_for_renderer(window, host, &play_renderer, "game view");
+        configure_project_assets_for_renderer(
+            window,
+            host,
+            &asset_preview_renderer,
+            "asset preview",
+        );
+        load_startup_world(window, host, &renderer, &play_renderer);
+    }
 
     StartupRenderers {
         renderer,
         asset_preview_renderer,
         play_renderer,
+    }
+}
+
+fn loaded_project_supports_render(host: &Rc<RefCell<EditorHost>>) -> bool {
+    let Some(open_project_root) = loaded_project_root(host) else {
+        return true;
+    };
+    let manifest = match ProjectManifest::load(&open_project_root) {
+        Ok(manifest) => manifest,
+        Err(err) => {
+            tracing::warn!(
+                "failed to load project manifest while checking render startup support: {err}"
+            );
+            return true;
+        }
+    };
+    match manifest.resolve_engine_packages() {
+        Ok(packages) => packages.contains("acacia-render"),
+        Err(err) => {
+            tracing::warn!(
+                "failed to resolve project packages while checking render startup support: {err}"
+            );
+            true
+        }
     }
 }
 

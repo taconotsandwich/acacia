@@ -2,17 +2,52 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use acacia_editor::host::EditorHost;
+#[cfg(any(
+    feature = "editor-package-acacia-render",
+    feature = "editor-package-acacia-render3d",
+    feature = "editor-package-acacia-ui"
+))]
 use slint::ComponentHandle;
 
-use crate::{EditorBridge, MainWindow};
+#[cfg(any(
+    feature = "editor-package-acacia-render",
+    feature = "editor-package-acacia-render3d",
+    feature = "editor-package-acacia-ui"
+))]
+use crate::EditorBridge;
+use crate::MainWindow;
 
-use super::super::command_helpers::{asset_id_for_path, reveal_created_asset, run_command};
+#[cfg(feature = "editor-package-acacia-ui")]
+use super::super::command_helpers::asset_id_for_path;
+#[cfg(any(
+    feature = "editor-package-acacia-render",
+    feature = "editor-package-acacia-render3d",
+    feature = "editor-package-acacia-ui"
+))]
+use super::super::command_helpers::{reveal_created_asset, run_command};
+#[cfg(any(
+    feature = "editor-package-acacia-render",
+    feature = "editor-package-acacia-render3d",
+    feature = "editor-package-acacia-ui"
+))]
 use super::super::project_paths::unique_asset_stem;
 
 pub(super) fn wire_package_asset_create_actions(
     window: &MainWindow,
     host: &Rc<RefCell<EditorHost>>,
 ) {
+    #[cfg(not(any(
+        feature = "editor-package-acacia-render",
+        feature = "editor-package-acacia-render3d",
+        feature = "editor-package-acacia-ui"
+    )))]
+    let _ = (window, host);
+
+    #[cfg(any(
+        feature = "editor-package-acacia-render",
+        feature = "editor-package-acacia-render3d",
+        feature = "editor-package-acacia-ui"
+    ))]
     let bridge = window.global::<EditorBridge>();
 
     #[cfg(feature = "editor-package-acacia-render")]

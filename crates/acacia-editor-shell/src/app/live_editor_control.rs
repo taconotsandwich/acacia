@@ -19,7 +19,7 @@ pub(super) fn live_dock_select_panel(
     }
     let selected = {
         let mut dock = handles.dock.borrow_mut();
-        let selected = dock.select_panel(panel);
+        let selected = dock.open_or_select_panel(panel);
         dock.push_models(window);
         selected
     };
@@ -32,7 +32,7 @@ pub(super) fn live_dock_select_panel(
         );
         live_success_json(serde_json::json!({ "panel": panel }))
     } else {
-        live_error_json(&format!("dock panel '{panel}' is not mounted"))
+        live_error_json(&format!("dock panel '{panel}' is not available"))
     }
 }
 

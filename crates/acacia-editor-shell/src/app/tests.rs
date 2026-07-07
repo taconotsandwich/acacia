@@ -546,6 +546,32 @@ fn add_component_menu_item_is_single_selection_gated_in_every_menu_bar() {
 }
 
 #[test]
+fn component_picker_button_requires_an_attachable_action() {
+    let inspector = include_str!("../../ui/panels/inspector.slint")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let attachable_gate =
+        "EditorBridge.component-options.length > 0 || EditorBridge.component-picker-needs-build";
+    assert!(
+        inspector.contains(&format!(
+            "enabled: EditorBridge.has-selection && ({attachable_gate});"
+        )),
+        "Inspector Add Component button must be disabled when no component or script-build action exists"
+    );
+    assert!(
+        inspector.contains(&format!(
+            "root.open-requested && EditorBridge.has-selection && ({attachable_gate})"
+        )),
+        "request-open-component-picker must not open an empty component picker"
+    );
+    assert!(
+        inspector.contains(&format!("if ({attachable_gate}) {{")),
+        "button click handler must re-check the attachable-action gate"
+    );
+}
+
+#[test]
 fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
     for source in [
         include_str!("../../ui/main.slint"),
@@ -5496,8 +5522,8 @@ fn conditional_panel_bodies_keep_an_unconditional_stretchy_host() {
             include_str!("../../ui/panels/tasks.slint"),
             "tasks-list",
             "No queued tasks",
-            // Tasks reserves a bottom strip for the "Clear finished" footer.
-            "Math.max(0px, root.height - Theme.row-height - Theme.toolbar-height)",
+            // Tasks only reserves the bottom strip while jobs exist.
+            "Math.max(0px, root.height - Theme.row-height - (root.rows.length > 0 ? Theme.toolbar-height : 0px))",
         ),
         (
             "panels/debugger.slint",
@@ -5540,9 +5566,47 @@ fn conditional_panel_bodies_keep_an_unconditional_stretchy_host() {
     // moment the body overflows.
     let tasks_flat = normalized(include_str!("../../ui/panels/tasks.slint"));
     assert!(
-        tasks_flat.contains("y: root.height - Theme.toolbar-height; width: root.width; height: Theme.toolbar-height;"),
+        tasks_flat.contains("visible: root.rows.length > 0; x: 0; y: root.height - Theme.toolbar-height; width: root.width; height: Theme.toolbar-height;"),
         "panels/tasks.slint: the Clear-finished footer must be pinned to the \
-         bottom edge with concrete bindings (finding E24)"
+         bottom edge with concrete bindings and hidden when no tasks exist (finding E24)"
+    );
+}
+
+#[test]
+fn play_controls_are_not_render_package_gated_in_every_surface() {
+    for (label, source) in [
+        ("main.slint", include_str!("../../ui/main.slint")),
+        (
+            "dock/region.slint",
+            include_str!("../../ui/dock/region.slint"),
+        ),
+    ] {
+        let play_pos = source
+            .find("title: EditorBridge.is-playing ? \"Stop\" : \"Play\";")
+            .unwrap_or_else(|| panic!("{label}: Play menu item not found"));
+        let play_item = &source[play_pos..];
+        let handler_end = play_item
+            .find("MenuItem {\n                title: \"Pause\";")
+            .unwrap_or_else(|| panic!("{label}: Play menu item block not bounded"));
+        let play_item = &play_item[..handler_end];
+        assert!(
+            !play_item.contains("EditorBridge.can-use-render-view-mode"),
+            "{label}: entering Play must not be gated on acacia-render; server/headless projects still run"
+        );
+    }
+
+    let main = include_str!("../../ui/main.slint");
+    let cluster_pos = main
+        .find("cluster := HorizontalLayout")
+        .expect("main.slint: transport cluster not found");
+    let cluster = &main[cluster_pos..];
+    let cluster_end = cluster
+        .find("// Pause:")
+        .expect("main.slint: transport cluster Play button block not bounded");
+    let cluster_play = &cluster[..cluster_end];
+    assert!(
+        !cluster_play.contains("can-use-render-view-mode"),
+        "main.slint: the toolbar transport Play button must not be gated on acacia-render"
     );
 }
 
