@@ -491,7 +491,7 @@ fn file_new_world_menu_items_are_package_gated_in_every_menu_bar() {
     }
 }
 
-/// INVARIANT: "Add Component..." must never set `request-open-component-picker`
+/// INVARIANT: "Add Component…" must never set `request-open-component-picker`
 /// during a multi-selection. The flag's only consumer/clearer is the
 /// Inspector's `ComponentPickerButton`, which only exists for a single
 /// selection (`if EditorBridge.inspector-selection-count <= 1`). Gating the
@@ -512,34 +512,32 @@ fn add_component_menu_item_is_single_selection_gated_in_every_menu_bar() {
         ),
     ] {
         let title_pos = source
-            .find("title: \"Add Component...\";")
-            .unwrap_or_else(|| panic!("{label}: `Add Component...` MenuItem not found"));
+            .find("title: \"Add Component…\";")
+            .unwrap_or_else(|| panic!("{label}: `Add Component…` MenuItem not found"));
         let after_title = &source[title_pos..];
         let enabled_pos = after_title
             .find("enabled:")
-            .unwrap_or_else(|| panic!("{label}: Add Component... has no `enabled` clause"));
+            .unwrap_or_else(|| panic!("{label}: Add Component… has no `enabled` clause"));
         let activated_pos = after_title
             .find("activated => {")
-            .unwrap_or_else(|| panic!("{label}: Add Component... has no `activated` handler"));
+            .unwrap_or_else(|| panic!("{label}: Add Component… has no `activated` handler"));
         assert!(
             enabled_pos < activated_pos,
-            "{label}: `enabled` must precede `activated` on Add Component..."
+            "{label}: `enabled` must precede `activated` on Add Component…"
         );
         let enabled_clause = &after_title[enabled_pos..activated_pos];
         assert!(
             enabled_clause.contains(single_selection_gate),
-            "{label}: Add Component... must stay disabled during multi-selection, matching \
+            "{label}: Add Component… must stay disabled during multi-selection, matching \
              the Inspector's ComponentPickerButton (the only consumer/clearer of the flag)"
         );
         let handler_end = after_title[activated_pos..]
             .find("\n            }")
-            .unwrap_or_else(|| {
-                panic!("{label}: Add Component...'s activated handler never closes")
-            });
+            .unwrap_or_else(|| panic!("{label}: Add Component… activated handler never closes"));
         let handler_body = &after_title[activated_pos..activated_pos + handler_end];
         assert!(
             handler_body.contains(single_selection_gate),
-            "{label}: Add Component...'s activated handler must re-check the single-selection \
+            "{label}: Add Component… activated handler must re-check the single-selection \
              gate itself, since a keyboard activation can bypass a stale `enabled`"
         );
     }
@@ -2247,7 +2245,7 @@ fn asset_actions_use_native_context_menus() {
         "New Sphere",
         "New Plane",
         "New Capsule",
-        "Import Asset",
+        "Import Asset…",
         "Refresh Database",
         "Reimport Stale Assets",
         "Thumbnail Grid",
@@ -2262,7 +2260,7 @@ fn asset_actions_use_native_context_menus() {
     // item-ctx carries all per-asset actions.
     for title in [
         "Open",
-        "Reveal in Finder",
+        "Reveal in File Manager",
         "Instantiate",
         "Reimport",
         "Move",

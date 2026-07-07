@@ -65,7 +65,7 @@ export component TimelinePanel inherits Rectangle {
             : "Timeline asset and bound player authoring";
     }
 
-    // --- Toolbar: authoring actions (always shown) ---
+    // --- Toolbar: authoring actions ---
     Rectangle {
         x: 0;
         y: Theme.row-height;
@@ -87,21 +87,19 @@ export component TimelinePanel inherits Rectangle {
                 horizontal-stretch: 1;
                 overflow: elide;
             }
-            FlatButton {
+            if EditorBridge.timeline-has-selection: FlatButton {
                 text: "Track";
                 tooltip: "Append a new track";
-                enabled: EditorBridge.timeline-has-selection
-                    && EditorBridge.timeline-editable;
+                enabled: EditorBridge.timeline-editable;
                 control-height: Theme.field-height;
                 clicked => {
                     EditorBridge.timeline-add-track();
                 }
             }
-            FlatButton {
+            if EditorBridge.timeline-has-selection: FlatButton {
                 text: "Clip";
                 tooltip: "Append a clip to the selected track";
-                enabled: EditorBridge.timeline-has-selection
-                    && EditorBridge.timeline-editable
+                enabled: EditorBridge.timeline-editable
                     && EditorBridge.timeline-track-rows.length > 0;
                 control-height: Theme.field-height;
                 clicked => {
@@ -111,7 +109,7 @@ export component TimelinePanel inherits Rectangle {
                             : EditorBridge.timeline-track-rows[0].track-id);
                 }
             }
-            FlatButton {
+            if EditorBridge.timeline-has-selection: FlatButton {
                 text: "Remove";
                 tooltip: "Remove the selected clip";
                 enabled: EditorBridge.timeline-editable

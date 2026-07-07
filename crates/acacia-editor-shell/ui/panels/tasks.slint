@@ -181,7 +181,7 @@ export component TasksPanel inherits Rectangle {
             padding-bottom: (Theme.toolbar-height - Theme.field-height) / 2;
             spacing: Theme.spacing-norm;
             Rectangle { horizontal-stretch: 1; }
-            FlatButton {
+            if root.rows.length > 0: FlatButton {
                 text: "Clear finished";
                 tooltip: "Remove completed, failed, and cancelled tasks";
                 control-height: Theme.field-height;

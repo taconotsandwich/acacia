@@ -1,6 +1,6 @@
 import { Theme, LogRow } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { AlignedIcon, FlatField, FlatButton, MonoCheck } from "../widgets.slint";
+import { AlignedIcon, FlatField, FlatButton, MonoCheck, TooltipBubble } from "../widgets.slint";
 import { ListView } from "std-widgets.slint";
 
 // Log panel: a compact event list with a selected-entry detail pane. Tasks stay
@@ -80,6 +80,14 @@ export component LogPanel inherits Rectangle {
                         clicked => {
                             root.submit-command("help");
                         }
+                    }
+                    Text {
+                        text: "Levels";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-caption;
+                        font-family: Theme.ui-font;
+                        font-weight: 700;
+                        vertical-alignment: center;
                     }
                     MonoCheck {
                         text: "Info";
@@ -202,11 +210,17 @@ export component LogPanel inherits Rectangle {
                         overflow: elide;
                     }
                 }
-                TouchArea {
+                row-touch := TouchArea {
                     mouse-cursor: MouseCursor.pointer;
                     clicked => {
                         root.select-log(row.index);
                     }
+                }
+                TooltipBubble {
+                    x: Theme.content-inset;
+                    y: Theme.row-height + 5px;
+                    text: row.summary;
+                    shown: row-touch.has-hover;
                 }
             }
         }
@@ -226,7 +240,7 @@ export component LogPanel inherits Rectangle {
                 padding-bottom: Theme.spacing-tight;
                 spacing: Theme.spacing-tight;
                 HorizontalLayout {
-                    height: Theme.row-height;
+                    height: Theme.row-height * 2;
                     spacing: Theme.spacing-norm;
                     Text {
                         text: root.selected-level == "" ? "No log selected" : root.selected-level;
@@ -236,7 +250,7 @@ export component LogPanel inherits Rectangle {
                         font-size: Theme.font-label;
                         font-family: Theme.ui-font;
                         font-weight: 700;
-                        vertical-alignment: center;
+                        vertical-alignment: top;
                         width: 56px;
                     }
                     Text {
@@ -244,7 +258,8 @@ export component LogPanel inherits Rectangle {
                         color: Theme.text;
                         font-size: Theme.font-label;
                         font-family: Theme.ui-font;
-                        vertical-alignment: center;
+                        vertical-alignment: top;
+                        wrap: word-wrap;
                         overflow: elide;
                         horizontal-stretch: 1;
                     }
@@ -253,7 +268,7 @@ export component LogPanel inherits Rectangle {
                         color: Theme.dim-text;
                         font-size: Theme.font-label;
                         font-family: Theme.ui-font;
-                        vertical-alignment: center;
+                        vertical-alignment: top;
                         width: 140px;
                         horizontal-alignment: right;
                         overflow: elide;

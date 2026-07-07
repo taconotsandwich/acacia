@@ -14,6 +14,9 @@ export component ProfilerPanel inherits Rectangle {
     background: Theme.panel-bg;
 
     VerticalLayout {
+        width: 100%;
+        height: 100%;
+
         PanelScopeHeader {
             width: 100%;
             title: "Profiler";
@@ -94,6 +97,17 @@ export component ProfilerPanel inherits Rectangle {
                         }
                     }
                 }
+            }
+            if EditorBridge.frame-summary-rows.length == 0: Text {
+                width: 100%;
+                height: 100%;
+                text: "No frames captured. Enable Profiling and run or render a frame.";
+                color: Theme.dim-text;
+                font-size: Theme.font-label;
+                font-family: Theme.ui-font;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
             }
         }
 
