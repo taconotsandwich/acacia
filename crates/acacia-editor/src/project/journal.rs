@@ -67,17 +67,19 @@ impl AssetFilesystemOperation {
             &self.before_registry_toml,
         )?;
         for rewrite in &self.rewrites {
+            let _ = rewrite.asset_id;
+            let file = self.rewrite_undo_path(&rewrite.file);
             if rewrite.created {
                 // The edit created this file (a fresh sidecar). Undo removes it
                 // rather than leaving an empty file, restoring the "no sidecar"
                 // state exactly.
-                if rewrite.file.exists() {
-                    std::fs::remove_file(&rewrite.file)?;
+                if file.exists() {
+                    std::fs::remove_file(&file)?;
                 }
             } else {
-                write_project_file_atomically(&rewrite.file, &rewrite.before_bytes)?;
+                write_project_file_atomically(&file, &rewrite.before_bytes)?;
             }
-            self.reimport_rewritten(rewrite)?;
+            self.reimport_rewritten(&self.rewrite_undo_path(&rewrite.reimport_file))?;
         }
         Ok(())
     }
@@ -89,10 +91,19 @@ impl AssetFilesystemOperation {
             &self.after_registry_toml,
         )?;
         for rewrite in &self.rewrites {
+            let _ = rewrite.asset_id;
             write_project_file_atomically(&rewrite.file, &rewrite.after_bytes)?;
-            self.reimport_rewritten(rewrite)?;
+            self.reimport_rewritten(&rewrite.reimport_file)?;
         }
         Ok(())
+    }
+
+    fn rewrite_undo_path(&self, path: &std::path::Path) -> PathBuf {
+        self.moves
+            .iter()
+            .find(|file_move| file_move.to == path)
+            .map(|file_move| file_move.from.clone())
+            .unwrap_or_else(|| path.to_path_buf())
     }
 
     /// Reimport the source asset behind a rewritten file so a running viewport
@@ -100,11 +111,13 @@ impl AssetFilesystemOperation {
     /// *source* asset (the importer keys off the source, not the sidecar).
     /// Best-effort: an import failure (e.g. the asset has no importer) is not
     /// fatal to the undo/redo itself.
-    fn reimport_rewritten(&self, rewrite: &AssetFileRewrite) -> Result<(), EditorProjectError> {
-        let _ = rewrite.asset_id;
+    fn reimport_rewritten(
+        &self,
+        reimport_file: &std::path::Path,
+    ) -> Result<(), EditorProjectError> {
         let _ = import_project_file(
             &self.project_dir,
-            &rewrite.reimport_file,
+            reimport_file,
             ProjectImportOptions::new(true),
         );
         Ok(())

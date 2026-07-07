@@ -146,6 +146,9 @@ fn collect_source_asset_files(
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
+        if should_skip_asset_scan_path(&path) {
+            continue;
+        }
         let file_type = entry.file_type()?;
         if file_type.is_dir() {
             collect_source_asset_files(&path, out)?;
@@ -168,6 +171,16 @@ fn collect_source_asset_files(
         }
     }
     Ok(())
+}
+
+fn should_skip_asset_scan_path(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            name.starts_with('.')
+                || name.eq_ignore_ascii_case("obj")
+                || name.eq_ignore_ascii_case("bin")
+        })
 }
 
 pub(crate) fn import_project_file(
