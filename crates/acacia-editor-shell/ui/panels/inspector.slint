@@ -81,6 +81,18 @@ component ReadOnlyValue inherits Rectangle {
         vertical-alignment: center;
         overflow: elide;
     }
+
+    value-hover := TouchArea {
+        width: 100%;
+        height: 100%;
+    }
+
+    TooltipBubble {
+        x: 0px;
+        y: root.height + 5px;
+        text: root.text;
+        shown: value-hover.has-hover;
+    }
 }
 
 component ChannelField inherits Rectangle {
@@ -788,14 +800,14 @@ component InspectorHeader inherits Rectangle {
         icon-size: 15px;
     }
 
-    FlatField {
+    if root.has-target: FlatField {
         x: root.field-x;
         y: root.field-y;
         width: root.field-width;
         enabled: EditorBridge.inspector-can-rename && !root.multi-node-target;
         control-height: Theme.field-height;
         text-size: Theme.font-body;
-        placeholder: "No selection";
+        placeholder: "";
         text: root.has-target
             ? (root.multi-node-target ? "Multiple Nodes" : EditorBridge.inspector-target-name)
             : "";
@@ -2607,16 +2619,36 @@ export component InspectorPanel inherits Rectangle {
         width: 100%;
         height: root.content-height;
 
-        Text {
-            width: parent.width;
-            height: Theme.row-height;
-            y: 10px;
-            text: "No object selected";
-            color: Theme.dim-text;
-            font-size: Theme.font-label;
-            font-family: Theme.ui-font;
-            horizontal-alignment: center;
-            vertical-alignment: center;
+        VerticalLayout {
+            x: Theme.content-inset;
+            y: Math.max(
+                Theme.content-inset,
+                (parent.height - Theme.row-height * 2 - Theme.spacing-tight) / 2,
+            );
+            width: Math.max(0px, parent.width - Theme.content-inset * 2);
+            height: Theme.row-height * 2 + Theme.spacing-tight;
+            spacing: Theme.spacing-tight;
+
+            Text {
+                text: "No selection";
+                color: Theme.text;
+                font-size: Theme.font-label;
+                font-family: Theme.ui-font;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            Text {
+                text: "Select a world node or asset to inspect it.";
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
         }
     }
 
