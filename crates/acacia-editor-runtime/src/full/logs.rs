@@ -1,6 +1,6 @@
 use acacia_app::console_plugin::LogStoreResource;
 use acacia_console::{LogLevel, LogSource};
-use acacia_editor::play::{PlayLog, PlayLogLevel};
+use acacia_editor_play::{PlayLog, PlayLogLevel};
 
 use super::session::PlaySession;
 

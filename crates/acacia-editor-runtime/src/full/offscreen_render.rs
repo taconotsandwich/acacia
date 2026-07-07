@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use acacia_editor::play::{PlayError, RenderedFrame};
+use acacia_editor_play::{PlayError, RenderedFrame};
 use acacia_node::NodeFile;
 
 #[cfg(feature = "editor-package-acacia-render")]

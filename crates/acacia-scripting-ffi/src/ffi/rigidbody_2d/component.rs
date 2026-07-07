@@ -1,5 +1,4 @@
 use acacia_core::Entity;
-use acacia_physics2d::ffi::{rigidbody_from_ffi, rigidbody_to_ffi, FfiRigidbody2D};
 use acacia_physics2d::resources::PhysicsWorlds2D;
 use acacia_physics2d::Rigidbody2D;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -7,6 +6,7 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::{rigidbody_from_overlay, rigidbody_to_overlay};
+use crate::ffi::physics2d::{rigidbody_from_ffi, rigidbody_to_ffi, FfiRigidbody2D};
 
 /// Copy the entity's `Rigidbody2D` into `out`.
 ///

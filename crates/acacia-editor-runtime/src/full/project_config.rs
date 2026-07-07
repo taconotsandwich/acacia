@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use acacia_app::App;
-use acacia_editor::play::PlayError;
+use acacia_editor_play::PlayError;
 #[cfg(any(
     feature = "editor-package-acacia-physics2d",
     feature = "editor-package-acacia-physics3d"

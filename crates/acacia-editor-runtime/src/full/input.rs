@@ -1,4 +1,4 @@
-use acacia_editor::play::PlayError;
+use acacia_editor_play::PlayError;
 
 use super::session::PlaySession;
 

@@ -1,19 +1,14 @@
 //! C ABI bindings for the 2D physics surface.
 //!
-//! Mirrors `crates/acacia-scripting-ffi/src/ffi/{rigidbody,collider,physics_query,
-//! layer}.rs` for the 2D world. Lives in this crate (rather than under
-//! `acacia-scripting-ffi`) so the 2D physics surface can ship independently
-//! of the 3D-only scripting-ffi grab bag — the symbols are linked together
-//! into the runtime `cdylib` regardless.
+//! This mirrors the 3D physics ownership model: `acacia-physics2d` owns domain
+//! types and simulation logic, while `acacia-scripting-ffi` owns managed-facing
+//! C ABI exports.
 //!
 //! Scope: Stage 2 of the 2D physics roadmap, extended in Stage 3 with
 //! Capsule / Polygon / Edge collider variants and Stage 4 with the embedded
 //! `PhysicsMaterial2D` field on `ColliderProps2D`. The material itself is NOT
 //! re-exported through `FfiColliderProps2D` — friction / restitution / combine
-//! rules are configured from Rust via the node-descriptor TOML, matching the
-//! 3D `acacia_physics::ffi` surface (which also omits `PhysicsMaterial` from
-//! the FFI). Joints / character controller / compound colliders are still
-//! deferred.
+//! rules are configured from Rust via the node-descriptor TOML.
 
 use acacia_core::Entity;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -22,11 +17,11 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;
 
-use crate::components::{
+use acacia_physics2d::components::{
     BodyType, Collider2D, ColliderProps2D, Interpolation2D, Rigidbody2D, World2DId,
 };
-use crate::layers::{CollisionMatrix2D, Layers2D};
-use crate::resources::{Physics2DConfig, PhysicsWorlds2D};
+use acacia_physics2d::layers::{CollisionMatrix2D, Layers2D};
+use acacia_physics2d::resources::{Physics2DConfig, PhysicsWorlds2D};
 
 mod character;
 pub use character::{
@@ -104,11 +99,10 @@ pub struct FfiBVec2 {
 }
 
 /// FFI-safe view of `ColliderProps2D`. Note: the embedded `PhysicsMaterial2D`
-/// is intentionally NOT mirrored here — matching the 3D `acacia_physics::ffi`
-/// pattern, friction / restitution / combine rules are configured via the
-/// node-descriptor TOML, not via direct C# API. Calls to
-/// `acacia_collider_props_2d_set` preserve the existing material on the
-/// entity (see `collider_props_from_ffi` below).
+/// is intentionally NOT mirrored here; friction / restitution / combine rules
+/// are configured via the node-descriptor TOML, not via direct C# API. Calls to
+/// `acacia_collider_props_2d_set` preserve the existing material on the entity
+/// (see `collider_props_from_ffi` below).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiColliderProps2D {
@@ -1488,9 +1482,9 @@ pub unsafe extern "C" fn acacia_physics_2d_set_gravity(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::components::{CharacterController2D, Joint2D, JointType2D};
-    use crate::resources::ForceBuffer2D;
     use acacia_ecs::World;
+    use acacia_physics2d::components::{CharacterController2D, Joint2D, JointType2D};
+    use acacia_physics2d::resources::ForceBuffer2D;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
     use acacia_scripting_core::script_commands::{
         begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred,

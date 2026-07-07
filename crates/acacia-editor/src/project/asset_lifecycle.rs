@@ -202,8 +202,9 @@ fn importer_registry_for_project(
 ) -> Result<ImporterRegistry, EditorProjectError> {
     let manifest = ProjectManifest::load(project_dir)?;
     let packages = manifest.resolve_engine_packages()?;
-    Ok(ImporterRegistry::with_profile_and_packages(
-        profile, &packages,
+    Ok(ImporterRegistry::with_profile_and_filter(
+        profile,
+        |package| packages.contains(package),
     ))
 }
 

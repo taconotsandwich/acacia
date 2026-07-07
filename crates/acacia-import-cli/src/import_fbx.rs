@@ -40,9 +40,10 @@ pub fn cmd_import_fbx(project_dir: &Path, source_path: &Path) -> Result<ImportFb
     let manifest = ProjectManifest::load(project_dir)?;
     let engine_packages = manifest.resolve_engine_packages()?;
 
-    let mut pipeline =
-        ImporterRegistry::with_profile_and_packages(Default::default(), &engine_packages)
-            .into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline = ImporterRegistry::with_profile_and_filter(Default::default(), |package| {
+        engine_packages.contains(package)
+    })
+    .into_pipeline(&asset_dir, &cache_dir);
     pipeline.load_state()?;
 
     let mut imported_sidecar_ids = Vec::new();

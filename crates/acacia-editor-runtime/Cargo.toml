@@ -36,7 +36,6 @@ default = [
 ]
 editor-package-acacia-input = [
     "dep:acacia-input",
-    "acacia-editor?/editor-package-acacia-input",
     "acacia-runtime/acacia-input",
 ]
 editor-package-acacia-render = [
@@ -45,50 +44,42 @@ editor-package-acacia-render = [
     "dep:acacia-mesh",
     "dep:acacia-render",
     "dep:acacia-window",
-    "acacia-editor?/editor-package-acacia-render",
     "acacia-runtime/acacia-render",
     "acacia-runtime/internal-window",
 ]
 editor-package-acacia-render2d = [
     "editor-package-acacia-render",
-    "acacia-editor?/editor-package-acacia-render2d",
     "dep:acacia-render2d",
     "dep:acacia-tilemap",
     "acacia-runtime/acacia-render2d",
 ]
 editor-package-acacia-render3d = [
     "editor-package-acacia-render",
-    "acacia-editor?/editor-package-acacia-render3d",
     "acacia-animation?/runtime-render",
     "acacia-runtime/acacia-render3d",
 ]
 editor-package-acacia-terrain = [
     "editor-package-acacia-render3d",
-    "acacia-editor?/editor-package-acacia-terrain",
     "acacia-runtime/acacia-terrain",
 ]
 editor-package-acacia-ui = [
     "editor-package-acacia-input",
     "editor-package-acacia-render",
-    "acacia-editor?/editor-package-acacia-ui",
     "dep:acacia-ui",
     "acacia-render2d?/ui-integration",
     "acacia-runtime/acacia-ui",
 ]
 editor-package-acacia-audio = [
-    "acacia-editor?/editor-package-acacia-audio",
     "dep:acacia-audio",
     "acacia-runtime/acacia-audio",
 ]
 editor-package-acacia-video = [
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
-    "acacia-editor?/editor-package-acacia-video",
     "dep:acacia-video",
     "acacia-runtime/acacia-video",
 ]
 editor-package-acacia-physics2d = [
-    "acacia-editor?/editor-package-acacia-physics2d",
     "dep:acacia-physics",
     "dep:acacia-physics2d",
     "acacia-animation?/physics",
@@ -96,7 +87,6 @@ editor-package-acacia-physics2d = [
     "acacia-tilemap?/physics-2d",
 ]
 editor-package-acacia-physics3d = [
-    "acacia-editor?/editor-package-acacia-physics3d",
     "dep:acacia-physics",
     "acacia-animation?/physics",
     "acacia-runtime/acacia-physics3d",
@@ -104,11 +94,9 @@ editor-package-acacia-physics3d = [
 editor-package-acacia-cloth = [
     "editor-package-acacia-render3d",
     "editor-package-acacia-physics3d",
-    "acacia-editor?/editor-package-acacia-cloth",
     "acacia-runtime/acacia-cloth",
 ]
 editor-package-acacia-animation = [
-    "acacia-editor?/editor-package-acacia-animation",
     "dep:acacia-animation",
     "acacia-animation/runtime",
     "acacia-runtime/acacia-animation",
@@ -116,55 +104,44 @@ editor-package-acacia-animation = [
 editor-package-acacia-timeline = [
     "editor-package-acacia-animation",
     "editor-package-acacia-audio",
-    "acacia-editor?/editor-package-acacia-timeline",
     "acacia-runtime/acacia-timeline",
 ]
 editor-package-acacia-camera = [
-    "acacia-editor?/editor-package-acacia-camera",
     "dep:acacia-tween",
     "acacia-runtime/acacia-camera",
 ]
 editor-package-acacia-navigation2d = [
-    "acacia-editor?/editor-package-acacia-navigation2d",
     "dep:acacia-navigation",
     "acacia-runtime/acacia-navigation2d",
 ]
 editor-package-acacia-navigation3d = [
-    "acacia-editor?/editor-package-acacia-navigation3d",
     "dep:acacia-navigation",
     "acacia-runtime/acacia-navigation3d",
 ]
 editor-package-acacia-storage = [
-    "acacia-editor?/editor-package-acacia-storage",
     "dep:acacia-storage",
     "acacia-runtime/acacia-storage",
 ]
 editor-package-acacia-behavior = [
-    "acacia-editor?/editor-package-acacia-behavior",
     "acacia-runtime/acacia-behavior",
 ]
 editor-package-acacia-particles2d = [
     "editor-package-acacia-render2d",
-    "acacia-editor?/editor-package-acacia-particles2d",
     "acacia-runtime/acacia-particles2d",
 ]
 editor-package-acacia-particles3d = [
     "editor-package-acacia-render3d",
-    "acacia-editor?/editor-package-acacia-particles3d",
     "acacia-runtime/acacia-particles3d",
 ]
 editor-package-acacia-net = [
-    "acacia-editor?/editor-package-acacia-net",
     "acacia-runtime/acacia-net",
 ]
 editor-package-acacia-collections = [
-    "acacia-editor?/editor-package-acacia-collections",
     "acacia-runtime/acacia-collections",
 ]
-editor-package-acacia-editor = ["dep:acacia-editor"]
+editor-package-acacia-editor = []
 
 [dependencies]
-acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app", features = ["console"] }
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["zstd"] }
@@ -173,6 +150,7 @@ acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-console = { path = "../acacia-console" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
 acacia-input = { path = "../acacia-input", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["zstd"] }
@@ -203,4 +181,5 @@ toml.workspace = true
 uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-editor = { path = "../acacia-editor", default-features = false }
 tempfile = { workspace = true }

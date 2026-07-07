@@ -57,8 +57,10 @@ pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
 
     let platform_profile = ctx.target.platform_profile();
     let mut pipeline =
-        ImporterRegistry::with_profile_and_packages(platform_profile.clone(), &ctx.engine_packages)
-            .into_pipeline_with_profile(&ctx.asset_dir, &ctx.cache_dir, platform_profile);
+        ImporterRegistry::with_profile_and_filter(platform_profile.clone(), |package| {
+            ctx.engine_packages.contains(package)
+        })
+        .into_pipeline_with_profile(&ctx.asset_dir, &ctx.cache_dir, platform_profile);
     pipeline.load_state()?;
     let imported = pipeline.import_all()?;
     pipeline.save_state()?;

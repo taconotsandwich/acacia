@@ -1,5 +1,4 @@
 use acacia_asset::PlatformProfile;
-use acacia_engine_packages::ResolvedEnginePackages;
 
 use super::ImporterRegistry;
 
@@ -20,14 +19,7 @@ impl ImporterRegistry {
         Self::with_profile_and_filter(profile, |_| true)
     }
 
-    pub fn with_profile_and_packages(
-        profile: PlatformProfile,
-        packages: &ResolvedEnginePackages,
-    ) -> Self {
-        Self::with_profile_and_filter(profile, |package| packages.contains(package))
-    }
-
-    fn with_profile_and_filter(
+    pub fn with_profile_and_filter(
         profile: PlatformProfile,
         package_enabled: impl Fn(&str) -> bool,
     ) -> Self {

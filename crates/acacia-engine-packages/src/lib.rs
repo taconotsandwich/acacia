@@ -430,17 +430,12 @@ mod tests {
                 let entries =
                     cargo_feature_entries(ACACIA_EDITOR_RUNTIME_CARGO_TOML, editor_feature);
                 assert!(
-                    entries
-                        .iter()
-                        .any(|entry| spec.editor_features.iter().any(|feature| {
-                            let expected = if spec.id == "acacia-editor" {
-                                "dep:acacia-editor".to_string()
-                            } else {
-                                format!("acacia-editor?/{feature}")
-                            };
-                            entry == &expected
-                        })),
-                    "acacia-editor-runtime feature {editor_feature} must forward to acacia-editor"
+                    entries.iter().all(|entry| {
+                        entry != "dep:acacia-editor"
+                            && !entry.starts_with("acacia-editor/")
+                            && !entry.starts_with("acacia-editor?/")
+                    }),
+                    "acacia-editor-runtime feature {editor_feature} must not forward to acacia-editor"
                 );
                 for runtime_feature in spec.runtime_features {
                     assert!(

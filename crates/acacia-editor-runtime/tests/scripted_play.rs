@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_editor::host::{EditorHost, EditorHostRequest};
-use acacia_editor::play::{PlayLogLevel, PlayModeBackend};
+use acacia_editor_play::{PlayLogLevel, PlayModeBackend};
 use acacia_editor_runtime::RuntimePlayBackend;
 
 fn copy_dir_all(src: &Path, dst: &Path) {

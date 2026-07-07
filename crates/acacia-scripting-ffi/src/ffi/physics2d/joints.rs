@@ -5,7 +5,7 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;
 
-use crate::components::{Joint2D, JointMotor2D, JointType2D};
+use acacia_physics2d::components::{Joint2D, JointMotor2D, JointType2D};
 
 use super::{
     invalid_ffi, nonzero_vec2_from_ffi_checked, require_finite, require_non_negative,

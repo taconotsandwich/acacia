@@ -3,7 +3,7 @@ use std::path::Path;
 use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_core::Entity;
 use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
-use acacia_editor::play::{PlayError, PlayLog, PlayLogLevel};
+use acacia_editor_play::{PlayError, PlayLog, PlayLogLevel};
 use acacia_node::file::{
     component_storage_key, decode_component_fields, encode_component_payload,
     try_decode_component_payload,

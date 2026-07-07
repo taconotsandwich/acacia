@@ -283,9 +283,12 @@ mod tests {
     #[cfg(feature = "acacia-ui")]
     #[test]
     fn registry_with_packages_only_registers_enabled_package_importers() {
-        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-ui"]).unwrap();
-        let registry =
-            ImporterRegistry::with_profile_and_packages(PlatformProfile::default(), &packages);
+        let registry = ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |p| {
+            matches!(
+                p,
+                "acacia-core" | "acacia-input" | "acacia-render" | "acacia-ui"
+            )
+        });
 
         assert!(registry.has_importer_for_file(Path::new("ui/hud.html")));
         assert!(registry.has_importer_for_file(Path::new("copy.txt")));
@@ -310,10 +313,9 @@ mod tests {
     #[cfg(feature = "acacia-animation")]
     #[test]
     fn registry_with_animation_package_registers_acaciadata_importer() {
-        let packages =
-            acacia_engine_packages::resolve_engine_packages(["acacia-animation"]).unwrap();
-        let registry =
-            ImporterRegistry::with_profile_and_packages(PlatformProfile::default(), &packages);
+        let registry = ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |p| {
+            matches!(p, "acacia-core" | "acacia-animation")
+        });
 
         assert!(registry.has_importer_for_file(Path::new("data.acaciadata")));
         assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
@@ -329,9 +331,12 @@ mod tests {
     #[cfg(feature = "acacia-terrain")]
     #[test]
     fn registry_with_terrain_package_registers_terrain_importer() {
-        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-terrain"]).unwrap();
-        let registry =
-            ImporterRegistry::with_profile_and_packages(PlatformProfile::default(), &packages);
+        let registry = ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |p| {
+            matches!(
+                p,
+                "acacia-core" | "acacia-render" | "acacia-render3d" | "acacia-terrain"
+            )
+        });
         assert!(registry.has_importer_for_file(Path::new("world.terrain")));
         assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
         assert!(registry.has_importer_for_file(Path::new("model.glb")));

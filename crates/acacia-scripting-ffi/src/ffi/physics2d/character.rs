@@ -5,8 +5,8 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;
 
-use crate::components::CharacterController2D;
-use crate::systems::CharacterMotionBuffer2D;
+use acacia_physics2d::components::CharacterController2D;
+use acacia_physics2d::systems::CharacterMotionBuffer2D;
 
 use super::vec2_to_ffi;
 

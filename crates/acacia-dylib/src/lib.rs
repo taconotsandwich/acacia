@@ -1,4 +1,5 @@
 pub mod abi;
+pub mod dynamic;
 pub mod error;
 pub mod last_error;
 pub(crate) mod loader;
@@ -6,6 +7,7 @@ pub mod registry;
 pub mod watcher;
 
 pub use abi::{ExportEntry, LibManifest, LibMeta, NativePluginEntry, ABI_VERSION};
+pub use dynamic::DynamicLibrary;
 pub use error::DylibError;
 pub use last_error::{get_last_error, set_last_error};
 pub use registry::FunctionRegistry;

@@ -1,6 +1,6 @@
 //! Live-engine play backend for the headless editor.
 //!
-//! Implements [`acacia_editor::play::PlayModeBackend`] by owning a windowless
+//! Implements [`acacia_editor_play::PlayModeBackend`] by owning a windowless
 //! [`acacia_app::App`]. Loading a world, ticking frames, and reading state back
 //! all run against a real ECS world, so an agent driving the editor host can
 //! verify that edits actually behave at runtime — not just that they were
@@ -32,9 +32,9 @@ use std::path::Path;
 #[cfg(test)]
 use acacia_app::load_all_settings;
 use acacia_app::App;
-use acacia_editor::play::PlayError;
+use acacia_editor_play::PlayError;
 #[cfg(test)]
-use acacia_editor::play::PlayModeBackend;
+use acacia_editor_play::PlayModeBackend;
 #[cfg(test)]
 use acacia_node::{save_world_node, NodeComponentRegistry, NodeFile};
 

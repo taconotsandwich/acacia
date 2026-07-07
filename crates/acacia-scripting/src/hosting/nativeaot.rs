@@ -31,7 +31,7 @@ pub struct NativeAotRuntime {
     /// iOS links the managed runtime into the executable, so there is no
     /// library handle to retain there.
     #[cfg(not(target_os = "ios"))]
-    _library: libloading::Library,
+    _library: acacia_dylib::DynamicLibrary,
     pub init: ManagedInitFn,
     pub version: ManagedVersionFn,
     pub on_start: OnStartFn,

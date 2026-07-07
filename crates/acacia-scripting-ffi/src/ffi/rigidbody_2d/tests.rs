@@ -1,6 +1,6 @@
 use super::*;
+use crate::ffi::physics2d::rigidbody_from_ffi;
 use acacia_ecs::World;
-use acacia_physics2d::ffi::rigidbody_from_ffi;
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
 use acacia_physics2d::{Collider2D, CollisionMatrix2D, Layers2D, Physics2DConfig};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};

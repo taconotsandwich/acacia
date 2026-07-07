@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use acacia_app::load_all_settings;
-use acacia_editor::play::{
+use acacia_editor_play::{
     NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayModeBackend, PlayStepResult,
     RenderedFrame, ScriptReloadResult,
 };

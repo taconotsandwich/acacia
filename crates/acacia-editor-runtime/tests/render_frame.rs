@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use acacia_editor::play::PlayModeBackend;
+use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 
@@ -101,7 +101,7 @@ DepthTest = true
 FaceCamera = false
 "#;
 
-fn skip_if_no_gpu(err: &acacia_editor::play::PlayError) -> bool {
+fn skip_if_no_gpu(err: &acacia_editor_play::PlayError) -> bool {
     let msg = err.to_string();
     if msg.contains("no GPU adapter") {
         eprintln!("skip: {msg}");

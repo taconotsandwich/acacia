@@ -10,7 +10,6 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-node = { path = "../acacia-node" }
 acacia-derive = { path = "../acacia-derive" }
-acacia-scripting-core = { path = "../acacia-scripting-core" }
 glam.workspace = true
 rapier2d.workspace = true
 serde = { workspace = true, features = ["derive"] }

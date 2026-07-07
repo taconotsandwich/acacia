@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use acacia_ecs::World;
-use acacia_editor::play::PlayError;
+use acacia_editor_play::PlayError;
 use uuid::Uuid;
 
 use super::session::PlaySession;

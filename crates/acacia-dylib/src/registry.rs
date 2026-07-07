@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::abi::LibMeta;
+use crate::dynamic::DynamicLibrary;
 use crate::error::DylibError;
 use crate::loader;
 
@@ -10,7 +11,7 @@ static RELOAD_COPY_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 struct LoadedLib {
     // Keep the library handle alive for exported symbols and metadata.
-    library: Option<libloading::Library>,
+    library: Option<DynamicLibrary>,
     exports: Vec<String>,
     meta: LibMeta,
     path: PathBuf,

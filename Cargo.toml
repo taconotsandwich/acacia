@@ -41,6 +41,7 @@ members = [
     "crates/acacia-window",
     "crates/acacia-winit",
     "crates/acacia-runtime",
+    "crates/acacia-editor-play",
     "crates/acacia-editor",
     "crates/acacia-editor-manifest",
     "crates/acacia-editor-mcp",

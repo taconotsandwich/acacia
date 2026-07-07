@@ -33,9 +33,10 @@ pub fn cmd_import(project: &Path, profile_name: &str) -> Result<(), CliError> {
     let engine_packages = manifest.resolve_engine_packages()?;
     // Apply texture-format default from the profile name so the CLI selects
     // a sensible compressor (BC for desktop, ASTC for mobile, ETC2 for web).
-    let mut pipeline =
-        ImporterRegistry::with_profile_and_packages(profile.clone(), &engine_packages)
-            .into_pipeline_with_profile(&asset_dir, &cache_dir, profile);
+    let mut pipeline = ImporterRegistry::with_profile_and_filter(profile.clone(), |package| {
+        engine_packages.contains(package)
+    })
+    .into_pipeline_with_profile(&asset_dir, &cache_dir, profile);
     pipeline.load_state()?;
     let imported = pipeline.import_all()?;
     pipeline.save_state()?;

@@ -6,7 +6,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Physics2dCommand) {
     match cmd {
         Physics2dCommand::SetRigidbody2D { entity, data } => {
             if world.is_alive(entity) {
-                let Ok(new_rb) = acacia_physics2d::ffi::rigidbody_from_ffi(
+                let Ok(new_rb) = crate::ffi::physics2d::rigidbody_from_ffi(
                     crate::ffi::rigidbody_2d::rigidbody_from_overlay(data),
                 ) else {
                     return;

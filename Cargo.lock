@@ -334,6 +334,7 @@ dependencies = [
  "acacia-asset",
  "acacia-core",
  "acacia-editor-manifest",
+ "acacia-editor-play",
  "acacia-engine-packages",
  "acacia-import",
  "acacia-light",
@@ -408,6 +409,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-editor-play"
+version = "0.1.0"
+dependencies = [
+ "acacia-node",
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "acacia-editor-runtime"
 version = "0.1.0"
 dependencies = [
@@ -420,6 +429,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-editor",
+ "acacia-editor-play",
  "acacia-gpu",
  "acacia-input",
  "acacia-loader",
@@ -592,7 +602,6 @@ dependencies = [
  "acacia-audio",
  "acacia-core",
  "acacia-ecs",
- "acacia-engine-packages",
  "acacia-fbx",
  "acacia-gltf",
  "acacia-image",
@@ -906,7 +915,6 @@ dependencies = [
  "acacia-derive",
  "acacia-ecs",
  "acacia-node",
- "acacia-scripting-core",
  "bitflags 2.13.0",
  "glam 0.30.10",
  "hashbrown 0.15.5",
@@ -1108,6 +1116,7 @@ name = "acacia-scripting"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
+ "acacia-dylib",
  "acacia-ecs",
  "acacia-loader",
  "acacia-node",

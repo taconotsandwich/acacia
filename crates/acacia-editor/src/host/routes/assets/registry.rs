@@ -36,9 +36,9 @@ pub(super) fn importer_registry_route(host: &EditorHost) -> EditorHostResponse {
         }
     };
     EditorHostResponse::success(Some(EditorHostValue::List(
-        acacia_import::ImporterRegistry::with_profile_and_packages(
+        acacia_import::ImporterRegistry::with_profile_and_filter(
             PlatformProfile::default(),
-            &packages,
+            |package| packages.contains(package),
         )
         .descriptors()
         .into_iter()

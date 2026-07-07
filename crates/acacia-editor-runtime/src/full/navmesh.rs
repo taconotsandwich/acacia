@@ -1,4 +1,4 @@
-use acacia_editor::play::{NavBakeParams, NavBakeReport, PlayError};
+use acacia_editor_play::{NavBakeParams, NavBakeReport, PlayError};
 
 pub(super) fn bake(
     vertices: &[f32],

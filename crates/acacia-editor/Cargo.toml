@@ -117,6 +117,7 @@ acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-core = { path = "../acacia-core" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-light = { path = "../acacia-light", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }

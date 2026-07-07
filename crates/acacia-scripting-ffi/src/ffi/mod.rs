@@ -62,6 +62,8 @@ pub mod particle_emitter;
 pub mod particle_events;
 #[cfg(feature = "acacia-storage")]
 pub mod persistence;
+#[cfg(feature = "acacia-physics2d")]
+pub mod physics2d;
 #[cfg(feature = "internal-physics")]
 pub mod physics_debug;
 #[cfg(feature = "internal-physics")]

@@ -117,7 +117,6 @@ acacia-video = { path = "../acacia-video", default-features = false, optional = 
 acacia-loader = { path = "../acacia-loader" }
 acacia-node = { path = "../acacia-node" }
 acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 # default = [] on acacia-terrain; the `acacia-terrain` feature above
