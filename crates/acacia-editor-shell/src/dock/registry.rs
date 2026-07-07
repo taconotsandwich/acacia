@@ -250,6 +250,28 @@ pub fn title_for(id: &str) -> &str {
     descriptor(id).map(|d| d.title).unwrap_or(id)
 }
 
+/// Short label for cramped dock tabs. Full titles are still used in tooltips and
+/// menus; this only keeps tab strips readable when a tiled window is narrow.
+pub fn short_title_for(id: &str) -> &str {
+    match id {
+        WORLD_HIERARCHY => "World",
+        ASSET_STRUCTURE => "Struct",
+        VIEWPORT => "View",
+        ASSET_PREVIEW => "Preview",
+        GAME_VIEW => "Game",
+        INSPECTOR => "Inspect",
+        ASSETS => "Assets",
+        LOG => "Log",
+        DEBUGGER => "Debug",
+        PROFILER => "Prof",
+        TIMELINE => "Time",
+        ANIMATION => "Anim",
+        BUILD => "Build",
+        TASKS => "Tasks",
+        _ => title_for(id),
+    }
+}
+
 #[cfg(test)]
 pub fn role_for(id: &str) -> Option<PanelRole> {
     descriptor(id).map(|d| d.role)
@@ -266,10 +288,10 @@ pub fn role_for_region(region: Region) -> PanelRole {
 
 pub fn role_min_width(role: PanelRole) -> f32 {
     match role {
-        PanelRole::Structure => 220.0,
-        PanelRole::Render => 360.0,
-        PanelRole::Tool => 360.0,
-        PanelRole::Inspector => 300.0,
+        PanelRole::Structure => 200.0,
+        PanelRole::Render => 320.0,
+        PanelRole::Tool => 300.0,
+        PanelRole::Inspector => 260.0,
     }
 }
 
@@ -472,6 +494,10 @@ mod tests {
         assert_eq!(title_for(ASSET_STRUCTURE), "Asset Structure");
         assert_eq!(title_for(ASSET_PREVIEW), "Asset Preview");
         assert_eq!(title_for("nope"), "nope");
+        assert_eq!(short_title_for(WORLD_HIERARCHY), "World");
+        assert_eq!(short_title_for(ASSET_STRUCTURE), "Struct");
+        assert_eq!(short_title_for(INSPECTOR), "Inspect");
+        assert_eq!(short_title_for("nope"), "nope");
         assert!(is_known(VIEWPORT));
         assert!(is_known(ASSET_PREVIEW));
         assert!(!is_known("nope"));

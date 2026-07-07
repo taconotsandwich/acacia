@@ -43,6 +43,7 @@ impl DockState {
             .map(|(index, panel)| TabSlot {
                 panel_id: SharedString::from(panel.as_str()),
                 title: SharedString::from(self.title_for(panel)),
+                short_title: SharedString::from(self.short_title_for(panel)),
                 active: index == leaf.selected,
             })
             .collect();

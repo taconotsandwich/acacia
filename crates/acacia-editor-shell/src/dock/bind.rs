@@ -180,6 +180,14 @@ impl DockState {
             .map(|descriptor| descriptor.title.to_string())
             .unwrap_or_else(|| panel.to_string())
     }
+
+    pub fn short_title_for(&self, panel: &str) -> String {
+        if registry::is_known(panel) {
+            registry::short_title_for(panel).to_string()
+        } else {
+            self.title_for(panel)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -383,6 +391,7 @@ mod tests {
             .find(|tab| tab.panel_id.as_str() == "acacia.tests.plugin.window")
             .expect("managed panel tab should be present");
         assert_eq!(tab.title.as_str(), "Plugin Window");
+        assert_eq!(tab.short_title.as_str(), "Plugin Window");
     }
 
     #[test]
