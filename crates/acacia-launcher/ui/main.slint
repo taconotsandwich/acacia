@@ -276,6 +276,7 @@ export component AppWindow inherits Window {
     in-out property <string> new-project-name;
     in-out property <string> external-project-path;
     in-out property <string> status-message;
+    in-out property <string> empty-projects-message: "Create a project or add an existing one.";
     in-out property <bool> create-mode: false;
     in-out property <string> create-error;
     in property <string> new-project-preview;
@@ -298,11 +299,13 @@ export component AppWindow inherits Window {
     callback start-create-project();
     callback cancel-create-project();
     callback apply-project-root(string);
+    callback browse-project-root();
     callback create-project(string);
     callback toggle-create-package(int, bool);
     callback apply-template-preset(string);
     callback filter-create-packages(string);
     callback add-external-project(string);
+    callback browse-external-project();
     callback open-selected(int);
     callback reveal-selected(int);
     callback request-delete-selected(int);
@@ -396,12 +399,66 @@ export component AppWindow inherits Window {
                 title: "Projects";
                 detail: root.project-root;
             }
-            if root.projects.length == 0: PanelEmptyState {
+            if root.projects.length == 0: Rectangle {
                 x: 0px;
                 y: Theme.toolbar-height;
                 width: parent.width;
                 height: Math.max(0px, parent.height - Theme.toolbar-height);
-                message: "No projects yet. Click New Project to create your first one.";
+                background: Theme.panel-bg;
+
+                Text {
+                    x: Theme.content-inset;
+                    y: Math.max(0px, (parent.height - 112px) / 2);
+                    width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                    height: Theme.row-height;
+                    text: "No projects yet";
+                    color: Theme.text;
+                    font-size: Theme.font-label;
+                    font-family: Theme.ui-font;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                Text {
+                    x: Theme.content-inset;
+                    y: Math.max(0px, (parent.height - 112px) / 2) + Theme.row-height;
+                    width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                    height: Theme.row-height;
+                    text: root.empty-projects-message;
+                    color: Theme.dim-text;
+                    font-size: Theme.font-body;
+                    font-family: Theme.ui-font;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                FlatButtonChrome {
+                    x: Math.max(Theme.content-inset, (parent.width - 132px) / 2);
+                    y: Math.max(0px, (parent.height - 112px) / 2) + Theme.row-height * 2 + Theme.spacing-loose;
+                    width: 132px;
+                    text: "New Project";
+                    prominent: true;
+                    clicked => {
+                        root.start-create-project();
+                    }
+                }
+
+                Text {
+                    x: Theme.content-inset;
+                    y: Math.max(0px, (parent.height - 112px) / 2) + Theme.row-height * 3 + Theme.spacing-loose * 2;
+                    width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                    height: Theme.row-height;
+                    text: root.project-root;
+                    color: Theme.dim-text.darker(0.15);
+                    font-size: Theme.font-caption;
+                    font-family: Theme.ui-font;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
             }
             if root.projects.length > 0: project-list := ListView {
                 x: 0px;
@@ -454,7 +511,7 @@ export component AppWindow inherits Window {
                     padding-right: Theme.content-inset;
                     spacing: Theme.spacing-norm;
                     Text {
-                        text: root.create-mode ? "Choose engine packages before creating." : (root.has-selection ? root.selected-status : "");
+                        text: root.create-mode ? "Choose engine packages before creating." : (root.has-selection ? root.selected-status : "Select a project, create one, or add an existing project.");
                         color: root.create-mode ? Theme.dim-text : (root.selected-valid ? Theme.dim-text : Theme.warn-text);
                         font-size: Theme.font-body;
                         font-family: Theme.ui-font;
@@ -477,7 +534,7 @@ export component AppWindow inherits Window {
                             root.create-project(root.new-project-name);
                         }
                     }
-                    if !root.create-mode: FlatButtonChrome {
+                    if !root.create-mode && root.has-selection: FlatButtonChrome {
                         text: "Open Editor";
                         enabled: root.has-selection && root.selected-valid;
                         prominent: true;
@@ -485,7 +542,7 @@ export component AppWindow inherits Window {
                             root.open-selected(root.selected-index);
                         }
                     }
-                    if !root.create-mode: FlatButtonChrome {
+                    if !root.create-mode && root.has-selection: FlatButtonChrome {
                         text: "Reveal";
                         enabled: root.has-selection;
                         prominent: true;
@@ -493,7 +550,7 @@ export component AppWindow inherits Window {
                             root.reveal-selected(root.selected-index);
                         }
                     }
-                    if !root.create-mode: FlatButtonChrome {
+                    if !root.create-mode && root.has-selection: FlatButtonChrome {
                         text: "Delete";
                         enabled: root.has-selection;
                         prominent: true;
@@ -591,6 +648,14 @@ export component AppWindow inherits Window {
                         horizontal-stretch: 1;
                     }
                     FlatButtonChrome {
+                        text: "Browse…";
+                        y: Theme.font-caption + Theme.spacing-loose;
+                        prominent: true;
+                        clicked => {
+                            root.browse-project-root();
+                        }
+                    }
+                    FlatButtonChrome {
                         text: "Apply Root";
                         y: Theme.font-caption + Theme.spacing-loose;
                         prominent: true;
@@ -637,7 +702,9 @@ export component AppWindow inherits Window {
                     y: Theme.spacing-loose;
                     width: parent.width - Theme.content-inset * 2;
                     height: parent.height - Theme.spacing-loose * 2;
-                    text: root.has-selection ? root.selected-details : "No project selected.";
+                    text: root.has-selection
+                        ? root.selected-details
+                        : "No project selected.\nProject root: " + root.project-root + "\nCreate a new project or add an existing project below.";
                     color: Theme.dim-text;
                     font-size: Theme.font-body;
                     font-family: Theme.ui-font;
@@ -769,6 +836,14 @@ export component AppWindow inherits Window {
                         horizontal-stretch: 1;
                     }
                     FlatButtonChrome {
+                        text: "Browse…";
+                        y: Theme.font-caption + Theme.spacing-loose;
+                        prominent: true;
+                        clicked => {
+                            root.browse-project-root();
+                        }
+                    }
+                    FlatButtonChrome {
                         text: "Apply Root";
                         y: Theme.font-caption + Theme.spacing-loose;
                         prominent: true;
@@ -791,7 +866,15 @@ export component AppWindow inherits Window {
                         horizontal-stretch: 1;
                     }
                     FlatButtonChrome {
-                        text: "Add External";
+                        text: "Browse…";
+                        y: Theme.font-caption + Theme.spacing-loose;
+                        prominent: true;
+                        clicked => {
+                            root.browse-external-project();
+                        }
+                    }
+                    FlatButtonChrome {
+                        text: "Add Existing";
                         y: Theme.font-caption + Theme.spacing-loose;
                         prominent: true;
                         clicked => {

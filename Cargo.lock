@@ -681,6 +681,7 @@ dependencies = [
  "dirs",
  "objc2-foundation 0.3.2",
  "opener",
+ "rfd",
  "serde",
  "serde_json",
  "slint",

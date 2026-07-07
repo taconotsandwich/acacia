@@ -12,6 +12,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-project = { path = "../acacia-project" }
 dirs = { workspace = true }
 opener = { version = "=0.8.5", features = ["reveal"] }
+rfd = "=0.17.2"
 serde = { workspace = true }
 serde_json = { workspace = true }
 slint = { version = "=1.16.0", features = ["unstable-winit-030"] }

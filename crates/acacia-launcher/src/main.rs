@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use acacia_engine_packages::EditorPackageBuildManifest;
@@ -30,6 +30,20 @@ struct LauncherUiState {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::env::args_os().skip(1).any(|arg| is_help(&arg)) {
+        print!(
+            "\
+Usage:
+  acacia-launcher
+
+Open the Acacia project launcher.
+
+The preferred front door is `acacia-editor launcher`.
+"
+        );
+        return Ok(());
+    }
+
     let store = LauncherStore::default()?;
     let config = store.load_config()?;
     let editor_manifest = current_editor_package_manifest().unwrap_or(None);
@@ -50,6 +64,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     refresh_window(&window, state.clone(), "Ready");
     window.run()?;
     Ok(())
+}
+
+fn is_help(arg: &std::ffi::OsStr) -> bool {
+    matches!(arg.to_str(), Some("--help" | "-h"))
 }
 
 /// Seed the New Project wizard's template buttons from the bundled editor
@@ -101,6 +119,29 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
                 Ok(()) => "Project root updated".to_string(),
                 Err(err) => format!("Project root failed: {err}"),
             }
+        };
+        if let Some(window) = weak.upgrade() {
+            refresh_window(&window, callback_state.clone(), message);
+        }
+    });
+
+    let weak = window.as_weak();
+    let callback_state = state.clone();
+    window.on_browse_project_root(move || {
+        let picked = {
+            let state = callback_state.borrow();
+            pick_folder_near(&state.config.project_root)
+        };
+        let message = match picked {
+            Some(path) => {
+                let mut state = callback_state.borrow_mut();
+                let store = state.store.clone();
+                match set_project_root(&store, &mut state.config, path) {
+                    Ok(()) => "Project root updated".to_string(),
+                    Err(err) => format!("Project root failed: {err}"),
+                }
+            }
+            None => "Project root browse canceled".to_string(),
         };
         if let Some(window) = weak.upgrade() {
             refresh_window(&window, callback_state.clone(), message);
@@ -311,6 +352,24 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
 
     let weak = window.as_weak();
     let callback_state = state.clone();
+    window.on_browse_external_project(move || {
+        let picked = {
+            let state = callback_state.borrow();
+            pick_folder_near(&state.config.project_root)
+        };
+        if let Some(window) = weak.upgrade() {
+            match picked {
+                Some(path) => {
+                    window.set_external_project_path(path.display().to_string().into());
+                    window.set_status_message("External project path selected".into());
+                }
+                None => window.set_status_message("External project browse canceled".into()),
+            }
+        }
+    });
+
+    let weak = window.as_weak();
+    let callback_state = state.clone();
     window.on_open_selected(move |index| {
         let message = {
             let path = selected_path(&callback_state.borrow(), index);
@@ -455,7 +514,7 @@ fn refresh_window(
     state: Rc<RefCell<LauncherUiState>>,
     message: impl Into<String>,
 ) {
-    let (rows, project_root, selected_index) = {
+    let (rows, project_root, empty_message, selected_index) = {
         let mut state = state.borrow_mut();
         state.projects =
             scan_projects_with_editor_manifest(&state.config, state.editor_manifest.as_ref());
@@ -467,6 +526,7 @@ fn refresh_window(
         (
             rows,
             state.config.project_root.display().to_string(),
+            empty_projects_message(&state.config.project_root),
             window.get_selected_index(),
         )
     };
@@ -474,12 +534,37 @@ fn refresh_window(
     window.set_projects(ModelRc::new(VecModel::from(rows)));
     window.set_project_root(project_root.clone().into());
     window.set_project_root_input(project_root.into());
+    window.set_empty_projects_message(empty_message.into());
     window.set_status_message(message.into().into());
 
     if selected_index >= 0 {
         select_project(window, state, selected_index);
     } else {
         clear_selection(window);
+    }
+}
+
+fn pick_folder_near(start: &Path) -> Option<PathBuf> {
+    let dialog = rfd::FileDialog::new();
+    let dialog = if start.is_dir() {
+        dialog.set_directory(start)
+    } else {
+        dialog
+    };
+    dialog.pick_folder()
+}
+
+fn empty_projects_message(project_root: &Path) -> String {
+    if project_root.exists() {
+        format!(
+            "No projects found in {}. Click New Project to create one.",
+            project_root.display()
+        )
+    } else {
+        format!(
+            "Project root does not exist: {}. Click New Project to create it.",
+            project_root.display()
+        )
     }
 }
 
