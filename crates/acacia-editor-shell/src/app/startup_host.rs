@@ -59,15 +59,79 @@ fn resolve_component_manifest_for_project(
     Ok(build_builtin_manifest_for_packages(&packages))
 }
 
-/// Resolve the startup project. `ACACIA_EDITOR_PROJECT` is the explicit launch
-/// setting used for dogfooding real projects; without it the shell opens the
-/// bundled default sample relative to this crate's manifest dir.
+/// Resolve the startup project. A positional CLI path wins for direct shell
+/// launches; `ACACIA_EDITOR_PROJECT` remains the explicit launch setting used
+/// by the launcher and "open in new window". Without either, the shell opens
+/// the bundled default sample relative to this crate's manifest dir.
 pub(super) fn startup_project_path() -> PathBuf {
-    std::env::var_os("ACACIA_EDITOR_PROJECT")
+    startup_project_path_from(
+        std::env::args_os().skip(1),
+        std::env::var_os("ACACIA_EDITOR_PROJECT"),
+    )
+}
+
+fn startup_project_path_from(
+    args: impl IntoIterator<Item = std::ffi::OsString>,
+    env_project: Option<std::ffi::OsString>,
+) -> PathBuf {
+    positional_project_arg(args)
         .map(PathBuf::from)
+        .or_else(|| env_project.map(PathBuf::from))
         .unwrap_or_else(default_project_path)
+}
+
+fn positional_project_arg(
+    args: impl IntoIterator<Item = std::ffi::OsString>,
+) -> Option<std::ffi::OsString> {
+    let mut after_separator = false;
+    for arg in args {
+        if after_separator {
+            return Some(arg);
+        }
+        if arg == "--" {
+            after_separator = true;
+            continue;
+        }
+        if arg.to_string_lossy().starts_with('-') {
+            continue;
+        }
+        return Some(arg);
+    }
+    None
 }
 
 fn default_project_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../samples/scaffold-project")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn startup_project_path_uses_positional_arg_before_env() {
+        let resolved = startup_project_path_from(
+            [std::ffi::OsString::from("/from/arg")],
+            Some(std::ffi::OsString::from("/from/env")),
+        );
+
+        assert_eq!(resolved, PathBuf::from("/from/arg"));
+    }
+
+    #[test]
+    fn startup_project_path_uses_env_when_no_positional_arg() {
+        let resolved = startup_project_path_from([], Some(std::ffi::OsString::from("/from/env")));
+
+        assert_eq!(resolved, PathBuf::from("/from/env"));
+    }
+
+    #[test]
+    fn startup_project_path_ignores_dash_prefixed_launch_args() {
+        let resolved = startup_project_path_from(
+            [std::ffi::OsString::from("-psn_0_123")],
+            Some(std::ffi::OsString::from("/from/env")),
+        );
+
+        assert_eq!(resolved, PathBuf::from("/from/env"));
+    }
 }
