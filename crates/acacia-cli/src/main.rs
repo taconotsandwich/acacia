@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
+use acacia_engine_packages::bundled_template_presets;
+
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
@@ -96,11 +98,7 @@ enum Commands {
         #[arg(long)]
         force: bool,
 
-        /// Project template id, or `default` for the engine's built-in
-        /// default. Template ids are data-driven (bundled editor build
-        /// profiles); passing an unrecognized id fails with the current
-        /// list of valid ids.
-        #[arg(long, default_value = "default")]
+        #[arg(long, default_value = "default", help = template_help())]
         template: String,
 
         /// Skip the `git init` step the scaffold runs by default.
@@ -180,6 +178,19 @@ enum Commands {
         #[command(subcommand)]
         action: EditorAction,
     },
+}
+
+fn template_help() -> String {
+    let live_ids = bundled_template_presets()
+        .map(|presets| {
+            presets
+                .into_iter()
+                .map(|preset| preset.id)
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .unwrap_or_else(|_| "unavailable".to_string());
+    format!("Project template id, or 'default'. Valid template ids: {live_ids}.")
 }
 
 #[derive(Subcommand)]

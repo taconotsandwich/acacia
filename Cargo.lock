@@ -185,6 +185,7 @@ dependencies = [
  "acacia-asset",
  "acacia-build",
  "acacia-editor-cli",
+ "acacia-engine-packages",
  "acacia-import-cli",
  "acacia-node",
  "acacia-pkg",
