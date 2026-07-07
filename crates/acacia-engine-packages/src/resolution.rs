@@ -112,7 +112,7 @@ impl PackageResolutionContext {
     fn required_roots(self) -> &'static [&'static str] {
         match self {
             Self::Project => &[REQUIRED_ENGINE_PACKAGE],
-            Self::EditorBuild => &[REQUIRED_ENGINE_PACKAGE, EDITOR_CORE_PACKAGE],
+            Self::EditorBuild => &[REQUIRED_ENGINE_PACKAGE],
         }
     }
 }

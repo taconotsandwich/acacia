@@ -1,4 +1,4 @@
 schema = 1
 id = "full"
 name = "Full Editor"
-packages = ["*"]
+packages = ["acacia-editor", "*"]

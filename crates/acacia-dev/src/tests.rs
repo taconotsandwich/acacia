@@ -109,14 +109,14 @@ fn rejects_bad_verify_runner_options() {
 #[test]
 fn parses_editor_build_plan_options() {
     let options = EditorBuildPlanOptions::parse(vec![
-        "--engine-packages=2d".into(),
+        "--engine-profile=2d".into(),
         "--manifest-out".into(),
         "target/editor-package-build.json".into(),
         "--shell".into(),
     ])
     .unwrap();
 
-    assert_eq!(options.engine_packages, "2d");
+    assert_eq!(options.engine_profile, "2d");
     assert_eq!(
         options.manifest_out,
         Some(PathBuf::from("target/editor-package-build.json"))
@@ -170,10 +170,19 @@ fn editor_build_plan_resolves_custom_ui_package() {
     assert_eq!(plan.source, "custom");
     assert_eq!(plan.mode, "custom");
     assert_eq!(plan.profile_name, None);
-    assert!(plan.packages.contains("acacia-editor"));
+    assert!(!plan.packages.contains("acacia-editor"));
     assert!(plan.packages.contains("acacia-render"));
     assert!(plan.packages.contains("acacia-ui"));
     assert!(!plan.packages.contains("acacia-render2d"));
+    assert!(plan.bundle_artifacts.contains(&BundleArtifact::Cli));
+    assert!(plan
+        .bundle_artifacts
+        .contains(&BundleArtifact::ManagedEngine));
+    assert!(!plan
+        .bundle_artifacts
+        .contains(&BundleArtifact::ManagedEditor));
+    assert!(!plan.bundle_artifacts.contains(&BundleArtifact::EditorShell));
+    assert!(!plan.bundle_artifacts.contains(&BundleArtifact::Launcher));
     let features = editor_cargo_features_for_packages(&plan.packages);
     assert!(features.contains(&"editor-package-acacia-render".to_string()));
     assert!(features.contains(&"editor-package-acacia-ui".to_string()));
@@ -190,10 +199,37 @@ fn editor_build_plan_resolves_package_lists() {
     assert_eq!(plan.source, "custom");
     assert_eq!(plan.mode, "custom");
     assert_eq!(plan.profile_name, None);
+    assert!(!plan.packages.contains("acacia-editor"));
+    assert!(plan.packages.contains("acacia-render2d"));
+    assert!(plan.packages.contains("acacia-ui"));
+    assert!(!plan.packages.contains("acacia-render3d"));
+    assert!(!plan
+        .bundle_artifacts
+        .contains(&BundleArtifact::ManagedEditor));
+    assert!(!plan.bundle_artifacts.contains(&BundleArtifact::EditorShell));
+    assert!(!plan.bundle_artifacts.contains(&BundleArtifact::Launcher));
+}
+
+#[test]
+fn editor_build_plan_resolves_explicit_editor_package_lists() {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let profile_root = editor_build_profile_root(&workspace);
+
+    let plan = resolve_editor_build_plan(&profile_root, "acacia-editor,acacia-render2d,acacia-ui")
+        .unwrap();
+
+    assert_eq!(plan.source, "custom");
+    assert_eq!(plan.mode, "custom");
+    assert_eq!(plan.profile_name, None);
     assert!(plan.packages.contains("acacia-editor"));
     assert!(plan.packages.contains("acacia-render2d"));
     assert!(plan.packages.contains("acacia-ui"));
     assert!(!plan.packages.contains("acacia-render3d"));
+    assert!(plan
+        .bundle_artifacts
+        .contains(&BundleArtifact::ManagedEditor));
+    assert!(plan.bundle_artifacts.contains(&BundleArtifact::EditorShell));
+    assert!(plan.bundle_artifacts.contains(&BundleArtifact::Launcher));
 }
 
 #[test]
@@ -1297,13 +1333,12 @@ const MAC_MOD_COMMAND: u32 = 1 << 20;
 fn build_macos_editor_app(root: &Path) {
     let status = Command::new("just")
         .current_dir(root)
-        .arg("build-editor-app")
-        .arg("macos")
+        .arg("build-profile-macos")
         .status()
         .expect("start macOS editor app bundler");
     assert!(
         status.success(),
-        "just build-editor-app failed with {status}"
+        "just build-profile-macos failed with {status}"
     );
 }
 

@@ -83,8 +83,8 @@ pub enum EditorBuildProfileError {
         expected: String,
     },
 
-    #[error("editor build profile '{profile_id}' may only use '*' by itself")]
-    WildcardMustBeExclusive { profile_id: String },
+    #[error("editor build profile '{profile_id}' lists '*' more than once")]
+    DuplicateWildcard { profile_id: String },
 
     #[error("editor build profile '{profile_id}' has an empty name")]
     EmptyName { profile_id: String },
@@ -233,6 +233,11 @@ fn template_presets_from_profiles(
 /// appended here so launcher and CLI scaffolds agree.
 pub fn template_project_packages(id: &str) -> Result<Vec<String>, EditorBuildProfileError> {
     let mut packages = resolve_bundled_editor_build_profile(id)?.profile.packages;
+    packages.retain(|package| {
+        package != "*"
+            && crate::package_spec(package)
+                .map_or(true, |spec| spec.domain != EnginePackageDomain::Editor)
+    });
     let host = host_platform_package_id();
     if !packages.iter().any(|package| package == host) {
         packages.push(host.to_string());
@@ -302,7 +307,7 @@ pub fn resolve_bundled_editor_build_profile(
     resolve_loaded_editor_build_profile(profile)
 }
 
-fn resolve_loaded_editor_build_profile(
+pub fn resolve_loaded_editor_build_profile(
     profile: EditorBuildProfile,
 ) -> Result<ResolvedEditorBuildProfile, EditorBuildProfileError> {
     let packages = resolve_engine_packages_for_context(
@@ -354,22 +359,30 @@ fn validate_editor_build_profile(
 fn expand_editor_profile_packages(
     profile: &EditorBuildProfile,
 ) -> Result<Vec<String>, EditorBuildProfileError> {
-    if profile.packages.iter().any(|package| package == "*") {
-        if profile.packages.len() != 1 {
-            return Err(EditorBuildProfileError::WildcardMustBeExclusive {
-                profile_id: profile.id.clone(),
-            });
+    let mut expanded = Vec::new();
+    let mut expanded_wildcard = false;
+    for package in &profile.packages {
+        if package == "*" {
+            if expanded_wildcard {
+                return Err(EditorBuildProfileError::DuplicateWildcard {
+                    profile_id: profile.id.clone(),
+                });
+            }
+            expanded_wildcard = true;
+            expanded.extend(
+                catalog()
+                    .iter()
+                    .filter(|spec| {
+                        spec.kind == EnginePackageKind::Optional
+                            && spec.domain != EnginePackageDomain::Editor
+                    })
+                    .map(|spec| spec.id.to_string()),
+            );
+        } else {
+            expanded.push(package.clone());
         }
-        return Ok(catalog()
-            .iter()
-            .filter(|spec| {
-                spec.kind == EnginePackageKind::Optional
-                    && spec.domain != EnginePackageDomain::Editor
-            })
-            .map(|spec| spec.id.to_string())
-            .collect());
     }
-    Ok(profile.packages.clone())
+    Ok(expanded)
 }
 
 fn is_valid_editor_profile_id(id: &str) -> bool {
@@ -424,7 +437,7 @@ mod tests {
             r#"
             schema = 1
             id = "core"
-            name = "Core Editor"
+            name = "Core"
             packages = []
             "#,
             "core.toml",
@@ -505,10 +518,18 @@ mod tests {
 
         for preset in bundled_template_presets().unwrap() {
             let packages = template_project_packages(&preset.id).unwrap();
-            let mut expected = resolve_bundled_editor_build_profile(&preset.id)
+            let profile_packages = resolve_bundled_editor_build_profile(&preset.id)
                 .unwrap()
                 .profile
                 .packages;
+            let mut expected = profile_packages
+                .into_iter()
+                .filter(|package| {
+                    package != "*"
+                        && catalog::package_spec(package)
+                            .map_or(true, |spec| spec.domain != EnginePackageDomain::Editor)
+                })
+                .collect::<Vec<_>>();
             expected.push(host.to_string());
             assert_eq!(packages, expected, "template '{}'", preset.id);
         }
@@ -522,7 +543,7 @@ mod tests {
             EditorBuildProfile {
                 schema: EDITOR_BUILD_PROFILE_SCHEMA,
                 id: "core".to_string(),
-                name: "Core Editor".to_string(),
+                name: "Core".to_string(),
                 packages: Vec::new(),
                 template: None,
             },

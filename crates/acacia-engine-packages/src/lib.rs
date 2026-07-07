@@ -10,15 +10,16 @@ mod profiles;
 mod resolution;
 
 pub use catalog::{
-    catalog, catalog_hash, package_spec, EnginePackageDomain, EnginePackageKind, EnginePackageSpec,
+    catalog, catalog_hash, package_spec, BundleArtifact, EnginePackageDomain, EnginePackageKind,
+    EnginePackageSpec,
 };
 pub use editor_build_plan::{resolve_editor_build_plan, EditorBuildPlan};
 pub use features::{
-    cargo_feature_entries_for_package, cargo_features_for_package, cargo_features_for_packages,
-    editor_cargo_features_for_package, editor_cargo_features_for_packages,
-    generated_cargo_feature_entries_for_package, generated_cargo_features_for_context,
-    generated_default_cargo_features_for_context, runtime_cargo_features_for_package,
-    CargoFeatureContext, GeneratedCargoFeature,
+    bundle_artifacts_for_packages, cargo_feature_entries_for_package, cargo_features_for_package,
+    cargo_features_for_packages, editor_cargo_features_for_package,
+    editor_cargo_features_for_packages, generated_cargo_feature_entries_for_package,
+    generated_cargo_features_for_context, generated_default_cargo_features_for_context,
+    runtime_cargo_features_for_package, CargoFeatureContext, GeneratedCargoFeature,
 };
 pub use managed::{managed_engine_package_define, managed_engine_package_defines};
 pub use manifest::{
@@ -35,9 +36,10 @@ pub use profiles::{
     list_bundled_editor_build_profiles, list_editor_build_profiles,
     load_bundled_editor_build_profile, load_editor_build_profile, load_named_editor_build_profile,
     resolve_bundled_editor_build_profile, resolve_custom_editor_build_packages,
-    resolve_editor_build_profile, template_project_packages, EditorBuildProfile,
-    EditorBuildProfileError, EditorBuildProfileTemplate, ResolvedEditorBuildProfile,
-    TemplatePreset, EDITOR_BUILD_PROFILE_DIR, EDITOR_BUILD_PROFILE_SCHEMA,
+    resolve_editor_build_profile, resolve_loaded_editor_build_profile, template_project_packages,
+    EditorBuildProfile, EditorBuildProfileError, EditorBuildProfileTemplate,
+    ResolvedEditorBuildProfile, TemplatePreset, EDITOR_BUILD_PROFILE_DIR,
+    EDITOR_BUILD_PROFILE_SCHEMA,
 };
 pub use resolution::{
     resolve_editor_engine_packages, resolve_engine_packages, resolve_engine_packages_for_context,
@@ -123,10 +125,10 @@ mod tests {
     }
 
     #[test]
-    fn editor_build_resolution_adds_editor_host_package() {
+    fn editor_build_resolution_does_not_inject_editor_host_package() {
         let resolved = resolve_editor_engine_packages(["acacia-ui"]).unwrap();
         assert!(resolved.contains("acacia-core"));
-        assert!(resolved.contains("acacia-editor"));
+        assert!(!resolved.contains("acacia-editor"));
         assert!(resolved.contains("acacia-ui"));
         assert!(resolved.contains("acacia-input"));
         assert!(resolved.contains("acacia-render"));
@@ -170,28 +172,37 @@ mod tests {
     #[test]
     fn bundled_profiles_do_not_list_required_packages() {
         for profile in list_bundled_editor_build_profiles().unwrap() {
-            if profile.packages == ["*"] {
-                continue;
-            }
             assert!(!profile
                 .packages
                 .iter()
                 .any(|id| id == REQUIRED_ENGINE_PACKAGE));
-            assert!(!profile.packages.iter().any(|id| id == EDITOR_CORE_PACKAGE));
-            resolve_engine_packages(profile.packages.iter().map(String::as_str)).unwrap();
+            resolve_bundled_editor_build_profile(&profile.id).unwrap();
         }
     }
 
     #[test]
-    fn render2d_package_owns_tilemap_and_lighting_runtime() {
+    fn render2d_package_owns_tilemap_but_not_lighting_runtime() {
         let resolved = resolve_engine_packages(["acacia-render2d"]).unwrap();
         assert!(resolved.contains("acacia-render"));
         assert!(resolved.contains("acacia-render2d"));
+        assert!(!resolved.contains("acacia-light2d"));
 
         let shared_features = runtime_cargo_features_for_package("acacia-render");
         assert!(shared_features.contains(&"acacia-render"));
         let features = runtime_cargo_features_for_package("acacia-render2d");
         assert_eq!(features, ["acacia-render2d"]);
+    }
+
+    #[test]
+    fn light2d_package_is_opt_in_and_depends_on_render2d() {
+        let resolved = resolve_engine_packages(["acacia-light2d"]).unwrap();
+        assert!(resolved.contains("acacia-render"));
+        assert!(resolved.contains("acacia-render2d"));
+        assert!(resolved.contains("acacia-light2d"));
+        assert_eq!(
+            runtime_cargo_features_for_package("acacia-light2d"),
+            ["acacia-light2d"]
+        );
     }
 
     #[test]
@@ -586,8 +597,8 @@ mod tests {
     }
 
     #[test]
-    fn editor_build_managed_defines_include_editor_host_package() {
-        let resolved = resolve_editor_engine_packages(["acacia-ui"]).unwrap();
+    fn editor_build_managed_defines_include_explicit_editor_host_package() {
+        let resolved = resolve_editor_engine_packages(["acacia-editor", "acacia-ui"]).unwrap();
         let defines = managed_engine_package_defines(&resolved);
 
         assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_EDITOR"));
@@ -612,7 +623,7 @@ mod tests {
         let core = resolve_editor_build_profile(&root, "core").unwrap();
         assert!(core.packages.requested().is_empty());
         assert!(core.packages.contains(REQUIRED_ENGINE_PACKAGE));
-        assert!(core.packages.contains(EDITOR_CORE_PACKAGE));
+        assert!(!core.packages.contains(EDITOR_CORE_PACKAGE));
         assert!(!core.packages.contains("acacia-input"));
         assert!(!core.packages.contains("acacia-render"));
         assert!(!core.packages.contains("acacia-storage"));
@@ -621,14 +632,40 @@ mod tests {
         assert!(!core.packages.contains("acacia-render3d"));
 
         let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
+        assert!(two_d.packages.contains(EDITOR_CORE_PACKAGE));
         assert!(two_d.packages.contains("acacia-render2d"));
         assert!(two_d.packages.contains("acacia-render"));
         assert!(!two_d.packages.contains("acacia-render3d"));
 
         let three_d = resolve_editor_build_profile(&root, "3d").unwrap();
+        assert!(three_d.packages.contains(EDITOR_CORE_PACKAGE));
         assert!(three_d.packages.contains("acacia-render3d"));
         assert!(three_d.packages.contains("acacia-terrain"));
         assert!(!three_d.packages.contains("acacia-render2d"));
+    }
+
+    #[test]
+    fn editor_profile_artifacts_follow_resolved_packages() {
+        let root = editor_build_profile_root(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .as_path(),
+        );
+
+        let core = resolve_editor_build_profile(&root, "core").unwrap();
+        let core_artifacts = bundle_artifacts_for_packages(&core.packages);
+        assert_eq!(
+            core_artifacts,
+            vec![BundleArtifact::Cli, BundleArtifact::ManagedEngine]
+        );
+
+        let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
+        let two_d_artifacts = bundle_artifacts_for_packages(&two_d.packages);
+        assert!(two_d_artifacts.contains(&BundleArtifact::Cli));
+        assert!(two_d_artifacts.contains(&BundleArtifact::ManagedEngine));
+        assert!(two_d_artifacts.contains(&BundleArtifact::ManagedEditor));
+        assert!(two_d_artifacts.contains(&BundleArtifact::EditorShell));
+        assert!(two_d_artifacts.contains(&BundleArtifact::Launcher));
     }
 
     #[test]
@@ -639,10 +676,10 @@ mod tests {
                 .as_path(),
         );
         for profile in list_editor_build_profiles(&root).unwrap() {
-            if profile.packages == ["*"] {
-                continue;
-            }
             for package in &profile.packages {
+                if package == "*" {
+                    continue;
+                }
                 let spec = package_spec(package).unwrap_or_else(|| {
                     panic!(
                         "editor profile {} lists unknown package {package}",
@@ -669,14 +706,18 @@ mod tests {
         let full = resolve_editor_build_profile(&root, "full").unwrap();
 
         for spec in catalog() {
-            assert!(
-                full.packages.contains(spec.id),
-                "full editor profile should include {}",
-                spec.id
-            );
+            if spec.kind == EnginePackageKind::Optional
+                && spec.domain != EnginePackageDomain::Editor
+            {
+                assert!(
+                    full.packages.contains(spec.id),
+                    "full editor profile should include {}",
+                    spec.id
+                );
+            }
         }
         assert!(full.packages.contains(EDITOR_CORE_PACKAGE));
-        assert!(!full
+        assert!(full
             .packages
             .requested()
             .iter()
@@ -690,6 +731,7 @@ mod tests {
                         && spec.domain != EnginePackageDomain::Editor
                 })
                 .count()
+                + 1
         );
     }
 

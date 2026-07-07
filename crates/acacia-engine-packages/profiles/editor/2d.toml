@@ -2,6 +2,7 @@ schema = 1
 id = "2d"
 name = "2D Editor"
 packages = [
+  "acacia-editor",
   "acacia-input",
   "acacia-render2d",
   "acacia-ui",

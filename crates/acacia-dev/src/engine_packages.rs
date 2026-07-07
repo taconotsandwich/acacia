@@ -168,7 +168,7 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
 
     let root = workspace_root()?;
     let profile_root = editor_build_profile_root(&root);
-    let plan = resolve_editor_build_plan(&profile_root, &options.engine_packages)?;
+    let plan = resolve_editor_build_plan(&profile_root, &options.engine_profile)?;
     let cargo_features = editor_cargo_features_for_packages(&plan.packages);
     if let Some(path) = &options.manifest_out {
         if let Some(parent) = path.parent() {
@@ -188,6 +188,7 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
                     "source": plan.source,
                     "mode": plan.mode,
                     "profileName": plan.profile_name,
+                    "bundleArtifacts": plan.bundle_artifacts.iter().map(|artifact| artifact.as_str()).collect::<Vec<_>>(),
                     "manifestPath": options.manifest_out.as_ref().map(|path| path.display().to_string()),
                     "requested": plan.packages.requested(),
                     "enabled": plan.packages.enabled(),
@@ -201,6 +202,14 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
             println!("source={}", plan.source);
             println!("mode={}", plan.mode);
             println!("profile_name={}", plan.profile_name.unwrap_or_default());
+            println!(
+                "bundle_artifacts={}",
+                plan.bundle_artifacts
+                    .iter()
+                    .map(|artifact| artifact.as_str())
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
             println!(
                 "manifest_path={}",
                 options
@@ -224,7 +233,7 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
 fn print_editor_build_plan_help() {
     println!("just editor-build-plan");
     println!();
-    println!("  --engine-packages <profile|package-list>  editor profile id or comma-separated package ids");
+    println!("  --engine-profile <profile|path>           bundled profile id or TOML profile path");
     println!("  --manifest-out <path>                     write editor-package-build.json");
     println!("  --format json|shell                       output format; defaults to json");
     println!("  --json                                    alias for --format json");
@@ -234,7 +243,7 @@ fn print_editor_build_plan_help() {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct EditorBuildPlanOptions {
-    pub(crate) engine_packages: String,
+    pub(crate) engine_profile: String,
     pub(crate) manifest_out: Option<PathBuf>,
     pub(crate) format: EditorBuildPlanFormat,
     pub(crate) help: bool,
@@ -243,20 +252,20 @@ pub(crate) struct EditorBuildPlanOptions {
 impl EditorBuildPlanOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
         let mut options = Self {
-            engine_packages: "full".to_string(),
+            engine_profile: "full".to_string(),
             manifest_out: None,
             format: EditorBuildPlanFormat::Json,
             help: false,
         };
         let mut args = args.into_iter();
         while let Some(arg) = args.next() {
-            if let Some(value) = arg.strip_prefix("--engine-packages=") {
-                options.engine_packages = non_empty_arg("--engine-packages", value)?;
-            } else if arg == "--engine-packages" {
+            if let Some(value) = arg.strip_prefix("--engine-profile=") {
+                options.engine_profile = non_empty_arg("--engine-profile", value)?;
+            } else if arg == "--engine-profile" {
                 let value = args
                     .next()
-                    .ok_or_else(|| "--engine-packages requires a value".to_string())?;
-                options.engine_packages = non_empty_arg("--engine-packages", &value)?;
+                    .ok_or_else(|| "--engine-profile requires a value".to_string())?;
+                options.engine_profile = non_empty_arg("--engine-profile", &value)?;
             } else if let Some(value) = arg.strip_prefix("--manifest-out=") {
                 options.manifest_out = Some(PathBuf::from(non_empty_arg("--manifest-out", value)?));
             } else if arg == "--manifest-out" {

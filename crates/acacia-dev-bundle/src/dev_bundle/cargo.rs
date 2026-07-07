@@ -3,84 +3,87 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_engine_packages::BundleArtifact;
+
 use super::process::run_status;
 
-pub(super) fn desktop_bundle_cargo_args(release: bool, cargo_features: &[String]) -> Vec<String> {
-    let mut args = vec![
-        "build".to_string(),
-        "-p".to_string(),
-        "acacia-editor-shell".to_string(),
-        "-p".to_string(),
-        "acacia-launcher".to_string(),
-        "-p".to_string(),
-        "acacia-cli".to_string(),
-        "--no-default-features".to_string(),
-    ];
+pub(super) fn bundle_cargo_args(
+    release: bool,
+    cargo_features: &[String],
+    artifacts: &[BundleArtifact],
+) -> Vec<String> {
+    let mut args = vec!["build".to_string()];
+    if artifacts.contains(&BundleArtifact::EditorShell) {
+        args.push("-p".to_string());
+        args.push("acacia-editor-shell".to_string());
+    }
+    if artifacts.contains(&BundleArtifact::Launcher) {
+        args.push("-p".to_string());
+        args.push("acacia-launcher".to_string());
+    }
+    if artifacts.contains(&BundleArtifact::Cli) {
+        args.push("-p".to_string());
+        args.push("acacia-cli".to_string());
+    }
+    args.push("--no-default-features".to_string());
     if release {
         args.push("--release".to_string());
     }
-    let mut features = cargo_features
-        .iter()
-        .map(|feature| format!("acacia-editor-shell/{feature}"))
-        .collect::<Vec<_>>();
-    features.push(format!(
-        "acacia-cli/{}",
-        CliBundleFeatures::Desktop.cargo_feature_set()
-    ));
-    args.push("--features".to_string());
-    args.push(features.join(","));
+    let mut features = Vec::new();
+    if artifacts.contains(&BundleArtifact::EditorShell) {
+        features.extend(
+            cargo_features
+                .iter()
+                .map(|feature| format!("acacia-editor-shell/{feature}")),
+        );
+    }
+    if artifacts.contains(&BundleArtifact::Cli) {
+        features.push(format!(
+            "acacia-cli/{}",
+            cli_features_for_artifacts(artifacts).cargo_feature_set()
+        ));
+    }
+    if !features.is_empty() {
+        args.push("--features".to_string());
+        args.push(features.join(","));
+    }
     args
 }
 
-pub(super) fn build_desktop_bins(
+pub(super) fn build_bundle_bins(
     root: &Path,
     release: bool,
     cargo_features: &[String],
+    artifacts: &[BundleArtifact],
 ) -> Result<(), String> {
-    let args = desktop_bundle_cargo_args(release, cargo_features);
+    let args = bundle_cargo_args(release, cargo_features, artifacts);
     run_status(root, "cargo", &args)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum CliBundleFeatures {
+enum CliBundleFeatures {
     Desktop,
-    HeadlessBuild,
+    BuildOnly,
 }
 
 impl CliBundleFeatures {
     fn cargo_feature_set(self) -> &'static str {
         match self {
             Self::Desktop => "full",
-            Self::HeadlessBuild => "build",
+            Self::BuildOnly => "build",
         }
     }
 }
 
-pub(super) fn cli_bundle_cargo_args(
-    release: bool,
-    bundle_features: CliBundleFeatures,
-) -> Vec<String> {
-    let mut args = vec![
-        "build".to_string(),
-        "-p".to_string(),
-        "acacia-cli".to_string(),
-        "--no-default-features".to_string(),
-    ];
-    if release {
-        args.push("--release".to_string());
+fn cli_features_for_artifacts(artifacts: &[BundleArtifact]) -> CliBundleFeatures {
+    if artifacts.contains(&BundleArtifact::EditorShell)
+        || artifacts.contains(&BundleArtifact::Launcher)
+        || artifacts.contains(&BundleArtifact::ManagedEditor)
+    {
+        CliBundleFeatures::Desktop
+    } else {
+        CliBundleFeatures::BuildOnly
     }
-    args.push("--features".to_string());
-    args.push(bundle_features.cargo_feature_set().to_string());
-    args
-}
-
-pub(super) fn build_cli_bin(
-    root: &Path,
-    release: bool,
-    bundle_features: CliBundleFeatures,
-) -> Result<(), String> {
-    let args = cli_bundle_cargo_args(release, bundle_features);
-    run_status(root, "cargo", &args)
 }
 
 pub(super) fn cargo_target_dir(root: &Path) -> PathBuf {

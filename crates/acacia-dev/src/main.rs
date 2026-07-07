@@ -38,7 +38,9 @@ use self::ui_session::{
 #[cfg(test)]
 use self::verify::*;
 #[cfg(test)]
-use acacia_engine_packages::{editor_build_profile_root, editor_cargo_features_for_packages};
+use acacia_engine_packages::{
+    editor_build_profile_root, editor_cargo_features_for_packages, BundleArtifact,
+};
 #[cfg(test)]
 use wait_timeout::ChildExt;
 

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::resolution::ResolvedEnginePackages;
-use crate::{catalog, package_spec};
+use crate::{catalog, package_spec, BundleArtifact};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CargoFeatureContext {
@@ -136,6 +136,16 @@ fn dedupe_preserving_order(values: Vec<String>) -> Vec<String> {
 
 pub fn editor_cargo_features_for_packages(packages: &ResolvedEnginePackages) -> Vec<String> {
     cargo_features_for_packages(CargoFeatureContext::EditorShell, packages)
+}
+
+pub fn bundle_artifacts_for_packages(packages: &ResolvedEnginePackages) -> Vec<BundleArtifact> {
+    let mut artifacts = BTreeSet::new();
+    for package in packages.enabled() {
+        if let Some(spec) = package_spec(package) {
+            artifacts.extend(spec.bundle_artifacts.iter().copied());
+        }
+    }
+    artifacts.into_iter().collect()
 }
 
 pub fn cargo_features_for_packages(

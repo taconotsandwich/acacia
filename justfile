@@ -19,32 +19,26 @@ ci tier="fast" *args:
 test tier="fast" *args:
     @cargo run --quiet -p acacia-dev -- verify "{{tier}}" {{args}}
 
-build platform profile="full" *args:
-    @cargo run --quiet -p acacia-dev -- build-bundle --target-platform "{{platform}}" --engine-packages "{{profile}}" {{args}}
+build-profile profile="full" *args:
+    @cargo run --quiet -p acacia-dev -- build-bundle --engine-profile "{{profile}}" {{args}}
 
-build-editor-app platform profile="full" *args:
-    @cargo run --quiet -p acacia-dev -- build-bundle --target-platform "{{platform}}" --engine-packages "{{profile}}" {{args}}
+build-profile-fedora profile="full" *args:
+    @just build-profile "{{profile}}" --target-platform fedora {{args}}
 
-build-launcher-app platform profile="full" *args:
-    @cargo run --quiet -p acacia-dev -- build-bundle --target-platform "{{platform}}" --engine-packages "{{profile}}" {{args}}
+build-profile-steamos profile="full" *args:
+    @just build-profile "{{profile}}" --target-platform steamos {{args}}
 
-build-fedora profile="full" *args:
-    @cargo run --quiet -p acacia-dev -- build-bundle --target-platform fedora --engine-packages "{{profile}}" {{args}}
+build-profile-ubuntu profile="full" *args:
+    @just build-profile "{{profile}}" --target-platform ubuntu {{args}}
 
-build-steamos profile="full" *args:
-    @cargo run --quiet -p acacia-dev -- build-bundle --target-platform steamos --engine-packages "{{profile}}" {{args}}
+build-profile-macos profile="full" *args:
+    @just build-profile "{{profile}}" --target-platform macos {{args}}
 
-build-ubuntu profile="full" *args:
-    @cargo run --quiet -p acacia-dev -- build-bundle --target-platform ubuntu --engine-packages "{{profile}}" {{args}}
+build-profile-clean profile="full" *args:
+    @just build-profile "{{profile}}" --clean {{args}}
 
-build-macos profile="full" *args:
-    @cargo run --quiet -p acacia-dev -- build-bundle --target-platform macos --engine-packages "{{profile}}" {{args}}
-
-build-clean platform profile="full" *args:
-    @cargo run --quiet -p acacia-dev -- build-bundle --clean --target-platform "{{platform}}" --engine-packages "{{profile}}" {{args}}
-
-build-release platform profile="full" *args:
-    @cargo run --quiet -p acacia-dev -- build-bundle --release --target-platform "{{platform}}" --engine-packages "{{profile}}" {{args}}
+build-profile-release profile="full" *args:
+    @just build-profile "{{profile}}" --release {{args}}
 
 check-bindgen:
     @cargo run --quiet -p acacia-dev -- check-bindgen
@@ -53,10 +47,10 @@ coverage *args:
     @cargo run --quiet -p acacia-dev -- coverage {{args}}
 
 editor-build-plan profile="full" format="json" *args:
-    @cargo run --quiet -p acacia-dev -- editor-build-plan --engine-packages "{{profile}}" --format "{{format}}" {{args}}
+    @cargo run --quiet -p acacia-dev -- editor-build-plan --engine-profile "{{profile}}" --format "{{format}}" {{args}}
 
 editor-build-plan-shell profile="full" *args:
-    @cargo run --quiet -p acacia-dev -- editor-build-plan --engine-packages "{{profile}}" --shell {{args}}
+    @cargo run --quiet -p acacia-dev -- editor-build-plan --engine-profile "{{profile}}" --shell {{args}}
 
 engine-package-report *args:
     @cargo run --quiet -p acacia-dev -- engine-package-report {{args}}

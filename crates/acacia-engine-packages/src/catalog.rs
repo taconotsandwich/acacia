@@ -18,6 +18,27 @@ pub enum EnginePackageDomain {
     Platform,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BundleArtifact {
+    Cli,
+    ManagedEngine,
+    ManagedEditor,
+    EditorShell,
+    Launcher,
+}
+
+impl BundleArtifact {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Cli => "cli",
+            Self::ManagedEngine => "managed-engine",
+            Self::ManagedEditor => "managed-editor",
+            Self::EditorShell => "editor-shell",
+            Self::Launcher => "launcher",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EnginePackageSpec {
     pub id: &'static str,
@@ -27,6 +48,7 @@ pub struct EnginePackageSpec {
     pub domain: EnginePackageDomain,
     pub requires: &'static [&'static str],
     pub crates: &'static [&'static str],
+    pub bundle_artifacts: &'static [BundleArtifact],
     pub runtime_features: &'static [&'static str],
     pub import_features: &'static [&'static str],
     pub scripting_features: &'static [&'static str],
@@ -65,6 +87,8 @@ struct RawEnginePackageSpec {
     requires: Vec<String>,
     #[serde(default)]
     crates: Vec<String>,
+    #[serde(default)]
+    bundle_artifacts: Vec<String>,
     #[serde(default)]
     runtime_features: Vec<String>,
     #[serde(default)]
@@ -134,6 +158,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     domain: parse_package_domain(&raw.domain),
                     requires: leak_string_slice(raw.requires),
                     crates: leak_string_slice(raw.crates),
+                    bundle_artifacts: leak_bundle_artifact_slice(raw.bundle_artifacts),
                     runtime_features: leak_string_slice(runtime_features),
                     import_features: leak_string_slice(import_features),
                     scripting_features: leak_string_slice(scripting_features),
@@ -238,6 +263,14 @@ fn leak_string_slice(values: Vec<String>) -> &'static [&'static str] {
     Box::leak(values.into_boxed_slice())
 }
 
+fn leak_bundle_artifact_slice(values: Vec<String>) -> &'static [BundleArtifact] {
+    let values = values
+        .into_iter()
+        .map(|value| parse_bundle_artifact(&value))
+        .collect::<Vec<_>>();
+    Box::leak(values.into_boxed_slice())
+}
+
 fn fallback_features(values: Vec<String>, fallback: &[String]) -> Vec<String> {
     if values.is_empty() {
         fallback.to_vec()
@@ -262,6 +295,17 @@ fn parse_package_domain(value: &str) -> EnginePackageDomain {
         "build-foundation" => EnginePackageDomain::BuildFoundation,
         "platform" => EnginePackageDomain::Platform,
         other => panic!("unknown engine package domain {other}"),
+    }
+}
+
+fn parse_bundle_artifact(value: &str) -> BundleArtifact {
+    match value {
+        "cli" => BundleArtifact::Cli,
+        "managed-engine" => BundleArtifact::ManagedEngine,
+        "managed-editor" => BundleArtifact::ManagedEditor,
+        "editor-shell" => BundleArtifact::EditorShell,
+        "launcher" => BundleArtifact::Launcher,
+        other => panic!("unknown bundle artifact {other}"),
     }
 }
 
@@ -294,6 +338,10 @@ pub fn catalog_hash() -> String {
         feed_hash(&mut hash, "|");
         for owned in spec.crates {
             feed_hash(&mut hash, owned);
+        }
+        feed_hash(&mut hash, "|");
+        for artifact in spec.bundle_artifacts {
+            feed_hash(&mut hash, artifact.as_str());
         }
         feed_hash(&mut hash, "|");
         for feature in spec.runtime_features {

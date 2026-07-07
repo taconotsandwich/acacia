@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use acacia_engine_packages::BundleArtifact;
+
 use super::{
     cargo::binary_name,
     dotnet::copy_dotnet_bundle,
@@ -25,6 +27,7 @@ pub(super) fn stage_macos_acacia_bundle(
     cli_bin: &Path,
     dotnet_config: &str,
     manifest_path: &Path,
+    artifacts: &[BundleArtifact],
 ) -> Result<(), String> {
     if !launcher_bin.is_file() {
         return Err(format!(
@@ -47,7 +50,12 @@ pub(super) fn stage_macos_acacia_bundle(
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher-bin"))?;
     symlink_file_replace(editor_bin, &macos_dir.join("acacia-editor-shell"))?;
     symlink_file_replace(cli_bin, &macos_dir.join("acacia-cli"))?;
-    copy_dotnet_bundle(root, &app_dir.join("Contents/lib/dotnet"), dotnet_config)?;
+    copy_dotnet_bundle(
+        root,
+        &app_dir.join("Contents/lib/dotnet"),
+        dotnet_config,
+        artifacts,
+    )?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     write_text_file(&app_dir.join("Contents/Info.plist"), BUNDLE_INFO_PLIST)?;
     write_text_file(&app_dir.join("Contents/PkgInfo"), "APPL????\n")?;
@@ -68,6 +76,7 @@ pub(super) fn stage_linux_acacia_bundle(
     cli_bin: &Path,
     dotnet_config: &str,
     manifest_path: &Path,
+    artifacts: &[BundleArtifact],
 ) -> Result<(), String> {
     if !launcher_bin.is_file() {
         return Err(format!(
@@ -90,19 +99,36 @@ pub(super) fn stage_linux_acacia_bundle(
     symlink_file_replace(launcher_bin, &bin_dir.join("acacia-launcher"))?;
     symlink_file_replace(editor_bin, &bin_dir.join("acacia-editor-shell"))?;
     symlink_file_replace(cli_bin, &bin_dir.join("acacia"))?;
-    copy_dotnet_bundle(root, &bundle_dir.join("lib/dotnet"), dotnet_config)?;
+    copy_dotnet_bundle(
+        root,
+        &bundle_dir.join("lib/dotnet"),
+        dotnet_config,
+        artifacts,
+    )?;
     stage_editor_package_manifest(&bin_dir, manifest_path)?;
     stage_editor_package_manifest(&resources_dir, manifest_path)
 }
 
-pub(super) fn stage_headless_cli_bundle(bundle_dir: &Path, cli_bin: &Path) -> Result<(), String> {
+pub(super) fn stage_cli_bundle(
+    root: &Path,
+    bundle_dir: &Path,
+    cli_bin: &Path,
+    dotnet_config: &str,
+    artifacts: &[BundleArtifact],
+) -> Result<(), String> {
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
     }
     let bin_dir = bundle_dir.join("bin");
     std::fs::create_dir_all(&bin_dir)
         .map_err(|err| format!("create {}: {err}", bin_dir.display()))?;
-    symlink_file_replace(cli_bin, &bin_dir.join(binary_name("acacia")))
+    symlink_file_replace(cli_bin, &bin_dir.join(binary_name("acacia")))?;
+    copy_dotnet_bundle(
+        root,
+        &bundle_dir.join("lib/dotnet"),
+        dotnet_config,
+        artifacts,
+    )
 }
 
 const BUNDLE_INFO_PLIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
