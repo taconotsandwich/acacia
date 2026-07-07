@@ -5741,7 +5741,7 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
         (
             "panels/hierarchy.slint",
             include_str!("../../ui/panels/hierarchy.slint"),
-            2,
+            4,
         ),
         (
             "panels/tasks.slint",
