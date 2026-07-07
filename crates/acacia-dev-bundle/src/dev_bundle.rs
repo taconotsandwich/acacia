@@ -133,6 +133,7 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
     if requires_headed_app(&plan.artifacts) {
         let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
         let launcher_bin = profile_dir.join(binary_name("acacia-launcher"));
+        let editor_cli_bin = profile_dir.join(binary_name("acacia-editor"));
         match target {
             DesktopTargetPlatform::MacOs => {
                 stage_macos_acacia_bundle(
@@ -140,6 +141,7 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
                     &app_dir,
                     &launcher_bin,
                     &editor_bin,
+                    &editor_cli_bin,
                     &cli_bin,
                     dotnet_config,
                     &plan.manifest_path,
@@ -154,6 +156,7 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
                     &bundle_dir,
                     &launcher_bin,
                     &editor_bin,
+                    &editor_cli_bin,
                     &cli_bin,
                     dotnet_config,
                     &plan.manifest_path,
@@ -193,6 +196,9 @@ fn cargo_packages_for_artifacts(artifacts: &[BundleArtifact]) -> Vec<&'static st
     }
     if artifacts.contains(&BundleArtifact::Launcher) {
         packages.push("acacia-launcher");
+    }
+    if requires_headed_app(artifacts) {
+        packages.push("acacia-editor");
     }
     if artifacts.contains(&BundleArtifact::Cli) {
         packages.push("acacia-cli");
@@ -392,6 +398,8 @@ mod tests {
                 "acacia-editor-shell",
                 "-p",
                 "acacia-launcher",
+                "-p",
+                "acacia-editor",
                 "-p",
                 "acacia-cli",
                 "--no-default-features",

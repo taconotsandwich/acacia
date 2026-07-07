@@ -34,12 +34,42 @@ mod app;
 
 #[cfg(feature = "editor-package-acacia-editor")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if wants_help() {
+        print_help();
+        return Ok(());
+    }
     app::main()
 }
 
 #[cfg(not(feature = "editor-package-acacia-editor"))]
 fn main() {
+    if wants_help() {
+        print_help();
+        return;
+    }
     eprintln!(
         "acacia-editor-shell was built without the acacia-editor package; enable editor-package-acacia-editor to run the editor shell."
+    );
+}
+
+fn wants_help() -> bool {
+    std::env::args_os().skip(1).any(|arg| is_help(&arg))
+}
+
+fn is_help(arg: &std::ffi::OsStr) -> bool {
+    matches!(arg.to_str(), Some("--help" | "-h"))
+}
+
+fn print_help() {
+    print!(
+        "\
+Usage:
+  acacia-editor-shell [project-path]
+
+Open the Acacia editor shell. If PROJECT_PATH is omitted, the editor reads
+ACACIA_EDITOR_PROJECT, then falls back to its packaged default.
+
+The preferred front door is `acacia-editor editor`.
+"
     );
 }
