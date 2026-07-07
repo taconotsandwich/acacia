@@ -326,6 +326,35 @@ mod tests {
     }
 
     #[test]
+    fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
+        let root = workspace_root().unwrap();
+
+        let plan = prepare_bundle_plan(&root, "test-editor-core", "acacia-editor").unwrap();
+
+        assert!(plan.artifacts.contains(&BundleArtifact::Cli));
+        assert!(plan.artifacts.contains(&BundleArtifact::ManagedEngine));
+        assert!(plan.artifacts.contains(&BundleArtifact::ManagedEditor));
+        assert!(plan.artifacts.contains(&BundleArtifact::EditorShell));
+        assert!(plan.artifacts.contains(&BundleArtifact::Launcher));
+        assert!(plan
+            .cargo_features
+            .contains(&"editor-package-acacia-editor".to_string()));
+        assert!(!plan
+            .cargo_features
+            .contains(&"editor-package-acacia-render".to_string()));
+
+        let manifest_text = std::fs::read_to_string(&plan.manifest_path).unwrap();
+        let manifest = serde_json::from_str::<acacia_engine_packages::EditorPackageBuildManifest>(
+            &manifest_text,
+        )
+        .unwrap();
+        assert_eq!(manifest.mode, "custom");
+        assert!(manifest.requested.contains(&"acacia-editor".to_string()));
+        assert!(manifest.enabled.contains(&"acacia-editor".to_string()));
+        assert!(!manifest.enabled.contains(&"acacia-render".to_string()));
+    }
+
+    #[test]
     fn cli_only_artifacts_use_build_feature_set() {
         assert_eq!(
             bundle_cargo_args(false, &[], &[BundleArtifact::Cli]),

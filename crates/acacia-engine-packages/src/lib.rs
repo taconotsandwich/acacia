@@ -618,7 +618,7 @@ mod tests {
             .map(|profile| profile.id.as_str())
             .collect::<Vec<_>>();
 
-        assert_eq!(ids, ["2d", "3d", "core", "full"]);
+        assert_eq!(ids, ["2d", "3d", "core", "editor-core", "full"]);
 
         let core = resolve_editor_build_profile(&root, "core").unwrap();
         assert!(core.packages.requested().is_empty());
@@ -630,6 +630,15 @@ mod tests {
         assert!(!core.packages.contains("acacia-ui"));
         assert!(!core.packages.contains("acacia-render2d"));
         assert!(!core.packages.contains("acacia-render3d"));
+
+        let editor_core = resolve_editor_build_profile(&root, "editor-core").unwrap();
+        assert_eq!(
+            editor_core.packages.requested(),
+            &[EDITOR_CORE_PACKAGE.to_string()]
+        );
+        assert!(editor_core.packages.contains(REQUIRED_ENGINE_PACKAGE));
+        assert!(editor_core.packages.contains(EDITOR_CORE_PACKAGE));
+        assert!(!editor_core.packages.contains("acacia-render"));
 
         let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
         assert!(two_d.packages.contains(EDITOR_CORE_PACKAGE));
@@ -658,6 +667,14 @@ mod tests {
             core_artifacts,
             vec![BundleArtifact::Cli, BundleArtifact::ManagedEngine]
         );
+
+        let editor_core = resolve_editor_build_profile(&root, "editor-core").unwrap();
+        let editor_core_artifacts = bundle_artifacts_for_packages(&editor_core.packages);
+        assert!(editor_core_artifacts.contains(&BundleArtifact::Cli));
+        assert!(editor_core_artifacts.contains(&BundleArtifact::ManagedEngine));
+        assert!(editor_core_artifacts.contains(&BundleArtifact::ManagedEditor));
+        assert!(editor_core_artifacts.contains(&BundleArtifact::EditorShell));
+        assert!(editor_core_artifacts.contains(&BundleArtifact::Launcher));
 
         let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
         let two_d_artifacts = bundle_artifacts_for_packages(&two_d.packages);
@@ -747,8 +764,8 @@ mod tests {
             .map(|preset| preset.label.as_str())
             .collect::<Vec<_>>();
 
-        assert_eq!(ids, ["3d", "2d"]);
-        assert_eq!(labels, ["Default (3D)", "2D"]);
+        assert_eq!(ids, ["3d", "2d", "core"]);
+        assert_eq!(labels, ["Default (3D)", "2D", "Core"]);
     }
 
     #[test]

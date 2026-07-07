@@ -15,6 +15,10 @@ const BUNDLED_EDITOR_BUILD_PROFILES: &[(&str, &str)] = &[
     ("2d", include_str!("../profiles/editor/2d.toml")),
     ("3d", include_str!("../profiles/editor/3d.toml")),
     ("core", include_str!("../profiles/editor/core.toml")),
+    (
+        "editor-core",
+        include_str!("../profiles/editor/editor-core.toml"),
+    ),
     ("full", include_str!("../profiles/editor/full.toml")),
 ];
 
@@ -29,8 +33,8 @@ pub struct EditorBuildProfile {
 }
 
 /// New-project template metadata for an editor build profile. Profiles without
-/// this table (e.g. `core`, `full`) are build-only presets and are not offered
-/// as new-project templates.
+/// this table (e.g. `editor-core`, `full`) are build-only presets and are not
+/// offered as new-project templates.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EditorBuildProfileTemplate {
     pub label: String,
@@ -194,7 +198,7 @@ pub fn list_bundled_editor_build_profiles(
 
 /// New-project templates derived from the bundled editor build profiles'
 /// `[template]` tables, sorted by `order` then `id`. Profiles without a
-/// `[template]` table (e.g. `core`, `full`) are excluded.
+/// `[template]` table (e.g. `editor-core`, `full`) are excluded.
 pub fn bundled_template_presets() -> Result<Vec<TemplatePreset>, EditorBuildProfileError> {
     template_presets_from_profiles(list_bundled_editor_build_profiles()?)
 }
@@ -228,9 +232,10 @@ fn template_presets_from_profiles(
 }
 
 /// The package set a new project scaffolded from template `id` starts with:
-/// the template profile's packages plus the host platform target. Template
-/// profiles stay platform-neutral (a test enforces it); the host package is
-/// appended here so launcher and CLI scaffolds agree.
+/// the template profile's project-runtime packages plus the host platform target
+/// for package-bearing templates. The bare `core` template intentionally stays
+/// empty: `acacia-core` is required implicitly and there is no platform Build UI
+/// to seed for an engine-toolchain-only project.
 pub fn template_project_packages(id: &str) -> Result<Vec<String>, EditorBuildProfileError> {
     let mut packages = resolve_bundled_editor_build_profile(id)?.profile.packages;
     packages.retain(|package| {
@@ -238,9 +243,11 @@ pub fn template_project_packages(id: &str) -> Result<Vec<String>, EditorBuildPro
             && crate::package_spec(package)
                 .map_or(true, |spec| spec.domain != EnginePackageDomain::Editor)
     });
-    let host = host_platform_package_id();
-    if !packages.iter().any(|package| package == host) {
-        packages.push(host.to_string());
+    if !packages.is_empty() {
+        let host = host_platform_package_id();
+        if !packages.iter().any(|package| package == host) {
+            packages.push(host.to_string());
+        }
     }
     Ok(packages)
 }
@@ -511,7 +518,7 @@ mod tests {
     }
 
     #[test]
-    fn template_project_packages_append_the_host_platform_target() {
+    fn package_bearing_template_project_packages_append_the_host_platform_target() {
         let host = host_platform_package_id();
         let spec = catalog::package_spec(host).expect("host platform package is in the catalog");
         assert_eq!(spec.domain, EnginePackageDomain::Platform);
@@ -530,9 +537,20 @@ mod tests {
                             .map_or(true, |spec| spec.domain != EnginePackageDomain::Editor)
                 })
                 .collect::<Vec<_>>();
-            expected.push(host.to_string());
+            if !expected.is_empty() {
+                expected.push(host.to_string());
+            }
             assert_eq!(packages, expected, "template '{}'", preset.id);
         }
+    }
+
+    #[test]
+    fn core_template_project_packages_stay_empty() {
+        let packages = template_project_packages("core").unwrap();
+        assert!(
+            packages.is_empty(),
+            "core project template must not seed optional runtime packages: {packages:?}"
+        );
     }
 
     #[test]
