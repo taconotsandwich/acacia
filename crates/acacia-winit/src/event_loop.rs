@@ -676,7 +676,7 @@ impl AcaciaApp {
         }
 
         let frame_delta = if let Some(time) = self.app.world.get_resource_mut::<Time>() {
-            time.update();
+            time.update_before_schedule();
             Some(time.delta_secs())
         } else {
             None

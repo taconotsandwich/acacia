@@ -52,7 +52,7 @@ impl std::ops::DerefMut for DescriptorRegistryResource {
 }
 
 fn update_time_system(mut time: ResMut<Time>) {
-    time.update();
+    time.update_for_schedule();
 }
 
 /// Minimal set of plugins for testing and headless operation.

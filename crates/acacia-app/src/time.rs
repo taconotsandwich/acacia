@@ -38,6 +38,7 @@ pub struct Time {
     frame_count: u64,
     first_instant: ClockInstant,
     last_instant: ClockInstant,
+    updated_before_schedule: bool,
 }
 
 impl Time {
@@ -49,10 +50,30 @@ impl Time {
             frame_count: 0,
             first_instant: now,
             last_instant: now,
+            updated_before_schedule: false,
         }
     }
 
     pub fn update(&mut self) {
+        self.update_now();
+        self.updated_before_schedule = false;
+    }
+
+    pub fn update_before_schedule(&mut self) {
+        self.update_now();
+        self.updated_before_schedule = true;
+    }
+
+    pub fn update_for_schedule(&mut self) {
+        if self.updated_before_schedule {
+            self.updated_before_schedule = false;
+            return;
+        }
+
+        self.update_now();
+    }
+
+    fn update_now(&mut self) {
         let now = clock_now();
         self.delta_secs = seconds_since(now, self.last_instant) as f32;
         self.total_secs = seconds_since(now, self.first_instant);
@@ -116,5 +137,31 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(1));
         time.update();
         assert!(time.total_secs() > 0.0);
+    }
+
+    #[test]
+    fn schedule_update_consumes_host_update_without_resampling() {
+        let mut time = Time::new();
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        time.update_before_schedule();
+        let delta = time.delta_secs();
+        let total = time.total_secs();
+        let frame = time.frame_count();
+
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        time.update_for_schedule();
+
+        assert_eq!(time.delta_secs(), delta);
+        assert_eq!(time.total_secs(), total);
+        assert_eq!(time.frame_count(), frame);
+    }
+
+    #[test]
+    fn schedule_update_advances_when_host_did_not_update() {
+        let mut time = Time::new();
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        time.update_for_schedule();
+        assert_eq!(time.frame_count(), 1);
+        assert!(time.delta_secs() > 0.0);
     }
 }
