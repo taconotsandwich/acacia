@@ -40,7 +40,7 @@ pub struct UiCanvasDrawEntry {
     pub world_placement: Option<acacia_core::Entity>,
     pub view_index: u32,
     pub layout_size: [f32; 2],
-    pub screen_rect: Option<[u32; 4]>,
+    pub screen_rect: Option<[i32; 4]>,
     pub pixels_per_unit: f32,
     pub world_size: [f32; 2],
     pub depth_test: bool,

@@ -52,6 +52,40 @@ fn orthographic_2d(width: f32, height: f32) -> [f32; 16] {
     ]
 }
 
+fn screen_rect_orthographic_2d(
+    [x, y, width, height]: [i32; 4],
+    target_width: u32,
+    target_height: u32,
+    layout_size: [f32; 2],
+) -> [f32; 16] {
+    let target_width = target_width.max(1) as f32;
+    let target_height = target_height.max(1) as f32;
+    let layout_width = layout_size[0].max(1.0);
+    let layout_height = layout_size[1].max(1.0);
+    let x = x as f32;
+    let y = y as f32;
+    let width = (width as f32).max(1.0);
+    let height = (height as f32).max(1.0);
+    [
+        2.0 * width / (layout_width * target_width),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -2.0 * height / (layout_height * target_height),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        2.0 * x / target_width - 1.0,
+        1.0 - 2.0 * y / target_height,
+        0.0,
+        1.0,
+    ]
+}
+
 fn view_matrix_key(matrix: &[f32; 16]) -> [u32; 16] {
     matrix.map(f32::to_bits)
 }
@@ -711,6 +745,19 @@ impl UiGpuBuffers {
         height: f32,
     ) {
         let mat = orthographic_2d(width.max(1.0), height.max(1.0));
+        self.upload_view_matrix_at(queue, index, &mat);
+    }
+
+    pub fn upload_screen_rect_view_matrix_at(
+        &self,
+        queue: &wgpu::Queue,
+        index: usize,
+        rect: [i32; 4],
+        target_width: u32,
+        target_height: u32,
+        layout_size: [f32; 2],
+    ) {
+        let mat = screen_rect_orthographic_2d(rect, target_width, target_height, layout_size);
         self.upload_view_matrix_at(queue, index, &mat);
     }
 

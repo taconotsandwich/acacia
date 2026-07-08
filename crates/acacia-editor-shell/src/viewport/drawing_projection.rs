@@ -26,7 +26,7 @@ pub(in super::super) fn screen_rect_from_world_rect(
     rect: acacia_render2d::Rect2,
     width: u32,
     height: u32,
-) -> Option<[u32; 4]> {
+) -> Option<[i32; 4]> {
     if width == 0
         || height == 0
         || view_rect.width() <= f32::EPSILON
@@ -40,18 +40,22 @@ pub(in super::super) fn screen_rect_from_world_rect(
     let x1 = (rect.max.x - view_rect.min.x) / view_rect.width() * width_f;
     let y0 = (view_rect.max.y - rect.max.y) / view_rect.height() * height_f;
     let y1 = (view_rect.max.y - rect.min.y) / view_rect.height() * height_f;
-    let left = x0.min(x1).floor().clamp(0.0, width_f);
-    let right = x0.max(x1).ceil().clamp(0.0, width_f);
-    let top = y0.min(y1).floor().clamp(0.0, height_f);
-    let bottom = y0.max(y1).ceil().clamp(0.0, height_f);
+    if !x0.is_finite() || !x1.is_finite() || !y0.is_finite() || !y1.is_finite() {
+        return None;
+    }
+
+    let left = x0.min(x1).floor();
+    let right = x0.max(x1).ceil();
+    let top = y0.min(y1).floor();
+    let bottom = y0.max(y1).ceil();
     if right <= left || bottom <= top {
         return None;
     }
     Some([
-        left as u32,
-        top as u32,
-        (right - left) as u32,
-        (bottom - top) as u32,
+        left as i32,
+        top as i32,
+        (right - left).max(1.0) as i32,
+        (bottom - top).max(1.0) as i32,
     ])
 }
 

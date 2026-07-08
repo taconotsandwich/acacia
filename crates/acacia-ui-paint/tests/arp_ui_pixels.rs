@@ -319,7 +319,7 @@ fn screen_camera_rect_pixels_at(
     width: u32,
     height: u32,
     layout_size: [f32; 2],
-    screen_rect: Option<[u32; 4]>,
+    screen_rect: Option<[i32; 4]>,
     outside_xy: (u32, u32),
     inside_xy: (u32, u32),
 ) -> Option<([u8; 4], [u8; 4])> {
@@ -530,7 +530,7 @@ fn targeted_screen_camera_pixel(
         wgpu::TextureFormat::Depth32Float,
     );
     let mut gpu_buffers = UiGpuBuffers::new();
-    let screen_rect = authoring_preview.then_some([0, 0, width, height]);
+    let screen_rect = authoring_preview.then_some([0, 0, width as i32, height as i32]);
     let view_index = if screen_rect.is_some() { 1 } else { 0 };
     gpu_buffers.ensure_buffers(gpu.device(), view_index + 1, 1, 0, 0, 0, &pipeline_res);
     gpu_buffers.upload_view_matrix(gpu.queue(), width as f32, height as f32);
@@ -590,7 +590,12 @@ fn targeted_screen_camera_pixel(
     }
     if authoring_preview {
         let mut preview = UiScreenCameraAuthoringPreview::default();
-        preview.set_main_target(authored_camera, [0, 0, width, height], [width, height], 1.0);
+        preview.set_main_target(
+            authored_camera,
+            [0, 0, width as i32, height as i32],
+            [width, height],
+            1.0,
+        );
         world.insert_resource(preview);
     }
     world.insert_resource(pipeline_res);

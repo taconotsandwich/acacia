@@ -403,19 +403,19 @@ pub(super) fn screen_space_rect(
     viewport_width: f32,
     viewport_height: f32,
     scale_factor: f32,
-    authoring_rect: Option<[u32; 4]>,
+    authoring_rect: Option<[i32; 4]>,
     runtime_viewport: Option<[f32; 4]>,
-) -> Option<[u32; 4]> {
+) -> Option<[i32; 4]> {
     if let Some([x, y, width, height]) = authoring_rect {
         return (width > 0 && height > 0).then_some([x, y, width, height]);
     }
     if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
         return runtime_viewport.map(|[x, y, width, height]| {
             [
-                (x * viewport_width * scale_factor).round().max(0.0) as u32,
-                (y * viewport_height * scale_factor).round().max(0.0) as u32,
-                (width * viewport_width * scale_factor).round().max(1.0) as u32,
-                (height * viewport_height * scale_factor).round().max(1.0) as u32,
+                (x * viewport_width * scale_factor).round() as i32,
+                (y * viewport_height * scale_factor).round() as i32,
+                (width * viewport_width * scale_factor).round().max(1.0) as i32,
+                (height * viewport_height * scale_factor).round().max(1.0) as i32,
             ]
         });
     }

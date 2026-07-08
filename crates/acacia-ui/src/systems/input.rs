@@ -236,7 +236,7 @@ pub(super) fn canvas_pointer_position(
     let target = authoring_screen_camera_target(state, preview);
     let (viewport_width, viewport_height, viewport_x, viewport_y) = if let Some(target) = target {
         let [rect_x, rect_y, rect_width, rect_height] = target.rect;
-        if rect_width == 0 || rect_height == 0 {
+        if rect_width <= 0 || rect_height <= 0 {
             return None;
         }
 
