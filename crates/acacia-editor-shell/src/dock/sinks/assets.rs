@@ -273,10 +273,8 @@ pub(super) fn filtered_assets_in_folder<'a>(
     if needle.is_empty() {
         return asset_tree::assets_in_folder(assets, folder, false);
     }
-    assets
-        .iter()
-        .filter(|asset| asset_tree::is_user_visible_path(&asset.path))
-        .filter(|asset| asset_path_is_top_level(&asset.path))
+    asset_tree::assets_in_folder(assets, folder, true)
+        .into_iter()
         .filter(|asset| {
             asset.name.to_lowercase().contains(&needle)
                 || asset.path.to_lowercase().contains(&needle)
