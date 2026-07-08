@@ -53,6 +53,7 @@ component InspectorText inherits Rectangle {
         font-weight: root.weight;
         horizontal-alignment: root.align;
         vertical-alignment: center;
+        wrap: no-wrap;
         overflow: elide;
     }
 }
@@ -79,6 +80,7 @@ component ReadOnlyValue inherits Rectangle {
         font-size: root.text-size;
         font-family: Theme.ui-font;
         vertical-alignment: center;
+        wrap: no-wrap;
         overflow: elide;
     }
 
@@ -723,13 +725,46 @@ component InspectorHeader inherits Rectangle {
     // Name-row controls are centered in the shared toolbar-height band the same
     // way every other panel header pins its strip: (32 - 26) / 2 = 3px.
     property <length> field-y: (Theme.toolbar-height - Theme.field-height) / 2;
-    property <length> header-action-width: root.has-target ? 66px : 0px;
+    property <bool> show-overrides-menu: root.node-target && root.has-target && EditorBridge.is-node-instance;
+    property <length> overrides-button-width: root.show-overrides-menu ? 92px : 0px;
+    property <length> overrides-gap: root.show-overrides-menu ? 6px : 0px;
+    property <length> header-action-width: root.has-target ? 66px + root.overrides-button-width + root.overrides-gap : 0px;
     property <length> field-width: Math.max(0px, root.width - root.field-x - root.header-action-width - 12px);
 
     // The node and no-selection headers are a single shared-height strip; only
     // the asset header keeps a meta sub-row (Type / path) below the name row.
     height: root.asset-target ? (Theme.toolbar-height + 52px) : Theme.toolbar-height;
     background: Theme.header-bg;
+
+    overrides-ctx := ContextMenuArea {
+        enabled: false;
+        Menu {
+            MenuItem {
+                title: "Source: " + EditorBridge.node-asset-name;
+                enabled: false;
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Apply All to Asset";
+                activated => {
+                    EditorBridge.apply-node-asset();
+                }
+            }
+            MenuItem {
+                title: "Revert All";
+                activated => {
+                    EditorBridge.revert-all();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Unpack Instance";
+                activated => {
+                    EditorBridge.unpack-node-instance();
+                }
+            }
+        }
+    }
 
     Rectangle {
         y: parent.height - 1px;
@@ -818,6 +853,23 @@ component InspectorHeader inherits Rectangle {
             if (EditorBridge.inspector-can-rename && !root.multi-node-target) {
                 EditorBridge.rename-node(value);
             }
+        }
+    }
+
+    if root.show-overrides-menu: FlatButton {
+        x: root.width - 66px - root.overrides-gap - root.overrides-button-width;
+        y: root.field-y;
+        width: root.overrides-button-width;
+        height: Theme.field-height;
+        control-height: Theme.field-height;
+        text: "Overrides";
+        tooltip: "Manage node asset overrides";
+        clicked => {
+            EditorBridge.tooltip-text = "";
+            overrides-ctx.show({
+                x: self.absolute-position.x - overrides-ctx.absolute-position.x,
+                y: self.absolute-position.y - overrides-ctx.absolute-position.y + self.height,
+            });
         }
     }
 
@@ -1351,7 +1403,7 @@ component FieldEditorRow inherits Rectangle {
         && root.item.field-key-x == root.item.field-key-y
         && root.item.field-key-y == root.item.field-key-z
         && root.item.field-key-z == root.item.field-key-w;
-    property <bool> stacked-value: root.width < 360px && root.item.editor-kind != "bool";
+    property <bool> stacked-value: false;
     property <length> row-height: root.stacked-value ? 54px : 32px;
     property <length> field-height: Theme.inspector-field-height;
     property <length> control-y: root.stacked-value ? 24px : (root.height - root.field-height) / 2;
@@ -2223,7 +2275,7 @@ component InspectorDataRow inherits Rectangle {
 
     property <bool> section-row: root.item.editor-kind == "section-header" || root.item.editor-kind == "ui-section-header" || root.item.editor-kind == "ui-style-section";
     property <bool> ui-authoring-action-row: root.item.editor-kind == "ui-authoring-action-row";
-    property <bool> stacked-value: root.width < 360px && !root.section-row && !root.ui-authoring-action-row && root.item.editor-kind != "ui-element" && root.item.editor-kind != "bool";
+    property <bool> stacked-value: false;
 
     height: root.section-row ? 34px : (root.ui-authoring-action-row ? 34px : (root.item.editor-kind == "ui-element" ? 30px : (root.stacked-value ? 54px : 32px)));
 
@@ -2493,7 +2545,7 @@ component ComponentPickerButton inherits Rectangle {
                         font-family: Theme.ui-font;
                         horizontal-alignment: center;
                         vertical-alignment: center;
-                        wrap: word-wrap;
+                        wrap: no-wrap;
                         overflow: elide;
                     }
 
@@ -2520,13 +2572,10 @@ component ComponentPickerButton inherits Rectangle {
 export component InspectorPanel inherits Rectangle {
     property <bool> node-target: EditorBridge.inspector-target-type == "node";
     property <bool> asset-target: EditorBridge.inspector-target-type == "asset";
-    property <bool> show-node-asset: root.node-target && EditorBridge.is-node-instance;
     property <length> header-height: root.asset-target ? (Theme.toolbar-height + 52px) : Theme.toolbar-height;
-    property <length> node-asset-height: Theme.row-height + 8px;
     property <length> footer-height: 40px;
-    property <length> actual-node-asset-height: root.show-node-asset ? root.node-asset-height : 0px;
     property <length> actual-footer-height: root.node-target || root.asset-target ? root.footer-height : 0px;
-    property <length> content-y: root.header-height + root.actual-node-asset-height;
+    property <length> content-y: root.header-height;
     property <length> content-bottom: Math.max(root.content-y, root.height - root.actual-footer-height);
     property <length> content-height: Math.max(0px, root.content-bottom - root.content-y);
 
@@ -2537,56 +2586,6 @@ export component InspectorPanel inherits Rectangle {
         y: 0;
         width: 100%;
         height: root.header-height;
-    }
-
-    if root.show-node-asset: Rectangle {
-        x: 0;
-        y: root.header-height;
-        width: 100%;
-        height: root.node-asset-height;
-        background: Theme.selection-bg-dim;
-
-        HorizontalLayout {
-            width: parent.width;
-            height: parent.height;
-            padding-left: Theme.content-inset;
-            padding-right: Theme.content-inset;
-            spacing: 6px;
-
-            Text {
-                text: "Asset Source: " + EditorBridge.node-asset-name;
-                color: Theme.text;
-                font-size: Theme.font-label;
-                font-family: Theme.ui-font;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-                overflow: elide;
-            }
-
-            FlatButton {
-                text: "Apply";
-                tooltip: "Apply overrides to node asset";
-                clicked => {
-                    EditorBridge.apply-node-asset();
-                }
-            }
-
-            FlatButton {
-                text: "Unpack";
-                tooltip: "Unpack node instance";
-                clicked => {
-                    EditorBridge.unpack-node-instance();
-                }
-            }
-
-            FlatButton {
-                text: "Revert All";
-                tooltip: "Revert all node asset overrides";
-                clicked => {
-                    EditorBridge.revert-all();
-                }
-            }
-        }
     }
 
     if EditorBridge.has-inspector-selection: inspector-list := ListView {

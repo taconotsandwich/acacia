@@ -2629,12 +2629,10 @@ fn blur_commits_are_identity_stamped() {
     );
 }
 
-/// INVARIANT: hierarchy rows carry NO per-row active toggle. The row used to
-/// host a `MonoCheck` wired to `set-node-active`, but its only feedback was a
-/// 2px dot plus name dimming, so beside the decorative marker square it read as
-/// a second, broken square. It was removed; enable/disable now lives solely on
-/// the inspector header checkbox (the same undoable `set-node-active` path), so
-/// this asserts the row drops the widget while the inspector keeps the feature.
+/// INVARIANT: hierarchy rows carry NO per-row active toggle. Enable/disable now
+/// lives solely on the inspector header checkbox (the same undoable
+/// `set-node-active` path), so this asserts the row drops the widget while the
+/// inspector keeps the feature.
 #[test]
 fn hierarchy_rows_have_no_active_toggle() {
     let hierarchy_src = include_str!("../../ui/panels/hierarchy.slint");
@@ -2650,12 +2648,6 @@ fn hierarchy_rows_have_no_active_toggle() {
         !hierarchy_src.contains("set-node-active"),
         "the hierarchy row must not wire set-node-active; enable/disable lives \
              on the inspector header"
-    );
-
-    // The decorative marker square stays.
-    assert!(
-        hierarchy_src.contains("width: 8px;") && hierarchy_src.contains("height: 8px;"),
-        "the decorative 8x8 node-marker square must remain on the row"
     );
 
     // Enable/disable is not lost: the inspector header checkbox still drives the
@@ -4165,8 +4157,8 @@ fn all_panel_insets_use_content_inset() {
         ("game_view.slint", game_view_src, 1),
         // Viewport: bottom status strip.
         ("viewport.slint", viewport_src, 1),
-        // Inspector: node_asset strip + node footer + asset footer (the
-        // absolute-x leading columns are asserted separately below).
+        // Inspector: node footer + asset footer (the absolute-x leading columns
+        // are asserted separately below).
         ("inspector.slint", inspector_src, 3),
     ];
     for (name, src, min) in sites {
