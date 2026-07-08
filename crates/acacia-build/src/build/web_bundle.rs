@@ -67,6 +67,7 @@ pub(super) fn write_web_bundle_files(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
   <title>{title}</title>
   <style>
     html, body {{
@@ -112,7 +113,7 @@ const dotnetBootConfigProbeUrl = `${{dotnetBootConfigUrl}}?v=${{cacheToken}}`;
 installAcaciaErrorHandlers();
 
 try {{
-  ensureWebGpuAvailable();
+  await ensureWebGpuAvailable();
   installDefaultManagedBridge();
   const rust = await init({{ module_or_path: new URL(`./pkg/acacia_runtime_bg.wasm?v=${{cacheToken}}`, import.meta.url) }});
   await installManagedScriptsIfPresent(rust);
@@ -141,9 +142,14 @@ function showAcaciaError(error) {{
   }}
 }}
 
-function ensureWebGpuAvailable() {{
-  if (!globalThis.navigator?.gpu) {{
+async function ensureWebGpuAvailable() {{
+  const gpu = globalThis.navigator?.gpu;
+  if (!gpu || typeof gpu.requestAdapter !== "function") {{
     throw new Error("Acacia web target requires WebGPU (navigator.gpu). Use a browser/runtime with WebGPU enabled.");
+  }}
+  const adapter = await gpu.requestAdapter({{ powerPreference: "high-performance" }});
+  if (!adapter) {{
+    throw new Error("Acacia web target requires a usable WebGPU adapter. Headless browsers may need WebGPU flags or a headed browser with WebGPU enabled.");
   }}
 }}
 

@@ -731,6 +731,7 @@ class AcaciaWebBridge {
         const arg = args[i];
         if (param.kind === "scalar") {
           rustArgs.push(toRustScalar(param.type, arg));
+          prepared.push({ kind: "none" });
         } else if (param.kind === "valuePtr") {
           const ptr = Number(arg);
           if (ptr === 0) {
@@ -828,10 +829,19 @@ class AcaciaWebBridge {
   }
 
   copyPointerOutputs(name, spec, args, prepared, dotHeap, dotMalloc) {
+    const stringLengthParams = new Set();
+    for (const item of prepared) {
+      if (item.kind === "stringOut" && item.lengthParam !== null) {
+        stringLengthParams.add(item.lengthParam);
+      }
+    }
     const rustHeap = this.rustHeap();
     for (let i = 0; i < prepared.length; i++) {
       const item = prepared[i];
       const param = spec.params[i];
+      if (stringLengthParams.has(i)) {
+        continue;
+      }
       if (item.kind === "ptr" && item.mutable) {
         dotHeap.set(rustHeap.subarray(item.ptr, item.ptr + item.size), item.dotPtr);
       } else if (item.kind === "stringOut") {
@@ -1422,6 +1432,183 @@ mod tests {
     }
 
     #[test]
+    fn js_bridge_executes_string_and_pointer_output_contract() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "StatusCode"
+            kind = "enum"
+            variants = ["Ok", "ComponentNotFound"]
+
+            [[types]]
+            name = "u64"
+            kind = "primitive"
+
+            [[types]]
+            name = "u8"
+            kind = "primitive"
+
+            [[types]]
+            name = "i32"
+            kind = "primitive"
+
+            [[types]]
+            name = "f32"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_ui_element_get_attribute"
+            returns = "StatusCode"
+            params = [
+                { name = "element_handle", type = "u64" },
+                { name = "name_ptr", type = "*const u8" },
+                { name = "name_len", type = "i32" },
+                { name = "out_ptr", type = "*mut *const u8" },
+                { name = "out_len", type = "*mut i32" },
+            ]
+
+            [[functions]]
+            name = "acacia_ui_hit_test_window"
+            returns = "StatusCode"
+            params = [
+                { name = "canvas_entity", type = "u64" },
+                { name = "x", type = "f32" },
+                { name = "y", type = "f32" },
+                { name = "out_handle", type = "*mut u64" },
+            ]
+
+            [[functions]]
+            name = "acacia_ui_free_string"
+            returns = "StatusCode"
+            params = [
+                { name = "ptr", type = "*const u8" },
+                { name = "len", type = "i32" },
+            ]
+        "#,
+        )
+        .unwrap();
+
+        let mut script = emit_web_bridge_js(&model);
+        script.push_str(
+            r#"
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+const dotBuffer = new ArrayBuffer(4096);
+const dotHeap = new Uint8Array(dotBuffer);
+const dotView = new DataView(dotBuffer);
+let dotNext = 512;
+function dotMalloc(size) {
+  const ptr = dotNext;
+  dotNext += Math.max(1, size) + 8;
+  return ptr;
+}
+function dotFree(_ptr) {}
+
+const rustBuffer = new ArrayBuffer(4096);
+const rustHeap = new Uint8Array(rustBuffer);
+const rustView = new DataView(rustBuffer);
+let rustNext = 1024;
+const rustFrees = [];
+function rustAlloc(size, align) {
+  const ptr = rustNext;
+  rustNext += Math.max(1, size) + Math.max(1, align);
+  rustHeap.fill(0xcc, ptr, ptr + size);
+  return ptr;
+}
+const rust = {
+  memory: { buffer: rustBuffer },
+  acacia_web_bridge_alloc(size, align) {
+    return rustAlloc(size, align);
+  },
+  acacia_web_bridge_free(_ptr, _size, _align) {},
+  acacia_ui_free_string(ptr, len) {
+    rustFrees.push([Number(ptr), Number(len)]);
+    return 0;
+  },
+  acacia_ui_element_get_attribute(_handle, namePtr, nameLen, outPtrPtr, outLenPtr) {
+    const name = decoder.decode(rustHeap.subarray(Number(namePtr), Number(namePtr) + Number(nameLen)));
+    if (name !== "data-action") {
+      return 1;
+    }
+    const bytes = encoder.encode("play");
+    const ptr = rustAlloc(bytes.length, 1);
+    rustHeap.set(bytes, ptr);
+    rustView.setUint32(Number(outPtrPtr), ptr, true);
+    rustView.setInt32(Number(outLenPtr), bytes.length, true);
+    return 0;
+  },
+  acacia_ui_hit_test_window(_canvasEntity, _x, _y, outHandle) {
+    rustView.setBigUint64(Number(outHandle), 0x30000000en, true);
+    return 0;
+  },
+};
+
+const bridge = installAcaciaWebBridge(rust);
+
+const namePtr = 64;
+const nameBytes = encoder.encode("data-action");
+dotHeap.set(nameBytes, namePtr);
+const outPtrPtr = 128;
+const outLenPtr = 132;
+dotView.setUint32(outPtrPtr, 0xaaaaaaaa, true);
+dotView.setInt32(outLenPtr, 777, true);
+
+let status = bridge.invoke(
+  "acacia_ui_element_get_attribute",
+  dotHeap,
+  dotMalloc,
+  dotFree,
+  [14n, namePtr, nameBytes.length, outPtrPtr, outLenPtr],
+);
+assert(status === 0, `attribute status ${status}`);
+const dotStringPtr = dotView.getUint32(outPtrPtr, true);
+const dotStringLen = dotView.getInt32(outLenPtr, true);
+assert(dotStringLen === 4, `attribute length ${dotStringLen}`);
+const attributeText = decoder.decode(dotHeap.subarray(dotStringPtr, dotStringPtr + dotStringLen));
+assert(attributeText === "play", `attribute bytes '${attributeText}' at ${dotStringPtr}`);
+assert(rustFrees.length === 1 && rustFrees[0][1] === 4, "rust string was not freed");
+
+const missingPtr = 96;
+const missingBytes = encoder.encode("missing");
+dotHeap.set(missingBytes, missingPtr);
+dotView.setUint32(outPtrPtr, 0xbbbbbbbb, true);
+dotView.setInt32(outLenPtr, 777, true);
+status = bridge.invoke(
+  "acacia_ui_element_get_attribute",
+  dotHeap,
+  dotMalloc,
+  dotFree,
+  [14n, missingPtr, missingBytes.length, outPtrPtr, outLenPtr],
+);
+assert(status === 1, `missing attribute status ${status}`);
+assert(dotView.getUint32(outPtrPtr, true) === 0, "missing attribute pointer was not cleared");
+assert(dotView.getInt32(outLenPtr, true) === 0, "missing attribute length was not cleared");
+
+const hitOutPtr = 160;
+status = bridge.invoke(
+  "acacia_ui_hit_test_window",
+  dotHeap,
+  dotMalloc,
+  dotFree,
+  [1n, 24, 32, hitOutPtr],
+);
+assert(status === 0, `hit-test status ${status}`);
+assert(dotView.getBigUint64(hitOutPtr, true) === 0x30000000en, "hit-test output handle");
+"#,
+        );
+
+        run_js_module(&script);
+    }
+
+    #[test]
     fn js_managed_callbacks_are_contained_at_browser_boundary() {
         let model = ApiModel::load_str(
             r#"
@@ -1442,5 +1629,43 @@ mod tests {
         assert!(content.contains("function reportManagedBridgeError(name, error)"));
         assert!(content.contains("globalThis.__acaciaManagedBridgeLastError = text;"));
         assert!(content.contains("globalThis.__acaciaShowError(text);"));
+    }
+
+    fn run_js_module(script: &str) {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "acacia-bindgen-web-bridge-{}-{id}.mjs",
+            std::process::id()
+        ));
+        std::fs::write(&path, script).unwrap();
+        let command = js_runtime_command();
+        let output = std::process::Command::new(&command).arg(&path).output();
+        let _ = std::fs::remove_file(&path);
+
+        let output = output.unwrap_or_else(|err| {
+            panic!("failed to run generated web bridge JS with {command}: {err}")
+        });
+        if !output.status.success() {
+            panic!(
+                "generated web bridge JS failed with {command}\nstdout:\n{}\nstderr:\n{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
+    }
+
+    fn js_runtime_command() -> String {
+        if std::process::Command::new("bun")
+            .arg("--version")
+            .output()
+            .is_ok_and(|output| output.status.success())
+        {
+            return "bun".to_string();
+        }
+        "node".to_string()
     }
 }

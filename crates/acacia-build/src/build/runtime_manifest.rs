@@ -1,5 +1,7 @@
 use std::path::{Component, Path, PathBuf};
 
+use acacia_engine_packages::{package_spec, EnginePackageDomain};
+
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
 
@@ -88,7 +90,7 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         persistence_encryption: persistence_encryption.as_str().to_string(),
         persistence_integrity: persistence_integrity.as_str().to_string(),
         persistence_secret_key_env,
-        engine_packages: ctx.engine_packages.enabled().to_vec(),
+        engine_packages: runtime_manifest_engine_packages(ctx),
         project_settings: collect_project_settings_manifest_paths(ctx)?,
         isometric_angle: ctx.manifest.rendering_2d.isometric_angle,
         y_sort_scale: ctx.manifest.rendering_2d.y_sort_scale,
@@ -99,6 +101,21 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         .map_err(|e| CliError::Other(format!("failed to serialize runtime metadata: {e}")))?;
     std::fs::write(data_dir.join("runtime.toml"), toml)?;
     Ok(())
+}
+
+fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
+    ctx.engine_packages
+        .enabled()
+        .iter()
+        .filter(|package| match package_spec(package.as_str()) {
+            Some(spec) => !matches!(
+                spec.domain,
+                EnginePackageDomain::BuildFoundation | EnginePackageDomain::Platform
+            ),
+            None => true,
+        })
+        .cloned()
+        .collect()
 }
 
 fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<String>, CliError> {

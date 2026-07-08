@@ -78,6 +78,7 @@ fn web_bundle_browser_policy_adopts_viewport() {
     let main = std::fs::read_to_string(dir.path().join("main.js")).unwrap();
     assert!(html.contains("width: 100vw;"));
     assert!(html.contains("height: 100vh;"));
+    assert!(html.contains(r#"<link rel="icon" href="data:,">"#));
     assert!(html.contains(r#"<canvas id="acacia-canvas" tabindex="0"></canvas>"#));
     assert!(html.contains(r#"<script type="module" src="./main.js?v="#));
     assert!(main.contains(r#"from "./pkg/acacia_runtime.js?v="#));
@@ -95,6 +96,8 @@ fn web_bundle_browser_policy_adopts_viewport() {
     assert!(main.contains(r#".withConfigSrc(dotnetBootConfigUrl)"#));
     assert!(main.contains(r#"cache: "no-store""#));
     assert!(main.contains("installAcaciaErrorHandlers();"));
+    assert!(main.contains("await ensureWebGpuAvailable();"));
+    assert!(main.contains(r#"gpu.requestAdapter({ powerPreference: "high-performance" })"#));
     assert!(main.contains("globalThis.__acaciaShowError = showAcaciaError;"));
 }
 
@@ -587,7 +590,7 @@ fn scaffold_project_registry_and_world_refs_are_valid() {
     let registry = acacia_asset::AssetRegistry::from_toml(&registry_source).unwrap();
 
     for entry in registry.all_entries() {
-        let asset_path = project_dir.join(&entry.path);
+        let asset_path = project_dir.join("assets").join(&entry.path);
         assert!(
             asset_path.exists(),
             "missing scaffold project asset {} for {}",
@@ -966,6 +969,45 @@ format_version = 1
         manifest.startup_node_bin.as_deref(),
         Some("scenes/main.runtime.bin")
     );
+}
+
+#[test]
+fn runtime_manifest_omits_platform_build_packages() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "web-runtime-platform-filter-test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-render2d", "acacia-platform-macos"]
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Web).unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+
+    let manifest_text = std::fs::read_to_string(ctx.build_dir.join("data/runtime.toml"))
+        .expect("runtime manifest should exist");
+    let manifest: RuntimeManifest = toml::from_str(&manifest_text).unwrap();
+    assert!(manifest
+        .engine_packages
+        .contains(&"acacia-core".to_string()));
+    assert!(manifest
+        .engine_packages
+        .contains(&"acacia-render2d".to_string()));
+    assert!(!manifest
+        .engine_packages
+        .contains(&"acacia-platform-build".to_string()));
+    assert!(!manifest
+        .engine_packages
+        .contains(&"acacia-platform-macos".to_string()));
 }
 
 #[test]
