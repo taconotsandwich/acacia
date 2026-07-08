@@ -215,6 +215,49 @@ fn element_get_pseudo_state_reads_dom_bits() {
 }
 
 #[test]
+fn element_get_parent_returns_parent_handle() {
+    let mut world = setup();
+    let (_ffi_entity, entity) = setup_with_canvas(&mut world);
+    set_world_ptr(&mut world as *mut World);
+
+    let child = encode_element_handle(FfiEntity::from(entity).0, 1);
+    let mut parent = 0;
+    let status = unsafe { acacia_ui_element_get_parent(child, &mut parent) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(parent, encode_element_handle(FfiEntity::from(entity).0, 0));
+
+    clear_world_ptr();
+}
+
+#[test]
+fn element_get_parent_writes_zero_for_root() {
+    let mut world = setup();
+    let (_ffi_entity, entity) = setup_with_canvas(&mut world);
+    set_world_ptr(&mut world as *mut World);
+
+    let root = encode_element_handle(FfiEntity::from(entity).0, 0);
+    let mut parent = u64::MAX;
+    let status = unsafe { acacia_ui_element_get_parent(root, &mut parent) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(parent, 0);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn element_get_parent_rejects_null_output() {
+    let mut world = setup();
+    let (_ffi_entity, entity) = setup_with_canvas(&mut world);
+    set_world_ptr(&mut world as *mut World);
+
+    let child = encode_element_handle(FfiEntity::from(entity).0, 1);
+    let status = unsafe { acacia_ui_element_get_parent(child, std::ptr::null_mut()) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    clear_world_ptr();
+}
+
+#[test]
 fn ui_events_read_drains_queue() {
     let mut world = setup();
     let entity = world.spawn();

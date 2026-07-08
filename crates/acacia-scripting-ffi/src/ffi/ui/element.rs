@@ -326,6 +326,66 @@ pub unsafe extern "C" fn acacia_ui_element_get_attribute(
     }
 }
 
+/// # Safety
+///
+/// `out_handle` must point to a valid, writable `u64`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_ui_element_get_parent(
+    element_handle: u64,
+    out_handle: *mut u64,
+) -> StatusCode {
+    if out_handle.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let (entity_index, dom_index) = decode_element_handle(element_handle);
+
+    match with_world(|world| {
+        let store = match world.get_resource::<acacia_ui::UiDocumentStore>() {
+            Some(s) => s,
+            None => {
+                set_last_error("UiDocumentStore resource not found");
+                return StatusCode::InternalError;
+            }
+        };
+        let entity = match find_canvas_entity(store, entity_index) {
+            Some(e) => e,
+            None => {
+                set_last_error("canvas entity not found for element handle");
+                return StatusCode::InvalidArgument;
+            }
+        };
+        let state = match store.get(entity) {
+            Some(s) => s,
+            None => {
+                set_last_error("canvas state not found");
+                return StatusCode::InternalError;
+            }
+        };
+        if (dom_index as usize) >= state.dom.nodes.len() {
+            set_last_error("dom node index out of bounds");
+            return StatusCode::InvalidArgument;
+        }
+
+        unsafe {
+            *out_handle = state
+                .dom
+                .node(dom_index)
+                .parent
+                .map(|parent| encode_element_handle(FfiEntity::from(entity).0, parent))
+                .unwrap_or(0);
+        }
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Element style
 // ---------------------------------------------------------------------------

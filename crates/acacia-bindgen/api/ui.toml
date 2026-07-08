@@ -194,6 +194,15 @@ params = [
 doc = "Get an attribute value from an element."
 
 [[functions]]
+name = "acacia_ui_element_get_parent"
+returns = "StatusCode"
+params = [
+    { name = "element_handle", type = "u64" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Get an element's parent handle. Writes zero when the element is the document root."
+
+[[functions]]
 name = "acacia_ui_element_set_style"
 returns = "StatusCode"
 params = [

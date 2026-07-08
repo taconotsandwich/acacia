@@ -1601,6 +1601,7 @@ acacia_status_code acacia_ui_element_get_text(uint64_t element_handle, const uin
 acacia_status_code acacia_ui_element_set_text(uint64_t element_handle, const uint8_t* text_ptr, int32_t text_len);
 acacia_status_code acacia_ui_element_set_attribute(uint64_t element_handle, const uint8_t* name_ptr, int32_t name_len, const uint8_t* value_ptr, int32_t value_len);
 acacia_status_code acacia_ui_element_get_attribute(uint64_t element_handle, const uint8_t* name_ptr, int32_t name_len, const uint8_t** out_ptr, int32_t* out_len);
+acacia_status_code acacia_ui_element_get_parent(uint64_t element_handle, uint64_t* out_handle);
 acacia_status_code acacia_ui_element_set_style(uint64_t element_handle, const uint8_t* property_ptr, int32_t property_len, const uint8_t* value_ptr, int32_t value_len);
 acacia_status_code acacia_ui_element_get_style(uint64_t element_handle, const uint8_t* property_ptr, int32_t property_len, const uint8_t** out_ptr, int32_t* out_len);
 acacia_status_code acacia_ui_element_add_class(uint64_t element_handle, const uint8_t* class_ptr, int32_t class_len);

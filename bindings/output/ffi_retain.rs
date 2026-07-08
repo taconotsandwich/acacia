@@ -1533,6 +1533,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_get_attribute();
         #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_element_get_parent();
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_get_pseudo_state();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_get_style();
@@ -3156,6 +3158,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_element_add_class as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_get_attribute as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_element_get_parent as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_get_pseudo_state as *const () as usize);
     #[cfg(feature = "acacia-ui")]

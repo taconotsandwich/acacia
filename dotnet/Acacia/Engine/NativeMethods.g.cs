@@ -19032,6 +19032,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Get an element's parent handle. Writes zero when the element is the document root.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_parent")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_get_parent_native(ulong element_handle, IntPtr out_handle);
+
+    internal static StatusCode acacia_ui_element_get_parent(ulong element_handle, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_parent_native(element_handle, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_parent_native(element_handle, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_parent", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Set a CSS style property on an element.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_style")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

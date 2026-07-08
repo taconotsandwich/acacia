@@ -17,6 +17,7 @@ public class VisualElement
     private readonly List<VisualElement> children = new();
     private readonly ElementState state;
     private UiPanel? panel;
+    private VisualElement? parent;
     private static readonly object NativeStateGate = new();
     private static readonly Dictionary<ulong, WeakReference<ElementState>> NativeStates = new();
     private static readonly object NativeFactoryGate = new();
@@ -135,7 +136,11 @@ public class VisualElement
         }
     }
 
-    public VisualElement? Parent { get; private set; }
+    public VisualElement? Parent
+    {
+        get => IsNativeBacked ? NativeGetParent() : parent;
+        private set => parent = value;
+    }
 
     public UiPanel? Panel => panel;
 
@@ -372,11 +377,11 @@ public class VisualElement
     {
         ArgumentNullException.ThrowIfNull(uiEvent);
         var ancestors = new List<VisualElement>();
-        var ancestor = Parent;
+        var ancestor = ParentForDispatch();
         while (ancestor is not null)
         {
             ancestors.Add(ancestor);
-            ancestor = ancestor.Parent;
+            ancestor = ancestor.ParentForDispatch();
         }
 
         for (var i = ancestors.Count - 1; i >= 0; i--)
@@ -753,6 +758,45 @@ public class VisualElement
             }
 
             return DecodeNativeOptionalStringOutput(outPtr, outLen);
+        }
+    }
+
+    private VisualElement? NativeGetParent()
+    {
+        unsafe
+        {
+            ulong handle;
+            ThrowIfFailed(
+                NativeMethods.acacia_ui_element_get_parent(NativeHandle, (nint)(&handle)),
+                "Failed to read UI element parent");
+            return handle == 0 ? null : FromNativeHandle(handle);
+        }
+    }
+
+    private VisualElement? ParentForDispatch()
+    {
+        if (!IsNativeBacked)
+        {
+            return parent;
+        }
+
+        unsafe
+        {
+            ulong handle;
+            var status = NativeMethods.acacia_ui_element_get_parent(NativeHandle, (nint)(&handle));
+            if (status == StatusCode.Ok)
+            {
+                return handle == 0 ? null : FromNativeHandle(handle);
+            }
+
+            if (status == StatusCode.InternalError)
+            {
+                NativeMethods.acacia_clear_error();
+                return null;
+            }
+
+            ThrowIfFailed(status, "Failed to read UI element parent");
+            return null;
         }
     }
 
