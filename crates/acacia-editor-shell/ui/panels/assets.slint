@@ -2,7 +2,7 @@ import { Theme, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow, TooltipBubble } from "../widgets.slint";
 import { EditorBridge } from "../bridge.slint";
-import { ListView } from "std-widgets.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
 
 // Asset browser panel: a two-pane browser under one full-width header. The header
 // strip spans the WHOLE panel (covering the folder pane too, Unity-style) and
@@ -10,12 +10,11 @@ import { ListView } from "std-widgets.slint";
 // Below it, the LEFT pane is the derived folder tree (click a folder to scope the
 // grid); a draggable splitter sets its width. The RIGHT side carries a
 // selection-scoped rename strip and the wrapping thumbnail grid or dense list for
-// assets directly in that folder. Creation, import, refresh, and the grid/list
-// view toggle all live in the browser right-click context menu; the "+ Create"
-// button opens that same browser context menu from the header. Content only; the
-// titled frame / tab header is supplied by whatever docks it. All data and
-// actions flow through the EditorBridge global so a re-tabbed panel needs no
-// per-instance sync.
+// assets directly in that folder. Creation, import, and refresh live in the
+// browser right-click context menu; the visible grid/list toggle mirrors the
+// same View menu. Content only; the titled frame / tab header is supplied by
+// whatever docks it. All data and actions flow through the EditorBridge global
+// so a re-tabbed panel needs no per-instance sync.
 export component AssetsPanel inherits Rectangle {
     background: Theme.panel-bg;
 
@@ -117,8 +116,7 @@ export component AssetsPanel inherits Rectangle {
                 }
             }
             // Breadcrumb: the current folder scope, the only textual indicator of
-            // which folder the grid is showing. View mode (grid/list), creation,
-            // import, and refresh all live in the browser right-click menu.
+            // which folder the grid/list is showing.
             AlignedText {
                 text: EditorBridge.asset-browser-folder == "" ? "Assets" : "Assets / " + EditorBridge.asset-browser-folder;
                 color: Theme.dim-text;
@@ -197,6 +195,38 @@ export component AssetsPanel inherits Rectangle {
                     font-family: Theme.ui-font;
                     vertical-alignment: center;
                     overflow: elide;
+                }
+            }
+            Rectangle {
+                width: view-mode-buttons.preferred-width;
+                height: Theme.field-height;
+                border-radius: Theme.control-radius;
+                border-width: 1px;
+                border-color: Theme.soft-border;
+                background: Theme.field-bg;
+                clip: true;
+
+                view-mode-buttons := HorizontalLayout {
+                    padding: 2px;
+                    spacing: 1px;
+                    FlatButton {
+                        icon: Icons.grid;
+                        tooltip: "Thumbnail Grid";
+                        active: !EditorBridge.assets-list-view;
+                        control-height: Theme.field-height - 4px;
+                        clicked => {
+                            EditorBridge.assets-list-view = false;
+                        }
+                    }
+                    FlatButton {
+                        icon: Icons.list;
+                        tooltip: "Dense List";
+                        active: EditorBridge.assets-list-view;
+                        control-height: Theme.field-height - 4px;
+                        clicked => {
+                            EditorBridge.assets-list-view = true;
+                        }
+                    }
                 }
             }
         }
@@ -477,96 +507,103 @@ export component AssetsPanel inherits Rectangle {
                     }
                 }
 
-                // Background TouchArea: covers the entire content area beneath
-                // the tiles/rows. Responds ONLY to right-button-down to show
-                // the browser context menu on empty space. Left-button events
-                // fall through (return EventResult.reject) so they reach
-                // deselect logic or are simply ignored; drag behavior is not
-                // perturbed because DragArea is on the tiles, not here.
-                TouchArea {
-                    width: 100%;
-                    height: 100%;
-                    pointer-event(event) => {
-                        if (event.button == PointerEventButton.right
-                            && event.kind == PointerEventKind.down) {
-                            EditorBridge.tooltip-text = "";
-                            browser-ctx.show({
-                                x: self.absolute-position.x - browser-ctx.absolute-position.x + self.mouse-x,
-                                y: self.absolute-position.y - browser-ctx.absolute-position.y + self.mouse-y,
-                            });
-                        }
-                    }
-                }
-
-                if EditorBridge.assets-list-view: list-canvas := Rectangle {
+                if EditorBridge.assets-list-view: list-scroll := ScrollView {
                     width: 100%;
                     height: 100%;
                     property <length> row-h: Theme.asset-grid-row-height;
                     property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
                     property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
+                    property <length> content-height: self.item-count * self.row-h;
+                    viewport-width: self.visible-width;
+                    viewport-height: Math.max(self.visible-height, self.content-height);
                     // A row Rectangle destroyed mid-hover (navigating folders,
                     // or an import/delete changing the row set) never fires its
                     // per-row name tooltip's shown->false handler, so its
                     // bubble would stick (finding X4, same root cause as
-                    // hierarchy.slint's ListView scroll-clear guard -- this
-                    // pane has no scrollbar, so the row-count change itself is
-                    // the available proxy signal instead of viewport-y).
+                    // hierarchy.slint's ListView scroll-clear guard).
+                    changed viewport-y => {
+                        EditorBridge.tooltip-text = "";
+                    }
                     changed item-count => {
                         EditorBridge.tooltip-text = "";
                     }
 
-                    for folder[folder-index] in EditorBridge.asset-child-folder-rows: Rectangle {
-                        width: list-canvas.width;
-                        height: list-canvas.row-h;
-                        y: folder-index * list-canvas.row-h;
-                        background: folder-list-touch.has-hover ? Theme.hover-bg : transparent;
-                        Rectangle {
-                            y: parent.height - 1px;
-                            height: 1px;
-                            background: Theme.soft-border;
-                        }
-                        folder-list-touch := TouchArea {
-                            clicked => {
-                                EditorBridge.select-folder(folder.path);
-                            }
-                            HorizontalLayout {
-                                padding-left: Theme.content-inset;
-                                padding-right: Theme.content-inset;
-                                spacing: Theme.spacing-loose;
-                                IconTextRow {
-                                    icon: Icons.folder;
-                                    text: folder.name;
-                                    content-color: Theme.text;
-                                    icon-size: 14px;
-                                    label-font-size: Theme.font-label;
-                                    gap: 8px;
-                                    horizontal-stretch: 1;
-                                }
-                                AlignedText {
-                                    text: "Folder";
-                                    color: Theme.dim-text;
-                                    label-font-size: Theme.font-body;
-                                    width: 92px;
-                                    overflow: elide;
-                                }
-                                AlignedText {
-                                    text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "";
-                                    color: Theme.dim-text;
-                                    label-font-size: Theme.font-body;
-                                    width: 74px;
-                                    overflow: elide;
-                                }
-                                AlignedText {
-                                    text: folder.path;
-                                    color: Theme.dim-text;
-                                    label-font-size: Theme.font-caption;
-                                    horizontal-alignment: right;
-                                    width: 220px;
-                                    overflow: elide;
+                    list-canvas := Rectangle {
+                        width: list-scroll.visible-width;
+                        height: list-scroll.viewport-height;
+                        property <length> row-h: list-scroll.row-h;
+                        property <int> folder-count: list-scroll.folder-count;
+
+                        // Background TouchArea: covers the scrollable content
+                        // beneath the tiles/rows. It owns only right-clicks, so
+                        // item DragAreas and row clicks still handle selection.
+                        TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            pointer-event(event) => {
+                                if (event.button == PointerEventButton.right
+                                    && event.kind == PointerEventKind.down) {
+                                    EditorBridge.tooltip-text = "";
+                                    browser-ctx.show({
+                                        x: self.absolute-position.x - browser-ctx.absolute-position.x + self.mouse-x,
+                                        y: self.absolute-position.y - browser-ctx.absolute-position.y + self.mouse-y,
+                                    });
                                 }
                             }
                         }
-                    }
+
+                        for folder[folder-index] in EditorBridge.asset-child-folder-rows: Rectangle {
+                            width: list-canvas.width;
+                            height: list-canvas.row-h;
+                            y: folder-index * list-canvas.row-h;
+                            background: folder-list-touch.has-hover ? Theme.hover-bg : transparent;
+                            Rectangle {
+                                y: parent.height - 1px;
+                                height: 1px;
+                                background: Theme.soft-border;
+                            }
+                            folder-list-touch := TouchArea {
+                                clicked => {
+                                    EditorBridge.select-folder(folder.path);
+                                }
+                                HorizontalLayout {
+                                    padding-left: Theme.content-inset;
+                                    padding-right: Theme.content-inset;
+                                    spacing: Theme.spacing-loose;
+                                    IconTextRow {
+                                        icon: Icons.folder;
+                                        text: folder.name;
+                                        content-color: Theme.text;
+                                        icon-size: 14px;
+                                        label-font-size: Theme.font-label;
+                                        gap: 8px;
+                                        horizontal-stretch: 1;
+                                    }
+                                    AlignedText {
+                                        text: "Folder";
+                                        color: Theme.dim-text;
+                                        label-font-size: Theme.font-body;
+                                        width: 92px;
+                                        overflow: elide;
+                                    }
+                                    AlignedText {
+                                        text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "";
+                                        color: Theme.dim-text;
+                                        label-font-size: Theme.font-body;
+                                        width: 74px;
+                                        overflow: elide;
+                                    }
+                                    AlignedText {
+                                        text: folder.path;
+                                        color: Theme.dim-text;
+                                        label-font-size: Theme.font-caption;
+                                        horizontal-alignment: right;
+                                        width: 220px;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                        }
 
                     for tile[tile-index] in EditorBridge.asset-rows: Rectangle {
                         width: list-canvas.width;
@@ -678,70 +715,101 @@ export component AssetsPanel inherits Rectangle {
                             shown: list-touch.has-hover;
                         }
                     }
+                    }
                 }
 
-                if !EditorBridge.assets-list-view: grid-canvas := Rectangle {
+                if !EditorBridge.assets-list-view: grid-scroll := ScrollView {
                     width: 100%;
                     height: 100%;
                     property <length> tile-w: 96px;
                     property <length> tile-h: 116px;
                     property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
                     property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
-                    property <float> columns: Math.max(1, Math.floor(self.width / self.tile-w));
+                    property <float> columns: Math.max(1, Math.floor(self.visible-width / self.tile-w));
+                    property <float> row-count: Math.ceil(self.item-count / self.columns);
+                    property <length> content-height: self.row-count * self.tile-h;
+                    viewport-width: self.visible-width;
+                    viewport-height: Math.max(self.visible-height, self.content-height);
                     // See list-canvas's guard above (finding X4): the same
                     // per-tile name tooltip can stick past a tile's destroy.
+                    changed viewport-y => {
+                        EditorBridge.tooltip-text = "";
+                    }
                     changed item-count => {
                         EditorBridge.tooltip-text = "";
                     }
 
-                    for folder[idx] in EditorBridge.asset-child-folder-rows: Rectangle {
-                        width: grid-canvas.tile-w;
-                        height: grid-canvas.tile-h;
-                        x: Math.mod(idx, grid-canvas.columns) * grid-canvas.tile-w;
-                        y: Math.floor(idx / grid-canvas.columns) * grid-canvas.tile-h;
-                        border-radius: 3px;
-                        background: folder-grid-touch.has-hover ? Theme.hover-bg : transparent;
-                        border-color: transparent;
-                        border-width: 1px;
-                        folder-grid-touch := TouchArea {
-                            clicked => {
-                                EditorBridge.select-folder(folder.path);
-                            }
-                            VerticalLayout {
-                                padding: 6px;
-                                spacing: Theme.spacing-tight;
-                                AlignedIcon {
-                                    source: Icons.folder;
-                                    tint: Theme.text;
-                                    icon-size: 32px;
-                                    width: 100%;
-                                    height: 60px;
-                                }
-                                Text {
-                                    text: folder.name;
-                                    color: Theme.text;
-                                    font-size: Theme.font-body;
-                                    font-family: Theme.ui-font;
-                                    height: 18px;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                    overflow: elide;
-                                    wrap: no-wrap;
-                                }
-                                Text {
-                                    text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "Folder";
-                                    color: Theme.dim-text;
-                                    font-size: Theme.font-caption;
-                                    font-family: Theme.ui-font;
-                                    height: 18px;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
-                                    overflow: elide;
-                                    wrap: no-wrap;
+                    grid-canvas := Rectangle {
+                        width: grid-scroll.visible-width;
+                        height: grid-scroll.viewport-height;
+                        property <length> tile-w: grid-scroll.tile-w;
+                        property <length> tile-h: grid-scroll.tile-h;
+                        property <int> folder-count: grid-scroll.folder-count;
+                        property <float> columns: grid-scroll.columns;
+
+                        TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            pointer-event(event) => {
+                                if (event.button == PointerEventButton.right
+                                    && event.kind == PointerEventKind.down) {
+                                    EditorBridge.tooltip-text = "";
+                                    browser-ctx.show({
+                                        x: self.absolute-position.x - browser-ctx.absolute-position.x + self.mouse-x,
+                                        y: self.absolute-position.y - browser-ctx.absolute-position.y + self.mouse-y,
+                                    });
                                 }
                             }
                         }
-                    }
+
+                        for folder[idx] in EditorBridge.asset-child-folder-rows: Rectangle {
+                            width: grid-canvas.tile-w;
+                            height: grid-canvas.tile-h;
+                            x: Math.mod(idx, grid-canvas.columns) * grid-canvas.tile-w;
+                            y: Math.floor(idx / grid-canvas.columns) * grid-canvas.tile-h;
+                            border-radius: 3px;
+                            background: folder-grid-touch.has-hover ? Theme.hover-bg : transparent;
+                            border-color: transparent;
+                            border-width: 1px;
+                            folder-grid-touch := TouchArea {
+                                clicked => {
+                                    EditorBridge.select-folder(folder.path);
+                                }
+                                VerticalLayout {
+                                    padding: 6px;
+                                    spacing: Theme.spacing-tight;
+                                    AlignedIcon {
+                                        source: Icons.folder;
+                                        tint: Theme.text;
+                                        icon-size: 32px;
+                                        width: 100%;
+                                        height: 60px;
+                                    }
+                                    Text {
+                                        text: folder.name;
+                                        color: Theme.text;
+                                        font-size: Theme.font-body;
+                                        font-family: Theme.ui-font;
+                                        height: 18px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        wrap: no-wrap;
+                                    }
+                                    Text {
+                                        text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "Folder";
+                                        color: Theme.dim-text;
+                                        font-size: Theme.font-caption;
+                                        font-family: Theme.ui-font;
+                                        height: 18px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        wrap: no-wrap;
+                                    }
+                                }
+                            }
+                        }
 
                     for tile[idx] in EditorBridge.asset-rows: Rectangle {
                         property <int> item-index: idx + grid-canvas.folder-count;
@@ -841,6 +909,7 @@ export component AssetsPanel inherits Rectangle {
                             text: tile.name;
                             shown: grid-touch.has-hover;
                         }
+                    }
                     }
                 }
             }

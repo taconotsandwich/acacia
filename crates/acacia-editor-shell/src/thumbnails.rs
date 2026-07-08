@@ -88,7 +88,7 @@ pub(crate) fn is_image_path(path: &str) -> bool {
 
 fn decode_thumbnail(project_path: &str, asset_path: &str) -> Option<Image> {
     let source = asset_path.split('#').next().unwrap_or(asset_path);
-    let full = Path::new(project_path).join("assets").join(source);
+    let full = project_asset_source_path(project_path, source);
     let decoded = image::open(&full).ok()?;
     let thumb = decoded.thumbnail(THUMB_SIZE, THUMB_SIZE).to_rgba8();
     let (width, height) = (thumb.width(), thumb.height());
@@ -131,7 +131,7 @@ pub(crate) fn is_video_asset(kind: &str, path: &str) -> bool {
 #[cfg(feature = "editor-package-acacia-video")]
 fn decode_video_poster(project_path: &str, asset_path: &str) -> Option<Image> {
     let source = asset_path.split('#').next().unwrap_or(asset_path);
-    let full = Path::new(project_path).join("assets").join(source);
+    let full = project_asset_source_path(project_path, source);
     let bytes = std::fs::read(&full).ok()?;
     let clip = acacia_video::VideoClip::from_bytes(&bytes).ok()?;
     let frame = clip.frames.first()?;
@@ -151,6 +151,11 @@ fn decode_video_poster(project_path: &str, asset_path: &str) -> Option<Image> {
     }
     let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(thumb.as_raw(), width, height);
     Some(Image::from_rgba8(buffer))
+}
+
+fn project_asset_source_path(project_path: &str, source: &str) -> std::path::PathBuf {
+    let source = source.strip_prefix("assets/").unwrap_or(source);
+    Path::new(project_path).join("assets").join(source)
 }
 
 /// A stable color per asset kind so placeholders read as distinct categories.
@@ -210,7 +215,7 @@ mod tests {
         img.save(dir.join("red.png")).unwrap();
 
         let cache = ThumbnailCache::default();
-        let asset = AssetEntry::new("id1", "red.png", "Texture", "textures/red.png")
+        let asset = AssetEntry::new("id1", "red.png", "Texture", "assets/textures/red.png")
             .with_import_fingerprint("fp1");
         let thumb = cache.thumbnail_for(&asset, project.to_str().unwrap());
         // Aspect-preserving fit within 64x64: width clamps to 64, height to 32.
