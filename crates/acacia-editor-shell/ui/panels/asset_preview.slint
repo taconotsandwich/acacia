@@ -1,15 +1,45 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
+import { Icons } from "../icons.slint";
 import { FlatButton, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
 
 export component AssetPreviewPanel inherits Rectangle {
     background: Theme.panel-bg;
+    property <float> preview-scale: 1.0;
+    property <length> pan-x: 0px;
+    property <length> pan-y: 0px;
+    property <length> last-pan-x: 0px;
+    property <length> last-pan-y: 0px;
+    property <length> preview-image-width: preview-cell.width * root.preview-scale;
+    property <length> preview-image-height: preview-cell.height * root.preview-scale;
+    property <length> max-pan-x: Math.max(0px, (root.preview-image-width - preview-cell.width) / 2);
+    property <length> max-pan-y: Math.max(0px, (root.preview-image-height - preview-cell.height) / 2);
     property <length> mode-strip-height: EditorBridge.asset-preview-ui-document
         ? Theme.row-height
         : 0px;
     property <length> info-strip-height: (EditorBridge.asset-preview-detail != "" || EditorBridge.asset-preview-message != "")
         ? 44px
         : 0px;
+
+    function set-preview-scale(value: float) {
+        root.preview-scale = Math.clamp(value, 1.0, 8.0);
+        root.clamp-pan();
+    }
+
+    function zoom-preview(step: float) {
+        root.set-preview-scale(root.preview-scale * step);
+    }
+
+    function reset-preview-transform() {
+        root.preview-scale = 1.0;
+        root.pan-x = 0px;
+        root.pan-y = 0px;
+    }
+
+    function clamp-pan() {
+        root.pan-x = Math.clamp(root.pan-x, -root.max-pan-x, root.max-pan-x);
+        root.pan-y = Math.clamp(root.pan-y, -root.max-pan-y, root.max-pan-y);
+    }
 
     PanelScopeHeader {
         x: 0;
@@ -134,8 +164,90 @@ export component AssetPreviewPanel inherits Rectangle {
             visible: EditorBridge.asset-preview-has-preview;
             source: EditorBridge.asset-preview-frame;
             image-fit: contain;
+            width: root.preview-image-width;
+            height: root.preview-image-height;
+            x: (parent.width - self.width) / 2 + root.pan-x;
+            y: (parent.height - self.height) / 2 + root.pan-y;
+        }
+
+        if EditorBridge.asset-preview-has-preview: TouchArea {
             width: 100%;
             height: 100%;
+            mouse-cursor: root.preview-scale > 1.0 ? MouseCursor.grab : MouseCursor.default;
+
+            pointer-event(event) => {
+                if (event.button == PointerEventButton.left
+                    && event.kind == PointerEventKind.down) {
+                    root.last-pan-x = self.mouse-x;
+                    root.last-pan-y = self.mouse-y;
+                } else if (event.kind == PointerEventKind.cancel) {
+                    root.clamp-pan();
+                }
+            }
+
+            moved => {
+                if (self.pressed && root.preview-scale > 1.0) {
+                    root.pan-x = root.pan-x + self.mouse-x - root.last-pan-x;
+                    root.pan-y = root.pan-y + self.mouse-y - root.last-pan-y;
+                    root.last-pan-x = self.mouse-x;
+                    root.last-pan-y = self.mouse-y;
+                    root.clamp-pan();
+                }
+            }
+
+            scroll-event(event) => {
+                if (event.delta-y > 0px) {
+                    root.zoom-preview(1.12);
+                } else if (event.delta-y < 0px) {
+                    root.zoom-preview(1.0 / 1.12);
+                }
+                accept
+            }
+        }
+
+        if EditorBridge.asset-preview-has-preview: Rectangle {
+            x: Math.max(Theme.content-inset, parent.width - self.width - Theme.content-inset);
+            y: Theme.content-inset;
+            width: controls.preferred-width + 8px;
+            height: Theme.field-height + 8px;
+            border-radius: Theme.control-radius;
+            border-width: 1px;
+            border-color: Theme.soft-border;
+            background: #111111d8;
+            clip: true;
+
+            controls := HorizontalLayout {
+                x: 4px;
+                y: 4px;
+                height: Theme.field-height;
+                spacing: 2px;
+
+                FlatButton {
+                    text: "-";
+                    tooltip: "Zoom Out";
+                    control-height: Theme.field-height;
+                    enabled: root.preview-scale > 1.0;
+                    clicked => {
+                        root.zoom-preview(1.0 / 1.12);
+                    }
+                }
+                FlatButton {
+                    text: "\{Math.round(root.preview-scale * 100)}%";
+                    tooltip: "Reset Zoom";
+                    control-height: Theme.field-height;
+                    clicked => {
+                        root.reset-preview-transform();
+                    }
+                }
+                FlatButton {
+                    icon: Icons.plus;
+                    tooltip: "Zoom In";
+                    control-height: Theme.field-height;
+                    clicked => {
+                        root.zoom-preview(1.12);
+                    }
+                }
+            }
         }
 
         if !EditorBridge.asset-preview-has-preview: Rectangle {
