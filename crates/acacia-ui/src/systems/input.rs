@@ -388,7 +388,6 @@ pub fn ui_input_system(world: &mut World) {
 
         // Hit-test: depth-first order means later (deeper) nodes overwrite earlier ones
         let hovered_node = canvas_position.and_then(|position| hit_test_canvas_at(state, position));
-
         if state.hovered_node != hovered_node {
             if let Some(previous) = state.hovered_node {
                 push_ui_event(

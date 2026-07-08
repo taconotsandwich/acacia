@@ -564,6 +564,43 @@ fn scaled_overlay_state(reference_resolution: [f32; 2]) -> UICanvasState {
 }
 
 #[test]
+fn canvas_state_layout_root_follows_dom_root() {
+    let mut dom = DomTree::new();
+    dom.add_node(0, "head");
+    let body = dom.add_node(0, "body");
+    dom.root = body;
+    let document = crate::document::UIDocument {
+        dom,
+        stylesheets: Vec::new(),
+        css_hrefs: Vec::new(),
+    };
+
+    let state = build_canvas_state_from_doc(
+        &document,
+        None,
+        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        CanvasScaleMode::ConstantPixelSize,
+        PRIMARY_WINDOW_ID,
+        0,
+        None,
+        None,
+        [960.0, 540.0],
+        CanvasScreenMatchMode::MatchWidthOrHeight,
+        0.5,
+        100.0,
+        [1.0, 1.0],
+        false,
+        false,
+    );
+
+    let root = state
+        .layout_tree
+        .root()
+        .expect("canvas layout tree should have a root");
+    assert_eq!(state.layout_tree.node_data(root).dom_index, body);
+}
+
+#[test]
 fn scaled_overlay_pointer_maps_viewport_position_to_canvas_layout() {
     let state = scaled_overlay_state([1344.0, 768.0]);
     let mut sizes = HashMap::new();

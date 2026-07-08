@@ -48,6 +48,10 @@ impl LayoutTree {
         node
     }
 
+    pub fn set_root(&mut self, node: taffy::NodeId) {
+        self.root = Some(node);
+    }
+
     pub fn add_child(&mut self, parent: taffy::NodeId, child: taffy::NodeId) {
         self.inner
             .add_child(parent, child)

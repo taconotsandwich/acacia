@@ -226,6 +226,9 @@ pub fn build_canvas_state_from_doc(
         let taffy_id = layout_tree.add_node(style, i as u32);
         dom.nodes[i].taffy_node = Some(taffy_id);
     }
+    if let Some(root_taffy) = dom.nodes[dom.root as usize].taffy_node {
+        layout_tree.set_root(root_taffy);
+    }
 
     for i in 0..dom.nodes.len() {
         for &child_idx in &dom.nodes[i].children {
