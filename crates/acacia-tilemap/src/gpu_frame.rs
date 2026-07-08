@@ -30,6 +30,7 @@ impl TilemapRenderResourceKey {
 }
 
 pub struct TilemapGpuDraw {
+    pub(crate) prepared_index: usize,
     pub(crate) cell_count: u32,
     pub(crate) info_tiles_bind_group: Arc<wgpu::BindGroup>,
     pub(crate) atlas_bind_group: Arc<wgpu::BindGroup>,
@@ -81,7 +82,7 @@ impl TilemapGpuPreparedFrame {
 
         self.draws.clear();
         let mut live_atlases = HashSet::new();
-        for collected in &prepared.tilemaps {
+        for (prepared_index, collected) in prepared.tilemaps.iter().enumerate() {
             let cell_count = collected.tile_buffer.len();
             if cell_count == 0 {
                 continue;
@@ -128,6 +129,7 @@ impl TilemapGpuPreparedFrame {
                 };
 
             self.draws.push(TilemapGpuDraw {
+                prepared_index,
                 cell_count: cell_count as u32,
                 info_tiles_bind_group,
                 atlas_bind_group,

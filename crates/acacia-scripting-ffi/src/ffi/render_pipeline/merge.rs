@@ -6,10 +6,11 @@ use acacia_scripting_core::StatusCode;
 use super::builtin_feature;
 
 /// Authored rendering paths that the additive merge understands. Mirrors the
-/// managed `AcaciaRenderingPath` enum (0=Forward, 1=ForwardPlus, 2=Deferred).
+/// managed `AcaciaRenderingPath` enum.
 const RENDERING_PATH_FORWARD: i64 = 0;
 const RENDERING_PATH_FORWARD_PLUS: i64 = 1;
 const RENDERING_PATH_DEFERRED: i64 = 2;
+const RENDERING_PATH_FORWARD_2D: i64 = 3;
 
 /// Canonical pipeline ordering rank for a builtin feature id. Lower ranks sort
 /// earlier. Derived from the same ordering knowledge `validate_initial_arp_order`
@@ -39,6 +40,7 @@ pub(super) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::color_grading" => 140,
         "acacia::tonemap" => 150,
         "acacia::anti_aliasing" => 160,
+        "acacia::render2d" => 165,
         "acacia::ui_world_space" => 170,
         "acacia::ui_screen_camera" => 180,
         "acacia::ui_overlay" => 190,
@@ -86,15 +88,23 @@ fn validate_rendering_path(
     let info = pipeline.feature_info();
     let baseline_is_deferred = info.iter().any(|f| f.id == "acacia::gbuffer")
         && info.iter().any(|f| f.id == "acacia::deferred_lighting");
+    let baseline_is_2d = info.iter().any(|f| f.id == "acacia::render2d")
+        && !info.iter().any(|f| f.id == "acacia::opaque_unlit")
+        && !baseline_is_deferred;
     let baseline_label = if baseline_is_deferred {
         "deferred"
+    } else if baseline_is_2d {
+        "forward2d"
     } else {
         "forward"
     };
 
     let path_matches = match path {
         RENDERING_PATH_DEFERRED => baseline_is_deferred,
-        RENDERING_PATH_FORWARD | RENDERING_PATH_FORWARD_PLUS => !baseline_is_deferred,
+        RENDERING_PATH_FORWARD | RENDERING_PATH_FORWARD_PLUS => {
+            !baseline_is_deferred && !baseline_is_2d
+        }
+        RENDERING_PATH_FORWARD_2D => baseline_is_2d,
         _ => false,
     };
 
@@ -105,6 +115,7 @@ fn validate_rendering_path(
             RENDERING_PATH_FORWARD => "Forward".to_string(),
             RENDERING_PATH_FORWARD_PLUS => "ForwardPlus".to_string(),
             RENDERING_PATH_DEFERRED => "Deferred".to_string(),
+            RENDERING_PATH_FORWARD_2D => "Forward2D".to_string(),
             other => format!("rendering_path={other}"),
         };
         Err(format!(

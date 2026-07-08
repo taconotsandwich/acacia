@@ -4,15 +4,9 @@ use super::pipeline::EditorViewportPipeline;
 
 pub fn add_plugins(app: &mut App) {
     app.add_plugin(acacia_tilemap::TilemapPlugin);
-    app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
+    app.add_plugin(acacia_tilemap::TilemapRenderPrepPlugin);
 }
 
-pub fn remove_pipeline_features(pipeline: &mut EditorViewportPipeline<'_>) {
-    pipeline.remove_required_feature("acacia::tilemap", "tilemap rendering");
-}
+pub fn remove_pipeline_features(_pipeline: &mut EditorViewportPipeline<'_>) {}
 
-pub fn add_pipeline_features(pipeline: &mut EditorViewportPipeline<'_>) {
-    pipeline.add_feature(Box::new(acacia_tilemap::TilemapRenderFeature::with_target(
-        "ldr",
-    )));
-}
+pub fn add_pipeline_features(_pipeline: &mut EditorViewportPipeline<'_>) {}

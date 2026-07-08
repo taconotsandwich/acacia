@@ -8,12 +8,13 @@ pub(super) fn add_package_render_plugins(app: &mut App, config: &RuntimeConfig) 
     #[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
     if config.has_package("acacia-render2d") {
         app.add_plugin(acacia_tilemap::TilemapPlugin);
-        app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
+        app.add_plugin(acacia_tilemap::TilemapRenderPrepPlugin);
         #[cfg(feature = "acacia-light2d")]
         if config.has_package("acacia-light2d") {
             app.add_plugin(acacia_light2d::Light2DPlugin);
         }
-        app.add_plugin(acacia_render2d::SpriteRenderPlugin);
+        app.add_plugin(acacia_render2d::SpriteRenderPrepPlugin);
+        app.add_plugin(acacia_tilemap::Render2DPlugin);
         #[cfg(feature = "internal-window")]
         app.add_exclusive_system(
             acacia_ecs::Phase::EarlyUpdate,

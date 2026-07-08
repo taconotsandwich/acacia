@@ -14,6 +14,14 @@ use crate::render_feature::{SpriteRenderFeature, SPRITE_COLOR_TARGET};
 use crate::render_resources::register_lazy_init_system;
 use crate::view_uniform::register_view_uniform_system;
 
+pub struct SpriteRenderPrepPlugin;
+
+impl Plugin for SpriteRenderPrepPlugin {
+    fn build(&self, app: &mut App) {
+        register_sprite_render_prep(app);
+    }
+}
+
 /// Adds `SpriteRenderFeature` to the active `RenderPipeline` resource (if
 /// present) and registers the lazy-init system that builds the cached GPU
 /// `SpriteRenderResources` once `GpuDevice` is available. Both are no-ops
@@ -30,11 +38,15 @@ impl Plugin for SpriteRenderPlugin {
                 "SpriteRenderPlugin: RenderPipeline resource missing; sprite render feature not registered"
             );
         }
-        register_lazy_init_system(app);
-        register_view_uniform_system(app);
-        register_atlas_upload_system(app);
-        register_frame_prep_system(app);
+        register_sprite_render_prep(app);
     }
+}
+
+fn register_sprite_render_prep(app: &mut App) {
+    register_lazy_init_system(app);
+    register_view_uniform_system(app);
+    register_atlas_upload_system(app);
+    register_frame_prep_system(app);
 }
 
 #[cfg(feature = "lighting-2d")]
@@ -124,6 +136,15 @@ mod tests {
              features: {ids:?}"
         );
         assert_eq!(pipeline.feature_count(), 1);
+    }
+
+    #[test]
+    fn prep_plugin_does_not_register_feature() {
+        let mut app = App::new();
+        app.add_resource(RenderPipeline::new());
+        app.add_plugin(SpriteRenderPrepPlugin);
+        let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
+        assert_eq!(pipeline.feature_count(), 0);
     }
 
     #[test]

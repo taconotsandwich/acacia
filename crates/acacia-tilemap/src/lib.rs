@@ -47,6 +47,7 @@ pub mod hydration;
 pub mod loader;
 pub mod pipeline;
 pub mod plugin;
+pub mod render2d_feature;
 pub mod render_feature;
 pub mod render_plugin;
 pub mod render_resources;
@@ -73,8 +74,9 @@ pub use pipeline::{
     TilemapPipelineDescriptor,
 };
 pub use plugin::TilemapPlugin;
+pub use render2d_feature::{Render2DFeature, RENDER2D_FEATURE_ID};
 pub use render_feature::{TilemapRenderFeature, TILEMAP_FEATURE_ID};
-pub use render_plugin::TilemapRenderPlugin;
+pub use render_plugin::{Render2DPlugin, TilemapRenderPlugin, TilemapRenderPrepPlugin};
 pub use render_resources::{prepare_tilemap_render_resources_system, TilemapRenderResources};
 pub use sort::encode_tilemap_sort_key;
 pub use tile_data::{ReservedTileId, TileData, TileDataLoader, EMPTY_TILE};

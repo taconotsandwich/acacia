@@ -13,6 +13,7 @@ use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{FrameTarget, PipelineSlot, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
 use acacia_render2d::{atlas_bind_group_layout, view_bind_group_layout};
 
+use crate::render2d_feature::RENDER2D_FEATURE_ID;
 use crate::render_feature::TILEMAP_FEATURE_ID;
 
 use crate::pipeline::{
@@ -127,7 +128,7 @@ fn tilemap_target_format(
         if let Some(feature) = pipeline
             .feature_info()
             .into_iter()
-            .find(|feature| feature.id == TILEMAP_FEATURE_ID)
+            .find(|feature| feature.id == RENDER2D_FEATURE_ID || feature.id == TILEMAP_FEATURE_ID)
         {
             if feature
                 .produces

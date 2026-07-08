@@ -243,6 +243,7 @@ public class ProjectSettingsTests
     [InlineData(AcaciaRenderingPath.Forward, 0)]
     [InlineData(AcaciaRenderingPath.ForwardPlus, 1)]
     [InlineData(AcaciaRenderingPath.Deferred, 2)]
+    [InlineData(AcaciaRenderingPath.Forward2D, 3)]
     public void AcaciaRendererAsset_ToPipelineConfigTomlEmitsRenderingPath(
         AcaciaRenderingPath path, int expected)
     {
@@ -497,6 +498,56 @@ public class ProjectSettingsTests
         };
 
         Assert.Empty(s.Validate());
+    }
+
+    [Fact]
+    public void AcaciaRendererAsset_ValidateAcceptsForward2DFeatureSet()
+    {
+        DataBridge.ClearCache();
+        var render2dId = AssetId.New();
+        var overlayId = AssetId.New();
+        var compositeId = AssetId.New();
+        LoadDataAsset(
+            render2dId.ToString(),
+            "type = \"AcaciaRender2DFeature\"");
+        LoadDataAsset(
+            overlayId.ToString(),
+            "type = \"AcaciaUiOverlayFeature\"\norder = 1");
+        LoadDataAsset(
+            compositeId.ToString(),
+            "type = \"AcaciaCompositeFeature\"\norder = 2");
+        var s = new AcaciaRendererAsset
+        {
+            RenderingPath = AcaciaRenderingPath.Forward2D,
+            feature_assets = new[] { render2dId.ToString(), overlayId.ToString(), compositeId.ToString() },
+        };
+
+        Assert.Empty(s.Validate());
+    }
+
+    [Fact]
+    public void AcaciaRendererAsset_ValidateRejectsForward2DWorldUiWithoutDepth()
+    {
+        DataBridge.ClearCache();
+        var render2dId = AssetId.New();
+        var worldUiId = AssetId.New();
+        var compositeId = AssetId.New();
+        LoadDataAsset(
+            render2dId.ToString(),
+            "type = \"AcaciaRender2DFeature\"");
+        LoadDataAsset(
+            worldUiId.ToString(),
+            "type = \"AcaciaUiWorldSpaceFeature\"\norder = 1");
+        LoadDataAsset(
+            compositeId.ToString(),
+            "type = \"AcaciaCompositeFeature\"\norder = 2");
+        var s = new AcaciaRendererAsset
+        {
+            RenderingPath = AcaciaRenderingPath.Forward2D,
+            feature_assets = new[] { render2dId.ToString(), worldUiId.ToString(), compositeId.ToString() },
+        };
+
+        Assert.Contains(s.Validate(), d => d.Code == "ACRP109" && d.Message.Contains("depth:depth", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -888,6 +939,7 @@ public class ProjectSettingsTests
             new AcaciaColorGradingFeature(),
             new AcaciaAntiAliasingFeature(),
             new AcaciaTonemapFeature(),
+            new AcaciaRender2DFeature(),
             new AcaciaUiOverlayFeature(),
             new AcaciaUiScreenCameraFeature(),
             new AcaciaUiWorldSpaceFeature(),
@@ -919,6 +971,7 @@ public class ProjectSettingsTests
                 AcaciaRenderFeatureIds.ColorGrading,
                 AcaciaRenderFeatureIds.AntiAliasing,
                 AcaciaRenderFeatureIds.Tonemap,
+                AcaciaRenderFeatureIds.Render2D,
                 AcaciaRenderFeatureIds.UiOverlay,
                 AcaciaRenderFeatureIds.UiScreenCamera,
                 AcaciaRenderFeatureIds.UiWorldSpace,
@@ -943,6 +996,7 @@ public class ProjectSettingsTests
         Assert.True(new AcaciaColorGradingFeature().IsNativeBacked);
         Assert.True(new AcaciaAntiAliasingFeature().IsNativeBacked);
         Assert.True(new AcaciaTonemapFeature().IsNativeBacked);
+        Assert.True(new AcaciaRender2DFeature().IsNativeBacked);
         Assert.True(new AcaciaUiOverlayFeature().IsNativeBacked);
         Assert.True(new AcaciaUiScreenCameraFeature().IsNativeBacked);
         Assert.True(new AcaciaUiWorldSpaceFeature().IsNativeBacked);

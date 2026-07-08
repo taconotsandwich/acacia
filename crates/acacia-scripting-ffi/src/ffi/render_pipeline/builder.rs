@@ -28,6 +28,7 @@ pub(super) fn is_initial_native_feature(id: &str) -> bool {
             | "acacia::color_grading"
             | "acacia::anti_aliasing"
             | "acacia::tonemap"
+            | "acacia::render2d"
             | "acacia::ui_overlay"
             | "acacia::ui_screen_camera"
             | "acacia::ui_world_space"
@@ -222,6 +223,13 @@ fn validate_initial_arp_order(config: &PipelineConfig) -> Result<(), String> {
     require_feature_before(config, "acacia::opaque_unlit", "acacia::transparent")?;
     require_feature_before(config, "acacia::skybox", "acacia::transparent")?;
     require_feature_before(config, "acacia::transparent", "acacia::tonemap")?;
+    if config.rendering_path != Some(3) {
+        require_feature_before(config, "acacia::tonemap", "acacia::render2d")?;
+    }
+    require_feature_before(config, "acacia::render2d", "acacia::ui_world_space")?;
+    require_feature_before(config, "acacia::render2d", "acacia::ui_screen_camera")?;
+    require_feature_before(config, "acacia::render2d", "acacia::ui_overlay")?;
+    require_feature_before(config, "acacia::render2d", "acacia::composite")?;
     require_feature_before(config, "acacia::tonemap", "acacia::ui_screen_camera")?;
     require_feature_before(config, "acacia::tonemap", "acacia::ui_overlay")?;
     require_feature_before(config, "acacia::ui_screen_camera", "acacia::composite")?;

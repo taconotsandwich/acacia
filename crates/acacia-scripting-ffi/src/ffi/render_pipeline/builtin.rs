@@ -151,6 +151,10 @@ pub(super) fn builtin_feature(
                 },
             )))
         }
+        #[cfg(feature = "acacia-render2d")]
+        "acacia::render2d" => Ok(Box::new(acacia_tilemap::Render2DFeature::with_target(
+            "ldr",
+        ))),
         #[cfg(feature = "acacia-ui")]
         "acacia::ui_overlay" => Ok(Box::new(UiOverlayFeature)),
         #[cfg(feature = "acacia-ui")]

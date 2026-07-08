@@ -75,7 +75,7 @@ pub use rect2::Rect2;
 pub use render_feature::{
     collect_sprites, CollectedFrame, CollectedSprite, SpriteRenderFeature, SPRITE_NORMAL_TARGET,
 };
-pub use render_plugin::SpriteRenderPlugin;
+pub use render_plugin::{SpriteRenderPlugin, SpriteRenderPrepPlugin};
 pub use render_resources::SpriteRenderResources;
 pub use renderer::{
     PivotMode, SpriteRenderer2D, SpriteRendererFlags, FLAG_FLIP_X, FLAG_FLIP_Y,

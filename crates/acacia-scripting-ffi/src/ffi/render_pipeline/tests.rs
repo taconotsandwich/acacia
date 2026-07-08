@@ -250,6 +250,35 @@ enabled = true
     clear_world_ptr();
 }
 
+#[cfg(feature = "acacia-render2d")]
+#[test]
+fn apply_config_accepts_forward2d_render_pipeline() {
+    let mut world = setup_empty();
+    set_world_ptr(&mut world as *mut World);
+
+    let config = br#"type = "AcaciaRendererAsset"
+rendering_path = 3
+
+[[features]]
+id = "acacia::render2d"
+enabled = true
+
+[[features]]
+id = "acacia::composite"
+enabled = true
+"#;
+
+    let status =
+        unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
+    assert_eq!(feature_id(0), "acacia::render2d");
+    assert_eq!(feature_id(1), "acacia::composite");
+
+    clear_world_ptr();
+}
+
 #[test]
 fn apply_config_preserves_plugin_features_with_enabled_state() {
     clear_world_ptr();

@@ -132,23 +132,18 @@ mod tests {
         };
 
         let tonemap = pos("acacia::tonemap");
-        let tilemap = pos("acacia::tilemap");
-        let sprite = pos("acacia::render2d");
+        let render2d = pos("acacia::render2d");
         let world_ui = pos("acacia::ui_world_space");
         let camera_ui = pos("acacia::ui_screen_camera");
         let ui = pos("acacia::ui_overlay");
         let composite = pos("acacia::composite");
 
         assert!(
-            tonemap < tilemap,
-            "tilemap must draw into LDR after tonemap, got {ids:?}"
+            tonemap < render2d,
+            "2D world must draw into LDR after tonemap, got {ids:?}"
         );
         assert!(
-            tonemap < sprite,
-            "sprite must draw into LDR after tonemap, got {ids:?}"
-        );
-        assert!(
-            tilemap < world_ui && sprite < world_ui,
+            render2d < world_ui,
             "world-space UI must draw after 2D world content, got {ids:?}"
         );
         assert!(
@@ -156,7 +151,7 @@ mod tests {
             "camera-space UI must draw after world-space UI, got {ids:?}"
         );
         assert!(
-            tilemap < camera_ui && sprite < camera_ui,
+            render2d < camera_ui,
             "camera-space UI must draw after 2D world content, got {ids:?}"
         );
         assert!(
@@ -187,14 +182,13 @@ mod tests {
                 .unwrap_or_else(|| panic!("missing render feature {id} in {ids:?}"))
         };
 
-        let tilemap = pos("acacia::tilemap");
-        let sprite = pos("acacia::render2d");
+        let render2d = pos("acacia::render2d");
         let cutscene = pos("acacia::video_cutscene");
         let ui = pos("acacia::ui_overlay");
         let composite = pos("acacia::composite");
 
         assert!(
-            tilemap < cutscene && sprite < cutscene,
+            render2d < cutscene,
             "cutscene must draw over the 2D world content, got {ids:?}"
         );
         assert!(

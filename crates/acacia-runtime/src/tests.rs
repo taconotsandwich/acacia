@@ -189,7 +189,7 @@ fn y_sort_scale_defaults_to_one_when_unconfigured() {
 
 #[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
 #[test]
-fn runtime_2d_group_draws_tilemaps_before_sprites() {
+fn runtime_2d_group_registers_unified_render2d_feature() {
     let config = runtime_2d_config();
 
     let mut app = App::new();
@@ -199,18 +199,18 @@ fn runtime_2d_group_draws_tilemaps_before_sprites() {
 
     let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
     let features: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
-    let tilemap = features
+    let render2d_count = features
         .iter()
-        .position(|id| *id == "acacia::tilemap")
-        .expect("runtime 2D group should register tilemap rendering");
-    let sprite = features
-        .iter()
-        .position(|id| *id == "acacia::render2d")
-        .expect("runtime 2D group should register sprite rendering");
+        .filter(|id| **id == "acacia::render2d")
+        .count();
 
+    assert_eq!(
+        render2d_count, 1,
+        "runtime 2D group must register one unified 2D feature; features: {features:?}"
+    );
     assert!(
-        tilemap < sprite,
-        "runtime 2D group must render tilemaps before sprites; features: {features:?}"
+        !features.contains(&"acacia::tilemap"),
+        "runtime 2D group should not register a separate tilemap render feature; features: {features:?}"
     );
 }
 

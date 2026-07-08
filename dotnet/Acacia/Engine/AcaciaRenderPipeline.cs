@@ -10,6 +10,7 @@ public enum AcaciaRenderingPath
     Forward = 0,
     ForwardPlus = 1,
     Deferred = 2,
+    Forward2D = 3,
 }
 
 public enum AcaciaMsaaSampleCount
@@ -111,6 +112,7 @@ internal static class AcaciaRenderFeatureIdValues
     internal const string ColorGrading = "acacia::color_grading";
     internal const string AntiAliasing = "acacia::anti_aliasing";
     internal const string Tonemap = "acacia::tonemap";
+    internal const string Render2D = "acacia::render2d";
     internal const string UiOverlay = "acacia::ui_overlay";
     internal const string UiScreenCamera = "acacia::ui_screen_camera";
     internal const string UiWorldSpace = "acacia::ui_world_space";
@@ -140,6 +142,7 @@ public static class AcaciaRenderFeatureIds
     public static AcaciaRenderFeatureId ColorGrading { get; } = new(AcaciaRenderFeatureIdValues.ColorGrading);
     public static AcaciaRenderFeatureId AntiAliasing { get; } = new(AcaciaRenderFeatureIdValues.AntiAliasing);
     public static AcaciaRenderFeatureId Tonemap { get; } = new(AcaciaRenderFeatureIdValues.Tonemap);
+    public static AcaciaRenderFeatureId Render2D { get; } = new(AcaciaRenderFeatureIdValues.Render2D);
     public static AcaciaRenderFeatureId UiOverlay { get; } = new(AcaciaRenderFeatureIdValues.UiOverlay);
     public static AcaciaRenderFeatureId UiScreenCamera { get; } = new(AcaciaRenderFeatureIdValues.UiScreenCamera);
     public static AcaciaRenderFeatureId UiWorldSpace { get; } = new(AcaciaRenderFeatureIdValues.UiWorldSpace);
@@ -376,6 +379,9 @@ public class AcaciaRendererAsset : AcaciaData
 
     internal static string CreateDeferredDefaultConfigToml(bool includeUi = true) =>
         CreateDefaultConfigToml(AcaciaRenderingPath.Deferred, includeUi);
+
+    internal static string CreateForward2DDefaultConfigToml(bool includeUi = true) =>
+        CreateDefaultConfigToml(AcaciaRenderingPath.Forward2D, includeUi);
 
     public IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
     {
@@ -638,6 +644,12 @@ public class AcaciaRendererAsset : AcaciaData
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Skybox, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Skybox, AcaciaRenderFeatureIds.Tonemap, diagnostics);
+        if (rendering_path != AcaciaRenderingPath.Forward2D)
+            RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.Render2D, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.UiWorldSpace, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.UiScreenCamera, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.UiOverlay, diagnostics);
+        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.Composite, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.UiWorldSpace, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.UiScreenCamera, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.UiOverlay, diagnostics);
@@ -727,6 +739,7 @@ public class AcaciaRendererAsset : AcaciaData
             AcaciaRenderFeatureIdValues.ColorGrading => true,
             AcaciaRenderFeatureIdValues.AntiAliasing => true,
             AcaciaRenderFeatureIdValues.Tonemap => true,
+            AcaciaRenderFeatureIdValues.Render2D => true,
             AcaciaRenderFeatureIdValues.UiOverlay => true,
             AcaciaRenderFeatureIdValues.UiScreenCamera => true,
             AcaciaRenderFeatureIdValues.UiWorldSpace => true,
@@ -754,6 +767,7 @@ public class AcaciaRendererAsset : AcaciaData
             AcaciaRenderFeatureIdValues.ColorGrading => true,
             AcaciaRenderFeatureIdValues.AntiAliasing => true,
             AcaciaRenderFeatureIdValues.Tonemap => true,
+            AcaciaRenderFeatureIdValues.Render2D => true,
             AcaciaRenderFeatureIdValues.UiOverlay => true,
             AcaciaRenderFeatureIdValues.UiScreenCamera => true,
             AcaciaRenderFeatureIdValues.UiWorldSpace => true,
@@ -783,6 +797,11 @@ public class AcaciaRendererAsset : AcaciaData
                 AcaciaRenderFeatureIds.GBuffer,
                 AcaciaRenderFeatureIds.DeferredLighting,
                 AcaciaRenderFeatureIds.Tonemap,
+                AcaciaRenderFeatureIds.Composite,
+            },
+            AcaciaRenderingPath.Forward2D => new[]
+            {
+                AcaciaRenderFeatureIds.Render2D,
                 AcaciaRenderFeatureIds.Composite,
             },
             _ => Array.Empty<AcaciaRenderFeatureId>(),
@@ -956,6 +975,11 @@ public class AcaciaRendererAsset : AcaciaData
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
             },
+            AcaciaRenderFeatureIdValues.Render2D => new[]
+            {
+                new PipelineSlot(PipelineSlotKind.Color, "ldr"),
+                new PipelineSlot(PipelineSlotKind.Color, "sprite_normal"),
+            },
             AcaciaRenderFeatureIdValues.AntiAliasing => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "anti_aliased_ldr"),
@@ -1033,6 +1057,15 @@ public class AcaciaRendererAsset : AcaciaData
         var sb = new StringBuilder();
         sb.AppendLine("type = \"AcaciaRendererAsset\"");
         renderer.AppendRenderTargetSettings(sb);
+
+        if (renderingPath == AcaciaRenderingPath.Forward2D)
+        {
+            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Render2D);
+            if (includeUi)
+                AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.UiOverlay);
+            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Composite);
+            return sb.ToString();
+        }
 
         AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.ShadowCsm, "atlas_size = 2048, cascade_count = 4, max_distance = 100.0, depth_bias = 0.005, slope_bias = 1.5, normal_bias = 0.02, filter_radius = 1, cascade_split_lambda = 0.5, quality = 1");
         if (renderingPath == AcaciaRenderingPath.ForwardPlus)
@@ -1942,6 +1975,12 @@ public sealed class AcaciaTonemapFeature : AcaciaRendererFeatureAsset
     }
 }
 
+public sealed class AcaciaRender2DFeature : AcaciaRendererFeatureAsset
+{
+    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Render2D;
+    public override string DisplayName => "2D Renderer";
+}
+
 public sealed class AcaciaUiOverlayFeature : AcaciaRendererFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.UiOverlay;
@@ -2146,6 +2185,9 @@ public static class AcaciaRenderPipeline
 
     public static void ApplyDefaultDeferred(bool includeUi = true) =>
         ApplyConfigToml(AcaciaRendererAsset.CreateDeferredDefaultConfigToml(includeUi));
+
+    public static void ApplyDefaultForward2D(bool includeUi = true) =>
+        ApplyConfigToml(AcaciaRendererAsset.CreateForward2DDefaultConfigToml(includeUi));
 
     public static AcaciaRendererAsset LoadProjectRenderer()
     {
