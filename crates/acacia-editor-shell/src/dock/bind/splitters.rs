@@ -10,23 +10,25 @@ impl DockState {
                 return;
             }
             let fraction = ((cursor - sp.axis_origin) / sp.axis_available).clamp(0.0, 1.0);
-            let min_fraction = self
-                .splitter_min_fraction(sp.split_path.as_slice(), sp.gutter, sp.vertical)
-                .unwrap_or((min_size::FALLBACK_MIN_LEAF_PX / sp.axis_available).clamp(0.0, 0.49));
+            let fallback_min =
+                (min_size::FALLBACK_MIN_LEAF_PX / sp.axis_available).clamp(0.0, 0.49);
+            let (min_before, min_after) = self
+                .splitter_min_fractions(sp.split_path.as_slice(), sp.gutter, sp.vertical)
+                .unwrap_or((fallback_min, fallback_min));
             let split_path = sp.split_path.clone();
             let gutter = sp.gutter;
             self.tree
-                .set_split_boundary(&split_path, gutter, fraction, min_fraction);
+                .set_split_boundary(&split_path, gutter, fraction, min_before, min_after);
         }
     }
 
-    fn splitter_min_fraction(
+    fn splitter_min_fractions(
         &self,
         split_path: &[usize],
         gutter: usize,
         vertical: bool,
-    ) -> Option<f32> {
-        min_size::splitter_min_fraction(
+    ) -> Option<(f32, f32)> {
+        min_size::splitter_min_fractions(
             &self.tree,
             &self.layout,
             split_path,

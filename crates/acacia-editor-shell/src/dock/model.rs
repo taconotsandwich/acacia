@@ -239,15 +239,16 @@ impl DockTree {
 
     /// Move the boundary between children `gutter` and `gutter + 1` of the split
     /// at `split_path` to `fraction` (0..1 of the split's extent), keeping the
-    /// pair's combined weight constant and never shrinking either side below
-    /// `min_fraction`. Absolute (not incremental) so it tracks the cursor without
-    /// drift as the handle re-solves under it.
+    /// pair's combined weight constant and never shrinking either side below its
+    /// side-specific minimum fraction. Absolute (not incremental) so it tracks
+    /// the cursor without drift as the handle re-solves under it.
     pub fn set_split_boundary(
         &mut self,
         split_path: &[usize],
         gutter: usize,
         fraction: f32,
-        min_fraction: f32,
+        min_before_fraction: f32,
+        min_after_fraction: f32,
     ) {
         if let Some(DockNode::Split { children, .. }) = self.node_at_mut(split_path) {
             if gutter + 1 >= children.len() {
@@ -260,9 +261,10 @@ impl DockTree {
                 .max(f32::EPSILON);
             let cum_before: f32 = children[..gutter].iter().map(|c| c.weight).sum();
             let pair = children[gutter].weight + children[gutter + 1].weight;
-            let min_w = min_fraction * total;
+            let min_before = min_before_fraction * total;
+            let min_after = min_after_fraction * total;
             let desired_a = fraction * total - cum_before;
-            let new_a = desired_a.clamp(min_w, (pair - min_w).max(min_w));
+            let new_a = desired_a.clamp(min_before, (pair - min_after).max(min_before));
             children[gutter].weight = new_a;
             children[gutter + 1].weight = pair - new_a;
         }
@@ -872,7 +874,7 @@ mod tests {
     #[test]
     fn set_split_boundary_positions_the_boundary_and_conserves_total() {
         let mut tree = DockTree::new(h(vec![DockNode::leaf("a"), DockNode::leaf("b")]));
-        tree.set_split_boundary(&[], 0, 0.7, 0.1);
+        tree.set_split_boundary(&[], 0, 0.7, 0.1, 0.1);
         match &tree.root {
             DockNode::Split { children, .. } => {
                 assert!((children[0].weight - 0.7).abs() < 1e-5);
@@ -886,7 +888,7 @@ mod tests {
     fn set_split_boundary_respects_min_fraction() {
         let mut tree = DockTree::new(h(vec![DockNode::leaf("a"), DockNode::leaf("b")]));
         // Try to drive the boundary all the way left, past the left child's min.
-        tree.set_split_boundary(&[], 0, 0.0, 0.15);
+        tree.set_split_boundary(&[], 0, 0.0, 0.15, 0.15);
         match &tree.root {
             DockNode::Split { children, .. } => {
                 assert!(
@@ -907,7 +909,7 @@ mod tests {
             DockNode::leaf("c"),
         ]));
         // Equal thirds; move the b|c boundary to 0.8 of the extent.
-        tree.set_split_boundary(&[], 1, 0.8, 0.05);
+        tree.set_split_boundary(&[], 1, 0.8, 0.05, 0.05);
         match &tree.root {
             DockNode::Split { children, .. } => {
                 // a unchanged (~1/3); b grows to fill up to 0.8, c gets the rest.
@@ -916,6 +918,28 @@ mod tests {
                 assert!((boundary - 0.8).abs() < 1e-5);
                 let sum: f32 = children.iter().map(|c| c.weight).sum();
                 assert!((sum - 1.0).abs() < 1e-5);
+            }
+            _ => panic!(),
+        }
+    }
+
+    #[test]
+    fn set_split_boundary_uses_side_specific_minimums() {
+        let mut tree = DockTree::new(h(vec![
+            DockNode::leaf("center"),
+            DockNode::leaf("inspector"),
+        ]));
+        tree.set_split_boundary(&[], 0, 0.9, 0.4, 0.2);
+        match &tree.root {
+            DockNode::Split { children, .. } => {
+                assert!(
+                    (children[0].weight - 0.8).abs() < 1e-5,
+                    "before side stops where the after side reaches its own min"
+                );
+                assert!(
+                    (children[1].weight - 0.2).abs() < 1e-5,
+                    "after side uses its smaller minimum, not the before side's"
+                );
             }
             _ => panic!(),
         }

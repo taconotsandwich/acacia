@@ -5,14 +5,14 @@ use super::solve::Layout;
 /// Fallback minimum leaf extent (px) when a leaf has no known panel role.
 pub(super) const FALLBACK_MIN_LEAF_PX: f32 = 80.0;
 
-pub(super) fn splitter_min_fraction<F>(
+pub(super) fn splitter_min_fractions<F>(
     tree: &DockTree,
     layout: &Layout,
     split_path: &[usize],
     gutter: usize,
     vertical: bool,
     panel_role: F,
-) -> Option<f32>
+) -> Option<(f32, f32)>
 where
     F: Fn(&str) -> Option<PanelRole>,
 {
@@ -29,7 +29,10 @@ where
         .iter()
         .find(|sp| sp.split_path == split_path && sp.gutter == gutter)?
         .axis_available;
-    Some((left.max(right) / axis).clamp(0.0, 0.49))
+    Some((
+        (left / axis).clamp(0.0, 0.49),
+        (right / axis).clamp(0.0, 0.49),
+    ))
 }
 
 fn node_min_extent<F>(node: &DockNode, vertical_splitter: bool, panel_role: &F) -> f32

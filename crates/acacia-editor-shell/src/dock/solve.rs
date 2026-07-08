@@ -278,7 +278,7 @@ mod tests {
             Orientation::Horizontal,
             vec![DockNode::leaf("a"), DockNode::leaf("b")],
         ));
-        tree.set_split_boundary(&[], 0, 0.75, 0.1); // a: 0.75, b: 0.25
+        tree.set_split_boundary(&[], 0, 0.75, 0.1, 0.1); // a: 0.75, b: 0.25
         let layout = solve(&tree, area(404.0, 100.0)); // 400 usable
         let a = layout.leaves.iter().find(|l| l.tabs == ["a"]).unwrap();
         let b = layout.leaves.iter().find(|l| l.tabs == ["b"]).unwrap();

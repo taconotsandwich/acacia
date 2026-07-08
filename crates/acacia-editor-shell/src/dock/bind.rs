@@ -305,7 +305,7 @@ mod tests {
         );
         for (prefix, name) in [
             ("pub fn ", "drag_splitter("),
-            ("fn ", "splitter_min_fraction("),
+            ("fn ", "splitter_min_fractions("),
         ] {
             let helper = format!("{prefix}{name}");
             assert!(
