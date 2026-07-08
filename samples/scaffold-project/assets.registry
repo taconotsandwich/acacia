@@ -1,141 +1,142 @@
 [[assets]]
 id = "cd9fe8c0-4eac-445f-87e5-ec366065ae9a"
-path = "assets/rendering/default_renderer.acaciadata"
+path = "rendering/default_renderer.acaciadata"
 key = "project://assets/rendering/default_renderer.acaciadata"
 type_name = "AcaciaRendererAsset"
 
 [[assets]]
 id = "8a87bb31-b4d6-44f1-bdb2-92d2b76e35ff"
-path = "assets/rendering/presets/forward_plus_renderer.acaciadata"
+path = "rendering/presets/forward_plus_renderer.acaciadata"
 key = "project://assets/rendering/presets/forward_plus_renderer.acaciadata"
 type_name = "AcaciaRendererAsset"
 
 [[assets]]
 id = "4c169543-2102-4664-b686-af724e01af4d"
-path = "assets/rendering/presets/deferred_renderer.acaciadata"
+path = "rendering/presets/deferred_renderer.acaciadata"
 key = "project://assets/rendering/presets/deferred_renderer.acaciadata"
 type_name = "AcaciaRendererAsset"
 
 [[assets]]
 id = "a0b7a935-39e3-4284-80b9-c2650e4fcbe9"
-path = "assets/rendering/features/shadow_csm.acaciadata"
+path = "rendering/features/shadow_csm.acaciadata"
 key = "project://assets/rendering/features/shadow_csm.acaciadata"
 type_name = "AcaciaShadowFeature"
 
 [[assets]]
 id = "95ce4037-884c-4c65-9c2a-3f39be0e28f5"
-path = "assets/rendering/features/opaque.acaciadata"
+path = "rendering/features/opaque.acaciadata"
 key = "project://assets/rendering/features/opaque.acaciadata"
 type_name = "AcaciaOpaqueFeature"
 
 [[assets]]
 id = "a48586e5-a4fc-45a3-a4c2-495dafa1a026"
-path = "assets/rendering/features/forward_plus_lighting.acaciadata"
+path = "rendering/features/forward_plus_lighting.acaciadata"
 key = "project://assets/rendering/features/forward_plus_lighting.acaciadata"
 type_name = "AcaciaForwardPlusLightingFeature"
 
 [[assets]]
 id = "52b923df-88bc-4f44-8982-ebb33aded40f"
-path = "assets/rendering/features/skybox.acaciadata"
+path = "rendering/features/skybox.acaciadata"
 key = "project://assets/rendering/features/skybox.acaciadata"
 type_name = "AcaciaSkyboxFeature"
 
 [[assets]]
 id = "e28a311a-87d2-4406-8d29-3a759016c3ed"
-path = "assets/rendering/features/tonemap.acaciadata"
+path = "rendering/features/tonemap.acaciadata"
 key = "project://assets/rendering/features/tonemap.acaciadata"
 type_name = "AcaciaTonemapFeature"
 
 [[assets]]
 id = "584e3e50-0dd8-4f3c-b367-73a05218c160"
-path = "assets/rendering/features/ui_overlay.acaciadata"
+path = "rendering/features/ui_overlay.acaciadata"
 key = "project://assets/rendering/features/ui_overlay.acaciadata"
 type_name = "AcaciaUiOverlayFeature"
 
 [[assets]]
 id = "4ff1dd29-cdb1-4ff1-859b-32f16495f191"
-path = "assets/rendering/features/composite.acaciadata"
+path = "rendering/features/composite.acaciadata"
 key = "project://assets/rendering/features/composite.acaciadata"
 type_name = "AcaciaCompositeFeature"
 
 [[assets]]
 id = "a83479cc-a4e5-43d7-8769-717db4e92797"
-path = "assets/rendering/features/deferred_gbuffer.acaciadata"
+path = "rendering/features/deferred_gbuffer.acaciadata"
 key = "project://assets/rendering/features/deferred_gbuffer.acaciadata"
 type_name = "AcaciaGBufferFeature"
 
 [[assets]]
 id = "ec537d1c-601d-40c1-8883-bc6ec58c3b40"
-path = "assets/rendering/features/deferred_depth_copy.acaciadata"
+path = "rendering/features/deferred_depth_copy.acaciadata"
 key = "project://assets/rendering/features/deferred_depth_copy.acaciadata"
 type_name = "AcaciaDepthCopyFeature"
 
 [[assets]]
 id = "ce6a578a-a40d-41ab-a803-4068956bc49c"
-path = "assets/rendering/features/deferred_decals.acaciadata"
+path = "rendering/features/deferred_decals.acaciadata"
 key = "project://assets/rendering/features/deferred_decals.acaciadata"
 type_name = "AcaciaDecalFeature"
 
 [[assets]]
 id = "8669267d-da5f-49fc-956c-d91ad9f8f518"
-path = "assets/rendering/features/deferred_ssao.acaciadata"
+path = "rendering/features/deferred_ssao.acaciadata"
 key = "project://assets/rendering/features/deferred_ssao.acaciadata"
 type_name = "AcaciaSsaoFeature"
 
 [[assets]]
 id = "5898f4ec-e056-4c5b-abee-28fbb44b6100"
-path = "assets/rendering/features/deferred_lighting.acaciadata"
+path = "rendering/features/deferred_lighting.acaciadata"
 key = "project://assets/rendering/features/deferred_lighting.acaciadata"
 type_name = "AcaciaDeferredLightingFeature"
 
 [[assets]]
 id = "31ed7d3e-618e-4f96-80cc-b3f37f4b8a3c"
-path = "assets/rendering/features/deferred_skybox.acaciadata"
+path = "rendering/features/deferred_skybox.acaciadata"
 key = "project://assets/rendering/features/deferred_skybox.acaciadata"
 type_name = "AcaciaSkyboxFeature"
 
 [[assets]]
 id = "141f2c36-9a38-45b3-8a6b-5968fe40bff5"
-path = "assets/rendering/features/deferred_bloom.acaciadata"
+path = "rendering/features/deferred_bloom.acaciadata"
 key = "project://assets/rendering/features/deferred_bloom.acaciadata"
 type_name = "AcaciaBloomFeature"
 
 [[assets]]
 id = "d0a457c8-6b08-422c-bba8-e1658dd9057a"
-path = "assets/rendering/features/deferred_color_grading.acaciadata"
+path = "rendering/features/deferred_color_grading.acaciadata"
 key = "project://assets/rendering/features/deferred_color_grading.acaciadata"
 type_name = "AcaciaColorGradingFeature"
 
 [[assets]]
 id = "94395428-c019-4522-9dcb-9e06b6e1de15"
-path = "assets/rendering/features/deferred_tonemap.acaciadata"
+path = "rendering/features/deferred_tonemap.acaciadata"
 key = "project://assets/rendering/features/deferred_tonemap.acaciadata"
 type_name = "AcaciaTonemapFeature"
 
 [[assets]]
 id = "48eb9345-fe3e-4174-a658-ea071f7eb347"
-path = "assets/rendering/features/deferred_anti_aliasing.acaciadata"
+path = "rendering/features/deferred_anti_aliasing.acaciadata"
 key = "project://assets/rendering/features/deferred_anti_aliasing.acaciadata"
 type_name = "AcaciaAntiAliasingFeature"
 
 [[assets]]
 id = "2113e45a-eb60-473a-8437-c49a955bb80e"
-path = "assets/rendering/features/deferred_composite.acaciadata"
+path = "rendering/features/deferred_composite.acaciadata"
 key = "project://assets/rendering/features/deferred_composite.acaciadata"
 type_name = "AcaciaCompositeFeature"
 
 [[assets]]
 id = "4937b1bf-a1a6-4463-af74-4c1165c09301"
-path = "assets/materials/default.acaciadata"
+path = "materials/default.acaciadata"
 key = "project://assets/materials/default.acaciadata"
+type_name = "acacia.material.unlit"
 
 [[assets]]
 id = "a67e12cc-6873-4ea6-80f0-cbc17997aa54"
-path = "assets/worlds/main.acacia"
+path = "worlds/main.acacia"
 key = "project://assets/worlds/main.acacia"
 type_name = "Node"
 
 [[assets]]
 id = "13d94b4c-43cb-4f6b-9d92-5dab1c31f6c0"
-path = "assets/scripts/SampleBehaviour.cs"
+path = "scripts/SampleBehaviour.cs"
 key = "project://assets/scripts/SampleBehaviour.cs"

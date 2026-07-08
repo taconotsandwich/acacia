@@ -7,3 +7,37 @@ format_version = 1
 id = "987055b9-fcfb-415d-891f-2c63c0a035e8"
 name = "Root"
 dimension = "3d"
+
+[[node]]
+id = "f2e5fb1b-3936-40c6-921c-c40d52bc217f"
+name = "Camera"
+parent = "987055b9-fcfb-415d-891f-2c63c0a035e8"
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 1.0, -6.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.Camera3D]
+ClearMode = "SolidColor"
+ClearColorR = 0.08
+ClearColorG = 0.10
+ClearColorB = 0.14
+ClearColorA = 1.0
+
+[[node]]
+id = "c7c09921-4f8c-4c18-bf44-5327e97c6c87"
+name = "Directional Light"
+parent = "987055b9-fcfb-415d-891f-2c63c0a035e8"
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.DirectionalLight3D]
+color = [1.0, 1.0, 1.0]
+intensity = 1.0
+enabled = true
