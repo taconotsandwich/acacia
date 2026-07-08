@@ -2,8 +2,6 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-use acacia_engine_packages::bundled_template_presets;
-
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
@@ -181,7 +179,7 @@ enum Commands {
 }
 
 fn template_help() -> String {
-    let live_ids = bundled_template_presets()
+    let live_ids = acacia_project::scaffold::bundled_template_presets()
         .map(|presets| {
             presets
                 .into_iter()

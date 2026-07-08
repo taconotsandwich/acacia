@@ -1174,14 +1174,13 @@ fn game_view_profiles_cover_desktop_and_mobile_preview_shapes() {
 }
 
 /// The New Project dialog's template options are entirely data-driven: the
-/// row model must mirror `acacia_engine_packages::bundled_template_presets`
-/// (the bundled editor build profiles' `[template]` metadata) in the same
-/// order, and the default selection must be a real preset from that list, not
-/// a hardcoded index.
+/// row model must mirror `acacia_project::scaffold::bundled_template_presets`
+/// (the bundled `samples/*` metadata) in the same order, and the default
+/// selection must be a real preset from that list, not a hardcoded index.
 #[test]
 fn template_preset_rows_mirror_the_bundled_presets_in_order() {
-    let expected = acacia_engine_packages::bundled_template_presets()
-        .expect("the bundled editor build profiles must parse");
+    let expected = acacia_project::scaffold::bundled_template_presets()
+        .expect("the bundled sample templates must parse");
     let rows = template_preset_rows();
     assert_eq!(rows.row_count(), expected.len());
     for (row, preset) in rows.iter().zip(expected.iter()) {
@@ -1192,7 +1191,7 @@ fn template_preset_rows_mirror_the_bundled_presets_in_order() {
 
 #[test]
 fn default_new_project_template_id_matches_the_bundled_default() {
-    let expected = acacia_engine_packages::default_template_id()
+    let expected = acacia_project::scaffold::default_template_id()
         .expect("a bundled default template must exist");
     assert_eq!(default_new_project_template_id(), expected);
     // The default must also be one of the selectable rows, or the dialog would

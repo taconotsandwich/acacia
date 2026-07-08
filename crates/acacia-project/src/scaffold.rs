@@ -1,13 +1,14 @@
-use std::path::{Path, PathBuf};
-
-use acacia_engine_packages::{
-    bundled_template_presets, default_template_id, managed_engine_package_defines,
-    resolve_engine_packages, template_project_packages,
+use std::{
+    ffi::OsStr,
+    path::{Path, PathBuf},
 };
+
+use acacia_engine_packages::{managed_engine_package_defines, resolve_engine_packages};
 
 mod asset_registry;
 mod dotnet_project;
 mod render_assets;
+mod sample_templates;
 mod templates;
 
 #[cfg(test)]
@@ -18,6 +19,7 @@ pub use dotnet_project::{
     ensure_csproj, ensure_sln, generate_directory_build_props, generate_project_audio_buses,
 };
 use render_assets::{write_rendering_assets, RenderAssetIds};
+pub use sample_templates::{bundled_template_presets, default_template_id, TemplatePreset};
 use templates::*;
 
 #[derive(Debug, thiserror::Error)]
@@ -46,9 +48,8 @@ pub struct ScaffoldOptions<'a> {
     /// Overwrite the target directory if it already exists.
     pub force: bool,
 
-    /// Bundled template to scaffold, identified by its editor build profile
-    /// id (see `acacia_engine_packages::bundled_template_presets`). `None`
-    /// resolves to `acacia_engine_packages::default_template_id()`.
+    /// Bundled sample template to scaffold. `None` resolves to the first
+    /// template from `samples/*` by `acacia-template.toml` order.
     pub template_id: Option<String>,
 
     /// Skip the `git init` step that the scaffold runs at the end. Useful for
@@ -151,34 +152,211 @@ pub fn create_project(
     } = options;
     let template_id = match template_id {
         Some(id) => id,
-        None => default_template_id().map_err(|err| ProjectError::Other(err.to_string()))?,
+        None => default_template_id()?,
     };
-    let presets = bundled_template_presets().map_err(|err| ProjectError::Other(err.to_string()))?;
-    if !presets.iter().any(|preset| preset.id == template_id) {
-        let valid_ids = presets
-            .iter()
-            .map(|preset| preset.id.as_str())
-            .collect::<Vec<_>>()
-            .join(", ");
-        return Err(ProjectError::Other(format!(
-            "unknown template '{template_id}'. Valid templates: {valid_ids}"
-        )));
-    }
-    let packages = profile_requested_packages(&template_id)?;
-    let startup_world = startup_world_for_packages(&packages);
-    create_project_package_driven(
+    let template = sample_templates::resolve_template(&template_id)?;
+    create_project_from_sample(
         project_dir,
         name,
         force,
-        &packages,
-        startup_world,
+        &template,
         skip_git_init,
         engine_paths,
     )
 }
 
-fn profile_requested_packages(profile_id: &str) -> Result<Vec<String>, ProjectError> {
-    template_project_packages(profile_id).map_err(|err| ProjectError::Other(err.to_string()))
+fn create_project_from_sample(
+    project_dir: &Path,
+    name: &str,
+    force: bool,
+    template: &sample_templates::SampleTemplate,
+    skip_git_init: bool,
+    engine_paths: Option<&EnginePaths>,
+) -> Result<(), ProjectError> {
+    if project_dir.exists() {
+        if !force {
+            return Err(ProjectError::Other(format!(
+                "directory '{}' already exists. Use --force to overwrite.",
+                project_dir.display()
+            )));
+        }
+        std::fs::remove_dir_all(project_dir)?;
+    }
+
+    copy_sample_tree(&template.source_dir, project_dir)?;
+    finalize_sample_project(project_dir, name, template, engine_paths)?;
+    if !skip_git_init {
+        init_git(project_dir)?;
+    }
+    Ok(())
+}
+
+fn copy_sample_tree(source_dir: &Path, project_dir: &Path) -> Result<(), ProjectError> {
+    std::fs::create_dir_all(project_dir)?;
+    copy_sample_dir(source_dir, project_dir)
+}
+
+fn copy_sample_dir(source_dir: &Path, dest_dir: &Path) -> Result<(), ProjectError> {
+    std::fs::create_dir_all(dest_dir)?;
+    let mut entries = std::fs::read_dir(source_dir)?.collect::<Result<Vec<_>, _>>()?;
+    entries.sort_by_key(|entry| entry.file_name());
+    for entry in entries {
+        let file_name = entry.file_name();
+        if should_skip_sample_entry(&file_name) {
+            continue;
+        }
+        let source = entry.path();
+        let dest = dest_dir.join(&file_name);
+        if source.is_dir() {
+            copy_sample_dir(&source, &dest)?;
+        } else {
+            std::fs::copy(&source, &dest)?;
+            let permissions = std::fs::metadata(&source)?.permissions();
+            std::fs::set_permissions(&dest, permissions)?;
+        }
+    }
+    Ok(())
+}
+
+fn should_skip_sample_entry(file_name: &OsStr) -> bool {
+    matches!(
+        file_name.to_str(),
+        Some("acacia-template.toml" | ".git" | ".acacia-cache" | "target" | "build")
+    )
+}
+
+fn finalize_sample_project(
+    project_dir: &Path,
+    name: &str,
+    template: &sample_templates::SampleTemplate,
+    engine_paths: Option<&EnginePaths>,
+) -> Result<(), ProjectError> {
+    debug_assert!(!template.source_project_name.trim().is_empty());
+    std::fs::create_dir_all(project_dir.join(".acacia-cache"))?;
+    rewrite_manifest_project_name(&project_dir.join("acacia.toml"), name)?;
+
+    let namespace = to_pascal_case(name);
+    if let Some(source_namespace) = template.source_namespace.as_deref() {
+        rename_if_exists(
+            &project_dir
+                .join("assets/scripts")
+                .join(format!("{source_namespace}.csproj")),
+            &project_dir
+                .join("assets/scripts")
+                .join(format!("{namespace}.csproj")),
+        )?;
+        rename_if_exists(
+            &project_dir.join(format!("{source_namespace}.sln")),
+            &project_dir.join(format!("{namespace}.sln")),
+        )?;
+        rewrite_text_references(project_dir, source_namespace, &namespace)?;
+    }
+
+    if project_has_csharp(project_dir)? {
+        if project_dir
+            .join("ProjectSettings/audio_mixer.toml")
+            .is_file()
+        {
+            generate_project_audio_buses(project_dir, &namespace)?;
+        }
+
+        match engine_paths {
+            Some(paths) => {
+                let manifest = crate::manifest::ProjectManifest::load(project_dir)
+                    .map_err(|err| ProjectError::Other(err.to_string()))?;
+                let resolved_packages = manifest
+                    .resolve_engine_packages()
+                    .map_err(|err| ProjectError::Other(err.to_string()))?;
+                let package_defines = managed_engine_package_defines(&resolved_packages);
+                generate_directory_build_props(project_dir, paths, &package_defines)?;
+            }
+            None => {
+                tracing::warn!(
+                    "Engine DLLs not found — Directory.Build.props not generated. \
+                     The C# project will not build until engine DLLs are available. \
+                     Re-open the project in the editor to auto-generate it."
+                );
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn rewrite_manifest_project_name(manifest_path: &Path, name: &str) -> Result<(), ProjectError> {
+    let text = std::fs::read_to_string(manifest_path)?;
+    let mut document = text
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|err| ProjectError::Other(format!("parse {}: {err}", manifest_path.display())))?;
+    document["project"]["name"] = toml_edit::value(name);
+    std::fs::write(manifest_path, document.to_string())?;
+    Ok(())
+}
+
+fn rename_if_exists(source: &Path, dest: &Path) -> Result<(), ProjectError> {
+    if source.exists() {
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::rename(source, dest)?;
+    }
+    Ok(())
+}
+
+fn rewrite_text_references(
+    root: &Path,
+    source: &str,
+    replacement: &str,
+) -> Result<(), ProjectError> {
+    let mut entries = std::fs::read_dir(root)?.collect::<Result<Vec<_>, _>>()?;
+    entries.sort_by_key(|entry| entry.file_name());
+    for entry in entries {
+        let path = entry.path();
+        if path.is_dir() {
+            rewrite_text_references(&path, source, replacement)?;
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        if text.contains(source) {
+            std::fs::write(&path, text.replace(source, replacement))?;
+        }
+    }
+    Ok(())
+}
+
+fn project_has_csharp(project_dir: &Path) -> Result<bool, ProjectError> {
+    let scripts_dir = project_dir.join("assets/scripts");
+    if !scripts_dir.is_dir() {
+        return Ok(false);
+    }
+    for entry in std::fs::read_dir(scripts_dir)? {
+        let entry = entry?;
+        if entry.path().extension().and_then(OsStr::to_str) == Some("csproj") {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn init_git(project_dir: &Path) -> Result<(), ProjectError> {
+    let git_init = std::process::Command::new("git")
+        .arg("init")
+        .arg(project_dir)
+        .output();
+
+    if let Ok(output) = git_init {
+        if output.status.success() {
+            let git_config_path = project_dir.join(".git/config");
+            if git_config_path.exists() {
+                let mut config = std::fs::read_to_string(&git_config_path)?;
+                config.push_str("\n[include]\n    path = ../.gitconfig\n");
+                std::fs::write(&git_config_path, config)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 pub fn create_project_with_packages(
@@ -395,21 +573,7 @@ fn create_project_package_driven(
     }
 
     if !skip_git_init {
-        let git_init = std::process::Command::new("git")
-            .arg("init")
-            .arg(project_dir)
-            .output();
-
-        if let Ok(output) = git_init {
-            if output.status.success() {
-                let git_config_path = project_dir.join(".git/config");
-                if git_config_path.exists() {
-                    let mut config = std::fs::read_to_string(&git_config_path)?;
-                    config.push_str("\n[include]\n    path = ../.gitconfig\n");
-                    std::fs::write(&git_config_path, config)?;
-                }
-            }
-        }
+        init_git(project_dir)?;
     }
 
     Ok(())

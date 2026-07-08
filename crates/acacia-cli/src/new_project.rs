@@ -29,10 +29,10 @@ pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<
 }
 
 /// Map the `--template` flag to a scaffold template id. Empty or "default"
-/// (clap's `default_value`) select the scaffold layer's own default
-/// (`acacia_engine_packages::default_template_id`); any other value is
-/// passed straight through and validated by `acacia_project::scaffold::create_project`,
-/// whose error lists the live ids from `acacia_engine_packages::bundled_template_presets`.
+/// (clap's `default_value`) select the scaffold layer's sample-template
+/// default; any other value is passed straight through and validated by
+/// `acacia_project::scaffold::create_project`, whose error lists the live ids
+/// from `samples/*`.
 fn template_id_arg(template: &str) -> Option<String> {
     let trimmed = template.trim();
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
@@ -189,34 +189,18 @@ mod tests {
     }
 
     #[test]
-    fn templates_seed_the_host_platform_target_and_no_other() {
-        let host_platform = if cfg!(target_os = "windows") {
-            "acacia-platform-windows"
-        } else if cfg!(target_os = "macos") {
-            "acacia-platform-macos"
-        } else {
-            "acacia-platform-linux"
-        };
-
+    fn templates_do_not_infer_host_platform_targets() {
         for template in ["2d", "3d"] {
             let dir = tempfile::tempdir().unwrap();
-            let project_name = dir.path().join(format!("host-platform-{template}"));
+            let project_name = dir.path().join(format!("platform-neutral-{template}"));
 
             cmd_new(project_name.to_str().unwrap(), false, template, true).unwrap();
 
             let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
             let enabled = &manifest.engine.packages.enabled;
             assert!(
-                enabled.iter().any(|id| id == host_platform),
-                "template '{template}' should seed {host_platform}"
-            );
-            assert!(
-                !enabled.iter().any(|id| {
-                    id.starts_with("acacia-platform-")
-                        && id != host_platform
-                        && id != "acacia-platform-build"
-                }),
-                "template '{template}' seeded a non-host platform target: {enabled:?}"
+                !enabled.iter().any(|id| id.starts_with("acacia-platform-")),
+                "sample-backed template '{template}' must not append host platform targets: {enabled:?}"
             );
         }
     }

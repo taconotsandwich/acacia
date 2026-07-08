@@ -5,7 +5,10 @@ use acacia_engine_packages::BundleArtifact;
 use super::{
     cargo::binary_name,
     dotnet::copy_dotnet_bundle,
-    file_ops::{make_executable, symlink_file_replace, write_text_file},
+    file_ops::{
+        copy_dir_contents, make_executable, remove_dir_if_exists, symlink_file_replace,
+        write_text_file,
+    },
 };
 
 fn stage_editor_package_manifest(resources_dir: &Path, manifest_path: &Path) -> Result<(), String> {
@@ -17,6 +20,16 @@ fn stage_editor_package_manifest(resources_dir: &Path, manifest_path: &Path) -> 
     )
     .map_err(|err| format!("copy {}: {err}", manifest_path.display()))?;
     Ok(())
+}
+
+fn stage_sample_templates(root: &Path, resources_dir: &Path) -> Result<(), String> {
+    let source = root.join("samples");
+    let dest = resources_dir.join("samples");
+    if !source.is_dir() {
+        return Err(format!("missing samples directory: {}", source.display()));
+    }
+    remove_dir_if_exists(&dest)?;
+    copy_dir_contents(&source, &dest)
 }
 
 pub(super) fn stage_macos_acacia_bundle(
@@ -66,6 +79,7 @@ pub(super) fn stage_macos_acacia_bundle(
         artifacts,
     )?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
+    stage_sample_templates(root, &resources_dir)?;
     write_text_file(&app_dir.join("Contents/Info.plist"), BUNDLE_INFO_PLIST)?;
     write_text_file(&app_dir.join("Contents/PkgInfo"), "APPL????\n")?;
     let wrapper = format!(
@@ -123,7 +137,8 @@ pub(super) fn stage_linux_acacia_bundle(
         artifacts,
     )?;
     stage_editor_package_manifest(&bin_dir, manifest_path)?;
-    stage_editor_package_manifest(&resources_dir, manifest_path)
+    stage_editor_package_manifest(&resources_dir, manifest_path)?;
+    stage_sample_templates(root, &resources_dir)
 }
 
 pub(super) fn stage_cli_bundle(
@@ -137,15 +152,19 @@ pub(super) fn stage_cli_bundle(
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
     }
     let bin_dir = bundle_dir.join("bin");
+    let resources_dir = bundle_dir.join("resources");
     std::fs::create_dir_all(&bin_dir)
         .map_err(|err| format!("create {}: {err}", bin_dir.display()))?;
+    std::fs::create_dir_all(&resources_dir)
+        .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
     symlink_file_replace(cli_bin, &bin_dir.join(binary_name("acacia")))?;
     copy_dotnet_bundle(
         root,
         &bundle_dir.join("lib/dotnet"),
         dotnet_config,
         artifacts,
-    )
+    )?;
+    stage_sample_templates(root, &resources_dir)
 }
 
 const BUNDLE_INFO_PLIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>

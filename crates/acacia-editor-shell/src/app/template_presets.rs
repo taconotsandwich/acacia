@@ -2,12 +2,10 @@ use slint::{ModelRc, SharedString, VecModel};
 
 use crate::{EditorBridge, TemplatePresetRow};
 
-/// Seed the New Project dialog's template options from the bundled editor
-/// build profiles' `[template]` metadata
-/// (`acacia_engine_packages::bundled_template_presets`). The preset list is
-/// static engine data, not per-project state, so -- like
-/// `seed_game_view_profiles` -- it is seeded once at startup rather than each
-/// time the dialog opens.
+/// Seed the New Project dialog's template options from bundled sample
+/// metadata. The preset list is static engine data, not per-project state, so
+/// -- like `seed_game_view_profiles` -- it is seeded once at startup rather
+/// than each time the dialog opens.
 pub(super) fn seed_new_project_template_presets(bridge: &EditorBridge) {
     bridge.set_new_project_template_presets(template_preset_rows());
 }
@@ -19,8 +17,8 @@ pub(super) fn seed_new_project_template_presets(bridge: &EditorBridge) {
 /// fallback surface a clear "choose a template" error on Confirm instead of
 /// crashing the shell.
 pub(super) fn template_preset_rows() -> ModelRc<TemplatePresetRow> {
-    let presets = acacia_engine_packages::bundled_template_presets().unwrap_or_else(|err| {
-        eprintln!("acacia-editor-shell: loading bundled template presets failed: {err}");
+    let presets = acacia_project::scaffold::bundled_template_presets().unwrap_or_else(|err| {
+        eprintln!("acacia-editor-shell: loading sample template presets failed: {err}");
         Vec::new()
     });
     let rows = presets
@@ -33,12 +31,12 @@ pub(super) fn template_preset_rows() -> ModelRc<TemplatePresetRow> {
     ModelRc::new(VecModel::from(rows))
 }
 
-/// The template id the New Project dialog selects by default when it opens
-/// (`acacia_engine_packages::default_template_id`). Falls back to an empty
-/// string on error; the confirm handler treats an empty selection as "choose
-/// a template" rather than silently scaffolding an arbitrary default.
+/// The template id the New Project dialog selects by default when it opens.
+/// Falls back to an empty string on error; the confirm handler treats an empty
+/// selection as "choose a template" rather than silently scaffolding an
+/// arbitrary default.
 pub(super) fn default_new_project_template_id() -> String {
-    acacia_engine_packages::default_template_id().unwrap_or_else(|err| {
+    acacia_project::scaffold::default_template_id().unwrap_or_else(|err| {
         eprintln!("acacia-editor-shell: resolving the default template id failed: {err}");
         String::new()
     })
