@@ -146,6 +146,6 @@ fn ui_preview_mode_message(mode: i32) -> String {
         1 => "Screen-space overlay preview using the asset preview surface.".to_string(),
         2 => "Screen-space camera preview using a synthetic Camera2D target.".to_string(),
         3 => "World-space preview using a synthetic 2D placement node.".to_string(),
-        _ => "Document isolation preview; runtime camera or placement is not implied.".to_string(),
+        _ => "Preview using the matching authored UICanvas target when available.".to_string(),
     }
 }

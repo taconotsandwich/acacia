@@ -10,7 +10,8 @@ use crate::MainWindow;
 use super::game_view::{viewport_render_metrics, RenderBufferMetrics, ViewportSurfaceMetrics};
 use super::play_runtime::LivePlayFrame;
 use super::viewport_preview::{
-    sync_asset_preview, sync_authoring_viewport_preview, ViewportPreviewKey,
+    asset_preview_runtime_surface_size, asset_preview_uses_runtime_surface, sync_asset_preview,
+    sync_authoring_viewport_preview, ViewportPreviewKey,
 };
 use super::viewport_startup::viewport_needs_startup_render;
 use super::viewport_surfaces::sync_viewport_view_mode;
@@ -180,15 +181,29 @@ pub(super) fn drive_asset_preview_surface(
     visible: bool,
     surface: Option<ViewportSurfaceMetrics>,
     scale: f32,
+    preview_target: Option<RenderBufferMetrics>,
     playing: bool,
 ) -> AssetPreviewSurfaceTick {
     let mut renderer = renderer.borrow_mut();
     let drive_continuously = visible && viewport_needs_startup_render(&renderer.debug_stats());
     let mut size_changed = false;
+    let desired_render_size = || -> Option<RenderBufferMetrics> {
+        if !visible {
+            return None;
+        }
+        let active_key = active_key.borrow();
+        if let Some(key) = active_key.as_ref() {
+            if asset_preview_uses_runtime_surface(key) {
+                return preview_target.or_else(|| {
+                    asset_preview_runtime_surface_size(key)
+                        .map(|[width, height]| RenderBufferMetrics::new(width, height, 1.0))
+                });
+            }
+        }
+        viewport_render_metrics(surface, scale)
+    };
 
-    let render_size = visible
-        .then(|| viewport_render_metrics(surface, scale))
-        .flatten();
+    let render_size = desired_render_size();
     if let Some(metrics) = render_size {
         let (width, height) = metrics.size();
         let old_size = (renderer.width(), renderer.height());
@@ -237,6 +252,16 @@ pub(super) fn drive_asset_preview_surface(
         }
     }
 
+    let render_size = desired_render_size();
+    if let Some(metrics) = render_size {
+        let (width, height) = metrics.size();
+        let old_size = (renderer.width(), renderer.height());
+        renderer.resize_display(width, height, metrics.scale_factor);
+        if (width, height) != old_size {
+            request_viewport_frames(frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+        }
+    }
+
     if !drive_continuously {
         let mut requests = frame_requests.borrow_mut();
         if *requests > 0 {
@@ -244,7 +269,15 @@ pub(super) fn drive_asset_preview_surface(
         }
     }
 
-    let bytes = renderer.render();
+    let uses_runtime_surface = active_key
+        .borrow()
+        .as_ref()
+        .is_some_and(asset_preview_uses_runtime_surface);
+    let bytes = if uses_runtime_surface {
+        renderer.render_runtime()
+    } else {
+        renderer.render()
+    };
     AssetPreviewSurfaceTick {
         frame: visible.then(|| SurfaceFrame {
             bytes,

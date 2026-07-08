@@ -34,6 +34,7 @@ pub(super) enum ViewportPreviewKey {
         source_path: String,
         selected_element_id: String,
         preview_mode: &'static str,
+        render_size: [u32; 2],
         source_stamp: ViewportSourceStamp,
     },
 }
@@ -48,6 +49,44 @@ struct ViewportPreviewWorld {
     key: ViewportPreviewKey,
     world: NodeFile,
     selection: Option<String>,
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct UiDocumentCanvasPreviewSettings {
+    reference_resolution: [f32; 2],
+    match_width_or_height: f32,
+    pixels_per_unit: f32,
+    world_size: [f32; 2],
+    depth_test: bool,
+    face_camera: bool,
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+impl Default for UiDocumentCanvasPreviewSettings {
+    fn default() -> Self {
+        Self {
+            reference_resolution: [
+                UI_PREVIEW_REFERENCE_WIDTH as f32,
+                UI_PREVIEW_REFERENCE_HEIGHT as f32,
+            ],
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: false,
+            face_camera: false,
+        }
+    }
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+impl UiDocumentCanvasPreviewSettings {
+    fn render_size(self) -> [u32; 2] {
+        [
+            self.reference_resolution[0].round().max(1.0) as u32,
+            self.reference_resolution[1].round().max(1.0) as u32,
+        ]
+    }
 }
 
 pub(super) fn sync_authoring_viewport_preview(
@@ -91,10 +130,41 @@ pub(super) fn sync_asset_preview(
         return Ok(false);
     }
 
-    renderer.reload_world(&preview.world)?;
+    if asset_preview_uses_runtime_surface(&preview.key) {
+        renderer.reload_runtime_world(&preview.world)?;
+    } else {
+        renderer.reload_world(&preview.world)?;
+    }
     renderer.set_selection(preview.selection);
     *active_key.borrow_mut() = Some(preview.key);
     Ok(true)
+}
+
+pub(super) fn asset_preview_uses_runtime_surface(key: &ViewportPreviewKey) -> bool {
+    #[cfg(feature = "editor-package-acacia-ui")]
+    {
+        matches!(key, ViewportPreviewKey::UiDocument { .. })
+    }
+    #[cfg(not(feature = "editor-package-acacia-ui"))]
+    {
+        let _ = key;
+        false
+    }
+}
+
+pub(super) fn asset_preview_runtime_surface_size(key: &ViewportPreviewKey) -> Option<[u32; 2]> {
+    #[cfg(feature = "editor-package-acacia-ui")]
+    {
+        match key {
+            ViewportPreviewKey::UiDocument { render_size, .. } => Some(*render_size),
+            _ => None,
+        }
+    }
+    #[cfg(not(feature = "editor-package-acacia-ui"))]
+    {
+        let _ = key;
+        None
+    }
 }
 
 fn selected_asset_preview_asset(snapshot: &EditorPanelSnapshot) -> Option<&AssetEntry> {
@@ -257,6 +327,8 @@ fn ui_document_preview_surface_world(
         .ok_or_else(|| format!("Asset {} is not a UIDocument source.", asset.id))?;
     let source_file = project_source_file(&snapshot.project_path, &source)
         .ok_or_else(|| format!("UIDocument source '{source}' was not found."))?;
+    let canvas_settings = ui_document_canvas_preview_settings(snapshot, asset.id.as_str());
+    let render_size = canvas_settings.render_size();
     let selected_element_id = selected_element_id.to_string();
     Ok(ViewportPreviewWorld {
         key: ViewportPreviewKey::UiDocument {
@@ -264,17 +336,100 @@ fn ui_document_preview_surface_world(
             source_path: source,
             selected_element_id,
             preview_mode: preview_mode.key(),
+            render_size,
             source_stamp: viewport_source_stamp(&source_file)?,
         },
-        world: ui_document_preview_world(asset, preview_mode)?,
+        world: ui_document_preview_world_with_settings(asset, preview_mode, canvas_settings)?,
         selection: None,
     })
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
+fn ui_document_canvas_preview_settings(
+    snapshot: &EditorPanelSnapshot,
+    asset_id: &str,
+) -> UiDocumentCanvasPreviewSettings {
+    snapshot
+        .nodes
+        .iter()
+        .filter_map(|node| {
+            node.components
+                .get("UICanvas")
+                .and_then(toml::Value::as_table)
+        })
+        .find_map(|canvas| {
+            (canvas.get("Document").and_then(toml::Value::as_str) == Some(asset_id))
+                .then(|| ui_document_canvas_preview_settings_from_table(canvas))
+        })
+        .unwrap_or_default()
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+fn ui_document_canvas_preview_settings_from_table(
+    canvas: &toml::Table,
+) -> UiDocumentCanvasPreviewSettings {
+    let mut settings = UiDocumentCanvasPreviewSettings::default();
+    if let Some(resolution) = canvas
+        .get("ReferenceResolution")
+        .and_then(toml::Value::as_array)
+    {
+        if let (Some(width), Some(height)) = (
+            resolution.first().and_then(toml_value_as_f32),
+            resolution.get(1).and_then(toml_value_as_f32),
+        ) {
+            settings.reference_resolution = [width.max(1.0), height.max(1.0)];
+        }
+    }
+    if let Some(value) = canvas.get("MatchWidthOrHeight").and_then(toml_value_as_f32) {
+        settings.match_width_or_height = value.clamp(0.0, 1.0);
+    }
+    if let Some(value) = canvas.get("PixelsPerUnit").and_then(toml_value_as_f32) {
+        settings.pixels_per_unit = value.max(0.0001);
+    }
+    if let Some(world_size) = canvas.get("WorldSize").and_then(toml::Value::as_array) {
+        if let (Some(width), Some(height)) = (
+            world_size.first().and_then(toml_value_as_f32),
+            world_size.get(1).and_then(toml_value_as_f32),
+        ) {
+            settings.world_size = [width.max(0.0001), height.max(0.0001)];
+        }
+    }
+    if let Some(value) = canvas.get("DepthTest").and_then(toml::Value::as_bool) {
+        settings.depth_test = value;
+    }
+    if let Some(value) = canvas.get("FaceCamera").and_then(toml::Value::as_bool) {
+        settings.face_camera = value;
+    }
+    settings
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+fn toml_value_as_f32(value: &toml::Value) -> Option<f32> {
+    match value {
+        toml::Value::Float(value) => Some(*value as f32),
+        toml::Value::Integer(value) => Some(*value as f32),
+        _ => None,
+    }
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(super) fn ui_document_preview_world(
     asset: &AssetEntry,
     preview_mode: UiDocumentPreviewMode,
+) -> Result<NodeFile, String> {
+    ui_document_preview_world_with_settings(
+        asset,
+        preview_mode,
+        UiDocumentCanvasPreviewSettings::default(),
+    )
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+fn ui_document_preview_world_with_settings(
+    asset: &AssetEntry,
+    preview_mode: UiDocumentPreviewMode,
+    settings: UiDocumentCanvasPreviewSettings,
 ) -> Result<NodeFile, String> {
     let document_id = asset
         .id
@@ -308,26 +463,41 @@ pub(super) fn ui_document_preview_world(
     canvas.insert(
         "ReferenceResolution".to_string(),
         toml::Value::Array(vec![
-            toml::Value::Float(UI_PREVIEW_REFERENCE_WIDTH as f64),
-            toml::Value::Float(UI_PREVIEW_REFERENCE_HEIGHT as f64),
+            toml::Value::Float(settings.reference_resolution[0] as f64),
+            toml::Value::Float(settings.reference_resolution[1] as f64),
         ]),
     );
     canvas.insert(
         "ScreenMatchMode".to_string(),
         toml::Value::String("MatchWidthOrHeight".to_string()),
     );
-    canvas.insert("MatchWidthOrHeight".to_string(), toml::Value::Float(0.5));
-    canvas.insert("PixelsPerUnit".to_string(), toml::Value::Float(100.0));
+    canvas.insert(
+        "MatchWidthOrHeight".to_string(),
+        toml::Value::Float(settings.match_width_or_height as f64),
+    );
+    canvas.insert(
+        "PixelsPerUnit".to_string(),
+        toml::Value::Float(settings.pixels_per_unit as f64),
+    );
     canvas.insert(
         "WorldSize".to_string(),
         toml::Value::Array(if preview_mode == UiDocumentPreviewMode::World2D {
             vec![toml::Value::Float(8.0), toml::Value::Float(4.5)]
         } else {
-            vec![toml::Value::Float(1.0), toml::Value::Float(1.0)]
+            vec![
+                toml::Value::Float(settings.world_size[0] as f64),
+                toml::Value::Float(settings.world_size[1] as f64),
+            ]
         }),
     );
-    canvas.insert("DepthTest".to_string(), toml::Value::Boolean(false));
-    canvas.insert("FaceCamera".to_string(), toml::Value::Boolean(false));
+    canvas.insert(
+        "DepthTest".to_string(),
+        toml::Value::Boolean(settings.depth_test),
+    );
+    canvas.insert(
+        "FaceCamera".to_string(),
+        toml::Value::Boolean(settings.face_camera),
+    );
     canvas.insert(
         "TargetCamera".to_string(),
         toml::Value::String(if preview_mode == UiDocumentPreviewMode::Camera2D {

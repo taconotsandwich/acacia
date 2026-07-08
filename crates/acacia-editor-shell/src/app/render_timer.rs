@@ -219,6 +219,7 @@ pub(super) fn start_viewport_timer(
                 asset_preview_visible,
                 asset_surface,
                 scale,
+                shared_game_view_render_surface,
                 playing_now,
             );
             let asset_preview_error = asset_preview_tick.error;
