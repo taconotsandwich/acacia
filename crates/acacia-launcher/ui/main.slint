@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../../acacia-editor-shell/ui/theme.slint";
-import { AlignedText, FlatButton, FlatButtonChrome, PanelEmptyState, PanelHeaderBar } from "../../acacia-editor-shell/ui/primitives.slint";
+import { AlignedText, ChoiceChip, FlatButton, FlatButtonChrome, PanelEmptyState, PanelHeaderBar } from "../../acacia-editor-shell/ui/primitives.slint";
 import { Icons } from "../../acacia-editor-shell/ui/icons.slint";
 import { Tooltips, TooltipBubble, TooltipLayer } from "../../acacia-editor-shell/ui/tooltip.slint";
 
@@ -299,6 +299,11 @@ export component AppWindow inherits Window {
     // The New Project wizard's template buttons, seeded once at startup from
     // `acacia_launcher::template_presets`.
     in property <[TemplatePresetRow]> template-presets;
+    // The currently applied template preset's id, mirroring the editor's
+    // `new-project-template`. Rust sets it to `default_template_id` when the
+    // wizard opens (the packages it seeds) and to the applied preset id on each
+    // Apply, so the template chips can show which one is active.
+    in-out property <string> selected-template-id;
     in-out property <[PackageRow]> create-package-rows;
     in-out property <string> package-filter;
     in property <string> selected-name;
@@ -785,9 +790,9 @@ export component AppWindow inherits Window {
                         font-family: Theme.ui-font;
                         vertical-alignment: center;
                     }
-                    for preset in root.template-presets: FlatButtonChrome {
-                        text: preset.label;
-                        prominent: true;
+                    for preset in root.template-presets: ChoiceChip {
+                        label: preset.label;
+                        active: root.selected-template-id == preset.id;
                         clicked => {
                             root.apply-template-preset(preset.id);
                         }

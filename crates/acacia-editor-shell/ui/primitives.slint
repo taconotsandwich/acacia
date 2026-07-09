@@ -259,6 +259,67 @@ export component ToolButton inherits Rectangle {
     }
 }
 
+// A "pick one option" chip: a flat, single- or two-line labelled button that
+// reads as selected via a filled background + accent border + bolder label.
+// Shared by the build-profile toggle (Dev/Release, two-line), the editor's New
+// Project template selector, and the launcher's template selector (single-line).
+// Height is content-driven -- callers either place it in a layout that sets the
+// height (the profile row) or let it size to its label (the dialogs). `detail`
+// renders a caption second line only when non-empty.
+export component ChoiceChip inherits Rectangle {
+    in property <string> label;
+    in property <string> detail;
+    in property <bool> active;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    border-radius: Theme.control-radius;
+    border-width: 1px;
+    border-color: root.active ? Theme.accent : Theme.soft-border;
+    background: !root.enabled
+        ? Theme.panel-bg
+        : (root.active
+            ? Theme.selection-bg
+            : (touch.has-hover ? Theme.hover-bg : Theme.field-bg));
+    animate background { duration: 70ms; }
+
+    VerticalLayout {
+        alignment: center;
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 1px;
+
+        Text {
+            text: root.label;
+            color: root.enabled ? Theme.text : Theme.dim-text;
+            font-size: Theme.font-label;
+            font-family: Theme.ui-font;
+            font-weight: root.active ? 700 : 500;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+        if root.detail != "": Text {
+            text: root.detail;
+            color: Theme.dim-text;
+            font-size: Theme.font-caption;
+            font-family: Theme.ui-font;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+    }
+}
+
 export component PanelHeaderBar inherits Rectangle {
     in property <string> title;
     in property <string> detail;

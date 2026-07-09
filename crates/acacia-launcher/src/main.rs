@@ -160,7 +160,7 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
     let weak = window.as_weak();
     let callback_state = state.clone();
     window.on_start_create_project(move || {
-        let (rows, project_root, status) = {
+        let (rows, project_root, status, selected_template) = {
             let mut state = callback_state.borrow_mut();
             // Seed the wizard with the default template's packages instead of
             // clearing the selection: an untouched wizard used to scaffold
@@ -169,14 +169,22 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
             // project created without ever clicking a template button opened
             // with missing-component-descriptor warnings (the "Default (3D)"
             // button looked selected but was display-only until clicked).
-            let status = match default_template_id().and_then(|id| packages_for_template(&id)) {
-                Ok(packages) => {
+            // `selected_template` is the id only when its packages actually
+            // loaded, so the matching chip shows active for what was applied
+            // and stays inert (empty id) if the default template failed.
+            let (status, selected_template) = match default_template_id()
+                .and_then(|id| packages_for_template(&id).map(|packages| (id, packages)))
+            {
+                Ok((id, packages)) => {
                     state.create_packages = packages.into_iter().collect();
-                    "Choose packages for a new project".to_string()
+                    ("Choose packages for a new project".to_string(), id)
                 }
                 Err(err) => {
                     state.create_packages.clear();
-                    format!("Default template failed to load: {err}")
+                    (
+                        format!("Default template failed to load: {err}"),
+                        String::new(),
+                    )
                 }
             };
             state.create_filter.clear();
@@ -186,6 +194,7 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
                 rows,
                 state.config.project_root.display().to_string(),
                 status,
+                selected_template,
             )
         };
         if let Some(window) = weak.upgrade() {
@@ -196,6 +205,7 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
             window.set_project_root_input(project_root.into());
             window.set_package_filter(SharedString::new());
             window.set_create_package_rows(ModelRc::new(VecModel::from(rows)));
+            window.set_selected_template_id(selected_template.into());
             window.set_status_message(status.into());
         }
     });
@@ -245,7 +255,7 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
     let weak = window.as_weak();
     let callback_state = state.clone();
     window.on_apply_template_preset(move |id| {
-        let (rows, message) = {
+        let (rows, message, applied) = {
             let mut state = callback_state.borrow_mut();
             match packages_for_template(id.as_str()) {
                 Ok(packages) => {
@@ -254,6 +264,7 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
                     (
                         build_create_package_rows(&state),
                         format!("Applied {id} template"),
+                        true,
                     )
                 }
                 Err(err) => {
@@ -262,12 +273,18 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
                     (
                         build_create_package_rows(&state),
                         format!("Template failed: {err}"),
+                        false,
                     )
                 }
             }
         };
         if let Some(window) = weak.upgrade() {
             window.set_create_package_rows(ModelRc::new(VecModel::from(rows)));
+            // Mark the applied preset active; on failure the selection (and its
+            // chip) is left untouched, matching the package set above.
+            if applied {
+                window.set_selected_template_id(id);
+            }
             window.set_status_message(message.into());
         }
     });

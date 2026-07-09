@@ -1,58 +1,7 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
-import { ComboField, FlatButton, PanelScopeHeader } from "../widgets.slint";
-
-component BuildProfileButton inherits Rectangle {
-    in property <string> label;
-    in property <string> detail;
-    in property <bool> active;
-    in property <bool> enabled: true;
-    callback clicked;
-
-    min-height: 40px;
-    border-radius: Theme.control-radius;
-    border-width: root.active ? 1px : 0px;
-    border-color: root.active ? Theme.accent : transparent;
-    background: !root.enabled
-        ? Theme.panel-bg
-        : (root.active ? Theme.selection-bg : (touch.has-hover ? Theme.hover-bg : Theme.field-bg));
-
-    VerticalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        padding-top: 6px;
-        padding-bottom: 6px;
-        spacing: 1px;
-
-        Text {
-            text: root.label;
-            color: root.enabled ? Theme.text : Theme.dim-text;
-            font-size: Theme.font-label;
-            font-family: Theme.ui-font;
-            font-weight: 700;
-            horizontal-alignment: center;
-            overflow: elide;
-        }
-        Text {
-            text: root.detail;
-            color: Theme.dim-text;
-            font-size: Theme.font-caption;
-            font-family: Theme.ui-font;
-            horizontal-alignment: center;
-            overflow: elide;
-        }
-    }
-
-    touch := TouchArea {
-        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
-        clicked => {
-            if root.enabled {
-                root.clicked();
-            }
-        }
-    }
-}
+import { ComboField, FlatButton, PanelScopeHeader, ChoiceChip } from "../widgets.slint";
 
 export component BuildPanel inherits Rectangle {
     background: Theme.panel-bg;
@@ -119,7 +68,7 @@ export component BuildPanel inherits Rectangle {
             height: 40px;
             spacing: Theme.spacing-norm;
 
-            BuildProfileButton {
+            ChoiceChip {
                 horizontal-stretch: 1;
                 label: "Dev";
                 detail: "Debug, fast iteration";
@@ -129,7 +78,7 @@ export component BuildPanel inherits Rectangle {
                     EditorBridge.build-release-mode = false;
                 }
             }
-            BuildProfileButton {
+            ChoiceChip {
                 horizontal-stretch: 1;
                 label: "Release";
                 detail: "Optimized build";
