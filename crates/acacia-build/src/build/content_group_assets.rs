@@ -7,10 +7,13 @@ use crate::error::BuildError as CliError;
 /// Derive a simple type name from the file extension of the asset's source path.
 pub(super) fn type_name_from_path(path: &str) -> &str {
     let path = path.split_once('#').map(|(path, _)| path).unwrap_or(path);
-    match path.rsplit('.').next().unwrap_or("") {
+    let ext = path.rsplit('.').next().unwrap_or("");
+    if let Some(kind) = acacia_asset::asset_kind_for_extension(ext) {
+        return kind;
+    }
+    match ext {
         "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "gif" | "tif"
         | "tiff" => "Texture",
-        "glb" | "gltf" | "obj" | "fbx" => "Mesh",
         "wav" | "ogg" | "mp3" | "flac" => "AudioClip",
         "acmorph" | "morph" => "MorphTargetData",
         "acacia" => "Node",

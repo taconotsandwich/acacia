@@ -2589,8 +2589,10 @@ fn type_name_from_path_covers_extensions() {
     assert_eq!(type_name_from_path("hero.jpg"), "Texture");
     assert_eq!(type_name_from_path("hero.webp"), "Texture");
     assert_eq!(type_name_from_path("hero.tiff"), "Texture");
-    assert_eq!(type_name_from_path("hero.glb"), "Mesh");
-    assert_eq!(type_name_from_path("hero.fbx"), "Mesh");
+    assert_eq!(type_name_from_path("hero.glb"), "Model");
+    assert_eq!(type_name_from_path("hero.gltf"), "Model");
+    assert_eq!(type_name_from_path("hero.obj"), "Model");
+    assert_eq!(type_name_from_path("hero.fbx"), "Model");
     assert_eq!(type_name_from_path("click.wav"), "AudioClip");
     assert_eq!(type_name_from_path("click.ogg"), "AudioClip");
     assert_eq!(type_name_from_path("face.acmorph"), "MorphTargetData");

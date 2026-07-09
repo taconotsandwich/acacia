@@ -131,14 +131,13 @@ pub unsafe extern "C" fn acacia_asset_db_get_type(
         .unwrap_or("")
         .to_lowercase();
 
-    let asset_type = match ext.as_str() {
+    let asset_type = acacia_asset::asset_kind_for_extension(&ext).unwrap_or(match ext.as_str() {
         "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" => "Texture",
-        "glb" | "gltf" | "fbx" | "obj" => "Model",
         "cs" => "Script",
         "acacia" => "Node",
         "wav" | "mp3" | "ogg" | "flac" => "Audio",
         _ => "Unknown",
-    };
+    });
 
     alloc_result(asset_type, out_len)
 }
