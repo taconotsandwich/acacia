@@ -21,7 +21,7 @@
 
 use std::path::Path;
 
-use acacia_api_desc::FieldType;
+use acacia_api_desc::{DescriptorKey, DescriptorRef, FieldType};
 use serde::Deserialize;
 
 /// File name of the harvested data-asset manifest, written by `FieldScanner`
@@ -136,6 +136,173 @@ impl DataAssetManifest {
             message: err.to_string(),
         })?;
         Self::from_json(&text)
+    }
+}
+
+/// Built-in first-party data schemas that are not harvested from project scripts.
+///
+/// These are intentionally not merged into [`DataAssetManifest::type_names`], so
+/// engine internals do not appear in the project's "New Data Asset" menu.
+pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
+    let short = type_header
+        .strip_prefix("Acacia.Engine.")
+        .unwrap_or(type_header);
+    match short {
+        "AcaciaRenderer3DAsset" => Some(renderer_schema(
+            "AcaciaRenderer3DAsset",
+            vec![field("rendering_path", FieldType::I32)],
+        )),
+        "AcaciaRenderer2DAsset" => Some(renderer_schema("AcaciaRenderer2DAsset", Vec::new())),
+        "AcaciaShadowFeature" => Some(feature_schema(
+            "AcaciaShadowFeature",
+            vec![
+                field("atlas_size", FieldType::I32),
+                field("cascade_count", FieldType::I32),
+                field("max_distance", FieldType::F32),
+                field("depth_bias", FieldType::F32),
+                field("slope_bias", FieldType::F32),
+                field("normal_bias", FieldType::F32),
+                field("filter_radius", FieldType::I32),
+                field("cascade_split_lambda", FieldType::F32),
+                field("quality", FieldType::I32),
+            ],
+        )),
+        "AcaciaForwardPlusLightingFeature" => Some(feature_schema(
+            "AcaciaForwardPlusLightingFeature",
+            vec![
+                field("tile_size", FieldType::I32),
+                field("cluster_count_z", FieldType::I32),
+                field("max_lights_per_cluster", FieldType::I32),
+            ],
+        )),
+        "AcaciaSsaoFeature" => Some(feature_schema(
+            "AcaciaSsaoFeature",
+            vec![
+                field("radius", FieldType::F32),
+                field("bias", FieldType::F32),
+                field("sample_count", FieldType::I32),
+            ],
+        )),
+        "AcaciaBloomFeature" => Some(feature_schema(
+            "AcaciaBloomFeature",
+            vec![
+                field("threshold", FieldType::F32),
+                field("intensity", FieldType::F32),
+                field("scatter", FieldType::F32),
+                field("max_iterations", FieldType::I32),
+            ],
+        )),
+        "AcaciaColorGradingFeature" => Some(feature_schema(
+            "AcaciaColorGradingFeature",
+            vec![
+                field("mode", FieldType::I32),
+                field("post_exposure", FieldType::F32),
+                field("contrast", FieldType::F32),
+                field("saturation", FieldType::F32),
+                field("temperature", FieldType::F32),
+                field("tint", FieldType::F32),
+                field("lut", FieldType::String),
+            ],
+        )),
+        "AcaciaAntiAliasingFeature" => Some(feature_schema(
+            "AcaciaAntiAliasingFeature",
+            vec![
+                field("mode", FieldType::I32),
+                field("quality", FieldType::I32),
+                field("sharpness", FieldType::F32),
+            ],
+        )),
+        "AcaciaSkyboxFeature" => Some(feature_schema(
+            "AcaciaSkyboxFeature",
+            vec![
+                field("face_px", FieldType::String),
+                field("face_nx", FieldType::String),
+                field("face_py", FieldType::String),
+                field("face_ny", FieldType::String),
+                field("face_pz", FieldType::String),
+                field("face_nz", FieldType::String),
+                field("intensity", FieldType::F32),
+            ],
+        )),
+        "AcaciaTonemapFeature" => Some(feature_schema(
+            "AcaciaTonemapFeature",
+            vec![
+                field("exposure", FieldType::F32),
+                field("contrast", FieldType::F32),
+            ],
+        )),
+        "AcaciaIndirectDrawFeature" => Some(feature_schema(
+            "AcaciaIndirectDrawFeature",
+            vec![
+                field("max_draws", FieldType::I32),
+                field("compact_draws", FieldType::Bool),
+            ],
+        )),
+        "AcaciaOpaqueFeature"
+        | "AcaciaTransparentFeature"
+        | "AcaciaGBufferFeature"
+        | "AcaciaDepthCopyFeature"
+        | "AcaciaDeferredLightingFeature"
+        | "AcaciaDecalFeature"
+        | "AcaciaRender2DFeature"
+        | "AcaciaUiOverlayFeature"
+        | "AcaciaUiScreenCameraFeature"
+        | "AcaciaUiWorldSpaceFeature"
+        | "AcaciaCompositeFeature"
+        | "AcaciaRendererFeatureAsset"
+        | "AcaciaRenderer3DFeatureAsset"
+        | "AcaciaRenderer2DFeatureAsset" => Some(feature_schema(short, Vec::new())),
+        _ => None,
+    }
+}
+
+fn schema(name: &str, fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
+    DataTypeSchema {
+        full_name: format!("Acacia.Engine.{name}"),
+        name: name.to_string(),
+        type_id: 0,
+        fields,
+    }
+}
+
+fn feature_schema(name: &str, mut fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
+    let mut base = vec![
+        field("enabled", FieldType::Bool),
+        field("order", FieldType::I32),
+    ];
+    base.append(&mut fields);
+    schema(name, base)
+}
+
+fn renderer_schema(name: &str, mut fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
+    fields.extend([
+        field("render_scale", FieldType::F32),
+        field("hdr_format", FieldType::I32),
+        field("ldr_format", FieldType::I32),
+        field("depth_format", FieldType::I32),
+        field("sample_count", FieldType::I32),
+        field(
+            "feature_assets",
+            FieldType::Array {
+                element: Box::new(asset_ref("AcaciaRendererFeatureAsset")),
+            },
+        ),
+    ]);
+    schema(name, fields)
+}
+
+fn field(key: &str, ty: FieldType) -> DataFieldDescriptor {
+    DataFieldDescriptor {
+        key: key.to_string(),
+        ty,
+    }
+}
+
+fn asset_ref(asset_type: &str) -> FieldType {
+    FieldType::AssetRef {
+        asset_type: Some(DescriptorRef::new(
+            DescriptorKey::new(asset_type).expect("built-in asset descriptor key must be valid"),
+        )),
     }
 }
 

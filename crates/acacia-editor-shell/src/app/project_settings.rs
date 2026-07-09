@@ -33,6 +33,13 @@ pub(super) fn project_settings_categories() -> Vec<SettingsCategory> {
             acacia_app::PlayerConfig::DISPLAY_NAME,
             acacia_app::PlayerConfig::schema(),
         ),
+        #[cfg(feature = "editor-package-acacia-render")]
+        SettingsCategory::new(
+            acacia_render::RenderPipelineSettings::KEY,
+            acacia_render::RenderPipelineSettings::DISPLAY_NAME,
+            acacia_render::RenderPipelineSettings::schema(),
+        )
+        .with_type_name(acacia_render::RenderPipelineSettings::ASSET_TYPE),
         SettingsCategory::new(
             acacia_app::LayerSettings::KEY,
             acacia_app::LayerSettings::DISPLAY_NAME,

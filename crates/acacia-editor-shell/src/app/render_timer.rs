@@ -223,6 +223,7 @@ pub(super) fn start_viewport_timer(
                 playing_now,
             );
             let asset_preview_error = asset_preview_tick.error;
+            let asset_preview_image_to_sync = asset_preview_tick.image;
             let asset_preview_frame_to_sync = asset_preview_tick.frame;
             renderer_advanced |= asset_preview_tick.advanced;
             let game_view_tick = drive_game_view_surface(
@@ -264,6 +265,9 @@ pub(super) fn start_viewport_timer(
                     &bytes, width, height,
                 );
                 sync_asset_preview_frame_surfaces(&window, slint::Image::from_rgba8(buffer));
+            }
+            if let Some(image) = asset_preview_image_to_sync {
+                sync_asset_preview_frame_surfaces(&window, image);
             }
             if let Some(SurfaceFrame { bytes, width, height }) = play_frame_to_sync {
                 let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(

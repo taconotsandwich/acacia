@@ -14,8 +14,8 @@ impl EditorState {
     /// row per slot.
     pub(super) fn settings_inspector_fields(&self) -> Vec<InspectorField> {
         use crate::settings_fields::{
-            editor_kind_for_settings_field, indexed_csv_len, indexed_field_key, indexed_label,
-            qualified_field_key,
+            asset_type_for_settings_field, editor_kind_for_settings_field, indexed_csv_len,
+            indexed_field_key, indexed_label, qualified_field_key,
         };
 
         let project_dir = Path::new(&self.project_path);
@@ -27,6 +27,7 @@ impl EditorState {
                 for field in &section.fields {
                     let (editor_kind, enum_variants, _editable) =
                         editor_kind_for_settings_field(&field.field_type, &field.variants);
+                    let asset_type = asset_type_for_settings_field(&field.field_type);
 
                     if let Some(len) = indexed_csv_len(&category.key, &field.key) {
                         let slots = settings_csv_slots(table.as_ref(), &field.key, len);
@@ -56,7 +57,7 @@ impl EditorState {
                                 // row renders its indexed value widget but no
                                 // move/remove structure strip.
                                 fixed_size: true,
-                                asset_type: None,
+                                asset_type: asset_type.clone(),
                             });
                         }
                         continue;
@@ -81,7 +82,7 @@ impl EditorState {
                         revert_value: None,
                         array_index: -1,
                         fixed_size: false,
-                        asset_type: None,
+                        asset_type,
                     });
                 }
             }

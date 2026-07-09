@@ -4127,6 +4127,69 @@ fn data_asset_engine_type_skips_build_prompt_even_with_empty_manifest() {
 }
 
 #[test]
+fn renderer_asset_uses_builtin_engine_schema_without_script_manifest() {
+    let (_temp, state, asset_id, _file) = project_with_data_asset(
+        None,
+        "assets/rendering/default_renderer.acaciadata",
+        "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 2\nrender_scale = 1.0\nsample_count = 1\nfeature_assets = []\n",
+    );
+    let rows = inspector_rows_for(&state, &asset_id);
+
+    assert!(rows
+        .iter()
+        .any(|field| field.group == "AcaciaRenderer3DAsset"
+            && field.name == "rendering_path"
+            && field.editable));
+    assert!(rows
+        .iter()
+        .any(|field| field.group == "AcaciaRenderer3DAsset"
+            && field.name == "feature_assets"
+            && !field.editable));
+    assert!(!rows
+        .iter()
+        .any(|field| field.value.contains("Build Scripts")));
+    assert!(!rows
+        .iter()
+        .any(|field| field.value.contains("Unknown data type")));
+}
+
+#[test]
+fn renderer_feature_asset_uses_builtin_engine_schema_without_script_manifest() {
+    let (_temp, state, asset_id, _file) = project_with_data_asset(
+        None,
+        "assets/rendering/features/bloom.acaciadata",
+        "type = \"AcaciaBloomFeature\"\norder = 7\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6\n",
+    );
+    let rows = inspector_rows_for(&state, &asset_id);
+
+    assert!(rows.iter().any(|field| field.group == "AcaciaBloomFeature"
+        && field.name == "enabled"
+        && field.editable));
+    assert!(rows.iter().any(|field| field.group == "AcaciaBloomFeature"
+        && field.name == "threshold"
+        && field.editable));
+    assert!(!rows
+        .iter()
+        .any(|field| field.value.contains("Build Scripts")));
+    assert!(!rows
+        .iter()
+        .any(|field| field.value.contains("Unknown data type")));
+}
+
+#[test]
+fn renderer_feature_builtin_schema_field_is_editable() {
+    let (_temp, mut state, asset_id, source_file) = project_with_data_asset(
+        None,
+        "assets/rendering/features/bloom.acaciadata",
+        "type = \"AcaciaBloomFeature\"\norder = 7\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6\n",
+    );
+
+    set_project_asset_field_journaled(&mut state, &asset_id, "threshold", "1.5").unwrap();
+    let text = std::fs::read_to_string(source_file).unwrap();
+    assert!(text.contains("threshold = 1.5"));
+}
+
+#[test]
 fn set_data_field_rewrites_file_and_journals_undo_bytes() {
     let (_temp, mut state, asset_id, source_file) = project_with_data_asset(
         Some(DATA_MANIFEST_FIXTURE),
@@ -4881,6 +4944,55 @@ fn set_project_setting_creates_file_and_writes_value() {
     assert_eq!(
         state.next_undo_label(),
         Some("Edit setting player/default_width")
+    );
+}
+
+#[test]
+fn set_project_setting_creates_typed_settings_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut state = EditorState::default();
+    state.set_project("Sample", temp.path().to_string_lossy().to_string(), "ready");
+    let graphics = SettingsCategory::new(
+        "render_pipeline",
+        "Graphics",
+        SettingsSchema {
+            sections: vec![SettingsSection {
+                title: "Camera Renderers".to_string(),
+                fields: vec![field(
+                    "default_camera3d_renderer",
+                    SettingsFieldType::AssetRef {
+                        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                    },
+                    None,
+                )],
+            }],
+        },
+    )
+    .with_type_name("AcaciaRenderPipelineAsset");
+    state.set_settings_categories(vec![graphics]);
+
+    let path = settings_path(temp.path(), "render_pipeline");
+    let renderer_id = "5bcf2407-0b96-4645-a772-41bda47a668d";
+    set_project_setting_journaled(
+        &mut state,
+        "render_pipeline/default_camera3d_renderer",
+        renderer_id,
+    )
+    .unwrap();
+
+    let document = std::fs::read_to_string(&path)
+        .unwrap()
+        .parse::<toml::Table>()
+        .unwrap();
+    assert_eq!(
+        document.get("type").and_then(toml::Value::as_str),
+        Some("AcaciaRenderPipelineAsset")
+    );
+    assert_eq!(
+        document
+            .get("default_camera3d_renderer")
+            .and_then(toml::Value::as_str),
+        Some(renderer_id)
     );
 }
 

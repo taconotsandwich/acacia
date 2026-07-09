@@ -1,6 +1,8 @@
 use std::path::Path;
 
-use crate::data_fields::{DataAssetManifest, DataFieldDescriptor, DataTypeSchema};
+use crate::data_fields::{
+    builtin_engine_data_schema, DataAssetManifest, DataFieldDescriptor, DataTypeSchema,
+};
 use crate::material_fields::is_material_type;
 use crate::state::{
     asset_type_for_field, editor_kind_for_field, format_component_toml, InspectorField,
@@ -66,8 +68,12 @@ pub(super) fn data_inspector_fields(
         return Vec::new();
     }
 
-    match manifest.lookup(&type_header) {
-        Some(schema) => data_schema_inspector_fields(schema, &table),
+    match manifest
+        .lookup(&type_header)
+        .cloned()
+        .or_else(|| builtin_engine_data_schema(&type_header))
+    {
+        Some(schema) => data_schema_inspector_fields(&schema, &table),
         // An engine-defined type can never appear in the project's script manifest
         // (the `DataAssetGenerator` only harvests the game's own source), so the
         // "Run Build Scripts" advice would never clear. Show an accurate engine-type

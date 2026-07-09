@@ -10,6 +10,8 @@ export component AssetPreviewPanel inherits Rectangle {
     property <length> pan-y: 0px;
     property <length> last-pan-x: 0px;
     property <length> last-pan-y: 0px;
+    property <string> preview-key: EditorBridge.selected-asset-path + "|" + EditorBridge.asset-preview-label + "|" + EditorBridge.asset-structure-selected-id;
+    property <string> last-preview-key: root.preview-key;
     property <length> preview-image-width: preview-cell.width * root.preview-scale;
     property <length> preview-image-height: preview-cell.height * root.preview-scale;
     property <length> max-pan-x: Math.max(0px, (root.preview-image-width - preview-cell.width) / 2);
@@ -39,6 +41,13 @@ export component AssetPreviewPanel inherits Rectangle {
     function clamp-pan() {
         root.pan-x = Math.clamp(root.pan-x, -root.max-pan-x, root.max-pan-x);
         root.pan-y = Math.clamp(root.pan-y, -root.max-pan-y, root.max-pan-y);
+    }
+
+    changed preview-key => {
+        if (root.last-preview-key != root.preview-key) {
+            root.reset-preview-transform();
+            root.last-preview-key = root.preview-key;
+        }
     }
 
     PanelScopeHeader {

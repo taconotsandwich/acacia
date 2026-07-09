@@ -319,7 +319,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "lifecycleState": "Registered",
           "name": "default_renderer.acaciadata",
           "path": "assets/rendering/default_renderer.acaciadata",
-          "typeName": "AcaciaRendererAsset"
+          "typeName": "AcaciaRenderer3DAsset"
         },
         {
           "id": "$UUID3",
@@ -327,7 +327,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "lifecycleState": "Registered",
           "name": "forward_plus_renderer.acaciadata",
           "path": "assets/rendering/presets/forward_plus_renderer.acaciadata",
-          "typeName": "AcaciaRendererAsset"
+          "typeName": "AcaciaRenderer3DAsset"
         },
         {
           "id": "$UUID4",
@@ -335,7 +335,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "lifecycleState": "Registered",
           "name": "deferred_renderer.acaciadata",
           "path": "assets/rendering/presets/deferred_renderer.acaciadata",
-          "typeName": "AcaciaRendererAsset"
+          "typeName": "AcaciaRenderer3DAsset"
         },
         {
           "id": "$UUID5",

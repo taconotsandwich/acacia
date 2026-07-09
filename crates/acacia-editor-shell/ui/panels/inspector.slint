@@ -2144,6 +2144,8 @@ component FieldEditorRow inherits Rectangle {
                 EditorBridge.edit-script-field(root.item.component, root.item.field-key, value);
             } else if (root.target-type == "asset") {
                 EditorBridge.edit-asset-field(root.item.field-key, value);
+            } else if (root.target-type == "project-settings") {
+                EditorBridge.edit-project-setting(root.item.field-key, value);
             } else {
                 EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
             }

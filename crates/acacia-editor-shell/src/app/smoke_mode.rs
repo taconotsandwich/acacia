@@ -204,6 +204,7 @@ pub(super) fn run_smoke_mode(
     // Drive a few more frames so the profiler ring buffer fills (the finalize
     // system records frame N during frame N+1's EarlyUpdate), then prove the
     // profiler snapshot transport and the sync_profiler builders end-to-end.
+    renderer.set_profiling_enabled(true);
     for _ in 0..5 {
         renderer.render();
     }

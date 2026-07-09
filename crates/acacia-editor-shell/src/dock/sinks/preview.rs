@@ -1,6 +1,7 @@
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use slint::SharedString;
 
+use crate::thumbnails::is_image_path;
 use crate::EditorBridge;
 
 use super::asset_structure::{is_node_asset, read_node_asset_nodes, selected_asset};
@@ -67,7 +68,13 @@ fn asset_preview_context(
     let selected_name =
         hierarchy_row_name(&bridge.get_asset_structure_rows(), selected_id.as_str());
     let status = bridge.get_asset_structure_status().to_string();
-    let kind = bridge.get_asset_structure_kind().to_string();
+    let structure_kind = bridge.get_asset_structure_kind().to_string();
+    let kind = if structure_kind.is_empty() {
+        asset.kind.clone()
+    } else {
+        structure_kind
+    };
+    let image_preview = is_image_path(&asset.path);
     let component_summary =
         node_asset_preview_component_summary(snapshot, asset, selected_id.as_str());
     #[cfg(feature = "editor-package-acacia-ui")]
@@ -78,7 +85,9 @@ fn asset_preview_context(
     };
     #[cfg(not(feature = "editor-package-acacia-ui"))]
     let ui_preview_message = String::new();
-    let detail = if let Some(name) = selected_name {
+    let detail = if image_preview {
+        format!("Image {}", asset.path)
+    } else if let Some(name) = selected_name {
         if component_summary.is_empty() {
             format!("Selected structure row: {name}")
         } else {
@@ -89,7 +98,8 @@ fn asset_preview_context(
     } else {
         format!("Authoring {}", asset.path)
     };
-    let has_preview = is_node_asset(asset) || is_ui_document_preview_asset_cfg(asset);
+    let has_preview =
+        image_preview || is_node_asset(asset) || is_ui_document_preview_asset_cfg(asset);
     (
         format!("{kind}: {}", asset.name),
         detail,

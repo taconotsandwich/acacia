@@ -18,6 +18,7 @@ pub enum SettingsFieldType {
     Vec2,
     Vec3,
     Enum,
+    AssetRef { asset_type: Option<String> },
 }
 
 /// Numeric range constraint for a settings field.
@@ -86,10 +87,9 @@ pub enum SettingsError {
 
 /// Trait implemented by subsystem config structs to participate in the unified
 /// settings load/save pipeline.
-///
-/// Each implementor maps to a `ProjectSettings/<KEY>.acaciadata` file.
 pub trait SettingsProvider: Resource + Default + Clone + Sized {
-    /// File stem, e.g. `"physics"` -> `ProjectSettings/physics.acaciadata`.
+    /// Stable settings key, e.g. `"physics"` -> `settings://physics`.
+    /// The current desktop backend persists this under `ProjectSettings/`.
     const KEY: &'static str;
 
     /// Human-readable name shown in the editor settings panel.
@@ -262,9 +262,9 @@ pub fn scan_settings_dir(project_path: &Path) -> Vec<SettingsFile> {
     entries
 }
 
-/// Derive the asset ID for a project setting from its file stem.
-pub fn settings_asset_id(stem: &str) -> String {
-    format!("settings://{stem}")
+/// Derive the stable asset ID for a project setting key.
+pub fn settings_asset_id(key: &str) -> String {
+    format!("settings://{key}")
 }
 
 /// Load all settings files from a project directory and apply them to the world

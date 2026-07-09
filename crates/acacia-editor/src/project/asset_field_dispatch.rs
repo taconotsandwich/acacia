@@ -1,3 +1,4 @@
+use crate::data_fields::builtin_engine_data_schema;
 use crate::import_fields::import_fields_for_extension;
 use crate::material_fields::is_material_type;
 use crate::state::EditorState;
@@ -88,7 +89,11 @@ pub fn set_project_asset_field_journaled(
             }
             if !is_material_type(&type_header) {
                 let manifest = load_data_asset_manifest(&project_dir);
-                if let Some(schema) = manifest.lookup(&type_header).cloned() {
+                if let Some(schema) = manifest
+                    .lookup(&type_header)
+                    .cloned()
+                    .or_else(|| builtin_engine_data_schema(&type_header))
+                {
                     return set_project_data_field_journaled(
                         state,
                         project_dir,

@@ -3,6 +3,7 @@ use std::rc::Rc;
 
 use acacia_editor::host::EditorHost;
 use glam::Vec3;
+use slint::Image;
 
 use crate::viewport_contract::ViewportRenderer;
 use crate::MainWindow;
@@ -10,14 +11,15 @@ use crate::MainWindow;
 use super::game_view::{viewport_render_metrics, RenderBufferMetrics, ViewportSurfaceMetrics};
 use super::play_runtime::LivePlayFrame;
 use super::viewport_preview::{
-    asset_preview_runtime_surface_size, asset_preview_uses_runtime_surface, sync_asset_preview,
+    asset_preview_runtime_surface_size, asset_preview_uses_runtime_surface,
+    selected_static_image_preview_asset, static_image_preview_key, sync_asset_preview,
     sync_authoring_viewport_preview, ViewportPreviewKey,
 };
 use super::viewport_startup::viewport_needs_startup_render;
 use super::viewport_surfaces::sync_viewport_view_mode;
 use super::{
     editor_surface_can_poll_pending_readback, editor_surface_should_render,
-    request_viewport_frames, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
+    request_viewport_frames, THUMBS, VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST,
 };
 
 pub(super) struct SurfaceFrame {
@@ -28,6 +30,7 @@ pub(super) struct SurfaceFrame {
 
 pub(super) struct AssetPreviewSurfaceTick {
     pub(super) frame: Option<SurfaceFrame>,
+    pub(super) image: Option<Image>,
     pub(super) error: Option<String>,
     pub(super) advanced: bool,
 }
@@ -184,6 +187,30 @@ pub(super) fn drive_asset_preview_surface(
     preview_target: Option<RenderBufferMetrics>,
     playing: bool,
 ) -> AssetPreviewSurfaceTick {
+    if visible {
+        let snapshot = host.borrow().service().snapshot();
+        if let Some(asset) = selected_static_image_preview_asset(&snapshot) {
+            let key = static_image_preview_key(asset);
+            if active_key.borrow().as_ref() == Some(&key) {
+                return AssetPreviewSurfaceTick {
+                    frame: None,
+                    image: None,
+                    error: None,
+                    advanced: false,
+                };
+            }
+            let image =
+                THUMBS.with(|thumbs| thumbs.image_preview_for(asset, &snapshot.project_path));
+            *active_key.borrow_mut() = Some(key);
+            return AssetPreviewSurfaceTick {
+                frame: None,
+                image,
+                error: None,
+                advanced: false,
+            };
+        }
+    }
+
     let mut renderer = renderer.borrow_mut();
     let drive_continuously = visible && viewport_needs_startup_render(&renderer.debug_stats());
     let mut size_changed = false;
@@ -222,6 +249,7 @@ pub(super) fn drive_asset_preview_surface(
                     width: renderer.width(),
                     height: renderer.height(),
                 }),
+                image: None,
                 error: None,
                 advanced: true,
             };
@@ -233,6 +261,7 @@ pub(super) fn drive_asset_preview_surface(
     if !should_render {
         return AssetPreviewSurfaceTick {
             frame: None,
+            image: None,
             error: None,
             advanced: false,
         };
@@ -284,6 +313,7 @@ pub(super) fn drive_asset_preview_surface(
             width: renderer.width(),
             height: renderer.height(),
         }),
+        image: None,
         error,
         advanced: true,
     }

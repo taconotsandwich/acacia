@@ -27,13 +27,15 @@ use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSch
 /// [`EditorService`]: crate::service::EditorService
 #[derive(Clone, Debug, PartialEq)]
 pub struct SettingsCategory {
-    /// File stem and registry key, e.g. `"layers"`.
+    /// Stable settings key, e.g. `"layers"`.
     pub key: String,
     /// Human-readable label used as the inspector section group name. Must not be
     /// `"Asset"` (the shell auto-promotes an `"Asset"` group).
     pub label: String,
     /// The schema describing this category's editable fields.
     pub schema: SettingsSchema,
+    /// Serialized `type` header to emit if the editor creates the backing file.
+    pub type_name: Option<String>,
 }
 
 impl SettingsCategory {
@@ -42,7 +44,13 @@ impl SettingsCategory {
             key: key.into(),
             label: label.into(),
             schema,
+            type_name: None,
         }
+    }
+
+    pub fn with_type_name(mut self, type_name: impl Into<String>) -> Self {
+        self.type_name = Some(type_name.into());
+        self
     }
 }
 
@@ -94,6 +102,14 @@ pub fn editor_kind_for_settings_field(
         }
         SettingsFieldType::Vec2 => ("vec2", Vec::new(), true),
         SettingsFieldType::Vec3 => ("vec3", Vec::new(), true),
+        SettingsFieldType::AssetRef { .. } => ("asset", Vec::new(), true),
+    }
+}
+
+pub fn asset_type_for_settings_field(field_type: &SettingsFieldType) -> Option<String> {
+    match field_type {
+        SettingsFieldType::AssetRef { asset_type } => asset_type.clone(),
+        _ => None,
     }
 }
 
@@ -195,9 +211,9 @@ pub fn normalize_scalar_value(
             };
             Ok(NormalizedValue::Float(clamped))
         }
-        SettingsFieldType::Enum | SettingsFieldType::String => {
-            Ok(NormalizedValue::Str(trimmed.to_string()))
-        }
+        SettingsFieldType::Enum
+        | SettingsFieldType::String
+        | SettingsFieldType::AssetRef { .. } => Ok(NormalizedValue::Str(trimmed.to_string())),
         SettingsFieldType::Vec2 => Ok(NormalizedValue::FloatArray(parse_float_list(trimmed, 2)?)),
         SettingsFieldType::Vec3 => Ok(NormalizedValue::FloatArray(parse_float_list(trimmed, 3)?)),
     }

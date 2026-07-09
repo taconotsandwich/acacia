@@ -16,15 +16,19 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use acacia_editor::state::AssetEntry;
+use image::GenericImageView;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
 /// Edge length of the square placeholder; decoded previews are fit within this.
 const THUMB_SIZE: u32 = 64;
+const PREVIEW_MAX_EDGE: u32 = 4096;
 
 #[derive(Default)]
 pub struct ThumbnailCache {
     /// Decoded image previews keyed by `(asset_id, import_fingerprint)`.
     images: RefCell<HashMap<(String, String), Image>>,
+    /// Full-size image previews keyed by `(asset_id, import_fingerprint)`.
+    previews: RefCell<HashMap<(String, String), Image>>,
     /// Memoized per-kind placeholder swatches keyed by asset kind.
     placeholders: RefCell<HashMap<String, Image>>,
 }
@@ -59,6 +63,20 @@ impl ThumbnailCache {
             }
         }
         self.placeholder_for_kind(&asset.kind)
+    }
+
+    pub fn image_preview_for(&self, asset: &AssetEntry, project_path: &str) -> Option<Image> {
+        if !is_image_path(&asset.path) {
+            return None;
+        }
+        let key = (asset.id.clone(), asset.import_fingerprint.clone());
+        if let Some(image) = self.previews.borrow().get(&key) {
+            return Some(image.clone());
+        }
+        let image = decode_image_preview(project_path, &asset.path)
+            .unwrap_or_else(|| self.thumbnail_for(asset, project_path));
+        self.previews.borrow_mut().insert(key, image.clone());
+        Some(image)
     }
 
     fn placeholder_for_kind(&self, kind: &str) -> Image {
@@ -96,6 +114,30 @@ fn decode_thumbnail(project_path: &str, asset_path: &str) -> Option<Image> {
         return None;
     }
     let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(thumb.as_raw(), width, height);
+    Some(Image::from_rgba8(buffer))
+}
+
+fn decode_image_preview(project_path: &str, asset_path: &str) -> Option<Image> {
+    let source = asset_path.split('#').next().unwrap_or(asset_path);
+    let full = project_asset_source_path(project_path, source);
+    let decoded = image::open(&full).ok()?;
+    let (width, height) = decoded.dimensions();
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let rgba = if width > PREVIEW_MAX_EDGE || height > PREVIEW_MAX_EDGE {
+        decoded
+            .resize(
+                PREVIEW_MAX_EDGE,
+                PREVIEW_MAX_EDGE,
+                image::imageops::FilterType::Triangle,
+            )
+            .to_rgba8()
+    } else {
+        decoded.to_rgba8()
+    };
+    let (width, height) = (rgba.width(), rgba.height());
+    let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba.as_raw(), width, height);
     Some(Image::from_rgba8(buffer))
 }
 

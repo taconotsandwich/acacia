@@ -37,6 +37,7 @@ pub fn set_project_setting_journaled(
         .iter()
         .find(|category| category.key == category_key)
         .ok_or_else(|| EditorProjectError::UnknownSettingsCategory(category_key.to_string()))?;
+    let category_type_name = category.type_name.clone();
 
     // The base field key (without any `[i]` index) keys the schema lookup.
     let (base_field_key, slot_index) = match parse_indexed_field_key(field_part) {
@@ -79,6 +80,11 @@ pub fn set_project_setting_journaled(
             field: base_field_key.clone(),
             message: format!("existing settings file is not valid TOML: {err}"),
         })?;
+    if let Some(type_name) = category_type_name {
+        if document.get("type").is_none() {
+            document["type"] = toml_edit::value(type_name);
+        }
+    }
 
     match (slot_index, indexed_len) {
         (Some(index), Some(len)) => {

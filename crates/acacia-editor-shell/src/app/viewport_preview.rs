@@ -10,6 +10,7 @@ use acacia_node::Transform2DData;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings};
 use slint::ComponentHandle;
 
+use crate::thumbnails::is_image_path;
 use crate::viewport_contract::ViewportRenderer;
 use crate::{EditorBridge, MainWindow};
 
@@ -21,6 +22,11 @@ pub(super) enum ViewportPreviewKey {
     World,
     Empty {
         context: &'static str,
+    },
+    StaticImage {
+        asset_id: String,
+        source_path: String,
+        import_fingerprint: String,
     },
     NodeAsset {
         asset_id: String,
@@ -172,6 +178,20 @@ fn selected_asset_preview_asset(snapshot: &EditorPanelSnapshot) -> Option<&Asset
         .assets
         .iter()
         .find(|asset| asset.id == snapshot.selected_asset_id)
+}
+
+pub(super) fn selected_static_image_preview_asset(
+    snapshot: &EditorPanelSnapshot,
+) -> Option<&AssetEntry> {
+    selected_asset_preview_asset(snapshot).filter(|asset| is_image_path(&asset.path))
+}
+
+pub(super) fn static_image_preview_key(asset: &AssetEntry) -> ViewportPreviewKey {
+    ViewportPreviewKey::StaticImage {
+        asset_id: asset.id.clone(),
+        source_path: asset.path.clone(),
+        import_fingerprint: asset.import_fingerprint.clone(),
+    }
 }
 
 fn asset_preview_target_asset<'a>(
