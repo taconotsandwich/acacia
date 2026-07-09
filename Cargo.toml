@@ -16,6 +16,7 @@ members = [
     "crates/acacia-import",
     "crates/acacia-gltf",
     "crates/acacia-fbx",
+    "crates/acacia-model-import",
     "crates/acacia-gpu",
     "crates/acacia-render",
     "crates/acacia-material",

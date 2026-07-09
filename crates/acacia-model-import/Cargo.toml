@@ -1,0 +1,35 @@
+[package]
+name = "acacia-model-import"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+default = []
+# Mesh geometry output (mesh assets, LODs, skins, morph targets). Off by
+# default so a standalone dependency does not drag in acacia-mesh; format
+# frontends re-enable it in lockstep with their own `mesh` feature. Mirrors
+# the acacia-fbx crate's gate.
+mesh = ["dep:acacia-mesh"]
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-asset = { path = "../acacia-asset" }
+acacia-animation = { path = "../acacia-animation", features = ["runtime"] }
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-node = { path = "../acacia-node" }
+bincode = { workspace = true }
+glam = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+toml = { workspace = true }
+toml_edit = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-asset = { path = "../acacia-asset" }
+acacia-animation = { path = "../acacia-animation", features = ["runtime"] }
+acacia-node = { path = "../acacia-node" }
+bincode = { workspace = true }
+glam = { workspace = true }
+tempfile = { workspace = true }

@@ -1,0 +1,487 @@
+//! Structured material file writer.
+//!
+//! Builds the unified `.acaciadata` material envelope through `toml_edit`
+//! (rather than string formatting), emitting the pipeline-specific core keys
+//! plus only those extension keys that are actually set. The variant is
+//! encoded in a leading `type = "..."` header for loader dispatch.
+
+use acacia_core::AssetId;
+use toml_edit::{value, Array, DocumentMut, InlineTable};
+
+use crate::document::{
+    MaterialCore, MaterialPipeline, MaterialSamplers, MaterialTextures, ModelMaterial,
+    TextureBinding, TextureSampler,
+};
+
+/// The rendered material ready to write as a sub-asset.
+pub(crate) struct RenderedMaterial {
+    pub(crate) extension: &'static str,
+    pub(crate) type_name: &'static str,
+    pub(crate) toml: String,
+    pub(crate) dependencies: Vec<AssetId>,
+}
+
+/// Render `material` to its TOML envelope, resolving texture-slot indices
+/// through `texture_ids` (parallel to `ModelDocument::textures`).
+pub(crate) fn write_material(
+    material: &ModelMaterial,
+    texture_ids: &[Option<AssetId>],
+) -> RenderedMaterial {
+    let (header_type, type_name) = match material.pipeline() {
+        MaterialPipeline::Pbr => ("acacia.material.pbr", "PbrMaterial"),
+        MaterialPipeline::Unlit => ("acacia.material.unlit", "Material"),
+        MaterialPipeline::Stylized => ("acacia.material.stylized", "StylizedMaterial"),
+    };
+
+    let mut doc = DocumentMut::new();
+    let mut dependencies = Vec::new();
+    doc["type"] = value(header_type);
+
+    doc["base_color"] = value(float_array(material.base_color));
+    match &material.core {
+        MaterialCore::Pbr {
+            metallic,
+            roughness,
+            emissive_color,
+        } => {
+            doc["metallic"] = value(*metallic as f64);
+            doc["roughness"] = value(*roughness as f64);
+            doc["emissive_color"] = value(float_array(*emissive_color));
+            doc["alpha_mode"] = value(material.alpha_mode.as_str());
+            doc["tiling"] = value(float_array(material.tiling));
+            doc["offset"] = value(float_array(material.offset));
+        }
+        MaterialCore::Unlit => {
+            doc["alpha_mode"] = value(material.alpha_mode.as_str());
+            doc["tiling"] = value(float_array(material.tiling));
+            doc["offset"] = value(float_array(material.offset));
+        }
+        MaterialCore::Stylized {
+            shade_color,
+            rim_color,
+            outline_color,
+            shadow_strength,
+            shadow_threshold,
+            shadow_softness,
+            matcap_strength,
+            rim_strength,
+            rim_width,
+            outline_width,
+        } => {
+            doc["shade_color"] = value(float_array(*shade_color));
+            doc["rim_color"] = value(float_array(*rim_color));
+            doc["outline_color"] = value(float_array(*outline_color));
+            doc["alpha_mode"] = value(material.alpha_mode.as_str());
+            doc["tiling"] = value(float_array(material.tiling));
+            doc["offset"] = value(float_array(material.offset));
+            doc["shadow_strength"] = value(*shadow_strength as f64);
+            doc["shadow_threshold"] = value(*shadow_threshold as f64);
+            doc["shadow_softness"] = value(*shadow_softness as f64);
+            doc["matcap_strength"] = value(*matcap_strength as f64);
+            doc["rim_strength"] = value(*rim_strength as f64);
+            doc["rim_width"] = value(*rim_width as f64);
+            doc["outline_width"] = value(*outline_width as f64);
+        }
+    }
+
+    write_texture_slots(
+        &mut doc,
+        &mut dependencies,
+        texture_ids,
+        &material.textures,
+        material.pipeline(),
+    );
+    write_extensions(&mut doc, &mut dependencies, texture_ids, material);
+
+    dependencies.sort_by_key(|asset_id| asset_id.to_string());
+    dependencies.dedup();
+
+    RenderedMaterial {
+        extension: "acaciadata",
+        type_name,
+        toml: doc.to_string(),
+        dependencies,
+    }
+}
+
+fn write_texture_slots(
+    doc: &mut DocumentMut,
+    dependencies: &mut Vec<AssetId>,
+    texture_ids: &[Option<AssetId>],
+    textures: &MaterialTextures,
+    pipeline: MaterialPipeline,
+) {
+    write_slot(
+        doc,
+        dependencies,
+        texture_ids,
+        &textures.albedo,
+        "albedo_texture",
+        "albedo_source",
+    );
+    match pipeline {
+        MaterialPipeline::Pbr => {
+            write_slot(
+                doc,
+                dependencies,
+                texture_ids,
+                &textures.normal,
+                "normal_texture",
+                "normal_source",
+            );
+            write_slot(
+                doc,
+                dependencies,
+                texture_ids,
+                &textures.metallic_roughness,
+                "metallic_roughness_texture",
+                "metallic_roughness_source",
+            );
+            write_slot(
+                doc,
+                dependencies,
+                texture_ids,
+                &textures.occlusion,
+                "occlusion_texture",
+                "occlusion_source",
+            );
+            write_slot(
+                doc,
+                dependencies,
+                texture_ids,
+                &textures.emissive,
+                "emissive_texture",
+                "emissive_source",
+            );
+            write_slot(
+                doc,
+                dependencies,
+                texture_ids,
+                &textures.alpha,
+                "alpha_texture",
+                "alpha_source",
+            );
+        }
+        MaterialPipeline::Unlit => {}
+        MaterialPipeline::Stylized => {
+            write_slot(
+                doc,
+                dependencies,
+                texture_ids,
+                &textures.normal,
+                "normal_texture",
+                "normal_source",
+            );
+            write_slot(
+                doc,
+                dependencies,
+                texture_ids,
+                &textures.shade,
+                "shade_texture",
+                "shade_source",
+            );
+            write_slot(
+                doc,
+                dependencies,
+                texture_ids,
+                &textures.shade_mask,
+                "shade_mask_texture",
+                "shade_mask_source",
+            );
+            write_slot(
+                doc,
+                dependencies,
+                texture_ids,
+                &textures.matcap,
+                "matcap_texture",
+                "matcap_source",
+            );
+            write_slot(
+                doc,
+                dependencies,
+                texture_ids,
+                &textures.matcap_mask,
+                "matcap_mask_texture",
+                "matcap_mask_source",
+            );
+        }
+    }
+}
+
+fn write_extensions(
+    doc: &mut DocumentMut,
+    dependencies: &mut Vec<AssetId>,
+    texture_ids: &[Option<AssetId>],
+    material: &ModelMaterial,
+) {
+    let ext = &material.ext;
+    if let Some(double_sided) = ext.double_sided {
+        doc["double_sided"] = value(double_sided);
+    }
+    write_samplers(doc, &ext.samplers);
+    if let Some(uv_rotation) = ext.uv_rotation {
+        doc["uv_rotation"] = value(uv_rotation as f64);
+    }
+    if let Some(ior) = ext.ior {
+        doc["ior"] = value(ior as f64);
+    }
+    if let Some(specular) = ext.specular {
+        doc["specular"] = value(specular as f64);
+    }
+    if let Some(color) = ext.specular_color {
+        doc["specular_color"] = value(float_array(color));
+    }
+    write_ext_texture(
+        doc,
+        dependencies,
+        texture_ids,
+        ext.specular_texture,
+        "specular_texture",
+    );
+    write_ext_texture(
+        doc,
+        dependencies,
+        texture_ids,
+        ext.specular_color_texture,
+        "specular_color_texture",
+    );
+    if let Some(transmission) = ext.transmission {
+        doc["transmission"] = value(transmission as f64);
+    }
+    write_ext_texture(
+        doc,
+        dependencies,
+        texture_ids,
+        ext.transmission_texture,
+        "transmission_texture",
+    );
+    if let Some(thickness) = ext.thickness {
+        doc["thickness"] = value(thickness as f64);
+    }
+    write_ext_texture(
+        doc,
+        dependencies,
+        texture_ids,
+        ext.thickness_texture,
+        "thickness_texture",
+    );
+    if let Some(color) = ext.attenuation_color {
+        doc["attenuation_color"] = value(float_array(color));
+    }
+    if let Some(distance) = ext.attenuation_distance {
+        doc["attenuation_distance"] = value(distance as f64);
+    }
+    if let Some(clearcoat) = ext.clearcoat {
+        doc["clearcoat"] = value(clearcoat as f64);
+    }
+    if let Some(roughness) = ext.clearcoat_roughness {
+        doc["clearcoat_roughness"] = value(roughness as f64);
+    }
+    write_ext_texture(
+        doc,
+        dependencies,
+        texture_ids,
+        ext.clearcoat_texture,
+        "clearcoat_texture",
+    );
+    write_ext_texture(
+        doc,
+        dependencies,
+        texture_ids,
+        ext.clearcoat_roughness_texture,
+        "clearcoat_roughness_texture",
+    );
+    write_ext_texture(
+        doc,
+        dependencies,
+        texture_ids,
+        ext.clearcoat_normal_texture,
+        "clearcoat_normal_texture",
+    );
+    if let Some(color) = ext.sheen_color {
+        doc["sheen_color"] = value(float_array(color));
+    }
+    if let Some(roughness) = ext.sheen_roughness {
+        doc["sheen_roughness"] = value(roughness as f64);
+    }
+    write_ext_texture(
+        doc,
+        dependencies,
+        texture_ids,
+        ext.sheen_color_texture,
+        "sheen_color_texture",
+    );
+    write_ext_texture(
+        doc,
+        dependencies,
+        texture_ids,
+        ext.sheen_roughness_texture,
+        "sheen_roughness_texture",
+    );
+    if let Some(strength) = ext.anisotropy_strength {
+        doc["anisotropy_strength"] = value(strength as f64);
+    }
+    if let Some(rotation) = ext.anisotropy_rotation {
+        doc["anisotropy_rotation"] = value(rotation as f64);
+    }
+    write_ext_texture(
+        doc,
+        dependencies,
+        texture_ids,
+        ext.anisotropy_texture,
+        "anisotropy_texture",
+    );
+    if let Some(strength) = ext.emissive_strength {
+        doc["emissive_strength"] = value(strength as f64);
+    }
+}
+
+fn write_samplers(doc: &mut DocumentMut, samplers: &MaterialSamplers) {
+    write_sampler(doc, "base_color_sampler", samplers.base_color);
+    write_sampler(doc, "normal_sampler", samplers.normal);
+    write_sampler(
+        doc,
+        "metallic_roughness_sampler",
+        samplers.metallic_roughness,
+    );
+    write_sampler(doc, "occlusion_sampler", samplers.occlusion);
+    write_sampler(doc, "emissive_sampler", samplers.emissive);
+    write_sampler(doc, "alpha_sampler", samplers.alpha);
+}
+
+fn write_sampler(doc: &mut DocumentMut, key: &str, sampler: Option<TextureSampler>) {
+    let Some(sampler) = sampler else {
+        return;
+    };
+    let mut table = InlineTable::new();
+    table.insert("wrap_u", sampler.wrap_u.as_str().into());
+    table.insert("wrap_v", sampler.wrap_v.as_str().into());
+    table.insert("mag", sampler.mag.as_str().into());
+    table.insert("min", sampler.min.as_str().into());
+    table.insert("mip", sampler.mip.as_str().into());
+    doc[key] = value(table);
+}
+
+fn write_slot(
+    doc: &mut DocumentMut,
+    dependencies: &mut Vec<AssetId>,
+    texture_ids: &[Option<AssetId>],
+    binding: &Option<TextureBinding>,
+    field: &str,
+    source_field: &str,
+) {
+    match binding {
+        Some(TextureBinding::Texture(index)) => {
+            if let Some(Some(asset_id)) = texture_ids.get(*index) {
+                doc[field] = value(asset_id.to_string());
+                dependencies.push(*asset_id);
+            }
+        }
+        Some(TextureBinding::Source(path)) => {
+            doc[source_field] = value(path.as_str());
+        }
+        None => {}
+    }
+}
+
+fn write_ext_texture(
+    doc: &mut DocumentMut,
+    dependencies: &mut Vec<AssetId>,
+    texture_ids: &[Option<AssetId>],
+    index: Option<usize>,
+    field: &str,
+) {
+    let Some(index) = index else {
+        return;
+    };
+    if let Some(Some(asset_id)) = texture_ids.get(index) {
+        doc[field] = value(asset_id.to_string());
+        dependencies.push(*asset_id);
+    }
+}
+
+fn float_array<const N: usize>(values: [f32; N]) -> Array {
+    values.iter().map(|component| *component as f64).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::document::{
+        MaterialExt, MaterialSamplers, SamplerFilter, SamplerWrap, TextureSampler,
+    };
+
+    #[test]
+    fn writes_extensions_only_when_set_and_samplers_inline() {
+        let texture_id = AssetId::new();
+        let material = ModelMaterial {
+            base_color: [0.8, 0.8, 0.8, 1.0],
+            alpha_mode: "opaque".to_string(),
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+            core: MaterialCore::Pbr {
+                metallic: 0.0,
+                roughness: 0.5,
+                emissive_color: [0.0, 0.0, 0.0],
+            },
+            textures: MaterialTextures {
+                albedo: Some(TextureBinding::Texture(0)),
+                ..MaterialTextures::default()
+            },
+            ext: MaterialExt {
+                ior: Some(1.45),
+                clearcoat: Some(0.8),
+                emissive_strength: Some(2.0),
+                samplers: MaterialSamplers {
+                    base_color: Some(TextureSampler {
+                        wrap_u: SamplerWrap::Clamp,
+                        wrap_v: SamplerWrap::Mirror,
+                        mag: SamplerFilter::Nearest,
+                        min: SamplerFilter::Linear,
+                        mip: SamplerFilter::Nearest,
+                    }),
+                    ..MaterialSamplers::default()
+                },
+                ..MaterialExt::default()
+            },
+        };
+
+        let rendered = write_material(&material, &[Some(texture_id)]);
+        assert_eq!(rendered.type_name, "PbrMaterial");
+        assert_eq!(rendered.extension, "acaciadata");
+        assert_eq!(rendered.dependencies, vec![texture_id]);
+
+        let parsed: toml::Table = toml::from_str(&rendered.toml).unwrap();
+        assert_eq!(
+            parsed.get("type").and_then(|v| v.as_str()),
+            Some("acacia.material.pbr")
+        );
+        assert_eq!(
+            parsed.get("albedo_texture").and_then(|v| v.as_str()),
+            Some(texture_id.to_string().as_str())
+        );
+        assert!(parsed.contains_key("ior"));
+        assert!(parsed.contains_key("clearcoat"));
+        assert!(parsed.contains_key("emissive_strength"));
+        // Unset extension keys must be absent.
+        assert!(!parsed.contains_key("transmission"));
+        assert!(!parsed.contains_key("sheen_color"));
+        assert!(!parsed.contains_key("double_sided"));
+
+        // The sampler is an inline table with the loader's field spellings.
+        let sampler = parsed
+            .get("base_color_sampler")
+            .and_then(|v| v.as_table())
+            .expect("base_color_sampler inline table");
+        assert_eq!(
+            sampler.get("wrap_u").and_then(|v| v.as_str()),
+            Some("clamp")
+        );
+        assert_eq!(
+            sampler.get("wrap_v").and_then(|v| v.as_str()),
+            Some("mirror")
+        );
+        assert_eq!(sampler.get("mag").and_then(|v| v.as_str()), Some("nearest"));
+        assert_eq!(sampler.get("min").and_then(|v| v.as_str()), Some("linear"));
+    }
+}
