@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../../acacia-editor-shell/ui/theme.slint";
-import { AlignedText, FlatButtonChrome, PanelEmptyState, PanelHeaderBar } from "../../acacia-editor-shell/ui/primitives.slint";
+import { AlignedText, FlatButton, FlatButtonChrome, PanelEmptyState, PanelHeaderBar } from "../../acacia-editor-shell/ui/primitives.slint";
 import { Icons } from "../../acacia-editor-shell/ui/icons.slint";
 import { Tooltips, TooltipBubble, TooltipLayer } from "../../acacia-editor-shell/ui/tooltip.slint";
 
@@ -38,27 +38,6 @@ export struct PackageRow {
 export struct TemplatePresetRow {
     id: string,
     label: string,
-}
-
-// Mirrors the editor's FlatButton (acacia-editor-shell/ui/widgets.slint):
-// FlatButtonChrome plus a hover-driven TooltipBubble. Defined locally rather
-// than imported because widgets.slint imports EditorBridge (bridge.slint), and
-// importing FlatButton would drag that editor-only global into the launcher's
-// compilation. tooltip.slint was deliberately split out of bridge.slint so the
-// launcher can reuse the tooltip mechanism on its own; only icon-only buttons
-// (which must carry a tooltip) use this.
-component LauncherButton inherits FlatButtonChrome {
-    in property <string> tooltip;
-    in property <bool> tooltip-above: false;
-
-    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.text;
-
-    TooltipBubble {
-        x: (root.width - self.width) / 2;
-        y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
-        text: root.effective-tooltip;
-        shown: root.has-hover;
-    }
 }
 
 component LabelField inherits Rectangle {
@@ -276,7 +255,7 @@ component PackageCard inherits Rectangle {
                 overflow: elide;
             }
         }
-        if root.action-interactive: LauncherButton {
+        if root.action-interactive: FlatButton {
             icon: root.package.action == "Add" ? Icons.plus-circle : Icons.minus-circle;
             tooltip: root.package.action == "Add" ? "Add package" : "Remove package";
             enabled: root.package.editable && root.package.action != "";
@@ -399,7 +378,7 @@ export component AppWindow inherits Window {
                     root.start-create-project();
                 }
             }
-            LauncherButton {
+            FlatButton {
                 icon: Icons.refresh;
                 tooltip: "Refresh project list";
                 prominent: true;
@@ -583,7 +562,7 @@ export component AppWindow inherits Window {
                             root.open-selected(root.selected-index);
                         }
                     }
-                    if !root.create-mode && root.has-selection: LauncherButton {
+                    if !root.create-mode && root.has-selection: FlatButton {
                         icon: Icons.folder;
                         tooltip: "Reveal in Finder";
                         enabled: root.has-selection;
@@ -592,7 +571,7 @@ export component AppWindow inherits Window {
                             root.reveal-selected(root.selected-index);
                         }
                     }
-                    if !root.create-mode && root.has-selection: LauncherButton {
+                    if !root.create-mode && root.has-selection: FlatButton {
                         icon: Icons.trash;
                         tooltip: "Delete project";
                         enabled: root.has-selection;
@@ -699,7 +678,7 @@ export component AppWindow inherits Window {
                         placeholder: "~/Documents/Acacia";
                         horizontal-stretch: 1;
                     }
-                    LauncherButton {
+                    FlatButton {
                         icon: Icons.folder-open;
                         tooltip: "Browse for folder";
                         y: Theme.font-caption + Theme.spacing-loose;
@@ -888,7 +867,7 @@ export component AppWindow inherits Window {
                         placeholder: "~/Documents/Acacia";
                         horizontal-stretch: 1;
                     }
-                    LauncherButton {
+                    FlatButton {
                         icon: Icons.folder-open;
                         tooltip: "Browse for folder";
                         y: Theme.font-caption + Theme.spacing-loose;
@@ -919,7 +898,7 @@ export component AppWindow inherits Window {
                         placeholder: "/path/to/project";
                         horizontal-stretch: 1;
                     }
-                    LauncherButton {
+                    FlatButton {
                         icon: Icons.folder-open;
                         tooltip: "Browse for folder";
                         y: Theme.font-caption + Theme.spacing-loose;
@@ -981,7 +960,7 @@ export component AppWindow inherits Window {
     }
 
     // Window-root tooltip painter, declared LAST so it draws over every control.
-    // TooltipBubble reporters (embedded in LauncherButton) publish text +
+    // TooltipBubble reporters (embedded in FlatButton) publish text +
     // window-coordinate position to the Tooltips globals; this paints there
     // above all chrome. Mirrors the gate in acacia-editor-shell/ui/main.slint.
     if Tooltips.tooltip-text != "": TooltipLayer {

@@ -1,5 +1,6 @@
 import { Theme } from "theme.slint";
 import { Icon } from "icons.slint";
+import { TooltipBubble } from "tooltip.slint";
 
 export component AlignedIcon inherits Rectangle {
     in property <image> source;
@@ -184,6 +185,23 @@ export component FlatButtonChrome inherits Rectangle {
                 root.clicked();
             }
         }
+    }
+}
+
+// A compact flat action button (toolbar / panel action strips). Sized to its
+// label so a row of them stays dense and never clips, with hover/press washes and
+// a hairline border. Disabled state drops the fill + dims the label.
+export component FlatButton inherits FlatButtonChrome {
+    in property <string> tooltip;
+    in property <bool> tooltip-above: false;
+
+    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.text;
+
+    TooltipBubble {
+        x: (root.width - self.width) / 2;
+        y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
+        text: root.effective-tooltip;
+        shown: root.has-hover;
     }
 }
 

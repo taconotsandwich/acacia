@@ -5,10 +5,10 @@ import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { EditorBridge } from "bridge.slint";
 import { TooltipBubble } from "tooltip.slint";
-import { AlignedIcon, AlignedText, IconTextRow, PanelScopeHeader, PanelEmptyState, FlatButtonChrome } from "primitives.slint";
+import { AlignedIcon, AlignedText, IconTextRow, PanelScopeHeader, PanelEmptyState, FlatButton } from "primitives.slint";
 import { ListView } from "std-widgets.slint";
 
-export { AlignedIcon, AlignedText, IconTextRow, PanelScopeHeader, PanelEmptyState }
+export { AlignedIcon, AlignedText, IconTextRow, PanelScopeHeader, PanelEmptyState, FlatButton }
 
 // A dense, flat text field for inspector values: inset dark box, accent border on
 // focus, no clear icon. Re-seeds from `text` when the selection changes; emits the
@@ -230,23 +230,6 @@ export component FlatField inherits Rectangle {
         y: root.height + 5px;
         text: EditorBridge.inspector-field-error-message;
         shown: root.has-error && input.has-focus;
-    }
-}
-
-// A compact flat action button (toolbar / panel action strips). Sized to its
-// label so a row of them stays dense and never clips, with hover/press washes and
-// a hairline border. Disabled state drops the fill + dims the label.
-export component FlatButton inherits FlatButtonChrome {
-    in property <string> tooltip;
-    in property <bool> tooltip-above: false;
-
-    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.text;
-
-    TooltipBubble {
-        x: (root.width - self.width) / 2;
-        y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
-        text: root.effective-tooltip;
-        shown: root.has-hover;
     }
 }
 
