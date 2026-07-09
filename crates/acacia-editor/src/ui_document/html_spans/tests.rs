@@ -1,6 +1,6 @@
 use super::{
-    delete_element, insert_element, insert_into_body, move_element, remove_attribute,
-    set_attribute, set_text, HtmlSpanError, InsertPosition,
+    delete_element, duplicate_element, insert_element, insert_into_body, move_element,
+    remove_attribute, set_attribute, set_text, HtmlSpanError, InsertPosition,
 };
 use crate::ui_document::{parse_ui_document, UiDocumentElement};
 
@@ -374,6 +374,74 @@ fn move_element_into_own_subtree_is_rejected() {
 #[test]
 fn missing_element_is_reported() {
     let err = set_attribute(SMALL, "ghost", "class", "x").unwrap_err();
+    assert!(matches!(err, HtmlSpanError::MissingElement(_)));
+}
+
+// --- duplicate_element ---------------------------------------------------
+
+#[test]
+fn duplicate_element_inserts_copy_after_original() {
+    let (edited, new_id) = duplicate_element(SMALL, "start").unwrap();
+    assert_eq!(new_id, "start-copy");
+    // The copy is the immediate following sibling; removing exactly the inserted
+    // block restores the original byte-for-byte.
+    let insertion =
+        "\n      <button data-acacia-id=\"start-copy\" class=\"primary\">Start</button>";
+    assert_eq!(edited.replace(insertion, ""), SMALL);
+    // doctype, comment, and inline style survive.
+    assert!(edited.starts_with("<!doctype html>\n<!-- small hud fixture -->\n"));
+    assert!(edited.contains("#panel { padding: 8px; }"));
+    parse_ui_document(&edited).unwrap();
+}
+
+#[test]
+fn duplicate_subtree_restamps_every_descendant_id() {
+    let markup = r#"<html><body>
+    <panel data-acacia-id="group" class="row">
+      <label data-acacia-id="name">Explorer</label>
+      <img data-acacia-id="icon" src="ui/badge.png" />
+    </panel>
+  </body></html>"#;
+    let (edited, new_id) = duplicate_element(markup, "group").unwrap();
+    assert_eq!(new_id, "group-copy");
+    parse_ui_document(&edited).unwrap();
+
+    let ids = document_ids(&edited);
+    let mut seen = std::collections::HashSet::new();
+    for id in &ids {
+        assert!(seen.insert(id.clone()), "id {id} must be unique");
+    }
+    // Originals untouched; every descendant of the copy is freshly stamped.
+    for id in [
+        "group",
+        "name",
+        "icon",
+        "group-copy",
+        "name-copy",
+        "icon-copy",
+    ] {
+        assert!(ids.contains(&id.to_string()), "missing id {id}");
+    }
+}
+
+#[test]
+fn duplicate_element_disambiguates_when_copy_id_taken() {
+    // Duplicating the same original twice must avoid the id the first copy took.
+    let (once, first) = duplicate_element(SMALL, "start").unwrap();
+    assert_eq!(first, "start-copy");
+    let (twice, second) = duplicate_element(&once, "start").unwrap();
+    assert_eq!(second, "start-copy-2");
+    parse_ui_document(&twice).unwrap();
+
+    let mut seen = std::collections::HashSet::new();
+    for id in document_ids(&twice) {
+        assert!(seen.insert(id.clone()), "id {id} must be unique");
+    }
+}
+
+#[test]
+fn duplicate_missing_element_is_reported() {
+    let err = duplicate_element(SMALL, "ghost").unwrap_err();
     assert!(matches!(err, HtmlSpanError::MissingElement(_)));
 }
 

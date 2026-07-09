@@ -1,4 +1,6 @@
 use super::{project, EditorCommandResult, EditorRefreshHint, EditorService};
+use crate::state::DropPosition;
+use crate::ui_document::html_spans::InsertPosition;
 
 impl EditorService {
     /// Edit a stable element in a UIDocument source file. This is intentionally
@@ -179,6 +181,171 @@ impl EditorService {
         }
     }
 
+    /// Move a UI document element before/inside/after a target, mirroring the
+    /// world hierarchy's `move_node` drop semantics so the shell can drive both
+    /// trees the same way. One journaled command; byte-exact undo/redo.
+    pub fn move_ui_element(
+        &mut self,
+        asset_id: &str,
+        element_id: &str,
+        target_id: &str,
+        position: DropPosition,
+    ) -> EditorCommandResult {
+        match project::move_ui_document_element_journaled(
+            &mut self.state,
+            asset_id,
+            element_id,
+            target_id,
+            insert_position_from_drop(position),
+        ) {
+            Ok(operation) => {
+                let refresh_hints = vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Assets,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ];
+                if operation.has_effect() {
+                    self.asset_journal.push(operation);
+                    EditorCommandResult::succeeded(
+                        format!("Moved UI element {element_id}."),
+                        "ui",
+                        refresh_hints,
+                    )
+                } else {
+                    EditorCommandResult::no_op(
+                        format!("UI element {element_id} already in that position."),
+                        "ui",
+                        refresh_hints,
+                    )
+                }
+            }
+            Err(err) => self.report_project_error("UI element move failed", "ui", err),
+        }
+    }
+
+    /// Delete a UI document element (and its subtree) in one journaled command.
+    pub fn delete_ui_element(&mut self, asset_id: &str, element_id: &str) -> EditorCommandResult {
+        match project::delete_ui_document_element_journaled(&mut self.state, asset_id, element_id) {
+            Ok(operation) => {
+                let refresh_hints = vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Assets,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ];
+                if operation.has_effect() {
+                    self.asset_journal.push(operation);
+                    EditorCommandResult::succeeded(
+                        format!("Deleted UI element {element_id}."),
+                        "ui",
+                        refresh_hints,
+                    )
+                } else {
+                    EditorCommandResult::no_op(
+                        format!("UI element {element_id} was already absent."),
+                        "ui",
+                        refresh_hints,
+                    )
+                }
+            }
+            Err(err) => self.report_project_error("UI element delete failed", "ui", err),
+        }
+    }
+
+    /// Duplicate a UI document element as its following sibling, with fresh
+    /// `data-acacia-id`s on the copy. Returns the command result plus the copied
+    /// root's new id so the shell can select it.
+    pub fn duplicate_ui_element(
+        &mut self,
+        asset_id: &str,
+        element_id: &str,
+    ) -> (EditorCommandResult, Option<String>) {
+        match project::duplicate_ui_document_element_journaled(
+            &mut self.state,
+            asset_id,
+            element_id,
+        ) {
+            Ok((operation, new_id)) => {
+                let refresh_hints = vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Assets,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ];
+                if operation.has_effect() {
+                    self.asset_journal.push(operation);
+                    (
+                        EditorCommandResult::succeeded(
+                            format!("Duplicated UI element {element_id} as {new_id}."),
+                            "ui",
+                            refresh_hints,
+                        ),
+                        Some(new_id),
+                    )
+                } else {
+                    (
+                        EditorCommandResult::no_op(
+                            format!("UI element {element_id} produced no copy."),
+                            "ui",
+                            refresh_hints,
+                        ),
+                        Some(new_id),
+                    )
+                }
+            }
+            Err(err) => (
+                self.report_project_error("UI element duplicate failed", "ui", err),
+                None,
+            ),
+        }
+    }
+
+    /// Set the element's author-facing HTML `id` attribute, or remove it when
+    /// `new_html_id` is empty. This never touches `data-acacia-id`, the immutable
+    /// authoring identity. One journaled command.
+    pub fn rename_ui_element_id(
+        &mut self,
+        asset_id: &str,
+        element_id: &str,
+        new_html_id: &str,
+    ) -> EditorCommandResult {
+        match project::rename_ui_document_element_id_journaled(
+            &mut self.state,
+            asset_id,
+            element_id,
+            new_html_id,
+        ) {
+            Ok(operation) => {
+                let refresh_hints = vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Assets,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ];
+                if operation.has_effect() {
+                    self.asset_journal.push(operation);
+                    EditorCommandResult::succeeded(
+                        format!("Renamed UI element {element_id} id."),
+                        "ui",
+                        refresh_hints,
+                    )
+                } else {
+                    EditorCommandResult::no_op(
+                        format!("UI element {element_id} id already has that value."),
+                        "ui",
+                        refresh_hints,
+                    )
+                }
+            }
+            Err(err) => self.report_project_error("UI element rename failed", "ui", err),
+        }
+    }
+
     /// Prepare an imported UIDocument for strict editor authoring by writing
     /// explicit `data-acacia-id` attributes into the source file. This is not a
     /// fallback path: after this command, the normal parser/editor paths use the
@@ -229,5 +396,16 @@ impl EditorService {
                 None,
             ),
         }
+    }
+}
+
+/// Translate the hierarchy shell's drop vocabulary to the HTML splice engine's
+/// insert vocabulary; `Inside` becomes `Into` so element moves and node moves
+/// share one drop model.
+fn insert_position_from_drop(position: DropPosition) -> InsertPosition {
+    match position {
+        DropPosition::Before => InsertPosition::Before,
+        DropPosition::Inside => InsertPosition::Into,
+        DropPosition::After => InsertPosition::After,
     }
 }

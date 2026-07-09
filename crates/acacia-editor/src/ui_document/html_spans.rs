@@ -11,6 +11,7 @@
 //! parser rejects returns an error carrying the operation and the reason rather
 //! than letting a corrupt file escape.
 
+use std::collections::HashSet;
 use std::ops::Range;
 
 use quick_xml::events::{BytesStart, Event};
@@ -220,6 +221,118 @@ pub fn move_element(
     ];
     let result = apply_disjoint_edits(original, edits);
     validate(result, "move_element")
+}
+
+/// Duplicate the element identified by `element_id`, inserting the copy as the
+/// immediately following sibling of the original. Every element in the copied
+/// subtree is re-stamped with a fresh `data-acacia-id`, unique against every id
+/// already present in the document, so ids stay unique per document; the
+/// original and everything outside the insertion point stay byte-identical.
+/// Returns the rewritten markup and the copied root's fresh id.
+pub fn duplicate_element(
+    original: &str,
+    element_id: &str,
+) -> Result<(String, String), HtmlSpanError> {
+    let tree = scan_elements(original)?;
+    let source = require_element(&tree, element_id)?;
+
+    // Re-anchor the source block with its own line's indent so the copy dedents
+    // cleanly before being re-indented at the insertion point, exactly as a move
+    // does; then re-stamp its ids before it re-enters the document.
+    let source_indent = line_indent(original, &source.open_span);
+    let source_block = format!(
+        "{source_indent}{}",
+        &original[source.open_span.start..source.full_span.end]
+    );
+    let mut taken = HashSet::new();
+    collect_element_ids(&tree, &mut taken);
+    let (copy_block, new_root_id) = restamp_authoring_ids(&source_block, &mut taken)?;
+
+    let (offset, text) = build_insertion(original, source, InsertPosition::After, &copy_block)?;
+    let mut result = original.to_string();
+    result.insert_str(offset, &text);
+    let result = validate(result, "duplicate_element")?;
+    Ok((result, new_root_id))
+}
+
+fn collect_element_ids(nodes: &[RawElement], out: &mut HashSet<String>) {
+    for node in nodes {
+        if let Some(id) = &node.id {
+            out.insert(id.clone());
+        }
+        collect_element_ids(&node.children, out);
+    }
+}
+
+/// Replace every `data-acacia-id` value in `block` with a fresh id unique
+/// against `taken` (which is extended with each id as it is minted). Returns the
+/// re-stamped block and the id assigned to its root element.
+fn restamp_authoring_ids(
+    block: &str,
+    taken: &mut HashSet<String>,
+) -> Result<(String, String), HtmlSpanError> {
+    let tree = scan_elements(block)?;
+    let bytes = block.as_bytes();
+    let mut spans = Vec::new();
+    collect_authoring_id_spans(&tree, block, bytes, &mut spans)?;
+
+    let mut edits = Vec::with_capacity(spans.len());
+    let mut root_id = None;
+    for (value_range, quote, old_id) in spans {
+        let fresh = fresh_copy_id(&old_id, taken);
+        if root_id.is_none() {
+            root_id = Some(fresh.clone());
+        }
+        edits.push((
+            value_range.start,
+            value_range.end,
+            escape_attr_value(&fresh, quote),
+        ));
+    }
+    let root_id = root_id.ok_or(HtmlSpanError::UnlocatableSpan {
+        element: String::new(),
+        span: "data-acacia-id",
+    })?;
+    Ok((apply_disjoint_edits(block, edits), root_id))
+}
+
+/// Pre-order walk collecting, for each element that carries a `data-acacia-id`,
+/// the value byte-range, its quote character, and its current id. Pre-order puts
+/// the subtree root first so its fresh id is the returned root id.
+fn collect_authoring_id_spans(
+    nodes: &[RawElement],
+    block: &str,
+    bytes: &[u8],
+    out: &mut Vec<(Range<usize>, u8, String)>,
+) -> Result<(), HtmlSpanError> {
+    for node in nodes {
+        if let Some(id) = &node.id {
+            let attrs = scan_attributes(bytes, &node.open_span)?;
+            if let Some(attr) = attrs.iter().find(|attr| {
+                block[attr.name_range.clone()].eq_ignore_ascii_case(UI_ELEMENT_ID_ATTR)
+            }) {
+                if let Some(value_range) = attr.value_range.clone() {
+                    out.push((value_range, attr.quote.unwrap_or(b'"'), id.clone()));
+                }
+            }
+        }
+        collect_authoring_id_spans(&node.children, block, bytes, out)?;
+    }
+    Ok(())
+}
+
+fn fresh_copy_id(base: &str, taken: &mut HashSet<String>) -> String {
+    let candidate = format!("{base}-copy");
+    if taken.insert(candidate.clone()) {
+        return candidate;
+    }
+    for index in 2.. {
+        let candidate = format!("{base}-copy-{index}");
+        if taken.insert(candidate.clone()) {
+            return candidate;
+        }
+    }
+    unreachable!("unbounded id suffix search should always find a free id")
 }
 
 // --- scanner -------------------------------------------------------------
