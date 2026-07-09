@@ -127,7 +127,32 @@ pub(super) fn wire_world_node_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            run_command(&host, &window, |service| service.duplicate_selected_node());
+            let active = host.borrow().service().snapshot().selected_node_id;
+            let ids = effective_selection(&window, &active);
+            if ids.is_empty() {
+                return;
+            }
+            let new_ids = Rc::new(RefCell::new(Vec::new()));
+            let result = run_command(&host, &window, {
+                let new_ids = Rc::clone(&new_ids);
+                move |service| {
+                    let refs = ids.iter().map(String::as_str).collect::<Vec<_>>();
+                    let (result, created) = service.duplicate_nodes(&refs);
+                    *new_ids.borrow_mut() = created;
+                    result
+                }
+            });
+            if result.is_success() {
+                // Select every fresh copy root (the panel's multi-selection set
+                // supports it), extending the single-node path's "select the
+                // copy" across the whole batch. The state layer left the last
+                // copy active, which is a member of this set.
+                let snapshot = host.borrow().service().snapshot();
+                window
+                    .global::<EditorBridge>()
+                    .set_world_hierarchy_selected_ids(string_model(new_ids.borrow().clone()));
+                sync_hierarchies_surfaces(&window, &snapshot);
+            }
         }
     });
 

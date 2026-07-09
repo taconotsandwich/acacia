@@ -175,6 +175,38 @@ impl EditorService {
         )
     }
 
+    /// Duplicate a set of nodes (each subtree) in one undoable command, returning
+    /// the new root ids alongside the result so the hierarchy panel can select
+    /// the copies. Used by the hierarchy panel's multi-selection duplicate.
+    /// Mirrors [`Self::delete_nodes`]' wrapper: reports a no-op (with no new ids)
+    /// when the request duplicated nothing.
+    pub fn duplicate_nodes(&mut self, ids: &[&str]) -> (EditorCommandResult, Vec<String>) {
+        let new_ids = self.state.duplicate_nodes(ids);
+        if new_ids.is_empty() {
+            return (
+                EditorCommandResult::no_op(
+                    "No nodes duplicated.",
+                    "world nodes",
+                    vec![EditorRefreshHint::Console],
+                ),
+                Vec::new(),
+            );
+        }
+        (
+            EditorCommandResult::succeeded(
+                "Duplicated selected nodes.",
+                "world nodes",
+                vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            new_ids,
+        )
+    }
+
     pub fn delete_selected_node(&mut self) -> EditorCommandResult {
         self.state.delete_selected_node();
         EditorCommandResult::succeeded(
