@@ -7,10 +7,12 @@ use super::{id_set, vec_model};
 use crate::{EditorBridge, HierarchyRow};
 
 pub(super) fn set_world_hierarchy(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
-    // The hierarchy view-state lives on the bridge (so it survives every command
-    // refresh); read it back here when rebuilding the rows.
+    // Collapse and filter are bridge-owned view state (they survive every command
+    // refresh); read them back here when rebuilding the rows. The multi-selection
+    // set is NOT view state: it is service-authoritative, so take it from the
+    // snapshot the sink is already rendering.
     let collapsed = id_set(&bridge.get_world_hierarchy_collapsed());
-    let selected_ids = id_set(&bridge.get_world_hierarchy_selected_ids());
+    let selected_ids: HashSet<String> = snapshot.selected_node_ids.iter().cloned().collect();
     let filter = bridge.get_world_hierarchy_filter();
     let issue_summaries = hierarchy_issue_summaries(&snapshot.diagnostics);
     let rows = flatten_hierarchy(
@@ -112,10 +114,11 @@ pub(super) fn node_kind_icon_token(node: &Node) -> &'static str {
 /// (depth 0): a plain substring match on the node name, or an `s:<script>`
 /// prefix to match attached script names.
 ///
-/// A row is highlighted when it is the active node (`active_id`) or, when the
-/// active node is itself part of the multi-selection set, any member of that
-/// set. Gating on "the set contains the active node" means a stale set left over
-/// from an unrelated command is ignored until the next explicit selection.
+/// A row is highlighted when it is the active node (`active_id`) or any member of
+/// the multi-selection set (`selected_ids`). The set is service-authoritative and
+/// carries the active node as a member (the service invariant), so no gate on
+/// "the set contains the active node" is needed: the active node always highlights
+/// and the set only ever widens the highlight to its fellow members.
 pub(super) fn flatten_hierarchy(
     nodes: &[Node],
     active_id: &str,
@@ -124,8 +127,7 @@ pub(super) fn flatten_hierarchy(
     filter: &str,
     issue_summaries: &HashMap<String, HierarchyIssueSummary>,
 ) -> Vec<HierarchyRow> {
-    let use_set = !active_id.is_empty() && selected_ids.contains(active_id);
-    let is_selected = |id: &str| id == active_id || (use_set && selected_ids.contains(id));
+    let is_selected = |id: &str| id == active_id || selected_ids.contains(id);
     let active_in_tree = active_in_tree_by_index(nodes);
 
     let filter = filter.trim();

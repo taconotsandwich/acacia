@@ -12,9 +12,7 @@ use super::super::command_helpers::{
     apply_live_node_edit, asset_id_for_path, reveal_created_asset, run_command,
 };
 use super::super::console::push_console_error;
-use super::super::model_helpers::string_model;
 use super::super::project_paths::{node_asset_stem, unique_asset_stem};
-use super::super::selection_helpers::effective_selection;
 use super::super::surface_sync::sync_hierarchies_surfaces;
 
 pub(super) fn wire_world_node_actions(
@@ -127,30 +125,20 @@ pub(super) fn wire_world_node_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let active = host.borrow().service().snapshot().selected_node_id;
-            let ids = effective_selection(&window, &active);
+            let ids = host.borrow().service().snapshot().selected_node_ids;
             if ids.is_empty() {
                 return;
             }
-            let new_ids = Rc::new(RefCell::new(Vec::new()));
-            let result = run_command(&host, &window, {
-                let new_ids = Rc::clone(&new_ids);
-                move |service| {
-                    let refs = ids.iter().map(String::as_str).collect::<Vec<_>>();
-                    let (result, created) = service.duplicate_nodes(&refs);
-                    *new_ids.borrow_mut() = created;
-                    result
-                }
+            let result = run_command(&host, &window, move |service| {
+                let refs = ids.iter().map(String::as_str).collect::<Vec<_>>();
+                let (result, _created) = service.duplicate_nodes(&refs);
+                result
             });
             if result.is_success() {
-                // Select every fresh copy root (the panel's multi-selection set
-                // supports it), extending the single-node path's "select the
-                // copy" across the whole batch. The state layer left the last
-                // copy active, which is a member of this set.
+                // The state layer owns selecting the copies: `duplicate_nodes`
+                // leaves every fresh copy root selected with the last one active.
+                // Just rebuild the surfaces from the new snapshot.
                 let snapshot = host.borrow().service().snapshot();
-                window
-                    .global::<EditorBridge>()
-                    .set_world_hierarchy_selected_ids(string_model(new_ids.borrow().clone()));
                 sync_hierarchies_surfaces(&window, &snapshot);
             }
         }
@@ -232,8 +220,7 @@ pub(super) fn wire_world_node_actions(
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let active = host.borrow().service().snapshot().selected_node_id;
-            let ids = effective_selection(&window, &active);
+            let ids = host.borrow().service().snapshot().selected_node_ids;
             if ids.is_empty() {
                 return;
             }
@@ -242,18 +229,10 @@ pub(super) fn wire_world_node_actions(
                 service.delete_nodes(&refs)
             });
             if result.is_success() {
-                // Reflect the state layer's fallback selection (parent, else a
-                // surviving sibling) instead of forcing the hierarchy selection
-                // to empty (finding E29).
+                // The state layer's fallback selection (parent, else a surviving
+                // sibling) already collapsed the service-authoritative set
+                // correctly (finding E29); just rebuild the surfaces.
                 let snapshot = host.borrow().service().snapshot();
-                let fallback_ids = if snapshot.selected_node_id.is_empty() {
-                    Vec::new()
-                } else {
-                    vec![snapshot.selected_node_id.clone()]
-                };
-                window
-                    .global::<EditorBridge>()
-                    .set_world_hierarchy_selected_ids(string_model(fallback_ids));
                 sync_hierarchies_surfaces(&window, &snapshot);
             }
         }

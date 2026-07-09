@@ -8,7 +8,6 @@ use slint::{CloseRequestResponse, ComponentHandle};
 use crate::{EditorBridge, MainWindow};
 
 use super::command_helpers::run_command;
-use super::model_helpers::string_model;
 use super::surface_sync::set_text_input_focused_surfaces;
 use super::toast::{push_toast, ToastKind};
 use super::world_lifecycle::world_is_dirty;
@@ -78,9 +77,9 @@ pub(super) fn wire_shell_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
         }
     });
 
-    // Escape shortcut: drop the active node selection and the hierarchy
-    // multi-selection set, mirroring how delete-node clears the set after a
-    // successful delete so the cleared selection shows immediately.
+    // Escape shortcut: drop the active node selection. `clear_selection` empties
+    // the service-authoritative multi-selection set as well, so the cleared
+    // hierarchy highlight shows on the next snapshot without any bridge mirror.
     bridge.on_clear_selection({
         let host = Rc::clone(host);
         let weak = window.as_weak();
@@ -88,9 +87,6 @@ pub(super) fn wire_shell_actions(window: &MainWindow, host: &Rc<RefCell<EditorHo
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            window
-                .global::<EditorBridge>()
-                .set_world_hierarchy_selected_ids(string_model(Vec::new()));
             run_command(&host, &window, |service| service.clear_selection());
         }
     });

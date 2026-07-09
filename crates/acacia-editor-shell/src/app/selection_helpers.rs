@@ -1,28 +1,3 @@
-use slint::ComponentHandle;
-
-use crate::{EditorBridge, MainWindow};
-
-use super::model_helpers::id_vec;
-
-/// The set of node ids an operation should act on: the multi-selection set when
-/// it is "live" (contains the active node), otherwise just the active node, or
-/// nothing when there is no active node. Keeps a stale set from leaking into an
-/// operation after an unrelated command moved the active node out of it.
-pub(super) fn effective_selection(window: &MainWindow, active: &str) -> Vec<String> {
-    let set = id_vec(
-        &window
-            .global::<EditorBridge>()
-            .get_world_hierarchy_selected_ids(),
-    );
-    if !active.is_empty() && set.iter().any(|id| id == active) {
-        set
-    } else if active.is_empty() {
-        Vec::new()
-    } else {
-        vec![active.to_string()]
-    }
-}
-
 /// Resolve a click on `clicked` into the next multi-selection set:
 /// - shift (`range`): the contiguous run between the anchor and the clicked row
 ///   in the current visible order;
@@ -92,10 +67,10 @@ pub(super) fn viewport_selection_toggle(
 }
 
 /// Pick the active node after a selection change. It must be a member of the new
-/// set so the highlight gate ("set is honored only when it contains the active
-/// node") stays live: the clicked id when it survived, else a remaining member,
-/// else the clicked id as the single active selection when Ctrl-remove emptied
-/// the set.
+/// set so the service invariant (the active node is always part of the
+/// multi-selection set) holds: the clicked id when it survived, else a remaining
+/// member, else the clicked id as the single active selection when Ctrl-remove
+/// emptied the set.
 pub(super) fn active_after_selection(next: &[String], clicked: &str) -> String {
     if next.iter().any(|id| id == clicked) {
         clicked.to_string()

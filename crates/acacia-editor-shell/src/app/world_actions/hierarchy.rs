@@ -9,9 +9,7 @@ use crate::{EditorBridge, MainWindow};
 
 use super::super::command_helpers::run_command;
 use super::super::model_helpers::{id_vec, string_model};
-use super::super::selection_helpers::{
-    active_after_selection, compute_selection, effective_selection,
-};
+use super::super::selection_helpers::{active_after_selection, compute_selection};
 use super::super::surface_sync::sync_hierarchies_surfaces;
 use super::super::viewport_surfaces::set_viewport_context_kind_surfaces;
 
@@ -41,20 +39,20 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCel
             let bridge = window.global::<EditorBridge>();
             set_viewport_context_kind_surfaces(&window, "world");
             let id = id.to_string();
-            let active = host.borrow().service().snapshot().selected_node_id;
+            // The multi-selection set is service-authoritative; read the base set
+            // from the same snapshot that carries the active node.
+            let base = host.borrow().service().snapshot().selected_node_ids;
             let visible = bridge
                 .get_world_hierarchy_rows()
                 .iter()
                 .map(|row| row.id.to_string())
                 .collect::<Vec<_>>();
-            let base = effective_selection(&window, &active);
             let anchor = bridge.get_world_hierarchy_anchor_id().to_string();
             let next = compute_selection(&id, additive, range, &anchor, &base, &visible);
             if !range {
                 bridge.set_world_hierarchy_anchor_id(SharedString::from(id.as_str()));
             }
             let next_active = active_after_selection(&next, &id);
-            bridge.set_world_hierarchy_selected_ids(string_model(next.clone()));
             let mut ordered = vec![next_active.clone()];
             ordered.extend(next.into_iter().filter(|node_id| node_id != &next_active));
             run_command(&host, &window, move |service| {

@@ -31,7 +31,7 @@ use crate::managed_editor::{
     ManagedTypeDeclaration, MenuItemDeclaration, NodeCreationDeclaration, ShortcutDeclaration,
 };
 use acacia_editor::service::{EditorCommandErrorKind, EditorRefreshHint};
-use acacia_editor::state::ComponentArrayOp;
+use acacia_editor::state::{ComponentArrayOp, NewNodeParent, NodeDimension};
 use slint::Model;
 use std::path::{Path, PathBuf};
 
@@ -1620,6 +1620,96 @@ fn viewport_toggle_plain_empty_space_preserves_selection() {
         viewport_selection_toggle(None, &current, false),
         ids(&["a", "b"])
     );
+}
+
+/// Create three top-level world nodes in a fresh project, returning their ids.
+/// Mirrors what the hierarchy/viewport tests need: a real service whose snapshot
+/// carries the service-authoritative multi-selection set.
+fn service_with_three_top_level_nodes(
+    project_dir: &Path,
+) -> (EditorService, String, String, String) {
+    let (mut service, _info) =
+        EditorService::create_project(project_dir, None).expect("create project");
+    service.new_world(None);
+    let make = |service: &mut EditorService| {
+        service
+            .create_node_with_options(None, NewNodeParent::TopLevel, None, NodeDimension::D3)
+            .1
+            .expect("created node id")
+    };
+    let a = make(&mut service);
+    let b = make(&mut service);
+    let c = make(&mut service);
+    (service, a, b, c)
+}
+
+/// The world-hierarchy `on_select_node_at` handler feeds an ordered, active-first
+/// id list to `EditorService::select_nodes` (the clicked row first, the rest of
+/// the multi-selection after). This walks the exact composition the handler runs
+/// -- `compute_selection` grows the snapshot's service-authoritative set, then
+/// `active_after_selection` picks the active node and the list is rebuilt
+/// active-first -- against a real service, asserting the snapshot the sinks
+/// render: the clicked node is active and the full set is tracked in order.
+#[test]
+fn hierarchy_multi_select_orders_service_selected_ids_active_first() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (mut service, a, b, c) =
+        service_with_three_top_level_nodes(&temp.path().join("multi-select-project"));
+
+    // Seed a two-node multi-selection (a active). The snapshot is the base the
+    // handler reads -- there is no bridge-side selection store any more.
+    service.select_nodes(&[a.clone(), b.clone()]);
+    let base = service.snapshot().selected_node_ids;
+    assert_eq!(base, vec![a.clone(), b.clone()]);
+
+    // Ctrl-click c: the handler grows the set, then reorders active-first before
+    // calling select_nodes. `visible` is unused for a ctrl (non-range) click.
+    let next = compute_selection(&c, true, false, "", &base, &[]);
+    let next_active = active_after_selection(&next, &c);
+    let mut ordered = vec![next_active.clone()];
+    ordered.extend(next.into_iter().filter(|id| id != &next_active));
+    service.select_nodes(&ordered);
+
+    let snapshot = service.snapshot();
+    // The clicked row is active and drives the inspector...
+    assert_eq!(snapshot.selected_node_id, c);
+    // ...and the whole set is tracked, active-first, exactly as passed.
+    assert_eq!(
+        snapshot.selected_node_ids,
+        vec![c.clone(), a.clone(), b.clone()]
+    );
+    assert_eq!(snapshot.inspector_selection_count, 3);
+}
+
+/// A plain (non-modifier) pick of a row that is already part of a multi-selection
+/// -- the viewport's plain click-pick, and the hierarchy row's plain
+/// `select-node` -- collapses the selection to just that node. Because the set is
+/// service-authoritative, the collapse shows through the snapshot the sinks
+/// render; previously a bridge-side set lingered, leaving a phantom multi-row
+/// highlight and wrongly enabling the single-selection-only Rename / Save as Node
+/// Asset gates.
+#[test]
+fn plain_select_of_multi_selection_member_collapses_snapshot_selection() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (mut service, a, b, c) =
+        service_with_three_top_level_nodes(&temp.path().join("collapse-project"));
+
+    service.select_nodes(&[a.clone(), b.clone(), c.clone()]);
+    let snapshot = service.snapshot();
+    assert_eq!(
+        snapshot.selected_node_ids,
+        vec![a.clone(), b.clone(), c.clone()]
+    );
+    assert_eq!(snapshot.inspector_selection_count, 3);
+
+    // Plain-pick member b (what the shell now issues for a viewport plain click):
+    // the set collapses to just b.
+    service.select_node(&b);
+    let snapshot = service.snapshot();
+    assert_eq!(snapshot.selected_node_id, b);
+    assert_eq!(snapshot.selected_node_ids, vec![b.clone()]);
+    // Rename / Save as Node Asset gate on this being 1 again.
+    assert_eq!(snapshot.inspector_selection_count, 1);
 }
 
 #[test]

@@ -120,7 +120,9 @@ fn sync_floating_view_state(window: &MainWindow) {
 pub(super) fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
     target.set_world_hierarchy_filter(source.get_world_hierarchy_filter());
     target.set_world_hierarchy_collapsed(source.get_world_hierarchy_collapsed());
-    target.set_world_hierarchy_selected_ids(source.get_world_hierarchy_selected_ids());
+    // The multi-selection set is service-authoritative (snapshot.selected-node-ids);
+    // floating windows rebuild their rows from that same snapshot via their sinks,
+    // so there is no bridge selection property to mirror here.
     target.set_world_hierarchy_anchor_id(source.get_world_hierarchy_anchor_id());
     target.set_world_hierarchy_drag_active(source.get_world_hierarchy_drag_active());
     target.set_world_hierarchy_drag_source_id(source.get_world_hierarchy_drag_source_id());
