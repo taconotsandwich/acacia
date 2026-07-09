@@ -158,7 +158,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
         // tile blobs streamed on demand) start loading. Falling back to
         // `Handle::new` when no server is wired preserves test fixtures
         // that hand-populate handles. Mirrors the pattern used by
-        // `acacia_sprite::sprite_renderer_serde::deserialize_fn`.
+        // `acacia_render2d::sprite_renderer_serde::deserialize_fn`.
         let terrain_data = if terrain_data_id != AssetId::NIL {
             if let Some(server) = world.get_resource::<acacia_loader::AssetServer>() {
                 server.load::<TerrainData>(terrain_data_id)
@@ -231,6 +231,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
         "Terrain",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires3D,
     );
     cd.fields.push(desc::FieldDescriptor::new(
         "TerrainData",
@@ -319,7 +320,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
 // ---------------------------------------------------------------------------
 //
 // Inline copies of the same helpers used by `mesh_filter_serde.rs` — keeps
-// `acacia-terrain` from taking a dependency on `acacia-sprite::serde_helpers`
+// `acacia-terrain` from taking a dependency on `acacia-render2d::serde_helpers`
 // just for parsing.
 
 fn field_error(name: &str, message: impl Into<String>) -> NodeError {

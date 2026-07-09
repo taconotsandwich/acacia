@@ -205,7 +205,7 @@ fn light2d_render_feature_registers_when_pipeline_present() {
 fn light2d_render_feature_requires_sprite_color_and_normal() {
     use acacia_render::feature::{PipelineSlot, RenderFeature};
 
-    let feature = acacia_light2d::Light2DRenderFeature;
+    let feature = acacia_light2d::Light2DRenderFeature::default();
     let requires = feature.requires();
     assert!(
         requires.contains(&PipelineSlot::Color("sprite_color".into())),

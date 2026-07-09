@@ -5,17 +5,17 @@ edition = "2021"
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
-acacia-asset = { path = "../acacia-asset" }
+acacia-asset = { path = "../acacia-asset", default-features = false, features = ["zstd"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-input = { path = "../acacia-input" }
 acacia-light = { path = "../acacia-light" }
 acacia-light2d = { path = "../acacia-light2d" }
-acacia-loader = { path = "../acacia-loader" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["zstd"] }
 acacia-physics = { path = "../acacia-physics" }
 acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render" }
-acacia-sprite = { path = "../acacia-sprite" }
+acacia-render2d = { path = "../acacia-render2d" }
 acacia-tilemap = { path = "../acacia-tilemap" }
 acacia-vfx = { path = "../acacia-vfx" }
 acacia-window = { path = "../acacia-window" }

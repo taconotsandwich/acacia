@@ -12,7 +12,7 @@
 //! field but goes on to say "layers without a normal map [use] a flat
 //! (0, 0, 1) normal". Since [`acacia_loader::Handle`] has no `Default`
 //! impl, the field is modelled as `Option<Handle<Image>>` here, matching
-//! the `acacia-sprite` `normal_map` convention. The shader-side fallback
+//! the `acacia-render2d` `normal_map` convention. The shader-side fallback
 //! still produces the spec's flat (0, 0, 1) normal.
 
 use acacia_image::Image;

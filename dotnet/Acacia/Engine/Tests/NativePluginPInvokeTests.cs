@@ -1,8 +1,8 @@
 // End-to-end P/Invoke integration test for native plugins.
 //
-// Proves that a C# `[DllImport]` declared in THIS (test) assembly resolves
-// to a real Rust plugin cdylib through `NativeLibraryResolver` and returns
-// the correct value. The fixture is the `test-plugin` cdylib under
+// Proves that a C# native import declared in THIS (test) assembly resolves to
+// a real Rust plugin cdylib through `NativeLibraryResolver` and returns the
+// correct value. The fixture is the `test-plugin` cdylib under
 // crates/acacia-dylib/tests/fixtures/test-plugin (manifest name
 // `test_plugin`), which exports `add(i32, i32) -> i32` returning a + b.
 //
@@ -14,27 +14,29 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public class NativePluginPInvokeTests
+public partial class NativePluginPInvokeTests
 {
     private const string PluginName = "test_plugin";
 
-    // The `[DllImport]` lives in this test assembly, NOT in Acacia.Engine.
+    // The import lives in this test assembly, NOT in Acacia.Engine.
     // `NativeLibrary.SetDllImportResolver` is per-assembly, so the engine's
     // own resolver does not cover this declaration -- the test must call
     // `EnsureInstalledFor(thisAssembly)` for it to resolve. Production user
     // game/script assemblies need the same wiring, supplied via a
     // source-generated module initializer (C7 follow-up).
-    [DllImport(PluginName)]
-    private static extern int add(int a, int b);
+    [LibraryImport(PluginName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int add(int a, int b);
 
     [Fact]
-    public void DllImport_IntoRustPlugin_ReturnsSum()
+    public void LibraryImport_IntoRustPlugin_ReturnsSum()
     {
         string? fixtureDir = LocateFixtureDir();
         if (fixtureDir == null)

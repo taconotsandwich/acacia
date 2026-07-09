@@ -2,15 +2,20 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-use acacia_cli::build::cmd_build;
-use acacia_cli::import::cmd_import;
-use acacia_cli::import_fbx::cmd_import_fbx;
+#[cfg(any(feature = "build", feature = "run"))]
+use acacia_build::TargetPlatform;
+#[cfg(feature = "build")]
+use acacia_build::{cmd_build, validate_dlc};
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::migrate::{cmd_migrate_rename_materials, cmd_migrate_settings};
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
-use acacia_cli::platform::TargetPlatform;
-use acacia_cli::validate_dlc::validate_dlc;
+#[cfg(feature = "editor")]
+use acacia_editor_cli::{cmd_editor, EditorAction};
+#[cfg(feature = "import")]
+use acacia_import_cli::{cmd_import, cmd_import_fbx};
+#[cfg(feature = "run")]
+use acacia_run::cmd_run;
 
 #[derive(Parser)]
 #[command(name = "acacia", about = "Acacia game engine CLI")]
@@ -22,6 +27,7 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     /// Build an Acacia project for a target platform.
+    #[cfg(feature = "build")]
     Build {
         /// Path to the project directory.
         #[arg(long, default_value = ".")]
@@ -56,6 +62,31 @@ enum Commands {
         validate_against: Option<PathBuf>,
     },
 
+    /// Build an Acacia project and deploy it to a connected device.
+    ///
+    /// Android assembles a debug APK, installs it over `adb`, and launches the
+    /// NativeActivity. iOS Simulator builds the generated Xcode project,
+    /// installs the `.app`, and launches it via `simctl`.
+    #[cfg(feature = "run")]
+    Run {
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+
+        /// Build profile: dev or release.
+        #[arg(long, default_value = "dev")]
+        profile: String,
+
+        /// Target platform. Currently supports `android` and `ios-sim`.
+        #[arg(long, default_value = "android")]
+        target: String,
+
+        /// After launch, wait this many seconds, assert the app is still alive,
+        /// then terminate it. Intended for verifier smoke runs.
+        #[arg(long)]
+        smoke_seconds: Option<u64>,
+    },
+
     /// Create a new Acacia project.
     New {
         /// Name of the project (also the directory name).
@@ -65,8 +96,7 @@ enum Commands {
         #[arg(long)]
         force: bool,
 
-        /// Project template. `default` (3D-flavored) or `2d` (sprite + tilemap).
-        #[arg(long, default_value = "default")]
+        #[arg(long, default_value = "default", help = template_help())]
         template: String,
 
         /// Skip the `git init` step the scaffold runs by default.
@@ -107,6 +137,7 @@ enum Commands {
     },
 
     /// Import an external FBX file into this project's assets/imported folder.
+    #[cfg(feature = "import")]
     ImportFbx {
         /// Path to an external .fbx source file.
         path: PathBuf,
@@ -119,6 +150,7 @@ enum Commands {
     /// Import every asset in `<project>/assets` for the given platform profile.
     /// Writes cached artifacts under `<project>/.acacia-cache/imports/<profile>/`
     /// and updates `assets.registry` + `import.manifest`.
+    #[cfg(feature = "import")]
     Import {
         /// Path to the project directory (must contain an `assets/` folder).
         project: PathBuf,
@@ -133,6 +165,30 @@ enum Commands {
         #[command(subcommand)]
         action: PkgAction,
     },
+
+    /// Run the editor backend without starting a UI.
+    #[cfg(feature = "editor")]
+    Editor {
+        /// Project path to open before running the editor action.
+        #[arg(long)]
+        project: Option<PathBuf>,
+
+        #[command(subcommand)]
+        action: EditorAction,
+    },
+}
+
+fn template_help() -> String {
+    let live_ids = acacia_project::scaffold::bundled_template_presets()
+        .map(|presets| {
+            presets
+                .into_iter()
+                .map(|preset| preset.id)
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .unwrap_or_else(|_| "unavailable".to_string());
+    format!("Project template id, or 'default'. Valid template ids: {live_ids}.")
 }
 
 #[derive(Subcommand)]
@@ -214,6 +270,7 @@ fn main() {
     let cli = Cli::parse();
 
     let result = match cli.command {
+        #[cfg(feature = "build")]
         Commands::Build {
             project,
             profile,
@@ -235,7 +292,7 @@ fn main() {
                         eprintln!("{} validation error(s) found", errors.len());
                         std::process::exit(1);
                     }
-                    Err(e) => Err(e),
+                    Err(e) => Err(e.into()),
                 }
             } else {
                 let profile = match profile.parse() {
@@ -255,8 +312,32 @@ fn main() {
                     },
                     None => TargetPlatform::detect_host(),
                 };
-                cmd_build(&project, profile, target, headless)
+                cmd_build(&project, profile, target, headless).map_err(Into::into)
             }
+        }
+
+        #[cfg(feature = "run")]
+        Commands::Run {
+            project,
+            profile,
+            target,
+            smoke_seconds,
+        } => {
+            let profile = match profile.parse() {
+                Ok(p) => p,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    std::process::exit(1);
+                }
+            };
+            let target = match target.parse() {
+                Ok(t) => t,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    std::process::exit(1);
+                }
+            };
+            cmd_run(&project, profile, target, smoke_seconds).map_err(Into::into)
         }
 
         Commands::New {
@@ -276,24 +357,28 @@ fn main() {
         Commands::MigrateSettings { project } => cmd_migrate_settings(&project),
         Commands::MigrateRenameMaterials { project } => cmd_migrate_rename_materials(&project),
 
-        Commands::Import { project, profile } => cmd_import(&project, &profile),
+        #[cfg(feature = "import")]
+        Commands::Import { project, profile } => cmd_import(&project, &profile).map_err(Into::into),
 
-        Commands::ImportFbx { path, project } => cmd_import_fbx(&project, &path).map(|report| {
-            eprintln!("imported FBX: {}", report.staged_path.display());
-            eprintln!("  asset id: {}", report.asset_id);
-            if !report.staged_sidecars.is_empty() {
-                eprintln!("  staged {} sidecar(s)", report.staged_sidecars.len());
-            }
-            if !report.imported_sidecar_ids.is_empty() {
-                eprintln!(
-                    "  imported {} sidecar asset(s)",
-                    report.imported_sidecar_ids.len()
-                );
-            }
-            for missing in &report.missing_sidecars {
-                eprintln!("  warning: missing referenced sidecar {}", missing);
-            }
-        }),
+        #[cfg(feature = "import")]
+        Commands::ImportFbx { path, project } => cmd_import_fbx(&project, &path)
+            .map_err(Into::into)
+            .map(|report| {
+                eprintln!("imported FBX: {}", report.staged_path.display());
+                eprintln!("  asset id: {}", report.asset_id);
+                if !report.staged_sidecars.is_empty() {
+                    eprintln!("  staged {} sidecar(s)", report.staged_sidecars.len());
+                }
+                if !report.imported_sidecar_ids.is_empty() {
+                    eprintln!(
+                        "  imported {} sidecar asset(s)",
+                        report.imported_sidecar_ids.len()
+                    );
+                }
+                for missing in &report.missing_sidecars {
+                    eprintln!("  warning: missing referenced sidecar {}", missing);
+                }
+            }),
 
         Commands::Pkg { action } => match action {
             PkgAction::Add {
@@ -316,6 +401,11 @@ fn main() {
             PkgAction::New { name } => pkg::cmd_pkg_new(&name),
             PkgAction::Publish { package, version } => pkg::cmd_pkg_publish(&package, &version),
         },
+
+        #[cfg(feature = "editor")]
+        Commands::Editor { project, action } => {
+            cmd_editor(project.as_deref(), action).map_err(Into::into)
+        }
     };
 
     if let Err(e) = result {

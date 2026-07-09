@@ -137,6 +137,8 @@ impl World {
     /// run in parallel.
     pub fn propagate_transforms_2d(&mut self) {
         let local_tid = ComponentTypeId::of::<LocalTransform2D>();
+        let global_tid = ComponentTypeId::of::<GlobalTransform2D>();
+        let children_tid = ComponentTypeId::of::<Children>();
         let parent_tid = ComponentTypeId::of::<Parent>();
 
         // Collect root entities: have LocalTransform2D, do NOT have Parent.
@@ -147,13 +149,16 @@ impl World {
             }
         }
 
+        let mut child_stack = Vec::new();
+
         // For each root: parent_changed = false (no parent).
         // If the root's LocalTransform2D is dirty, rewrite GlobalTransform2D
         // and mark parent_changed = true for the subtree. Otherwise skip.
         for root in roots {
-            let dirty = self.is_local_transform_2d_dirty(root);
+            let dirty = self.is_local_transform_2d_dirty(root, local_tid);
+            let mut global_changed = false;
             if dirty {
-                let local = match self.get_component::<LocalTransform2D>(root) {
+                let local = match self.get_component_by_id::<LocalTransform2D>(root, local_tid) {
                     Some(lt) => *lt,
                     None => continue,
                 };
@@ -162,52 +167,106 @@ impl World {
                     rotation: local.rotation,
                     scale: local.scale,
                 };
-                self.add_component(root, global);
+                global_changed =
+                    self.write_global_transform_2d_if_changed(root, global, global_tid);
             }
-            self.propagate_children_2d(root, dirty);
+            self.propagate_children_2d(
+                root,
+                global_changed,
+                local_tid,
+                global_tid,
+                children_tid,
+                &mut child_stack,
+            );
         }
     }
 
-    fn propagate_children_2d(&mut self, entity: Entity, parent_changed: bool) {
-        let children = self.get_component::<Children>(entity).map(|c| c.0.clone());
+    fn propagate_children_2d(
+        &mut self,
+        entity: Entity,
+        parent_changed: bool,
+        local_tid: ComponentTypeId,
+        global_tid: ComponentTypeId,
+        children_tid: ComponentTypeId,
+        child_stack: &mut Vec<(Entity, Entity, bool)>,
+    ) {
+        self.enqueue_transform_children_2d(child_stack, entity, parent_changed, children_tid);
 
-        if let Some(children) = children {
-            for &child in &children {
-                if !self.is_alive(child) {
-                    continue;
-                }
+        while let Some((parent, child, parent_changed)) = child_stack.pop() {
+            if !self.is_alive(child) {
+                continue;
+            }
 
-                let needs_update = parent_changed || self.is_local_transform_2d_dirty(child);
+            let needs_update = parent_changed || self.is_local_transform_2d_dirty(child, local_tid);
 
-                if needs_update {
-                    let child_local = match self.get_component::<LocalTransform2D>(child) {
+            if needs_update {
+                let child_local =
+                    match self.get_component_by_id::<LocalTransform2D>(child, local_tid) {
                         Some(lt) => *lt,
                         None => continue,
                     };
 
-                    let parent_global = match self.get_component::<GlobalTransform2D>(entity) {
+                let parent_global =
+                    match self.get_component_by_id::<GlobalTransform2D>(parent, global_tid) {
                         Some(gt) => *gt,
                         None => continue,
                     };
 
-                    let child_global = combine_2d(&parent_global, &child_local);
-                    self.add_component(child, child_global);
-                }
+                let child_global = combine_2d(&parent_global, &child_local);
+                let global_changed =
+                    self.write_global_transform_2d_if_changed(child, child_global, global_tid);
+                self.enqueue_transform_children_2d(
+                    child_stack,
+                    child,
+                    global_changed,
+                    children_tid,
+                );
+                continue;
+            }
 
-                self.propagate_children_2d(child, needs_update);
+            self.enqueue_transform_children_2d(child_stack, child, needs_update, children_tid);
+        }
+    }
+
+    fn enqueue_transform_children_2d(
+        &self,
+        child_stack: &mut Vec<(Entity, Entity, bool)>,
+        parent: Entity,
+        parent_changed: bool,
+        children_tid: ComponentTypeId,
+    ) {
+        if let Some(children) = self.get_component_by_id::<Children>(parent, children_tid) {
+            child_stack.reserve(children.0.len());
+            for &child in children.0.iter().rev() {
+                child_stack.push((parent, child, parent_changed));
             }
         }
+    }
+
+    fn write_global_transform_2d_if_changed(
+        &mut self,
+        entity: Entity,
+        global: GlobalTransform2D,
+        global_tid: ComponentTypeId,
+    ) -> bool {
+        if self
+            .get_component_by_id::<GlobalTransform2D>(entity, global_tid)
+            .is_some_and(|existing| *existing == global)
+        {
+            return false;
+        }
+        self.add_component(entity, global);
+        true
     }
 
     /// Return `true` if the entity's `LocalTransform2D` has been mutated or
     /// added since the last time change bits were cleared.
     ///
     /// Uses the broadcast consumer (id 0) which is always present.
-    fn is_local_transform_2d_dirty(&self, entity: Entity) -> bool {
+    fn is_local_transform_2d_dirty(&self, entity: Entity, local_tid: ComponentTypeId) -> bool {
         if !self.is_alive(entity) {
             return false;
         }
-        let local_tid = ComponentTypeId::of::<LocalTransform2D>();
         let broadcast = ConsumerId(0);
         let meta = self.entity_meta(entity);
         let table = self.archetypes().get(meta.archetype_id);
@@ -510,9 +569,11 @@ mod dirty_flag_tests {
     //! branches in `propagate_transforms_2d` / `propagate_children_2d` that the
     //! happy-path tests above never reach.
 
+    use acacia_core::{ComponentTypeId, Entity};
     use glam::Vec2;
     use smallvec::SmallVec;
 
+    use crate::change_detection::ConsumerId;
     use crate::hierarchy::{Children, Parent};
     use crate::world::World;
 
@@ -539,6 +600,19 @@ mod dirty_flag_tests {
         }
     }
 
+    fn global_transform_changed(world: &World, entity: Entity) -> bool {
+        let meta = world.entity_meta(entity);
+        let table = world.archetypes().get(meta.archetype_id);
+        let tid = ComponentTypeId::of::<GlobalTransform2D>();
+        let consumer = ConsumerId(0);
+        table
+            .dirty_bits(tid, consumer)
+            .is_some_and(|bv| bv.test(meta.row as usize))
+            || table
+                .added_bits(tid, consumer)
+                .is_some_and(|bv| bv.test(meta.row as usize))
+    }
+
     /// Parent moves while the child's `LocalTransform2D` stays clean: the
     /// `parent_changed` branch must still recompute the child.
     #[test]
@@ -563,6 +637,35 @@ mod dirty_flag_tests {
 
         let g1 = world.get_component::<GlobalTransform2D>(child).unwrap();
         assert!(approx_eq(g1.position.x, 105.0));
+    }
+
+    #[test]
+    fn unchanged_dirty_root_does_not_rewrite_global_transforms() {
+        let mut world = setup_world();
+
+        let parent = world.spawn();
+        world.add_component(parent, at(Vec2::new(10.0, 0.0)));
+        let child = world.spawn();
+        world.add_component(child, at(Vec2::new(5.0, 0.0)));
+        world.add_component(child, Parent(parent));
+        world.add_component(parent, Children(SmallVec::from_slice(&[child])));
+
+        world.propagate_transforms_2d();
+        world.clear_change_bits();
+
+        world.add_component(parent, at(Vec2::new(10.0, 0.0)));
+        world.propagate_transforms_2d();
+
+        assert!(!global_transform_changed(&world, parent));
+        assert!(!global_transform_changed(&world, child));
+        assert!(approx_eq(
+            world
+                .get_component::<GlobalTransform2D>(child)
+                .unwrap()
+                .position
+                .x,
+            15.0,
+        ));
     }
 
     /// Nothing is dirty after a clear, so a clean subtree is pruned. We prove it

@@ -12,12 +12,5 @@ server = []
 [dependencies]
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
-acacia-gpu = { path = "../acacia-gpu" }
 acacia-node = { path = "../acacia-node" }
 acacia-render = { path = "../acacia-render" }
-bytemuck.workspace = true
-wgpu.workspace = true
-
-[dev-dependencies]
-half.workspace = true

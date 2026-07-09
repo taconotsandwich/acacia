@@ -127,7 +127,7 @@ id = 32
 name = "SpriteRenderer2D"
 csharp_type = "SpriteRenderer2D"
 csharp_bases = ["Renderer", "Renderer2D"]
-rust_probe = "world.get_component::<acacia_sprite::SpriteRenderer2D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render2d::SpriteRenderer2D>(entity).is_some()"
 
 [[managed_components]]
 id = 31
@@ -158,7 +158,7 @@ rust_probe = "world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(e
 id = 34
 name = "Camera2D"
 csharp_type = "Camera2D"
-rust_probe = "world.get_component::<acacia_sprite::Camera2D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render2d::Camera2D>(entity).is_some()"
 
 [[managed_components]]
 id = 35
@@ -170,7 +170,7 @@ rust_probe = "world.get_component::<acacia_physics2d::Rigidbody2D>(entity).is_so
 id = 36
 name = "Animator2D"
 csharp_type = "Animator2D"
-rust_probe = "world.get_component::<acacia_sprite::Animator2D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render2d::Animator2D>(entity).is_some()"
 
 [[managed_components]]
 id = 37
@@ -393,3 +393,33 @@ id = 58
 name = "NavMeshObstacle"
 csharp_type = "NavMeshObstacle3D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshObstacle>(entity).is_some()"
+
+[[managed_components]]
+id = 61
+name = "Tilemap"
+csharp_type = "Tilemap"
+rust_probe = "world.get_component::<acacia_tilemap::Tilemap>(entity).is_some()"
+
+[[managed_components]]
+id = 62
+name = "NavMeshAgent2D"
+csharp_type = "NavMeshAgent2D"
+rust_probe = "world.get_component::<acacia_navigation::NavMeshAgent2D>(entity).is_some()"
+
+[[managed_components]]
+id = 63
+name = "NavMeshSurface2D"
+csharp_type = "NavMeshSurface2D"
+rust_probe = "world.get_component::<acacia_navigation::NavMeshSurface2D>(entity).is_some()"
+
+[[managed_components]]
+id = 64
+name = "NavMeshObstacle2D"
+csharp_type = "NavMeshObstacle2D"
+rust_probe = "world.get_component::<acacia_navigation::NavMeshObstacle2D>(entity).is_some()"
+
+[[managed_components]]
+id = 65
+name = "VideoPlayer"
+csharp_type = "VideoPlayer"
+rust_probe = "world.get_component::<acacia_video::VideoPlayer>(entity).is_some()"

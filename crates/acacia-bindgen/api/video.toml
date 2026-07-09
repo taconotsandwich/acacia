@@ -1,0 +1,110 @@
+# FFI surface for the in-world VideoPlayer component (acacia_video::VideoPlayer).
+# The clip is assigned by asset handle (mirroring AudioSource3D's set_sound);
+# transport rides the plain get/set of the POD struct. `texture` is the runtime
+# texture handle backing the player (read-only seam; 0 when none) so a script can
+# route the video onto any material. `render_mode` selects the backed
+# presentation mode (0 MaterialOverride, 1 ApiOnly, 2 CameraNearPlane). Fields
+# are ordered largest-first so the struct has stable padding.
+
+[[types]]
+name = "VideoPlayer"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiVideoPlayer"
+fields = [
+    { name = "time", type = "f64" },
+    { name = "length", type = "f64" },
+    { name = "texture", type = "u64" },
+    { name = "speed", type = "f32" },
+    { name = "frame_rate", type = "f32" },
+    { name = "frame", type = "u32" },
+    { name = "frame_count", type = "u32" },
+    { name = "width", type = "u32" },
+    { name = "height", type = "u32" },
+    { name = "looping", type = "u8" },
+    { name = "render_mode", type = "u8" },
+    { name = "desired_state", type = "u8" },
+    { name = "state", type = "u8" },
+    { name = "has_clip", type = "u8" },
+    { name = "is_prepared", type = "u8" },
+]
+
+[[types]]
+name = "VideoEvent"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiVideoEvent"
+fields = [
+    { name = "entity", type = "u64" },
+    { name = "dom_index", type = "u32" },
+    { name = "event_type", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_video_player_get"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut VideoPlayer" },
+]
+doc = "Read the VideoPlayer component from an entity (time/length/frame metadata/dimensions/state are read-only)."
+
+[[functions]]
+name = "acacia_video_player_set"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const VideoPlayer" },
+]
+doc = "Write the VideoPlayer transport and render mode (looping, speed, render_mode, desired_state) to an entity."
+
+[[functions]]
+name = "acacia_video_player_set_clip"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "asset_handle", type = "u64" },
+]
+doc = "Assign the clip this player presents, by a loaded VideoClip asset handle."
+
+[[functions]]
+name = "acacia_video_player_clear_clip"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear the assigned clip; the player stops presenting and frees its texture."
+
+[[functions]]
+name = "acacia_video_player_seek"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "seconds", type = "f64" },
+]
+doc = "Request a one-shot seek to the given position in seconds."
+
+[[functions]]
+name = "acacia_video_player_seek_frame"
+returns = "StatusCode"
+skip_csharp = true
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "frame", type = "u32" },
+]
+doc = "Request a one-shot seek to the given decoded frame index."
+
+[[functions]]
+name = "acacia_video_events_read"
+returns = "i32"
+skip_csharp = true
+params = [
+    { name = "out_events", type = "*mut VideoEvent" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Drain queued video lifecycle events into a caller-provided buffer."

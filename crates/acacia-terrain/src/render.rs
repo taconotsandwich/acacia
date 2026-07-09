@@ -1184,6 +1184,7 @@ mod tests {
         graph.set_output(resources::ALBEDO);
 
         let mut pool = TexturePool::new();
+        let mut buffer_pool = acacia_gpu::BufferPool::new();
         let mut buffers = BufferStore::new();
         let pipelines = PipelineCache::new();
         let bind_groups = BindGroupStore::new();
@@ -1194,6 +1195,7 @@ mod tests {
                 .execute_with_world(
                     gpu_ref,
                     &mut pool,
+                    &mut buffer_pool,
                     &mut textures,
                     &mut buffers,
                     &pipelines,

@@ -32,10 +32,15 @@ use std::sync::Arc;
 
 use acacia_app::Time;
 use acacia_core::AssetId;
-use acacia_ecs::{EventWriter, GlobalTransform2D, GlobalTransform3D, Query, Res, ResMut};
+#[cfg(feature = "particles2d")]
+use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::{Active, EventWriter, GlobalTransform3D, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
+#[cfg(feature = "physics-3d")]
 use acacia_physics::queries::{PhysicsQueryFilter, QueryTriggerMode};
+#[cfg(feature = "physics-3d")]
 use acacia_physics::PhysicsWorld;
+#[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 use acacia_physics2d::{
     PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, World2DId,
 };
@@ -45,7 +50,9 @@ use crate::budget::{should_simulate_while_culled, VfxBudget};
 use crate::buffer::{ParticleBuffer, ParticleVec};
 use crate::curve::Lerp;
 use crate::effect::ParticleEffect;
-use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter, ParticleEmitter2D};
+#[cfg(feature = "particles2d")]
+use crate::emitter::ParticleEmitter2D;
+use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
 use crate::events::{CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent};
 use crate::kill::{kill_expired, kill_expired_with_events};
 use crate::lod::lod_spawn_scale;
@@ -142,10 +149,12 @@ where
     pub collision_provider: Option<&'a dyn CollisionProvider>,
 }
 
+#[cfg(feature = "physics-3d")]
 struct PhysicsCollisionProvider3D<'a> {
     world: &'a PhysicsWorld,
 }
 
+#[cfg(feature = "physics-3d")]
 impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
     fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
         let delta = curr - prev;
@@ -172,10 +181,12 @@ impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
     }
 }
 
+#[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 struct PhysicsCollisionProvider2D<'a> {
     world: &'a PhysicsWorld2D,
 }
 
+#[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
     fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
         let origin = prev.truncate();
@@ -569,10 +580,11 @@ fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffec
 /// set exactly.
 ///
 /// [`VfxPlugin`]: crate::plugin::VfxPlugin
+#[cfg(feature = "particles2d")]
 pub fn vfx_budget_begin_frame(
     budget: Option<ResMut<'_, VfxBudget>>,
-    emitters_3d: Query<'_, (&'static ParticleEmitter, &'static GlobalTransform3D)>,
-    emitters_2d: Query<'_, (&'static ParticleEmitter2D, &'static GlobalTransform2D)>,
+    emitters_3d: Query<'_, (&'static ParticleEmitter, &'static GlobalTransform3D), Active>,
+    emitters_2d: Query<'_, (&'static ParticleEmitter2D, &'static GlobalTransform2D), Active>,
 ) {
     let Some(mut budget) = budget else {
         return;
@@ -582,6 +594,20 @@ pub fn vfx_budget_begin_frame(
         budget.account(emitter.particle_count());
     }
     for (emitter, _) in emitters_2d.iter() {
+        budget.account(emitter.particle_count());
+    }
+}
+
+#[cfg(not(feature = "particles2d"))]
+pub fn vfx_budget_begin_frame(
+    budget: Option<ResMut<'_, VfxBudget>>,
+    emitters_3d: Query<'_, (&'static ParticleEmitter, &'static GlobalTransform3D), Active>,
+) {
+    let Some(mut budget) = budget else {
+        return;
+    };
+    budget.begin_frame();
+    for (emitter, _) in emitters_3d.iter() {
         budget.account(emitter.particle_count());
     }
 }
@@ -617,10 +643,10 @@ pub fn vfx_budget_begin_frame(
 /// triangle-buffer cache. While the mesh is still loading the data is `None` and
 /// the emitter takes the Point fallback, matching the GPU's no-triangles path.
 pub fn particle_simulate_3d(
-    mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform3D)>,
+    mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform3D), Active>,
     time: Option<Res<'_, Time>>,
     server: Option<Res<'_, AssetServer>>,
-    physics: Option<Res<'_, PhysicsWorld>>,
+    #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
     mut mesh_cache: ResMut<'_, crate::shape::MeshSampleDataCache>,
     mut death_writer: EventWriter<'_, ParticleDeathEvent>,
@@ -630,9 +656,18 @@ pub fn particle_simulate_3d(
     let Some(server) = server else {
         return;
     };
+    #[cfg(feature = "physics-3d")]
     let collision_provider = physics
         .as_ref()
         .map(|world| PhysicsCollisionProvider3D { world: &**world });
+    #[cfg(feature = "physics-3d")]
+    let collision_provider = collision_provider
+        .as_ref()
+        .map(|provider| provider as &dyn CollisionProvider);
+    // Without the physics-3d gate there is no 3D collision backend; particles
+    // simulate with collision disabled.
+    #[cfg(not(feature = "physics-3d"))]
+    let collision_provider: Option<&dyn CollisionProvider> = None;
     for (emitter, transform) in emitters.iter_mut() {
         let Some(effect) = resolve_effect(&server, emitter.effect.id()) else {
             continue;
@@ -660,17 +695,15 @@ pub fn particle_simulate_3d(
             true,
             budget.as_deref_mut(),
             mesh_data,
-            collision_provider
-                .as_ref()
-                .map(|provider| provider as &dyn CollisionProvider),
+            collision_provider,
         );
         if effect.events.death {
-            for event in emitter.take_death_events() {
+            for event in emitter.drain_death_events() {
                 death_writer.send(event);
             }
         }
         if effect.events.collision {
-            for event in emitter.take_collision_events() {
+            for event in emitter.drain_collision_events() {
                 collision_writer.send(event);
             }
         }
@@ -682,11 +715,12 @@ pub fn particle_simulate_3d(
 /// The 2D analogue of [`particle_simulate_3d`], reading `&GlobalTransform2D`
 /// for the emitter world position and (scalar) rotation. Spawned particle
 /// directions are rotated by that angle in the XY plane.
+#[cfg(feature = "particles2d")]
 pub fn particle_simulate_2d(
-    mut emitters: Query<'_, (&'static mut ParticleEmitter2D, &'static GlobalTransform2D)>,
+    mut emitters: Query<'_, (&'static mut ParticleEmitter2D, &'static GlobalTransform2D), Active>,
     time: Option<Res<'_, Time>>,
     server: Option<Res<'_, AssetServer>>,
-    physics: Option<Res<'_, PhysicsWorlds2D>>,
+    #[cfg(feature = "physics-2d")] physics: Option<Res<'_, PhysicsWorlds2D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
     mut death_writer: EventWriter<'_, ParticleDeathEvent>,
     mut collision_writer: EventWriter<'_, ParticleCollisionEvent>,
@@ -695,8 +729,18 @@ pub fn particle_simulate_2d(
     let Some(server) = server else {
         return;
     };
+    #[cfg(feature = "physics-2d")]
     let collision_world = physics.as_ref().and_then(|worlds| worlds.get(World2DId(0)));
+    #[cfg(feature = "physics-2d")]
     let collision_provider = collision_world.map(|world| PhysicsCollisionProvider2D { world });
+    #[cfg(feature = "physics-2d")]
+    let collision_provider = collision_provider
+        .as_ref()
+        .map(|provider| provider as &dyn CollisionProvider);
+    // Without the physics-2d gate there is no 2D collision backend; particles
+    // simulate with collision disabled.
+    #[cfg(not(feature = "physics-2d"))]
+    let collision_provider: Option<&dyn CollisionProvider> = None;
     for (emitter, transform) in emitters.iter_mut() {
         let Some(effect) = resolve_effect(&server, emitter.effect.id()) else {
             continue;
@@ -712,17 +756,15 @@ pub fn particle_simulate_2d(
             budget.as_deref_mut(),
             // 2D emitters have no mesh-surface shape, so no mesh data is needed.
             None,
-            collision_provider
-                .as_ref()
-                .map(|provider| provider as &dyn CollisionProvider),
+            collision_provider,
         );
         if effect.events.death {
-            for event in emitter.take_death_events() {
+            for event in emitter.drain_death_events() {
                 death_writer.send(event);
             }
         }
         if effect.events.collision {
-            for event in emitter.take_collision_events() {
+            for event in emitter.drain_collision_events() {
                 collision_writer.send(event);
             }
         }

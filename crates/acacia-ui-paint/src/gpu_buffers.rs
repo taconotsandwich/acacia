@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
 
 use acacia_ecs::Resource;
 use acacia_image::{Image, ImageFormat};
@@ -51,6 +52,53 @@ fn orthographic_2d(width: f32, height: f32) -> [f32; 16] {
     ]
 }
 
+fn screen_rect_orthographic_2d(
+    [x, y, width, height]: [i32; 4],
+    target_width: u32,
+    target_height: u32,
+    layout_size: [f32; 2],
+) -> [f32; 16] {
+    let target_width = target_width.max(1) as f32;
+    let target_height = target_height.max(1) as f32;
+    let layout_width = layout_size[0].max(1.0);
+    let layout_height = layout_size[1].max(1.0);
+    let x = x as f32;
+    let y = y as f32;
+    let width = (width as f32).max(1.0);
+    let height = (height as f32).max(1.0);
+    [
+        2.0 * width / (layout_width * target_width),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -2.0 * height / (layout_height * target_height),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        2.0 * x / target_width - 1.0,
+        1.0 - 2.0 * y / target_height,
+        0.0,
+        1.0,
+    ]
+}
+
+fn view_matrix_key(matrix: &[f32; 16]) -> [u32; 16] {
+    matrix.map(f32::to_bits)
+}
+
+fn cache_bytes_changed(cache: &mut Vec<u8>, bytes: &[u8]) -> bool {
+    if cache.as_slice() == bytes {
+        return false;
+    }
+    cache.clear();
+    cache.extend_from_slice(bytes);
+    true
+}
+
 pub struct ImageTextureEntry {
     pub texture: wgpu::Texture,
     pub view: wgpu::TextureView,
@@ -73,7 +121,10 @@ pub struct UiGpuBuffers {
     pub text_atlas_bg: Option<wgpu::BindGroup>,
     pub shadow_bg: Option<wgpu::BindGroup>,
     pub image_bg: Option<wgpu::BindGroup>,
-    pub image_atlas_bg: Option<wgpu::BindGroup>,
+    /// Per-surface-key bind groups for per-frame image surfaces (e.g. several
+    /// `<Video>` elements), so each can sample its own texture. Keyed by the
+    /// `video:<n>` surface key; static background images use `image_textures`.
+    pub image_bind_groups: HashMap<u32, wgpu::BindGroup>,
 
     pub rect_capacity: usize,
     pub text_capacity: usize,
@@ -83,9 +134,41 @@ pub struct UiGpuBuffers {
     pub view_stride: u32,
 
     pub image_textures: HashMap<String, ImageTextureEntry>,
+
+    /// Persistent textures for per-frame-updated background images (e.g. video),
+    /// keyed by texture key. Reused across frames; a texture is reallocated only
+    /// when its dimensions change.
+    pub video_surfaces: HashMap<u32, (wgpu::Texture, wgpu::TextureView)>,
+
+    upload_cache: Mutex<UiUploadCache>,
+}
+
+#[derive(Default)]
+struct UiUploadCache {
+    view_matrices: HashMap<usize, [u32; 16]>,
+    rect_bytes: Vec<u8>,
+    text_bytes: Vec<u8>,
+    shadow_bytes: Vec<u8>,
+    image_bytes: Vec<u8>,
+}
+
+impl UiUploadCache {
+    fn clear(&mut self) {
+        self.view_matrices.clear();
+        self.rect_bytes.clear();
+        self.text_bytes.clear();
+        self.shadow_bytes.clear();
+        self.image_bytes.clear();
+    }
 }
 
 impl Resource for UiGpuBuffers {}
+
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for UiGpuBuffers {}
+
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for UiGpuBuffers {}
 
 impl UiGpuBuffers {
     pub fn new() -> Self {
@@ -103,7 +186,7 @@ impl UiGpuBuffers {
             text_atlas_bg: None,
             shadow_bg: None,
             image_bg: None,
-            image_atlas_bg: None,
+            image_bind_groups: HashMap::new(),
             rect_capacity: 0,
             text_capacity: 0,
             shadow_capacity: 0,
@@ -111,6 +194,8 @@ impl UiGpuBuffers {
             view_capacity: 0,
             view_stride: 0,
             image_textures: HashMap::new(),
+            video_surfaces: HashMap::new(),
+            upload_cache: Mutex::new(UiUploadCache::default()),
         }
     }
 
@@ -198,6 +283,10 @@ impl UiGpuBuffers {
         }
 
         if changed {
+            self.upload_cache
+                .lock()
+                .expect("ui upload cache poisoned")
+                .clear();
             self.rebuild_rect_bind_group(device, pipeline_res);
             self.rebuild_text_bind_group(device, pipeline_res);
             self.rebuild_shadow_bind_group(device, pipeline_res);
@@ -479,22 +568,6 @@ impl UiGpuBuffers {
             ],
         });
 
-        // Kept for compatibility with callers that still read the legacy field.
-        self.image_atlas_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("ui_image_atlas_bg"),
-            layout: &pipeline_res.text_bg_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&pipeline_res.sampler),
-                },
-            ],
-        }));
-
         self.image_textures.insert(
             key.to_string(),
             ImageTextureEntry {
@@ -524,8 +597,116 @@ impl UiGpuBuffers {
         self.image_textures.contains_key(key)
     }
 
+    /// Resolve the image bind group for a draw-list `image_key`.
+    ///
+    /// Static background images are stored in `image_textures` keyed by path.
+    /// A `<Video>` surface uses a `video:<n>` sentinel (see `video_surfaces`),
+    /// in which case its per-frame texture is looked up in `image_bind_groups`
+    /// by the parsed surface key.
     pub fn image_bind_group(&self, key: &str) -> Option<&wgpu::BindGroup> {
+        if let Some(surface_key) = key
+            .strip_prefix("video:")
+            .and_then(|n| n.parse::<u32>().ok())
+        {
+            return self.image_bind_groups.get(&surface_key);
+        }
         self.image_textures.get(key).map(|entry| &entry.bind_group)
+    }
+
+    /// Upload raw RGBA8 pixels into the image slot identified by `key`, reusing
+    /// a persistent GPU texture across frames.
+    ///
+    /// Each `key` owns its own texture, so multiple image nodes (e.g. several
+    /// `<Video>` elements) can be presented in the same frame. The texture is
+    /// allocated once per key and only reallocated when its dimensions change,
+    /// so this is safe to call every frame. The texture is `Rgba8UnormSrgb`, so
+    /// callers should provide sRGB-encoded bytes (as decoders typically do).
+    pub fn upload_surface_rgba(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        pipeline_res: &UiPipelineRes,
+        key: u32,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) {
+        if width == 0 || height == 0 || rgba.len() != (width as usize * height as usize * 4) {
+            return;
+        }
+
+        let need_alloc = match self.video_surfaces.get(&key) {
+            Some((texture, _)) => texture.width() != width || texture.height() != height,
+            None => true,
+        };
+
+        if need_alloc {
+            let texture = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("ui_video_texture"),
+                size: wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+            self.image_bind_groups.insert(
+                key,
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("ui_image_atlas_bg_video"),
+                    layout: &pipeline_res.text_bg_layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::TextureView(&view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::Sampler(&pipeline_res.sampler),
+                        },
+                    ],
+                }),
+            );
+
+            self.video_surfaces.insert(key, (texture, view));
+        }
+
+        if let Some((texture, _)) = self.video_surfaces.get(&key) {
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                rgba,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(width * 4),
+                    rows_per_image: Some(height),
+                },
+                wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
+    }
+
+    /// Drop video surface textures and bind groups whose key is no longer live
+    /// (e.g. a `<Video>` node was removed), preventing per-key leaks. Key 0
+    /// (static background images) is always retained.
+    pub fn clear_unused_surfaces(&mut self, live_keys: &HashSet<u32>) {
+        self.video_surfaces.retain(|k, _| live_keys.contains(k));
+        self.image_bind_groups.retain(|k, _| live_keys.contains(k));
     }
 
     pub fn view_dynamic_offset(&self, index: usize) -> u32 {
@@ -536,6 +717,14 @@ impl UiGpuBuffers {
         let Some(buf) = &self.view_buffer else {
             return;
         };
+        let key = view_matrix_key(matrix);
+        {
+            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+            if cache.view_matrices.get(&index) == Some(&key) {
+                return;
+            }
+            cache.view_matrices.insert(index, key);
+        }
         queue.write_buffer(
             buf,
             u64::from(self.view_dynamic_offset(index)),
@@ -548,6 +737,30 @@ impl UiGpuBuffers {
         self.upload_view_matrix_at(queue, 0, &mat);
     }
 
+    pub fn upload_orthographic_view_matrix_at(
+        &self,
+        queue: &wgpu::Queue,
+        index: usize,
+        width: f32,
+        height: f32,
+    ) {
+        let mat = orthographic_2d(width.max(1.0), height.max(1.0));
+        self.upload_view_matrix_at(queue, index, &mat);
+    }
+
+    pub fn upload_screen_rect_view_matrix_at(
+        &self,
+        queue: &wgpu::Queue,
+        index: usize,
+        rect: [i32; 4],
+        target_width: u32,
+        target_height: u32,
+        layout_size: [f32; 2],
+    ) {
+        let mat = screen_rect_orthographic_2d(rect, target_width, target_height, layout_size);
+        self.upload_view_matrix_at(queue, index, &mat);
+    }
+
     pub fn upload_rect_instances(&self, queue: &wgpu::Queue, instances: &[UiRectInstance]) {
         let Some(buf) = &self.rect_buffer else {
             return;
@@ -555,7 +768,14 @@ impl UiGpuBuffers {
         if instances.is_empty() {
             return;
         }
-        queue.write_buffer(buf, 0, bytemuck::cast_slice(instances));
+        let bytes = bytemuck::cast_slice(instances);
+        let should_upload = {
+            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+            cache_bytes_changed(&mut cache.rect_bytes, bytes)
+        };
+        if should_upload {
+            queue.write_buffer(buf, 0, bytes);
+        }
     }
 
     pub fn upload_shadow_instances(&self, queue: &wgpu::Queue, instances: &[UiShadowInstance]) {
@@ -565,7 +785,14 @@ impl UiGpuBuffers {
         if instances.is_empty() {
             return;
         }
-        queue.write_buffer(buf, 0, bytemuck::cast_slice(instances));
+        let bytes = bytemuck::cast_slice(instances);
+        let should_upload = {
+            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+            cache_bytes_changed(&mut cache.shadow_bytes, bytes)
+        };
+        if should_upload {
+            queue.write_buffer(buf, 0, bytes);
+        }
     }
 
     pub fn upload_text_instances(&self, queue: &wgpu::Queue, instances: &[UiTextInstance]) {
@@ -575,7 +802,14 @@ impl UiGpuBuffers {
         if instances.is_empty() {
             return;
         }
-        queue.write_buffer(buf, 0, bytemuck::cast_slice(instances));
+        let bytes = bytemuck::cast_slice(instances);
+        let should_upload = {
+            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+            cache_bytes_changed(&mut cache.text_bytes, bytes)
+        };
+        if should_upload {
+            queue.write_buffer(buf, 0, bytes);
+        }
     }
 
     pub fn upload_image_instances(&self, queue: &wgpu::Queue, instances: &[UiTextInstance]) {
@@ -585,7 +819,14 @@ impl UiGpuBuffers {
         if instances.is_empty() {
             return;
         }
-        queue.write_buffer(buf, 0, bytemuck::cast_slice(instances));
+        let bytes = bytemuck::cast_slice(instances);
+        let should_upload = {
+            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+            cache_bytes_changed(&mut cache.image_bytes, bytes)
+        };
+        if should_upload {
+            queue.write_buffer(buf, 0, bytes);
+        }
     }
 
     pub fn upload_atlas(&self, queue: &wgpu::Queue, data: &[u8], width: u32, height: u32) {
@@ -620,5 +861,29 @@ impl UiGpuBuffers {
 impl Default for UiGpuBuffers {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn view_matrix_key_tracks_bitwise_matrix_changes() {
+        let first = orthographic_2d(800.0, 600.0);
+        let same = orthographic_2d(800.0, 600.0);
+        let resized = orthographic_2d(1024.0, 600.0);
+
+        assert_eq!(view_matrix_key(&first), view_matrix_key(&same));
+        assert_ne!(view_matrix_key(&first), view_matrix_key(&resized));
+    }
+
+    #[test]
+    fn cache_bytes_changed_skips_identical_payloads() {
+        let mut cache = Vec::new();
+        assert!(cache_bytes_changed(&mut cache, &[1, 2, 3]));
+        assert!(!cache_bytes_changed(&mut cache, &[1, 2, 3]));
+        assert!(cache_bytes_changed(&mut cache, &[1, 2, 4]));
+        assert_eq!(cache, vec![1, 2, 4]);
     }
 }

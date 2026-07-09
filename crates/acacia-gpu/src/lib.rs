@@ -64,7 +64,9 @@ pub use pipeline_cache::{
     ComputePipelineDescriptor, FragmentState, PipelineCache, RenderPipelineDescriptor, VertexState,
 };
 pub use plugin::GpuPlugin;
-pub use readback::{ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus};
+pub use readback::{
+    read_texture_rgba8, ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus,
+};
 pub use render_texture::{
     RenderTexture, RenderTextureFormat, RenderTextureRegistry, RenderTextureTarget,
 };
@@ -77,3 +79,46 @@ pub use surface::Surface;
 pub use texture_pool::TexturePool;
 pub use texture_store::{TextureDescriptor, TextureStore};
 pub use timestamp_query::TimestampQueryPool;
+
+#[cfg(target_arch = "wasm32")]
+mod wasm_resource_safety {
+    use super::*;
+
+    // SAFETY: `wasm32-unknown-unknown` browser builds are single-threaded in
+    // Acacia's web runtime. wgpu's WebGPU backend stores browser handles in
+    // `Rc`/`RefCell`, so Rust cannot derive `Send + Sync`, but the ECS resource
+    // bound is only used to protect native multi-threaded resource movement.
+    // These impls must not be reused for atomics/threaded wasm targets.
+    unsafe impl Send for GpuDevice {}
+    unsafe impl Sync for GpuDevice {}
+    unsafe impl Send for BufferStore {}
+    unsafe impl Sync for BufferStore {}
+    unsafe impl Send for TextureStore {}
+    unsafe impl Sync for TextureStore {}
+    unsafe impl Send for ReadbackRegistry {}
+    unsafe impl Sync for ReadbackRegistry {}
+    unsafe impl Send for BindGroupStore {}
+    unsafe impl Sync for BindGroupStore {}
+    unsafe impl Send for ShaderModuleStore {}
+    unsafe impl Sync for ShaderModuleStore {}
+    unsafe impl Send for PipelineCache {}
+    unsafe impl Sync for PipelineCache {}
+    unsafe impl Send for SamplerCache {}
+    unsafe impl Sync for SamplerCache {}
+    unsafe impl Send for RenderTextureRegistry {}
+    unsafe impl Sync for RenderTextureRegistry {}
+    unsafe impl Send for BufferPool {}
+    unsafe impl Sync for BufferPool {}
+    unsafe impl Send for TexturePool {}
+    unsafe impl Sync for TexturePool {}
+    unsafe impl Send for Tex2DRegistry {}
+    unsafe impl Sync for Tex2DRegistry {}
+    unsafe impl Send for ComputeShaderRegistry {}
+    unsafe impl Sync for ComputeShaderRegistry {}
+    unsafe impl Send for ComputeBufferRegistry {}
+    unsafe impl Sync for ComputeBufferRegistry {}
+    unsafe impl Send for ComputeDispatchQueue {}
+    unsafe impl Sync for ComputeDispatchQueue {}
+    unsafe impl Send for BlitQueue {}
+    unsafe impl Sync for BlitQueue {}
+}

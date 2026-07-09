@@ -93,7 +93,9 @@ impl ImmediateDrawQueue {
 
     /// Drain all queued vertices, resetting the queue for the next frame.
     pub fn drain(&mut self) -> Vec<ImmediateVertex> {
-        std::mem::take(&mut self.vertices)
+        let mut drained = Vec::with_capacity(self.vertices.len());
+        drained.extend(self.vertices.drain(..));
+        drained
     }
 
     /// Whether the queue is empty.
@@ -151,10 +153,13 @@ mod tests {
     #[test]
     fn drain_returns_vertices_and_clears() {
         let mut queue = ImmediateDrawQueue::new();
+        queue.vertices.reserve(8);
+        let capacity = queue.vertices.capacity();
         queue.push_line([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 1.0, 1.0]);
         let verts = queue.drain();
         assert_eq!(verts.len(), 2);
         assert!(queue.is_empty());
+        assert_eq!(queue.vertices.capacity(), capacity);
     }
 
     #[test]

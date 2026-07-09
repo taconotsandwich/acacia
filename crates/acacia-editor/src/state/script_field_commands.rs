@@ -1,0 +1,285 @@
+use acacia_api_desc::FieldType;
+
+use super::command_state::EditorCommand;
+use super::console::ConsoleEntry;
+use super::field_path::{
+    array_at_path, default_toml_for_type, parse_field_path, resolve_leaf_type,
+    set_field_path_value, ComponentArrayOp, FieldPathSeg,
+};
+use super::field_values::{
+    invalid_script_field, parse_component_field_value, parse_script_field_value,
+};
+use super::{EditorState, EditorStateError};
+
+impl EditorState {
+    /// Commit an inline edit to a serialized C# script field. Mirrors
+    /// [`set_selected_node_component_field`]: it locates the script sub-table in
+    /// `node.scripts`, coerces `value` to match the existing field's TOML type,
+    /// and records an undoable world command. Editing is type-preserving, so the
+    /// new value never changes the field's base type (an integer stays an
+    /// integer, a float stays a float). A no-op edit returns `Ok(())` without
+    /// pushing a command.
+    pub fn set_selected_node_script_field(
+        &mut self,
+        script: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<(), EditorStateError> {
+        if self.selected_node_id.is_empty() {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before editing scripts.",
+                "inspector",
+            ));
+            return Err(EditorStateError::NoSelectedNode);
+        }
+        let node_id = self.selected_node_id.clone();
+        self.set_node_script_field(&node_id, script, field, value)
+    }
+
+    pub fn set_node_script_field(
+        &mut self,
+        node_id: &str,
+        script: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<(), EditorStateError> {
+        let segments = parse_field_path(field)
+            .ok_or_else(|| invalid_script_field(script, field, value, "malformed field path"))?;
+        let nested = segments.len() > 1;
+        let FieldPathSeg::Key(root_field) = segments[0].clone() else {
+            return Err(invalid_script_field(
+                script,
+                field,
+                value,
+                "field path must start with a field name",
+            ));
+        };
+
+        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+
+        let table = self.nodes[index]
+            .scripts
+            .get(script)
+            .and_then(toml::Value::as_table)
+            .ok_or_else(|| EditorStateError::UnknownScript {
+                script: script.to_string(),
+            })?;
+        let existing = (!nested).then(|| table.get(field).cloned()).flatten();
+
+        let descriptor_root_ty = self
+            .find_script_behavior(script)
+            .and_then(|behavior| behavior.fields.iter().find(|f| f.name == root_field))
+            .map(|f| f.ty.clone());
+        let parsed = match &descriptor_root_ty {
+            Some(root_ty) => {
+                let leaf_ty = resolve_leaf_type(root_ty, &segments[1..]).ok_or_else(|| {
+                    invalid_script_field(
+                        script,
+                        field,
+                        value,
+                        "field path does not match the script's shape",
+                    )
+                })?;
+                parse_component_field_value(leaf_ty, value, script, field)?
+            }
+            None => {
+                if nested {
+                    return Err(invalid_script_field(
+                        script,
+                        field,
+                        value,
+                        "nested field editing needs the script in the manifest",
+                    ));
+                }
+                let existing =
+                    existing
+                        .as_ref()
+                        .ok_or_else(|| EditorStateError::UnknownScriptField {
+                            script: script.to_string(),
+                            field: field.to_string(),
+                        })?;
+                parse_script_field_value(existing, value, script, field)?
+            }
+        };
+        if !nested && Some(&parsed) == existing.as_ref() {
+            return Ok(());
+        }
+
+        let mut next_node = self.nodes[index].clone();
+        {
+            let table = next_node
+                .scripts
+                .get_mut(script)
+                .and_then(toml::Value::as_table_mut)
+                .expect("script sub-table existed when the field was read above");
+            set_field_path_value(table, &segments, parsed)
+                .map_err(|message| invalid_script_field(script, field, value, message))?;
+        }
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.nodes[index].label_for_status();
+        let mut after = self.current_world_state();
+        after.nodes[index] = next_node;
+        after.viewport_status = format!("Edited {label_name} {script}.");
+
+        self.execute_command(EditorCommand::World {
+            label: format!("Edit {label_name} {script}.{field}"),
+            before: self.current_world_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    /// Insert / remove / reorder an element of an array field inside the selected
+    /// node's attached script. `path` addresses the array (e.g. `waypoints`).
+    /// Inserts append a default-valued element typed from the array's element
+    /// type, resolved from the script's behaviour descriptor. The script mirror
+    /// of [`Self::mutate_selected_node_component_array`].
+    pub fn mutate_selected_node_script_array(
+        &mut self,
+        script: &str,
+        path: &str,
+        op: ComponentArrayOp,
+    ) -> Result<(), EditorStateError> {
+        if self.selected_node_id.is_empty() {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before editing scripts.",
+                "inspector",
+            ));
+            return Err(EditorStateError::NoSelectedNode);
+        }
+        let node_id = self.selected_node_id.clone();
+        self.mutate_node_script_array(&node_id, script, path, op)
+    }
+
+    /// Insert / remove / reorder an element of an array field inside the named
+    /// node's attached script, without changing the selection. The script mirror
+    /// of [`Self::mutate_node_component_array`]: the element type comes from the
+    /// behaviour DESCRIPTOR manifest field (not a component registry), and an
+    /// array field that was seeded default-less (so absent from the table) is
+    /// materialized as an empty array before the first insert.
+    pub fn mutate_node_script_array(
+        &mut self,
+        node_id: &str,
+        script: &str,
+        path: &str,
+        op: ComponentArrayOp,
+    ) -> Result<(), EditorStateError> {
+        let segments = parse_field_path(path)
+            .ok_or_else(|| invalid_script_field(script, path, "", "malformed field path"))?;
+        let FieldPathSeg::Key(root_field) = segments[0].clone() else {
+            return Err(invalid_script_field(
+                script,
+                path,
+                "",
+                "field path must start with a field name",
+            ));
+        };
+        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+        if self.nodes[index]
+            .scripts
+            .get(script)
+            .and_then(toml::Value::as_table)
+            .is_none()
+        {
+            return Err(EditorStateError::UnknownScript {
+                script: script.to_string(),
+            });
+        }
+
+        let element_ty = {
+            let behavior = self.find_script_behavior(script).ok_or_else(|| {
+                invalid_script_field(
+                    script,
+                    path,
+                    "",
+                    "array editing needs the script in the manifest",
+                )
+            })?;
+            let root_ty = &behavior
+                .fields
+                .iter()
+                .find(|candidate| candidate.name == root_field)
+                .ok_or_else(|| EditorStateError::UnknownScriptField {
+                    script: script.to_string(),
+                    field: root_field.clone(),
+                })?
+                .ty;
+            match resolve_leaf_type(root_ty, &segments[1..]) {
+                Some(FieldType::Array { element }) => (**element).clone(),
+                _ => {
+                    return Err(invalid_script_field(
+                        script,
+                        path,
+                        "",
+                        "field path does not point to an array",
+                    ))
+                }
+            }
+        };
+
+        let mut next_node = self.nodes[index].clone();
+        {
+            let table = next_node
+                .scripts
+                .get_mut(script)
+                .and_then(toml::Value::as_table_mut)
+                .expect("script sub-table existed when checked above");
+            if segments.len() == 1 && !table.contains_key(&root_field) {
+                table.insert(root_field.clone(), toml::Value::Array(Vec::new()));
+            }
+            let array = array_at_path(table, &segments)
+                .map_err(|message| invalid_script_field(script, path, "", message))?;
+            match op {
+                ComponentArrayOp::Insert => array.push(default_toml_for_type(&element_ty)),
+                ComponentArrayOp::Remove(i) => {
+                    if i >= array.len() {
+                        return Err(invalid_script_field(
+                            script,
+                            path,
+                            "",
+                            "array index out of bounds",
+                        ));
+                    }
+                    array.remove(i);
+                }
+                ComponentArrayOp::Move { from, to } => {
+                    if from >= array.len() || to >= array.len() {
+                        return Err(invalid_script_field(
+                            script,
+                            path,
+                            "",
+                            "array index out of bounds",
+                        ));
+                    }
+                    let value = array.remove(from);
+                    array.insert(to, value);
+                }
+            }
+        }
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.nodes[index].label_for_status();
+        let mut after = self.current_world_state();
+        after.nodes[index] = next_node;
+        after.viewport_status = format!("Edited {label_name} {script}.");
+        self.execute_command(EditorCommand::World {
+            label: format!("Edit {label_name} {script}.{path}"),
+            before: self.current_world_state(),
+            after,
+        });
+        Ok(())
+    }
+}

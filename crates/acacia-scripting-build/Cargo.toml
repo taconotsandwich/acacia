@@ -11,7 +11,7 @@ path = "src/bin/acacia_build.rs"
 thiserror.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-clap = { version = "4", features = ["derive"] }
+clap = { version = "=4.6.1", features = ["derive"] }
 
 [dev-dependencies]
 tempfile.workspace = true

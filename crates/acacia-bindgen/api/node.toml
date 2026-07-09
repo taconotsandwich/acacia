@@ -1,8 +1,19 @@
 [[functions]]
-name = "acacia_node_create"
+name = "acacia_node_create_with_dimension"
 returns = "Entity"
-params = []
-doc = "Create a user-facing Node entity."
+params = [
+    { name = "dimension", type = "u8" },
+]
+doc = "Create a user-facing Node entity with an explicit dimension (0 general, 1 2D, 2 3D)."
+
+[[functions]]
+name = "acacia_node_get_dimension"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_dimension", type = "*mut u8" },
+]
+doc = "Get the dimension marker of a node entity as a wire code (0 general, 1 2D, 2 3D)."
 
 [[functions]]
 name = "acacia_node_is_node"
@@ -45,6 +56,16 @@ params = [
     { name = "entity", type = "Entity" },
 ]
 doc = "Destroy a runtime node and its descendants."
+
+[[functions]]
+name = "acacia_node_destroy_batch"
+returns = "StatusCode"
+params = [
+    { name = "entities", type = "*const Entity" },
+    { name = "statuses", type = "*mut StatusCode" },
+    { name = "count", type = "usize" },
+]
+doc = "Destroy runtime nodes and their descendants in a batch."
 
 [[functions]]
 name = "acacia_node_destroy_deferred"
@@ -139,6 +160,21 @@ params = [
     { name = "buf_len", type = "i32" },
 ]
 doc = "Find all live Nodes in a named group. Returns the total match count."
+
+[[functions]]
+name = "acacia_node_find_by_group_batch"
+returns = "StatusCode"
+params = [
+    { name = "group_bytes", type = "*const u8" },
+    { name = "group_bytes_len", type = "i32" },
+    { name = "group_offsets", type = "*const i32" },
+    { name = "group_lens", type = "*const i32" },
+    { name = "out_buf", type = "*mut Entity" },
+    { name = "out_counts", type = "*mut i32" },
+    { name = "nodes_per_group", type = "i32" },
+    { name = "group_count", type = "usize" },
+]
+doc = "Find live Nodes for several groups in one world scan. Writes total match counts and up to nodes_per_group entities per group into fixed-stride slots."
 
 [[functions]]
 name = "acacia_node_load"

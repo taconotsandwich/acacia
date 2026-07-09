@@ -50,11 +50,12 @@ pub fn register_mesh_filter_descriptor(registry: &mut NodeComponentRegistry) {
         Some(Arc::new(move || toml::Value::Table(default_table.clone())));
 
     let mut component_descriptor = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new("acacia.render.MeshFilter3D").unwrap(),
+        desc::DescriptorKey::new("acacia.render3d.MeshFilter3D").unwrap(),
         schema_name,
-        "Mesh Filter",
+        schema_name,
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires3D,
     );
     component_descriptor.fields.push(desc::FieldDescriptor::new(
         "Mesh",

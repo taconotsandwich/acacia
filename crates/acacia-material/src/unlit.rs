@@ -48,6 +48,9 @@ impl Material for UnlitMaterial {
     fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {
         self.albedo_runtime_texture
     }
+    fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
+        self.albedo_runtime_texture = texture;
+    }
     fn gpu_signature(&self, texture_ready: bool, texture_version: u64) -> MaterialGpuSignature {
         MaterialGpuSignature::new(
             MaterialPipelineKind::Unlit,
@@ -1105,7 +1108,10 @@ impl FullscreenPipelineRes {
             "    let hdr = textureSample(hdr_texture, hdr_sampler, in.uv).rgb * params.exposure;\n",
             "    let contrasted = max((hdr - vec3<f32>(0.5)) * params.contrast + vec3<f32>(0.5), vec3<f32>(0.0));\n",
             "    let mapped = aces_filmic(contrasted);\n",
-            "    return vec4<f32>(linear_to_srgb(mapped), 1.0);\n",
+            // The LDR target is an `*Srgb` format, so the hardware applies the
+            // linear->sRGB encode on store. Emitting sRGB here too gamma-encodes
+            // twice, washing every dark color toward white. Output linear.
+            "    return vec4<f32>(mapped, 1.0);\n",
             "}\n",
         )
     }

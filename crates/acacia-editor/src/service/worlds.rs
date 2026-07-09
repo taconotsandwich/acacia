@@ -1,0 +1,191 @@
+use super::{
+    project, EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint,
+    EditorService,
+};
+
+impl EditorService {
+    pub fn save_world(&mut self) -> EditorCommandResult {
+        let result = project::save_project_world_from_state(&mut self.state);
+        match result {
+            Ok(()) => {
+                self.state.mark_world_saved();
+                EditorCommandResult::succeeded(
+                    "World saved.",
+                    "project",
+                    vec![EditorRefreshHint::World, EditorRefreshHint::Console],
+                )
+            }
+            Err(err) => self.report_project_error("Save failed", "project", err),
+        }
+    }
+
+    /// Create a fresh empty world in memory. Not written until saved.
+    pub fn new_world(&mut self, relative_path: Option<String>) -> EditorCommandResult {
+        self.new_world_with_root(relative_path, crate::state::NodeDimension::D3)
+    }
+
+    /// Create a new node file whose root carries `root_dimension`. The root's kind
+    /// fixes the whole file's computed dimension: a 3D root (the default) is the
+    /// historical behavior, a 2D root carries an identity `transform_2d`, and a
+    /// General root is a file of pure logic with no transform tree.
+    pub fn new_world_with_root(
+        &mut self,
+        relative_path: Option<String>,
+        root_dimension: crate::state::NodeDimension,
+    ) -> EditorCommandResult {
+        let path = relative_path
+            .filter(|path| !path.trim().is_empty())
+            .unwrap_or_else(|| "assets/worlds/untitled.acacia".to_string());
+        self.state.new_world_with_root(path, root_dimension);
+        EditorCommandResult::succeeded(
+            format!(
+                "Created a new {} world.",
+                crate::state::dimension_label(root_dimension)
+            ),
+            "project",
+            vec![
+                EditorRefreshHint::World,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    /// Open a project-relative world file as the active document.
+    pub fn open_world(&mut self, relative_path: &str) -> EditorCommandResult {
+        if self.state.project_path().is_empty() {
+            return self.report_project_error(
+                "Open world failed",
+                "project",
+                project::EditorProjectError::NoOpenProject,
+            );
+        }
+        match project::load_project_world_file(
+            std::path::Path::new(self.state.project_path()),
+            relative_path,
+        ) {
+            Ok((path, node_file)) => {
+                self.state.load_world_document(path, node_file);
+                if let Err(error) = self.state.validate_and_sweep_reference_graphs() {
+                    let message = format!("Open world failed: {error}");
+                    self.state.report_error(&message, "project");
+                    return EditorCommandResult::failed(
+                        message,
+                        "project",
+                        EditorCommandErrorKind::State,
+                        vec![EditorRefreshHint::Console, EditorRefreshHint::World],
+                    );
+                }
+                EditorCommandResult::succeeded(
+                    format!("Opened world {relative_path}."),
+                    "project",
+                    vec![
+                        EditorRefreshHint::World,
+                        EditorRefreshHint::Inspector,
+                        EditorRefreshHint::Console,
+                        EditorRefreshHint::History,
+                    ],
+                )
+            }
+            Err(err) => self.report_project_error("Open world failed", "project", err),
+        }
+    }
+
+    /// Repoint the active world document at `relative_path` and save it there.
+    pub fn save_world_as(&mut self, relative_path: &str) -> EditorCommandResult {
+        let previous_path = self.state.world_document_path().map(str::to_string);
+        if let Err(err) = self.state.set_world_document_path(relative_path) {
+            let message = format!("Save As failed: {err}");
+            self.state.report_error(&message, "project");
+            return EditorCommandResult::failed(
+                message,
+                "project",
+                EditorCommandErrorKind::State,
+                vec![EditorRefreshHint::Console],
+            );
+        }
+        let result = self.save_world();
+        if result.status == EditorCommandStatus::Failed {
+            if let Some(path) = previous_path {
+                if let Err(err) = self.state.set_world_document_path(path) {
+                    self.state
+                        .report_error(format!("Save As rollback failed: {err}"), "project");
+                }
+            }
+        }
+        result
+    }
+
+    pub fn close_world_document(&mut self) -> EditorCommandResult {
+        if self.state.world_document_path().is_none() {
+            let message = "Close failed: no editable world document is loaded.".to_string();
+            self.state.report_error(&message, "project");
+            return EditorCommandResult::failed(
+                message,
+                "project",
+                EditorCommandErrorKind::State,
+                vec![EditorRefreshHint::Console],
+            );
+        }
+        self.state.close_world_document();
+        EditorCommandResult::succeeded(
+            "Closed world document.",
+            "project",
+            vec![
+                EditorRefreshHint::World,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    pub fn undo(&mut self) -> EditorCommandResult {
+        let next_label = self.state.next_undo_label().map(str::to_string);
+        match self.asset_journal.undo_if_matches(next_label.as_deref()) {
+            Ok(_) => {}
+            Err(err) => return self.report_project_error("Undo failed", "history", err),
+        }
+        match self.settings_journal.undo_if_matches(next_label.as_deref()) {
+            Ok(_) => {
+                self.state.undo();
+            }
+            Err(err) => return self.report_project_error("Undo failed", "history", err),
+        }
+        EditorCommandResult::succeeded(
+            "Undo requested.",
+            "history",
+            vec![
+                EditorRefreshHint::World,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    pub fn redo(&mut self) -> EditorCommandResult {
+        let next_label = self.state.next_redo_label().map(str::to_string);
+        match self.asset_journal.redo_if_matches(next_label.as_deref()) {
+            Ok(_) => {}
+            Err(err) => return self.report_project_error("Redo failed", "history", err),
+        }
+        match self.settings_journal.redo_if_matches(next_label.as_deref()) {
+            Ok(_) => {
+                self.state.redo();
+            }
+            Err(err) => return self.report_project_error("Redo failed", "history", err),
+        }
+        EditorCommandResult::succeeded(
+            "Redo requested.",
+            "history",
+            vec![
+                EditorRefreshHint::World,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+}

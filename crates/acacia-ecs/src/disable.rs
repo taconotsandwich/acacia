@@ -1,8 +1,11 @@
+use acacia_core::ComponentTypeId;
 use acacia_core::Entity;
 use acacia_derive::Component;
 use serde::{Deserialize, Serialize};
 
+use crate::archetype::ArchetypeTable;
 use crate::hierarchy::Children;
+use crate::query::filter::QueryFilter;
 use crate::world::World;
 
 /// Marker: entity's own active state is false (ActiveSelf=false).
@@ -12,6 +15,18 @@ pub struct Disabled;
 /// Marker: an ancestor of this entity is disabled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Component)]
 pub struct DisabledByParent;
+
+/// Query filter: include only entities active in the hierarchy.
+pub struct Active;
+
+/// SAFETY: `Active` excludes archetypes carrying either authored `Disabled` or
+/// derived `DisabledByParent`, matching [`World::is_active_in_hierarchy`].
+unsafe impl QueryFilter for Active {
+    fn matches_archetype(table: &ArchetypeTable) -> bool {
+        !table.has_component(ComponentTypeId::of::<Disabled>())
+            && !table.has_component(ComponentTypeId::of::<DisabledByParent>())
+    }
+}
 
 impl World {
     /// Set the active state of an entity.
@@ -28,6 +43,27 @@ impl World {
         } else {
             self.disable_entity(entity);
         }
+    }
+
+    /// Recompute the derived active-in-hierarchy markers from the authored
+    /// `Disabled` markers currently present in the world.
+    pub fn propagate_active_hierarchy(&mut self) {
+        let entities: Vec<Entity> = self.all_entities().collect();
+        for entity in &entities {
+            self.remove::<DisabledByParent>(*entity);
+        }
+
+        for entity in entities {
+            if self.get::<Disabled>(entity).is_some() {
+                self.propagate_disabled(entity);
+            }
+        }
+    }
+
+    pub fn is_active_in_hierarchy(&self, entity: Entity) -> bool {
+        self.is_alive(entity)
+            && self.get::<Disabled>(entity).is_none()
+            && self.get::<DisabledByParent>(entity).is_none()
     }
 
     fn disable_entity(&mut self, entity: Entity) {
@@ -201,5 +237,32 @@ mod tests {
         assert!(world.get::<DisabledByParent>(level1).is_none());
         assert!(world.get::<DisabledByParent>(level2).is_none());
         assert!(world.get::<DisabledByParent>(level3).is_none());
+    }
+
+    #[test]
+    fn propagate_active_hierarchy_rebuilds_derived_markers() {
+        let mut world = setup_world();
+        let parent = world.spawn();
+        let child = world.spawn();
+        let grandchild = world.spawn();
+
+        world.set_parent(child, parent);
+        world.set_parent(grandchild, child);
+        world.insert(parent, Disabled);
+
+        assert!(world.get::<DisabledByParent>(child).is_none());
+
+        world.propagate_active_hierarchy();
+
+        assert!(!world.is_active_in_hierarchy(parent));
+        assert!(world.get::<DisabledByParent>(child).is_some());
+        assert!(world.get::<DisabledByParent>(grandchild).is_some());
+
+        world.remove::<Disabled>(parent);
+        world.propagate_active_hierarchy();
+
+        assert!(world.is_active_in_hierarchy(parent));
+        assert!(world.is_active_in_hierarchy(child));
+        assert!(world.is_active_in_hierarchy(grandchild));
     }
 }

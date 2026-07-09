@@ -225,6 +225,12 @@ pub trait Material: Send + Sync + 'static {
     fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {
         None
     }
+    /// Drive the material's base-color from a live runtime texture (e.g. a video
+    /// surface). Materials that support a runtime base texture override this to
+    /// store the handle; the default is a no-op so unsupported materials simply
+    /// ignore the request. Setting the same handle each frame is cheap: the GPU
+    /// signature only changes when the handle itself does.
+    fn set_base_runtime_texture(&mut self, _texture: Option<GpuHandle<RuntimeTexture>>) {}
     fn normal_texture(&self) -> Option<&Handle<Image>> {
         None
     }
@@ -349,6 +355,13 @@ impl MaterialStore {
 
     pub fn material(&self, id: MaterialId) -> Option<&dyn Material> {
         self.materials.get(&id).map(Box::as_ref)
+    }
+
+    /// Type-erased mutable access to a stored material. Used to drive a
+    /// material's base-color from a live runtime texture without knowing its
+    /// concrete type (see [`Material::set_base_runtime_texture`]).
+    pub fn material_mut(&mut self, id: MaterialId) -> Option<&mut dyn Material> {
+        self.materials.get_mut(&id).map(Box::as_mut)
     }
 }
 

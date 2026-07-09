@@ -1,0 +1,60 @@
+namespace Acacia.Engine.Timeline;
+
+/// <summary>
+/// Writes a track's sampled value (or fires its event) onto the target entity each frame.
+/// Concrete implementations are produced at build time by <c>acacia-bindgen</c> from
+/// <c>timeline.toml</c>; user-defined custom track types implement this interface directly and
+/// register through the timeline registry.
+/// </summary>
+/// <remarks>
+/// Spec: the design notes section 4.6.
+/// </remarks>
+public interface ITrackBinder
+{
+    /// <summary>
+    /// Called once per frame when the track has an active clip. The clip is passed so
+    /// typed binders can cast to their concrete subtype (e.g. <see cref="TimelineCurveClip{T}"/>)
+    /// and sample their own payload without the player having to know the value type.
+    /// </summary>
+    /// <param name="entity">The entity owning the <c>TimelinePlayer</c>'s resolved target.</param>
+    /// <param name="clip">The currently active clip.</param>
+    /// <param name="localTime">Time in seconds relative to the active clip's start, scaled by speed.</param>
+    /// <param name="normalizedTime">
+    /// <paramref name="localTime"/> divided by the clip's duration, clamped to <c>[0, 1]</c>.
+    /// </param>
+    void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime);
+
+    /// <summary>
+    /// Called on the first frame the playback head enters <paramref name="clip"/>.
+    /// </summary>
+    void OnClipEnter(EntityRef entity, TimelineClip clip) { }
+
+    /// <summary>
+    /// Called on the first frame the playback head exits <paramref name="clip"/>.
+    /// </summary>
+    void OnClipExit(EntityRef entity, TimelineClip clip) { }
+
+    /// <summary>
+    /// Stable identifier for the target property this binder writes to. The blend coordinator
+    /// pools values by <c>(entity, PropertyPath)</c>, so two binders that share a property
+    /// path participate in the same weighted blend. The default implementation returns the
+    /// implementing type's name, which is unique enough to prevent accidental cross-blend
+    /// between unrelated binders. Built-in Transform binders override this to return the
+    /// concrete property path (e.g. <c>"Transform3D.LocalPosition"</c>) so user-defined
+    /// binders targeting the same property can opt into the blend pool by returning the
+    /// same string.
+    /// </summary>
+    string PropertyPath => GetType().Name;
+}
+
+/// <summary>
+/// Typed binder for value tracks. The concrete binder is generated; the convention is that
+/// <c>Evaluate</c> samples the clip's curve and forwards to <see cref="Apply"/> with
+/// the resolved value, so component-property writers only have to implement <c>Apply</c>.
+/// </summary>
+/// <typeparam name="T">Value type of the sampled curve.</typeparam>
+public interface ITrackBinder<T> : ITrackBinder
+{
+    /// <summary>Apply a sampled value to the target component field.</summary>
+    void Apply(EntityRef entity, T value);
+}

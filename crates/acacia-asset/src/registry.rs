@@ -14,6 +14,8 @@ pub struct RegistryEntry {
     pub key: Option<AssetKey>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub type_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<String>,
     #[serde(skip)]
     pub file_id: Option<u64>,
 }
@@ -23,6 +25,7 @@ struct RegistryFile {
     assets: Vec<RegistryEntry>,
 }
 
+#[derive(Clone)]
 pub struct AssetRegistry {
     entries: Vec<RegistryEntry>,
     by_id: HashMap<AssetId, usize>,
@@ -189,6 +192,7 @@ impl AssetRegistry {
             path: path.to_string(),
             key: key.clone(),
             type_name,
+            labels: Vec::new(),
             file_id,
         };
         self.by_id.insert(id, idx);
@@ -349,6 +353,7 @@ path = "meshes/hero.glb"
             path: "textures/hero_diffuse.png".to_string(),
             key: Some(AssetKey::project("assets/textures/hero_diffuse.png").unwrap()),
             type_name: Some("Texture".to_string()),
+            labels: Vec::new(),
             file_id: None,
         };
 

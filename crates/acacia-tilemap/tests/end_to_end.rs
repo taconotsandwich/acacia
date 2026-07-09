@@ -11,12 +11,12 @@ use acacia_core::AssetId;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
 use acacia_render::RenderPipeline;
-use acacia_sprite::{
+use acacia_render2d::{
     Camera2D, PixelsPerUnit, ScreenSize, SpritePlugin, TextureAtlas, DEFAULT_PIXELS_PER_UNIT,
 };
 use acacia_tilemap::{
     CollectedTilemap, TileData, Tilemap, TilemapInfo, TilemapPlugin, TilemapPreparedFrame,
-    TilemapRenderPlugin, Tileset,
+    TilemapRenderPlugin, TilemapUploadKeys, Tileset,
 };
 use glam::{UVec2, Vec2};
 
@@ -100,11 +100,11 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     let prepared = &frame.tilemaps[0];
 
     // Sort key matches the spec encoding: layer=1, opaque, order=5, atlas_index=0.
-    let expected_sort = acacia_sprite::sort_key::encode(1, false, 5, 0, 0);
+    let expected_sort = acacia_render2d::sort_key::encode(1, false, 5, 0, 0);
     assert_eq!(prepared.sort_key, expected_sort);
 
     // Tile buffer is row-major over the full 2x2 grid (camera covers it all).
-    assert_eq!(prepared.tile_buffer, vec![0, 1, 2, 3]);
+    assert_eq!(prepared.tile_buffer.as_ref(), &[0, 1, 2, 3]);
 
     // Info uniform carries world origin (0, 0) and 16-px / 100-ppu tile size.
     assert_eq!(prepared.info.origin, [0.0, 0.0]);
@@ -194,17 +194,28 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
     // assertion proves the clear path actually fired (rather than the
     // resource defaulting to empty and the system never touching it).
     let stale_handle = Handle::<Tileset>::new(AssetId::new());
+    let stale_info = TilemapInfo::default();
+    let stale_tileset_id = stale_handle.id();
+    let stale_atlas_id = AssetId::new();
     app.world
         .get_resource_mut::<TilemapPreparedFrame>()
         .unwrap()
         .tilemaps
         .push(CollectedTilemap {
             sort_key: 0,
-            info: TilemapInfo::default(),
-            tile_buffer: Vec::new(),
-            cell_coords: Vec::new(),
-            tile_uvs: Vec::new(),
-            atlas_asset: AssetId::new(),
+            info: stale_info,
+            tile_buffer: Vec::new().into(),
+            cell_coords: Vec::new().into(),
+            tile_uvs: Vec::new().into(),
+            tile_geom: Vec::new().into(),
+            upload_keys: TilemapUploadKeys::from_info(
+                &stale_info,
+                1,
+                stale_tileset_id,
+                stale_atlas_id,
+                0,
+            ),
+            atlas_asset: stale_atlas_id,
             atlas_texture: None,
             atlas_index: 0,
             tileset: stale_handle,
@@ -292,11 +303,11 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
     // The background tilemap (sort_layer=1) must end up at index 0 even
     // though the foreground (sort_layer=5) was spawned first.
     assert_eq!(
-        acacia_sprite::sort_key::decode_layer(frame.tilemaps[0].sort_key),
+        acacia_render2d::sort_key::decode_layer(frame.tilemaps[0].sort_key),
         1
     );
     assert_eq!(
-        acacia_sprite::sort_key::decode_layer(frame.tilemaps[1].sort_key),
+        acacia_render2d::sort_key::decode_layer(frame.tilemaps[1].sort_key),
         5
     );
 }

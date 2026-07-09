@@ -9,13 +9,17 @@
 //! The runtime-edit test is the spec gate (lines 876–877): mutating a tile
 //! in-place must cause the system to re-generate the collider set on the next
 //! tick.
+//!
+//! The whole path depends on `acacia-physics2d`, which is only linked when the
+//! `physics-2d` feature is enabled, so gate the entire file behind it.
+#![cfg(feature = "physics-2d")]
 
 use acacia_app::App;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
 use acacia_physics2d::{BodyType, Collider2D, Physics2DPlugin, Rigidbody2D};
-use acacia_sprite::{Rect2, TextureAtlas};
+use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
     generate_tilemap_colliders_system, TileCollision, TileData, TileDef, Tilemap,
     TilemapColliderChild, TilemapColliderState, TilemapPlugin, Tileset,
@@ -52,6 +56,7 @@ fn loaded_tile_data(tiles: Vec<Option<u16>>) -> Handle<TileData> {
 fn def_full() -> TileDef {
     TileDef {
         sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+        anchor: None,
         collision: Some(TileCollision::Full),
         properties: Default::default(),
     }

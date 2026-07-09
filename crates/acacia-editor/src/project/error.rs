@@ -1,0 +1,199 @@
+#[derive(Debug, thiserror::Error)]
+pub enum EditorProjectError {
+    #[error("project path is empty")]
+    EmptyPath,
+
+    #[error("project path '{0}' must be a folder or acacia.toml")]
+    InvalidPath(String),
+
+    #[error(transparent)]
+    Manifest(#[from] acacia_project::manifest::ManifestError),
+
+    #[error(transparent)]
+    Project(#[from] acacia_project::scaffold::ProjectError),
+
+    #[error(transparent)]
+    Node(#[from] acacia_node::NodeError),
+
+    #[error(transparent)]
+    AssetRegistry(#[from] acacia_asset::error::AssetRegistryError),
+
+    #[error(transparent)]
+    State(#[from] crate::state::EditorStateError),
+
+    #[error("no project is open")]
+    NoOpenProject,
+
+    #[error("project has no editable startup world")]
+    NoStartupWorld,
+
+    #[error("project-relative path '{0}' must stay inside the project")]
+    InvalidProjectRelativePath(String),
+
+    #[error("asset id '{0}' was not found")]
+    AssetNotFound(String),
+
+    #[error("asset path is empty")]
+    EmptyAssetPath,
+
+    #[error("asset path '{0}' must stay inside the project")]
+    InvalidAssetPath(String),
+
+    #[error("asset path already exists: {0}")]
+    AssetPathExists(String),
+
+    #[error("invalid script name '{0}'")]
+    InvalidScriptName(String),
+
+    #[error("unsupported primitive shape '{0}' (expected cube, sphere, plane, or capsule)")]
+    UnsupportedPrimitive(String),
+
+    #[error("engine package '{0}' is not enabled")]
+    EnginePackageDisabled(&'static str),
+
+    #[error("invalid asset name '{0}'")]
+    InvalidAssetName(String),
+
+    #[error("asset '{0}' is not an editable material")]
+    NotEditableMaterial(String),
+
+    #[error("asset '{0}' is not an editable data asset; run Build Scripts to harvest its schema")]
+    NotEditableDataAsset(String),
+
+    #[error("asset '{0}' is not an editable animation clip")]
+    NotEditableAnimationClip(String),
+
+    #[error("unknown data type '{0}'; run Build Scripts to harvest its schema")]
+    UnknownDataType(String),
+
+    #[error("unknown data field '{field}' for data type '{data_type}'")]
+    UnknownDataField { data_type: String, field: String },
+
+    #[error("invalid value for data field '{field}': {message}")]
+    InvalidDataFieldValue { field: String, message: String },
+
+    #[error("asset '{0}' has no editable fields")]
+    NotEditableAsset(String),
+
+    #[error("asset '{0}' is not an editable UI document")]
+    NotEditableUiDocument(String),
+
+    #[error("asset '{0}' is not an editable CSS stylesheet")]
+    NotEditableCssStylesheet(String),
+
+    #[error(
+        "stylesheet href '{href}' in UI document asset '{asset}' is not a project-local .css file"
+    )]
+    InvalidUiStylesheetHref { asset: String, href: String },
+
+    #[error("stylesheet href '{href}' for UI document asset '{asset}' was not found")]
+    UiStylesheetNotFound { asset: String, href: String },
+
+    #[error("asset '{0}' is not an editable node asset")]
+    NotEditableNodeAsset(String),
+
+    #[error("unknown node asset field '{field}'")]
+    UnknownNodeAssetField { field: String },
+
+    #[error("invalid value for node asset field '{field}': {message}")]
+    InvalidNodeAssetFieldValue { field: String, message: String },
+
+    #[error(transparent)]
+    UiDocument(#[from] crate::ui_document::UiDocumentError),
+
+    #[error("unknown material field '{field}' for material type '{material_type}'")]
+    UnknownMaterialField {
+        material_type: String,
+        field: String,
+    },
+
+    #[error("invalid value for material field '{field}': {message}")]
+    InvalidMaterialFieldValue { field: String, message: String },
+
+    #[error("unknown import field '{field}' for sidecar '.{import_kind}'")]
+    UnknownImportField { import_kind: String, field: String },
+
+    #[error("invalid value for import field '{field}': {message}")]
+    InvalidImportFieldValue { field: String, message: String },
+
+    #[error("unknown timeline field '{0}'")]
+    UnknownTimelineField(String),
+
+    #[error("invalid value for timeline field '{field}': {message}")]
+    InvalidTimelineFieldValue { field: String, message: String },
+
+    #[error("timeline track '{track}' not found in asset '{asset}'")]
+    TimelineTrackNotFound { asset: String, track: String },
+
+    #[error("timeline clip '{clip}' not found on track '{track}' in asset '{asset}'")]
+    TimelineClipNotFound {
+        asset: String,
+        track: String,
+        clip: String,
+    },
+
+    #[error("invalid timeline edit: {0}")]
+    InvalidTimelineEdit(String),
+
+    #[error("invalid animation clip edit: {0}")]
+    InvalidAnimationClipEdit(String),
+
+    #[error("setting field key '{0}' is not '<category>/<field>'")]
+    InvalidSettingFieldKey(String),
+
+    #[error("unknown settings category '{0}'")]
+    UnknownSettingsCategory(String),
+
+    #[error("unknown settings field '{field}' for category '{category}'")]
+    UnknownSettingsField { category: String, field: String },
+
+    #[error("invalid value for settings field '{field}': {message}")]
+    InvalidSettingsFieldValue { field: String, message: String },
+
+    #[error("script file already exists: {0}")]
+    ScriptExists(String),
+
+    #[error(
+        "Acacia.Engine.dll was not found; set ACACIA_ENGINE_DIR or build dotnet/Acacia/Engine"
+    )]
+    EnginePathsUnavailable,
+
+    #[error("dotnet build failed: {0}")]
+    DotnetBuildFailed(String),
+
+    #[error("Acacia.SourceGenerator build failed: {0}")]
+    SourceGeneratorBuildFailed(String),
+
+    #[error("Acacia.Engine editor build failed: {0}")]
+    EngineBuildFailed(String),
+
+    #[error("script build was cancelled")]
+    BuildCancelled,
+
+    #[error("Acacia.FieldScanner failed: {0}")]
+    FieldScannerFailed(String),
+
+    #[error("Acacia.FieldScanner project was not found: {0}")]
+    FieldScannerUnavailable(String),
+
+    #[error("compiled script manifest was not found: {0}")]
+    BehaviorManifestUnavailable(String),
+
+    #[error("compiled script manifest is invalid: {0}")]
+    BehaviorManifestInvalid(String),
+
+    #[error("failed to run dotnet build: {0}")]
+    DotnetUnavailable(String),
+
+    #[error("failed to encode asset: {0}")]
+    AssetEncodeFailed(String),
+
+    #[error("player build failed: {0}")]
+    PlayerBuildFailed(String),
+
+    #[error("failed to launch the player build: {0}")]
+    PlayerBuildUnavailable(String),
+
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
+}

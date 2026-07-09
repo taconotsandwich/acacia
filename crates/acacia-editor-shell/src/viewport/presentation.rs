@@ -1,0 +1,106 @@
+use std::time::Duration;
+
+use acacia_gpu::GpuDevice;
+
+#[cfg(feature = "editor-package-acacia-render2d")]
+use super::drawing::draw_editor_2d_grid;
+use super::drawing::restore_rgba_rect;
+use super::readback::{finish_ready_readback, poll_readback};
+use super::{RenderSurface, ViewportRenderer};
+
+impl ViewportRenderer {
+    /// Whether a GPU device was acquired. When false, `render()` returns an
+    /// opaque-black placeholder of the correct size.
+    pub fn gpu_ready(&self) -> bool {
+        self.gpu_ready
+    }
+
+    pub fn has_pending_readback(&self) -> bool {
+        self.pending_readback.is_some()
+    }
+
+    pub fn poll_pending_frame(&mut self) -> Option<Vec<u8>> {
+        if !self.gpu_ready || self.pending_readback.is_none() {
+            return None;
+        }
+        let completed = {
+            let gpu = self
+                .app
+                .world
+                .get_resource::<GpuDevice>()
+                .expect("gpu_ready implies GpuDevice present");
+            poll_readback(&mut self.pending_readback, &mut self.last_frame, gpu)
+        };
+        if completed {
+            self.completed_readbacks += 1;
+            Some(self.presentable_frame())
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn presentable_frame(&self) -> Vec<u8> {
+        let base_frame = self.last_frame.clone();
+        let mut frame = base_frame.clone();
+        if self.current_surface == RenderSurface::Editor {
+            #[cfg(feature = "editor-package-acacia-ui")]
+            let protected_rect = self
+                .screen_camera_authoring_preview_rect()
+                .map(|(_, rect)| rect);
+            #[cfg(not(feature = "editor-package-acacia-ui"))]
+            let protected_rect = None;
+            #[cfg(feature = "editor-package-acacia-render2d")]
+            {
+                if let Some(rect) = self.editor_2d_view_rect() {
+                    draw_editor_2d_grid(&mut frame, self.width, self.height, rect);
+                }
+                if let Some(rect) = protected_rect {
+                    restore_rgba_rect(&base_frame, &mut frame, self.width, self.height, rect);
+                }
+                if let Some(rect) = self.editor_2d_view_rect() {
+                    self.draw_2d_gizmo(&mut frame, rect);
+                }
+            }
+            #[cfg(not(feature = "editor-package-acacia-render2d"))]
+            if let Some(rect) = protected_rect {
+                restore_rgba_rect(&base_frame, &mut frame, self.width, self.height, rect);
+            }
+            self.draw_authoring_guides(&mut frame);
+            self.draw_selection_overlay(&mut frame);
+        }
+        frame
+    }
+
+    /// Wait up to `timeout` for the currently pending GPU readback, returning
+    /// the accepted frame when the readback contained presentable pixels. Used
+    /// by explicit captures and smoke tests; the live UI keeps the async path.
+    pub fn wait_for_pending_readback(&mut self, timeout: Duration) -> Option<Vec<u8>> {
+        if !self.gpu_ready || self.pending_readback.is_none() {
+            return None;
+        }
+        let completed = {
+            let gpu = self
+                .app
+                .world
+                .get_resource::<GpuDevice>()
+                .expect("gpu_ready implies GpuDevice present");
+            if gpu
+                .device()
+                .poll(wgpu::PollType::Wait {
+                    submission_index: None,
+                    timeout: Some(timeout),
+                })
+                .is_err()
+            {
+                return None;
+            }
+            finish_ready_readback(&mut self.pending_readback, &mut self.last_frame)
+        };
+        if completed {
+            self.completed_readbacks += 1;
+            Some(self.presentable_frame())
+        } else {
+            None
+        }
+    }
+}

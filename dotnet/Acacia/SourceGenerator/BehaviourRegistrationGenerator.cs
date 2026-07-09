@@ -170,6 +170,7 @@ namespace Acacia.SourceGenerator
                 spc.AddSource("ScriptFieldAccessors.g.cs", SourceText.From(BuildFieldAccessors(behaviours), Encoding.UTF8));
                 spc.AddSource("FieldMetadata.g.cs", SourceText.From(BuildFieldMetadata(behaviours), Encoding.UTF8));
                 spc.AddSource("GeneratedDescriptorManifest.g.cs", SourceText.From(BuildGeneratedDescriptorManifest(behaviours), Encoding.UTF8));
+                spc.AddSource("GeneratedBehaviorManifest.g.cs", SourceText.From(BuildBehaviorManifest(behaviours), Encoding.UTF8));
                 if (input.IsGameAssembly)
                 {
                     spc.AddSource("GeneratedRuntimeBootstrap.g.cs", SourceText.From(BuildRuntimeBootstrap(), Encoding.UTF8));
@@ -271,6 +272,7 @@ namespace Acacia.SourceGenerator
 
             string codeQualifiedName = symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             string fullyQualifiedName = codeQualifiedName.Replace("global::", string.Empty);
+            string dimension = GetScriptDimension(symbol);
 
             byte[] nameBytes = Encoding.UTF8.GetBytes(fullyQualifiedName);
             ulong typeId = XxHash64.Hash(nameBytes);
@@ -314,7 +316,7 @@ namespace Acacia.SourceGenerator
             List<SerializableFieldInfo> serializableFields = CollectSerializableFields(symbol);
 
             bool isPartial = classDecl.Modifiers.Any(SyntaxKind.PartialKeyword);
-            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, syncFields, dynamicFields, serializableFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponentTypeIds, requiredComponentNames, disallowMultiple);
+            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, syncFields, dynamicFields, serializableFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponentTypeIds, requiredComponentNames, disallowMultiple);
         }
 
         /// <summary>
@@ -1067,8 +1069,27 @@ namespace Acacia.SourceGenerator
             }
 
             assetTypeName = assetType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            assetTypeDisplayName = assetType.Name;
+            assetTypeDisplayName = AssetReferenceKey(assetType);
             return true;
+        }
+
+        private static string AssetReferenceKey(INamedTypeSymbol assetType)
+        {
+            foreach (AttributeData attr in assetType.GetAttributes())
+            {
+                if (attr.AttributeClass?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                    != "global::Acacia.Engine.AssetCatalogTypeAttribute")
+                {
+                    continue;
+                }
+                if (attr.ConstructorArguments.Length == 1 &&
+                    attr.ConstructorArguments[0].Value is string key)
+                {
+                    return key;
+                }
+            }
+
+            return assetType.Name;
         }
 
         private static bool IsSupportedDynamicField(SerializableFieldInfo field)
@@ -1517,6 +1538,21 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
+        internal static string GetScriptDimension(INamedTypeSymbol symbol)
+        {
+            if (InheritsFrom(symbol, "AcaciaScript2D"))
+            {
+                return "2d";
+            }
+
+            if (InheritsFrom(symbol, "AcaciaScript3D"))
+            {
+                return "3d";
+            }
+
+            return "general";
+        }
+
         private static InterfaceViolation? GetInterfaceViolation(GeneratorSyntaxContext ctx)
         {
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
@@ -1569,7 +1605,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             foreach (BehaviourInfo b in behaviours)
             {
-                sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, \"{b.FullyQualifiedName}\", 0x{b.CallbackMask:X2}, static () => new {b.CodeQualifiedName}());");
+                string runtimeName = b.FullyQualifiedName;
+                sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, {JsonString(runtimeName)}, 0x{b.CallbackMask:X2}, static () => new {b.CodeQualifiedName}());");
             }
             sb.AppendLine("        }");
             sb.AppendLine();
@@ -1578,7 +1615,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            RegisterManagedFactories();");
             foreach (BehaviourInfo b in behaviours)
             {
-                sb.AppendLine($"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, \"{b.FullyQualifiedName}\", 0x{b.CallbackMask:X2});");
+                string runtimeName = b.FullyQualifiedName;
+                sb.AppendLine($"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, {JsonString(runtimeName)}, 0x{b.CallbackMask:X2});");
                 if (b.ExecutionOrder != 0)
                 {
                     sb.AppendLine($"            ScriptRuntime.SetScriptExecutionOrder(0x{b.TypeId:X16}UL, {b.ExecutionOrder});");
@@ -1620,11 +1658,16 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             sb.AppendLine("            InitializeManagedOnly();");
             // NativeLibrary.SetDllImportResolver is per-assembly, so user-script
-            // [DllImport("plugin")] calls are only covered if the resolver is
-            // installed on THIS (the user game) assembly.
+            // native imports are only covered if the resolver is installed on
+            // THIS (the user game) assembly.
             sb.AppendLine("            ScriptBridge.InstallPluginResolver(typeof(GeneratedRuntimeBootstrap).Assembly);");
             sb.AppendLine("        }");
             sb.AppendLine();
+            sb.AppendLine("#if ACACIA_BROWSER");
+            sb.AppendLine("        public static int Main() => 0;");
+            sb.AppendLine("#endif");
+            sb.AppendLine();
+            sb.AppendLine("#if !ACACIA_BROWSER");
             // Native AOT FFI exports use named EntryPoints.
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"acacia_managed_init\")]");
             sb.AppendLine("        public static int NativeInit()");
@@ -1640,6 +1683,12 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_awake\")]");
             sb.AppendLine("        public static void NativeOnAwake(ulong gcHandle, ulong entityBits) => ScriptBridge.InvokeAwake(gcHandle, entityBits);");
+            sb.AppendLine();
+            sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_begin_script_frame\")]");
+            sb.AppendLine("        public static void NativeBeginScriptFrame() => ScriptBridge.InvokeBeginScriptFrame();");
+            sb.AppendLine();
+            sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_end_script_frame\")]");
+            sb.AppendLine("        public static void NativeEndScriptFrame() => ScriptBridge.InvokeEndScriptFrame();");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_enable\")]");
             sb.AppendLine("        public static void NativeOnEnable(ulong gcHandle, ulong entityBits) => ScriptBridge.InvokeEnable(gcHandle, entityBits);");
@@ -1662,11 +1711,25 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_destroy\")]");
             sb.AppendLine("        public static void NativeOnDestroy(ulong gcHandle, ulong entityBits) => ScriptBridge.InvokeDestroy(gcHandle, entityBits);");
             sb.AppendLine();
-            sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_collision\")]");
-            sb.AppendLine("        public static void NativeOnCollision(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind, nint contactsPtr, int contactsLen, float totalImpulse) => ScriptBridge.InvokeCollision(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalImpulse);");
+            sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D");
+            sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_collision_3d\")]");
+            sb.AppendLine("        public static void NativeOnCollision3D(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind, nint contactsPtr, int contactsLen, float totalImpulse) => ScriptBridge.InvokeCollision3D(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalImpulse);");
+            sb.AppendLine("#endif");
             sb.AppendLine();
-            sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_trigger\")]");
-            sb.AppendLine("        public static void NativeOnTrigger(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind) => ScriptBridge.InvokeTrigger(gcHandle, entityBits, otherEntityBits, kind);");
+            sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D");
+            sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_trigger_3d\")]");
+            sb.AppendLine("        public static void NativeOnTrigger3D(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind) => ScriptBridge.InvokeTrigger3D(gcHandle, entityBits, otherEntityBits, kind);");
+            sb.AppendLine("#endif");
+            sb.AppendLine();
+            sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D");
+            sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_collision_2d\")]");
+            sb.AppendLine("        public static void NativeOnCollision2D(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind, nint contactsPtr, int contactsLen, float totalNormalImpulse, float totalTangentImpulse) => ScriptBridge.InvokeCollision2D(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalNormalImpulse, totalTangentImpulse);");
+            sb.AppendLine("#endif");
+            sb.AppendLine();
+            sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D");
+            sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_trigger_2d\")]");
+            sb.AppendLine("        public static void NativeOnTrigger2D(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind) => ScriptBridge.InvokeTrigger2D(gcHandle, entityBits, otherEntityBits, kind);");
+            sb.AppendLine("#endif");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_sync_to_ecs\")]");
             sb.AppendLine("        public static void NativeSyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize) => ScriptBridge.InvokeSyncToEcs(gcHandle, blobPtr, blobSize);");
@@ -1704,10 +1767,13 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            return InitializeForAcaciaHostManaged();");
             sb.AppendLine("        }");
             sb.AppendLine();
+            sb.AppendLine("#endif");
+            sb.AppendLine();
             sb.AppendLine("        internal static int InitializeForAcaciaHostManaged()");
             sb.AppendLine("        {");
             sb.AppendLine("            try");
             sb.AppendLine("            {");
+            sb.AppendLine("                System.Environment.SetEnvironmentVariable(\"ACACIA_MANAGED_BOOTSTRAP_ERROR\", null);");
             sb.AppendLine("                if (ScriptRuntime.HasNativeRegistrationHost)");
             sb.AppendLine("                {");
             sb.AppendLine("                    ScriptRegistration.RegisterAll();");
@@ -1724,10 +1790,32 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            }");
             sb.AppendLine("            catch (System.Exception ex)");
             sb.AppendLine("            {");
-            sb.AppendLine("                System.Console.Error.WriteLine(\"Acacia managed bootstrap failed: \" + ex);");
+            sb.AppendLine("                var message = ex.ToString();");
+            sb.AppendLine("                System.Environment.SetEnvironmentVariable(\"ACACIA_MANAGED_BOOTSTRAP_ERROR\", message);");
+            sb.AppendLine("                System.Console.Error.WriteLine(\"Acacia managed bootstrap failed: \" + message);");
             sb.AppendLine("                return -1;");
             sb.AppendLine("            }");
             sb.AppendLine("        }");
+            sb.AppendLine();
+            sb.AppendLine("#if ACACIA_BROWSER");
+            sb.AppendLine("        internal static int InitializeForAcaciaBrowserHostManaged()");
+            sb.AppendLine("        {");
+            sb.AppendLine("            try");
+            sb.AppendLine("            {");
+            sb.AppendLine("                ScriptRegistration.RegisterAll();");
+            sb.AppendLine("                DataRegistration.RegisterAll();");
+            sb.AppendLine("                ScriptSync.RegisterAll();");
+            sb.AppendLine("                GeneratedScriptSerializer.Register();");
+            sb.AppendLine("                return 0;");
+            sb.AppendLine("            }");
+            sb.AppendLine("            catch (System.Exception ex)");
+            sb.AppendLine("            {");
+            sb.AppendLine("                System.Console.Error.WriteLine(\"Acacia browser managed bootstrap failed: \" + ex);");
+            sb.AppendLine("                return -1;");
+            sb.AppendLine("            }");
+            sb.AppendLine("        }");
+            sb.AppendLine();
+            sb.AppendLine("#endif");
             sb.AppendLine();
             sb.AppendLine("        private static void InitializeManagedOnly()");
             sb.AppendLine("        {");
@@ -2618,6 +2706,50 @@ namespace Acacia.SourceGenerator
             return sb.ToString();
         }
 
+        private static string BuildBehaviorManifest(List<BehaviourInfo> behaviours)
+        {
+            string manifestJson = BuildBehaviorManifestJson(behaviours);
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("// <auto-generated/>");
+            sb.AppendLine("#nullable enable");
+            sb.AppendLine();
+            sb.AppendLine("namespace Acacia.Generated");
+            sb.AppendLine("{");
+            sb.AppendLine("    internal static class BehaviorManifest");
+            sb.AppendLine("    {");
+            sb.AppendLine($"        internal const string Json = {ToCSharpStringLiteral(manifestJson)};");
+            sb.AppendLine("    }");
+            sb.AppendLine("}");
+            return sb.ToString();
+        }
+
+        private static string BuildBehaviorManifestJson(List<BehaviourInfo> behaviours)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Append("{\"schemaVersion\":1,\"behaviors\":[");
+            for (int i = 0; i < behaviours.Count; i++)
+            {
+                if (i > 0)
+                    sb.Append(',');
+
+                BehaviourInfo behaviour = behaviours[i];
+                sb.Append('{');
+                AppendJsonProperty(sb, "fullName", behaviour.FullyQualifiedName);
+                sb.Append(',');
+                AppendJsonProperty(sb, "name", GetSimpleName(behaviour.FullyQualifiedName));
+                sb.Append(",\"typeId\":");
+                sb.Append(behaviour.TypeId.ToString(CultureInfo.InvariantCulture));
+                sb.Append(",\"callbackMask\":");
+                sb.Append(behaviour.CallbackMask.ToString(CultureInfo.InvariantCulture));
+                sb.Append(',');
+                AppendJsonProperty(sb, "dimension", behaviour.Dimension);
+                sb.Append('}');
+            }
+            sb.Append("]}");
+            return sb.ToString();
+        }
+
         private static string BuildEcsFieldManifest(List<BehaviourInfo> behaviours)
         {
             string manifestJson = BuildEcsFieldManifestJson(behaviours);
@@ -2900,11 +3032,29 @@ namespace Acacia.SourceGenerator
                 case "serializable":
                     return "{\"kind\":\"table\",\"fields\":" + BuildNestedDescriptorFieldsJson(field.SubFields) + "}";
                 case "data":
-                    return "{\"kind\":\"assetRef\",\"assetType\":null}";
+                {
+                    string dataKey = GetSimpleName(field.TypeName);
+                    if (!string.IsNullOrEmpty(dataKey))
+                        return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
+                            JsonString(DescriptorIdForKey(dataKey)) + ",\"key\":" + JsonString(dataKey) + "}}";
+                    return "{\"kind\":\"assetRef\",\"asset_type\":null}";
+                }
                 case "assetRef":
-                    return "{\"kind\":\"assetRef\",\"assetType\":null}";
+                {
+                    string key = field.AssetTypeDisplayName ?? string.Empty;
+                    if (key.Length > 0)
+                        return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
+                            JsonString(DescriptorIdForKey(key)) + ",\"key\":" + JsonString(key) + "}}";
+                    return "{\"kind\":\"assetRef\",\"asset_type\":null}";
+                }
                 case "assetRefBare":
-                    return "{\"kind\":\"assetRef\",\"assetType\":" + JsonString(GetSimpleName(field.TypeName)) + "}";
+                {
+                    string bareKey = GetSimpleName(field.TypeName);
+                    if (!string.IsNullOrEmpty(bareKey))
+                        return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
+                            JsonString(DescriptorIdForKey(bareKey)) + ",\"key\":" + JsonString(bareKey) + "}}";
+                    return "{\"kind\":\"assetRef\",\"asset_type\":null}";
+                }
                 case "nodeRef":
                     return "{\"kind\":\"nodeRef\"}";
                 case "componentRef":
@@ -3066,40 +3216,40 @@ namespace Acacia.SourceGenerator
                 case "Transform2D":
                     return "acacia.core.Transform2D";
                 case "Camera3D":
-                    return "acacia.render.Camera3D";
+                    return "acacia.render3d.Camera3D";
                 case "MeshFilter3D":
-                    return "acacia.render.MeshFilter3D";
+                    return "acacia.render3d.MeshFilter3D";
                 case "MeshRenderer3D":
-                    return "acacia.render.MeshRenderer3D";
+                    return "acacia.render3d.MeshRenderer3D";
                 case "SkinnedMeshRenderer3D":
-                    return "acacia.render.SkinnedMeshRenderer3D";
+                    return "acacia.render3d.SkinnedMeshRenderer3D";
                 case "BillboardRenderer3D":
-                    return "acacia.render.BillboardRenderer3D";
+                    return "acacia.render3d.BillboardRenderer3D";
                 case "Decal3D":
-                    return "acacia.render.Decal3D";
+                    return "acacia.render3d.Decal3D";
                 case "ParticleSystem3D":
                 case "ParticleSystemRenderer3D":
-                    return "acacia.vfx.ParticleEmitter";
+                    return "acacia.particles3d.ParticleSystem3D";
                 case "ParticleSystem2D":
-                    return "acacia.vfx.ParticleEmitter2D";
+                    return "acacia.particles2d.ParticleSystem2D";
                 case "DirectionalLight3D":
-                    return "acacia.render.DirectionalLight3D";
+                    return "acacia.render3d.DirectionalLight3D";
                 case "PointLight3D":
-                    return "acacia.render.PointLight3D";
+                    return "acacia.render3d.PointLight3D";
                 case "SpotLight3D":
-                    return "acacia.render.SpotLight3D";
+                    return "acacia.render3d.SpotLight3D";
                 case "LineRenderer3D":
-                    return "acacia.line.LineRenderer3D";
+                    return "acacia.render3d.LineRenderer3D";
                 case "TrailRenderer3D":
-                    return "acacia.line.TrailRenderer3D";
+                    return "acacia.render3d.TrailRenderer3D";
                 case "Animator3D":
                     return "acacia.animation.Animator3D";
                 case "Camera2D":
-                    return "acacia.sprite.Camera2D";
+                    return "acacia.render2d.Camera2D";
                 case "SpriteRenderer2D":
-                    return "acacia.sprite.SpriteRenderer2D";
+                    return "acacia.render2d.SpriteRenderer2D";
                 case "Animator2D":
-                    return "acacia.sprite.Animator2D";
+                    return "acacia.render2d.Animator2D";
                 case "Cloth3D":
                     return "acacia.cloth.Cloth3D";
                 case "BoxCollider3D":
@@ -3110,11 +3260,11 @@ namespace Acacia.SourceGenerator
                 case "MeshCollider3D":
                 case "HeightfieldCollider3D":
                 case "Collider3D":
-                    return "acacia.physics.Collider3D";
+                    return "acacia.physics3d.Collider3D";
                 case "Rigidbody3D":
-                    return "acacia.physics.Rigidbody3D";
+                    return "acacia.physics3d.Rigidbody3D";
                 case "CharacterController3D":
-                    return "acacia.physics.CharacterController3D";
+                    return "acacia.physics3d.CharacterController3D";
                 case "Rigidbody2D":
                     return "acacia.physics2d.Rigidbody2D";
                 case "CircleCollider2D":
@@ -3129,13 +3279,13 @@ namespace Acacia.SourceGenerator
                 case "Layers2D":
                     return "acacia.physics2d.Layers2D";
                 case "PointLight2D":
-                    return "acacia.light2d.PointLight2D";
+                    return "acacia.render2d.PointLight2D";
                 case "DirectionalLight2D":
-                    return "acacia.light2d.DirectionalLight2D";
+                    return "acacia.render2d.DirectionalLight2D";
                 case "AmbientLight2D":
-                    return "acacia.light2d.AmbientLight2D";
+                    return "acacia.render2d.AmbientLight2D";
                 case "ShadowCaster2D":
-                    return "acacia.light2d.ShadowCaster2D";
+                    return "acacia.render2d.ShadowCaster2D";
                 case "AudioSource3D":
                     return "acacia.audio.AudioSource3D";
                 case "AudioListener3D":
@@ -3147,11 +3297,11 @@ namespace Acacia.SourceGenerator
                 case "UICanvas":
                     return "acacia.ui.Canvas";
                 case "NavMeshAgent3D":
-                    return "acacia.navigation.NavMeshAgent";
+                    return "acacia.navigation3d.NavMeshAgent";
                 case "NavMeshSurface3D":
-                    return "acacia.navigation.NavMeshSurface";
+                    return "acacia.navigation3d.NavMeshSurface";
                 case "NavMeshObstacle3D":
-                    return "acacia.navigation.NavMeshObstacle";
+                    return "acacia.navigation3d.NavMeshObstacle";
                 default:
                     if (name.Contains("://") || name.StartsWith("acacia.", StringComparison.Ordinal))
                         return name;
@@ -4282,6 +4432,7 @@ namespace Acacia.SourceGenerator
         public ulong TypeId { get; }
         public byte CallbackMask { get; }
         public int ExecutionOrder { get; }
+        public string Dimension { get; }
         public List<SyncFieldInfo> SyncFields { get; }
         public List<SerializableFieldInfo> DynamicFields { get; }
         public List<SerializableFieldInfo> SerializableFields { get; }
@@ -4291,7 +4442,7 @@ namespace Acacia.SourceGenerator
         public bool DisallowMultiple { get; }
         public bool IsPartial { get; }
 
-        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, byte callbackMask, int executionOrder, List<SyncFieldInfo> syncFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, bool isPartial, Location? location = null, List<ulong>? requiredComponentTypeIds = null, List<string>? requiredComponentNames = null, bool disallowMultiple = false)
+        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, byte callbackMask, int executionOrder, string dimension, List<SyncFieldInfo> syncFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, bool isPartial, Location? location = null, List<ulong>? requiredComponentTypeIds = null, List<string>? requiredComponentNames = null, bool disallowMultiple = false)
         {
             FullyQualifiedName = fullyQualifiedName;
             CodeQualifiedName = codeQualifiedName;
@@ -4299,6 +4450,7 @@ namespace Acacia.SourceGenerator
             TypeId = typeId;
             CallbackMask = callbackMask;
             ExecutionOrder = executionOrder;
+            Dimension = dimension;
             SyncFields = syncFields;
             DynamicFields = dynamicFields;
             SerializableFields = serializableFields;

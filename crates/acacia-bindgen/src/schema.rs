@@ -7,6 +7,8 @@ pub struct ApiFile {
     #[serde(default)]
     pub namespace: Option<String>,
     #[serde(default)]
+    pub ffi_group: String,
+    #[serde(default)]
     pub types: Vec<TypeDef>,
     #[serde(default)]
     pub functions: Vec<FunctionDesc>,
@@ -76,10 +78,31 @@ pub struct FunctionDesc {
     pub namespace: String,
     #[serde(default)]
     pub skip_csharp: bool,
+    #[serde(default)]
+    pub ffi_group: String,
+    #[serde(default)]
+    pub ffi_mode: FfiCallMode,
+    #[serde(default)]
+    pub package: String,
 }
 
 fn default_void() -> String {
     "void".to_owned()
+}
+
+/// Describes how the managed binding should treat a native function at the FFI
+/// boundary. This is diagnostics and generation metadata; it does not create a
+/// duplicate public C# API.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FfiCallMode {
+    #[default]
+    Direct,
+    SnapshotRead,
+    CommandWrite,
+    Query,
+    EventBuffer,
+    AuthoringOnly,
 }
 
 /// A parameter of a function or callback.
@@ -173,6 +196,21 @@ mod tests {
         assert_eq!(file.functions.len(), 1);
         assert_eq!(file.functions[0].name, "acacia_entity_create");
         assert_eq!(file.functions[0].returns, "Entity");
+        assert_eq!(file.functions[0].ffi_mode, FfiCallMode::Direct);
+    }
+
+    #[test]
+    fn parse_function_ffi_classification() {
+        let toml_str = r#"
+            [[functions]]
+            name = "acacia_entity_get_transform_3d"
+            returns = "StatusCode"
+            ffi_group = "Transform"
+            ffi_mode = "snapshot_read"
+        "#;
+        let file: ApiFile = toml::from_str(toml_str).unwrap();
+        assert_eq!(file.functions[0].ffi_group, "Transform");
+        assert_eq!(file.functions[0].ffi_mode, FfiCallMode::SnapshotRead);
     }
 
     #[test]
@@ -213,6 +251,7 @@ mod tests {
     fn round_trip_serialize() {
         let file = ApiFile {
             namespace: None,
+            ffi_group: String::new(),
             types: vec![TypeDef {
                 name: "Vec3".to_owned(),
                 kind: TypeKind::Struct,

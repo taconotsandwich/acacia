@@ -1,0 +1,232 @@
+//! Headless offscreen rendering: render a world to an image and read back a
+//! cheap content summary. Proves the editor can hand an agent a rendered frame
+//! without a window. Requires a GPU adapter, so it is `#[ignore]`d (CI without a
+//! device skips gracefully):
+//!
+//! ```text
+//! cargo test -p acacia-editor-runtime --test render_frame -- --ignored
+//! ```
+
+use std::path::Path;
+
+use acacia_editor_play::PlayModeBackend;
+use acacia_editor_runtime::RuntimePlayBackend;
+use acacia_node::NodeFile;
+
+const CAMERA_SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000aa"
+name = "RenderTest"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000c1"
+name = "Camera"
+order = 0
+
+[node.components.Camera3D]
+ClearMode = "SolidColor"
+ClearColorR = 0.05
+ClearColorG = 0.55
+ClearColorB = 0.65
+ClearColorA = 1.0
+"#;
+
+// A camera looking down -Z at a box at the origin. The box references a mesh and
+// material that do not exist on disk; `render_frame` stands in a placeholder
+// cube, so this exercises geometry rendering through the route.
+const CUBE_SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000ab"
+name = "CubeTest"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000d0"
+name = "World"
+order = 0
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000d1"
+name = "Camera"
+order = 0
+parent = "00000000-0000-0000-0000-0000000000d0"
+
+[node.transform_3d]
+position = [0.0, 0.0, 3.0]
+
+[node.components.Camera3D]
+ClearMode = "SolidColor"
+ClearColorR = 0.04
+ClearColorG = 0.04
+ClearColorB = 0.08
+ClearColorA = 1.0
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000d2"
+name = "Box"
+order = 1
+parent = "00000000-0000-0000-0000-0000000000d0"
+
+[node.components.MeshFilter3D]
+Mesh = "00000000-0000-0000-0000-0000000000f0"
+
+[node.components.MeshRenderer3D]
+Material = "00000000-0000-0000-0000-0000000000f1"
+Enabled = true
+"#;
+
+const UI_DOCUMENT_ID: &str = "11111111-1111-4111-8111-111111111111";
+
+const UI_SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000ad"
+name = "UiOverlayTest"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000f2"
+name = "HUD Canvas"
+order = 0
+
+[node.components.UICanvas]
+Document = "11111111-1111-4111-8111-111111111111"
+RenderMode = "ScreenSpaceOverlay"
+ScaleMode = "ConstantPixelSize"
+TargetWindow = 0
+SortOrder = 0
+ReferenceResolution = [960.0, 540.0]
+ScreenMatchMode = "MatchWidthOrHeight"
+MatchWidthOrHeight = 0.5
+PixelsPerUnit = 100.0
+WorldSize = [1.0, 1.0]
+DepthTest = true
+FaceCamera = false
+"#;
+
+fn skip_if_no_gpu(err: &acacia_editor_play::PlayError) -> bool {
+    let msg = err.to_string();
+    if msg.contains("no GPU adapter") {
+        eprintln!("skip: {msg}");
+        return true;
+    }
+    false
+}
+
+#[test]
+#[ignore = "requires a GPU adapter (run with --ignored)"]
+fn render_camera_clear_to_image() {
+    let world: NodeFile = toml::from_str(CAMERA_SCENE).expect("parse world");
+    let mut backend = RuntimePlayBackend::new();
+    let out = std::env::temp_dir().join("acacia-render-test-camera.png");
+    let _ = std::fs::remove_file(&out);
+
+    let frame = match backend.render_frame(&world, Path::new("."), 320, 180, &out) {
+        Ok(frame) => frame,
+        Err(err) if skip_if_no_gpu(&err) => return,
+        Err(err) => panic!("render failed: {err}"),
+    };
+
+    eprintln!(
+        "camera clear -> nonBlank={} meanLuma={:.4} ({}x{})",
+        frame.non_blank, frame.mean_luma, frame.width, frame.height
+    );
+    assert!(out.is_file(), "image file should be written");
+    assert_eq!((frame.width, frame.height), (320, 180));
+    assert!(
+        frame.mean_luma > 0.05,
+        "expected a non-black clear color, got mean luma {}",
+        frame.mean_luma
+    );
+}
+
+#[test]
+#[ignore = "requires a GPU adapter (run with --ignored)"]
+fn render_ui_canvas_overlay_to_image() {
+    let world: NodeFile = toml::from_str(UI_SCENE).expect("parse UI world");
+    let project = tempfile::tempdir().expect("create temp project");
+    let ui_dir = project.path().join("assets/ui");
+    std::fs::create_dir_all(&ui_dir).expect("create UI dir");
+    std::fs::write(
+        ui_dir.join("hud.html"),
+        r##"
+        <html>
+          <head>
+            <style>
+              #hud-panel {
+                width: 96px;
+                height: 48px;
+                margin: 16px;
+                background-color: #ff0000;
+              }
+            </style>
+          </head>
+          <body>
+            <panel id="hud-panel"></panel>
+          </body>
+        </html>
+        "##,
+    )
+    .expect("write UI document");
+    std::fs::write(
+        project.path().join("assets.registry"),
+        format!(
+            r#"[[assets]]
+id = "{UI_DOCUMENT_ID}"
+path = "assets/ui/hud.html"
+key = "project://assets/ui/hud.html"
+type_name = "UIDocument"
+"#
+        ),
+    )
+    .expect("write registry");
+
+    let mut backend = RuntimePlayBackend::new();
+    let out = std::env::temp_dir().join("acacia-render-test-ui.png");
+    let _ = std::fs::remove_file(&out);
+
+    let frame = match backend.render_frame(&world, project.path(), 320, 180, &out) {
+        Ok(frame) => frame,
+        Err(err) if skip_if_no_gpu(&err) => return,
+        Err(err) => panic!("render failed: {err}"),
+    };
+
+    assert!(out.is_file(), "image file should be written");
+    assert_eq!((frame.width, frame.height), (320, 180));
+    let image = image::open(&out)
+        .expect("open rendered UI image")
+        .to_rgba8();
+    let has_red = image
+        .pixels()
+        .any(|px| px[0] > 180 && px[1] < 80 && px[2] < 80 && px[3] == 255);
+    assert!(
+        has_red,
+        "expected rendered play UI overlay to produce red pixels"
+    );
+}
+
+#[test]
+#[ignore = "requires a GPU adapter (run with --ignored)"]
+fn render_cube_geometry_to_image() {
+    let world: NodeFile = toml::from_str(CUBE_SCENE).expect("parse world");
+    let mut backend = RuntimePlayBackend::new();
+    let out = std::env::temp_dir().join("acacia-render-test-cube.png");
+    let _ = std::fs::remove_file(&out);
+
+    let frame = match backend.render_frame(&world, Path::new("."), 320, 320, &out) {
+        Ok(frame) => frame,
+        Err(err) if skip_if_no_gpu(&err) => return,
+        Err(err) => panic!("render failed: {err}"),
+    };
+
+    eprintln!(
+        "cube -> nonBlank={} meanLuma={:.4} (image at {})",
+        frame.non_blank,
+        frame.mean_luma,
+        out.display()
+    );
+    assert!(out.is_file(), "image file should be written");
+    // A lit cube on a dark background is not a flat color: some pixels differ
+    // from the clear, proving geometry actually rasterized.
+    assert!(
+        frame.non_blank,
+        "expected the placeholder cube to render visible geometry (non-uniform frame)"
+    );
+}

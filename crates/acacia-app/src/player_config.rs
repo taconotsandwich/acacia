@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 use acacia_ecs::Resource;
 
 use crate::settings::{
-    SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsSchema,
-    SettingsSection,
+    SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsRange,
+    SettingsSchema, SettingsSection,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,6 +30,22 @@ pub enum CursorLockMode {
     Confined,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WebCanvasResizePolicy {
+    Browser,
+    Project,
+    Manual,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WebRenderScaleMode {
+    DevicePixelRatio,
+    Fixed,
+    Capped,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlayerConfig {
     pub default_width: u32,
@@ -42,6 +58,10 @@ pub struct PlayerConfig {
     pub color_space: ColorSpace,
     pub default_cursor_visible: bool,
     pub default_cursor_lock_mode: CursorLockMode,
+    pub web_canvas_resize_policy: WebCanvasResizePolicy,
+    pub web_render_scale_mode: WebRenderScaleMode,
+    pub web_fixed_render_scale: f64,
+    pub web_max_render_scale: f64,
 }
 
 impl Default for PlayerConfig {
@@ -57,6 +77,10 @@ impl Default for PlayerConfig {
             color_space: ColorSpace::Linear,
             default_cursor_visible: true,
             default_cursor_lock_mode: CursorLockMode::None,
+            web_canvas_resize_policy: WebCanvasResizePolicy::Browser,
+            web_render_scale_mode: WebRenderScaleMode::DevicePixelRatio,
+            web_fixed_render_scale: 1.0,
+            web_max_render_scale: 2.0,
         }
     }
 }
@@ -81,7 +105,7 @@ impl SettingsProvider for PlayerConfig {
         }
 
         let config: Self = base.try_into()?;
-        Ok(config)
+        config.validate_web_scaling()
     }
 
     fn to_toml_table(&self) -> Result<toml::Table, SettingsError> {
@@ -153,7 +177,10 @@ impl SettingsProvider for PlayerConfig {
                             key: "target_frame_rate".to_string(),
                             label: "Target Frame Rate".to_string(),
                             field_type: SettingsFieldType::Int,
-                            tooltip: Some("Target frame rate (-1 for unlimited)".to_string()),
+                            tooltip: Some(
+                                "Positive target frame rate; non-positive values follow VSync when enabled or run uncapped when disabled"
+                                    .to_string(),
+                            ),
                             range: None,
                             variants: None,
                         },
@@ -202,8 +229,86 @@ impl SettingsProvider for PlayerConfig {
                         },
                     ],
                 },
+                SettingsSection {
+                    title: "Web".to_string(),
+                    fields: vec![
+                        SettingsFieldDef {
+                            key: "web_canvas_resize_policy".to_string(),
+                            label: "Canvas Resize Policy".to_string(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some(
+                                "How the web target sizes the canvas element".to_string(),
+                            ),
+                            range: None,
+                            variants: Some(vec![
+                                "browser".to_string(),
+                                "project".to_string(),
+                                "manual".to_string(),
+                            ]),
+                        },
+                        SettingsFieldDef {
+                            key: "web_render_scale_mode".to_string(),
+                            label: "Render Scale Mode".to_string(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some(
+                                "How the web target chooses canvas backing resolution".to_string(),
+                            ),
+                            range: None,
+                            variants: Some(vec![
+                                "device_pixel_ratio".to_string(),
+                                "fixed".to_string(),
+                                "capped".to_string(),
+                            ]),
+                        },
+                        SettingsFieldDef {
+                            key: "web_fixed_render_scale".to_string(),
+                            label: "Fixed Render Scale".to_string(),
+                            field_type: SettingsFieldType::Float,
+                            tooltip: Some(
+                                "Backing-pixel scale when Render Scale Mode is Fixed".to_string(),
+                            ),
+                            range: Some(SettingsRange {
+                                min: 0.25,
+                                max: 4.0,
+                            }),
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "web_max_render_scale".to_string(),
+                            label: "Max Render Scale".to_string(),
+                            field_type: SettingsFieldType::Float,
+                            tooltip: Some(
+                                "Maximum backing-pixel scale when Render Scale Mode is Capped"
+                                    .to_string(),
+                            ),
+                            range: Some(SettingsRange {
+                                min: 0.25,
+                                max: 4.0,
+                            }),
+                            variants: None,
+                        },
+                    ],
+                },
             ],
         }
+    }
+}
+
+impl PlayerConfig {
+    fn validate_web_scaling(self) -> Result<Self, SettingsError> {
+        if !self.web_fixed_render_scale.is_finite() || self.web_fixed_render_scale <= 0.0 {
+            return Err(SettingsError::InvalidValue {
+                field: "web_fixed_render_scale".to_string(),
+                message: "must be a positive finite number".to_string(),
+            });
+        }
+        if !self.web_max_render_scale.is_finite() || self.web_max_render_scale <= 0.0 {
+            return Err(SettingsError::InvalidValue {
+                field: "web_max_render_scale".to_string(),
+                message: "must be a positive finite number".to_string(),
+            });
+        }
+        Ok(self)
     }
 }
 
@@ -224,6 +329,16 @@ mod tests {
         assert_eq!(config.color_space, ColorSpace::Linear);
         assert!(config.default_cursor_visible);
         assert_eq!(config.default_cursor_lock_mode, CursorLockMode::None);
+        assert_eq!(
+            config.web_canvas_resize_policy,
+            WebCanvasResizePolicy::Browser
+        );
+        assert_eq!(
+            config.web_render_scale_mode,
+            WebRenderScaleMode::DevicePixelRatio
+        );
+        assert_eq!(config.web_fixed_render_scale, 1.0);
+        assert_eq!(config.web_max_render_scale, 2.0);
     }
 
     #[test]
@@ -254,6 +369,14 @@ mod tests {
             table.get("fullscreen_mode").unwrap().as_str(),
             Some("windowed")
         );
+        assert_eq!(
+            table.get("web_canvas_resize_policy").unwrap().as_str(),
+            Some("browser")
+        );
+        assert_eq!(
+            table.get("web_render_scale_mode").unwrap().as_str(),
+            Some("device_pixel_ratio")
+        );
     }
 
     #[test]
@@ -269,6 +392,10 @@ mod tests {
             color_space: ColorSpace::Gamma,
             default_cursor_visible: false,
             default_cursor_lock_mode: CursorLockMode::Confined,
+            web_canvas_resize_policy: WebCanvasResizePolicy::Project,
+            web_render_scale_mode: WebRenderScaleMode::Capped,
+            web_fixed_render_scale: 1.5,
+            web_max_render_scale: 1.75,
         };
         let table = config.to_toml_table().unwrap();
         let restored = PlayerConfig::from_toml_table(&table).unwrap();
@@ -290,6 +417,10 @@ mod tests {
         assert_eq!(config.fullscreen_mode, FullscreenMode::Windowed);
         assert!(config.resizable);
         assert_eq!(config.target_frame_rate, -1);
+        assert_eq!(
+            config.web_canvas_resize_policy,
+            WebCanvasResizePolicy::Browser
+        );
     }
 
     #[test]
@@ -312,6 +443,10 @@ mod tests {
             color_space: ColorSpace::Gamma,
             default_cursor_visible: false,
             default_cursor_lock_mode: CursorLockMode::Locked,
+            web_canvas_resize_policy: WebCanvasResizePolicy::Manual,
+            web_render_scale_mode: WebRenderScaleMode::Fixed,
+            web_fixed_render_scale: 2.0,
+            web_max_render_scale: 3.0,
         };
         let table = config.to_toml_table().unwrap();
         let restored = PlayerConfig::from_toml_table(&table).unwrap();
@@ -329,11 +464,15 @@ mod tests {
             fullscreen_mode: FullscreenMode::Borderless,
             color_space: ColorSpace::Gamma,
             default_cursor_lock_mode: CursorLockMode::Locked,
+            web_canvas_resize_policy: WebCanvasResizePolicy::Project,
+            web_render_scale_mode: WebRenderScaleMode::DevicePixelRatio,
             ..Default::default()
         };
         let serialized = toml::to_string(&config).unwrap();
         assert!(serialized.contains("\"borderless\""));
         assert!(serialized.contains("\"gamma\""));
         assert!(serialized.contains("\"locked\""));
+        assert!(serialized.contains("\"project\""));
+        assert!(serialized.contains("\"device_pixel_ratio\""));
     }
 }

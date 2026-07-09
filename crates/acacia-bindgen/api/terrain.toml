@@ -1,0 +1,276 @@
+[[functions]]
+name = "acacia_terrain_try_sample_height"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_x", type = "f32" },
+    { name = "world_z", type = "f32" },
+    { name = "out_height", type = "*mut f32" },
+]
+doc = "Try to sample terrain height at a world-space XZ position."
+
+[[functions]]
+name = "acacia_terrain_is_hole"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_x", type = "f32" },
+    { name = "world_z", type = "f32" },
+]
+doc = "Probe whether a world-space XZ position is a terrain hole."
+
+[[functions]]
+name = "acacia_terrain_sample_normal"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_x", type = "f32" },
+    { name = "world_z", type = "f32" },
+    { name = "out_nx", type = "*mut f32" },
+    { name = "out_ny", type = "*mut f32" },
+    { name = "out_nz", type = "*mut f32" },
+]
+doc = "Sample the terrain surface normal at a world-space XZ position."
+
+[[functions]]
+name = "acacia_terrain_sample_splat"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_x", type = "f32" },
+    { name = "world_z", type = "f32" },
+    { name = "out_weights", type = "*mut f32" },
+    { name = "max_weights", type = "i32" },
+]
+doc = "Sample terrain splat weights at a world-space XZ position."
+
+[[functions]]
+name = "acacia_terrain_raycast"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "origin_x", type = "f32" },
+    { name = "origin_y", type = "f32" },
+    { name = "origin_z", type = "f32" },
+    { name = "direction_x", type = "f32" },
+    { name = "direction_y", type = "f32" },
+    { name = "direction_z", type = "f32" },
+    { name = "max_distance", type = "f32" },
+    { name = "step_size", type = "f32" },
+    { name = "out_hit_x", type = "*mut f32" },
+    { name = "out_hit_y", type = "*mut f32" },
+    { name = "out_hit_z", type = "*mut f32" },
+    { name = "out_normal_x", type = "*mut f32" },
+    { name = "out_normal_y", type = "*mut f32" },
+    { name = "out_normal_z", type = "*mut f32" },
+    { name = "out_distance", type = "*mut f32" },
+]
+doc = "Raycast against terrain and write hit position, normal, and distance."
+
+[[functions]]
+name = "acacia_terrain_get_height_range"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_min", type = "*mut f32" },
+    { name = "out_max", type = "*mut f32" },
+]
+doc = "Read the terrain height range."
+
+[[functions]]
+name = "acacia_terrain_get_grid_size"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_width", type = "*mut u32" },
+    { name = "out_height", type = "*mut u32" },
+]
+doc = "Read the terrain grid size."
+
+[[functions]]
+name = "acacia_terrain_get_layer_count"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Read the terrain layer count."
+
+[[functions]]
+name = "acacia_terrain_get_tile_world_size"
+returns = "f32"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Read the terrain tile world size."
+
+[[functions]]
+name = "acacia_terrain_editor_set_height"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_x", type = "f32" },
+    { name = "world_z", type = "f32" },
+    { name = "brush_radius", type = "f32" },
+    { name = "target_height", type = "f32" },
+    { name = "falloff", type = "f32" },
+]
+doc = "Set terrain height inside an editor brush footprint."
+
+[[functions]]
+name = "acacia_terrain_editor_add_height"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_x", type = "f32" },
+    { name = "world_z", type = "f32" },
+    { name = "brush_radius", type = "f32" },
+    { name = "delta_height", type = "f32" },
+    { name = "falloff", type = "f32" },
+]
+doc = "Add terrain height inside an editor brush footprint."
+
+[[functions]]
+name = "acacia_terrain_editor_smooth"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_x", type = "f32" },
+    { name = "world_z", type = "f32" },
+    { name = "brush_radius", type = "f32" },
+    { name = "strength", type = "f32" },
+    { name = "falloff", type = "f32" },
+]
+doc = "Smooth terrain height inside an editor brush footprint."
+
+[[functions]]
+name = "acacia_terrain_editor_flatten"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_x", type = "f32" },
+    { name = "world_z", type = "f32" },
+    { name = "brush_radius", type = "f32" },
+    { name = "target_height", type = "f32" },
+    { name = "falloff", type = "f32" },
+]
+doc = "Flatten terrain inside an editor brush footprint."
+
+[[functions]]
+name = "acacia_terrain_editor_paint"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_x", type = "f32" },
+    { name = "world_z", type = "f32" },
+    { name = "brush_radius", type = "f32" },
+    { name = "layer_index", type = "i32" },
+    { name = "strength", type = "f32" },
+    { name = "falloff", type = "f32" },
+]
+doc = "Paint a terrain splat layer inside an editor brush footprint."
+
+[[functions]]
+name = "acacia_terrain_editor_set_hole"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_x", type = "f32" },
+    { name = "world_z", type = "f32" },
+    { name = "brush_radius", type = "f32" },
+    { name = "punch", type = "u8" },
+]
+doc = "Set or clear terrain hole bits inside an editor brush footprint."
+
+# -------------------------------------------------------------------------
+# Terrain tile content surface. Terrain STRUCTURE stays authored (the
+# TerrainData asset); these let a script supply tile CONTENT into an
+# authored grid cell. All pointer params marshal as IntPtr (terrain is in
+# the default `Acacia.Engine` namespace, so the `out_` out-param convention
+# does not apply); the high-level `Terrain` wrapper pins the buffers and
+# passes `(nint)`. Mirrors `acacia-scripting-ffi/src/ffi/terrain.rs`.
+# -------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_terrain_create_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "u32" },
+    { name = "y", type = "u32" },
+    { name = "heights_ptr", type = "*const f32" },
+    { name = "heights_len", type = "u32" },
+    { name = "splats_ptr", type = "*const u8" },
+    { name = "splats_len", type = "u32" },
+    { name = "holes_ptr", type = "*const u8" },
+    { name = "holes_len", type = "u32" },
+]
+doc = "Fill an empty terrain grid cell with caller-supplied tile content; the new tile becomes resident immediately. Returns AlreadyExists if the cell is occupied."
+
+[[functions]]
+name = "acacia_terrain_update_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "u32" },
+    { name = "y", type = "u32" },
+    { name = "heights_ptr", type = "*const f32" },
+    { name = "heights_len", type = "u32" },
+    { name = "splats_ptr", type = "*const u8" },
+    { name = "splats_len", type = "u32" },
+    { name = "holes_ptr", type = "*const u8" },
+    { name = "holes_len", type = "u32" },
+]
+doc = "Whole-tile replace of a resident tile's content. Returns InvalidHandle if the tile is not resident."
+
+[[functions]]
+name = "acacia_terrain_write_heights"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "u32" },
+    { name = "y", type = "u32" },
+    { name = "region_x", type = "u32" },
+    { name = "region_y", type = "u32" },
+    { name = "region_w", type = "u32" },
+    { name = "region_h", type = "u32" },
+    { name = "heights_ptr", type = "*const f32" },
+    { name = "heights_len", type = "u32" },
+]
+doc = "Write a sub-rectangle of world-space heights into a resident tile's heightmap, row-major."
+
+[[functions]]
+name = "acacia_terrain_read_heights"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "u32" },
+    { name = "y", type = "u32" },
+    { name = "region_x", type = "u32" },
+    { name = "region_y", type = "u32" },
+    { name = "region_w", type = "u32" },
+    { name = "region_h", type = "u32" },
+    { name = "out_heights_ptr", type = "*mut f32" },
+    { name = "out_heights_len", type = "u32" },
+]
+doc = "Read a sub-rectangle of a resident tile's heightmap into the caller's buffer as world-space floats, row-major."
+
+[[functions]]
+name = "acacia_terrain_release_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "u32" },
+    { name = "y", type = "u32" },
+]
+doc = "Evict a script-created tile: drop its CPU data, release its GPU slot, remove its collider. Returns InvalidHandle for a streamed tile or an empty cell."
+
+[[functions]]
+name = "acacia_terrain_get_tile_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "u32" },
+    { name = "y", type = "u32" },
+    { name = "out_state", type = "*mut u32" },
+]
+doc = "Write the tile state at (x, y) as a u32: 0 = Unloaded, 1 = Loading, 2 = Loaded, 3 = Active."

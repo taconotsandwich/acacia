@@ -1,0 +1,295 @@
+use std::path::Path;
+
+use acacia_app::load_all_settings;
+use acacia_editor_play::{
+    NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayModeBackend, PlayStepResult,
+    RenderedFrame, ScriptReloadResult,
+};
+use acacia_node::{
+    load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeData, NodeFile,
+};
+use acacia_scripting_ffi::ffi::debug::set_current_frame;
+
+#[cfg(feature = "editor-package-acacia-render")]
+use super::viewport;
+use super::{
+    input, logs, navmesh, offscreen_render, script_command, script_reload, ui_bridge, world_node,
+    PlaySession, RuntimePlayBackend, SCRIPTS_DIR,
+};
+
+impl PlayModeBackend for RuntimePlayBackend {
+    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
+        let width = width.max(1);
+        let height = height.max(1);
+        let changed = self.viewport_width != width || self.viewport_height != height;
+        self.viewport_width = width;
+        self.viewport_height = height;
+        self.viewport_resized_pending |= changed;
+        if let Some(session) = self.session.as_mut() {
+            #[cfg(feature = "editor-package-acacia-render")]
+            viewport::apply_to_world(&mut session.app.world, width, height, changed);
+            #[cfg(not(feature = "editor-package-acacia-render"))]
+            let _ = session;
+        }
+        Ok(())
+    }
+
+    fn enter(
+        &mut self,
+        node_file: &NodeFile,
+        project_root: &Path,
+    ) -> Result<PlayStepResult, PlayError> {
+        if self.session.is_some() {
+            return Err(PlayError::AlreadyActive);
+        }
+
+        // Scripts run only when the project has already been built (the editor's
+        // BuildScripts route writes here). If the authored world contains script
+        // tables, missing or broken script output is a play-mode error; running a
+        // scripted world as physics-only would make script failures look valid.
+        let scripts_dir = project_root.join(SCRIPTS_DIR);
+        let authored_scripts = node_file.nodes.iter().any(|node| !node.scripts.is_empty());
+        let want_scripts = scripts_dir.is_dir() && scripts_dir_has_runtime_config(&scripts_dir);
+        if authored_scripts && !want_scripts {
+            return Err(PlayError::backend(format!(
+                "world contains authored scripts but compiled scripts are not available at {}; run Build Scripts before entering play",
+                scripts_dir.display()
+            )));
+        }
+
+        let mut app = if want_scripts {
+            Self::build_scripting_app()
+        } else {
+            Self::build_app()
+        };
+        Self::apply_project_engine_packages(&mut app, project_root)?;
+
+        // Apply the project's authored settings before the world loads, exactly as
+        // a real `acacia run` does in `boot_project`: `load_all_settings` runs each
+        // registered provider's `apply_to_world`, so pressing Play after editing
+        // `ProjectSettings/*.acaciadata` picks the edits up at play start. This
+        // publishes layer names and the per-dimension collision matrices (via
+        // `LayerSettings`), input action maps (via `InputSettings` in scripted
+        // PlayMode), plus `PhysicsConfig`; the physics plugins consume the
+        // matrices on the next fixed tick.
+        load_all_settings(&mut app.world, project_root);
+        #[cfg(feature = "editor-package-acacia-audio")]
+        {
+            if app
+                .world
+                .get_resource::<acacia_audio::AudioConfig>()
+                .is_some()
+            {
+                acacia_audio::refresh_audio_mixer_state(&mut app.world);
+            }
+        }
+        Self::configure_play_persistence(&mut app, project_root)?;
+
+        // Translate the editor's authoring world (components keyed by name) into
+        // the canonical descriptor-id form the runtime loader expects. Keep the
+        // per-node `scripts` tables when scripting is enabled so the loader can
+        // turn them into pending managed-script attachments.
+        let (canonical, mut logs) = {
+            let registry = app
+                .world
+                .get_resource::<NodeComponentRegistry>()
+                .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
+            world_node::canonicalize_file(node_file, registry, want_scripts, project_root)?
+        };
+
+        let load = load_node_file_into_world(&mut app.world, &canonical)
+            .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
+        ui_bridge::hydrate_documents_from_project(&mut app.world, project_root);
+
+        #[cfg(feature = "editor-package-acacia-render")]
+        {
+            let (viewport_width, viewport_height) = self.viewport_size();
+            viewport::apply_to_world(&mut app.world, viewport_width, viewport_height, true);
+        }
+
+        let entity_count = load.all_entities.len();
+        logs.push(PlayLog::info(format!(
+            "Entered play mode: loaded {entity_count} entit{}.",
+            if entity_count == 1 { "y" } else { "ies" }
+        )));
+
+        let scripting = if want_scripts {
+            match Self::setup_scripting(&mut app, &scripts_dir) {
+                Ok(Some(state)) => {
+                    logs.push(PlayLog::info("Loaded C# scripts for play."));
+                    Some(state)
+                }
+                Ok(None) => {
+                    return Err(PlayError::backend(format!(
+                        "world contains authored scripts but no managed assembly was loaded from {}",
+                        scripts_dir.display()
+                    )));
+                }
+                Err(err) => {
+                    return Err(PlayError::backend(format!("C# scripts not loaded: {err}")))
+                }
+            }
+        } else {
+            None
+        };
+
+        self.session = Some(PlaySession {
+            app,
+            node_id: load.node_id,
+            node_name: load.node_name,
+            entities: load.all_entities,
+            #[cfg(feature = "editor-package-acacia-input")]
+            pending_input: input::PendingPlayInput::default(),
+            frame: 0,
+            scripting,
+        });
+
+        // Surface any C# logs emitted during attach (Awake/OnEnable run there).
+        if let Some(session) = self.session.as_mut() {
+            logs.extend(logs::drain_session_logs(session));
+        }
+        Ok(PlayStepResult { frame: 0, logs })
+    }
+
+    fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
+        for _ in 0..frames {
+            #[cfg(feature = "editor-package-acacia-render")]
+            let (viewport_width, viewport_height) = self.viewport_size();
+            #[cfg(feature = "editor-package-acacia-render")]
+            let resized = std::mem::take(&mut self.viewport_resized_pending);
+            let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+            #[cfg(feature = "editor-package-acacia-render")]
+            viewport::apply_to_world(
+                &mut session.app.world,
+                viewport_width,
+                viewport_height,
+                resized,
+            );
+            input::apply_pending_input(session);
+            // Stamp the frame number so captured logs carry it, then tick.
+            if session.scripting.is_some() {
+                set_current_frame(session.frame + 1);
+            }
+            let frame_no = session.frame + 1;
+            // Guard the tick: a panicking script must not abort the editor.
+            if let Err(panic) = session.app.update_guarded() {
+                // Tear the session down so `is_active()` becomes false and the
+                // host stops driving a world left mid-unwind, then surface the
+                // panic text to the caller (the host turns it into a non-crashing
+                // error response).
+                self.session = None;
+                return Err(PlayError::backend(format!(
+                    "script panic on frame {frame_no}: {}",
+                    panic.message
+                )));
+            }
+            session.frame += 1;
+            #[cfg(feature = "editor-package-acacia-render")]
+            viewport::clear_resize_flag(&mut session.app.world);
+        }
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        let logs = logs::drain_session_logs(session);
+        Ok(PlayStepResult {
+            frame: session.frame,
+            logs,
+        })
+    }
+
+    fn exit(&mut self) -> Result<(), PlayError> {
+        if let Some(session) = self.session.as_mut() {
+            if session.scripting.is_some() {
+                acacia_runtime::teardown_managed_play(&mut session.app.world).map_err(|err| {
+                    PlayError::backend(format!("managed play teardown failed: {err}"))
+                })?;
+            }
+        }
+        self.session = None;
+        Ok(())
+    }
+
+    fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
+        save_world_node(
+            &session.app.world,
+            session.node_id,
+            &session.node_name,
+            &session.entities,
+        )
+        .map_err(|err| PlayError::backend(format!("world snapshot failed: {err}")))
+    }
+
+    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        world_node::apply_to_live_world(&mut session.app.world, node)
+    }
+
+    fn reload_scripts(&mut self, _project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        script_reload::reload_scripts(session)
+    }
+
+    fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        script_command::send(session, script, field, value)
+    }
+
+    fn send_input(&mut self, keys: &[String]) -> Result<(), PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        input::queue_keyboard_held(session, keys)
+    }
+
+    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        input::queue_keyboard_text(session, text)
+    }
+
+    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        input::queue_pointer_held(session, x, y, buttons)
+    }
+
+    fn render_frame(
+        &mut self,
+        node_file: &NodeFile,
+        project_root: &Path,
+        width: u32,
+        height: u32,
+        output: &Path,
+    ) -> Result<RenderedFrame, PlayError> {
+        offscreen_render::render_frame(node_file, project_root, width, height, output)
+    }
+
+    fn bake_navmesh(
+        &mut self,
+        vertices: &[f32],
+        indices: &[u32],
+        params: &NavBakeParams,
+    ) -> Result<NavBakeReport, PlayError> {
+        navmesh::bake(vertices, indices, params)
+    }
+
+    fn is_active(&self) -> bool {
+        self.session.is_some()
+    }
+
+    fn scripts_loaded(&self) -> bool {
+        self.session
+            .as_ref()
+            .is_some_and(|session| session.scripting.is_some())
+    }
+}
+
+/// True when `dir` contains a CoreCLR `*.runtimeconfig.json`, i.e. a built
+/// managed script assembly is present to load.
+fn scripts_dir_has_runtime_config(dir: &Path) -> bool {
+    std::fs::read_dir(dir)
+        .map(|entries| {
+            entries.flatten().any(|entry| {
+                entry
+                    .file_name()
+                    .to_str()
+                    .is_some_and(|name| name.ends_with(".runtimeconfig.json"))
+            })
+        })
+        .unwrap_or(false)
+}

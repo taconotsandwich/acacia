@@ -234,7 +234,7 @@ partial class RefHolder : Acacia.Engine.AcaciaScript
 {
     public Acacia.Engine.Node TargetNode;
     public Acacia.Engine.Camera3D TargetCamera;
-    public Acacia.Engine.NodeAsset Prefab;
+    public Acacia.Engine.NodeAsset NodeAsset;
 }
 ";
 
@@ -277,7 +277,7 @@ partial class CameraHolder : Acacia.Engine.AcaciaScript
         string src = DiagnosticStubs + @"
 partial class AssetHolder : Acacia.Engine.AcaciaScript
 {
-    public Acacia.Engine.NodeAsset Prefab;
+    public Acacia.Engine.NodeAsset NodeAsset;
 }
 ";
         Assert.Empty(RunForAcacia002(src));
@@ -346,7 +346,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         Assert.Contains("[u8; 16]", generated);
         Assert.Contains("\"\"typeTag\"\":18", generated);
         // The bare-asset reference stays on the opaque path (no native field entry).
-        Assert.DoesNotContain("Prefab", generated);
+        Assert.DoesNotContain("NodeAsset", generated);
     }
 
     // ---- Byte-level round-trip through a runnable, compiled serializer (no native) ----
@@ -393,7 +393,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         object script = Activator.CreateInstance(tScript)!;
         tScript.GetField("TargetNode")!.SetValue(script, node);
         tScript.GetField("TargetCamera")!.SetValue(script, camera);
-        tScript.GetField("Prefab")!.SetValue(script, asset);
+        tScript.GetField("NodeAsset")!.SetValue(script, asset);
 
         // Serialize.
         byte[] bytes;
@@ -423,7 +423,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
 
         object? freshNode = tScript.GetField("TargetNode")!.GetValue(fresh);
         object? freshCam = tScript.GetField("TargetCamera")!.GetValue(fresh);
-        object? freshAsset = tScript.GetField("Prefab")!.GetValue(fresh);
+        object? freshAsset = tScript.GetField("NodeAsset")!.GetValue(fresh);
 
         Assert.NotNull(freshNode);
         Assert.NotNull(freshCam);
@@ -471,7 +471,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
 
         Assert.Null(tScript.GetField("TargetNode")!.GetValue(fresh));
         Assert.Null(tScript.GetField("TargetCamera")!.GetValue(fresh));
-        Assert.Null(tScript.GetField("Prefab")!.GetValue(fresh));
+        Assert.Null(tScript.GetField("NodeAsset")!.GetValue(fresh));
     }
 
     [Fact]
@@ -497,7 +497,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         object script = Activator.CreateInstance(tScript)!;
         tScript.GetField("TargetNode")!.SetValue(script, node);
         tScript.GetField("TargetCamera")!.SetValue(script, camera);
-        tScript.GetField("Prefab")!.SetValue(script, asset);
+        tScript.GetField("NodeAsset")!.SetValue(script, asset);
 
         byte[] bytes;
         using (var ms = new MemoryStream())
@@ -520,7 +520,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         // No throw on dangling targets; each resolves to null.
         Assert.Null(tScript.GetField("TargetNode")!.GetValue(fresh));
         Assert.Null(tScript.GetField("TargetCamera")!.GetValue(fresh));
-        Assert.Null(tScript.GetField("Prefab")!.GetValue(fresh));
+        Assert.Null(tScript.GetField("NodeAsset")!.GetValue(fresh));
     }
 
     /// <summary>

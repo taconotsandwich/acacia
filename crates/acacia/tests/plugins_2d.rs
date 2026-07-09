@@ -6,7 +6,7 @@ use acacia_core::AssetId;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
 use acacia_render::RenderPipeline;
-use acacia_sprite::{
+use acacia_render2d::{
     AnimationClip2D, Animator2D, Camera2D, IsometricSort, ParallaxLayer, ParallaxOffset,
     SortLayers, Sprite, SpriteRenderer2D, YSort,
 };
@@ -68,25 +68,25 @@ fn plugins_2d_registers_all_2d_components() {
 }
 
 #[test]
-fn plugins_2d_draws_tilemaps_before_sprites() {
+fn plugins_2d_registers_unified_render2d_feature() {
     let mut app = App::new();
     app.add_resource(RenderPipeline::new());
     app.add_plugins(Plugins2D);
 
     let pipeline = app.world.resource::<RenderPipeline>();
     let features: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
-    let tilemap = features
+    let render2d_count = features
         .iter()
-        .position(|id| *id == "acacia::tilemap")
-        .expect("Plugins2D should register the tilemap render feature");
-    let sprite = features
-        .iter()
-        .position(|id| *id == "acacia::sprite")
-        .expect("Plugins2D should register the sprite render feature");
+        .filter(|id| **id == "acacia::render2d")
+        .count();
 
+    assert_eq!(
+        render2d_count, 1,
+        "Plugins2D should register one unified 2D render feature; features: {features:?}"
+    );
     assert!(
-        tilemap < sprite,
-        "tilemaps must render before sprites when both target the 2D output; features: {features:?}"
+        !features.contains(&"acacia::tilemap"),
+        "Plugins2D should not register a separate tilemap render feature; features: {features:?}"
     );
 }
 

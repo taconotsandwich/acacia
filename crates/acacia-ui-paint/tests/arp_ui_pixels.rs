@@ -1,4 +1,4 @@
-use std::sync::OnceLock;
+use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, World};
@@ -6,12 +6,15 @@ use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
     TextureDimension, TextureHandle, TexturePool, TextureStore, TextureUsages,
 };
-use acacia_render::{Camera3D, CurrentRenderCamera, Projection, RenderFeature, RenderGraph};
-use acacia_sprite::{Camera2D, PixelsPerUnit, ScreenSize};
+use acacia_render::{
+    Camera3D, CurrentRenderCamera, CurrentRenderView, Projection, RenderFeature, RenderGraph,
+    RenderViewSpace,
+};
+use acacia_render2d::{build_view_projection, Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_ui_paint::{
     BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiOverlayDrawList,
-    UiOverlayFeature, UiPipelineRes, UiRectInstance, UiScreenCameraDrawList, UiScreenCameraFeature,
-    UiWorldSpaceDrawList, UiWorldSpaceFeature,
+    UiOverlayFeature, UiPipelineRes, UiRectInstance, UiScreenCameraAuthoringPreview,
+    UiScreenCameraDrawList, UiScreenCameraFeature, UiWorldSpaceDrawList, UiWorldSpaceFeature,
 };
 
 fn try_init_gpu() -> Option<&'static GpuDevice> {
@@ -39,6 +42,13 @@ fn try_init_gpu() -> Option<&'static GpuDevice> {
         }
     })
     .as_ref()
+}
+
+fn gpu_test_lock() -> MutexGuard<'static, ()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn create_depth_texture(
@@ -202,12 +212,14 @@ fn pixel_at(data: &[u8], width: u32, x: u32, y: u32) -> [u8; 4] {
 
 #[test]
 fn gpu_ui_overlay_rect_paints_over_ldr_pixels() {
+    let _guard = gpu_test_lock();
     let Some(gpu) = try_init_gpu() else { return };
     let width = 64u32;
     let height = 64u32;
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -251,8 +263,13 @@ fn gpu_ui_overlay_rect_paints_over_ldr_pixels() {
     let mut overlay = UiOverlayDrawList::new();
     overlay.entries.push(UiCanvasDrawEntry {
         entity: Entity::new(0, 1),
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: None,
+        world_placement: None,
+        view_index: 0,
+        layout_size: [width as f32, height as f32],
+        screen_rect: None,
         pixels_per_unit: 100.0,
         world_size: [1.0, 1.0],
         depth_test: true,
@@ -276,6 +293,7 @@ fn gpu_ui_overlay_rect_paints_over_ldr_pixels() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -296,14 +314,21 @@ fn gpu_ui_overlay_rect_paints_over_ldr_pixels() {
     );
 }
 
-#[test]
-fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
-    let Some(gpu) = try_init_gpu() else { return };
-    let width = 64u32;
-    let height = 64u32;
+fn screen_camera_rect_pixels_at(
+    depth_test: bool,
+    width: u32,
+    height: u32,
+    layout_size: [f32; 2],
+    screen_rect: Option<[i32; 4]>,
+    outside_xy: (u32, u32),
+    inside_xy: (u32, u32),
+) -> Option<([u8; 4], [u8; 4])> {
+    let _guard = gpu_test_lock();
+    let gpu = try_init_gpu()?;
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -325,8 +350,18 @@ fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
         wgpu::TextureFormat::Depth32Float,
     );
     let mut gpu_buffers = UiGpuBuffers::new();
-    gpu_buffers.ensure_buffers(gpu.device(), 1, 1, 0, 0, 0, &pipeline_res);
+    let view_index = if screen_rect.is_some() { 1 } else { 0 };
+    let view_count = view_index + 1;
+    gpu_buffers.ensure_buffers(gpu.device(), view_count, 1, 0, 0, 0, &pipeline_res);
     gpu_buffers.upload_view_matrix(gpu.queue(), width as f32, height as f32);
+    if view_index != 0 {
+        gpu_buffers.upload_orthographic_view_matrix_at(
+            gpu.queue(),
+            view_index,
+            layout_size[0],
+            layout_size[1],
+        );
+    }
 
     let mut draw_list = UiDrawList::new();
     draw_list.rect_instances.push(UiRectInstance {
@@ -346,13 +381,19 @@ fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
     gpu_buffers.upload_rect_instances(gpu.queue(), &draw_list.rect_instances);
 
     let mut camera_list = UiScreenCameraDrawList::new();
+    let camera_entity = Entity::new(0, 2);
     camera_list.entries.push(UiCanvasDrawEntry {
         entity: Entity::new(0, 1),
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
-        target_camera: None,
+        target_camera: Some(camera_entity),
+        world_placement: None,
+        view_index: view_index as u32,
+        layout_size,
+        screen_rect,
         pixels_per_unit: 100.0,
         world_size: [1.0, 1.0],
-        depth_test: true,
+        depth_test,
         face_camera: false,
         batch_start: 0,
         batch_count: 1,
@@ -360,7 +401,7 @@ fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
 
     let mut world = World::new();
     world.insert_resource(CurrentRenderCamera {
-        entity: None,
+        entity: Some(camera_entity),
         is_main: true,
         target_texture: None,
     });
@@ -382,6 +423,7 @@ fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -392,8 +434,21 @@ fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
         .expect("screen-camera UI graph should execute");
 
     let pixels = read_rgba8_texture(gpu, &textures, ldr, width, height);
-    let outside = pixel_at(&pixels, width, 8, 8);
-    let inside = pixel_at(&pixels, width, 28, 28);
+    let outside = pixel_at(&pixels, width, outside_xy.0, outside_xy.1);
+    let inside = pixel_at(&pixels, width, inside_xy.0, inside_xy.1);
+
+    Some((outside, inside))
+}
+
+fn screen_camera_rect_pixels(depth_test: bool) -> Option<([u8; 4], [u8; 4])> {
+    screen_camera_rect_pixels_at(depth_test, 64, 64, [64.0, 64.0], None, (8, 8), (28, 28))
+}
+
+#[test]
+fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
+    let Some((outside, inside)) = screen_camera_rect_pixels(true) else {
+        return;
+    };
 
     assert_eq!(outside, [0, 0, 0, 255]);
     assert!(
@@ -403,13 +458,221 @@ fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
 }
 
 #[test]
+fn gpu_ui_screen_camera_rect_without_depth_test_uses_depth_compatible_pipeline() {
+    let Some((outside, inside)) = screen_camera_rect_pixels(false) else {
+        return;
+    };
+
+    assert_eq!(outside, [0, 0, 0, 255]);
+    assert!(
+        inside[1] > 200 && inside[0] < 40 && inside[2] < 40 && inside[3] == 255,
+        "expected green screen-camera UI pixel, got {inside:?}"
+    );
+}
+
+#[test]
+fn gpu_ui_screen_camera_rect_respects_entry_screen_rect() {
+    let Some((outside, inside)) = screen_camera_rect_pixels_at(
+        true,
+        128,
+        64,
+        [64.0, 64.0],
+        Some([32, 0, 64, 64]),
+        (28, 28),
+        (60, 28),
+    ) else {
+        return;
+    };
+
+    assert_eq!(outside, [0, 0, 0, 255]);
+    assert!(
+        inside[1] > 200 && inside[0] < 40 && inside[2] < 40 && inside[3] == 255,
+        "expected green constrained screen-camera UI pixel, got {inside:?}"
+    );
+}
+
+fn targeted_screen_camera_pixel(
+    authoring_preview: bool,
+    insert_current_camera: bool,
+) -> Option<[u8; 4]> {
+    let _guard = gpu_test_lock();
+    let gpu = try_init_gpu()?;
+    let width = 64u32;
+    let height = 64u32;
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
+    let pipelines = PipelineCache::new();
+    let bind_groups = BindGroupStore::new();
+    let samplers = SamplerCache::new();
+
+    let ldr = create_rgba8_texture(
+        gpu,
+        &mut textures,
+        "ui_targeted_screen_camera_ldr",
+        width,
+        height,
+        TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
+    );
+    let depth = create_depth_texture(
+        gpu,
+        &mut textures,
+        "ui_targeted_screen_camera_depth",
+        width,
+        height,
+    );
+    fill_rgba8_texture(gpu, &textures, ldr, width, height, [0, 0, 0, 255]);
+
+    let pipeline_res = UiPipelineRes::new(
+        gpu,
+        wgpu::TextureFormat::Rgba8Unorm,
+        wgpu::TextureFormat::Depth32Float,
+    );
+    let mut gpu_buffers = UiGpuBuffers::new();
+    let screen_rect = authoring_preview.then_some([0, 0, width as i32, height as i32]);
+    let view_index = if screen_rect.is_some() { 1 } else { 0 };
+    gpu_buffers.ensure_buffers(gpu.device(), view_index + 1, 1, 0, 0, 0, &pipeline_res);
+    gpu_buffers.upload_view_matrix(gpu.queue(), width as f32, height as f32);
+    if view_index != 0 {
+        gpu_buffers.upload_orthographic_view_matrix_at(
+            gpu.queue(),
+            view_index,
+            width as f32,
+            height as f32,
+        );
+    }
+
+    let mut draw_list = UiDrawList::new();
+    draw_list.rect_instances.push(UiRectInstance {
+        position: [20.0, 20.0],
+        size: [20.0, 20.0],
+        color: [0.0, 1.0, 0.0, 1.0],
+        corner_radius: 0.0,
+        _padding: [0.0; 3],
+    });
+    draw_list.batches.push(UiBatch {
+        kind: BatchKind::Rect,
+        instance_start: 0,
+        instance_count: 1,
+        scissor: None,
+        image_key: None,
+    });
+    gpu_buffers.upload_rect_instances(gpu.queue(), &draw_list.rect_instances);
+
+    let mut world = World::new();
+    let editor_camera = world.spawn();
+    let authored_camera = world.spawn();
+    let mut camera_list = UiScreenCameraDrawList::new();
+    camera_list.entries.push(UiCanvasDrawEntry {
+        entity: Entity::new(0, 1),
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
+        sort_order: 0,
+        target_camera: Some(authored_camera),
+        world_placement: None,
+        view_index: view_index as u32,
+        layout_size: [width as f32, height as f32],
+        screen_rect,
+        pixels_per_unit: 100.0,
+        world_size: [1.0, 1.0],
+        depth_test: true,
+        face_camera: false,
+        batch_start: 0,
+        batch_count: 1,
+    });
+
+    if insert_current_camera {
+        world.insert_resource(CurrentRenderCamera {
+            entity: Some(editor_camera),
+            is_main: true,
+            target_texture: None,
+        });
+    }
+    if authoring_preview {
+        let mut preview = UiScreenCameraAuthoringPreview::default();
+        preview.set_main_target(
+            authored_camera,
+            [0, 0, width as i32, height as i32],
+            [width, height],
+            1.0,
+        );
+        world.insert_resource(preview);
+    }
+    world.insert_resource(pipeline_res);
+    world.insert_resource(gpu_buffers);
+    world.insert_resource(draw_list);
+    world.insert_resource(camera_list);
+
+    let mut graph = RenderGraph::new(width, height);
+    graph.import_texture("ldr", ldr);
+    graph.import_texture("depth", depth);
+    graph.add_pass("clear_depth", |b| {
+        b.write_depth("depth", wgpu::TextureFormat::Depth32Float);
+    });
+    UiScreenCameraFeature.build(&mut graph, &world);
+    graph.set_output("ldr");
+
+    graph
+        .execute_with_world(
+            gpu,
+            &mut pool,
+            &mut buffer_pool,
+            &mut textures,
+            &mut buffers,
+            &pipelines,
+            &bind_groups,
+            &samplers,
+            &world,
+        )
+        .expect("targeted screen-camera UI graph should execute");
+
+    let pixels = read_rgba8_texture(gpu, &textures, ldr, width, height);
+    Some(pixel_at(&pixels, width, 28, 28))
+}
+
+#[test]
+fn gpu_ui_screen_camera_targeted_entry_is_filtered_without_authoring_preview() {
+    let Some(inside) = targeted_screen_camera_pixel(false, true) else {
+        return;
+    };
+
+    assert_eq!(inside, [0, 0, 0, 255]);
+}
+
+#[test]
+fn gpu_ui_screen_camera_authoring_preview_paints_targeted_entry() {
+    let Some(inside) = targeted_screen_camera_pixel(true, true) else {
+        return;
+    };
+
+    assert!(
+        inside[1] > 200 && inside[0] < 40 && inside[2] < 40 && inside[3] == 255,
+        "expected green targeted screen-camera UI pixel, got {inside:?}"
+    );
+}
+
+#[test]
+fn gpu_ui_screen_camera_authoring_preview_paints_without_current_3d_camera() {
+    let Some(inside) = targeted_screen_camera_pixel(true, false) else {
+        return;
+    };
+
+    assert!(
+        inside[1] > 200 && inside[0] < 40 && inside[2] < 40 && inside[3] == 255,
+        "expected green 2D authoring screen-camera UI pixel, got {inside:?}"
+    );
+}
+
+#[test]
 fn gpu_ui_world_space_rect_uses_canvas_transform() {
+    let _guard = gpu_test_lock();
     let Some(gpu) = try_init_gpu() else { return };
     let width = 64u32;
     let height = 64u32;
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -459,8 +722,13 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
     let canvas_entity = world.spawn();
     world_list.entries.push(UiCanvasDrawEntry {
         entity: canvas_entity,
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: None,
+        world_placement: Some(canvas_entity),
+        view_index: 1,
+        layout_size: [64.0, 64.0],
+        screen_rect: None,
         pixels_per_unit: 32.0,
         world_size: [2.0, 2.0],
         depth_test: true,
@@ -469,27 +737,23 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
         batch_count: 1,
     });
 
-    world.add_component(
-        camera_entity,
-        Camera3D {
-            projection: Projection::Perspective {
-                fov_y: std::f32::consts::FRAC_PI_2,
-                aspect: 1.0,
-                near: 0.1,
-                far: 100.0,
-            },
-            ..Default::default()
+    let camera = Camera3D {
+        projection: Projection::Perspective {
+            fov_y: std::f32::consts::FRAC_PI_2,
+            aspect: 1.0,
+            near: 0.1,
+            far: 100.0,
         },
-    );
+        ..Default::default()
+    };
+    world.add_component(camera_entity, camera.clone());
     // The camera looks along +Z; rotate 180 deg about up to reproduce the old
     // -Z-facing view so the world-space canvas (at -Z) projects to the same pixels.
-    world.add_component(
-        camera_entity,
-        GlobalTransform3D {
-            rotation: glam::Quat::from_rotation_y(std::f32::consts::PI),
-            ..GlobalTransform3D::identity()
-        },
-    );
+    let camera_transform = GlobalTransform3D {
+        rotation: glam::Quat::from_rotation_y(std::f32::consts::PI),
+        ..GlobalTransform3D::identity()
+    };
+    world.add_component(camera_entity, camera_transform);
     world.add_component(
         canvas_entity,
         GlobalTransform3D {
@@ -502,6 +766,12 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
         is_main: true,
         target_texture: None,
     });
+    world.insert_resource(CurrentRenderView::from_camera3d(
+        camera_entity,
+        &camera,
+        &camera_transform,
+    ));
+    world.insert_resource(ScreenSize { width, height });
     world.insert_resource(pipeline_res);
     world.insert_resource(gpu_buffers);
     world.insert_resource(draw_list);
@@ -520,6 +790,7 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -542,12 +813,14 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
 
 #[test]
 fn gpu_ui_world_space_rect_uses_canvas_transform_2d_without_3d_camera() {
+    let _guard = gpu_test_lock();
     let Some(gpu) = try_init_gpu() else { return };
     let width = 64u32;
     let height = 64u32;
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -594,10 +867,21 @@ fn gpu_ui_world_space_rect_uses_canvas_transform_2d_without_3d_camera() {
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
 
     let camera_entity = world.spawn();
-    world.add_component(camera_entity, Camera2D::default());
-    world.add_component(camera_entity, GlobalTransform2D::identity());
-    world.insert_resource(ScreenSize { width, height });
-    world.insert_resource(PixelsPerUnit(32.0));
+    let camera = Camera2D::default();
+    let camera_transform = GlobalTransform2D::identity();
+    let screen = ScreenSize { width, height };
+    let ppu = PixelsPerUnit(32.0);
+    world.add_component(camera_entity, camera);
+    world.add_component(camera_entity, camera_transform);
+    world.insert_resource(screen);
+    world.insert_resource(ppu);
+    world.insert_resource(CurrentRenderView {
+        entity: Some(camera_entity),
+        space: RenderViewSpace::World2D,
+        view_projection: build_view_projection(&camera, camera_transform.position, &screen, &ppu),
+        camera_rotation: glam::Quat::IDENTITY,
+        target_texture: None,
+    });
 
     let canvas_entity = world.spawn();
     world.add_component(canvas_entity, GlobalTransform2D::identity());
@@ -605,8 +889,13 @@ fn gpu_ui_world_space_rect_uses_canvas_transform_2d_without_3d_camera() {
     let mut world_list = UiWorldSpaceDrawList::new();
     world_list.entries.push(UiCanvasDrawEntry {
         entity: canvas_entity,
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: None,
+        world_placement: Some(canvas_entity),
+        view_index: 1,
+        layout_size: [64.0, 64.0],
+        screen_rect: None,
         pixels_per_unit: 32.0,
         world_size: [2.0, 2.0],
         depth_test: true,
@@ -633,6 +922,7 @@ fn gpu_ui_world_space_rect_uses_canvas_transform_2d_without_3d_camera() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,

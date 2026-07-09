@@ -684,12 +684,38 @@ impl FfiFfiRenderMode {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiFfiCanvasScaleMode(pub u8);
+
+impl FfiFfiCanvasScaleMode {
+    pub const CONSTANT_PIXEL_SIZE: Self = Self(0);
+    pub const SCALE_WITH_SCREEN_SIZE: Self = Self(1);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiFfiCanvasScreenMatchMode(pub u8);
+
+impl FfiFfiCanvasScreenMatchMode {
+    pub const MATCH_WIDTH_OR_HEIGHT: Self = Self(0);
+    pub const EXPAND: Self = Self(1);
+    pub const SHRINK: Self = Self(2);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiFfiUiCanvas {
     pub document_id: [u8; 16],
     pub render_mode: u8,
+    pub scale_mode: u8,
+    pub target_window: u64,
     pub sort_order: i32,
     pub target_camera: u64,
+    pub world_placement: u64,
+    pub reference_resolution_x: f32,
+    pub reference_resolution_y: f32,
+    pub screen_match_mode: u8,
+    pub match_width_or_height: f32,
     pub pixels_per_unit: f32,
     pub world_size_x: f32,
     pub world_size_y: f32,
@@ -708,5 +734,47 @@ pub struct FfiFfiUiEvent {
     pub dx: f32,
     pub dy: f32,
     pub button: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiVideoPlayer {
+    pub time: f64,
+    pub length: f64,
+    pub texture: u64,
+    pub speed: f32,
+    pub frame_rate: f32,
+    pub frame: u32,
+    pub frame_count: u32,
+    pub width: u32,
+    pub height: u32,
+    pub looping: u8,
+    pub render_mode: u8,
+    pub desired_state: u8,
+    pub state: u8,
+    pub has_clip: u8,
+    pub is_prepared: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiVideoEvent {
+    pub entity: u64,
+    pub dom_index: u32,
+    pub event_type: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiWindowDescriptor {
+    pub title_ptr: *const u8,
+    pub title_len: i32,
+    pub width: i32,
+    pub height: i32,
+    pub resizable: u8,
+    pub mode: u8,
+    pub vsync: u8,
+    pub cursor_visible: u8,
+    pub cursor_lock_mode: u8,
 }
 

@@ -50,6 +50,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::components::{Terrain, TerrainTile, TileState};
 use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
+use crate::hole_mask::HOLE_SENTINEL_HEIGHT;
 use crate::query::sample_height_nearest;
 
 /// Resolve the per-terrain `collision_resolution` setting against the
@@ -85,12 +86,6 @@ pub fn resolve_collision_resolution(requested: u32, source_resolution: u32) -> u
     }
     requested.min(source_resolution)
 }
-
-/// Sentinel height value substituted for hole vertices. Rapier treats
-/// any vertex at this value as non-collidable, matching the spec's
-/// §7 "Collision Resolution" guidance ("hole vertices are set to a
-/// sentinel height in the Rapier `HeightField`").
-pub(crate) const HOLE_SENTINEL_HEIGHT: f32 = f32::MIN;
 
 /// Marker placed on a tile entity once its physics collider is live.
 ///

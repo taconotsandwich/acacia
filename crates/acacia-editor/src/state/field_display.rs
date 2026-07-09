@@ -1,0 +1,104 @@
+use acacia_api_desc::{DescriptorValue, FieldType};
+
+use super::value_format::format_f32;
+
+pub fn format_component_field(
+    ty: &FieldType,
+    stored: Option<&toml::Value>,
+    default: Option<&DescriptorValue>,
+) -> String {
+    if let Some(value) = stored {
+        format_component_toml(ty, value)
+    } else if let Some(default) = default {
+        format_component_json(ty, &default.0)
+    } else {
+        String::new()
+    }
+}
+
+/// A field's scalar or vector components are `f32`-origin (declared `F32`, or
+/// packed into a `Vec2`/`Vec3`/`Vec4`/`Quat`/`Color`) when this is true. Those
+/// values round-trip through an `f64` TOML/JSON slot, which surfaces long tails
+/// of binary-conversion noise (e.g. FOV's `60.000003814697266`); format them
+/// with the same fixed `{:.3}` precision the Transform fields use instead of
+/// the bare `to_string()` other scalar types keep.
+fn is_f32_valued(ty: &FieldType) -> bool {
+    matches!(
+        ty,
+        FieldType::F32
+            | FieldType::Vec2
+            | FieldType::Vec3
+            | FieldType::Vec4
+            | FieldType::Quat
+            | FieldType::Color
+    )
+}
+
+pub fn format_component_toml(ty: &FieldType, value: &toml::Value) -> String {
+    if is_f32_valued(ty) {
+        return match value.as_array() {
+            Some(items) => items
+                .iter()
+                .map(f32_toml_string)
+                .collect::<Vec<_>>()
+                .join(", "),
+            None => f32_toml_string(value),
+        };
+    }
+    scalar_toml_string(value)
+}
+
+pub(super) fn scalar_toml_string(value: &toml::Value) -> String {
+    match value {
+        toml::Value::String(text) => text.clone(),
+        toml::Value::Integer(number) => number.to_string(),
+        toml::Value::Float(number) => number.to_string(),
+        toml::Value::Boolean(flag) => flag.to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// Like [`scalar_toml_string`] but formats a `Float` with the fixed `{:.3}`
+/// Transform-field precision instead of the raw `f64` decimal expansion.
+fn f32_toml_string(value: &toml::Value) -> String {
+    match value {
+        toml::Value::Float(number) => format_f32(*number as f32),
+        other => scalar_toml_string(other),
+    }
+}
+
+fn format_component_json(ty: &FieldType, value: &serde_json::Value) -> String {
+    if is_f32_valued(ty) {
+        return match value.as_array() {
+            Some(items) => items
+                .iter()
+                .map(f32_json_string)
+                .collect::<Vec<_>>()
+                .join(", "),
+            None => f32_json_string(value),
+        };
+    }
+    scalar_json_string(value)
+}
+
+fn scalar_json_string(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::String(text) => text.clone(),
+        serde_json::Value::Number(number) => number.to_string(),
+        serde_json::Value::Bool(flag) => flag.to_string(),
+        serde_json::Value::Null => String::new(),
+        other => other.to_string(),
+    }
+}
+
+/// Like [`scalar_json_string`] but formats a `Number` with the fixed `{:.3}`
+/// Transform-field precision instead of `serde_json`'s raw decimal expansion.
+fn f32_json_string(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::Number(number) => match number.as_f64() {
+            Some(number) => format_f32(number as f32),
+            None => scalar_json_string(value),
+        },
+        other => scalar_json_string(other),
+    }
+}

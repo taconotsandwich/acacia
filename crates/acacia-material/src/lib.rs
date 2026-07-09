@@ -1,6 +1,7 @@
 pub mod advanced_plugin;
 pub mod bindless;
 pub mod camera_uniforms;
+pub mod cutscene_feature;
 pub mod decal_feature;
 pub mod draw;
 pub mod features;
@@ -21,6 +22,7 @@ pub mod pbr_plugin;
 pub mod plugin;
 pub mod shadow_feature;
 pub mod skybox_feature;
+pub mod skybox_load;
 pub mod sort_key;
 pub mod stylized;
 pub mod systems;
@@ -29,6 +31,7 @@ pub mod unlit;
 pub use advanced_plugin::{AdvancedRenderingConfig, AdvancedRenderingPlugin};
 pub use bindless::{BindlessTextures, MaterialParams, BINDLESS_GROUP, DEFAULT_BINDLESS_CAPACITY};
 pub use camera_uniforms::{CameraUniformBuffer, CameraUniforms};
+pub use cutscene_feature::VideoCutsceneFeature;
 pub use decal_feature::DecalFeature;
 pub use draw::{
     create_model_bind_group, create_model_bind_group_layout, BindlessDraw,
@@ -57,7 +60,7 @@ pub use instance_gpu_buffer::{
 pub use light_buffer::{GpuLight, LightBuffer, MAX_LIGHTS};
 pub use lit::{LitMaterial, LitMaterialUniforms, LitPipelineRes};
 pub use lit_plugin::{prepare_lights, LitPlugin};
-pub use loader::{MaterialLoader, PbrMaterialLoader};
+pub use loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 pub use material::{
     AlphaMode, Material, MaterialGpuSignature, MaterialPassInfo, MaterialPassMask,
     MaterialPipelineKind, MaterialStore,
@@ -71,6 +74,7 @@ pub use shadow_feature::{
     ShadowFeature,
 };
 pub use skybox_feature::{SkyboxFeature, SkyboxParams, SkyboxPipelineRes};
+pub use skybox_load::{load_skybox_cubemap, SkyboxCubemapConfig, SkyboxLoadState};
 pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};
 pub use systems::{collect_draw_lists, prepare_camera_uniforms, render_pipeline_system};

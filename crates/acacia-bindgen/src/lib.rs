@@ -3,8 +3,12 @@ pub mod emit_c_header;
 pub mod emit_csharp;
 pub mod emit_layout_hashes;
 pub mod emit_rust;
+pub mod emit_timeline;
+pub mod emit_web_bridge;
 pub mod loader;
 pub mod schema;
+pub mod timeline_loader;
+pub mod timeline_validate;
 pub mod type_size;
 pub mod validate;
 

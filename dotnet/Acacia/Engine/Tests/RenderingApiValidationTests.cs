@@ -198,10 +198,10 @@ public class RenderingApiValidationTests
     [Fact]
     public void AcaciaRendererAsset_RejectsInvalidTypedValues()
     {
-        var renderer = new AcaciaRendererAsset();
+        var renderer = new AcaciaRenderer3DAsset();
 
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.RenderingPath = (AcaciaRenderingPath)255);
+            () => renderer.RenderingPath = (AcaciaRenderer3DPath)255);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => renderer.HdrFormat = (AcaciaHdrRenderTargetFormat)255);
         Assert.Throws<ArgumentOutOfRangeException>(
@@ -362,7 +362,14 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => canvas.Mode = (RenderMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => UICanvas.Add(TestEntity(71), Guid.NewGuid(), (RenderMode)255));
+            () => UICanvas.Add(
+                TestEntity(71),
+                Guid.NewGuid(),
+                (RenderMode)255,
+                CanvasScaleMode.ConstantPixelSize,
+                new Vector2(960.0f, 540.0f),
+                CanvasScreenMatchMode.MatchWidthOrHeight,
+                0.5f));
     }
 
     [Fact]

@@ -10,9 +10,28 @@ use acacia_ui_text::ShapedText;
 
 use acacia_ui_style::Stylesheet;
 
+use crate::css_loader::ExternalStylesheet;
 use crate::document::UIDocument;
 use crate::dom::DomTree;
 use crate::geometry_cache::GeometryCache;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TextMeasureKey {
+    /// DOM node index whose text was measured.
+    pub node_index: u32,
+    /// Candidate wrap width rounded to the nearest pixel.
+    pub width_bucket: u32,
+    /// Text content used for shaping.
+    pub text: String,
+    /// Requested CSS font family.
+    pub font_family: String,
+    /// `f32::to_bits` representation of CSS font size.
+    pub font_size_bits: u32,
+    /// CSS font weight.
+    pub font_weight: u16,
+    /// `f32::to_bits` representation of CSS line height multiplier.
+    pub line_height_bits: u32,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -98,6 +117,7 @@ impl Default for UiDocumentAssets {
 pub struct UiFontAssets {
     pub handles: HashMap<AssetId, Handle<BinaryAsset>>,
     pub registered: HashMap<AssetId, bool>,
+    pub catalog_scanned: bool,
 }
 
 impl Resource for UiFontAssets {}
@@ -107,6 +127,7 @@ impl UiFontAssets {
         Self {
             handles: HashMap::new(),
             registered: HashMap::new(),
+            catalog_scanned: false,
         }
     }
 }
@@ -121,13 +142,44 @@ pub struct UICanvasState {
     pub dom: DomTree,
     pub layout_tree: LayoutTree,
     pub paint_list: PaintList,
+    /// Final shaped text per DOM node index, shaped at the node's final layout
+    /// width. Consumed by the paint path.
     pub shaped_text: HashMap<u32, ShapedText>,
+    /// Measure key that produced the current paint-facing shape per DOM node.
+    /// Lets dirty layout passes keep an unchanged final shape in place without
+    /// cloning and dropping all glyph lines again.
+    pub shaped_text_keys: HashMap<u32, TextMeasureKey>,
+    /// Shape key whose glyph UVs and atlas offsets have already been resolved.
+    /// Prevents repeated paint-dirty passes from reapplying atlas offsets to
+    /// an unchanged stored shape.
+    pub shaped_text_atlas_keys: HashMap<u32, TextMeasureKey>,
+    /// Measure-time shaping cache keyed by DOM node, width bucket, and the
+    /// text/font inputs that affect shaping. A width bucket is the candidate
+    /// width rounded to the nearest pixel (see `width_bucket` in
+    /// `systems.rs`). Repeated measure probes with identical text/font/wrap
+    /// inputs reuse the cached shape instead of re-shaping.
+    pub measure_cache: HashMap<TextMeasureKey, ShapedText>,
     pub stylesheets: Vec<Stylesheet>,
+    /// External stylesheet catalog keys resolved from `<link>` hrefs that have
+    /// not yet been requested from the asset server.
+    pub pending_css_keys: Vec<String>,
+    /// Requested `ExternalStylesheet` handles awaiting load. Polled each frame;
+    /// once loaded their stylesheets are appended to `stylesheets`.
+    pub css_handles: Vec<Handle<ExternalStylesheet>>,
     pub needs_full_rebuild: bool,
+    pub last_layout_size: Option<[f32; 2]>,
     pub render_mode: crate::canvas::RenderMode,
+    pub scale_mode: crate::canvas::CanvasScaleMode,
+    pub target_window: acacia_window::WindowId,
     pub sort_order: i32,
-    /// Camera entity for `ScreenSpaceCamera` mode. `None` uses the main camera.
+    /// Camera entity for `ScreenSpaceCamera` mode. Required for screen-space
+    /// camera canvases; overlay and world-space canvases ignore it.
     pub target_camera: Option<acacia_core::Entity>,
+    /// Placement entity for `WorldSpace` mode.
+    pub world_placement: Option<acacia_core::Entity>,
+    pub reference_resolution: [f32; 2],
+    pub screen_match_mode: crate::canvas::CanvasScreenMatchMode,
+    pub match_width_or_height: f32,
     pub pixels_per_unit: f32,
     pub world_size: [f32; 2],
     pub depth_test: bool,

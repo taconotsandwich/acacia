@@ -30,6 +30,7 @@ use crate::resources::PhysicsWorld2D;
 #[derive(Default)]
 pub struct CharacterMotionBuffer2D {
     pub(crate) motions: Vec<(Entity, Vec2)>,
+    pub(crate) motion_map: HashMap<Entity, Vec2>,
 }
 
 impl CharacterMotionBuffer2D {
@@ -42,7 +43,9 @@ impl CharacterMotionBuffer2D {
     }
 
     pub fn drain(&mut self) -> Vec<(Entity, Vec2)> {
-        std::mem::take(&mut self.motions)
+        let mut drained = Vec::with_capacity(self.motions.len());
+        drained.extend(self.motions.drain(..));
+        drained
     }
 
     pub fn len(&self) -> usize {
@@ -55,6 +58,14 @@ impl CharacterMotionBuffer2D {
 }
 
 impl Resource for CharacterMotionBuffer2D {}
+
+fn aggregate_character_motions_2d(buffer: &mut CharacterMotionBuffer2D) {
+    buffer.motion_map.clear();
+    for (entity, motion) in buffer.motions.drain(..) {
+        let entry = buffer.motion_map.entry(entity).or_insert(Vec2::ZERO);
+        *entry += motion;
+    }
+}
 
 fn shape_to_query(shape: &CharacterShape2D) -> QueryShape2D {
     match shape {
@@ -247,16 +258,13 @@ pub fn character_move_2d(
     mut motion_buffer: ResMut<CharacterMotionBuffer2D>,
     physics_worlds: ResMut<PhysicsWorlds2D>,
 ) {
-    let motions: Vec<(Entity, Vec2)> = motion_buffer.motions.drain(..).collect();
-
-    let mut motion_map: HashMap<Entity, Vec2> = HashMap::new();
-    for (entity, motion) in motions {
-        let entry = motion_map.entry(entity).or_insert(Vec2::ZERO);
-        *entry += motion;
-    }
+    aggregate_character_motions_2d(&mut motion_buffer);
 
     for (entity, controller, transform, rb) in query.iter_mut() {
-        let motion = motion_map.remove(&entity).unwrap_or(Vec2::ZERO);
+        let motion = motion_buffer
+            .motion_map
+            .remove(&entity)
+            .unwrap_or(Vec2::ZERO);
 
         // Route to the body's world. Default world 0 if no Rigidbody2D
         // (the controller can still resolve against an empty world).
@@ -297,6 +305,7 @@ pub fn character_move_2d(
 
         transform.position = new_position;
     }
+    motion_buffer.motion_map.clear();
 }
 
 #[cfg(test)]
@@ -320,13 +329,44 @@ mod tests {
     }
 
     #[test]
+    fn aggregate_character_motions_reuses_scratch_map() {
+        let mut buffer = CharacterMotionBuffer2D::new();
+        let first = Entity::new(1, 1);
+        let second = Entity::new(2, 1);
+        buffer.add_motion(first, Vec2::X);
+        buffer.add_motion(first, Vec2::Y);
+        buffer.add_motion(second, Vec2::NEG_X);
+
+        aggregate_character_motions_2d(&mut buffer);
+        let motions_capacity = buffer.motions.capacity();
+        let map_capacity = buffer.motion_map.capacity();
+        assert!(buffer.motions.is_empty());
+        assert!(motions_capacity >= 3);
+        assert!(map_capacity >= 2);
+        assert_eq!(buffer.motion_map.get(&first), Some(&(Vec2::X + Vec2::Y)));
+        assert_eq!(buffer.motion_map.get(&second), Some(&Vec2::NEG_X));
+
+        buffer.motion_map.clear();
+        buffer.add_motion(first, Vec2::NEG_Y);
+        buffer.add_motion(second, Vec2::X);
+        aggregate_character_motions_2d(&mut buffer);
+        assert_eq!(buffer.motions.capacity(), motions_capacity);
+        assert_eq!(buffer.motion_map.capacity(), map_capacity);
+        assert_eq!(buffer.motion_map.get(&first), Some(&Vec2::NEG_Y));
+        assert_eq!(buffer.motion_map.get(&second), Some(&Vec2::X));
+    }
+
+    #[test]
     fn drain_clears_buffer() {
         let mut buffer = CharacterMotionBuffer2D::new();
+        buffer.motions.reserve(4);
+        let capacity = buffer.motions.capacity();
         let e = Entity::new(1, 1);
         buffer.add_motion(e, Vec2::X);
         let entries = buffer.drain();
         assert_eq!(entries.len(), 1);
         assert!(buffer.is_empty());
+        assert_eq!(buffer.motions.capacity(), capacity);
     }
 
     #[test]

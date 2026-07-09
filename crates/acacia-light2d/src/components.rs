@@ -116,7 +116,7 @@ impl Resource for Light2DActive {}
 /// read by `prepare_lights_2d` for point-light CPU culling and by the light2d
 /// render feature for GPU world-position reconstruction.
 ///
-/// `acacia-sprite` depends on `acacia-light2d`, so this resource lives here
+/// `acacia-render2d` depends on `acacia-light2d`, so this resource lives here
 /// (upstream) and is written there (downstream). When `Light2DActive` is not
 /// in the world the sprite prep system skips writing it. When no `Camera2D`
 /// exists `prepare_lights_2d` falls back to "include all point lights" rather

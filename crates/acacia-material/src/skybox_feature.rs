@@ -89,6 +89,19 @@ impl RenderFeature for SkyboxFeature {
     }
 }
 
+/// Depth state for the skybox pipeline. The shader emits clip depth 1.0
+/// (the far plane), so LessEqual passes only where no geometry wrote a
+/// closer depth; Always here would paint the sky over the whole frame.
+fn skybox_depth_stencil(depth_format: wgpu::TextureFormat) -> wgpu::DepthStencilState {
+    wgpu::DepthStencilState {
+        format: depth_format,
+        depth_write_enabled: false,
+        depth_compare: wgpu::CompareFunction::LessEqual,
+        stencil: wgpu::StencilState::default(),
+        bias: wgpu::DepthBiasState::default(),
+    }
+}
+
 /// ECS resource holding the GPU pipeline and bind group for the skybox pass.
 ///
 /// Created at initialization time when the GPU device is available and a
@@ -102,6 +115,12 @@ pub struct SkyboxPipelineRes {
 }
 
 impl Resource for SkyboxPipelineRes {}
+
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for SkyboxPipelineRes {}
+
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for SkyboxPipelineRes {}
 
 /// GPU-side uniform for skybox parameters. Must match the WGSL `SkyboxParams` struct.
 #[repr(C)]
@@ -244,13 +263,7 @@ impl SkyboxPipelineRes {
                     topology: wgpu::PrimitiveTopology::TriangleList,
                     ..Default::default()
                 },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: depth_format,
-                    depth_write_enabled: false,
-                    depth_compare: wgpu::CompareFunction::Always,
-                    stencil: wgpu::StencilState::default(),
-                    bias: wgpu::DepthBiasState::default(),
-                }),
+                depth_stencil: Some(skybox_depth_stencil(depth_format)),
                 multisample: wgpu::MultisampleState {
                     count: sample_count,
                     ..Default::default()
@@ -361,6 +374,13 @@ mod tests {
             names,
             vec!["unlit_forward", "skybox", "tonemap", "composite"]
         );
+    }
+
+    #[test]
+    fn skybox_depth_test_keeps_geometry_in_front() {
+        let state = skybox_depth_stencil(wgpu::TextureFormat::Depth32Float);
+        assert_eq!(state.depth_compare, wgpu::CompareFunction::LessEqual);
+        assert!(!state.depth_write_enabled);
     }
 
     #[test]

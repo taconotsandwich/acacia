@@ -339,6 +339,7 @@ fn run_frames(gpu: &GpuDevice, frames: &[Frame], history_weight: f32) -> Vec<[f3
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -429,6 +430,7 @@ fn run_frames(gpu: &GpuDevice, frames: &[Frame], history_weight: f32) -> Vec<[f3
             .execute_with_world(
                 gpu,
                 &mut pool,
+                &mut buffer_pool,
                 &mut textures,
                 &mut buffers,
                 &pipelines,

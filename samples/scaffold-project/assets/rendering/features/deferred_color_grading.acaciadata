@@ -1,0 +1,8 @@
+type = "AcaciaColorGradingFeature"
+order = 8
+mode = 1
+post_exposure = 0.0
+contrast = 1.0
+saturation = 1.0
+temperature = 0.0
+tint = 0.0

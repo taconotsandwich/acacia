@@ -1,0 +1,152 @@
+use std::path::Path;
+
+use acacia_api_desc::{FieldDescriptor, FieldType};
+
+use super::value_format::{read_settings_table, settings_csv_slots};
+
+/// Map a [`FieldType`] to the widget kind the inspector renders, the enum
+/// variants (empty unless the type is an enum), and whether the row is editable.
+/// Inline-uneditable types (`Table`/`Array`/`Bytes`/`Custom`) degrade to a
+/// read-only "none" row so their presence is never hidden.
+pub(crate) fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String>, bool) {
+    match ty {
+        FieldType::Bool => ("bool", Vec::new(), true),
+        FieldType::Enum { variants } => ("enum", variants.clone(), true),
+        // Unsigned integers render through a digit-only integer field: the type
+        // cannot hold a sign or fraction, so the widget rejects both up front
+        // instead of leaving them to fail at commit time. Signed integers keep
+        // the free-text field (a leading minus must stay typeable) and the
+        // commit parse still enforces whole numbers.
+        FieldType::U32 | FieldType::U64 => ("int", Vec::new(), true),
+        FieldType::I32 | FieldType::I64 | FieldType::F32 | FieldType::F64 | FieldType::String => {
+            ("text", Vec::new(), true)
+        }
+        FieldType::Vec2 => ("vec2", Vec::new(), true),
+        FieldType::Vec3 => ("vec3", Vec::new(), true),
+        FieldType::Vec4 => ("vec4", Vec::new(), true),
+        FieldType::Quat => ("quat", Vec::new(), true),
+        FieldType::Color => ("color", Vec::new(), true),
+        FieldType::AssetRef { .. } => ("asset", Vec::new(), true),
+        FieldType::EntityRef => ("node", Vec::new(), true),
+        FieldType::Table { .. }
+        | FieldType::Array { .. }
+        | FieldType::Bytes
+        | FieldType::Custom { .. } => ("none", Vec::new(), false),
+    }
+}
+
+/// The number of distinct layers a 32-bit layer mask addresses, and the number
+/// of name slots the editor resolves for the layer-mask checklist (one per bit).
+pub(crate) const LAYER_COUNT: usize = 32;
+
+/// If `field` carries the `Flags` attribute (set by the builtin layer-mask
+/// descriptors and the C# `[Flags]` mapping), return the attribute-supplied
+/// names, otherwise `None`. The names list is `Some(empty)` when the attribute
+/// is a bare marker (the builtin masks), which signals the inspector to fall
+/// back to project-authored layer names; a C# `[Flags(names: [...])]` field
+/// carries explicit names that take precedence.
+pub fn flags_attribute_names(field: &FieldDescriptor) -> Option<Vec<String>> {
+    let attribute = field
+        .attributes
+        .iter()
+        .find(|attribute| attribute.name == "Flags")?;
+    let names = attribute
+        .arguments
+        .get("names")
+        .and_then(|value| value.as_array())
+        .map(|array| {
+            array
+                .iter()
+                .filter_map(|value| value.as_str().map(str::to_string))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    Some(names)
+}
+
+/// Like [`editor_kind_for_field`] but consults the descriptor's attributes
+/// first: a `U32` field flagged as a 32-bit bitmask (the physics layer masks,
+/// the `Layers` membership mask, and any C# `[Flags]` field) renders through
+/// the layer-mask checklist ("flags") rather than the digit-only integer widget.
+/// Every other field defers to the type-only mapping.
+pub fn editor_kind_for_descriptor_field(
+    field: &FieldDescriptor,
+) -> (&'static str, Vec<String>, bool) {
+    if matches!(field.ty, FieldType::U32 | FieldType::U64) && flags_attribute_names(field).is_some()
+    {
+        return ("flags", Vec::new(), true);
+    }
+    editor_kind_for_field(&field.ty)
+}
+
+/// Resolve the 32 layer names the mask checklist labels its rows with. Authored
+/// slots (`ProjectSettings/layers.acaciadata`, `layer_names` CSV) win where
+/// non-empty; `attribute_names` (a C# `[Flags(names: [...])]` field) fill in
+/// next; any slot still empty falls back to `Layer N`. This keeps the checklist
+/// usable even with no `layers.acaciadata` at all.
+pub fn resolve_layer_names(project_dir: &Path, attribute_names: &[String]) -> Vec<String> {
+    let authored = settings_csv_slots(
+        read_settings_table(project_dir, "layers").as_ref(),
+        "layer_names",
+        LAYER_COUNT,
+    );
+    (0..LAYER_COUNT)
+        .map(|index| {
+            let authored = authored.get(index).map(String::as_str).unwrap_or("").trim();
+            if !authored.is_empty() {
+                return authored.to_string();
+            }
+            let attribute = attribute_names
+                .get(index)
+                .map(String::as_str)
+                .unwrap_or("")
+                .trim();
+            if !attribute.is_empty() {
+                return attribute.to_string();
+            }
+            format!("Layer {index}")
+        })
+        .collect()
+}
+
+/// Decode a layer mask into a short, readable summary for the collapsed row.
+/// Renders `None` for an empty mask, `All` when every bit is set, the single
+/// layer's name when exactly one bit is set, and otherwise the first set
+/// layer's name plus a `(+N)` overflow count. `names` is the resolved 32-name
+/// list from [`resolve_layer_names`].
+pub fn format_layer_mask_summary(mask: u32, names: &[String]) -> String {
+    if mask == 0 {
+        return "None".to_string();
+    }
+    if mask == u32::MAX {
+        return "All".to_string();
+    }
+    let set: Vec<usize> = (0..LAYER_COUNT)
+        .filter(|bit| mask & (1u32 << bit) != 0)
+        .collect();
+    let layer_name = |bit: usize| {
+        names
+            .get(bit)
+            .filter(|name| !name.is_empty())
+            .cloned()
+            .unwrap_or_else(|| format!("Layer {bit}"))
+    };
+    match set.as_slice() {
+        [] => "None".to_string(),
+        [only] => layer_name(*only),
+        [first, rest @ ..] => format!("{} (+{})", layer_name(*first), rest.len()),
+    }
+}
+
+/// The descriptor key of the asset type an `AssetRef` field expects (e.g.
+/// `"Texture"`), used by the reference picker to list only assets of that kind.
+/// `None` for a bare `AssetRef` (no declared type) and for every non-asset
+/// field type, in which case the picker falls back to all assets.
+pub fn asset_type_for_field(ty: &FieldType) -> Option<String> {
+    match ty {
+        FieldType::AssetRef { asset_type } => asset_type
+            .as_ref()
+            .map(|asset_type| asset_type.key.as_str().to_string()),
+        _ => None,
+    }
+}

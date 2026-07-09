@@ -1,7 +1,7 @@
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{GlobalTransform3D, LocalTransform3D, World};
+use acacia_ecs::{Active, GlobalTransform3D, LocalTransform3D, World};
 use glam::{Affine3A, Quat, Vec3};
 
 use crate::components::{BodyType, Rigidbody3D};
@@ -9,13 +9,16 @@ use crate::conversions::isometry_from_rapier;
 use crate::resources::{PhysicsParentTransformCache, PhysicsWorld};
 
 pub fn physics_writeback(
-    mut query: Query<(
-        Entity,
-        &Rigidbody3D,
-        &mut LocalTransform3D,
-        &mut GlobalTransform3D,
-        Option<&Parent>,
-    )>,
+    mut query: Query<
+        (
+            Entity,
+            &Rigidbody3D,
+            &mut LocalTransform3D,
+            &mut GlobalTransform3D,
+            Option<&Parent>,
+        ),
+        Active,
+    >,
     physics_world: Res<PhysicsWorld>,
     parent_transforms: Res<PhysicsParentTransformCache>,
 ) {
@@ -61,7 +64,7 @@ pub fn physics_writeback(
 }
 
 pub fn cache_parent_transforms(
-    globals: Query<(Entity, &'static GlobalTransform3D)>,
+    globals: Query<(Entity, &'static GlobalTransform3D), Active>,
     mut cache: ResMut<PhysicsParentTransformCache>,
 ) {
     cache.clear();
@@ -95,8 +98,13 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
     let physics_world = world.resource::<PhysicsWorld>();
     let mut out = Vec::new();
     let rb_tid = ComponentTypeId::of::<Rigidbody3D>();
+    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
+    let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     for table in world.archetypes().tables_iter() {
-        if !table.has_component(rb_tid) {
+        if !table.has_component(rb_tid)
+            || table.has_component(disabled_tid)
+            || table.has_component(disabled_by_parent_tid)
+        {
             continue;
         }
         for entity in table.entities() {

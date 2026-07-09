@@ -961,6 +961,7 @@ fn render_shadow_depth(world: &World, width: u32, height: u32) -> Vec<f32> {
 fn execute(graph: &mut RenderGraph, textures: &mut TextureStore, world: &World) {
     let gpu = world.get_resource::<GpuDevice>().unwrap();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let mut buffers = BufferStore::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
@@ -969,6 +970,7 @@ fn execute(graph: &mut RenderGraph, textures: &mut TextureStore, world: &World) 
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             textures,
             &mut buffers,
             &pipelines,

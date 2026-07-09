@@ -1,3 +1,5 @@
+#![cfg(feature = "acacia-render2d")]
+
 //! Integration tests for the `.spritesheet` (TexturePacker / ShoeBox JSON)
 //! importer. Fixtures are generated at test time — no committed binaries.
 
@@ -8,12 +10,12 @@ use acacia_asset::{ImportContext, Importer, PlatformProfile};
 use acacia_core::AssetId;
 use acacia_import::sprite_sheet_importer::SpriteSheetImporter;
 use acacia_import::ImporterRegistry;
-use acacia_sprite::sprite_asset::{StoredSprite, StoredTextureAtlas};
+use acacia_render2d::sprite_asset::{StoredSprite, StoredTextureAtlas};
 use image::ImageEncoder;
 
 fn temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
-    let path = std::env::temp_dir().join(format!("acacia-spritesheet-int-{label}-{id}"));
+    let path = std::env::temp_dir().join(format!("acacia-render2d-spritesheet-int-{label}-{id}"));
     fs::create_dir_all(&path).expect("create temp dir");
     path
 }

@@ -2,14 +2,14 @@
 //! runtime [`Tileset`] handle graph.
 //!
 //! Pattern mirrors `acacia-material` (the original reference) via
-//! `acacia-sprite::loader`: deserialise the stored form, resolve every
+//! `acacia-render2d::loader`: deserialise the stored form, resolve every
 //! `AssetId` field through `LoadContext::add_dependency`, then wrap the
 //! resolved id in a typed [`Handle`].
 
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::Handle;
-use acacia_sprite::TextureAtlas;
+use acacia_render2d::TextureAtlas;
 use glam::{UVec2, Vec2};
 
 use crate::tileset::{StoredTileCollision, StoredTileset, TileCollision, TileDef, Tileset};
@@ -34,6 +34,7 @@ impl AssetLoader for TilesetLoader {
             .into_iter()
             .map(|t| TileDef {
                 sprite_rect: t.sprite_rect,
+                anchor: t.anchor.map(|a| Vec2::new(a[0], a[1])),
                 collision: t.collision.map(stored_to_runtime_collision),
                 properties: t.properties,
             })
@@ -64,7 +65,7 @@ fn stored_to_runtime_collision(stored: StoredTileCollision) -> TileCollision {
 mod tests {
     use super::*;
     use acacia_core::AssetId;
-    use acacia_sprite::Rect2;
+    use acacia_render2d::Rect2;
     use std::collections::HashMap;
 
     use crate::tileset::StoredTileDef;
@@ -81,6 +82,7 @@ mod tests {
             tile_size: [16, 16],
             tiles: vec![StoredTileDef {
                 sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+                anchor: None,
                 collision: None,
                 properties: HashMap::new(),
             }],
@@ -104,11 +106,13 @@ mod tests {
             tiles: vec![
                 StoredTileDef {
                     sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(8.0)),
+                    anchor: None,
                     collision: Some(StoredTileCollision::Full),
                     properties: HashMap::new(),
                 },
                 StoredTileDef {
                     sprite_rect: Rect2::new(Vec2::new(8.0, 0.0), Vec2::new(16.0, 8.0)),
+                    anchor: None,
                     collision: Some(StoredTileCollision::Shape {
                         points: vec![[0.0, 0.0], [8.0, 0.0], [4.0, 8.0]],
                     }),
@@ -137,6 +141,7 @@ mod tests {
             tile_size: [16, 16],
             tiles: vec![StoredTileDef {
                 sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+                anchor: None,
                 collision: None,
                 properties: {
                     let mut m = HashMap::new();

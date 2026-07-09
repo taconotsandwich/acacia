@@ -1,0 +1,161 @@
+use std::collections::HashMap;
+
+use acacia_core::Entity;
+use acacia_ecs::Resource;
+use uuid::Uuid;
+
+use crate::operation::NodeLoadOperation;
+
+/// Runtime-only marker for entities that are valid user-facing Nodes.
+/// Not serialized -- raw ECS entities intentionally lack this component.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NodeMarker;
+
+/// The dimension kind of a node, fixed at creation.
+///
+/// - `General` carries no transform component of any kind: a purely logical
+///   node (script host, manager, group anchor).
+/// - `D2` carries `LocalTransform2D`/`GlobalTransform2D`.
+/// - `D3` carries `LocalTransform3D`/`GlobalTransform3D`.
+///
+/// Stored as an explicit marker component, stamped at every creation and load
+/// site. Dimension is authoritative and is *never* inferred from
+/// transform-component presence at runtime: presence inference cannot
+/// distinguish a general node from a half-constructed or corrupted dimensional
+/// node, and a single stray transform write would silently change the answer.
+/// The `repr(u8)` layout matches the FFI dimension code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum NodeDimension {
+    General = 0,
+    D2 = 1,
+    D3 = 2,
+}
+
+impl NodeDimension {
+    /// The FFI/wire code for this dimension. Mirrors `repr(u8)`.
+    pub fn as_u8(self) -> u8 {
+        self as u8
+    }
+
+    /// Parse a dimension from its FFI/wire code, or `None` if out of range.
+    pub fn from_u8(value: u8) -> Option<Self> {
+        match value {
+            0 => Some(NodeDimension::General),
+            1 => Some(NodeDimension::D2),
+            2 => Some(NodeDimension::D3),
+            _ => None,
+        }
+    }
+
+    /// The lowercase serialized dimension key for this kind: `"general"`,
+    /// `"2d"`, or `"3d"`. The inverse of [`NodeDimension::from_serialized_key`].
+    pub fn as_serialized_key(self) -> &'static str {
+        match self {
+            NodeDimension::General => "general",
+            NodeDimension::D2 => "2d",
+            NodeDimension::D3 => "3d",
+        }
+    }
+
+    /// Parse a dimension from its serialized key (`"general"`/`"2d"`/`"3d"`,
+    /// lowercase), or `None` for any other string. The inverse of
+    /// [`NodeDimension::as_serialized_key`].
+    pub fn from_serialized_key(key: &str) -> Option<Self> {
+        match key {
+            "general" => Some(NodeDimension::General),
+            "2d" => Some(NodeDimension::D2),
+            "3d" => Some(NodeDimension::D3),
+            _ => None,
+        }
+    }
+}
+
+/// Runtime-only component that tags an entity with the loaded node it belongs to.
+/// Not serialized -- purely a runtime ownership marker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadedNodeOwner(pub Uuid);
+
+/// Metadata for a loaded node.
+#[derive(Debug, Clone)]
+pub struct LoadedNode {
+    pub node_id: Uuid,
+    pub name: String,
+    pub path: String,
+    pub root_entities: Vec<Entity>,
+}
+
+/// Resource that tracks loaded nodes, active async operations, and pending unloads.
+pub struct LoadedNodeRegistry {
+    pub(super) loaded_nodes: HashMap<Uuid, LoadedNode>,
+    pub(super) operations: Vec<NodeLoadOperation>,
+    pub(super) pending_unloads: Vec<Uuid>,
+}
+
+impl Resource for LoadedNodeRegistry {}
+
+impl LoadedNodeRegistry {
+    pub fn new() -> Self {
+        LoadedNodeRegistry {
+            loaded_nodes: HashMap::new(),
+            operations: Vec::new(),
+            pending_unloads: Vec::new(),
+        }
+    }
+
+    /// Queue a new node load operation for tracking.
+    pub fn push_operation(&mut self, op: NodeLoadOperation) {
+        self.operations.push(op);
+    }
+
+    /// Get all active operations.
+    pub fn operations(&self) -> &[NodeLoadOperation] {
+        &self.operations
+    }
+
+    /// Get all loaded nodes.
+    pub fn loaded_nodes(&self) -> &HashMap<Uuid, LoadedNode> {
+        &self.loaded_nodes
+    }
+
+    /// Get a specific loaded node by ID.
+    pub fn get_node(&self, id: Uuid) -> Option<&LoadedNode> {
+        self.loaded_nodes.get(&id)
+    }
+
+    /// Check if a node is currently loaded.
+    pub fn is_loaded(&self, id: Uuid) -> bool {
+        self.loaded_nodes.contains_key(&id)
+    }
+
+    /// Check if a node unload has already been requested.
+    pub fn is_unload_pending(&self, id: Uuid) -> bool {
+        self.pending_unloads.contains(&id)
+    }
+
+    /// Register a newly loaded node.
+    pub fn register_node(&mut self, node: LoadedNode) {
+        self.loaded_nodes.insert(node.node_id, node);
+    }
+
+    /// Remove a node's metadata. Returns the removed node if found.
+    pub fn remove_node(&mut self, id: Uuid) -> Option<LoadedNode> {
+        self.loaded_nodes.remove(&id)
+    }
+
+    /// Request unloading a node by ID. Processed at end of frame.
+    pub fn request_unload(&mut self, node_id: Uuid) -> bool {
+        if !self.loaded_nodes.contains_key(&node_id) || self.is_unload_pending(node_id) {
+            return false;
+        }
+
+        self.pending_unloads.push(node_id);
+        true
+    }
+}
+
+impl Default for LoadedNodeRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}

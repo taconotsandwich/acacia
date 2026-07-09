@@ -25,6 +25,7 @@ internal static class CinemachineGuards
         CameraChannel.Channel14 |
         CameraChannel.Channel15;
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     internal static void RequireCameraState(in CameraState state, string name)
     {
         RuntimeReferenceGuards.RequireFinite(state.Position, $"{name}.{nameof(CameraState.Position)}");
@@ -41,7 +42,9 @@ internal static class CinemachineGuards
         }
         RuntimeReferenceGuards.RequireFinite(state.Dutch, $"{name}.{nameof(CameraState.Dutch)}");
     }
+#endif
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     internal static void RequireCameraState2D(in CameraState2D state, string name)
     {
         RuntimeReferenceGuards.RequireFinite(state.Position, $"{name}.{nameof(CameraState2D.Position)}");
@@ -49,6 +52,7 @@ internal static class CinemachineGuards
         RuntimeReferenceGuards.RequirePositive(state.Zoom, $"{name}.{nameof(CameraState2D.Zoom)}");
         RuntimeReferenceGuards.RequireFiniteUnitColor(state.Background, $"{name}.{nameof(CameraState2D.Background)}");
     }
+#endif
 
     internal static float RequireFieldOfViewDegrees(float value, string name)
     {

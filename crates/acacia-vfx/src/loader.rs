@@ -5,8 +5,8 @@
 //! resolve every referenced [`AssetId`] through
 //! [`LoadContext::add_dependency`]. A particle effect is authored as a
 //! `.acaciadata` document whose catalog `type_name` is
-//! `"acacia.vfx.ParticleEffect"`; the document carries a top-level
-//! `type = "acacia.vfx.ParticleEffect"` envelope line that serde ignores
+//! `"acacia.particles.ParticleEffect"`; the document carries a top-level
+//! `type = "acacia.particles.ParticleEffect"` envelope line that serde ignores
 //! ([`ParticleEffect`] has no `deny_unknown_fields`), so the same bytes round-
 //! trip cleanly through this loader.
 //!
@@ -20,7 +20,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 
 use crate::effect::ParticleEffect;
 
-/// Loads `.acaciadata` files with header `type = "acacia.vfx.ParticleEffect"`
+/// Loads `.acaciadata` files with header `type = "acacia.particles.ParticleEffect"`
 /// into [`ParticleEffect`].
 pub struct ParticleEffectLoader;
 
@@ -65,7 +65,7 @@ mod tests {
         // A realistic authored dust effect, including the `type = "..."`
         // envelope line that serde must ignore.
         let toml = r#"
-type = "acacia.vfx.ParticleEffect"
+type = "acacia.particles.ParticleEffect"
 spawn_rate = 0.0
 speed_range = [1.2, 3.0]
 lifetime_range = [0.55, 0.95]
@@ -154,7 +154,7 @@ gradient.keys = [
         let texture_id = AssetId::new();
         let toml = format!(
             r#"
-type = "acacia.vfx.ParticleEffect"
+type = "acacia.particles.ParticleEffect"
 spawn_rate = 10.0
 speed_range = [1.0, 1.0]
 lifetime_range = [1.0, 1.0]

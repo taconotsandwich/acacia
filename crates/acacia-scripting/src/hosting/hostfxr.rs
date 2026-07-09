@@ -22,6 +22,13 @@ type HostfxrInitializeFn = unsafe extern "C" fn(
     host_context_handle: *mut *mut c_void,
 ) -> c_int;
 
+type HostfxrInitializeCommandLineFn = unsafe extern "C" fn(
+    argc: c_int,
+    argv: *const *const c_char,
+    parameters: *const c_void,
+    host_context_handle: *mut *mut c_void,
+) -> c_int;
+
 type HostfxrGetRuntimeDelegateFn = unsafe extern "C" fn(
     host_context_handle: *mut c_void,
     delegate_type: i32,
@@ -52,6 +59,7 @@ pub type LoadAssemblyAndGetFunctionPointerFn = unsafe extern "C" fn(
 pub struct Hostfxr {
     _library: libloading::Library,
     initialize: HostfxrInitializeFn,
+    initialize_command_line: HostfxrInitializeCommandLineFn,
     get_runtime_delegate: HostfxrGetRuntimeDelegateFn,
     close: HostfxrCloseFn,
 }
@@ -80,6 +88,15 @@ impl Hostfxr {
                 })?
         };
 
+        let initialize_command_line: HostfxrInitializeCommandLineFn = unsafe {
+            *library
+                .get(b"hostfxr_initialize_for_dotnet_command_line\0")
+                .map_err(|e| HostfxrError::SymbolNotFound {
+                    symbol: "hostfxr_initialize_for_dotnet_command_line".to_owned(),
+                    reason: e.to_string(),
+                })?
+        };
+
         let get_runtime_delegate: HostfxrGetRuntimeDelegateFn = unsafe {
             *library
                 .get(b"hostfxr_get_runtime_delegate\0")
@@ -101,13 +118,19 @@ impl Hostfxr {
         Ok(Self {
             _library: library,
             initialize,
+            initialize_command_line,
             get_runtime_delegate,
             close,
         })
     }
 
-    /// Initialize the .NET runtime using a `runtimeconfig.json` and obtain the
-    /// `load_assembly_and_get_function_pointer` delegate.
+    /// Initialize the .NET runtime from a framework-dependent `runtimeconfig.json`
+    /// and obtain the `load_assembly_and_get_function_pointer` delegate.
+    ///
+    /// This is the "component" hosting path. It rejects a self-contained config
+    /// (one with `includedFrameworks`) with `InitFailed(0x80008093)` —
+    /// "Initialization for self-contained components is not supported"; use
+    /// [`Self::init_runtime_self_contained`] for those.
     ///
     /// The delegate remains valid as long as the `Hostfxr` instance (and therefore
     /// the underlying library) is kept alive.
@@ -123,16 +146,56 @@ impl Hostfxr {
         // permitted by the hostfxr spec for the optional `parameters` argument.
         let rc = unsafe { (self.initialize)(config_cstr.as_ptr(), std::ptr::null(), &mut handle) };
 
+        self.runtime_delegate_from_init(rc, handle)
+    }
+
+    /// Initialize a *self-contained* .NET runtime by its application assembly and
+    /// obtain the `load_assembly_and_get_function_pointer` delegate.
+    ///
+    /// A self-contained publish bundles the entire runtime and writes a
+    /// `runtimeconfig.json` with `includedFrameworks`, which the component-init
+    /// API rejects. The command-line init path (`initialize_for_dotnet_command_line`,
+    /// with the app assembly as `argv[0]`) instead starts the bundled runtime
+    /// without running its entry point, and still exposes the
+    /// load-assembly-and-get-function-pointer delegate. `app_assembly_path` is the
+    /// game's managed entry DLL (e.g. `GameAssembly.dll`); its sibling
+    /// `*.deps.json` drives self-contained dependency resolution.
+    pub fn init_runtime_self_contained(
+        &self,
+        app_assembly_path: &Path,
+    ) -> Result<LoadAssemblyAndGetFunctionPointerFn, HostfxrError> {
+        let app_cstr = path_to_cstring(app_assembly_path);
+        let argv: [*const c_char; 1] = [app_cstr.as_ptr()];
+        let mut handle: *mut c_void = std::ptr::null_mut();
+
+        // Safety: app_cstr (and thus the pointer in `argv`) outlives the call.
+        // handle is a local out-parameter; the optional `parameters` argument is
+        // permitted to be null per the hostfxr spec.
+        let rc = unsafe {
+            (self.initialize_command_line)(1, argv.as_ptr(), std::ptr::null(), &mut handle)
+        };
+
+        self.runtime_delegate_from_init(rc, handle)
+    }
+
+    /// Shared tail of both init paths: validate the init result code, fetch the
+    /// `load_assembly_and_get_function_pointer` delegate, close the host context,
+    /// and hand back the typed function pointer.
+    fn runtime_delegate_from_init(
+        &self,
+        init_rc: c_int,
+        handle: *mut c_void,
+    ) -> Result<LoadAssemblyAndGetFunctionPointerFn, HostfxrError> {
         // rc < 0 means a real error; rc 0/1/2 are all success codes per the
         // .NET hosting spec (0=Success, 1=HostAlreadyInitialized,
         // 2=DifferentRuntimeProperties).
-        if rc < 0 || handle.is_null() {
-            return Err(HostfxrError::InitFailed(rc));
+        if init_rc < 0 || handle.is_null() {
+            return Err(HostfxrError::InitFailed(init_rc));
         }
 
         let mut delegate: *mut c_void = std::ptr::null_mut();
 
-        // Safety: handle is a valid context pointer returned by initialize above.
+        // Safety: handle is a valid context pointer returned by an initialize call.
         // delegate is a local out-parameter. The delegate type constant is valid
         // per the hostfxr_delegate_type enum in hostfxr.h.
         let rc = unsafe {
@@ -175,9 +238,21 @@ fn path_to_cstring(path: &Path) -> CString {
 /// Discover the hostfxr library on the current platform.
 ///
 /// Resolution order:
-/// 1. `DOTNET_ROOT` environment variable.
-/// 2. Well-known platform-specific installation directories.
-pub fn discover_hostfxr() -> Result<PathBuf, HostfxrError> {
+/// 1. A `libhostfxr` bundled in `app_dir` (self-contained publish). A
+///    self-contained game ships its own CoreCLR — host, runtime, and framework
+///    assemblies — next to its runtime config, and must host through that
+///    bundled runtime, never a host-installed one. `app_dir` is the directory
+///    holding the game's `*.runtimeconfig.json`.
+/// 2. `DOTNET_ROOT` environment variable.
+/// 3. Well-known platform-specific installation directories.
+pub fn discover_hostfxr(app_dir: Option<&Path>) -> Result<PathBuf, HostfxrError> {
+    if let Some(dir) = app_dir {
+        let bundled = dir.join(hostfxr_lib_name());
+        if bundled.is_file() {
+            return Ok(bundled);
+        }
+    }
+
     if let Ok(root) = std::env::var("DOTNET_ROOT") {
         let fxr_dir = PathBuf::from(&root).join("host").join("fxr");
         if let Some(path) = find_latest_hostfxr(&fxr_dir) {

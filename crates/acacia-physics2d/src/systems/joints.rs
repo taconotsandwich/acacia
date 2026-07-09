@@ -8,35 +8,37 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::Active;
 use glam::Vec2;
 use rapier2d::prelude::*;
 
 use crate::components::{Joint2D, JointType2D, Rigidbody2D};
 use crate::events::JointBreakEvent2D;
-use crate::resources::{Physics2DConfig, PhysicsWorlds2D};
+use crate::resources::{Physics2DConfig, Physics2DRoutingCache, PhysicsWorlds2D};
 
 /// Insert a rapier joint for every `Joint2D` entity that doesn't yet have one.
 /// Skips when either body has not been synced yet (the next tick retries) and
 /// when the joint is already broken.
 pub fn joint_sync_2d(
-    joints: Query<(Entity, &Joint2D)>,
-    bodies: Query<(Entity, &Rigidbody2D)>,
+    joints: Query<(Entity, &Joint2D), Active>,
+    bodies: Query<(Entity, &Rigidbody2D), Active>,
+    mut routing: ResMut<Physics2DRoutingCache>,
     mut worlds: ResMut<PhysicsWorlds2D>,
 ) {
-    // Snapshot body → world so we can route the joint without two queries
-    // borrowing simultaneously.
-    let body_world: hashbrown::HashMap<Entity, crate::components::World2DId> =
-        bodies.iter().map(|(e, rb)| (e, rb.world)).collect();
+    routing.body_world.clear();
+    routing
+        .body_world
+        .extend(bodies.iter().map(|(e, rb)| (e, rb.world)));
 
     for (entity, joint) in joints.iter() {
         if joint.broken {
             continue;
         }
-        let world_a = match body_world.get(&joint.body_a) {
+        let world_a = match routing.body_world.get(&joint.body_a) {
             Some(w) => *w,
             None => continue, // body_a not synced yet
         };
-        let world_b = match body_world.get(&joint.body_b) {
+        let world_b = match routing.body_world.get(&joint.body_b) {
             Some(w) => *w,
             None => continue, // body_b not synced yet
         };
@@ -73,8 +75,9 @@ pub fn joint_sync_2d(
 /// break it if its configured force / torque threshold was exceeded. Mirrors
 /// the 3D `joint_break_check` (impulse / dt as the force estimate).
 pub fn joint_break_check_2d(
-    mut joints: Query<(Entity, &mut Joint2D)>,
-    bodies: Query<(Entity, &Rigidbody2D)>,
+    mut joints: Query<(Entity, &mut Joint2D), Active>,
+    bodies: Query<(Entity, &Rigidbody2D), Active>,
+    mut routing: ResMut<Physics2DRoutingCache>,
     mut worlds: ResMut<PhysicsWorlds2D>,
     config: Res<Physics2DConfig>,
 ) {
@@ -84,8 +87,10 @@ pub fn joint_break_check_2d(
     }
     let inv_dt = 1.0 / dt;
 
-    let body_world: hashbrown::HashMap<Entity, crate::components::World2DId> =
-        bodies.iter().map(|(e, rb)| (e, rb.world)).collect();
+    routing.body_world.clear();
+    routing
+        .body_world
+        .extend(bodies.iter().map(|(e, rb)| (e, rb.world)));
 
     for (entity, joint) in joints.iter_mut() {
         if joint.broken {
@@ -94,7 +99,7 @@ pub fn joint_break_check_2d(
         if joint.break_force.is_none() && joint.break_torque.is_none() {
             continue;
         }
-        let world_id = match body_world.get(&joint.body_a) {
+        let world_id = match routing.body_world.get(&joint.body_a) {
             Some(w) => *w,
             None => continue,
         };

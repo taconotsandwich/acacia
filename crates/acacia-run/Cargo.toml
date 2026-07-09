@@ -1,0 +1,12 @@
+[package]
+name = "acacia-run"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-build = { path = "../acacia-build" }
+acacia-project = { path = "../acacia-project" }
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -18,7 +18,7 @@ acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-render = { path = "../acacia-render" }
 acacia-gpu = { path = "../acacia-gpu" }
-acacia-sprite = { path = "../acacia-sprite" }
+acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-text = { path = "../acacia-ui-text" }
@@ -26,10 +26,10 @@ acacia-ui-paint = { path = "../acacia-ui-paint" }
 acacia-input = { path = "../acacia-input" }
 acacia-node = { path = "../acacia-node" }
 acacia-window = { path = "../acacia-window" }
-html5ever = { workspace = true }
-markup5ever = { workspace = true }
+glam = { workspace = true }
 taffy = { workspace = true }
 toml = { workspace = true }
+tracing = { workspace = true }
 uuid = { workspace = true }
 thiserror = { workspace = true }
 wgpu = { workspace = true }

@@ -61,6 +61,12 @@ use crate::core::net::ConnectionId;
 use crate::interest::grid::SpatialGrid;
 use crate::interest::relevancy::{NetworkRelevancy, TeamId};
 
+fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
+    let mut drained = Vec::with_capacity(source.len());
+    drained.extend(source.drain(..));
+    drained
+}
+
 // ---------------------------------------------------------------------------
 // Stub message types
 // ---------------------------------------------------------------------------
@@ -493,13 +499,13 @@ impl InterestTracker {
     /// Drain all pending spawn messages. Called each tick by the replication
     /// module (or game systems) after `update`.
     pub fn drain_spawns(&mut self) -> Vec<SpawnMessage> {
-        std::mem::take(&mut self.spawn_queue)
+        drain_vec_preserving_capacity(&mut self.spawn_queue)
     }
 
     /// Drain all pending despawn messages. Called each tick by the replication
     /// module.
     pub fn drain_despawns(&mut self) -> Vec<DespawnMessage> {
-        std::mem::take(&mut self.despawn_queue)
+        drain_vec_preserving_capacity(&mut self.despawn_queue)
     }
 
     /// Peek at pending spawn messages without draining.
@@ -682,6 +688,35 @@ mod tests {
 
         assert_eq!(spawns, 10, "expected 10 spawn events, got {spawns}");
         assert_eq!(despawns, 10, "expected 10 despawn events, got {despawns}");
+    }
+
+    #[test]
+    fn queue_drains_preserve_pending_capacity() {
+        let config = InterestConfig::new(50.0);
+        let mut tracker = InterestTracker::new(config);
+        tracker.spawn_queue.reserve(4);
+        tracker.despawn_queue.reserve(4);
+        let capacities = (
+            tracker.spawn_queue.capacity(),
+            tracker.despawn_queue.capacity(),
+        );
+
+        tracker.spawn_queue.push(SpawnMessage {
+            conn: conn(1),
+            entity: entity(1),
+            payload: Vec::new(),
+        });
+        tracker.despawn_queue.push(DespawnMessage {
+            conn: conn(1),
+            entity: entity(1),
+        });
+
+        assert_eq!(tracker.drain_spawns().len(), 1);
+        assert_eq!(tracker.drain_despawns().len(), 1);
+        assert!(tracker.spawn_queue.is_empty());
+        assert!(tracker.despawn_queue.is_empty());
+        assert_eq!(tracker.spawn_queue.capacity(), capacities.0);
+        assert_eq!(tracker.despawn_queue.capacity(), capacities.1);
     }
 
     #[test]

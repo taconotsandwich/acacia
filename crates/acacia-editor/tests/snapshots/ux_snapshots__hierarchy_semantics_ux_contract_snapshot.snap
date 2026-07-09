@@ -1,0 +1,43 @@
+---
+source: crates/acacia-editor/tests/ux_snapshots.rs
+expression: "normalize_snapshot(snapshot, Some(&project_dir))"
+---
+{
+  "getTransform2D": {
+    "error": {
+      "kind": "State",
+      "message": "a general node has no transform of any kind"
+    },
+    "message": "",
+    "refreshHints": [],
+    "value": null
+  },
+  "getTransform3D": {
+    "error": {
+      "kind": "State",
+      "message": "a general node has no transform of any kind"
+    },
+    "message": "",
+    "refreshHints": [],
+    "value": null
+  },
+  "inspectorGroups": [
+    "Node"
+  ],
+  "nodeEntry": {
+    "children": [],
+    "isActive": true,
+    "name": "Rules Root",
+    "node": "$UUID1",
+    "parent": null,
+    "siblingIndex": 1
+  },
+  "selected": {
+    "name": "Rules Root",
+    "node": "$UUID1",
+    "position": "",
+    "rotation": "",
+    "scale": ""
+  },
+  "transformFields": []
+}

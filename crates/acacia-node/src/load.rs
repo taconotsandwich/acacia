@@ -12,14 +12,17 @@ use acacia_ecs::World;
 use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
-use acacia_ecs::PendingScriptFields;
+#[cfg(feature = "scripting")]
+use acacia_scripting_core::PendingScriptFields;
 
 use crate::error::NodeError;
 use crate::file::{
-    decode_component_fields, try_decode_component_payload, DecodedComponentPayload, NodeData,
-    NodeFile, Transform2DData, Transform3DData,
+    decode_component_fields, script_fields_without_metadata, script_table_enabled,
+    try_decode_component_payload, DecodedComponentPayload, NodeData, NodeFile, Transform2DData,
+    Transform3DData,
 };
 use crate::instance::{NodeInstance, NodeInstanceSource};
+use crate::plugin::NodeDimension;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 
 const MIN_QUAT_LENGTH_SQUARED: f32 = 1.0e-12;
@@ -242,38 +245,220 @@ pub fn parse_node_file(toml_str: &str) -> Result<NodeFile, NodeError> {
     Ok(toml::from_str(toml_str)?)
 }
 
-/// What dimension does a node have? Used by [`validate_dimensional_hierarchy`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum NodeDim {
-    D3,
-    D2,
-}
+/// The highest `format_version` this build understands. Versions above this are
+/// rejected loudly (a forward-compat file must not load silently mangled).
+const MAX_FORMAT_VERSION: u32 = 1;
 
-fn node_dim(node: &NodeData) -> NodeDim {
-    if node.transform_2d.is_some() {
-        NodeDim::D2
-    } else {
-        NodeDim::D3
-    }
-}
-
-/// Walk the parent graph and reject mixed-dimension edges (a 2D child under a
-/// 3D parent or vice versa). Runs after `validate_parent_refs` so every parent
-/// UUID is known to resolve.
-fn validate_dimensional_hierarchy(nodes: &[NodeData]) -> Result<(), NodeError> {
-    let dims: std::collections::HashMap<Uuid, NodeDim> =
-        nodes.iter().map(|n| (n.id, node_dim(n))).collect();
+/// Walk the raw TOML and collect the node ids that explicitly author a
+/// `[node.transform_3d]` table. The typed `NodeData::transform_3d` field always
+/// deserializes (serde default = identity), so it cannot distinguish "absent"
+/// from "explicit identity"; dimension/transform disagreement detection needs
+/// the explicit-presence signal, which only the raw text carries. Mirrors the
+/// approach of [`detect_transform_conflicts`].
+fn explicit_transform_3d_ids(toml_str: &str) -> HashSet<Uuid> {
+    let mut ids = HashSet::new();
+    let Ok(raw) = toml::from_str::<toml::Value>(toml_str) else {
+        return ids;
+    };
+    let Some(nodes) = raw.get("node").and_then(toml::Value::as_array) else {
+        return ids;
+    };
     for node in nodes {
-        if let Some(parent_uuid) = node.parent {
-            let child_d = dims[&node.id];
-            let parent_d = dims[&parent_uuid];
-            if child_d != parent_d {
-                return Err(NodeError::MixedDimensionHierarchy {
-                    child: node.id,
-                    parent: parent_uuid,
-                });
+        let Some(table) = node.as_table() else {
+            continue;
+        };
+        if !table.contains_key("transform_3d") {
+            continue;
+        }
+        if let Some(id) = table
+            .get("id")
+            .and_then(toml::Value::as_str)
+            .and_then(|s| Uuid::parse_str(s).ok())
+        {
+            ids.insert(id);
+        }
+    }
+    ids
+}
+
+/// Resolve every node's authoritative [`NodeDimension`] from a parsed file.
+/// `format_version = 1` is the only accepted format. The per-node `dimension`
+/// key is required and authoritative. A missing key, an unknown value, or a key
+/// that disagrees with the node's transform tables is a parse error naming the
+/// node. Versions above [`MAX_FORMAT_VERSION`] are rejected as unknown.
+///
+/// `explicit_3d` lists the node ids that authored an explicit
+/// `[node.transform_3d]` table (from [`explicit_transform_3d_ids`] when the raw
+/// text is available; empty otherwise). Runs before anything is spawned; the
+/// existing both-transforms conflict is detected earlier by
+/// [`detect_transform_conflicts`].
+fn resolve_node_dimensions(
+    node_file: &NodeFile,
+    explicit_3d: &HashSet<Uuid>,
+) -> Result<HashMap<Uuid, NodeDimension>, NodeError> {
+    let version = node_file.header.format_version;
+    if version > MAX_FORMAT_VERSION {
+        return Err(NodeError::UnknownFormatVersion(version));
+    }
+
+    let mut dims = HashMap::with_capacity(node_file.nodes.len());
+    for node in &node_file.nodes {
+        let dimension = resolve_dimension(node, explicit_3d.contains(&node.id))?;
+        dims.insert(node.id, dimension);
+    }
+    Ok(dims)
+}
+
+/// Resolve every node's authoritative dimension from an already-parsed
+/// [`NodeFile`] (no raw TOML in hand). The explicit-`transform_3d` signal that
+/// disagreement detection needs is reconstructed from the typed field:
+/// serde only populates `transform_3d` when the source authored a
+/// `[node.transform_3d]` table, so `Some` is exactly the explicit-present case.
+/// Used by node_asset instance expansion to learn each node_asset node's kind for
+/// override validation. Applies the same validation as [`resolve_node_dimensions`].
+pub fn resolve_typed_node_dimensions(
+    node_file: &NodeFile,
+) -> Result<HashMap<Uuid, NodeDimension>, NodeError> {
+    let explicit_3d: HashSet<Uuid> = node_file
+        .nodes
+        .iter()
+        .filter(|n| n.transform_3d.is_some())
+        .map(|n| n.id)
+        .collect();
+    resolve_node_dimensions(node_file, &explicit_3d)
+}
+
+/// Resolve the single reusable-asset root dimension without spawning entities.
+///
+/// This mirrors the validation that [`instantiate_node_file`] applies before it
+/// returns a root entity, so callers can reject dimension-specific root
+/// placement before mutating the world.
+pub fn node_file_root_dimension(node_file: &NodeFile) -> Result<NodeDimension, NodeError> {
+    validate_unique_node_ids(&node_file.nodes)?;
+    validate_parent_refs(&node_file.nodes)?;
+    let dims = resolve_typed_node_dimensions(node_file)?;
+    validate_dimensional_hierarchy(&node_file.nodes, &dims)?;
+
+    let roots: Vec<&NodeData> = node_file
+        .nodes
+        .iter()
+        .filter(|node| node.parent.is_none())
+        .collect();
+    if roots.len() != 1 {
+        return Err(NodeError::InvalidRootCount(roots.len()));
+    }
+
+    Ok(dims[&roots[0].id])
+}
+
+/// Resolve a single node's dimension: the `dimension` key is required and
+/// authoritative, and must agree with the node's transform tables.
+/// `has_explicit_3d` is whether the raw TOML authored a `[node.transform_3d]`
+/// table for this node.
+/// Resolve a single node's dimension under the rules of the containing file's
+/// `format_version`. Only version 1 is accepted. Used for added nodes embedded
+/// in a structural override, whose containing version is the instance file's
+/// version. The explicit-`transform_3d` signal is reconstructed from the typed
+/// field, matching [`resolve_typed_node_dimensions`].
+pub(crate) fn resolve_added_node_dimension(
+    node: &NodeData,
+    version: u32,
+) -> Result<NodeDimension, NodeError> {
+    if version > MAX_FORMAT_VERSION {
+        return Err(NodeError::UnknownFormatVersion(version));
+    }
+    resolve_dimension(node, node.transform_3d.is_some())
+}
+
+fn resolve_dimension(node: &NodeData, has_explicit_3d: bool) -> Result<NodeDimension, NodeError> {
+    let Some(raw) = node.dimension.as_deref() else {
+        return Err(NodeError::MissingDimension(node.id));
+    };
+    let Some(dimension) = NodeDimension::from_serialized_key(raw) else {
+        return Err(NodeError::UnknownDimension {
+            node: node.id,
+            value: raw.to_string(),
+        });
+    };
+
+    // The marker is authoritative, but a file whose transform tables contradict
+    // it is malformed and must fail loudly rather than silently honoring one
+    // side. `detect_transform_conflicts` already rejected both-tables-present.
+    let has_2d = node.transform_2d.is_some();
+    let mismatch = |detail: &str| NodeError::DimensionTransformMismatch {
+        node: node.id,
+        dimension: raw.to_string(),
+        detail: detail.to_string(),
+    };
+    match dimension {
+        NodeDimension::General => {
+            if has_2d {
+                return Err(mismatch(
+                    "carries a [node.transform_2d] table; a general node has no transform",
+                ));
+            }
+            if has_explicit_3d {
+                return Err(mismatch(
+                    "carries a [node.transform_3d] table; a general node has no transform",
+                ));
             }
         }
+        NodeDimension::D2 => {
+            if has_explicit_3d {
+                return Err(mismatch("carries a [node.transform_3d] table"));
+            }
+        }
+        NodeDimension::D3 => {
+            if has_2d {
+                return Err(mismatch("carries a [node.transform_2d] table"));
+            }
+        }
+    }
+    Ok(dimension)
+}
+
+/// Apply the strict v1 hierarchy rules using the resolved per-node dimensions:
+///
+/// - a 2D or 3D node's parent must be the same dimension, unless the node is a
+///   file root (no parent);
+/// - a general node's parent may be any kind;
+/// - a general node's children must all be general.
+///
+/// All checks are direct parent/child edges; no ancestor walks. Runs after
+/// `validate_parent_refs`, so every parent UUID resolves in `dims`.
+fn validate_dimensional_hierarchy(
+    nodes: &[NodeData],
+    dims: &HashMap<Uuid, NodeDimension>,
+) -> Result<(), NodeError> {
+    for node in nodes {
+        let Some(parent_uuid) = node.parent else {
+            continue;
+        };
+        let child_d = dims[&node.id];
+        let parent_d = dims[&parent_uuid];
+        validate_dimension_edge(node.id, child_d, parent_uuid, parent_d)?;
+    }
+    Ok(())
+}
+
+/// Validate a single direct parent/child edge under the strict rules, returning
+/// [`NodeError::InvalidDimensionEdge`] on violation. Shared by the file/asset
+/// hierarchy pass and by node_asset instance expansion (added-node attachment).
+pub(crate) fn validate_dimension_edge(
+    child: Uuid,
+    child_d: NodeDimension,
+    parent: Uuid,
+    parent_d: NodeDimension,
+) -> Result<(), NodeError> {
+    // The rule itself lives once, in `crate::plugin::validate_dimension_edge_kinds`;
+    // this UUID-keyed wrapper adds the rich loader error.
+    if crate::plugin::validate_dimension_edge_kinds(child_d, parent_d).is_err() {
+        return Err(NodeError::InvalidDimensionEdge {
+            child,
+            child_kind: child_d.as_serialized_key().to_string(),
+            parent,
+            parent_kind: parent_d.as_serialized_key().to_string(),
+        });
     }
     Ok(())
 }
@@ -326,7 +511,7 @@ fn deserialize_node_components(
         // straight to that descriptor's `deserialize_fn`. The deserialize_fn
         // expects friendly field keys (e.g. `Zoom`, `BackgroundR`) rather
         // than the stable UUID-keyed `fields` indirection. This is what
-        // hand-authored `.acacia` scenes use.
+        // hand-authored `.acacia` worlds use.
         if let Some(descriptor) = registry.get_by_name(component_name) {
             (descriptor.deserialize_fn)(world, entity, value)?;
             continue;
@@ -375,8 +560,55 @@ pub fn load_node(
     registry: &NodeComponentRegistry,
     toml_str: &str,
 ) -> Result<NodeLoadResult, NodeError> {
+    let explicit_3d = explicit_transform_3d_ids(toml_str);
     let node_file = parse_node_file(toml_str)?;
+    load_parsed(world, registry, node_file, &explicit_3d, None)
+}
 
+/// Like [`load_node`], but first expands any node instance nodes via
+/// `resolver` (delta-merging their `overrides`) so instances materialize into
+/// the world. Instance roots receive [`crate::NodeInstance`]; every expanded
+/// member receives [`crate::NodeInstanceSource`].
+pub fn load_node_with_resolver(
+    world: &mut World,
+    registry: &NodeComponentRegistry,
+    toml_str: &str,
+    resolver: &mut dyn crate::node_instance::NodeInstanceResolver,
+) -> Result<NodeLoadResult, NodeError> {
+    detect_transform_conflicts(toml_str)?;
+    // Explicit-3d presence comes from the top-level file's raw text. Nodes
+    // synthesized by instance expansion are validated by the strict instance
+    // override path.
+    let explicit_3d = explicit_transform_3d_ids(toml_str);
+    let node_file: NodeFile = toml::from_str(toml_str)?;
+    let (expanded, metas) = crate::node_instance::expand_all_instances(node_file, resolver)?;
+    load_parsed(world, registry, expanded, &explicit_3d, Some(metas))
+}
+
+/// Load an already-parsed world document into `world`, preserving authored node
+/// UUIDs. Unlike reusable node-asset instantiation, a world document may have
+/// one or more root nodes.
+pub fn load_node_file(
+    world: &mut World,
+    registry: &NodeComponentRegistry,
+    node_file: &NodeFile,
+) -> Result<NodeLoadResult, NodeError> {
+    let explicit_3d: HashSet<Uuid> = node_file
+        .nodes
+        .iter()
+        .filter(|node| node.transform_3d.is_some())
+        .map(|node| node.id)
+        .collect();
+    load_parsed(world, registry, node_file.clone(), &explicit_3d, None)
+}
+
+fn load_parsed(
+    world: &mut World,
+    registry: &NodeComponentRegistry,
+    node_file: NodeFile,
+    explicit_3d: &HashSet<Uuid>,
+    instance_meta: Option<Vec<crate::node_instance::InstanceRootMeta>>,
+) -> Result<NodeLoadResult, NodeError> {
     // Validate UUID uniqueness within the file before spawning anything.
     validate_unique_node_ids(&node_file.nodes)?;
 
@@ -388,10 +620,12 @@ pub fn load_node(
     }
     validate_parent_refs(&node_file.nodes)?;
 
-    // Reject mixed-dimension parent/child edges (2D child under 3D parent or
-    // vice versa). Runs after `validate_parent_refs` so all parent UUIDs are
-    // known to resolve.
-    validate_dimensional_hierarchy(&node_file.nodes)?;
+    // Resolve the authoritative per-node dimension from the required
+    // `dimension` key and reject strict-hierarchy edge violations. Runs after
+    // `validate_parent_refs` so all parent UUIDs are known to resolve in the
+    // dimension map.
+    let dims = resolve_node_dimensions(&node_file, explicit_3d)?;
+    validate_dimensional_hierarchy(&node_file.nodes, &dims)?;
 
     let sorted_nodes = topological_sort(&node_file.nodes);
     validate_sorted_node_count(sorted_nodes.len(), node_file.nodes.len())?;
@@ -419,27 +653,39 @@ pub fn load_node(
             }
         };
 
-        // Branch on dimension: 2D nodes use LocalTransform2D, 3D use LocalTransform3D.
-        if let Some(t2) = &node.transform_2d {
-            let local_2d = match local_transform_2d_from_data(node.id, t2) {
-                Ok(local) => local,
-                Err(err) => {
-                    despawn_entities(world, &all_entities);
-                    return Err(err);
-                }
-            };
-            world.register_component::<LocalTransform2D>("LocalTransform2D");
-            world.add_component(entity, local_2d);
-        } else {
-            let local_transform = match local_transform_from_data(node.id, &node.transform_3d) {
-                Ok(local_transform) => local_transform,
-                Err(err) => {
-                    despawn_entities(world, &all_entities);
-                    return Err(err);
-                }
-            };
-            world.register_component::<LocalTransform3D>("LocalTransform3D");
-            world.add_component(entity, local_transform);
+        // Stamp the authoritative dimension marker from the resolved map and
+        // attach the matching transform component(s): 3D gets LocalTransform3D,
+        // 2D gets LocalTransform2D, general gets none (a general node carries no
+        // transform of any kind, forever).
+        let dimension = dims[&node.id];
+        world.register_component::<NodeDimension>("NodeDimension");
+        world.add_component(entity, dimension);
+        match dimension {
+            NodeDimension::General => {}
+            NodeDimension::D2 => {
+                let t2 = node.transform_2d.clone().unwrap_or_default();
+                let local_2d = match local_transform_2d_from_data(node.id, &t2) {
+                    Ok(local) => local,
+                    Err(err) => {
+                        despawn_entities(world, &all_entities);
+                        return Err(err);
+                    }
+                };
+                world.register_component::<LocalTransform2D>("LocalTransform2D");
+                world.add_component(entity, local_2d);
+            }
+            NodeDimension::D3 => {
+                let t3 = node.transform_3d.clone().unwrap_or_default();
+                let local_transform = match local_transform_from_data(node.id, &t3) {
+                    Ok(local_transform) => local_transform,
+                    Err(err) => {
+                        despawn_entities(world, &all_entities);
+                        return Err(err);
+                    }
+                };
+                world.register_component::<LocalTransform3D>("LocalTransform3D");
+                world.add_component(entity, local_transform);
+            }
         }
 
         world.register_component::<Name>("Name");
@@ -468,8 +714,9 @@ pub fn load_node(
         }
     }
 
-    // A tree file must have exactly one root node.
-    if root_entities.len() != 1 {
+    // A world document must have at least one root node. Reusable node assets
+    // keep their stricter single-root gate in `instantiate_node_file_internal`.
+    if root_entities.is_empty() {
         despawn_entities(world, &all_entities);
         return Err(NodeError::InvalidRootCount(root_entities.len()));
     }
@@ -491,6 +738,7 @@ pub fn load_node(
     }
 
     // Fourth pass: attach PendingScriptFields for nodes with script data.
+    #[cfg(feature = "scripting")]
     for node in &sorted_nodes {
         if !node.scripts.is_empty() {
             let entity = match spawned_entity(&uuid_to_entity, node.id) {
@@ -502,7 +750,24 @@ pub fn load_node(
             };
             let mut pending = PendingScriptFields::default();
             for (script_name, value) in &node.scripts {
-                match toml::to_string(value) {
+                let Some(script_table) = value.as_table() else {
+                    match toml::to_string(value) {
+                        Ok(s) => {
+                            pending.scripts.insert(script_name.clone(), s.into_bytes());
+                        }
+                        Err(e) => {
+                            warnings.push(format!(
+                                "Failed to serialize script fields for {} on node {}: {}",
+                                script_name, node.id, e
+                            ));
+                        }
+                    }
+                    continue;
+                };
+                if !script_table_enabled(script_table) {
+                    continue;
+                }
+                match toml::to_string(&script_fields_without_metadata(script_table)) {
                     Ok(s) => {
                         pending.scripts.insert(script_name.clone(), s.into_bytes());
                     }
@@ -520,29 +785,87 @@ pub fn load_node(
             }
         }
     }
-
-    // Fifth pass: restore node instance metadata for instance nodes.
+    // Without the `scripting` feature there is nothing to stage script tables
+    // into; surface the dropped data instead of silently discarding it.
+    #[cfg(not(feature = "scripting"))]
     for node in &sorted_nodes {
-        if let Some(ref instance_path) = node.instance {
-            let entity = match spawned_entity(&uuid_to_entity, node.id) {
-                Ok(entity) => entity,
-                Err(err) => {
-                    despawn_entities(world, &all_entities);
-                    return Err(err);
+        if !node.scripts.is_empty() {
+            warnings.push(format!(
+                "Node {} has script tables, but this build has no scripting support; scripts were ignored",
+                node.id
+            ));
+        }
+    }
+
+    // Fifth pass: restore node instance metadata.
+    match &instance_meta {
+        // Expanded path: attach NodeInstance on each instance root and
+        // NodeInstanceSource on every expanded member.
+        Some(metas) => {
+            if !metas.is_empty() {
+                world.register_component::<NodeInstance>("NodeInstance");
+                world.register_component::<NodeInstanceSource>("NodeInstanceSource");
+            }
+            for meta in metas {
+                let root_entity = match spawned_entity(&uuid_to_entity, meta.instance_root_id) {
+                    Ok(entity) => entity,
+                    Err(err) => {
+                        despawn_entities(world, &all_entities);
+                        return Err(err);
+                    }
+                };
+                world.add_component(
+                    root_entity,
+                    NodeInstance {
+                        source_path: meta.source_path.clone(),
+                    },
+                );
+                for member in &meta.members {
+                    let entity = match spawned_entity(&uuid_to_entity, member.expanded_id) {
+                        Ok(entity) => entity,
+                        Err(err) => {
+                            despawn_entities(world, &all_entities);
+                            return Err(err);
+                        }
+                    };
+                    world.add_component(
+                        entity,
+                        NodeInstanceSource {
+                            source_path: member.source_path.clone(),
+                            source_node: member.source_node_id,
+                            instance_root: root_entity,
+                        },
+                    );
                 }
-            };
-            world.register_component::<NodeInstance>("NodeInstance");
-            world.add_component(
-                entity,
-                NodeInstance {
-                    source_path: instance_path.clone(),
-                },
-            );
+                warnings.extend(meta.warnings.iter().cloned());
+            }
+        }
+        // Legacy path (no resolver): tag instance nodes without expanding.
+        None => {
+            for node in &sorted_nodes {
+                if let Some(ref instance_path) = node.instance {
+                    let entity = match spawned_entity(&uuid_to_entity, node.id) {
+                        Ok(entity) => entity,
+                        Err(err) => {
+                            despawn_entities(world, &all_entities);
+                            return Err(err);
+                        }
+                    };
+                    world.register_component::<NodeInstance>("NodeInstance");
+                    world.add_component(
+                        entity,
+                        NodeInstance {
+                            source_path: instance_path.clone(),
+                        },
+                    );
+                }
+            }
         }
     }
 
     // Propagate transforms. 2D and 3D operate on disjoint archetypes; running
     // both is safe and required when a single file mixes 2D and 3D root nodes.
+    world.propagate_active_hierarchy();
     world.propagate_transforms_3d();
     world.propagate_transforms_2d();
 
@@ -579,8 +902,18 @@ pub fn instantiate_node_file(
     node_file: &NodeFile,
     root_transform: Option<LocalTransform3D>,
 ) -> Result<NodeLoadResult, NodeError> {
-    instantiate_node_file_internal(world, registry, node_file.clone(), root_transform, None)
-        .map(|result| result.load)
+    // No raw TOML on this path, so explicit-3d presence is unavailable;
+    // disagreement detection that depends on an explicit `[node.transform_3d]`
+    // table cannot run for a caller that hands us an already-parsed file.
+    instantiate_node_file_internal(
+        world,
+        registry,
+        node_file.clone(),
+        &HashSet::new(),
+        root_transform,
+        None,
+    )
+    .map(|result| result.load)
 }
 
 pub fn instantiate_node_asset_with_sources(
@@ -600,10 +933,12 @@ pub fn instantiate_node_file_with_sources(
     root_transform: Option<LocalTransform3D>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
+    // See `instantiate_node_file`: no raw TOML, so no explicit-3d presence set.
     instantiate_node_file_internal(
         world,
         registry,
         node_file.clone(),
+        &HashSet::new(),
         root_transform,
         source_path,
     )
@@ -616,22 +951,33 @@ fn instantiate_node_asset_internal(
     root_transform: Option<LocalTransform3D>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
+    let explicit_3d = explicit_transform_3d_ids(toml_str);
     let node_file = parse_node_file(toml_str)?;
-    instantiate_node_file_internal(world, registry, node_file, root_transform, source_path)
+    instantiate_node_file_internal(
+        world,
+        registry,
+        node_file,
+        &explicit_3d,
+        root_transform,
+        source_path,
+    )
 }
 
 fn instantiate_node_file_internal(
     world: &mut World,
     registry: &NodeComponentRegistry,
     node_file: NodeFile,
+    explicit_3d: &HashSet<Uuid>,
     root_transform: Option<LocalTransform3D>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
     validate_unique_node_ids(&node_file.nodes)?;
     validate_parent_refs(&node_file.nodes)?;
-    // Mixed-dimension parent/child edges are rejected here too so reusable
-    // node assets respect the same invariant as raw file loads.
-    validate_dimensional_hierarchy(&node_file.nodes)?;
+    // Resolve authoritative per-node dimensions and reject strict-hierarchy edge
+    // violations, so reusable node assets respect the same invariant as raw file
+    // loads.
+    let dims = resolve_node_dimensions(&node_file, explicit_3d)?;
+    validate_dimensional_hierarchy(&node_file.nodes, &dims)?;
 
     let sorted_nodes = topological_sort(&node_file.nodes);
     validate_sorted_node_count(sorted_nodes.len(), node_file.nodes.len())?;
@@ -661,48 +1007,71 @@ fn instantiate_node_file_internal(
 
         let is_root = node.parent.is_none();
 
-        // Branch on dimension. The `root_transform` override is a 3D-only
-        // affordance; if the file is 2D we always use the file's transform_2d.
-        if let Some(t2) = &node.transform_2d {
-            let local_2d = match local_transform_2d_from_data(node.id, t2) {
-                Ok(local) => local,
-                Err(err) => {
-                    despawn_entities(world, &all_entities);
-                    return Err(err);
-                }
-            };
-            world.register_component::<LocalTransform2D>("LocalTransform2D");
-            world.add_component(entity, local_2d);
-        } else {
-            let local_transform = if is_root {
-                if let Some(t) = root_transform {
-                    match validate_root_transform_override(node.id, t) {
-                        Ok(local_transform) => local_transform,
-                        Err(err) => {
-                            despawn_entities(world, &all_entities);
-                            return Err(err);
-                        }
-                    }
-                } else {
-                    match local_transform_from_data(node.id, &node.transform_3d) {
-                        Ok(local_transform) => local_transform,
-                        Err(err) => {
-                            despawn_entities(world, &all_entities);
-                            return Err(err);
-                        }
-                    }
-                }
-            } else {
-                match local_transform_from_data(node.id, &node.transform_3d) {
-                    Ok(local_transform) => local_transform,
+        // Stamp the authoritative dimension marker from the resolved map and
+        // attach matching transform component(s). The `root_transform` override
+        // is a 3D-root affordance; general nodes carry no transform of any kind.
+        let dimension = dims[&node.id];
+
+        // Root placement (root_transform / WorldPose) is only meaningful for a
+        // 3D-rooted asset. A general root has no transform to place, and a 2D
+        // placement override is not part of this API; both fail loudly rather
+        // than dropping the caller's intent.
+        if is_root && root_transform.is_some() && dimension != NodeDimension::D3 {
+            despawn_entities(world, &all_entities);
+            return Err(NodeError::InvalidRootPlacement {
+                node: node.id,
+                root_kind: dimension.as_serialized_key().to_string(),
+            });
+        }
+
+        world.register_component::<NodeDimension>("NodeDimension");
+        world.add_component(entity, dimension);
+        match dimension {
+            NodeDimension::General => {}
+            NodeDimension::D2 => {
+                let t2 = node.transform_2d.clone().unwrap_or_default();
+                let local_2d = match local_transform_2d_from_data(node.id, &t2) {
+                    Ok(local) => local,
                     Err(err) => {
                         despawn_entities(world, &all_entities);
                         return Err(err);
                     }
-                }
-            };
-            world.register_component::<LocalTransform3D>("LocalTransform3D");
-            world.add_component(entity, local_transform);
+                };
+                world.register_component::<LocalTransform2D>("LocalTransform2D");
+                world.add_component(entity, local_2d);
+            }
+            NodeDimension::D3 => {
+                let t3 = node.transform_3d.clone().unwrap_or_default();
+                let local_transform = if is_root {
+                    if let Some(t) = root_transform {
+                        match validate_root_transform_override(node.id, t) {
+                            Ok(local_transform) => local_transform,
+                            Err(err) => {
+                                despawn_entities(world, &all_entities);
+                                return Err(err);
+                            }
+                        }
+                    } else {
+                        match local_transform_from_data(node.id, &t3) {
+                            Ok(local_transform) => local_transform,
+                            Err(err) => {
+                                despawn_entities(world, &all_entities);
+                                return Err(err);
+                            }
+                        }
+                    }
+                } else {
+                    match local_transform_from_data(node.id, &t3) {
+                        Ok(local_transform) => local_transform,
+                        Err(err) => {
+                            despawn_entities(world, &all_entities);
+                            return Err(err);
+                        }
+                    }
+                };
+                world.register_component::<LocalTransform3D>("LocalTransform3D");
+                world.add_component(entity, local_transform);
+            }
         }
 
         world.register_component::<Name>("Name");
@@ -780,6 +1149,7 @@ fn instantiate_node_file_internal(
     // NodeId of their target; for refs that point inside this same asset we
     // rewrite them to the freshly-spawned NodeId below so the reference resolves
     // within the new instance instead of dangling on the unused authoring UUID.
+    #[cfg(feature = "scripting")]
     let authoring_to_new: HashMap<Uuid, Uuid> = uuid_to_entity
         .iter()
         .filter_map(|(authoring_id, entity)| {
@@ -790,6 +1160,7 @@ fn instantiate_node_file_internal(
         .collect();
 
     // Fourth pass: attach PendingScriptFields for nodes with script data.
+    #[cfg(feature = "scripting")]
     for node in &sorted_nodes {
         if !node.scripts.is_empty() {
             let entity = match spawned_entity(&uuid_to_entity, node.id) {
@@ -801,7 +1172,26 @@ fn instantiate_node_file_internal(
             };
             let mut pending = PendingScriptFields::default();
             for (script_name, value) in &node.scripts {
-                let mut value = value.clone();
+                let Some(script_table) = value.as_table() else {
+                    let mut value = value.clone();
+                    remap_node_ref_fields(world, script_name, &mut value, &authoring_to_new);
+                    match toml::to_string(&value) {
+                        Ok(s) => {
+                            pending.scripts.insert(script_name.clone(), s.into_bytes());
+                        }
+                        Err(e) => {
+                            warnings.push(format!(
+                                "Failed to serialize script fields for {} on node {}: {}",
+                                script_name, node.id, e
+                            ));
+                        }
+                    }
+                    continue;
+                };
+                if !script_table_enabled(script_table) {
+                    continue;
+                }
+                let mut value = toml::Value::Table(script_fields_without_metadata(script_table));
                 remap_node_ref_fields(world, script_name, &mut value, &authoring_to_new);
                 match toml::to_string(&value) {
                     Ok(s) => {
@@ -821,9 +1211,21 @@ fn instantiate_node_file_internal(
             }
         }
     }
+    // Without the `scripting` feature there is nothing to stage script tables
+    // into; surface the dropped data instead of silently discarding it.
+    #[cfg(not(feature = "scripting"))]
+    for node in &sorted_nodes {
+        if !node.scripts.is_empty() {
+            warnings.push(format!(
+                "Node {} has script tables, but this build has no scripting support; scripts were ignored",
+                node.id
+            ));
+        }
+    }
 
     // Propagate transforms. 2D and 3D operate on disjoint archetypes; running
     // both is safe and required when a single file mixes 2D and 3D root nodes.
+    world.propagate_active_hierarchy();
     world.propagate_transforms_3d();
     world.propagate_transforms_2d();
 
@@ -854,6 +1256,7 @@ fn instantiate_node_file_internal(
 /// the new UUID. Refs to nodes outside this asset (absent from the map) and
 /// asset refs ([`FIELD_TAG_ASSET_REF`], whose AssetId is stable) are left
 /// untouched. A no-op when no field map is loaded or the script type is unknown.
+#[cfg(feature = "scripting")]
 fn remap_node_ref_fields(
     world: &World,
     script_name: &str,
@@ -896,7 +1299,7 @@ pub fn read_node_file(path: &Path) -> Result<String, NodeError> {
 }
 
 /// Sort nodes topologically: parents before children, siblings by order.
-fn topological_sort(nodes: &[NodeData]) -> Vec<&NodeData> {
+pub(crate) fn topological_sort(nodes: &[NodeData]) -> Vec<&NodeData> {
     let uuid_set: HashMap<Uuid, &NodeData> = nodes.iter().map(|n| (n.id, n)).collect();
 
     let mut roots: Vec<&NodeData> = Vec::new();
@@ -940,1411 +1343,13 @@ fn topological_sort(nodes: &[NodeData]) -> Vec<&NodeData> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::registry::NodeComponentRegistry;
-    use crate::save::{save_node, to_toml_string};
-    use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDescriptor, FieldDescriptor, FieldType,
-    };
-    use acacia_ecs::hierarchy::{Children, Parent};
-    use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
-    use acacia_ecs::World;
-    use glam::{Quat, Vec3};
-    use serde::{Deserialize, Serialize};
-
-    #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-    struct Health {
-        hp: u32,
-        max_hp: u32,
-    }
-
-    #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-    struct Speed {
-        value: f32,
-    }
-
-    fn setup_world() -> World {
-        let mut world = World::new();
-        world.register_component::<LocalTransform3D>("LocalTransform3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        world.register_component::<Parent>("Parent");
-        world.register_component::<Children>("Children");
-        world.register_component::<Health>("Health");
-        world.register_component::<Speed>("Speed");
-        world
-    }
-
-    fn setup_registry() -> NodeComponentRegistry {
-        let mut registry = NodeComponentRegistry::new();
-        registry.register_with_fields::<Health>(
-            "Health",
-            vec![
-                FieldDescriptor::new("hp", "HP", FieldType::U32),
-                FieldDescriptor::new("max_hp", "Max HP", FieldType::U32),
-            ],
-        );
-        registry.register_with_fields::<Speed>(
-            "Speed",
-            vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
-        );
-        registry
-    }
-
-    #[test]
-    fn fully_qualified_descriptor_key_loads_without_short_alias_fallback() {
-        let mut registry = NodeComponentRegistry::new();
-        let descriptor = ComponentDescriptor::new(
-            DescriptorKey::new("acacia.node.Speed").expect("valid descriptor key"),
-            "Speed",
-            "Speed",
-            ComponentCategory::Custom("node".to_string()),
-            ComponentClassification::authoring(),
-        );
-        registry.register_with_component_descriptor::<Speed>("Speed", descriptor);
-        let mut world = setup_world();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Descriptor Key"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "Root"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-
-[node.components."acacia.node.Speed"]
-value = 2.5
-"#;
-
-        let result = load_node(&mut world, &registry, toml_str).expect("descriptor key loads");
-        let entity = result.all_entities[0];
-        assert_eq!(
-            *world.get_component::<Speed>(entity).expect("Speed loaded"),
-            Speed { value: 2.5 },
-        );
-    }
-
-    #[test]
-    fn unregistered_short_component_alias_is_rejected() {
-        let registry = setup_registry();
-        let mut world = setup_world();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Alias Rejection"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "Root"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-
-[node.components.SpeedAlias]
-value = 2.5
-"#;
-
-        let result = load_node(&mut world, &registry, toml_str);
-        assert!(matches!(
-            result,
-            Err(NodeError::UnknownComponent(component)) if component == "SpeedAlias"
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    #[test]
-    fn ten_entity_integration() {
-        let mut world = setup_world();
-        let registry = setup_registry();
-
-        // Create 10 entities with 3-deep hierarchy.
-        let root1 = world.spawn();
-        world.assign_id(root1);
-        world.add_component(
-            root1,
-            LocalTransform3D {
-                position: Vec3::new(1.0, 0.0, 0.0),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
-        );
-        world.add_component(
-            root1,
-            Health {
-                hp: 100,
-                max_hp: 100,
-            },
-        );
-
-        let root2 = world.spawn();
-        world.assign_id(root2);
-        world.add_component(root2, LocalTransform3D::default());
-        world.set_parent(root2, root1);
-
-        let mut entities = vec![root1, root2];
-
-        // 4 children of root1
-        for i in 0..4 {
-            let child = world.spawn();
-            world.assign_id(child);
-            world.add_component(
-                child,
-                LocalTransform3D {
-                    position: Vec3::new(0.0, i as f32, 0.0),
-                    rotation: Quat::IDENTITY,
-                    scale: Vec3::ONE,
-                },
-            );
-            world.add_component(
-                child,
-                Speed {
-                    value: i as f32 * 2.0,
-                },
-            );
-            world.set_parent(child, root1);
-            entities.push(child);
-        }
-
-        // 2 children of root2
-        for i in 0..2 {
-            let child = world.spawn();
-            world.assign_id(child);
-            world.add_component(
-                child,
-                LocalTransform3D {
-                    position: Vec3::new(0.0, 0.0, i as f32),
-                    rotation: Quat::IDENTITY,
-                    scale: Vec3::ONE,
-                },
-            );
-            world.set_parent(child, root2);
-            entities.push(child);
-        }
-
-        // 2 grandchildren of the first child of root1
-        let first_child = entities[2];
-        for i in 0..2 {
-            let grandchild = world.spawn();
-            world.assign_id(grandchild);
-            world.add_component(
-                grandchild,
-                LocalTransform3D {
-                    position: Vec3::new(i as f32, 0.0, 0.0),
-                    rotation: Quat::IDENTITY,
-                    scale: Vec3::ONE,
-                },
-            );
-            world.add_component(grandchild, Health { hp: 50, max_hp: 50 });
-            world.set_parent(grandchild, first_child);
-            entities.push(grandchild);
-        }
-
-        assert_eq!(entities.len(), 10);
-
-        // Save
-        let node_file_id = Uuid::new_v4();
-        let tree = save_node(&world, &registry, node_file_id, "Integration", &entities).unwrap();
-        let toml_str = to_toml_string(&tree).unwrap();
-
-        // Load into fresh world
-        let mut world2 = setup_world();
-        let result = load_node(&mut world2, &registry, &toml_str).unwrap();
-
-        assert_eq!(result.all_entities.len(), 10);
-        assert_eq!(result.node_name, "Integration");
-
-        // Verify every entity's UUID matches
-        for &entity in &entities {
-            let uuid = world.get_entity_id(entity).unwrap();
-            let loaded_entity = world2.lookup_by_id(uuid).unwrap();
-            assert!(world2.is_alive(loaded_entity));
-
-            // Verify transforms match
-            let orig_lt = world.get_component::<LocalTransform3D>(entity).unwrap();
-            let loaded_lt = world2
-                .get_component::<LocalTransform3D>(loaded_entity)
-                .unwrap();
-            assert_eq!(orig_lt.position, loaded_lt.position);
-            assert_eq!(orig_lt.scale, loaded_lt.scale);
-        }
-
-        // Verify components round-tripped
-        let root1_uuid = world.get_entity_id(root1).unwrap();
-        let loaded_root1 = world2.lookup_by_id(root1_uuid).unwrap();
-        let health = world2.get_component::<Health>(loaded_root1).unwrap();
-        assert_eq!(
-            *health,
-            Health {
-                hp: 100,
-                max_hp: 100
-            }
-        );
-    }
-
-    #[test]
-    fn round_trip_identity() {
-        let mut world1 = setup_world();
-        let registry = setup_registry();
-
-        let root = world1.spawn();
-        world1.assign_id(root);
-        world1.add_component(
-            root,
-            LocalTransform3D {
-                position: Vec3::new(1.0, 2.0, 3.0),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
-        );
-        world1.add_component(
-            root,
-            Health {
-                hp: 42,
-                max_hp: 100,
-            },
-        );
-
-        let child = world1.spawn();
-        world1.assign_id(child);
-        world1.add_component(
-            child,
-            LocalTransform3D {
-                position: Vec3::new(4.0, 5.0, 6.0),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            },
-        );
-        world1.add_component(child, Speed { value: 3.5 });
-        world1.set_parent(child, root);
-
-        let node_file_id = Uuid::new_v4();
-        let tree1 = save_node(
-            &world1,
-            &registry,
-            node_file_id,
-            "RoundTrip",
-            &[root, child],
-        )
-        .unwrap();
-        let toml1 = to_toml_string(&tree1).unwrap();
-
-        // Load into world2
-        let mut world2 = setup_world();
-        let result = load_node(&mut world2, &registry, &toml1).unwrap();
-
-        // Save world2
-        let tree2 = save_node(
-            &world2,
-            &registry,
-            node_file_id,
-            "RoundTrip",
-            &result.all_entities,
-        )
-        .unwrap();
-        let toml2 = to_toml_string(&tree2).unwrap();
-
-        assert_eq!(toml1, toml2);
-    }
-
-    #[test]
-    fn missing_parent_errors_without_spawning() {
-        let registry = setup_registry();
-        let missing_parent = "00000000-0000-0000-0000-fffffffffff0";
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Missing Parent Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "Orphan"
-order = 0
-parent = "00000000-0000-0000-0000-fffffffffff0"
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let mut world = setup_world();
-        let result = load_node(&mut world, &registry, toml_str);
-
-        assert!(matches!(
-            result,
-            Err(NodeError::MissingParent(parent)) if parent.to_string() == missing_parent
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    #[test]
-    fn non_finite_transform_errors_without_spawning() {
-        let registry = setup_registry();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Invalid Transform Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "BadTransform"
-order = 0
-
-[node.transform_3d]
-position = [nan, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let mut world = setup_world();
-        let result = load_node(&mut world, &registry, toml_str);
-
-        assert!(matches!(
-            result,
-            Err(NodeError::ComponentDeserialize { component, message })
-                if component == "LocalTransform3D" && message.contains("position[0]")
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    #[test]
-    fn zero_length_rotation_errors_without_spawning() {
-        let registry = setup_registry();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Invalid Rotation Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "BadRotation"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 0.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let mut world = setup_world();
-        let result = load_node(&mut world, &registry, toml_str);
-
-        assert!(matches!(
-            result,
-            Err(NodeError::ComponentDeserialize { component, message })
-                if component == "LocalTransform3D" && message.contains("non-zero length")
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    #[test]
-    fn non_unit_rotation_is_normalized_on_load() {
-        let registry = setup_registry();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Normalize Rotation Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "ScaledRotation"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 2.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let mut world = setup_world();
-        let result = load_node(&mut world, &registry, toml_str).unwrap();
-        let entity = result.all_entities[0];
-        let transform = world.get_component::<LocalTransform3D>(entity).unwrap();
-
-        assert!((transform.rotation.length() - 1.0).abs() < 1e-6);
-        assert!(transform.rotation.abs_diff_eq(Quat::IDENTITY, 1e-6));
-    }
-
-    #[test]
-    fn instantiate_node_asset_rejects_invalid_root_transform_override() {
-        let registry = setup_registry();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Root Override Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "Root"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let mut world = setup_world();
-        let result = instantiate_node_asset(
-            &mut world,
-            &registry,
-            toml_str,
-            Some(LocalTransform3D {
-                position: Vec3::new(f32::INFINITY, 0.0, 0.0),
-                rotation: Quat::IDENTITY,
-                scale: Vec3::ONE,
-            }),
-        );
-
-        assert!(matches!(
-            result,
-            Err(NodeError::ComponentDeserialize { component, message })
-                if component == "LocalTransform3D" && message.contains("root_transform.position[0]")
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    #[test]
-    fn instantiate_node_asset_rejects_duplicate_source_uuids_without_spawning() {
-        let registry = setup_registry();
-        let duplicate_id = "00000000-0000-0000-0000-000000000010";
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Duplicate Prefab Node Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "RootA"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "RootB"
-order = 1
-
-[node.transform_3d]
-position = [1.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let mut world = setup_world();
-        let result = instantiate_node_asset(&mut world, &registry, toml_str, None);
-
-        assert!(matches!(
-            result,
-            Err(NodeError::DuplicateUuid(id)) if id.to_string() == duplicate_id
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    #[test]
-    fn instantiate_node_asset_rejects_multiple_roots_without_spawning() {
-        let registry = setup_registry();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Multi Root Prefab Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "RootA"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000011"
-name = "RootB"
-order = 1
-
-[node.transform_3d]
-position = [1.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let mut world = setup_world();
-        let result = instantiate_node_asset(&mut world, &registry, toml_str, None);
-
-        assert!(matches!(result, Err(NodeError::InvalidRootCount(2))));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    #[test]
-    fn unknown_component_errors() {
-        let registry = setup_registry();
-        let unknown_id = "99999999-0000-0000-0000-000000000001";
-        let toml_str = format!(
-            r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Unknown Component Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "TestNode"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-
-[node.components."{unknown_id}"]
-
-[node.components."{unknown_id}".fields]
-"#
-        );
-
-        let mut world = setup_world();
-        let result = load_node(&mut world, &registry, &toml_str);
-
-        assert!(matches!(
-            result,
-            Err(NodeError::UnknownComponent(component)) if component == unknown_id
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    #[test]
-    fn invalid_node_name_errors_without_spawning() {
-        let registry = setup_registry();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Invalid Name Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "bad/name"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let mut world = setup_world();
-        let result = load_node(&mut world, &registry, toml_str);
-
-        assert!(matches!(
-            result,
-            Err(NodeError::ComponentDeserialize { component, message })
-                if component == "Name" && message.contains("reserved character")
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    #[test]
-    fn malformed_descriptor_envelope_errors() {
-        let registry = setup_registry();
-        let descriptor_id = registry
-            .get_by_name("Speed")
-            .expect("Speed descriptor registered")
-            .component_descriptor
-            .id;
-        let toml_str = format!(
-            r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Malformed Descriptor Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "TestNode"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-
-[node.components."{descriptor_id}"]
-fields = 1
-"#
-        );
-
-        let mut world = setup_world();
-        let result = load_node(&mut world, &registry, &toml_str);
-
-        assert!(matches!(
-            result,
-            Err(NodeError::ComponentDeserialize { component, .. }) if component == descriptor_id.to_string()
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    #[test]
-    fn legacy_component_alias_is_rejected() {
-        let mut registry = NodeComponentRegistry::new();
-        registry.register_with_fields::<Speed>(
-            "SpriteRenderer2D",
-            vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
-        );
-
-        let mut world = World::new();
-        world.register_component::<LocalTransform3D>("LocalTransform3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        world.register_component::<Speed>("Speed");
-
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Legacy Alias Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "TestNode"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-
-[node.components.SpriteRenderer]
-value = 3.5
-"#;
-
-        let result = load_node(&mut world, &registry, toml_str);
-        assert!(matches!(
-            result,
-            Err(NodeError::UnknownComponent(component)) if component == "SpriteRenderer"
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    #[test]
-    fn load_attaches_pending_script_fields() {
-        let registry = setup_registry();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Script Fields Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "Enemy"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 1.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-
-[node.scripts.EnemyAI]
-Speed = 5.0
-Target = [10.0, 0.0, 0.0]
-"#;
-
-        let mut world = setup_world();
-        world.register_component::<PendingScriptFields>("PendingScriptFields");
-        let result = load_node(&mut world, &registry, toml_str).unwrap();
-
-        let entity = result.all_entities[0];
-        let pending = world
-            .get_component::<PendingScriptFields>(entity)
-            .expect("entity must have PendingScriptFields");
-
-        assert!(pending.scripts.contains_key("EnemyAI"));
-        let enemy_blob = &pending.scripts["EnemyAI"];
-        let enemy_toml = std::str::from_utf8(enemy_blob).unwrap();
-        let parsed: toml::Table = toml::from_str(enemy_toml).unwrap();
-        assert_eq!(parsed["Speed"], toml::Value::Float(5.0));
-    }
-
-    #[test]
-    fn load_no_scripts_no_pending_component() {
-        let registry = setup_registry();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "No Scripts"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "Plain"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let mut world = setup_world();
-        world.register_component::<PendingScriptFields>("PendingScriptFields");
-        let result = load_node(&mut world, &registry, toml_str).unwrap();
-
-        let entity = result.all_entities[0];
-        assert!(
-            world.get_component::<PendingScriptFields>(entity).is_none(),
-            "entity without scripts must not have PendingScriptFields"
-        );
-    }
-
-    #[test]
-    fn save_preserves_pending_script_fields() {
-        let registry = setup_registry();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Script Round Trip"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "Enemy"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-
-[node.scripts.EnemyAI]
-Speed = 5.0
-"#;
-
-        let mut world = setup_world();
-        world.register_component::<PendingScriptFields>("PendingScriptFields");
-        let result = load_node(&mut world, &registry, toml_str).unwrap();
-
-        // Save back and verify scripts table is preserved.
-        let tree = save_node(
-            &world,
-            &registry,
-            result.node_id,
-            &result.node_name,
-            &result.all_entities,
-        )
-        .unwrap();
-
-        assert!(
-            !tree.nodes[0].scripts.is_empty(),
-            "scripts table must be preserved"
-        );
-        assert!(tree.nodes[0].scripts.contains_key("EnemyAI"));
-
-        let enemy = &tree.nodes[0].scripts["EnemyAI"];
-        if let toml::Value::Table(t) = enemy {
-            assert_eq!(t["Speed"], toml::Value::Float(5.0));
-        } else {
-            panic!("scripts.EnemyAI must be a table");
-        }
-    }
-
-    /// Instantiating a node asset whose script holds a node-ref pointing at a
-    /// sibling node in the same asset must rewrite the stored authoring UUID to
-    /// the sibling's freshly-spawned NodeId, so the reference resolves inside the
-    /// new instance instead of dangling on the unused authoring UUID.
-    #[test]
-    fn instantiate_remaps_node_ref_to_freshly_spawned_sibling() {
-        use acacia_scripting_core::field_map::{
-            FieldBlobEntry, FieldEntry, FieldMapResource, FIELD_TAG_NODE_REF,
-        };
-
-        // The script type "RefHolder" has a single node-ref field "TargetNode"
-        // occupying a 16-byte UUID slot (tag 18), mirroring the C# generator.
-        let entry = FieldBlobEntry {
-            type_id: 0xF00D_0001_u64, // arbitrary; only the name mapping is exercised here
-            blob_size: 16,
-            blob_alignment: 1,
-            fields: vec![FieldEntry {
-                type_tag: FIELD_TAG_NODE_REF,
-                ecs_offset: 0,
-                name: "TargetNode".to_owned(),
-            }],
-            dynamic_fields: Vec::new(),
-        };
-        let type_id = entry.type_id;
-        let mut field_map = FieldMapResource::from_entries(vec![entry]);
-        field_map.register_name("RefHolder".to_owned(), type_id);
-
-        let mut world = setup_world();
-        world.register_component::<PendingScriptFields>("PendingScriptFields");
-        world.insert_resource(field_map);
-        let registry = setup_registry();
-
-        // Two sibling nodes; the parent's RefHolder script references the child by
-        // its AUTHORING NodeId. Both nodes get fresh NodeIds on instantiate.
-        let parent_authoring = "00000000-0000-0000-0000-0000000000a0";
-        let child_authoring = "00000000-0000-0000-0000-0000000000b0";
-        let toml_str = format!(
-            r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Ref Remap Asset"
-format_version = 1
-
-[[node]]
-id = "{parent_authoring}"
-name = "Parent"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-
-[node.scripts.RefHolder]
-TargetNode = "{child_authoring}"
-
-[[node]]
-id = "{child_authoring}"
-name = "Child"
-order = 1
-parent = "{parent_authoring}"
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#
-        );
-
-        let result =
-            instantiate_node_asset_with_sources(&mut world, &registry, &toml_str, None, None)
-                .expect("instantiate must succeed");
-
-        // The fresh NodeId the child was actually spawned with.
-        let child_authoring_uuid = Uuid::parse_str(child_authoring).unwrap();
-        let child_entity = result.source_entities[&child_authoring_uuid];
-        let child_new_id = world
-            .get_entity_id(child_entity)
-            .expect("spawned child must have a NodeId");
-
-        // Sanity: the fresh id must differ from the authoring id (it was reassigned).
-        assert_ne!(child_new_id, child_authoring_uuid);
-
-        // The parent's stored ref must now equal the child's fresh NodeId.
-        let parent_authoring_uuid = Uuid::parse_str(parent_authoring).unwrap();
-        let parent_entity = result.source_entities[&parent_authoring_uuid];
-        let pending = world
-            .get_component::<PendingScriptFields>(parent_entity)
-            .expect("parent must have PendingScriptFields");
-        let stored = std::str::from_utf8(&pending.scripts["RefHolder"]).unwrap();
-        let parsed: toml::Table = toml::from_str(stored).unwrap();
-        assert_eq!(
-            parsed["TargetNode"].as_str(),
-            Some(child_new_id.to_string().as_str()),
-            "node ref must be remapped to the child's freshly-spawned NodeId"
-        );
-    }
-
-    /// A node ref pointing OUTSIDE the asset (an authoring UUID not present among
-    /// the instantiated nodes) is left untouched — there is nothing to remap it to.
-    #[test]
-    fn instantiate_leaves_external_node_ref_untouched() {
-        use acacia_scripting_core::field_map::{
-            FieldBlobEntry, FieldEntry, FieldMapResource, FIELD_TAG_NODE_REF,
-        };
-
-        let entry = FieldBlobEntry {
-            type_id: 0xF00D_0002_u64,
-            blob_size: 16,
-            blob_alignment: 1,
-            fields: vec![FieldEntry {
-                type_tag: FIELD_TAG_NODE_REF,
-                ecs_offset: 0,
-                name: "TargetNode".to_owned(),
-            }],
-            dynamic_fields: Vec::new(),
-        };
-        let type_id = entry.type_id;
-        let mut field_map = FieldMapResource::from_entries(vec![entry]);
-        field_map.register_name("RefHolder".to_owned(), type_id);
-
-        let mut world = setup_world();
-        world.register_component::<PendingScriptFields>("PendingScriptFields");
-        world.insert_resource(field_map);
-        let registry = setup_registry();
-
-        let external = "00000000-0000-0000-0000-0000000000ff";
-        let toml_str = format!(
-            r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "External Ref Asset"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-0000000000a0"
-name = "Root"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-
-[node.scripts.RefHolder]
-TargetNode = "{external}"
-"#
-        );
-
-        let result =
-            instantiate_node_asset_with_sources(&mut world, &registry, &toml_str, None, None)
-                .expect("instantiate must succeed");
-
-        let root_authoring = Uuid::parse_str("00000000-0000-0000-0000-0000000000a0").unwrap();
-        let root_entity = result.source_entities[&root_authoring];
-        let pending = world
-            .get_component::<PendingScriptFields>(root_entity)
-            .expect("root must have PendingScriptFields");
-        let stored = std::str::from_utf8(&pending.scripts["RefHolder"]).unwrap();
-        let parsed: toml::Table = toml::from_str(stored).unwrap();
-        assert_eq!(
-            parsed["TargetNode"].as_str(),
-            Some(external),
-            "external node ref must be left untouched"
-        );
-    }
-}
+#[path = "load/tests.rs"]
+mod tests;
 
 #[cfg(test)]
-mod proptest_tests {
-    use super::*;
-    use crate::registry::NodeComponentRegistry;
-    use crate::save::{save_node, to_toml_string};
-    use acacia_api_desc::{FieldDescriptor, FieldType};
-    use acacia_ecs::hierarchy::{Children, Parent};
-    use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
-    use acacia_ecs::World;
-    use glam::{Quat, Vec3};
-    use proptest::prelude::*;
-    use serde::{Deserialize, Serialize};
-
-    #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-    struct TestSpeed {
-        value: f32,
-    }
-
-    fn setup_world() -> World {
-        let mut world = World::new();
-        world.register_component::<LocalTransform3D>("LocalTransform3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        world.register_component::<Parent>("Parent");
-        world.register_component::<Children>("Children");
-        world.register_component::<TestSpeed>("TestSpeed");
-        world
-    }
-
-    fn setup_registry() -> NodeComponentRegistry {
-        let mut registry = NodeComponentRegistry::new();
-        registry.register_with_fields::<TestSpeed>(
-            "TestSpeed",
-            vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
-        );
-        registry
-    }
-
-    fn build_random_tree(
-        entity_count: usize,
-        max_depth: usize,
-        speeds: &[f32],
-        positions: &[(f32, f32, f32)],
-    ) -> (World, NodeComponentRegistry, Vec<Entity>) {
-        let mut world = setup_world();
-        let registry = setup_registry();
-
-        let mut entities = Vec::with_capacity(entity_count);
-        for i in 0..entity_count {
-            let e = world.spawn();
-            world.assign_id(e);
-
-            let pos = positions.get(i).copied().unwrap_or((0.0, 0.0, 0.0));
-            world.add_component(
-                e,
-                LocalTransform3D {
-                    position: Vec3::new(pos.0, pos.1, pos.2),
-                    rotation: Quat::IDENTITY,
-                    scale: Vec3::ONE,
-                },
-            );
-
-            if let Some(&speed) = speeds.get(i) {
-                if speed > 0.0 {
-                    world.add_component(e, TestSpeed { value: speed });
-                }
-            }
-
-            entities.push(e);
-        }
-
-        // Build hierarchy: each non-root entity picks a parent from earlier entities.
-        // Limit depth by tracking each entity's depth.
-        let mut depths = vec![0usize; entity_count];
-        for i in 1..entity_count {
-            // Find a valid parent: any entity before us with depth < max_depth.
-            let parent_idx = i % i.max(1);
-            if depths[parent_idx] < max_depth {
-                world.set_parent(entities[i], entities[parent_idx]);
-                depths[i] = depths[parent_idx] + 1;
-            }
-        }
-
-        (world, registry, entities)
-    }
-
-    proptest! {
-        #[test]
-        fn random_node_round_trip(
-            entity_count in 1usize..20,
-            max_depth in 1usize..5,
-            speeds in proptest::collection::vec(0.0f32..100.0, 1..20),
-            positions in proptest::collection::vec(
-                (-100.0f32..100.0, -100.0f32..100.0, -100.0f32..100.0),
-                1..20,
-            ),
-        ) {
-            let (world, registry, entities) = build_random_tree(
-                entity_count,
-                max_depth,
-                &speeds,
-                &positions,
-            );
-
-            let node_file_id = Uuid::new_v4();
-            let tree = save_node(&world, &registry, node_file_id, "PropTest", &entities).unwrap();
-            let toml_str = to_toml_string(&tree).unwrap();
-
-            let mut world2 = setup_world();
-            let result = load_node(&mut world2, &registry, &toml_str).unwrap();
-
-            let tree2 = save_node(&world2, &registry, node_file_id, "PropTest", &result.all_entities).unwrap();
-            let toml2 = to_toml_string(&tree2).unwrap();
-
-            prop_assert_eq!(toml_str, toml2, "round-trip identity failed");
-        }
-    }
-}
+#[path = "load/proptest_tests.rs"]
+mod proptest_tests;
 
 #[cfg(test)]
-mod error_variant_tests {
-    //! Coverage for loader validation error paths not exercised elsewhere:
-    //! world-UUID collision, cyclic hierarchies, 2D transform validation,
-    //! node-name rules, and the `load_node` root-count guard. Every error path
-    //! must leave the world unspawned.
-
-    use super::*;
-    use crate::registry::NodeComponentRegistry;
-    use acacia_ecs::hierarchy::{Children, Parent};
-    use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
-    use acacia_ecs::World;
-
-    fn setup_world() -> World {
-        let mut world = World::new();
-        world.register_component::<LocalTransform3D>("LocalTransform3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        world.register_component::<Parent>("Parent");
-        world.register_component::<Children>("Children");
-        world
-    }
-
-    /// A node UUID that collides with an entity already in the world is rejected
-    /// (the collision-with-existing-world branch, distinct from in-file dupes).
-    #[test]
-    fn world_uuid_collision_rejected() {
-        let registry = NodeComponentRegistry::new();
-        let mut world = setup_world();
-
-        let uuid = Uuid::parse_str("00000000-0000-0000-0000-000000000010").unwrap();
-        let existing = world.spawn();
-        world.assign_specific_id(existing, uuid);
-
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Collision Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "Dup"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let result = load_node(&mut world, &registry, toml_str);
-        assert!(matches!(result, Err(NodeError::DuplicateUuid(u)) if u == uuid));
-        // Only the pre-existing entity remains; nothing was spawned.
-        assert_eq!(world.alive_count(), 1);
-    }
-
-    /// A parent cycle (A -> B -> A) has no root, so topological sort drops nodes
-    /// and the loader reports a cyclic/unreachable hierarchy.
-    #[test]
-    fn cyclic_hierarchy_rejected() {
-        let registry = NodeComponentRegistry::new();
-        let mut world = setup_world();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Cycle Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "A"
-order = 0
-parent = "00000000-0000-0000-0000-000000000020"
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000020"
-name = "B"
-order = 1
-parent = "00000000-0000-0000-0000-000000000010"
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let result = load_node(&mut world, &registry, toml_str);
-        assert!(matches!(result, Err(NodeError::CyclicInstance(_))));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    /// Non-finite component in a `[node.transform_2d]` position is rejected
-    /// during the typed transform parse.
-    #[test]
-    fn non_finite_2d_position_rejected() {
-        let registry = NodeComponentRegistry::new();
-        let mut world = setup_world();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Bad 2D Position"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "Sprite"
-order = 0
-
-[node.transform_2d]
-position = [inf, 0.0]
-rotation = 0.0
-scale = [1.0, 1.0]
-"#;
-
-        let result = load_node(&mut world, &registry, toml_str);
-        assert!(matches!(
-            result,
-            Err(NodeError::ComponentDeserialize { message, .. }) if message.contains("position[0]")
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    /// A non-finite `[node.transform_2d]` rotation scalar is rejected.
-    #[test]
-    fn non_finite_2d_rotation_rejected() {
-        let registry = NodeComponentRegistry::new();
-        let mut world = setup_world();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Bad 2D Rotation"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "Sprite"
-order = 0
-
-[node.transform_2d]
-position = [0.0, 0.0]
-rotation = nan
-scale = [1.0, 1.0]
-"#;
-
-        let result = load_node(&mut world, &registry, toml_str);
-        assert!(matches!(
-            result,
-            Err(NodeError::ComponentDeserialize { message, .. })
-                if message.contains("rotation must be finite")
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    /// `.` and `..` are reserved node names.
-    #[test]
-    fn name_dot_rejected() {
-        let registry = NodeComponentRegistry::new();
-        let mut world = setup_world();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Dot Name Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "."
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let result = load_node(&mut world, &registry, toml_str);
-        assert!(matches!(
-            result,
-            Err(NodeError::ComponentDeserialize { component, message })
-                if component == "Name" && message.contains("cannot be")
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    /// A control character in a node name is rejected.
-    #[test]
-    fn name_control_char_rejected() {
-        let registry = NodeComponentRegistry::new();
-        let mut world = setup_world();
-        // The TOML basic string decodes "\n" to a literal newline (control char).
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Control Char Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "Bad\nName"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let result = load_node(&mut world, &registry, toml_str);
-        assert!(matches!(
-            result,
-            Err(NodeError::ComponentDeserialize { component, message })
-                if component == "Name" && message.contains("control character")
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    /// A node name longer than 256 bytes is rejected.
-    #[test]
-    fn name_too_long_rejected() {
-        let registry = NodeComponentRegistry::new();
-        let mut world = setup_world();
-        let long_name = "a".repeat(257);
-        let toml_str = format!(
-            r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Long Name Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "{long_name}"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#
-        );
-
-        let result = load_node(&mut world, &registry, &toml_str);
-        assert!(matches!(
-            result,
-            Err(NodeError::ComponentDeserialize { component, message })
-                if component == "Name" && message.contains("256")
-        ));
-        assert_eq!(world.alive_count(), 0);
-    }
-
-    /// A node file with two roots is rejected by `load_node`'s root-count guard
-    /// (the existing multi-root test only covers `instantiate_node_asset`).
-    #[test]
-    fn load_node_multiple_roots_rejected() {
-        let registry = NodeComponentRegistry::new();
-        let mut world = setup_world();
-        let toml_str = r#"
-[node_file]
-id = "00000000-0000-0000-0000-000000000001"
-name = "Two Roots Test"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000010"
-name = "RootA"
-order = 0
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-
-[[node]]
-id = "00000000-0000-0000-0000-000000000020"
-name = "RootB"
-order = 1
-
-[node.transform_3d]
-position = [0.0, 0.0, 0.0]
-rotation = [0.0, 0.0, 0.0, 1.0]
-scale = [1.0, 1.0, 1.0]
-"#;
-
-        let result = load_node(&mut world, &registry, toml_str);
-        assert!(matches!(result, Err(NodeError::InvalidRootCount(2))));
-        assert_eq!(world.alive_count(), 0);
-    }
-}
+#[path = "load/error_variant_tests.rs"]
+mod error_variant_tests;

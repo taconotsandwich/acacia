@@ -17,13 +17,18 @@ pub enum RuntimeTextureFormat {
     RGBA16F = 4,
     RG16F = 5,
     R32F = 6,
+    /// Same byte layout as [`RGBA8`](Self::RGBA8) but backed by an sRGB GPU
+    /// texture, so the GPU decodes sRGB -> linear on sample. Use for content
+    /// authored in sRGB (e.g. decoded video/GIF frames) that feeds a material's
+    /// base color, matching how loaded albedo images are uploaded.
+    RGBA8Srgb = 7,
 }
 
 impl RuntimeTextureFormat {
     /// Bytes per pixel for this format.
     pub fn bytes_per_pixel(self) -> usize {
         match self {
-            Self::RGBA8 | Self::RGB8 => 4, // RGB8 stored as RGBA8
+            Self::RGBA8 | Self::RGB8 | Self::RGBA8Srgb => 4, // RGB8 stored as RGBA8
             Self::RG8 => 2,
             Self::R8 => 1,
             Self::RGBA16F => 8,
@@ -35,7 +40,7 @@ impl RuntimeTextureFormat {
     /// Number of channels written/read by the user for this format.
     pub fn user_channels(self) -> usize {
         match self {
-            Self::RGBA8 => 4,
+            Self::RGBA8 | Self::RGBA8Srgb => 4,
             Self::RGB8 => 3,
             Self::RG8 => 2,
             Self::R8 => 1,
@@ -55,6 +60,7 @@ impl RuntimeTextureFormat {
             4 => Some(Self::RGBA16F),
             5 => Some(Self::RG16F),
             6 => Some(Self::R32F),
+            7 => Some(Self::RGBA8Srgb),
             _ => None,
         }
     }
@@ -340,6 +346,7 @@ impl Default for Tex2DRegistry {
 fn runtime_texture_format(format: RuntimeTextureFormat) -> wgpu::TextureFormat {
     match format {
         RuntimeTextureFormat::RGBA8 | RuntimeTextureFormat::RGB8 => wgpu::TextureFormat::Rgba8Unorm,
+        RuntimeTextureFormat::RGBA8Srgb => wgpu::TextureFormat::Rgba8UnormSrgb,
         RuntimeTextureFormat::RG8 => wgpu::TextureFormat::Rg8Unorm,
         RuntimeTextureFormat::R8 => wgpu::TextureFormat::R8Unorm,
         RuntimeTextureFormat::RGBA16F => wgpu::TextureFormat::Rgba16Float,
@@ -351,7 +358,7 @@ fn runtime_texture_format(format: RuntimeTextureFormat) -> wgpu::TextureFormat {
 /// Write a single pixel's RGBA f32 values into the buffer at the given offset.
 fn write_pixel(buf: &mut [u8], format: RuntimeTextureFormat, r: f32, g: f32, b: f32, a: f32) {
     match format {
-        RuntimeTextureFormat::RGBA8 => {
+        RuntimeTextureFormat::RGBA8 | RuntimeTextureFormat::RGBA8Srgb => {
             buf[0] = (r.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
             buf[1] = (g.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
             buf[2] = (b.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
@@ -396,7 +403,7 @@ fn write_pixel(buf: &mut [u8], format: RuntimeTextureFormat, r: f32, g: f32, b: 
 /// Read a single pixel from the buffer and return as RGBA f32 values.
 fn read_pixel(buf: &[u8], format: RuntimeTextureFormat) -> [f32; 4] {
     match format {
-        RuntimeTextureFormat::RGBA8 => [
+        RuntimeTextureFormat::RGBA8 | RuntimeTextureFormat::RGBA8Srgb => [
             buf[0] as f32 / 255.0,
             buf[1] as f32 / 255.0,
             buf[2] as f32 / 255.0,

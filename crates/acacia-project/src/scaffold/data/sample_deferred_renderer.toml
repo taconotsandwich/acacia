@@ -1,0 +1,8 @@
+type = "AcaciaRenderer3DAsset"
+rendering_path = 2
+render_scale = 1.0
+hdr_format = 0
+ldr_format = 0
+depth_format = 0
+sample_count = 1
+feature_assets = [{feature_assets}]

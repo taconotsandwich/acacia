@@ -1,0 +1,81 @@
+---
+source: crates/acacia-editor/tests/ux_snapshots.rs
+expression: value
+---
+{
+  "localUiUnavailableContracts": {
+    "linuxKde": [
+      "no DISPLAY or WAYLAND_DISPLAY in this session",
+      "no XDG_RUNTIME_DIR for the user session bus",
+      "expected KDE/Plasma for strict UI validation"
+    ],
+    "macOS": [
+      "SSH_CONNECTION is set and logged-in macOS GUI session is not visible",
+      "HOME is not set for the macOS GUI user",
+      "TMPDIR is not set for the macOS GUI user",
+      "AppKit-style GUI session is not visible"
+    ]
+  },
+  "malformedSessionLine": {
+    "error": {
+      "kind": "InvalidArguments",
+      "message": "invalid request JSON: expected ident at line 1 column 2"
+    },
+    "message": "",
+    "refreshHints": [],
+    "value": null
+  },
+  "nonStrictReplayMismatch": {
+    "firstMismatch": {
+      "actual": {
+        "error": null,
+        "message": "",
+        "refreshHints": [],
+        "value": {
+          "activeTool": "select",
+          "areScriptsDirty": false,
+          "assets": [],
+          "canRedo": false,
+          "canSaveWorld": false,
+          "canUndo": false,
+          "consoleEntries": [],
+          "diagnostics": [],
+          "inspectorDebug": false,
+          "inspectorFields": [],
+          "inspectorLocked": false,
+          "inspectorSelectionCount": 0,
+          "inspectorTargetId": "",
+          "inspectorTargetType": "none",
+          "isAssetRegistryDirty": false,
+          "isProjectDirty": false,
+          "isProjectSettingsDirty": false,
+          "isWorldDirty": false,
+          "nodeDiagnostics": [],
+          "nodes": [],
+          "projectName": "No Project",
+          "projectPath": "",
+          "redoLabel": "",
+          "selectedAssetId": "",
+          "selectedNodeId": "",
+          "selectedNodeName": "",
+          "selectedNodePosition": "",
+          "selectedNodeRotation": "",
+          "selectedNodeScale": "",
+          "undoLabel": "",
+          "viewportStatus": "No world loaded."
+        }
+      },
+      "expected": {
+        "error": null,
+        "message": "",
+        "refreshHints": [],
+        "value": "tampered"
+      },
+      "request": "{\"protocolVersion\":1,\"api\":\"Acacia.Editor.Headless.Snapshot\"}",
+      "step": 0
+    },
+    "mismatchCount": 1,
+    "replayedSteps": 1
+  },
+  "replaySchemaError": "session replay route schema version 18446744073709551615 does not match v1"
+}

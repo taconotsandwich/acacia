@@ -208,6 +208,7 @@ fn render_post_luma(gpu: &GpuDevice, post_exposure: f32) -> u16 {
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -249,6 +250,7 @@ fn render_post_luma(gpu: &GpuDevice, post_exposure: f32) -> u16 {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -268,6 +270,7 @@ fn render_bloom_luma(gpu: &GpuDevice, intensity: f32) -> u16 {
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -310,6 +313,7 @@ fn render_bloom_luma(gpu: &GpuDevice, intensity: f32) -> u16 {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -357,6 +361,7 @@ fn gpu_fxaa_filters_hard_ldr_edge() {
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -387,6 +392,7 @@ fn gpu_fxaa_filters_hard_ldr_edge() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,

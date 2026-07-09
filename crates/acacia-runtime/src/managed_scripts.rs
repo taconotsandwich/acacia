@@ -1,0 +1,56 @@
+use acacia_app::App;
+
+mod coreclr;
+mod native_plugins;
+mod nativeaot;
+pub(crate) use native_plugins::{load_native_plugins, register_static_native_plugins};
+mod play;
+pub use play::{
+    reload_managed_play, setup_managed_play, teardown_managed_play, ManagedPlayScriptReloadMode,
+    ManagedPlayScriptReloadReport,
+};
+
+pub(crate) fn load_managed_scripts(app: &mut App, data_dir: &std::path::Path) {
+    let Some(scripts_dir) = data_dir.parent().map(|parent| parent.join("scripts")) else {
+        return;
+    };
+    if !scripts_dir.exists() {
+        return;
+    }
+    // A CoreCLR (JIT) build stages a `*.runtimeconfig.json` next to the managed
+    // assembly. A self-contained desktop release additionally stages the entire
+    // CoreCLR runtime here (libcoreclr/libhostfxr and the framework `.dylib`s);
+    // those must never be mistaken for a NativeAOT managed-script library. So
+    // when a runtime config is present, host via CoreCLR and skip the native
+    // library scan entirely. NativeAOT targets (Android `.so`, iOS static link)
+    // stage no runtime config and fall through to the native loader.
+    if coreclr::first_coreclr_runtime_config(&scripts_dir).is_some() {
+        coreclr::load_coreclr_scripts(app, &scripts_dir);
+        return;
+    }
+    nativeaot::load_native_scripts(app, &scripts_dir);
+}
+
+pub(super) fn collect_files(
+    dir: &std::path::Path,
+) -> Result<Vec<std::path::PathBuf>, std::io::Error> {
+    let mut files = Vec::new();
+    collect_files_inner(dir, &mut files)?;
+    Ok(files)
+}
+
+fn collect_files_inner(
+    dir: &std::path::Path,
+    files: &mut Vec<std::path::PathBuf>,
+) -> Result<(), std::io::Error> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_files_inner(&path, files)?;
+        } else {
+            files.push(path);
+        }
+    }
+    Ok(())
+}

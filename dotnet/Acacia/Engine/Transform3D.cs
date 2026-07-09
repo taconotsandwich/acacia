@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace Acacia.Engine;
 
 /// <summary>
@@ -38,13 +40,8 @@ public sealed class Transform3D : Component3D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                Vec3 v;
-                NativeMethods.acacia_entity_get_global_position_3d(_entity, (IntPtr)(&v));
-                return new System.Numerics.Vector3(v.X, v.Y, v.Z);
-            }
+            var (position, _, _) = GetWorldTransform();
+            return position;
         }
         set
         {
@@ -66,22 +63,13 @@ public sealed class Transform3D : Component3D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                Vec3 v;
-                NativeMethods.acacia_entity_get_position_3d(_entity, (IntPtr)(&v));
-                return new System.Numerics.Vector3(v.X, v.Y, v.Z);
-            }
+            var (position, _, _) = GetLocalTransform();
+            return position;
         }
         set
         {
-            EnsureAlive();
-            unsafe
-            {
-                var v = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
-                NativeMethods.acacia_entity_set_position_3d(_entity, (IntPtr)(&v));
-            }
+            var (_, rotation, scale) = GetLocalTransform();
+            SetLocalTransform(value, rotation, scale);
         }
     }
 
@@ -89,10 +77,15 @@ public sealed class Transform3D : Component3D
     public (System.Numerics.Vector3 Position, System.Numerics.Quaternion Rotation, System.Numerics.Vector3 Scale) GetWorldTransform()
     {
         EnsureAlive();
+        if (TransformFrameCache.TryReadWorld3D(_entity, out var cached))
+            return FromFfiTransform(cached);
+
         unsafe
         {
             FfiTransform3D t;
-            NativeMethods.acacia_entity_get_global_transform_3d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_entity_get_global_transform_3d(_entity, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to read world transform");
+            TransformFrameCache.StoreWorld3D(_entity, t);
             return FromFfiTransform(t);
         }
     }
@@ -101,10 +94,15 @@ public sealed class Transform3D : Component3D
     public (System.Numerics.Vector3 Position, System.Numerics.Quaternion Rotation, System.Numerics.Vector3 Scale) GetLocalTransform()
     {
         EnsureAlive();
+        if (TransformFrameCache.TryReadLocal3D(_entity, out var cached))
+            return FromFfiTransform(cached);
+
         unsafe
         {
             FfiTransform3D t;
-            NativeMethods.acacia_entity_get_transform_3d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_entity_get_transform_3d(_entity, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to read local transform");
+            TransformFrameCache.StoreLocal3D(_entity, t);
             return FromFfiTransform(t);
         }
     }
@@ -119,12 +117,304 @@ public sealed class Transform3D : Component3D
         unsafe
         {
             var t = ToFfiTransform(position, rotation, scale);
-            NativeMethods.acacia_entity_set_transform_3d(_entity, (IntPtr)(&t));
+            if (TransformFrameCache.TryQueueLocal3D(_entity, t))
+                return;
+
+            var status = NativeMethods.acacia_entity_set_transform_3d(_entity, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to write local transform");
+        }
+    }
+
+    /// <summary>Read local-space positions for a batch of 3D transforms.</summary>
+    internal static void GetLocalPositions(ReadOnlySpan<Transform3D> transforms, Span<System.Numerics.Vector3> positions)
+    {
+        var count = transforms.Length;
+        if (positions.Length < count)
+            throw new ArgumentException("Destination position span is shorter than the transform batch.", nameof(positions));
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var ffiPositions = ArrayPool<Vec3>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            FillEntityBatch(transforms, entities.AsSpan(0, count));
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (Vec3* positionPtr = ffiPositions)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_get_position_3d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)positionPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read local position batch");
+                }
+            }
+
+            for (var i = 0; i < count; i++)
+                positions[i] = FromFfiVec3(ffiPositions[i]);
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<Vec3>.Shared.Return(ffiPositions);
+            ArrayPool<Entity>.Shared.Return(entities);
+        }
+    }
+
+    /// <summary>Set local-space positions for a batch of 3D transforms.</summary>
+    internal static void SetLocalPositions(ReadOnlySpan<Transform3D> transforms, ReadOnlySpan<System.Numerics.Vector3> positions)
+    {
+        if (transforms.Length != positions.Length)
+            throw new ArgumentException("Transform and position batches must have the same length.", nameof(positions));
+
+        var count = transforms.Length;
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var ffiPositions = ArrayPool<Vec3>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            FillEntityBatch(transforms, entities.AsSpan(0, count));
+            for (var i = 0; i < count; i++)
+                ffiPositions[i] = ToFfiVec3(positions[i]);
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (Vec3* positionPtr = ffiPositions)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_set_position_3d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)positionPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to write local position batch");
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<Vec3>.Shared.Return(ffiPositions);
+            ArrayPool<Entity>.Shared.Return(entities);
+        }
+    }
+
+    /// <summary>Read world-space positions for a batch of 3D transforms.</summary>
+    internal static void GetWorldPositions(ReadOnlySpan<Transform3D> transforms, Span<System.Numerics.Vector3> positions)
+    {
+        var count = transforms.Length;
+        if (positions.Length < count)
+            throw new ArgumentException("Destination position span is shorter than the transform batch.", nameof(positions));
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var ffiPositions = ArrayPool<Vec3>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            FillEntityBatch(transforms, entities.AsSpan(0, count));
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (Vec3* positionPtr = ffiPositions)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_get_global_position_3d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)positionPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read world position batch");
+                }
+            }
+
+            for (var i = 0; i < count; i++)
+                positions[i] = FromFfiVec3(ffiPositions[i]);
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<Vec3>.Shared.Return(ffiPositions);
+            ArrayPool<Entity>.Shared.Return(entities);
+        }
+    }
+
+    /// <summary>Read world-space rotations for a batch of 3D transforms.</summary>
+    internal static void GetWorldRotations(
+        ReadOnlySpan<Transform3D> transforms,
+        Span<System.Numerics.Quaternion> rotations)
+    {
+        var count = transforms.Length;
+        if (rotations.Length < count)
+            throw new ArgumentException("Destination rotation span is shorter than the transform batch.", nameof(rotations));
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var ffiRotations = ArrayPool<Quat>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            FillEntityBatch(transforms, entities.AsSpan(0, count));
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (Quat* rotationPtr = ffiRotations)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_get_global_rotation_3d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)rotationPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read world rotation batch");
+                }
+            }
+
+            for (var i = 0; i < count; i++)
+                rotations[i] = FromFfiQuat(ffiRotations[i]);
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<Quat>.Shared.Return(ffiRotations);
+            ArrayPool<Entity>.Shared.Return(entities);
+        }
+    }
+
+    /// <summary>Set full local-space transforms for a batch of 3D transforms.</summary>
+    internal static void SetLocalPoses(ReadOnlySpan<Transform3D> transforms, ReadOnlySpan<NodePose> poses)
+    {
+        if (transforms.Length != poses.Length)
+            throw new ArgumentException("Transform and pose batches must have the same length.", nameof(poses));
+
+        var count = transforms.Length;
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var ffiTransforms = ArrayPool<FfiTransform3D>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var transform = transforms[i];
+                if (transform is null)
+                    throw new ArgumentException("Transform batch contains a null transform.", nameof(transforms));
+                entities[i] = transform._entity;
+                ffiTransforms[i] = ToFfiTransform(poses[i].Position, poses[i].Rotation, poses[i].Scale);
+            }
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (FfiTransform3D* transformPtr = ffiTransforms)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_set_transform_3d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)transformPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to write local transform batch");
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<FfiTransform3D>.Shared.Return(ffiTransforms);
+            ArrayPool<Entity>.Shared.Return(entities);
+        }
+    }
+
+    /// <summary>Read full world-space transforms for a batch of 3D transforms.</summary>
+    internal static void GetWorldPoses(ReadOnlySpan<Transform3D> transforms, Span<NodePose> poses)
+    {
+        var count = transforms.Length;
+        if (poses.Length < count)
+            throw new ArgumentException("Destination pose span is shorter than the transform batch.", nameof(poses));
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var ffiTransforms = ArrayPool<FfiTransform3D>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var transform = transforms[i];
+                if (transform is null)
+                    throw new ArgumentException("Transform batch contains a null transform.", nameof(transforms));
+                entities[i] = transform._entity;
+            }
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (FfiTransform3D* transformPtr = ffiTransforms)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_get_global_transform_3d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)transformPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read world transform batch");
+                }
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                var (position, rotation, scale) = FromFfiTransform(ffiTransforms[i]);
+                poses[i] = new NodePose(position, rotation, scale);
+            }
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<FfiTransform3D>.Shared.Return(ffiTransforms);
+            ArrayPool<Entity>.Shared.Return(entities);
         }
     }
 
     /// <summary>Set this node's full world-space transform.</summary>
     public void SetWorldPose(NodePose pose)
+    {
+        EnsureAlive();
+        if (TryGetParentWorldTransform(out var parentPosition, out var parentRotation, out var parentScale))
+        {
+            var localPosition = Divide(
+                System.Numerics.Vector3.Transform(
+                    pose.Position - parentPosition,
+                    System.Numerics.Quaternion.Inverse(parentRotation)),
+                parentScale);
+            var localRotation = System.Numerics.Quaternion.Inverse(parentRotation) * pose.Rotation;
+            var localScale = Divide(pose.Scale, parentScale);
+            SetLocalTransform(localPosition, localRotation, localScale);
+            return;
+        }
+
+        SetLocalTransform(pose.Position, pose.Rotation, pose.Scale);
+    }
+
+    /// <summary>Set this node's full world-space 3D transform.</summary>
+    public void SetWorldPose(NodePose3D pose)
     {
         WorldPosition = pose.Position;
         WorldRotation = pose.Rotation;
@@ -156,13 +446,8 @@ public sealed class Transform3D : Component3D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                Quat q;
-                NativeMethods.acacia_entity_get_global_rotation_3d(_entity, (IntPtr)(&q));
-                return new System.Numerics.Quaternion(q.X, q.Y, q.Z, q.W);
-            }
+            var (_, rotation, _) = GetWorldTransform();
+            return rotation;
         }
         set
         {
@@ -308,13 +593,52 @@ public sealed class Transform3D : Component3D
         unsafe
         {
             FfiTransform3D t;
-            NativeMethods.acacia_entity_get_global_transform_3d(parent, (IntPtr)(&t));
+            if (TransformFrameCache.TryReadWorld3D(parent, out t))
+            {
+                (position, rotation, scale) = FromFfiTransform(t);
+                return true;
+            }
+
+            var status = NativeMethods.acacia_entity_get_global_transform_3d(parent, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to read parent world transform");
+            TransformFrameCache.StoreWorld3D(parent, t);
             (position, rotation, scale) = FromFfiTransform(t);
             return true;
         }
     }
 
     private void EnsureAlive() => EntityGuards.EnsureAlive(_entity);
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private static void ThrowIfBatchFailed(StatusCode status, ReadOnlySpan<StatusCode> statuses, string message)
+    {
+        if (status == StatusCode.Ok)
+            return;
+
+        for (var i = 0; i < statuses.Length; i++)
+        {
+            if (statuses[i] != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe($"{message} at index {i}", statuses[i]));
+        }
+
+        throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private static void FillEntityBatch(ReadOnlySpan<Transform3D> transforms, Span<Entity> entities)
+    {
+        for (var i = 0; i < transforms.Length; i++)
+        {
+            var transform = transforms[i];
+            if (transform is null)
+                throw new ArgumentException("Transform batch contains a null transform.", nameof(transforms));
+            entities[i] = transform._entity;
+        }
+    }
 
     private static (
         System.Numerics.Vector3 Position,
@@ -327,6 +651,15 @@ public sealed class Transform3D : Component3D
             new System.Numerics.Vector3(t.Scale.X, t.Scale.Y, t.Scale.Z)
         );
     }
+
+    private static System.Numerics.Vector3 FromFfiVec3(Vec3 value) =>
+        new(value.X, value.Y, value.Z);
+
+    private static System.Numerics.Quaternion FromFfiQuat(Quat value) =>
+        new(value.X, value.Y, value.Z, value.W);
+
+    private static Vec3 ToFfiVec3(System.Numerics.Vector3 value) =>
+        new() { X = value.X, Y = value.Y, Z = value.Z };
 
     private static FfiTransform3D ToFfiTransform(
         System.Numerics.Vector3 position,

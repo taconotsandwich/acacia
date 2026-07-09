@@ -4,12 +4,11 @@
 // component to scripts: read-only configuration (cached from the
 // underlying `TerrainData` asset) plus the CPU-side sampling
 // queries (`SampleHeight`, `SampleNormal`, `SampleSplat`, `IsHole`,
-// `Raycast`) wired to the Rust FFI exports declared in
-// `NativeMethodsTerrain.cs`.
+// `Raycast`) wired to the generated Rust FFI exports.
 //
 // ## Entity attachment
 //
-// `Entity` is set by the scene loader when this component is
+// `Entity` is set by the world loader when this component is
 // instantiated against a real entity. Scripts that construct a
 // `Terrain` standalone (rare; for tests or editor scratch work)
 // get an InvalidEntityException from sampling and editor APIs
@@ -53,7 +52,7 @@ public sealed class Terrain
 
     /// <summary>
     /// The ECS entity this Terrain component is attached to. Set by
-    /// the scene loader when the component is materialised against
+    /// the world loader when the component is materialised against
     /// a real entity. A standalone-constructed Terrain (rare) has
     /// the dangling default and sampling queries throw before FFI.
     /// </summary>
@@ -173,7 +172,7 @@ public sealed class Terrain
     /// READ-ONLY from C# scripts: the authoritative value lives on the
     /// <see cref="TerrainData"/> asset and is wired through to the
     /// Rust-side collider at tile-activation time. The setter is
-    /// <c>internal</c> so the scene loader / engine plumbing can
+    /// <c>internal</c> so the world loader / engine plumbing can
     /// populate the mirror; scripts that mutate this field at runtime
     /// would diverge from the underlying asset.
     ///

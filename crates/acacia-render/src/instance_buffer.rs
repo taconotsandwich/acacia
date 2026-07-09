@@ -177,8 +177,7 @@ impl InstanceBuffer {
 
         let handle = self.gpu_buffer?;
         if self.dirty {
-            let bytes = self.as_bytes().to_vec();
-            if buffers.write(gpu, handle, 0, &bytes).is_err() {
+            if buffers.write(gpu, handle, 0, self.as_bytes()).is_err() {
                 return None;
             }
             self.dirty = false;

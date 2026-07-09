@@ -172,6 +172,32 @@ public sealed partial class Rigidbody3D : Component3D
         }
     }
 
+    /// <summary>Apply a continuous force at a world-space position on the rigidbody.</summary>
+    public void AddForceAtPosition(System.Numerics.Vector3 force, System.Numerics.Vector3 position)
+    {
+        force = PhysicsGuards.RequireFinite(force, nameof(force));
+        position = PhysicsGuards.RequireFinite(position, nameof(position));
+        unsafe
+        {
+            var _force = new Vec3 { X = force.X, Y = force.Y, Z = force.Z };
+            var _position = new Vec3 { X = position.X, Y = position.Y, Z = position.Z };
+            NativeMethods.acacia_rigidbody3d_add_force_at_point(Entity.Inner, (nint)(&_force), (nint)(&_position));
+        }
+    }
+
+    /// <summary>Apply an instant impulse at a world-space position on the rigidbody.</summary>
+    public void AddImpulseAtPosition(System.Numerics.Vector3 impulse, System.Numerics.Vector3 position)
+    {
+        impulse = PhysicsGuards.RequireFinite(impulse, nameof(impulse));
+        position = PhysicsGuards.RequireFinite(position, nameof(position));
+        unsafe
+        {
+            var _impulse = new Vec3 { X = impulse.X, Y = impulse.Y, Z = impulse.Z };
+            var _position = new Vec3 { X = position.X, Y = position.Y, Z = position.Z };
+            NativeMethods.acacia_rigidbody3d_add_impulse_at_point(Entity.Inner, (nint)(&_impulse), (nint)(&_position));
+        }
+    }
+
     /// <summary>Linear velocity of the rigidbody.</summary>
     [HideInInspector]
     public System.Numerics.Vector3 Velocity

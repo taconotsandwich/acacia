@@ -11,6 +11,9 @@ public class ScannerFixture : IDisposable
     public string OutputDir { get; }
     public string RustFile { get; }
     public string BinFile { get; }
+    public string BehaviorFile { get; }
+    public string DataFile { get; }
+    public string DescriptorFile { get; }
     public int ScannerExitCode { get; }
     public string ScannerStderr { get; }
     public string FixtureDll { get; }
@@ -39,6 +42,9 @@ public class ScannerFixture : IDisposable
         ScannerStderr = stderr;
         RustFile = Path.Combine(rustOut, "script_fields.rs");
         BinFile = Path.Combine(binOut, "field_map.bin");
+        BehaviorFile = Path.Combine(binOut, "behavior_manifest.json");
+        DataFile = Path.Combine(binOut, "data_manifest.json");
+        DescriptorFile = Path.Combine(binOut, "descriptor_manifest.json");
     }
 
     public void Dispose()
@@ -130,6 +136,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     {
         Assert.True(File.Exists(_f.RustFile), "script_fields.rs must be generated");
         Assert.True(File.Exists(_f.BinFile), "field_map.bin must be generated");
+        Assert.True(File.Exists(_f.BehaviorFile), "behavior_manifest.json must be generated");
     }
 
     [Fact]
@@ -190,7 +197,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     {
         var rust = File.ReadAllText(_f.RustFile);
         Assert.Contains("pub struct AssetRefScriptFields", rust);
-        Assert.Contains("pub _prefab: [u8; 16]", rust);
+        Assert.Contains("pub _node_asset: [u8; 16]", rust);
         Assert.Contains("size_of::<AssetRefScriptFields>() == 16", rust);
     }
 
@@ -206,10 +213,21 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         Assert.Equal((byte)'F', bytes[3]);
 
         var version = BitConverter.ToUInt16(bytes, 4);
-        Assert.Equal((ushort)1, version);
+        Assert.Equal((ushort)2, version);
 
         var entryCount = BitConverter.ToUInt16(bytes, 6);
         Assert.Equal((ushort)5, entryCount); // SimpleScript + AllTypesScript + EnumScript + DynamicScript + AssetRefScript
+    }
+
+    [Fact]
+    public void BehaviorManifest_Lists_All_Concrete_AcaciaScripts()
+    {
+        var json = File.ReadAllText(_f.BehaviorFile);
+        Assert.Contains("\"schemaVersion\":1", json);
+        Assert.Contains("\"fullName\":\"Acacia.FieldScanner.TestFixtures.SimpleScript\"", json);
+        Assert.Contains("\"dimension\":\"general\"", json);
+        Assert.Contains("\"fullName\":\"Acacia.FieldScanner.TestFixtures.NonSerializedScript\"", json);
+        Assert.DoesNotContain("AbstractScript", json);
     }
 
     [Fact]
@@ -370,8 +388,153 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             }
         }
 
-        Assert.Contains(fields, f => f == ("_prefab", 17, 0));
+        Assert.Contains(fields, f => f == ("_node_asset", 17, 0));
         Assert.Equal((ushort)0, dynamicCountForTarget);
+    }
+
+    [Fact]
+    public void DataManifest_Is_Generated()
+    {
+        Assert.True(File.Exists(_f.DataFile), "data_manifest.json must be generated");
+        var json = File.ReadAllText(_f.DataFile);
+        Assert.Contains("\"schemaVersion\":1", json);
+    }
+
+    [Fact]
+    public void DataManifest_Lists_WeaponStatsData_With_Scalar_Fields()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_f.DataFile));
+        var weapon = FindDataType(doc, "Acacia.FieldScanner.TestFixtures.WeaponStatsData");
+
+        Assert.Equal("WeaponStatsData", weapon.GetProperty("name").GetString());
+        Assert.Equal(
+            XxHash64.HashToUInt64(
+                Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.WeaponStatsData")),
+            weapon.GetProperty("typeId").GetUInt64());
+
+        var fields = FieldMap(weapon);
+        Assert.Equal("string", fields["kind"]);
+        Assert.Equal("i32", fields["level"]);
+        Assert.Equal("i32", fields["power"]);
+        // The TOML key is the verbatim C# field name (no casing transform).
+        foreach (var field in weapon.GetProperty("fields").EnumerateArray())
+        {
+            Assert.Equal(
+                field.GetProperty("name").GetString(),
+                field.GetProperty("tomlKey").GetString());
+        }
+    }
+
+    [Fact]
+    public void DataManifest_Encodes_String_Array_Field()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_f.DataFile));
+        var dialog = FindDataType(doc, "Acacia.FieldScanner.TestFixtures.DialogData");
+        var lines = dialog.GetProperty("fields").EnumerateArray()
+            .Single(f => f.GetProperty("name").GetString() == "lines");
+        var ty = lines.GetProperty("type");
+        Assert.Equal("array", ty.GetProperty("kind").GetString());
+        Assert.Equal("string", ty.GetProperty("element").GetProperty("kind").GetString());
+    }
+
+    [Fact]
+    public void DataManifest_Covers_Every_Supported_Type_Tag()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_f.DataFile));
+        var all = FindDataType(doc, "Acacia.FieldScanner.TestFixtures.AllDataTypes");
+        var fields = FieldMap(all);
+
+        Assert.Equal("i32", fields["intField"]);
+        Assert.Equal("f32", fields["floatField"]);
+        Assert.Equal("f64", fields["doubleField"]);
+        Assert.Equal("bool", fields["boolField"]);
+        Assert.Equal("i64", fields["longField"]);
+        Assert.Equal("u32", fields["byteField"]);
+        Assert.Equal("string", fields["stringField"]);
+        Assert.Equal("vec2", fields["vec2Field"]);
+        Assert.Equal("vec3", fields["vec3Field"]);
+        Assert.Equal("vec4", fields["vec4Field"]);
+        Assert.Equal("quat", fields["quatField"]);
+        Assert.Equal("enum", fields["rarity"]);
+        Assert.Equal("array", fields["intArray"]);
+        Assert.Equal("array", fields["longArray"]);
+        Assert.Equal("array", fields["floatArray"]);
+        Assert.Equal("array", fields["stringArray"]);
+        Assert.Equal("assetRef", fields["nodeAsset"]);
+
+        // The enum carries its member names for a dropdown.
+        var rarity = all.GetProperty("fields").EnumerateArray()
+            .Single(f => f.GetProperty("name").GetString() == "rarity");
+        var variants = rarity.GetProperty("type").GetProperty("variants")
+            .EnumerateArray().Select(v => v.GetString()).ToList();
+        Assert.Equal(new[] { "Common", "Rare", "Epic" }, variants);
+    }
+
+    [Fact]
+    public void DataManifest_Includes_AssetRef_Field_With_AssetRef_Kind()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_f.DataFile));
+        var all = FindDataType(doc, "Acacia.FieldScanner.TestFixtures.AllDataTypes");
+        var nodeAsset = all.GetProperty("fields").EnumerateArray()
+            .Single(f => f.GetProperty("name").GetString() == "nodeAsset");
+
+        var ty = nodeAsset.GetProperty("type");
+        Assert.Equal("assetRef", ty.GetProperty("kind").GetString());
+
+        // Snake_case key: serde renames the FieldType variant tags only, not the
+        // struct-variant fields, so Rust expects "asset_type" verbatim.
+        var assetType = ty.GetProperty("asset_type");
+        Assert.Equal("Node", assetType.GetProperty("key").GetString());
+        // Cross-language guarantee: the generator's UUIDv5 helper must match Rust
+        // DescriptorKey::new("Node").descriptor_id(). This hardcoded value is
+        // Uuid::new_v5(NAMESPACE_URL, "acacia://descriptor/Node").
+        Assert.Equal("26019c5c-09cf-5fd7-9eb5-0778d487afc3",
+            assetType.GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public void DataManifest_Excludes_Abstract_Data_Type()
+    {
+        var json = File.ReadAllText(_f.DataFile);
+        Assert.DoesNotContain("AbstractData", json);
+    }
+
+    [Fact]
+    public void BehaviorManifest_AssetRef_Field_Has_SnakeCase_AssetType_With_Id_And_Key()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_f.DescriptorFile));
+        var components = doc.RootElement.GetProperty("components");
+        var assetRefScript = components.EnumerateArray()
+            .Single(c => c.GetProperty("key").GetString()!.Contains("AssetRefScript"));
+
+        var nodeAsset = assetRefScript.GetProperty("fields").EnumerateArray()
+            .Single(f => f.GetProperty("name").GetString() == "_node_asset");
+
+        var ty = nodeAsset.GetProperty("ty");
+        Assert.Equal("assetRef", ty.GetProperty("kind").GetString());
+
+        // Snake_case key: serde renames FieldType variant tags only, not struct-variant
+        // fields, so Rust expects "asset_type" verbatim (not "assetType").
+        var assetType = ty.GetProperty("asset_type");
+        Assert.Equal("Node", assetType.GetProperty("key").GetString());
+        // UUIDv5 cross-language guarantee: Uuid::new_v5(NAMESPACE_URL,
+        // "acacia://descriptor/Node") = 26019c5c-09cf-5fd7-9eb5-0778d487afc3.
+        Assert.Equal("26019c5c-09cf-5fd7-9eb5-0778d487afc3",
+            assetType.GetProperty("id").GetString());
+    }
+
+    private static System.Text.Json.JsonElement FindDataType(
+        System.Text.Json.JsonDocument doc, string fullName)
+    {
+        return doc.RootElement.GetProperty("types").EnumerateArray()
+            .Single(t => t.GetProperty("fullName").GetString() == fullName);
+    }
+
+    private static Dictionary<string, string> FieldMap(System.Text.Json.JsonElement dataType)
+    {
+        return dataType.GetProperty("fields").EnumerateArray().ToDictionary(
+            f => f.GetProperty("name").GetString()!,
+            f => f.GetProperty("type").GetProperty("kind").GetString()!);
     }
 
     [Fact]
@@ -388,5 +551,68 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         var proc = Process.Start(psi)!;
         proc.WaitForExit(60_000);
         Assert.NotEqual(0, proc.ExitCode);
+    }
+
+    /// <summary>
+    /// When the descriptor reader cannot load the live assembly because a dependency
+    /// is missing (the dogfooding silent path: the IL assembly lacks its co-located
+    /// Acacia.Engine.dll), the scanner must (1) still write the metadata-only outputs
+    /// including a valid empty descriptor_manifest.json (forward progress), (2) name
+    /// the missing dependency on stderr, and (3) exit nonzero so pipelines surface it.
+    /// </summary>
+    [Fact]
+    public void Scanner_Reports_Missing_Dependency_And_Still_Writes_Outputs()
+    {
+        var scannerDir = Path.Combine(Path.GetDirectoryName(_f.FixtureDll)!, "..", "..", "..", "..");
+
+        // Copy only the fixture DLL into an isolated dir, leaving its Acacia.Engine.dll
+        // dependency behind, so the live descriptor-reader load fails to resolve it.
+        var brokenDir = Path.Combine(Path.GetTempPath(), $"acacia-scanner-broken-{Guid.NewGuid()}");
+        var outDir = Path.Combine(Path.GetTempPath(), $"acacia-scanner-broken-out-{Guid.NewGuid()}");
+        Directory.CreateDirectory(brokenDir);
+        Directory.CreateDirectory(outDir);
+        try
+        {
+            var brokenDll = Path.Combine(brokenDir, Path.GetFileName(_f.FixtureDll));
+            File.Copy(_f.FixtureDll, brokenDll);
+
+            var psi = new ProcessStartInfo("dotnet",
+                $"run -c Release --no-build --project \"{scannerDir}\" -- " +
+                $"--assembly \"{brokenDll}\" --rust-output \"{outDir}\" --bin-output \"{outDir}\"")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            var proc = Process.Start(psi)!;
+            var stderr = proc.StandardError.ReadToEnd();
+            proc.StandardOutput.ReadToEnd();
+            proc.WaitForExit(60_000);
+
+            // Nonzero exit: pipelines must notice rather than ship a stale/empty manifest.
+            Assert.NotEqual(0, proc.ExitCode);
+
+            // Actionable stderr names the missing dependency -- the diagnostic that
+            // previously required UTF-16 fingerprinting of DLLs to discover.
+            Assert.Contains("Acacia.Engine", stderr);
+            Assert.Contains("descriptor_manifest.json", stderr);
+
+            // Forward progress: the metadata-only outputs are still written, and the
+            // descriptor manifest is present but valid-empty (no script fields).
+            Assert.True(File.Exists(Path.Combine(outDir, "field_map.bin")),
+                "field_map.bin must still be written");
+            Assert.True(File.Exists(Path.Combine(outDir, "behavior_manifest.json")),
+                "behavior_manifest.json must still be written");
+            var descriptor = Path.Combine(outDir, "descriptor_manifest.json");
+            Assert.True(File.Exists(descriptor), "descriptor_manifest.json must still be written");
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(descriptor));
+            Assert.Empty(doc.RootElement.GetProperty("components").EnumerateArray());
+        }
+        finally
+        {
+            if (Directory.Exists(brokenDir))
+                Directory.Delete(brokenDir, recursive: true);
+            if (Directory.Exists(outDir))
+                Directory.Delete(outDir, recursive: true);
+        }
     }
 }

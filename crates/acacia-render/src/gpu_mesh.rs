@@ -22,6 +22,7 @@ pub struct GpuMesh {
 /// ECS resource that caches GPU-uploaded meshes. Lazily uploads on first use.
 pub struct MeshGpuStore {
     meshes: HashMap<AssetId, GpuMesh>,
+    stale_ids_scratch: Vec<AssetId>,
 }
 
 impl Resource for MeshGpuStore {}
@@ -30,6 +31,7 @@ impl MeshGpuStore {
     pub fn new() -> Self {
         Self {
             meshes: HashMap::new(),
+            stale_ids_scratch: Vec::new(),
         }
     }
 
@@ -154,14 +156,15 @@ impl MeshGpuStore {
         live_ids: &std::collections::HashSet<AssetId>,
         buffers: &mut BufferStore,
     ) -> usize {
-        let stale: Vec<AssetId> = self
-            .meshes
-            .keys()
-            .copied()
-            .filter(|id| !live_ids.contains(id))
-            .collect();
-        let count = stale.len();
-        for id in stale {
+        self.stale_ids_scratch.clear();
+        self.stale_ids_scratch.extend(
+            self.meshes
+                .keys()
+                .copied()
+                .filter(|id| !live_ids.contains(id)),
+        );
+        let count = self.stale_ids_scratch.len();
+        while let Some(id) = self.stale_ids_scratch.pop() {
             self.remove(id, buffers);
         }
         count
@@ -342,6 +345,32 @@ mod tests {
         assert_eq!(removed, 1);
         assert!(store.get(live).is_some());
         assert!(store.get(stale).is_none());
+    }
+
+    #[test]
+    fn cleanup_stale_ids_reuses_stale_scratch() {
+        let live = AssetId::new();
+        let mut store = MeshGpuStore::new();
+        store.meshes.insert(live, cached_mesh());
+        for _ in 0..32 {
+            store.meshes.insert(AssetId::new(), cached_mesh());
+        }
+        let mut buffers = BufferStore::new();
+        let live_ids = std::collections::HashSet::from([live]);
+
+        let removed = store.cleanup_stale_ids(&live_ids, &mut buffers);
+        let capacity = store.stale_ids_scratch.capacity();
+
+        assert_eq!(removed, 32);
+        assert!(capacity >= 32);
+        assert!(store.stale_ids_scratch.is_empty());
+        assert_eq!(store.len(), 1);
+
+        let removed = store.cleanup_stale_ids(&live_ids, &mut buffers);
+
+        assert_eq!(removed, 0);
+        assert_eq!(store.stale_ids_scratch.capacity(), capacity);
+        assert!(store.stale_ids_scratch.is_empty());
     }
 
     #[test]

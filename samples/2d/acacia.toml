@@ -1,0 +1,35 @@
+[project]
+name = "2d"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = [
+  "acacia-input",
+  "acacia-render2d",
+  "acacia-ui",
+  "acacia-camera",
+  "acacia-animation",
+  "acacia-timeline",
+  "acacia-audio",
+  "acacia-video",
+  "acacia-physics2d",
+  "acacia-navigation2d",
+  "acacia-particles2d",
+  "acacia-storage",
+  "acacia-collections",
+]
+
+[build]
+startup_world = "assets/worlds/main.acacia"
+
+[audio]
+backend = "builtin"
+
+[scripting]
+runtime = "coreclr"
+entry_assembly = "GameAssembly"
+
+[editor]

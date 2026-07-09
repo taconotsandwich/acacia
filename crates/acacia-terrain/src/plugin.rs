@@ -43,10 +43,14 @@
 //! [`Collider`]: acacia_physics::Collider
 
 use acacia_app::{App, Plugin};
-use acacia_ecs::{GlobalTransform3D, Phase, World};
+#[cfg(feature = "runtime-render")]
+use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{Phase, World};
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
+#[cfg(feature = "physics-3d")]
 use acacia_physics::{Collider, ColliderProps, Layers};
+#[cfg(feature = "runtime-render")]
 use acacia_render::camera::{Camera3D, CameraRenderType};
 use glam::Vec3;
 
@@ -54,8 +58,11 @@ use crate::authoring::persist_tile_edits_system;
 use crate::components::{Terrain, TerrainTile};
 use crate::loader::TerrainDataLoader;
 use crate::node_descriptor::register_terrain_descriptor;
+#[cfg(feature = "physics-3d")]
 use crate::physics::{sync_terrain_colliders_system, TerrainCollider};
-use crate::streaming::{despawn_orphaned_terrain_tiles_system, terrain_streaming_system};
+use crate::streaming::{
+    despawn_orphaned_terrain_tiles_system, terrain_streaming_system, TerrainGpuReleaseQueue,
+};
 use crate::tile_loader::TerrainTileDataLoader;
 
 /// Engine plugin registering the terrain runtime's components, asset
@@ -85,18 +92,24 @@ impl Plugin for TerrainPlugin {
         // tile reaches `Active`.
         app.world.register_component::<Terrain>("Terrain");
         app.world.register_component::<TerrainTile>("TerrainTile");
-        app.world
-            .register_component::<TerrainCollider>("TerrainCollider");
-        app.world.register_component::<Collider>("Collider");
-        // `ColliderProps` and `Layers` are owned by `PhysicsPlugin`
-        // but `register_component` is idempotent, and the terrain
-        // collider sync system writes both onto each tile entity
-        // when its state becomes `Active` (per spec §7 `[physics]`).
-        // Registering here keeps tests + plugin-less embeddings
-        // working when `PhysicsPlugin` is absent.
-        app.world
-            .register_component::<ColliderProps>("ColliderProps");
-        app.world.register_component::<Layers>("Layers");
+        // Collider component registration + the collider-sync system
+        // itself only exist when the `physics-3d` feature links
+        // `acacia-physics` into the build.
+        #[cfg(feature = "physics-3d")]
+        {
+            app.world
+                .register_component::<TerrainCollider>("TerrainCollider");
+            app.world.register_component::<Collider>("Collider");
+            // `ColliderProps` and `Layers` are owned by `PhysicsPlugin`
+            // but `register_component` is idempotent, and the terrain
+            // collider sync system writes both onto each tile entity
+            // when its state becomes `Active` (per spec §7 `[physics]`).
+            // Registering here keeps tests + plugin-less embeddings
+            // working when `PhysicsPlugin` is absent.
+            app.world
+                .register_component::<ColliderProps>("ColliderProps");
+            app.world.register_component::<Layers>("Layers");
+        }
 
         // Node-file descriptor registration. Silently no-op when the
         // `NodeComponentRegistry` resource isn't present — e.g. headless
@@ -123,6 +136,15 @@ impl Plugin for TerrainPlugin {
             server.register_loader(TerrainTileDataLoader);
         }
 
+        // Deferred GPU-slot release queue (see `TerrainGpuReleaseQueue`
+        // docs). Installed here, not `TerrainRenderPlugin`, so
+        // `despawn_orphaned_terrain_tiles_system` below always has a
+        // queue to push into — including in `runtime`-only builds,
+        // where nothing ever drains it.
+        if app.world.get_resource::<TerrainGpuReleaseQueue>().is_none() {
+            app.add_resource(TerrainGpuReleaseQueue::default());
+        }
+
         // Spec §4 "Phase Placement" pins both systems to `EarlyUpdate`
         // so the rest of the frame (FixedUpdate physics, PreRender
         // upload/clipmap, Render passes) sees a fully-resolved tile
@@ -135,6 +157,7 @@ impl Plugin for TerrainPlugin {
         // in the previous frame.
         app.add_exclusive_system(Phase::EarlyUpdate, despawn_orphaned_terrain_tiles_system);
         app.add_exclusive_system(Phase::EarlyUpdate, terrain_streaming_with_active_camera);
+        #[cfg(feature = "physics-3d")]
         app.add_exclusive_system(Phase::EarlyUpdate, sync_terrain_colliders_system);
         // Persist authoring edits to disk on stroke end. Reads the
         // same `pending_collider_rebuild` latch as
@@ -152,7 +175,14 @@ impl Plugin for TerrainPlugin {
 /// passes its world-space translation as the streaming reference
 /// point. Falls back to the world origin if no camera is present.
 fn terrain_streaming_with_active_camera(world: &mut World) {
+    #[cfg(feature = "runtime-render")]
     let camera_world = active_camera_world_position(world).unwrap_or(Vec3::ZERO);
+    // `runtime`-only builds have no `Camera3D` component at all, so
+    // there is no active camera to resolve. Streaming still needs a
+    // reference point; the world origin matches the "no camera
+    // present" fallback used under `runtime-render`.
+    #[cfg(not(feature = "runtime-render"))]
+    let camera_world = Vec3::ZERO;
     terrain_streaming_system(world, camera_world);
 }
 
@@ -170,6 +200,7 @@ fn terrain_streaming_with_active_camera(world: &mut World) {
 /// `active_camera_settings`. Authors should disambiguate by assigning
 /// distinct priorities; the streaming system's behaviour under ties
 /// is intentionally unspecified.
+#[cfg(feature = "runtime-render")]
 fn active_camera_world_position(world: &World) -> Option<Vec3> {
     let mut best: Option<(i32, Vec3)> = None;
     world.query_each::<(&Camera3D, &GlobalTransform3D), ()>(|(camera, transform)| {
@@ -196,12 +227,21 @@ mod tests {
     use acacia_core::AssetId;
     use acacia_ecs::hierarchy::{Children, Parent};
     use acacia_loader::{AssetLoaderPlugin, Handle};
+    #[cfg(feature = "runtime-render")]
     use acacia_render::camera::{Camera3D, CameraRenderType};
     use glam::{Quat, UVec2};
 
     use crate::components::{StreamingConfig, Terrain, TerrainTile, TileState};
     use crate::data::TerrainData;
 
+    // The four helpers below, and the three tests that use them, all
+    // drive `terrain_streaming_with_active_camera`'s `Camera3D` /
+    // `GlobalTransform3D` lookup path, which only exists under
+    // `runtime-render` (see the cfg on `active_camera_world_position`
+    // above). `runtime`-only builds exercise the no-camera fallback
+    // through `plugin_skips_loader_registration_without_asset_server`
+    // and the other camera-free tests below instead.
+    #[cfg(feature = "runtime-render")]
     fn make_app() -> App {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
@@ -216,6 +256,7 @@ mod tests {
         app
     }
 
+    #[cfg(feature = "runtime-render")]
     fn spawn_camera(app: &mut App, position: Vec3, priority: i32) {
         let entity = app.world.spawn();
         app.world.add_component(
@@ -237,6 +278,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "runtime-render")]
     fn spawn_terrain(app: &mut App, grid: UVec2, tile_world_size: f32) {
         let terrain_entity = app.world.spawn();
         app.world.add_component(
@@ -316,6 +358,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "runtime-render")]
     #[test]
     fn plugin_runs_without_camera_using_origin() {
         // No camera spawned => active_camera_world_position returns
@@ -340,6 +383,7 @@ mod tests {
         assert_eq!(tile.state, TileState::Unloaded);
     }
 
+    #[cfg(feature = "runtime-render")]
     #[test]
     fn plugin_drives_2x2_grid_into_loading_state() {
         // Smoke-tests the plugin's schedule end to end: spawn a 2x2
@@ -380,6 +424,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "runtime-render")]
     #[test]
     fn plugin_picks_highest_priority_enabled_base_camera() {
         // Two cameras: a disabled high-priority one at (10000,0,10000)
@@ -444,6 +489,7 @@ mod tests {
         app.run_once();
     }
 
+    #[cfg(feature = "runtime-render")]
     fn find_terrain_entity(app: &App) -> acacia_core::Entity {
         let tid = acacia_core::ComponentTypeId::of::<Terrain>();
         for table in app.world.archetypes().tables_iter() {

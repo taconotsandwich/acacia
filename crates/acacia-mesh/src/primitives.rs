@@ -119,11 +119,13 @@ pub fn cube_mesh() -> Mesh {
 /// Default parameters matching the editor: 32 sectors, 16 rings, radius 0.5.
 pub fn sphere_mesh(sectors: u32, rings: u32) -> Mesh {
     let radius: f32 = 0.5;
+    let vertex_count = sphere_vertex_count(sectors, rings);
+    let index_count = sphere_index_count(sectors, rings);
 
-    let mut positions = Vec::new();
-    let mut normals = Vec::new();
-    let mut uvs = Vec::new();
-    let mut indices = Vec::new();
+    let mut positions = Vec::with_capacity(vertex_count);
+    let mut normals = Vec::with_capacity(vertex_count);
+    let mut uvs = Vec::with_capacity(vertex_count);
+    let mut indices = Vec::with_capacity(index_count);
 
     for i in 0..=rings {
         let phi = std::f32::consts::PI * i as f32 / rings as f32;
@@ -223,11 +225,13 @@ pub fn plane_mesh() -> Mesh {
 pub fn capsule_mesh(sectors: u32, half_stacks: u32) -> Mesh {
     let radius: f32 = 0.25;
     let half_height: f32 = 0.5;
+    let vertex_count = capsule_vertex_count(sectors, half_stacks);
+    let index_count = capsule_index_count(sectors, half_stacks);
 
-    let mut positions = Vec::new();
-    let mut normals = Vec::new();
-    let mut uvs = Vec::new();
-    let mut indices = Vec::new();
+    let mut positions = Vec::with_capacity(vertex_count);
+    let mut normals = Vec::with_capacity(vertex_count);
+    let mut uvs = Vec::with_capacity(vertex_count);
+    let mut indices = Vec::with_capacity(index_count);
 
     let ring_width = sectors + 1;
 
@@ -385,6 +389,26 @@ pub fn capsule_mesh(sectors: u32, half_stacks: u32) -> Mesh {
     }
 }
 
+fn sphere_vertex_count(sectors: u32, rings: u32) -> usize {
+    (rings as usize + 1) * (sectors as usize + 1)
+}
+
+fn sphere_index_count(sectors: u32, rings: u32) -> usize {
+    sectors as usize * rings.saturating_sub(1) as usize * 6
+}
+
+fn capsule_vertex_count(sectors: u32, half_stacks: u32) -> usize {
+    (2 * half_stacks as usize + 3) * (sectors as usize + 1)
+}
+
+fn capsule_index_count(sectors: u32, half_stacks: u32) -> usize {
+    let hemisphere_indices_per_sector = match half_stacks {
+        0 => 0,
+        stacks => 3 + (stacks as usize - 1) * 6,
+    };
+    sectors as usize * (2 * hemisphere_indices_per_sector + 12)
+}
+
 /// Interleave positions and normals into a flat `Vec<f32>` with stride 6
 /// (3 position floats + 3 normal floats per vertex). This is the format used
 /// by the editor overlay pipelines which use a `PositionNormal` vertex layout.
@@ -466,6 +490,33 @@ mod tests {
         validate_mesh(&mesh);
         assert_eq!(mesh.bounds.min, [-0.25, -0.75, -0.25]);
         assert_eq!(mesh.bounds.max, [0.25, 0.75, 0.25]);
+    }
+
+    #[test]
+    fn curved_primitives_preallocate_exact_geometry_buffers() {
+        let sphere = sphere_mesh(32, 16);
+        let sphere_vertices = sphere_vertex_count(32, 16);
+        let sphere_indices = sphere_index_count(32, 16);
+        assert_eq!(sphere.positions.len(), sphere_vertices);
+        assert_eq!(sphere.normals.len(), sphere_vertices);
+        assert_eq!(sphere.uvs.len(), sphere_vertices);
+        assert_eq!(sphere.positions.capacity(), sphere_vertices);
+        assert_eq!(sphere.normals.capacity(), sphere_vertices);
+        assert_eq!(sphere.uvs.capacity(), sphere_vertices);
+        assert_eq!(sphere.indices.len(), sphere_indices);
+        assert_eq!(sphere.indices.capacity(), sphere_indices);
+
+        let capsule = capsule_mesh(32, 8);
+        let capsule_vertices = capsule_vertex_count(32, 8);
+        let capsule_indices = capsule_index_count(32, 8);
+        assert_eq!(capsule.positions.len(), capsule_vertices);
+        assert_eq!(capsule.normals.len(), capsule_vertices);
+        assert_eq!(capsule.uvs.len(), capsule_vertices);
+        assert_eq!(capsule.positions.capacity(), capsule_vertices);
+        assert_eq!(capsule.normals.capacity(), capsule_vertices);
+        assert_eq!(capsule.uvs.capacity(), capsule_vertices);
+        assert_eq!(capsule.indices.len(), capsule_indices);
+        assert_eq!(capsule.indices.capacity(), capsule_indices);
     }
 
     #[test]

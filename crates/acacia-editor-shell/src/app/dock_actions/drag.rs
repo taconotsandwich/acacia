@@ -1,0 +1,132 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use acacia_editor::host::EditorHost;
+use slint::{ComponentHandle, SharedString};
+
+use crate::dock;
+use crate::dock::bind::DockState;
+use crate::{EditorBridge, MainWindow};
+
+use super::{with_dock_save, with_dock_save_result};
+use crate::app::dock_floating::show_floating_panel;
+use crate::app::surface_sync::clear_panel_drag;
+
+pub(super) fn wire_panel_drag_actions(
+    window: &MainWindow,
+    dock: &Rc<RefCell<DockState>>,
+    host: &Rc<RefCell<EditorHost>>,
+) {
+    let bridge = window.global::<EditorBridge>();
+
+    bridge.on_panel_drag_started({
+        let weak = window.as_weak();
+        move |panel| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let drag = window.global::<EditorBridge>();
+            drag.set_panel_drag_active(true);
+            drag.set_panel_drag_panel_id(panel.clone());
+            drag.set_panel_drag_title(SharedString::from(dock::registry::title_for(
+                panel.as_str(),
+            )));
+            drag.set_panel_drag_hovered_leaf(-1);
+            drag.set_panel_drag_hovered_zone(-1);
+        }
+    });
+
+    bridge.on_panel_drag_moved({
+        let dock = Rc::clone(dock);
+        let weak = window.as_weak();
+        move |x, y| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            bridge.set_panel_drag_x(x);
+            bridge.set_panel_drag_y(y);
+            let panel = bridge.get_panel_drag_panel_id().to_string();
+            let state = dock.borrow();
+            let (ax, ay) = state.window_to_area(x, y);
+            match state.leaf_at(ax, ay) {
+                Some(leaf) => {
+                    let zone = state
+                        .hover_zone_for_panel(leaf, panel.as_str(), ax, ay)
+                        .map(dock::projection::zone_to_int)
+                        .unwrap_or(-1);
+                    bridge.set_panel_drag_hovered_leaf(leaf as i32);
+                    bridge.set_panel_drag_hovered_zone(zone);
+                    if let Some((rx, ry, rw, rh)) = state.leaf_rect(leaf) {
+                        let (ox, oy) = state.area_origin();
+                        bridge.set_panel_drag_leaf_x(rx + ox);
+                        bridge.set_panel_drag_leaf_y(ry + oy);
+                        bridge.set_panel_drag_leaf_w(rw);
+                        bridge.set_panel_drag_leaf_h(rh);
+                    }
+                }
+                None => {
+                    bridge.set_panel_drag_hovered_leaf(-1);
+                    bridge.set_panel_drag_hovered_zone(-1);
+                }
+            }
+        }
+    });
+
+    // A compositor-cancelled grab never delivers a drop, so it gets its own
+    // path into the one shared reset: without this, a cancelled drag left the
+    // avatar/preview overlay painted and every tab tooltip suppressed until the
+    // next successful drag cleared them.
+    bridge.on_panel_drag_cancelled({
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            clear_panel_drag(&window);
+        }
+    });
+
+    bridge.on_panel_drag_dropped({
+        let dock = Rc::clone(dock);
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |x, y| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let panel = window
+                .global::<EditorBridge>()
+                .get_panel_drag_panel_id()
+                .to_string();
+            let target = {
+                let state = dock.borrow();
+                let (ax, ay) = state.window_to_area(x, y);
+                state.leaf_at(ax, ay).and_then(|leaf| {
+                    state
+                        .hover_zone_for_panel(leaf, panel.as_str(), ax, ay)
+                        .map(|zone| (leaf, zone))
+                })
+            };
+            clear_panel_drag(&window);
+            if panel.is_empty() {
+                return;
+            }
+            match target {
+                Some((leaf, zone)) => {
+                    with_dock_save(&dock, &window, |state| {
+                        state.drop_panel_zone(leaf, panel.as_str(), zone)
+                    });
+                }
+                None => {
+                    let did_float = with_dock_save_result(&dock, &window, |state| {
+                        state.float_panel(panel.as_str())
+                    });
+                    if did_float {
+                        show_floating_panel(&window, &dock, &host, panel.as_str());
+                    }
+                }
+            }
+        }
+    });
+}

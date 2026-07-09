@@ -156,7 +156,7 @@ params = [
     { name = "out_origin", type = "*mut Vec3" },
     { name = "out_direction", type = "*mut Vec3" },
 ]
-doc = "Build a world-space picking ray through a screen point: origin on the near plane, normalized direction into the scene."
+doc = "Build a world-space picking ray through a screen point: origin on the near plane, normalized direction into the world."
 
 [[functions]]
 name = "acacia_camera3d_get_culling_mask"

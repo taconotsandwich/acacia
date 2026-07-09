@@ -77,6 +77,21 @@ impl ImportContext {
     }
 
     pub fn subasset_id(&self, fragment: &str) -> AssetId {
+        if let Some(source_relative_path) = self.source_relative_path.as_deref() {
+            let mut candidates = vec![format!("{source_relative_path}#{fragment}")];
+            if let Some(without_assets) = source_relative_path.strip_prefix("assets/") {
+                candidates.push(format!("{without_assets}#{fragment}"));
+            } else {
+                candidates.push(format!("assets/{source_relative_path}#{fragment}"));
+            }
+
+            for subasset_path in candidates {
+                if let Some(asset_id) = self.asset_ids_by_path.get(&subasset_path) {
+                    return *asset_id;
+                }
+            }
+        }
+
         AssetId::subasset(self.asset_id, fragment)
     }
 
@@ -101,8 +116,8 @@ impl ImportContext {
             return candidates;
         }
 
-        // Split off any fragment so we can build candidates for both the
-        // fragment-bearing form (subasset lookup) and the bare path form.
+        // Split off any fragment so filesystem-style path normalization can
+        // operate on the path while preserving exact subasset references.
         let (path_only, fragment) = match normalized.split_once('#') {
             Some((p, f)) => (p.to_string(), Some(f.to_string())),
             None => (normalized.clone(), None),
@@ -111,15 +126,18 @@ impl ImportContext {
         let push_with_fragment = |candidates: &mut Vec<String>, candidate: String| {
             if let Some(fragment) = fragment.as_deref() {
                 push_unique_candidate(candidates, format!("{candidate}#{fragment}"));
+            } else {
+                push_unique_candidate(candidates, candidate);
             }
-            push_unique_candidate(candidates, candidate);
         };
 
         if let Ok(key) = AssetKey::parse(normalized.clone()) {
-            push_with_fragment(
-                &mut candidates,
-                strip_assets_prefix(key.path_without_scheme()).to_string(),
-            );
+            let mut candidate = key.path_without_scheme().to_string();
+            if let Some(key_fragment) = key.fragment() {
+                candidate.push('#');
+                candidate.push_str(key_fragment);
+            }
+            push_unique_candidate(&mut candidates, candidate);
         }
 
         if let Some(relative) = absolute_asset_relative_path(&path_only, self.asset_dir.as_deref())
@@ -128,7 +146,7 @@ impl ImportContext {
         }
 
         if let Some(relative) = normalize_relative_asset_path(&path_only) {
-            push_with_fragment(&mut candidates, strip_assets_prefix(&relative).to_string());
+            push_with_fragment(&mut candidates, relative);
         }
 
         if let Some(source_relative_path) = self.source_relative_path.as_deref() {
@@ -139,13 +157,6 @@ impl ImportContext {
             }
         }
 
-        if let Some(file_name) = Path::new(&path_only)
-            .file_name()
-            .and_then(|name| name.to_str())
-        {
-            push_with_fragment(&mut candidates, file_name.to_string());
-        }
-
         candidates
     }
 }
@@ -154,10 +165,6 @@ fn push_unique_candidate(candidates: &mut Vec<String>, candidate: String) {
     if !candidate.is_empty() && !candidates.contains(&candidate) {
         candidates.push(candidate);
     }
-}
-
-fn strip_assets_prefix(path: &str) -> &str {
-    path.strip_prefix("assets/").unwrap_or(path)
 }
 
 fn absolute_asset_relative_path(reference: &str, asset_dir: Option<&str>) -> Option<String> {
@@ -269,7 +276,12 @@ impl ImportResult {
 ///   when the import algorithm changes — every dependent asset will reimport
 ///   on the next run without anyone having to touch source files.
 pub trait Importer: Send + Sync + 'static {
+    fn id(&self) -> &'static str {
+        std::any::type_name::<Self>()
+    }
+
     fn extensions(&self) -> &[&str];
+
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError>;
 
     /// Well-known sibling files that influence this import. Default: no extras.
@@ -374,6 +386,45 @@ mod tests {
     }
 
     #[test]
+    fn import_context_reuses_registered_subasset_id_for_source_fragment() {
+        let source_id = AssetId::new();
+        let registered_subasset_id = AssetId::new();
+        let mut ctx =
+            ImportContext::new(source_id, "/project/assets/sprites/agent.png", "/tmp/cache");
+        ctx.source_relative_path = Some("sprites/agent.png".to_string());
+        ctx.asset_ids_by_path.insert(
+            "sprites/agent.png#sprite/idle_down_0".to_string(),
+            registered_subasset_id,
+        );
+
+        assert_eq!(
+            ctx.subasset_id("sprite/idle_down_0"),
+            registered_subasset_id
+        );
+        assert_eq!(
+            ctx.subasset_id("sprite/new_frame"),
+            AssetId::subasset(source_id, "sprite/new_frame")
+        );
+    }
+
+    #[test]
+    fn import_context_reuses_registered_subasset_id_for_assets_prefixed_registry_path() {
+        let source_id = AssetId::new();
+        let registered_subasset_id = AssetId::new();
+        let mut ctx = ImportContext::new(source_id, "/project/assets/hero.multi", "/tmp/cache");
+        ctx.source_relative_path = Some("hero.multi".to_string());
+        ctx.asset_ids_by_path.insert(
+            "assets/hero.multi#material/0.acaciadata".to_string(),
+            registered_subasset_id,
+        );
+
+        assert_eq!(
+            ctx.subasset_id("material/0.acaciadata"),
+            registered_subasset_id
+        );
+    }
+
+    #[test]
     fn import_context_resolves_asset_references_by_project_path() {
         let texture_id = AssetId::new();
         let mut ctx = ImportContext::new(
@@ -381,10 +432,10 @@ mod tests {
             "/project/assets/models/hero.fbx",
             ".acacia-cache",
         );
-        ctx.asset_dir = Some("/project/assets".to_string());
-        ctx.source_relative_path = Some("models/hero.fbx".to_string());
+        ctx.asset_dir = Some("/project".to_string());
+        ctx.source_relative_path = Some("assets/models/hero.fbx".to_string());
         ctx.asset_ids_by_path
-            .insert("textures/hair.png".to_string(), texture_id);
+            .insert("assets/textures/hair.png".to_string(), texture_id);
 
         assert_eq!(
             ctx.resolve_asset_reference("project://assets/textures/hair.png"),
@@ -395,9 +446,10 @@ mod tests {
             Some(texture_id)
         );
         assert_eq!(
-            ctx.resolve_asset_reference("textures/hair.png"),
+            ctx.resolve_asset_reference("assets/textures/hair.png"),
             Some(texture_id)
         );
+        assert_eq!(ctx.resolve_asset_reference("textures/hair.png"), None);
         assert_eq!(
             ctx.resolve_asset_reference(&texture_id.to_string()),
             Some(texture_id)

@@ -31,6 +31,11 @@ pub mod ffi {
 }
 
 // --- Unified conversions module ---
+#[cfg(any(
+    feature = "acacia-input",
+    feature = "internal-physics",
+    feature = "acacia-animation",
+))]
 pub mod conversions {
     pub use acacia_scripting_ffi::conversions::*;
 }

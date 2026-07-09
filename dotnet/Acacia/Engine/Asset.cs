@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-
 namespace Acacia.Engine;
 
 public readonly record struct AssetId(Guid Value)
@@ -22,7 +20,7 @@ public readonly record struct AssetId(Guid Value)
         RuntimeReferenceGuards.RequireName(value, nameof(value));
 
         Span<byte> hash = stackalloc byte[32];
-        SHA256.HashData(RuntimeReferenceGuards.StrictUtf8.GetBytes(value), hash);
+        ManagedSha256.HashData(RuntimeReferenceGuards.StrictUtf8.GetBytes(value), hash);
 
         Span<byte> uuid = stackalloc byte[16];
         hash[..16].CopyTo(uuid);
@@ -65,6 +63,18 @@ public readonly record struct AssetId(Guid Value)
 public abstract class Asset
 {
     public AssetId Id { get; internal set; }
+}
+
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class AssetCatalogTypeAttribute : Attribute
+{
+    public AssetCatalogTypeAttribute(string key)
+    {
+        RuntimeReferenceGuards.RequireName(key, nameof(key));
+        Key = key;
+    }
+
+    public string Key { get; }
 }
 
 public enum AssetState : byte

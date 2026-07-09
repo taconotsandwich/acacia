@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Editor.World;
 using Acacia.Engine;
 
 namespace Acacia.Editor.Inspection;
@@ -15,7 +16,7 @@ public enum InspectorFieldKind
     Quaternion,
     Color,
     Enum,
-    Entity,
+    Node,
     Asset,
     Object,
     Array,
@@ -40,7 +41,7 @@ public enum PropertyValueKind
     Vector4,
     Quaternion,
     Color,
-    Entity,
+    Node,
     Asset,
     Enum,
 }
@@ -58,7 +59,7 @@ public readonly record struct PropertyValue
     public Vector4 Vector4Value { get; init; }
     public Quaternion QuaternionValue { get; init; }
     public Color ColorValue { get; init; }
-    public EntityRef EntityValue { get; init; }
+    public NodeRef NodeValue { get; init; }
     public AssetId AssetValue { get; init; }
     public string? TypeName { get; init; }
 
@@ -72,7 +73,7 @@ public readonly record struct PropertyValue
     public static PropertyValue Vector4(Vector4 value) => new() { Kind = PropertyValueKind.Vector4, Vector4Value = value };
     public static PropertyValue Quaternion(Quaternion value) => new() { Kind = PropertyValueKind.Quaternion, QuaternionValue = value };
     public static PropertyValue Color(Color value) => new() { Kind = PropertyValueKind.Color, ColorValue = value };
-    public static PropertyValue Entity(EntityRef value) => new() { Kind = PropertyValueKind.Entity, EntityValue = value };
+    public static PropertyValue Node(NodeRef value) => new() { Kind = PropertyValueKind.Node, NodeValue = value };
     public static PropertyValue Asset(AssetId value, string? assetType = null) => new() { Kind = PropertyValueKind.Asset, AssetValue = value, TypeName = assetType };
     public static PropertyValue Enum(string value, string enumType) => new() { Kind = PropertyValueKind.Enum, TextValue = value, TypeName = enumType };
 }
@@ -111,40 +112,107 @@ public sealed record InspectorComponentState(
     IReadOnlyList<InspectorPropertyState> Properties);
 
 public sealed record InspectorContext(
-    IReadOnlyList<EntityRef> Targets,
+    IReadOnlyList<NodeRef> Nodes,
     IReadOnlyList<InspectorComponentState> Components);
+
+public sealed record InspectorEditorDescriptor(
+    string Id,
+    ComponentTypeRef ComponentType,
+    string DisplayName,
+    int Priority = 0);
+
+/// <summary>Base class for custom C# component inspectors.</summary>
+public abstract class InspectorEditor
+{
+    public virtual bool CanEdit(InspectorContext context) => true;
+
+    public abstract void OnInspectorGUI(InspectorContext context);
+}
+
+public static class InspectorEditorRegistry
+{
+    public static void Register<TEditor>(InspectorEditorDescriptor descriptor, Func<TEditor> factory)
+        where TEditor : InspectorEditor =>
+        EditorApi.NotReady(
+            EditorApi.Arg("editorType", typeof(TEditor)),
+            EditorApi.Arg("descriptor", descriptor),
+            EditorApi.Arg("factory", factory));
+
+    public static IReadOnlyList<InspectorEditorDescriptor> GetRegisteredEditors() =>
+        EditorApi.NotReady<IReadOnlyList<InspectorEditorDescriptor>>();
+
+    public static void Invoke(string id, InspectorContext context) =>
+        EditorApi.NotReady(
+            EditorApi.Arg("id", id),
+            EditorApi.Arg("context", context));
+}
 
 /// <summary>Inspector schema and property-editing facade.</summary>
 public static class Inspector
 {
-    public static InspectorContext Inspect(EntityRef entity) =>
-        EditorApi.NotReady<InspectorContext>();
+    public static InspectorContext Inspect(NodeRef node) =>
+        EditorApi.NotReady<InspectorContext>(EditorApi.Arg("node", node));
 
-    public static InspectorContext Inspect(IReadOnlyList<EntityRef> entities) =>
-        EditorApi.NotReady<InspectorContext>();
+    public static InspectorContext Inspect(IReadOnlyList<NodeRef> nodes) =>
+        EditorApi.NotReady<InspectorContext>(EditorApi.Arg("nodes", nodes));
 
-    public static IReadOnlyList<ComponentSchema> GetComponentSchemas(EntityRef entity) =>
-        EditorApi.NotReady<IReadOnlyList<ComponentSchema>>();
+    public static IReadOnlyList<ComponentSchema> GetComponentSchemas(NodeRef node) =>
+        EditorApi.NotReady<IReadOnlyList<ComponentSchema>>(EditorApi.Arg("node", node));
 
-    public static IReadOnlyList<ComponentSchema> GetAttachableComponents(EntityRef entity) =>
-        EditorApi.NotReady<IReadOnlyList<ComponentSchema>>();
+    public static IReadOnlyList<ComponentSchema> GetAttachableComponents(NodeRef node) =>
+        EditorApi.NotReady<IReadOnlyList<ComponentSchema>>(EditorApi.Arg("node", node));
 
-    public static void AttachComponent(EntityRef entity, ComponentTypeRef componentType) =>
-        EditorApi.NotReady();
+    public static void AttachComponent(NodeRef node, ComponentTypeRef componentType) =>
+        EditorApi.NotReady(
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("componentType", componentType));
 
-    public static void RemoveComponent(EntityRef entity, ComponentTypeRef componentType) =>
-        EditorApi.NotReady();
+    public static void RemoveComponent(NodeRef node, ComponentTypeRef componentType) =>
+        EditorApi.NotReady(
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("componentType", componentType));
 
-    public static PropertyValue GetValue(EntityRef entity, ComponentTypeRef componentType, PropertyPath path) =>
-        EditorApi.NotReady<PropertyValue>();
+    public static PropertyValue GetValue(NodeRef node, ComponentTypeRef componentType, PropertyPath path) =>
+        EditorApi.NotReady<PropertyValue>(
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("componentType", componentType),
+            EditorApi.Arg("path", path));
 
     public static void SetValue(
-        EntityRef entity,
+        NodeRef node,
         ComponentTypeRef componentType,
         PropertyPath path,
         PropertyValue value) =>
-        EditorApi.NotReady();
+        EditorApi.NotReady(
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("componentType", componentType),
+            EditorApi.Arg("path", path),
+            EditorApi.Arg("value", value));
 
-    public static void ResetComponent(EntityRef entity, ComponentTypeRef componentType) =>
-        EditorApi.NotReady();
+    public static void ResetComponent(NodeRef node, ComponentTypeRef componentType) =>
+        EditorApi.NotReady(
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("componentType", componentType));
+
+    /// <summary>Revert a single overridden property on a node-asset instance back to
+    /// the node-asset baseline. <paramref name="node"/> may be the instance root or
+    /// any expanded descendant.</summary>
+    public static void RevertProperty(
+        NodeRef node,
+        ComponentTypeRef componentType,
+        PropertyPath path) =>
+        EditorApi.NotReady(
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("componentType", componentType),
+            EditorApi.Arg("path", path));
+
+    /// <summary>Revert every override on the node-asset instance owning the node.</summary>
+    public static void RevertAll(NodeRef node) =>
+        EditorApi.NotReady(EditorApi.Arg("node", node));
+
+    public static void RegisterCustomEditor<TEditor>(
+        InspectorEditorDescriptor descriptor,
+        Func<TEditor> factory)
+        where TEditor : InspectorEditor =>
+        InspectorEditorRegistry.Register(descriptor, factory);
 }

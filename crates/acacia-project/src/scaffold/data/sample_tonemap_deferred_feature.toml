@@ -1,0 +1,4 @@
+type = "AcaciaTonemapFeature"
+order = 9
+exposure = 1.0
+contrast = 1.0

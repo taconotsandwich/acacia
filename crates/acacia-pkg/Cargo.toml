@@ -5,8 +5,6 @@ edition = "2021"
 
 [dependencies]
 acacia-asset = { path = "../acacia-asset" }
-acacia-core = { path = "../acacia-core" }
-acacia-project = { path = "../acacia-project" }
 glob.workspace = true
 semver = { workspace = true }
 serde = { workspace = true, features = ["derive"] }

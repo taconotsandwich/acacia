@@ -1,7 +1,7 @@
 //! `Light2DRenderFeature` — fullscreen ambient + directional lighting pass.
 //!
 //! Reads `sprite_color`, applies all 2D lights from `Light2DBuffer`, and
-//! writes the result to `lit_color`. Mirrors the deferred lighting pattern
+//! writes the result to the configured present target. Mirrors the deferred lighting pattern
 //! at `crates/acacia-material/src/pbr_features.rs:130-294` but adapted for
 //! the 2D sprite pipeline.
 
@@ -19,11 +19,34 @@ use crate::shadow_pass::SHADOW_MAP_2D_NAME;
 /// the sprite color buffer.
 ///
 /// `requires` — `sprite_color` (produced by the sprite forward pass).
-/// `produces` — `lit_color` (the final composited output).
+/// `produces` — the configured final composited output.
 ///
 /// Phase 3 will add `sprite_normal` to `requires` once the sprite MRT lands.
-#[derive(Default)]
-pub struct Light2DRenderFeature;
+pub struct Light2DRenderFeature {
+    /// Graph resource that receives the lit 2D color. In a 2D-only runtime this
+    /// is the frame target; inside the composite pipeline this is `"ldr"`.
+    pub target: std::borrow::Cow<'static, str>,
+}
+
+impl Default for Light2DRenderFeature {
+    fn default() -> Self {
+        Self {
+            target: acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
+        }
+    }
+}
+
+impl Light2DRenderFeature {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn with_target(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
+        Self {
+            target: target.into(),
+        }
+    }
+}
 
 impl RenderFeature for Light2DRenderFeature {
     fn id(&self) -> &'static str {
@@ -47,21 +70,35 @@ impl RenderFeature for Light2DRenderFeature {
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![PipelineSlot::Color("lit_color".into())]
+        vec![PipelineSlot::Color(self.target.to_string())]
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let format = world
-            .get_resource::<RenderTargetSettings>()
-            .copied()
-            .unwrap_or_default()
-            .hdr_format;
+        let format = if self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+            world
+                .get_resource::<acacia_render::FrameTarget>()
+                .map(|target| target.format)
+                .unwrap_or_else(|| {
+                    world
+                        .get_resource::<RenderTargetSettings>()
+                        .copied()
+                        .unwrap_or_default()
+                        .ldr_format
+                })
+        } else {
+            world
+                .get_resource::<RenderTargetSettings>()
+                .copied()
+                .unwrap_or_default()
+                .ldr_format
+        };
+        let target: &str = &self.target;
 
         graph.add_pass("light2d", |b| {
             b.read("sprite_color");
             b.read("sprite_normal");
             b.read(SHADOW_MAP_2D_NAME);
-            b.write_color("lit_color", format);
+            b.write_color(target, format);
 
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(light_buffer) = world.get_resource::<Light2DBuffer>() else {
@@ -311,13 +348,13 @@ mod tests {
 
     #[test]
     fn feature_id_is_stable() {
-        let feature = Light2DRenderFeature;
+        let feature = Light2DRenderFeature::default();
         assert_eq!(feature.id(), "acacia::light2d");
     }
 
     #[test]
     fn feature_requires_sprite_color_and_normal() {
-        let feature = Light2DRenderFeature;
+        let feature = Light2DRenderFeature::default();
         let requires = feature.requires();
         assert_eq!(
             requires,
@@ -330,10 +367,10 @@ mod tests {
     }
 
     #[test]
-    fn feature_produces_lit_color() {
-        let feature = Light2DRenderFeature;
+    fn feature_produces_configured_target() {
+        let feature = Light2DRenderFeature::with_target("ldr");
         let produces = feature.produces();
-        assert_eq!(produces, vec![PipelineSlot::Color("lit_color".into())]);
+        assert_eq!(produces, vec![PipelineSlot::Color("ldr".into())]);
     }
 
     #[test]
@@ -354,7 +391,7 @@ mod tests {
             b.write_color_fixed(SHADOW_MAP_2D_NAME, wgpu::TextureFormat::R32Float, 256, 16);
         });
 
-        let feature = Light2DRenderFeature;
+        let feature = Light2DRenderFeature::default();
         feature.build(&mut graph, &world);
 
         assert_eq!(graph.pass_count(), 3);

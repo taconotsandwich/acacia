@@ -3,15 +3,34 @@ name = "acacia-cloth"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+runtime = [
+    "dep:acacia-api-desc",
+    "dep:acacia-core",
+    "dep:acacia-ecs",
+    "dep:acacia-app",
+    "dep:acacia-node",
+]
+runtime-render = [
+    "runtime",
+    "dep:acacia-gpu",
+    "dep:acacia-mesh",
+    "dep:acacia-render",
+]
+
 [dependencies]
-acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
-acacia-app = { path = "../acacia-app" }
-acacia-gpu = { path = "../acacia-gpu" }
-acacia-mesh = { path = "../acacia-mesh" }
-acacia-render = { path = "../acacia-render" }
+acacia-api-desc = { path = "../acacia-api-desc", optional = true }
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-node = { path = "../acacia-node", optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
 glam.workspace = true
 hashbrown.workspace = true
+serde.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

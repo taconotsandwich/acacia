@@ -1119,6 +1119,12 @@ impl RenderFeature for CompositeFeature {
         vec![PipelineSlot::Color("ldr".into())]
     }
 
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(
+            acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
+        )]
+    }
+
     fn build(&self, graph: &mut RenderGraph, _world: &World) {
         let (viewport_x, viewport_y, viewport_width, viewport_height) = graph.viewport_rect();
 

@@ -1,0 +1,2715 @@
+import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, DisclosureChevron, RowIconButton } from "../widgets.slint";
+import { Tooltips, TooltipBubble } from "../tooltip.slint";
+import { EditorBridge } from "../bridge.slint";
+import { ListView } from "std-widgets.slint";
+
+component InspectorBadge inherits Rectangle {
+    in property <string> text;
+    in property <color> stroke: Theme.border;
+    in property <color> fill: #151515;
+
+    visible: root.text != "";
+    width: badge-text.preferred-width + 12px;
+    height: 18px;
+    background: root.fill;
+    border-color: root.stroke;
+    border-width: 1px;
+    border-radius: Theme.control-radius;
+
+    badge-text := Text {
+        width: parent.width;
+        height: 100%;
+        text: root.text;
+        color: Theme.text;
+        font-size: Theme.font-caption;
+        font-family: Theme.ui-font;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+component InspectorText inherits Rectangle {
+    in property <string> text;
+    in property <color> content-color: Theme.text;
+    in property <length> text-size: Theme.font-body;
+    in property <int> weight: 400;
+    in property <TextHorizontalAlignment> align: left;
+    in property <length> x-padding: 0px;
+    in property <length> y-nudge: 0px;
+
+    clip: true;
+
+    Text {
+        x: root.x-padding;
+        y: root.y-nudge;
+        width: Math.max(0px, parent.width - root.x-padding * 2);
+        height: 100%;
+        text: root.text;
+        color: root.content-color;
+        font-size: root.text-size;
+        font-family: Theme.ui-font;
+        font-weight: root.weight;
+        horizontal-alignment: root.align;
+        vertical-alignment: center;
+        wrap: no-wrap;
+        overflow: elide;
+    }
+}
+
+component ReadOnlyValue inherits Rectangle {
+    in property <string> text;
+    in property <length> control-height: Theme.inspector-field-height;
+    in property <length> text-size: Theme.font-body;
+    in property <length> text-y-nudge: 0px;
+
+    height: root.control-height;
+    background: Theme.panel-bg;
+    border-color: Theme.soft-border;
+    border-width: 1px;
+    border-radius: Theme.control-radius;
+
+    Text {
+        y: root.text-y-nudge;
+        x: 6px;
+        width: parent.width - 12px;
+        height: 100%;
+        text: root.text;
+        color: Theme.text;
+        font-size: root.text-size;
+        font-family: Theme.ui-font;
+        vertical-alignment: center;
+        wrap: no-wrap;
+        overflow: elide;
+    }
+
+    value-hover := TouchArea {
+        width: 100%;
+        height: 100%;
+    }
+
+    TooltipBubble {
+        x: 0px;
+        y: root.height + 5px;
+        text: root.text;
+        shown: value-hover.has-hover;
+    }
+}
+
+component ChannelField inherits Rectangle {
+    in property <string> axis;
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <length> control-height: Theme.inspector-field-height;
+    callback accepted(string);
+
+    // Set while the user has typed since the field gained focus (or since the
+    // last commit); see FlatField in widgets.slint for why blur-commit must
+    // not rely on text comparison alone.
+    property <bool> user-edited: false;
+
+    // Identity of the value this channel commits to; see FlatField's
+    // commit-stamp for why blur commits must verify it against the copy
+    // captured at typing time.
+    in property <string> commit-stamp;
+    property <string> typed-stamp;
+
+    // True when this channel's row last failed a commit; see FlatField's
+    // has-error for the shared error-stamp convention. A vec/euler row shares
+    // one row-stamp across all of its channels, so a rejected commit (any
+    // channel out of range) highlights every channel in the row, matching
+    // how the backend rejects the whole "x, y, z[, w]" value together.
+    property <bool> has-error: root.commit-stamp != ""
+        && root.commit-stamp == EditorBridge.inspector-field-error-stamp;
+
+    height: root.control-height;
+    background: root.enabled ? Theme.field-bg : Theme.panel-bg;
+    border-color: root.has-error ? Theme.error-text : (input.has-focus ? Theme.accent : Theme.soft-border);
+    border-width: 1px;
+    border-radius: Theme.control-radius;
+    clip: true;
+    forward-focus: input;
+
+    // Re-seed the input from the backend value when it changes while the field
+    // is not being edited (the spinbox-base idiom): user typing breaks the
+    // `text: root.text` binding, and a sibling-channel commit re-normalizes this
+    // channel's value, which must land in the field without clobbering typing.
+    changed text => {
+        if (!input.has-focus) {
+            input.text = self.text;
+        }
+    }
+
+    Text {
+        x: 5px;
+        width: 12px;
+        height: 100%;
+        text: root.axis;
+        color: Theme.dim-text;
+        font-size: Theme.font-caption;
+        font-family: Theme.ui-font;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    input := TextInput {
+        x: 20px;
+        width: Math.max(0px, parent.width - 24px);
+        height: 100%;
+        text: root.text;
+        color: root.enabled ? Theme.text : Theme.dim-text;
+        font-size: Theme.font-body;
+        font-family: Theme.ui-font;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        single-line: true;
+        read-only: !root.enabled;
+        accepted => {
+            root.user-edited = false;
+            root.accepted(self.text);
+            if (root.has-error) {
+                // The commit above ran synchronously and rejected this text
+                // (has-error now reads the fresh bridge stamp); revert
+                // immediately instead of waiting for blur, matching FlatField.
+                self.text = root.text;
+            }
+        }
+        edited => {
+            root.user-edited = true;
+            // Capture the commit identity synchronously with the keystroke,
+            // before any selection change can retarget this field's bindings.
+            root.typed-stamp = root.commit-stamp;
+        }
+        // Commit on blur, but only an edit the user actually typed: the
+        // backend can change the value under a focused field (undo, a
+        // sibling-channel commit re-normalizing this channel), and a blur
+        // must not re-commit that stale text as a fresh edit.
+        changed has-focus => {
+            if (self.has-focus) {
+                root.user-edited = false;
+                // Gate the global undo/redo/delete/escape shortcuts so the field
+                // keeps its keys while it is being edited. Routed through
+                // set-text-focus so every window's menu bar gates identically.
+                EditorBridge.set-text-focus(true);
+            } else {
+                if (root.user-edited
+                    && root.typed-stamp == root.commit-stamp
+                    && self.text != root.text) {
+                    root.accepted(self.text);
+                    if (root.has-error) {
+                        // Same rejected-commit revert as the Enter path: a
+                        // blur-triggered commit can fail too.
+                        self.text = root.text;
+                    }
+                } else {
+                    self.text = root.text;
+                }
+                root.user-edited = false;
+                // Hand keyboard focus back to the root scope; clear-focus() (the
+                // Escape path) leaves window focus on nothing, so the shortcuts
+                // would otherwise go dead until the next click.
+                EditorBridge.set-text-focus(false);
+                EditorBridge.restore-root-focus();
+            }
+        }
+        // Escape abandons the edit: restore the bound value and drop focus.
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                self.text = root.text;
+                self.clear-focus();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    TooltipBubble {
+        x: 0px;
+        y: root.height + 5px;
+        text: EditorBridge.inspector-field-error-message;
+        shown: root.has-error && input.has-focus;
+    }
+}
+
+// One row in the hierarchical asset/node reference picker. A row is either a
+// collapsible folder branch (`option.is-folder`) or a selectable leaf (an asset,
+// a node, or the leading "None" clear entry). Folder rows toggle their subtree;
+// leaf rows commit their value. Leaves carry a leading kind icon, a name as the
+// primary text, and (for asset leaves) a dim containing-folder path. Highlighted
+// when the leaf's value is the field's current (raw) reference; the leading
+// "None" entry stays highlighted while the reference is unset.
+component ReferenceOptionItem inherits Rectangle {
+    in property <ReferenceOptionRow> option;
+    in property <bool> selected: false;
+    // Fired for a selectable leaf (asset / node / None): commit the value.
+    callback chosen;
+    // Fired for a folder branch: toggle its expanded state.
+    callback toggled;
+
+    property <bool> is-none: !root.option.is-folder && root.option.value == "";
+    // Tree indent: each depth step plus the shared leading content inset, so the
+    // leaf text column lines up with the hierarchy/assets tree rows.
+    property <length> indent: Theme.content-inset + root.option.depth * Theme.indent-step;
+
+    height: Theme.row-height;
+    background: option-touch.has-hover
+        ? Theme.hover-bg
+        : (root.selected ? Theme.selection-bg-dim : transparent);
+
+    // Folder branch: chevron + folder icon + name.
+    if root.option.is-folder: HorizontalLayout {
+        x: root.indent;
+        width: Math.max(0px, parent.width - root.indent - Theme.content-inset);
+        spacing: Theme.spacing-tight;
+
+        Rectangle {
+            width: 14px;
+            AlignedIcon {
+                source: root.option.expanded ? Icons.chevron-down : Icons.chevron-right;
+                tint: Theme.dim-text;
+                icon-size: Theme.icon-size-sm;
+                width: 14px;
+                height: 100%;
+            }
+        }
+        Rectangle {
+            width: 16px;
+            AlignedIcon {
+                source: Icons.folder;
+                tint: Theme.dim-text;
+                icon-size: Theme.icon-size-sm;
+                width: 16px;
+                height: 100%;
+            }
+        }
+        AlignedText {
+            text: root.option.label;
+            color: Theme.text;
+            label-font-size: Theme.font-body;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+    }
+
+    // Leaf: kind icon + name (+ dim folder path for an asset).
+    if !root.option.is-folder: HorizontalLayout {
+        x: root.indent;
+        width: Math.max(0px, parent.width - root.indent - Theme.content-inset);
+        spacing: Theme.spacing-norm;
+
+        Rectangle {
+            width: 16px;
+            visible: !root.is-none;
+            AlignedIcon {
+                // A single document glyph stands in for every asset kind (the
+                // assets panel uses colour swatches, not per-kind heroicons);
+                // nodes use the info glyph. No hand-drawn icons.
+                source: root.option.path != "" || root.option.kind != "" ? Icons.document : Icons.info;
+                tint: Theme.dim-text;
+                icon-size: Theme.icon-size-sm;
+                width: 16px;
+                height: 100%;
+            }
+        }
+        AlignedText {
+            text: root.is-none ? "None" : root.option.label;
+            color: root.is-none ? Theme.dim-text : Theme.text;
+            label-font-size: Theme.font-body;
+            font-weight: root.selected ? 700 : 400;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        // Containing folder, dim and right-aligned (asset leaves only). Capped so
+        // a long folder path elides instead of crowding out the asset name, which
+        // keeps the primary text (stretch 1, above) the row's dominant column.
+        AlignedText {
+            text: root.option.path;
+            color: Theme.dim-text;
+            label-font-size: Theme.font-caption;
+            horizontal-alignment: right;
+            overflow: elide;
+            horizontal-stretch: 0;
+            max-width: 120px;
+        }
+    }
+
+    option-touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            if (root.option.is-folder) {
+                root.toggled();
+            } else {
+                root.chosen();
+            }
+        }
+    }
+}
+
+// A 32-bit layer-mask editor: shows a readable summary of the set layers and
+// opens a checklist popup of the 32 layer names (authored names, or "Layer N"
+// fallbacks, supplied in `layer-names`). Each row reflects whether its bit is
+// set in `raw-mask` and toggling it commits the new mask through `toggled(bit,
+// checked)` — the host flips the bit in `u32` and writes it through the same
+// undoable path as any other field. The popup mirrors the reference picker's
+// focus-park pattern so closing it never wedges the window's focus chain.
+component LayerMaskField inherits Rectangle {
+    // Decoded summary shown collapsed ("Default, Enemy (+2)" / "None" / "All").
+    in property <string> summary;
+    // The current decimal mask string; the popup decodes each bit against it.
+    in property <string> raw-mask;
+    // The 32 layer names, one per bit, already resolved by the host.
+    in property <[string]> layer-names;
+    in property <bool> enabled: true;
+    in property <string> tooltip;
+    in property <bool> tooltip-above: false;
+    in property <length> control-height: Theme.field-height;
+    in property <length> text-size: Theme.font-body;
+    // Emits (bit-index, desired-checked) when a checklist row is toggled.
+    callback toggled(int, bool);
+
+    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : "Edit layers";
+
+    height: root.control-height;
+    border-radius: Theme.control-radius;
+    border-width: 1px;
+    border-color: touch.has-hover ? Theme.accent : Theme.border;
+    background: root.enabled ? Theme.field-bg : Theme.panel-bg;
+    clip: true;
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 6px;
+        spacing: Theme.spacing-norm;
+        AlignedText {
+            text: root.summary;
+            color: root.enabled ? Theme.text : Theme.dim-text;
+            label-font-size: root.text-size;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        AlignedIcon {
+            source: Icons.chevron-down;
+            tint: root.enabled ? Theme.text : Theme.dim-text;
+            icon-size: Theme.icon-size-sm;
+            y-nudge: 0px;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled && root.layer-names.length > 0) {
+                // Park focus on the host window's root scope before showing the
+                // popup (same wedge-avoidance as the reference picker): the
+                // checklist has no text input, but closing by click-outside must
+                // still leave the window's focus chain clean.
+                EditorBridge.focus-window-root();
+                menu.show();
+            }
+        }
+    }
+
+    TooltipBubble {
+        x: (root.width - self.width) / 2;
+        y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
+        text: root.effective-tooltip;
+        shown: touch.has-hover;
+    }
+
+    menu := PopupWindow {
+        close-policy: close-on-click-outside;
+        x: 0;
+        y: root.height + 4px;
+        width: Math.max(200px, root.width);
+        // Anchored list of 32 rows with a sane ceiling so it never runs off the
+        // panel; the ListView scrolls past the cap.
+        height: Math.min(360px, root.layer-names.length * 26px + 12px);
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: Theme.popup-bg;
+            border-color: Theme.loud-border;
+            border-width: 1px;
+            clip: true;
+
+            ListView {
+                x: 6px;
+                y: 6px;
+                width: Math.max(0px, parent.width - 12px);
+                height: Math.max(0px, parent.height - 12px);
+
+                // See the master inspector ListView's guard (finding X4): each
+                // MonoCheck row owns its own tooltip claim (its layer name), so
+                // the same recycled-delegate-mid-hover risk applies here.
+                changed viewport-y => {
+                    Tooltips.tooltip-text = "";
+                }
+
+                for name[index] in root.layer-names: MonoCheck {
+                    control-height: 26px;
+                    text: name;
+                    // Decoded in the host (u32-safe); re-reads `raw-mask` after
+                    // each toggle commits and the row refreshes.
+                    checked: EditorBridge.layer-mask-bit-set(root.raw-mask, index);
+                    toggled(value) => {
+                        root.toggled(index, value);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Unity-style object slot: shows the resolved reference label and opens a
+// searchable dropdown of candidate assets/nodes on click. Selecting an option
+// commits its raw value (the empty "None" value clears the reference).
+component ObjectReferenceField inherits Rectangle {
+    in property <string> current-value;
+    // The unresolved reference value (UUID, or "" when unset); used to highlight
+    // the matching option and the "None" state in the popup.
+    in property <string> raw-value;
+    // "asset" or "node": picked up as the bridge `reference-kind` on open so the
+    // sink fills `reference-options` from the right source list.
+    in property <string> editor-kind;
+    // The expected asset descriptor key (e.g. "Texture") for an "asset" field;
+    // written to the bridge on open so the picker lists only that kind. Empty for
+    // node fields and for bare/material asset fields (which list every asset).
+    in property <string> expected-asset-kind;
+    in property <bool> enabled: true;
+    // True when this field accepts an asset drag-drop: an enabled "asset" field.
+    // Node fields and disabled fields reject drops. The picker lists every asset
+    // regardless of sub-kind, so the drop mirrors that and accepts any asset
+    // mime; the existing edit path validates the id and no-ops on a bad value.
+    property <bool> accepts-asset-drop: root.enabled && root.editor-kind == "asset";
+    in property <image> icon;
+    in property <string> tooltip;
+    in property <bool> tooltip-above: false;
+    in property <length> control-height: 24px;
+    in property <length> text-size: Theme.font-body;
+    property <bool> has-open-action: root.editor-kind == "asset" && root.raw-value != "";
+    // Trailing control geometry, shared between the field layout below and the
+    // open-action hit region so the two can never drift apart. The open-external
+    // icon sits between the value text and the chevron; its visual right edge is
+    // (trailing padding + chevron width + inter-control spacing) in from the
+    // field's right edge, and its left edge is one icon-width further left.
+    property <length> field-spacing: 6px;
+    property <length> field-pad-right: 5px;
+    property <length> chevron-width: 16px;
+    property <length> open-icon-width: 18px;
+    property <length> open-icon-right-inset: root.field-pad-right + root.chevron-width + root.field-spacing;
+    // Emits the chosen option's raw value ("" clears the reference).
+    callback selected(string);
+    // Explicit asset navigation, separate from picking a new reference.
+    callback open-requested(string);
+
+    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.current-value;
+    // True while an acceptable asset drag hovers the field; tints the border and
+    // background with the accent so the drop target reads clearly.
+    property <bool> drop-hover: drop.contains-drag;
+
+    height: root.control-height;
+    background: root.drop-hover ? Theme.drop-highlight : (root.enabled ? Theme.field-bg : Theme.panel-bg);
+    border-color: root.drop-hover ? Theme.accent : (touch.has-hover ? Theme.loud-border : Theme.soft-border);
+    border-width: 1px;
+    border-radius: Theme.control-radius;
+    clip: true;
+
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: root.field-pad-right;
+        spacing: root.field-spacing;
+
+        Rectangle {
+            width: 16px;
+            height: 100%;
+            AlignedIcon {
+                source: root.icon;
+                tint: root.enabled ? Theme.text : Theme.dim-text;
+                icon-size: Theme.icon-size-sm;
+                width: 16px;
+                height: 100%;
+            }
+        }
+
+        AlignedText {
+            text: root.current-value;
+            color: root.enabled ? Theme.text : Theme.dim-text;
+            label-font-size: root.text-size;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+
+        if root.has-open-action: Rectangle {
+            width: root.open-icon-width;
+            height: 100%;
+            AlignedIcon {
+                source: Icons.open-external;
+                tint: root.enabled ? Theme.dim-text : Theme.dim-text.darker(0.2);
+                icon-size: Theme.icon-size-sm;
+                width: root.open-icon-width;
+                height: 100%;
+            }
+        }
+
+        Rectangle {
+            width: root.chevron-width;
+            height: 100%;
+            AlignedIcon {
+                source: Icons.chevron-down;
+                tint: root.enabled ? Theme.dim-text : Theme.dim-text.darker(0.2);
+                icon-size: Theme.icon-size-sm;
+                width: root.chevron-width;
+                height: 100%;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        // Spans the full field so there is no dead zone; the open-action strip
+        // below is declared after this one and therefore sits on top, so it wins
+        // the clicks over the open-external icon while every other pixel --
+        // including the chevron to that icon's right -- falls through to here and
+        // opens the picker.
+        width: root.width;
+        height: root.height;
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled) {
+                // Park focus on the host window's root scope before showing the
+                // popup: Slint captures it as the popup's focus-item-in-parent and
+                // restores it on close, so the search field closing by ANY path
+                // (row chosen, Escape, click-outside) clears text-input-focused and
+                // never wedges the window's focus chain.
+                EditorBridge.focus-window-root();
+                // Announce the open so the MAIN bridge owns the picker's source
+                // list, expected asset kind, fresh search filter, and fully-
+                // expanded tree state; the handler re-pushes the option list and
+                // mirrors the kind/asset-kind back to this window before its sink
+                // runs (so a floating picker is not clobbered by the view-state
+                // mirror). See reference-picker-opened.
+                EditorBridge.reference-picker-opened(root.editor-kind, root.expected-asset-kind);
+                picker.show();
+            }
+        }
+    }
+
+    if root.has-open-action: open-touch := TouchArea {
+        // Covers precisely the open-external icon's visual extent plus a
+        // half-spacing of symmetric slop on each side, derived from the same
+        // trailing geometry the layout uses so the two can never desync.
+        x: Math.max(0px, root.width - root.open-icon-right-inset - root.open-icon-width - root.field-spacing / 2);
+        y: 0;
+        width: root.open-icon-width + root.field-spacing;
+        height: root.height;
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled) {
+                root.open-requested(root.raw-value);
+            }
+        }
+        // The sibling picker TouchArea's tooltip does not cover this strip; name
+        // the open action (open-requested reveals the asset in the Assets browser).
+        TooltipBubble {
+            x: (parent.width - self.width) / 2;
+            y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
+            text: "Show in Assets";
+            shown: open-touch.has-hover;
+        }
+    }
+
+    TooltipBubble {
+        x: (root.width - self.width) / 2;
+        y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
+        text: root.effective-tooltip;
+        shown: touch.has-hover;
+    }
+
+    picker := PopupWindow {
+        close-policy: close-on-click-outside;
+        x: 0;
+        y: root.height + 4px;
+        // Grown for the tree UX while staying anchored to the field's left edge
+        // (matching the component picker convention).
+        width: Math.max(320px, root.width);
+        height: 400px;
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: Theme.popup-bg;
+            border-color: Theme.loud-border;
+            border-width: 1px;
+            clip: true;
+
+            filter-field := FlatField {
+                // Anchored to the shared content inset so the search box lines up
+                // with the separator and option list below.
+                x: Theme.content-inset;
+                y: 8px;
+                width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                placeholder: "Search " + (root.editor-kind == "asset" ? "assets" : "nodes");
+                text: EditorBridge.reference-filter;
+                control-height: Theme.field-height;
+                text-size: Theme.font-body;
+                // Each `show()` on the enclosing PopupWindow constructs a
+                // fresh instance of its content, so `init` runs again on
+                // every open (unlike a plain always-mounted field) -- forward
+                // focus here or the first keystrokes after opening land on
+                // the parked root scope and are silently dropped (X2).
+                init => {
+                    self.focus();
+                }
+                // Live filter: `edited` already drives the result list; clicking
+                // away must not fire a commit.
+                commit-on-blur: false;
+                edited(value) => {
+                    EditorBridge.reference-filter = value;
+                    EditorBridge.reference-filter-changed(value);
+                }
+                accepted(value) => {
+                    EditorBridge.reference-filter = value;
+                    EditorBridge.reference-filter-changed(value);
+                }
+            }
+
+            Rectangle {
+                x: Theme.content-inset;
+                y: 42px;
+                width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                height: 1px;
+                background: Theme.border;
+            }
+
+            Rectangle {
+                x: Theme.content-inset;
+                y: 48px;
+                width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                height: Math.max(0px, parent.height - 56px);
+                clip: true;
+
+                option-list := ListView {
+                    width: 100%;
+                    height: 100%;
+
+                    for option in EditorBridge.reference-options: ReferenceOptionItem {
+                        width: parent.width;
+                        option: option;
+                        // Only a selectable leaf highlights as the current value;
+                        // folder rows carry a path in `value` and never match.
+                        selected: !option.is-folder && option.value == root.raw-value;
+                        chosen => {
+                            root.selected(option.value);
+                            picker.close();
+                        }
+                        toggled => {
+                            EditorBridge.reference-toggle-folder(option.value);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Cross-panel drop target: dragging an asset row from the Assets panel onto
+    // this field assigns it. A DropArea only reacts to drag events (it never
+    // swallows plain clicks), so it overlays the field without disturbing the
+    // picker TouchArea. Only asset mimes are accepted, and only on an enabled
+    // asset field, so dock-tab panel drags and node fields are ignored. The
+    // drop routes through the same `selected` callback as a picker choice, so
+    // script / asset / component field routing stays identical.
+    drop := DropArea {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        enabled: root.accepts-asset-drop;
+        can-drop(event) => {
+            root.accepts-asset-drop && event.mime-type == "application/x-acacia-asset"
+        }
+        dropped(event) => {
+            root.selected(event.data);
+        }
+    }
+}
+
+component InspectorHeader inherits Rectangle {
+    property <bool> node-target: EditorBridge.inspector-target-type == "node";
+    property <bool> asset-target: EditorBridge.inspector-target-type == "asset";
+    property <bool> has-target: EditorBridge.has-inspector-selection;
+    property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
+    // Leading column: the leftmost element (checkbox for a node, icon otherwise)
+    // sits at the shared content inset; the icon and field columns add their
+    // fixed deltas on top so the inter-column spacing is preserved.
+    property <length> checkbox-x: Theme.content-inset;
+    property <length> icon-x: root.node-target ? Theme.content-inset + 24px : Theme.content-inset + 2px;
+    property <length> field-x: root.node-target ? Theme.content-inset + 52px : Theme.content-inset + 38px;
+    // Name-row controls are centered in the shared toolbar-height band the same
+    // way every other panel header pins its strip: (32 - 26) / 2 = 3px.
+    property <length> field-y: (Theme.toolbar-height - Theme.field-height) / 2;
+    property <bool> show-overrides-menu: root.node-target && root.has-target && EditorBridge.is-node-instance;
+    property <length> overrides-button-width: root.show-overrides-menu ? 92px : 0px;
+    property <length> overrides-gap: root.show-overrides-menu ? 6px : 0px;
+    property <length> header-action-width: root.has-target ? 66px + root.overrides-button-width + root.overrides-gap : 0px;
+    property <length> field-width: Math.max(0px, root.width - root.field-x - root.header-action-width - 12px);
+
+    // The node and no-selection headers are a single shared-height strip; only
+    // the asset header keeps a meta sub-row (Type / path) below the name row.
+    height: root.asset-target ? (Theme.toolbar-height + 52px) : Theme.toolbar-height;
+    background: Theme.header-bg;
+
+    overrides-ctx := ContextMenuArea {
+        enabled: false;
+        Menu {
+            MenuItem {
+                title: "Source: " + EditorBridge.node-asset-name;
+                enabled: false;
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Apply All to Asset";
+                activated => {
+                    EditorBridge.apply-node-asset();
+                }
+            }
+            MenuItem {
+                title: "Revert All";
+                activated => {
+                    EditorBridge.revert-all();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Unpack Instance";
+                activated => {
+                    EditorBridge.unpack-node-instance();
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
+    }
+
+    if root.node-target: MonoCheck {
+        x: root.checkbox-x;
+        y: root.field-y;
+        width: 18px;
+        control-height: Theme.field-height;
+        checked: EditorBridge.inspector-target-enabled;
+        enabled: root.has-target && EditorBridge.inspector-target-id != "" && !root.multi-node-target;
+        tooltip: root.multi-node-target
+            ? "Multiple nodes selected"
+            : (EditorBridge.inspector-target-enabled ? "Selected node is enabled" : "Selected node is disabled");
+        toggled(value) => {
+            EditorBridge.set-node-active(EditorBridge.inspector-target-id, value);
+        }
+    }
+
+    if root.node-target: Rectangle {
+        x: root.icon-x;
+        y: root.field-y;
+        width: Theme.field-height;
+        height: Theme.field-height;
+        background: #0f0f0f;
+        border-color: Theme.soft-border;
+        border-width: 1px;
+        border-radius: Theme.control-radius;
+        AlignedIcon {
+            source: Icons.grid;
+            tint: Theme.text;
+            width: parent.width;
+            height: parent.height;
+            icon-size: Theme.icon-size;
+        }
+    }
+
+    if root.asset-target: Rectangle {
+        x: root.icon-x;
+        y: root.field-y;
+        width: Theme.field-height;
+        height: Theme.field-height;
+        background: #0f0f0f;
+        border-color: Theme.soft-border;
+        border-width: 1px;
+        border-radius: Theme.control-radius;
+        AlignedIcon {
+            // Per-kind glyph (data = circle-stack, mesh = cube, ...) so the asset
+            // header reads as its type, mirroring the browser-row icons.
+            source: Icons.kind-icon(EditorBridge.inspector-target-icon);
+            tint: Theme.text;
+            width: parent.width;
+            height: parent.height;
+            icon-size: Theme.icon-size;
+        }
+    }
+
+    if !root.node-target && !root.asset-target: AlignedIcon {
+        x: root.icon-x;
+        y: root.field-y;
+        source: Icons.info;
+        tint: Theme.dim-text;
+        width: 18px;
+        height: Theme.field-height;
+        icon-size: Theme.icon-size;
+    }
+
+    if root.has-target: FlatField {
+        x: root.field-x;
+        y: root.field-y;
+        width: root.field-width;
+        enabled: EditorBridge.inspector-can-rename && !root.multi-node-target;
+        control-height: Theme.field-height;
+        text-size: Theme.font-body;
+        placeholder: "";
+        text: root.has-target
+            ? (root.multi-node-target ? "Multiple Nodes" : EditorBridge.inspector-target-name)
+            : "";
+        // rename-node resolves the inspector target at commit time, so a blur
+        // commit must be dropped when the target swapped under the focused field.
+        commit-stamp: EditorBridge.inspector-target-id + "\n" + EditorBridge.inspector-target-type;
+        accepted(value) => {
+            if (EditorBridge.inspector-can-rename && !root.multi-node-target) {
+                EditorBridge.rename-node(value);
+            }
+        }
+    }
+
+    if root.show-overrides-menu: FlatButton {
+        // Content-sized (no fixed width) and right-anchored 6px left of the lock
+        // button. `overrides-button-width` below stays a worst-case reservation
+        // slot so the name field never slides under this button; the button
+        // itself renders only as wide as its label + padding.
+        x: root.width - 66px - root.overrides-gap - self.width;
+        y: root.field-y;
+        control-height: Theme.field-height;
+        text: "Overrides";
+        tooltip: "Manage node asset overrides";
+        clicked => {
+            Tooltips.tooltip-text = "";
+            overrides-ctx.show({
+                x: self.absolute-position.x - overrides-ctx.absolute-position.x,
+                y: self.absolute-position.y - overrides-ctx.absolute-position.y + self.height,
+            });
+        }
+    }
+
+    if root.has-target: FlatButton {
+        x: root.width - 66px;
+        y: root.field-y;
+        width: Theme.field-height;
+        control-height: Theme.field-height;
+        icon: Icons.lock;
+        active: EditorBridge.inspector-locked;
+        tooltip: EditorBridge.inspector-locked ? "Unlock Inspector" : "Lock Inspector to this target";
+        clicked => {
+            EditorBridge.set-inspector-locked(!EditorBridge.inspector-locked);
+        }
+    }
+
+    if root.has-target: FlatButton {
+        x: root.width - 34px;
+        y: root.field-y;
+        width: Theme.field-height;
+        control-height: Theme.field-height;
+        icon: Icons.info;
+        active: EditorBridge.inspector-debug;
+        tooltip: EditorBridge.inspector-debug ? "Show normal Inspector" : "Show Debug Inspector";
+        clicked => {
+            EditorBridge.set-inspector-debug(!EditorBridge.inspector-debug);
+        }
+    }
+
+    // The asset header keeps a Type / path meta block below the name-row band;
+    // both rows hang off the shared toolbar-height strip so they track it.
+    if root.asset-target: InspectorText {
+        x: root.field-x;
+        y: Theme.toolbar-height + 6px;
+        width: 34px;
+        height: 18px;
+        text: "Type";
+        content-color: Theme.dim-text;
+        text-size: Theme.font-caption;
+    }
+
+    if root.asset-target: ReadOnlyValue {
+        x: root.field-x + 38px;
+        y: Theme.toolbar-height + 4px;
+        width: Math.max(0px, root.field-width - 38px);
+        control-height: 22px;
+        text-size: Theme.font-caption;
+        // A data asset reads as its concrete type with the registry kind in
+        // parentheses (Unity's ScriptableObject class line), e.g.
+        // "WeaponStatsData (Data)" — composed sink-side so the kind never
+        // repeats itself; every other asset shows its kind alone.
+        text: EditorBridge.inspector-target-data-type != ""
+            ? EditorBridge.inspector-target-data-type
+            : EditorBridge.inspector-target-kind;
+    }
+
+    if root.asset-target: InspectorText {
+        x: root.field-x;
+        y: Theme.toolbar-height + 28px;
+        width: root.field-width;
+        height: 18px;
+        text: EditorBridge.selected-asset-path;
+        content-color: Theme.dim-text;
+        text-size: Theme.font-caption;
+    }
+}
+
+
+component SectionHeader inherits Rectangle {
+    in property <InspectorRow> item;
+    in property <string> target-type;
+
+    property <bool> node-target: root.target-type == "node";
+    property <bool> asset-target: root.target-type == "asset";
+    property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
+    property <bool> can-toggle-enabled: root.node-target && root.item.script;
+    // Leading column: the chevron sits at the shared content inset; the optional
+    // enable check and the title add their fixed deltas on top so the section
+    // header's columns line up with the inspector header above it.
+    property <length> chevron-x: Theme.content-inset;
+    property <length> check-x: Theme.content-inset + 24px;
+    property <length> title-x: root.can-toggle-enabled ? Theme.content-inset + 48px : Theme.content-inset + 24px;
+    property <length> action-right: 6px;
+    // Reserved width for the component-actions button (below) so it never
+    // overlaps the Script badge or "Modified" text; 0 wherever the button
+    // itself is not shown (asset headers, or a non-removable/multi-selection
+    // section never shows it either).
+    property <length> action-button-width: root.node-target && root.item.is-removable && !root.multi-node-target ? 32px : 0px;
+
+    height: 34px;
+    background: Theme.header-bg;
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.soft-border;
+    }
+
+    Rectangle {
+        visible: root.item.is-modified;
+        x: 0;
+        y: 0;
+        width: 2px;
+        height: 100%;
+        background: Theme.accent;
+    }
+
+    DisclosureChevron {
+        x: root.chevron-x - 2px;
+        y: 0;
+        width: 20px;
+        height: 100%;
+        expanded: !root.item.collapsed;
+        tooltip: root.item.collapsed ? "Expand section" : "Collapse section";
+        toggled => {
+            EditorBridge.toggle-section-fold(root.item.field-key);
+        }
+    }
+
+    if root.can-toggle-enabled: MonoCheck {
+        x: root.check-x;
+        y: 0;
+        width: 18px;
+        control-height: 32px;
+        checked: root.item.enabled;
+        enabled: !root.multi-node-target;
+        tooltip: root.multi-node-target ? "Multiple nodes selected" : (root.item.enabled ? "Disable script" : "Enable script");
+        toggled(value) => {
+            EditorBridge.set-script-enabled(root.item.component, value);
+        }
+    }
+
+    InspectorText {
+        x: root.title-x;
+        y: 0;
+        width: Math.max(0px, root.width - root.title-x - root.action-right - root.action-button-width - 72px);
+        height: 100%;
+        text: root.item.group;
+        content-color: root.item.enabled ? Theme.text : Theme.dim-text;
+        text-size: Theme.font-label;
+        weight: 700;
+    }
+
+    if root.item.script: InspectorBadge {
+        x: Math.max(root.title-x + 80px, root.width - self.width - root.action-right - root.action-button-width - 6px);
+        y: 8px;
+        text: "Script";
+        stroke: Theme.border;
+    }
+
+    if root.asset-target: InspectorBadge {
+        x: Math.max(root.title-x + 80px, root.width - self.width - root.action-right - 6px);
+        y: 8px;
+        text: root.item.group == "Import" ? "Import" : "";
+        stroke: Theme.border;
+    }
+
+    InspectorText {
+        visible: root.item.is-modified && !root.item.script && !root.asset-target;
+        x: Math.max(root.title-x + 80px, root.width - root.action-right - root.action-button-width - 76px);
+        y: 7px;
+        width: 68px;
+        height: 20px;
+        text: "Modified";
+        content-color: Theme.dim-text;
+        text-size: Theme.font-caption;
+        align: right;
+    }
+
+    // Native right-click context menu for component sections that support removal.
+    // Auto-trigger is dead (`enabled: false`); both the visible affordance button
+    // below and the header TouchArea show the menu programmatically so `show()` is
+    // always the last statement (the native NSMenu blocks synchronously). Only
+    // node-target sections that are removable and not a multi-node selection
+    // expose the menu.
+    comp-ctx := ContextMenuArea {
+        enabled: false;
+        Menu {
+            // Only the actions that apply to this section's kind are built at
+            // all (not merely disabled): a non-script component never showed a
+            // reason for its permanently-greyed "Remove Script" entry, and vice
+            // versa (dogfood finding E14).
+            if !root.item.script: MenuItem {
+                title: "Reset Component";
+                activated => {
+                    EditorBridge.reset-component(root.item.component);
+                }
+            }
+            if !root.item.script: MenuItem {
+                title: "Remove Component";
+                activated => {
+                    EditorBridge.remove-component(root.item.component);
+                }
+            }
+            if root.item.script: MenuItem {
+                title: "Remove Script";
+                activated => {
+                    EditorBridge.detach-script(root.item.component);
+                }
+            }
+        }
+    }
+
+    // Visible discoverability affordance for the context menu above: without
+    // this, right-clicking the header was the only way to discover component
+    // removal at all (dogfood finding E14). Only shown where the menu itself
+    // is meaningful, matching the TouchArea's right-click gate below exactly.
+    if root.node-target && root.item.is-removable && !root.multi-node-target: FlatButton {
+        x: root.width - self.width - root.action-right;
+        y: 4px;
+        width: Theme.field-height;
+        control-height: Theme.field-height;
+        icon: Icons.ellipsis-vertical;
+        tooltip: "Component actions";
+        clicked => {
+            Tooltips.tooltip-text = "";
+            comp-ctx.show({
+                x: self.absolute-position.x - comp-ctx.absolute-position.x,
+                y: self.absolute-position.y - comp-ctx.absolute-position.y + self.height,
+            });
+        }
+    }
+
+    // Right-click target: covers the title/action area and responds only to
+    // right-button-down. It intentionally starts after the fold/enable columns
+    // (so it cannot swallow the chevron or script enable checkbox) and stops
+    // before the component-actions button's reserved strip (so it cannot
+    // swallow that button's own clicks -- Slint resolves overlapping
+    // TouchAreas by declaration order and this one is declared after the
+    // button).
+    TouchArea {
+        x: root.title-x;
+        width: Math.max(0px, root.width - root.title-x - root.action-button-width);
+        height: 100%;
+        mouse-cursor: MouseCursor.pointer;
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                EditorBridge.toggle-section-fold(root.item.field-key);
+            } else if (root.node-target
+                && root.item.is-removable
+                && !root.multi-node-target
+                && event.button == PointerEventButton.right
+                && event.kind == PointerEventKind.down) {
+                // Clear the overlay tooltip so it does not linger over the native
+                // menu, then show the panel-local context menu. `show()` enters a
+                // nested AppKit tracking loop and blocks synchronously, so it is the
+                // LAST statement here. absolute-position is fresh inside a pointer
+                // callback (synchronous), so the local coords are safe to read.
+                Tooltips.tooltip-text = "";
+                comp-ctx.show({
+                    x: self.absolute-position.x - comp-ctx.absolute-position.x + self.mouse-x,
+                    y: self.absolute-position.y - comp-ctx.absolute-position.y + self.mouse-y,
+                });
+            }
+        }
+    }
+}
+
+component UiDocumentSectionHeader inherits Rectangle {
+    in property <InspectorRow> item;
+
+    property <length> chevron-x: Theme.content-inset;
+    property <length> title-x: Theme.content-inset + 24px;
+
+    height: 34px;
+    // Whole-row fold affordance: the full-width fold-touch below gains a hover
+    // wash so the row visibly reacts (it has no per-chevron control to light up).
+    background: fold-touch.has-hover ? Theme.hover-bg : Theme.header-bg;
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.soft-border;
+    }
+
+    AlignedIcon {
+        x: root.chevron-x;
+        y: 0;
+        source: root.item.collapsed ? Icons.chevron-right : Icons.chevron-down;
+        tint: Theme.dim-text;
+        width: 16px;
+        height: 100%;
+        icon-size: Theme.icon-size;
+    }
+
+    AlignedIcon {
+        x: root.title-x;
+        y: 0;
+        source: Icons.ui-document;
+        tint: Theme.text;
+        width: 16px;
+        height: 100%;
+        icon-size: Theme.icon-size;
+    }
+
+    InspectorText {
+        x: root.title-x + 24px;
+        y: 0;
+        width: Math.max(0px, root.width - root.title-x - 32px);
+        height: 100%;
+        text: root.item.group;
+        content-color: Theme.text;
+        text-size: Theme.font-label;
+        weight: 700;
+    }
+
+    fold-touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            EditorBridge.toggle-ui-document-section();
+        }
+    }
+
+    TooltipBubble {
+        x: 6px;
+        y: root.height + 3px;
+        text: root.item.collapsed ? "Expand section" : "Collapse section";
+        shown: fold-touch.has-hover;
+    }
+}
+
+component UiElementRow inherits Rectangle {
+    in property <InspectorRow> item;
+
+    property <bool> selected: root.item.is-modified;
+    property <length> indent: Theme.content-inset + 6px + root.item.array-index * Theme.indent-step;
+
+    height: 30px;
+    background: touch.has-hover ? Theme.hover-bg : (root.selected ? Theme.selection-bg-dim : transparent);
+
+    Rectangle {
+        visible: root.selected;
+        x: 0;
+        y: 4px;
+        width: 2px;
+        height: root.height - 8px;
+        background: Theme.accent;
+    }
+
+    AlignedIcon {
+        x: root.indent;
+        y: 0;
+        source: root.item.fixed-size ? Icons.chevron-right : Icons.document;
+        tint: root.item.fixed-size ? Theme.dim-text : transparent;
+        width: 14px;
+        height: 100%;
+        icon-size: Theme.icon-size-sm;
+    }
+
+    AlignedIcon {
+        x: root.indent + 20px;
+        y: 0;
+        source: Icons.ui-document;
+        tint: root.selected ? Theme.text : Theme.dim-text;
+        width: 16px;
+        height: 100%;
+        icon-size: Theme.icon-size-sm;
+    }
+
+    AlignedText {
+        x: root.indent + 42px;
+        y: 0;
+        width: Math.max(0px, root.width - root.indent - 134px);
+        height: 100%;
+        text: root.item.name;
+        color: root.selected ? Theme.text : Theme.dim-text;
+        label-font-size: Theme.font-body;
+        font-weight: root.selected ? 700 : 400;
+        overflow: elide;
+    }
+
+    AlignedText {
+        x: Math.max(root.indent + 86px, root.width - 86px);
+        y: 0;
+        width: 78px;
+        height: 100%;
+        text: root.item.value-x;
+        color: Theme.dim-text;
+        label-font-size: Theme.font-caption;
+        horizontal-alignment: right;
+        overflow: elide;
+    }
+
+    touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            EditorBridge.select-ui-element(root.item.raw-value, root.item.field-key);
+        }
+    }
+}
+
+component UiAuthoringActionRow inherits Rectangle {
+    in property <InspectorRow> item;
+
+    background: Theme.panel-bg;
+
+    AlignedText {
+        x: Theme.content-inset;
+        y: 0;
+        width: Math.max(0px, root.width - 176px);
+        height: 100%;
+        text: root.item.name;
+        color: Theme.dim-text;
+        label-font-size: Theme.font-label;
+        overflow: elide;
+    }
+
+    FlatButton {
+        x: Math.max(Theme.content-inset + 96px, root.width - 166px);
+        y: (root.height - Theme.field-height) / 2;
+        width: 156px;
+        control-height: Theme.field-height;
+        text: root.item.value;
+        icon: Icons.identification;
+        tooltip: "Write stable data-acacia-id attributes into this UIDocument";
+        clicked => {
+            EditorBridge.prepare-ui-document-authoring(root.item.raw-value);
+        }
+    }
+}
+
+component UiStyleSectionHeader inherits Rectangle {
+    in property <InspectorRow> item;
+
+    background: Theme.panel-bg;
+
+    Rectangle {
+        x: Theme.content-inset + 6px;
+        y: root.height - 1px;
+        width: Math.max(0px, root.width - Theme.content-inset - 16px);
+        height: 1px;
+        background: Theme.soft-border;
+    }
+
+    AlignedText {
+        x: Theme.content-inset + 12px;
+        y: 0;
+        width: Math.max(0px, root.width - Theme.content-inset - 168px);
+        height: 100%;
+        text: root.item.name;
+        color: Theme.text;
+        label-font-size: Theme.font-label;
+        font-weight: 700;
+        overflow: elide;
+    }
+
+    AlignedText {
+        x: Math.max(Theme.content-inset + 116px, root.width - 142px);
+        y: 0;
+        width: 132px;
+        height: 100%;
+        text: root.item.value;
+        color: Theme.dim-text;
+        label-font-size: Theme.font-caption;
+        horizontal-alignment: right;
+        overflow: elide;
+    }
+}
+
+// A small bordered icon button for the array structure-op strip (add on the
+// header row; move-up / move-down / remove on each element row). A `prominent`
+// FlatButton so it reads as a bordered chip that shares the row's top/bottom
+// edges with the adjacent value widget, shrunk to the dense 12px glyph. Call
+// sites drive width/height explicitly (they sit outside a layout), so min-width
+// is relaxed to 0px; icon / tooltip / enabled / destructive / clicked pass
+// straight through from FlatButtonChrome.
+component RowStructureButton inherits FlatButton {
+    prominent: true;
+    glyph-size: Theme.icon-size-sm;
+    min-width: 0px;
+}
+
+component FieldEditorRow inherits Rectangle {
+    in property <InspectorRow> item;
+    in property <string> target-type;
+
+    property <bool> vector2-row: root.item.editor-kind == "vec2";
+    // "euler" is the 3D Transform Rotation row: a quaternion stored on the node
+    // but edited as an X/Y/Z degrees triple, so it reuses the vec3 widget.
+    property <bool> vector3-row: root.item.editor-kind == "vec3" || root.item.editor-kind == "euler";
+    property <bool> vector4-row: root.item.editor-kind == "vec4";
+    property <bool> quaternion-row: root.item.editor-kind == "quat";
+    property <bool> rgba-row: root.item.editor-kind == "rgba";
+    property <bool> packed-rgba-row: root.rgba-row
+        && root.item.field-key-x == root.item.field-key-y
+        && root.item.field-key-y == root.item.field-key-z
+        && root.item.field-key-z == root.item.field-key-w;
+    property <bool> stacked-value: false;
+    property <length> row-height: root.stacked-value ? 54px : 32px;
+    property <length> field-height: Theme.inspector-field-height;
+    property <length> control-y: root.stacked-value ? 24px : (root.height - root.field-height) / 2;
+    property <length> label-y: root.stacked-value ? 3px : root.control-y;
+    property <length> label-height: root.stacked-value ? 20px : root.field-height;
+    property <length> label-column: root.width < 520px ? 118px : 132px;
+    // One inset for every target type: the label column must not jump when the
+    // selection moves between a node, an asset, and the project settings. Field
+    // rows indent one step past the shared content inset so their labels read as
+    // nested under the section header (whose chevron sits at content-inset).
+    property <length> leading-padding: Theme.content-inset + 6px;
+    property <length> gutter-x: root.leading-padding;
+    property <length> label-x: root.leading-padding + 6px;
+    property <length> value-x: root.stacked-value
+        ? root.leading-padding + 8px
+        : root.label-x + root.label-column + 10px;
+    // Array element rows (array-index >= 0) reserve a right-side strip for the
+    // move-up / move-down / remove structure buttons; the value area shrinks to
+    // make room. The "array-header" row's add button sits in the value strip
+    // itself (see the array-header branch), so it needs no reserved action width.
+    // Fixed-size slots (e.g. the 32 layer-name slots) keep their indexed value
+    // widget but no structure strip: their slot count is structural, so
+    // reordering or deleting a slot is meaningless.
+    property <bool> array-element-row: root.item.array-index >= 0 && !root.item.fixed-size;
+    property <length> structure-button-size: 22px;
+    property <length> structure-button-gap: 2px;
+    property <length> structure-strip-width:
+        root.structure-button-size * 3 + root.structure-button-gap * 2;
+    property <length> action-width: root.array-element-row
+        ? root.structure-strip-width + 8px
+        : (root.item.is-overridden ? 26px : 0px);
+    property <length> value-width: Math.max(0px, root.width - root.value-x - 10px - root.action-width);
+    // Left edge of the structure strip, flush with the right side of the value
+    // area (which already shrank by `action-width`). The buttons share the field
+    // widgets' top/bottom edges by sitting at `control-y` with field height.
+    property <length> structure-strip-x: root.value-x + root.value-width + 8px;
+    property <length> vec2-cell-width: Math.max(0px, (root.value-width - 4px) / 2);
+    property <length> vec3-cell-width: Math.max(0px, (root.value-width - 8px) / 3);
+    property <length> vec4-cell-width: Math.max(0px, (root.value-width - 12px) / 4);
+    property <length> rgba-cell-width: Math.max(0px, (root.value-width - 38px) / 4);
+    property <bool> row-editable: root.item.editable && !(root.target-type == "node" && EditorBridge.inspector-selection-count > 1);
+    // Live identity of the value this row edits. The text/channel fields
+    // capture it at typing time and drop a blur commit whose identity changed
+    // under them: row delegates are reused in place across an inspector
+    // target swap, so a still-focused field would otherwise commit the old
+    // target's text into the new target's field.
+    property <string> row-stamp: EditorBridge.inspector-target-id
+        + "\n" + root.target-type
+        + "\n" + root.item.component
+        + "\n" + root.item.field-key
+        + "\n" + root.item.raw-value;
+
+    height: root.row-height;
+    background: transparent;
+
+    Rectangle {
+        visible: root.item.is-overridden;
+        x: root.gutter-x;
+        y: 4px;
+        width: 2px;
+        height: root.height - 8px;
+        background: Theme.accent;
+    }
+
+    InspectorText {
+        x: root.label-x;
+        y: root.label-y;
+        width: root.stacked-value ? Math.max(0px, root.width - root.label-x - 10px) : root.label-column;
+        height: root.label-height;
+        text: root.item.name;
+        content-color: root.item.is-overridden ? Theme.text : Theme.dim-text;
+        text-size: Theme.font-body;
+        weight: root.item.is-overridden ? 700 : 400;
+        y-nudge: 0px;
+    }
+
+    if root.item.editor-kind == "bool": MonoCheck {
+        x: root.value-x;
+        y: 0;
+        width: 22px;
+        control-height: root.height;
+        checked: root.item.value == "true";
+        enabled: root.row-editable;
+        tooltip: root.row-editable ? "Toggle " + root.item.name : root.item.name;
+        toggled(value) => {
+            if (root.item.script) {
+                EditorBridge.edit-script-field(root.item.component, root.item.field-key, value ? "true" : "false");
+            } else if (root.target-type == "asset") {
+                EditorBridge.edit-asset-field(root.item.field-key, value ? "true" : "false");
+            } else if (root.target-type == "project-settings") {
+                EditorBridge.edit-project-setting(root.item.field-key, value ? "true" : "false");
+            } else {
+                EditorBridge.edit-component-field(root.item.component, root.item.field-key, value ? "true" : "false");
+            }
+        }
+    }
+
+    if root.item.editor-kind == "node-asset-bool": MonoCheck {
+        x: root.value-x;
+        y: 0;
+        width: 22px;
+        control-height: root.height;
+        checked: root.item.value == "true";
+        enabled: root.row-editable;
+        tooltip: root.row-editable ? "Toggle " + root.item.name : root.item.name;
+        toggled(value) => {
+            EditorBridge.edit-node-asset-field(root.item.raw-value, root.item.component, root.item.field-key, value ? "true" : "false");
+        }
+    }
+
+    if root.item.editor-kind == "enum": ComboField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        icon-y-nudge: 0px;
+        options: root.item.variants;
+        current-value: root.item.value;
+        selected-index: root.item.selected-index;
+        enabled: root.row-editable;
+        tooltip: root.row-editable ? "Choose " + root.item.name : root.item.name;
+        selected(value, index) => {
+            if (root.item.script) {
+                EditorBridge.edit-script-field(root.item.component, root.item.field-key, value);
+            } else if (root.target-type == "asset") {
+                EditorBridge.edit-asset-field(root.item.field-key, value);
+            } else if (root.target-type == "project-settings") {
+                EditorBridge.edit-project-setting(root.item.field-key, value);
+            } else {
+                EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
+            }
+        }
+    }
+
+    if root.item.editor-kind == "text": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        text: root.item.value;
+        commit-stamp: root.row-stamp;
+        accepted(value) => {
+            if (root.item.script) {
+                EditorBridge.edit-script-field(root.item.component, root.item.field-key, value);
+            } else if (root.target-type == "asset") {
+                EditorBridge.edit-asset-field(root.item.field-key, value);
+            } else if (root.target-type == "project-settings") {
+                EditorBridge.edit-project-setting(root.item.field-key, value);
+            } else if (root.item.component == "") {
+                EditorBridge.edit-transform-field(root.item.field-key, value);
+            } else {
+                EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
+            }
+        }
+    }
+
+    if root.item.editor-kind == "node-asset-text": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        text: root.item.value;
+        commit-stamp: root.row-stamp;
+        accepted(value) => {
+            EditorBridge.edit-node-asset-field(root.item.raw-value, root.item.component, root.item.field-key, value);
+        }
+    }
+
+    if root.item.editor-kind == "ui-element-field": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        text: root.item.value;
+        commit-stamp: root.row-stamp;
+        accepted(value) => {
+            EditorBridge.edit-ui-element-field(
+                root.item.raw-value,
+                root.item.component,
+                root.item.field-key,
+                value);
+        }
+    }
+
+    if root.item.editor-kind == "ui-stylesheet-field": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        text: root.item.value;
+        commit-stamp: root.row-stamp;
+        accepted(value) => {
+            EditorBridge.edit-ui-stylesheet-field(
+                root.item.raw-value,
+                root.item.component,
+                root.item.field-key,
+                value);
+        }
+    }
+
+    if root.item.editor-kind == "css-stylesheet-field": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        text: root.item.value;
+        commit-stamp: root.row-stamp;
+        accepted(value) => {
+            EditorBridge.edit-css-stylesheet-field(
+                root.item.raw-value,
+                root.item.field-key,
+                value);
+        }
+    }
+
+    if root.item.editor-kind == "ui-style-text": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        text: root.item.value;
+        commit-stamp: root.row-stamp;
+        accepted(value) => {
+            EditorBridge.edit-ui-style-property(
+                root.item.raw-value,
+                root.item.component,
+                root.item.field-key,
+                value);
+        }
+    }
+
+    if root.item.editor-kind == "ui-style-enum": ComboField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        icon-y-nudge: 0px;
+        options: root.item.variants;
+        current-value: root.item.value;
+        selected-index: root.item.selected-index;
+        enabled: root.row-editable;
+        tooltip: root.row-editable ? "Choose " + root.item.name : root.item.name;
+        selected(value, index) => {
+            EditorBridge.edit-ui-style-property(
+                root.item.raw-value,
+                root.item.component,
+                root.item.field-key,
+                value);
+        }
+    }
+
+    if root.item.editor-kind == "ui-style-color": Rectangle {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        height: root.field-height;
+
+        Rectangle {
+            x: 0;
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+            background: root.item.swatch-color;
+            border-color: Theme.border;
+            border-width: 1px;
+        }
+
+        FlatField {
+            x: 24px;
+            y: 0;
+            width: Math.max(0px, parent.width - 24px);
+            control-height: root.field-height;
+            text-size: Theme.font-body;
+            text-y-nudge: 0px;
+            text: root.item.value;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                EditorBridge.edit-ui-style-property(
+                    root.item.raw-value,
+                    root.item.component,
+                    root.item.field-key,
+                    value);
+            }
+        }
+    }
+
+    // Unsigned-integer rows reuse the text field with `integer` set, so the
+    // widget accepts digits only. The commit wiring is identical to "text"; the
+    // backend parses the value as a whole number.
+    if root.item.editor-kind == "int": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        integer: true;
+        text: root.item.value;
+        commit-stamp: root.row-stamp;
+        accepted(value) => {
+            if (root.item.script) {
+                EditorBridge.edit-script-field(root.item.component, root.item.field-key, value);
+            } else if (root.target-type == "asset") {
+                EditorBridge.edit-asset-field(root.item.field-key, value);
+            } else if (root.target-type == "project-settings") {
+                EditorBridge.edit-project-setting(root.item.field-key, value);
+            } else if (root.item.component == "") {
+                EditorBridge.edit-transform-field(root.item.field-key, value);
+            } else {
+                EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
+            }
+        }
+    }
+
+    if root.item.editor-kind == "node-asset-int": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        integer: true;
+        text: root.item.value;
+        commit-stamp: root.row-stamp;
+        accepted(value) => {
+            EditorBridge.edit-node-asset-field(root.item.raw-value, root.item.component, root.item.field-key, value);
+        }
+    }
+
+    // A 32-bit layer mask renders as a checklist popup keyed on `Flags`-attributed
+    // U32 fields. The collapsed row shows the decoded summary (`item.value`); the
+    // popup lists the resolved layer names (`item.variants`) and decodes the raw
+    // mask (`item.raw-value`) per bit. Toggling a bit routes to the host's
+    // `edit-layer-mask-bit`, which flips it in `u32` and commits through the same
+    // write path the row's value would use (resolved here as `route`).
+    if root.item.editor-kind == "flags": LayerMaskField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        enabled: root.row-editable;
+        summary: root.item.value;
+        raw-mask: root.item.raw-value;
+        layer-names: root.item.variants;
+        tooltip: root.row-editable ? "Edit " + root.item.name : root.item.name;
+        toggled(bit, checked) => {
+            EditorBridge.edit-layer-mask-bit(
+                root.item.script
+                    ? "script"
+                    : (root.target-type == "asset"
+                        ? "asset"
+                        : (root.target-type == "project-settings"
+                            ? "project-settings"
+                            : "component")),
+                root.item.component,
+                root.item.field-key,
+                root.item.raw-value,
+                bit,
+                checked);
+        }
+    }
+
+    if root.vector2-row: Rectangle {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        height: root.field-height;
+
+        ChannelField {
+            x: 0;
+            width: root.vec2-cell-width;
+            axis: "X";
+            text: root.item.value-x;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y);
+                } else if (root.target-type == "asset") {
+                    EditorBridge.edit-asset-field(root.item.field-key, value + ", " + root.item.value-y);
+                } else if (root.target-type == "project-settings") {
+                    EditorBridge.edit-project-setting(root.item.field-key, value + ", " + root.item.value-y);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, value + ", " + root.item.value-y);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y);
+                }
+            }
+        }
+        ChannelField {
+            x: root.vec2-cell-width + 4px;
+            width: root.vec2-cell-width;
+            axis: "Y";
+            text: root.item.value-y;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value);
+                } else if (root.target-type == "asset") {
+                    EditorBridge.edit-asset-field(root.item.field-key, root.item.value-x + ", " + value);
+                } else if (root.target-type == "project-settings") {
+                    EditorBridge.edit-project-setting(root.item.field-key, root.item.value-x + ", " + value);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, root.item.value-x + ", " + value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value);
+                }
+            }
+        }
+    }
+
+    if root.vector3-row: Rectangle {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        height: root.field-height;
+
+        ChannelField {
+            x: 0;
+            width: root.vec3-cell-width;
+            axis: "X";
+            text: root.item.value-x;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
+                } else if (root.target-type == "project-settings") {
+                    EditorBridge.edit-project-setting(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
+                }
+            }
+        }
+        ChannelField {
+            x: root.vec3-cell-width + 4px;
+            width: root.vec3-cell-width;
+            axis: "Y";
+            text: root.item.value-y;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
+                } else if (root.target-type == "project-settings") {
+                    EditorBridge.edit-project-setting(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
+                }
+            }
+        }
+        ChannelField {
+            x: (root.vec3-cell-width + 4px) * 2;
+            width: root.vec3-cell-width;
+            axis: "Z";
+            text: root.item.value-z;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
+                } else if (root.target-type == "project-settings") {
+                    EditorBridge.edit-project-setting(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
+                }
+            }
+        }
+    }
+
+    if root.vector4-row || root.quaternion-row: Rectangle {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        height: root.field-height;
+
+        ChannelField {
+            x: 0;
+            width: root.vec4-cell-width;
+            axis: "X";
+            text: root.item.value-x;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                }
+            }
+        }
+        ChannelField {
+            x: root.vec4-cell-width + 4px;
+            width: root.vec4-cell-width;
+            axis: "Y";
+            text: root.item.value-y;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                }
+            }
+        }
+        ChannelField {
+            x: (root.vec4-cell-width + 4px) * 2;
+            width: root.vec4-cell-width;
+            axis: "Z";
+            text: root.item.value-z;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                }
+            }
+        }
+        ChannelField {
+            x: (root.vec4-cell-width + 4px) * 3;
+            width: root.vec4-cell-width;
+            axis: "W";
+            text: root.item.value-w;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                }
+            }
+        }
+    }
+
+    if root.rgba-row: Rectangle {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        height: root.field-height;
+
+        Rectangle {
+            x: 0;
+            y: (root.field-height - self.height) / 2;
+            width: 18px;
+            height: 18px;
+            background: root.item.swatch-color;
+            border-color: Theme.border;
+            border-width: 1px;
+        }
+        ChannelField {
+            x: 26px;
+            width: root.rgba-cell-width;
+            axis: "R";
+            text: root.item.value-x;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.packed-rgba-row) {
+                    if (root.item.script) {
+                        EditorBridge.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                    } else if (root.target-type == "asset") {
+                        EditorBridge.edit-asset-field(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                    } else {
+                        EditorBridge.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                    }
+                } else if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key-x, value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key-x, value);
+                }
+            }
+        }
+        ChannelField {
+            x: 26px + root.rgba-cell-width + 4px;
+            width: root.rgba-cell-width;
+            axis: "G";
+            text: root.item.value-y;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.packed-rgba-row) {
+                    if (root.item.script) {
+                        EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                    } else if (root.target-type == "asset") {
+                        EditorBridge.edit-asset-field(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                    } else {
+                        EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                    }
+                } else if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key-y, value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key-y, value);
+                }
+            }
+        }
+        ChannelField {
+            x: 26px + (root.rgba-cell-width + 4px) * 2;
+            width: root.rgba-cell-width;
+            axis: "B";
+            text: root.item.value-z;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.packed-rgba-row) {
+                    if (root.item.script) {
+                        EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                    } else if (root.target-type == "asset") {
+                        EditorBridge.edit-asset-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                    } else {
+                        EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                    }
+                } else if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key-z, value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key-z, value);
+                }
+            }
+        }
+        ChannelField {
+            x: 26px + (root.rgba-cell-width + 4px) * 3;
+            width: root.rgba-cell-width;
+            axis: "A";
+            text: root.item.value-w;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.packed-rgba-row) {
+                    if (root.item.script) {
+                        EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                    } else if (root.target-type == "asset") {
+                        EditorBridge.edit-asset-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                    } else {
+                        EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                    }
+                } else if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key-w, value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key-w, value);
+                }
+            }
+        }
+    }
+
+    if root.item.editor-kind == "color": Rectangle {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        height: root.field-height;
+
+        Rectangle {
+            x: 0;
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+            background: root.item.swatch-color;
+            border-color: Theme.border;
+            border-width: 1px;
+        }
+
+        FlatField {
+            x: 24px;
+            y: 0;
+            width: Math.max(0px, parent.width - 24px);
+            control-height: root.field-height;
+            text-size: Theme.font-body;
+            text-y-nudge: 0px;
+            text: root.item.value;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                if (root.target-type == "asset") {
+                    EditorBridge.edit-asset-field(root.item.field-key, value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
+                }
+            }
+        }
+    }
+
+    if root.item.editor-kind == "asset" || root.item.editor-kind == "node": ObjectReferenceField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        // An asset slot reads as its accepted kind's glyph (icon-token, classified
+        // Rust-side); an any-asset slot has no token and falls back to the untyped
+        // folder. Node slots keep the info glyph.
+        icon: root.item.editor-kind == "asset"
+            ? (root.item.icon-token != "" ? Icons.kind-icon(root.item.icon-token) : Icons.folder)
+            : Icons.info;
+        editor-kind: root.item.editor-kind;
+        expected-asset-kind: root.item.asset-type;
+        current-value: root.item.value;
+        raw-value: root.item.raw-value;
+        enabled: root.row-editable;
+        tooltip: root.row-editable ? "Choose " + root.item.name : root.item.name;
+        selected(value) => {
+            if (root.item.script) {
+                EditorBridge.edit-script-field(root.item.component, root.item.field-key, value);
+            } else if (root.target-type == "asset") {
+                EditorBridge.edit-asset-field(root.item.field-key, value);
+            } else if (root.target-type == "project-settings") {
+                EditorBridge.edit-project-setting(root.item.field-key, value);
+            } else {
+                EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
+            }
+        }
+        open-requested(value) => {
+            EditorBridge.open-reference-asset(value);
+        }
+    }
+
+    if root.item.editor-kind == "none": ReadOnlyValue {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        text: root.item.value;
+    }
+
+    // The array-header row: a dim element-count summary plus an add button at the
+    // right edge of the value area. The button appends a default element; the
+    // header's `field-key` already names the bare array field, so the wire maps
+    // it straight onto `mutate_node_component_array`.
+    if root.item.editor-kind == "array-header": Rectangle {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        height: root.field-height;
+
+        InspectorText {
+            x: 0;
+            width: Math.max(0px, parent.width - root.structure-button-size - 6px);
+            height: 100%;
+            text: root.item.value + (root.item.value == "1" ? " element" : " elements");
+            content-color: Theme.dim-text;
+            text-size: Theme.font-body;
+        }
+
+        RowStructureButton {
+            x: parent.width - root.structure-button-size;
+            y: 0;
+            width: root.structure-button-size;
+            height: root.field-height;
+            icon: Icons.plus;
+            tooltip: "Add " + root.item.name + " element";
+            enabled: root.row-editable;
+            clicked => {
+                EditorBridge.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "insert", -1);
+            }
+        }
+    }
+
+    // Element-row structure strip: move-up / move-down / remove, flush with the
+    // row's value-widget edges. `field-key` arrives as "field[i]"; the wire
+    // strips the suffix to recover the bare array path. Move-up is disabled (and
+    // no-op-guarded in the wire) at index 0; move-down on the last element is
+    // rejected by the service (the row count is not known here).
+    if root.array-element-row: Rectangle {
+        x: root.structure-strip-x;
+        y: root.control-y;
+        width: root.structure-strip-width;
+        height: root.field-height;
+
+        RowStructureButton {
+            x: 0;
+            width: root.structure-button-size;
+            height: parent.height;
+            icon: Icons.chevron-up;
+            tooltip: "Move up";
+            enabled: root.row-editable && root.item.array-index > 0;
+            clicked => {
+                EditorBridge.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "move-up", root.item.array-index);
+            }
+        }
+        RowStructureButton {
+            x: root.structure-button-size + root.structure-button-gap;
+            width: root.structure-button-size;
+            height: parent.height;
+            icon: Icons.chevron-down;
+            tooltip: "Move down";
+            enabled: root.row-editable;
+            clicked => {
+                EditorBridge.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "move-down", root.item.array-index);
+            }
+        }
+        RowStructureButton {
+            x: (root.structure-button-size + root.structure-button-gap) * 2;
+            width: root.structure-button-size;
+            height: parent.height;
+            icon: Icons.trash;
+            tooltip: "Remove";
+            enabled: root.row-editable;
+            destructive: true;
+            clicked => {
+                EditorBridge.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "remove", root.item.array-index);
+            }
+        }
+    }
+
+    if root.item.is-overridden: RowIconButton {
+        x: root.width - 30px;
+        y: 2px;
+        icon: Icons.undo;
+        tooltip: "Revert " + root.item.name;
+        clicked => {
+            EditorBridge.revert-field(root.item.component, root.item.field-key);
+        }
+    }
+}
+
+component InspectorDataRow inherits Rectangle {
+    in property <InspectorRow> item;
+    in property <string> target-type;
+
+    property <bool> section-row: root.item.editor-kind == "section-header" || root.item.editor-kind == "ui-section-header" || root.item.editor-kind == "ui-style-section";
+    property <bool> ui-authoring-action-row: root.item.editor-kind == "ui-authoring-action-row";
+    property <bool> stacked-value: false;
+
+    height: root.section-row ? 34px : (root.ui-authoring-action-row ? 34px : (root.item.editor-kind == "ui-element" ? 30px : (root.stacked-value ? 54px : 32px)));
+
+    if root.item.editor-kind == "section-header": SectionHeader {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+        target-type: root.target-type;
+    }
+
+    if root.item.editor-kind == "ui-section-header": UiDocumentSectionHeader {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+    }
+
+    if root.item.editor-kind == "ui-style-section": UiStyleSectionHeader {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+    }
+
+    if root.item.editor-kind == "ui-element": UiElementRow {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+    }
+
+    if root.ui-authoring-action-row: UiAuthoringActionRow {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+    }
+
+    if !root.section-row && !root.ui-authoring-action-row && root.item.editor-kind != "ui-element": FieldEditorRow {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+        target-type: root.target-type;
+    }
+}
+
+component ComponentOptionItem inherits Rectangle {
+    in property <ComponentOptionRow> option;
+    callback clicked;
+
+    height: 38px;
+    background: option-touch.has-hover ? Theme.hover-bg : transparent;
+
+    Rectangle {
+        y: parent.height - 1px;
+        width: 100%;
+        height: 1px;
+        background: Theme.soft-border;
+    }
+
+    AlignedIcon {
+        x: 8px;
+        width: 16px;
+        height: 100%;
+        // The row icon now carries the Component/Script distinction that used
+        // to live in the right-side badge's text (dogfood finding E13).
+        source: root.option.kind == "Script" ? Icons.script : Icons.document;
+        tint: Theme.dim-text;
+        icon-size: Theme.icon-size-sm;
+    }
+
+    AlignedText {
+        x: 32px;
+        y: 4px;
+        width: Math.max(0px, parent.width - 40px);
+        height: 16px;
+        text: root.option.name;
+        color: Theme.text;
+        label-font-size: Theme.font-label;
+        font-weight: 700;
+    }
+
+    AlignedText {
+        x: 32px;
+        y: 19px;
+        width: Math.max(0px, parent.width - 94px);
+        height: 14px;
+        text: root.option.path;
+        color: Theme.dim-text;
+        label-font-size: Theme.font-caption;
+    }
+
+    // A fixed "Add" action label, not the row's kind: `option.kind` styled as
+    // a bordered pill read as a mislabeled action button (dogfood finding
+    // E13); the kind is still conveyed, just via the leading icon above.
+    InspectorBadge {
+        x: Math.max(0px, parent.width - self.width - 8px);
+        y: 10px;
+        text: "Add";
+        stroke: Theme.border;
+        fill: #111111;
+    }
+
+    option-touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component ComponentPickerButton inherits Rectangle {
+    height: Theme.icon-button-size;
+
+    // Mirrors the hierarchy row context menu's request-open-component-picker
+    // flag (E20): opens this popup the same way the button click does, then
+    // clears the flag so it is a one-shot trigger, not a sticky open state.
+    property <bool> open-requested: EditorBridge.request-open-component-picker;
+    changed open-requested => {
+        if (root.open-requested
+            && EditorBridge.has-selection
+            && (EditorBridge.component-options.length > 0 || EditorBridge.component-picker-needs-build)) {
+            EditorBridge.focus-window-root();
+            EditorBridge.component-filter = "";
+            EditorBridge.component-filter-changed("");
+            component-picker.show();
+        }
+        EditorBridge.request-open-component-picker = false;
+    }
+
+    FlatButton {
+        width: 100%;
+        height: 100%;
+        text: "Add Component";
+        icon: Icons.plus;
+        prominent: true;
+        tooltip: EditorBridge.component-options.length > 0 || EditorBridge.component-picker-needs-build
+            ? "Add a component or script to the selected node"
+            : "No attachable components";
+        tooltip-above: true;
+        enabled: EditorBridge.has-selection
+            && (EditorBridge.component-options.length > 0 || EditorBridge.component-picker-needs-build);
+        clicked => {
+            // See ObjectReferenceField: park focus on the root scope so the
+            // search field closing by any path unwedges the window.
+            if (EditorBridge.component-options.length > 0 || EditorBridge.component-picker-needs-build) {
+                EditorBridge.focus-window-root();
+                EditorBridge.component-filter = "";
+                EditorBridge.component-filter-changed("");
+                component-picker.show();
+            }
+        }
+    }
+
+    component-picker := PopupWindow {
+        close-policy: close-on-click-outside;
+        x: Math.min(0px, root.width - self.width);
+        y: -self.height - 6px;
+        width: Math.max(340px, root.width);
+        height: 320px;
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: Theme.popup-bg;
+            border-color: Theme.loud-border;
+            border-width: 1px;
+            clip: true;
+
+            AlignedIcon {
+                x: 10px;
+                y: 10px;
+                source: Icons.plus;
+                tint: Theme.text;
+                width: 18px;
+                height: 24px;
+                icon-size: Theme.icon-size;
+            }
+
+            AlignedText {
+                x: 36px;
+                y: 10px;
+                width: Math.max(0px, parent.width - 78px);
+                height: 24px;
+                text: "Add Component";
+                color: Theme.text;
+                label-font-size: Theme.font-label;
+            }
+
+            FlatButton {
+                x: parent.width - 34px;
+                y: 8px;
+                width: Theme.field-height;
+                control-height: Theme.field-height;
+                icon: Icons.cancel;
+                tooltip: "Close";
+                clicked => {
+                    component-picker.close();
+                }
+            }
+
+            filter-field := FlatField {
+                x: 10px;
+                y: 42px;
+                width: Math.max(0px, parent.width - 20px);
+                placeholder: "Search components";
+                text: EditorBridge.component-filter;
+                control-height: 26px;
+                text-size: Theme.font-body;
+                // Each `show()` on the enclosing PopupWindow constructs a
+                // fresh instance of its content, so `init` runs again on
+                // every open (unlike a plain always-mounted field) -- forward
+                // focus here or the first keystrokes after opening land on
+                // the parked root scope and are silently dropped (X2).
+                init => {
+                    self.focus();
+                }
+                // Live filter: `edited` already drives the result list; clicking
+                // away must not fire a commit.
+                commit-on-blur: false;
+                edited(value) => {
+                    EditorBridge.component-filter = value;
+                    EditorBridge.component-filter-changed(value);
+                }
+                accepted(value) => {
+                    EditorBridge.component-filter = value;
+                    EditorBridge.component-filter-changed(value);
+                }
+            }
+
+            Rectangle {
+                x: 10px;
+                y: 78px;
+                width: Math.max(0px, parent.width - 20px);
+                height: 1px;
+                background: Theme.border;
+            }
+
+            body := Rectangle {
+                x: 10px;
+                y: 84px;
+                width: Math.max(0px, parent.width - 20px);
+                height: Math.max(0px, parent.height - 94px);
+                clip: true;
+
+                if EditorBridge.component-options.length > 0: component-list := ListView {
+                    width: 100%;
+                    height: 100%;
+
+                    for option in EditorBridge.component-options: ComponentOptionItem {
+                        width: parent.width;
+                        option: option;
+                        clicked => {
+                            EditorBridge.attach-component(option.kind, option.value);
+                            component-picker.close();
+                        }
+                    }
+                }
+
+                if EditorBridge.component-options.length == 0: VerticalLayout {
+                    width: 100%;
+                    height: 100%;
+                    spacing: 10px;
+                    alignment: center;
+
+                    Text {
+                        text: EditorBridge.component-picker-message != "" ? EditorBridge.component-picker-message : "No attachable components";
+                        color: EditorBridge.component-picker-message == "" || EditorBridge.component-picker-message == "No attachable components" ? Theme.dim-text : Theme.error-text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        wrap: no-wrap;
+                        overflow: elide;
+                    }
+
+                    // The one empty state Build Scripts actually resolves: no
+                    // compiled script manifest yet. Lets the user act on the
+                    // error message directly instead of hunting for File > Build
+                    // Scripts (see dogfood finding E21).
+                    if EditorBridge.component-picker-needs-build: HorizontalLayout {
+                        alignment: center;
+                        FlatButton {
+                            text: "Build Scripts";
+                            control-height: Theme.field-height;
+                            clicked => {
+                                component-picker.close();
+                                EditorBridge.build-scripts();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component InspectorPanel inherits Rectangle {
+    property <bool> node-target: EditorBridge.inspector-target-type == "node";
+    property <bool> asset-target: EditorBridge.inspector-target-type == "asset";
+    property <length> header-height: root.asset-target ? (Theme.toolbar-height + 52px) : Theme.toolbar-height;
+    property <length> footer-height: 40px;
+    property <length> actual-footer-height: root.node-target || root.asset-target ? root.footer-height : 0px;
+    property <length> content-y: root.header-height;
+    property <length> content-bottom: Math.max(root.content-y, root.height - root.actual-footer-height);
+    property <length> content-height: Math.max(0px, root.content-bottom - root.content-y);
+
+    background: Theme.panel-bg;
+
+    InspectorHeader {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: root.header-height;
+    }
+
+    if EditorBridge.has-inspector-selection: inspector-list := ListView {
+        x: 0;
+        y: root.content-y;
+        width: 100%;
+        height: root.content-height;
+
+        // A delegate destroyed mid-hover (component add/remove reflowing the
+        // row list, or ListView recycling on scroll) never fires its
+        // tooltip's shown->false handler, so its bubble would stick. Clearing
+        // the shared tooltip on any scroll covers that -- hiding a row's
+        // channel/reference/revert tooltip while the list scrolls is correct
+        // UX regardless of which row last claimed it (finding X4, mirroring
+        // hierarchy.slint's row-tooltip guard).
+        changed viewport-y => {
+            Tooltips.tooltip-text = "";
+        }
+
+        for row in EditorBridge.inspector-rows: InspectorDataRow {
+            width: parent.width;
+            item: row;
+            target-type: EditorBridge.inspector-target-type;
+        }
+    }
+
+    if !EditorBridge.has-inspector-selection: Rectangle {
+        x: 0;
+        y: root.content-y;
+        width: 100%;
+        height: root.content-height;
+
+        VerticalLayout {
+            x: Theme.content-inset;
+            y: Math.max(
+                Theme.content-inset,
+                (parent.height - Theme.row-height * 2 - Theme.spacing-tight) / 2,
+            );
+            width: Math.max(0px, parent.width - Theme.content-inset * 2);
+            height: Theme.row-height * 2 + Theme.spacing-tight;
+            spacing: Theme.spacing-tight;
+
+            Text {
+                text: "No selection";
+                color: Theme.text;
+                font-size: Theme.font-label;
+                font-family: Theme.ui-font;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            Text {
+                text: "Select a world node or asset to inspect it.";
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+
+    if root.node-target: Rectangle {
+        x: 0;
+        y: Math.max(0px, root.height - root.footer-height);
+        width: 100%;
+        height: root.footer-height;
+        background: Theme.header-bg;
+
+        Rectangle {
+            y: 0;
+            height: 1px;
+            background: Theme.border;
+        }
+
+        HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
+            padding-top: 6px;
+            padding-bottom: 6px;
+
+            if EditorBridge.inspector-selection-count <= 1: ComponentPickerButton {
+                horizontal-stretch: 1;
+            }
+
+            if EditorBridge.inspector-selection-count > 1: InspectorText {
+                horizontal-stretch: 1;
+                height: 26px;
+                text: "Component editing disabled for multi-selection";
+                content-color: Theme.dim-text;
+                text-size: Theme.font-caption;
+                align: center;
+            }
+        }
+    }
+
+    if root.asset-target: Rectangle {
+        x: 0;
+        y: Math.max(0px, root.height - root.footer-height);
+        width: 100%;
+        height: root.footer-height;
+        background: Theme.header-bg;
+
+        Rectangle {
+            y: 0;
+            height: 1px;
+            background: Theme.border;
+        }
+
+        HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            spacing: 6px;
+
+            FlatButton {
+                icon: Icons.open-external;
+                tooltip: "Open the selected asset";
+                tooltip-above: true;
+                control-height: Theme.field-height;
+                enabled: EditorBridge.has-asset-selection;
+                clicked => {
+                    EditorBridge.open-asset();
+                }
+            }
+
+            FlatButton {
+                icon: Icons.reimport;
+                tooltip: "Reimport the selected asset";
+                tooltip-above: true;
+                control-height: Theme.field-height;
+                enabled: EditorBridge.has-asset-selection;
+                clicked => {
+                    EditorBridge.reimport-asset();
+                }
+            }
+        }
+    }
+}

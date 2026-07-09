@@ -90,6 +90,38 @@ impl Default for LayerNames {
 
 impl Resource for LayerNames {}
 
+/// Authored layer-vs-layer collision matrices, carried from project settings
+/// into the runtime world.
+///
+/// This is a dimension-agnostic bridge resource owned by `acacia-ecs` so the
+/// `acacia-app` settings layer can publish the authored matrices without
+/// depending on the physics crates (which depend on `acacia-app`, not the
+/// reverse). Each physics plugin reads this resource and applies the relevant
+/// matrix into its own `CollisionMatrix` / `CollisionMatrix2D` resource.
+///
+/// Each matrix is 32 rows of `u32` bitmasks: row `i` bit `j` set ⇒ layer `i`
+/// collides with layer `j`. The all-ones default means every layer collides
+/// with every other layer, matching the engine's "collide with everything"
+/// behavior for projects that never touched the matrix.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollisionMatrices {
+    /// 3D collision matrix rows (one `u32` mask per layer).
+    pub matrix_3d: [u32; 32],
+    /// 2D collision matrix rows (one `u32` mask per layer).
+    pub matrix_2d: [u32; 32],
+}
+
+impl Default for CollisionMatrices {
+    fn default() -> Self {
+        Self {
+            matrix_3d: [u32::MAX; 32],
+            matrix_2d: [u32::MAX; 32],
+        }
+    }
+}
+
+impl Resource for CollisionMatrices {}
+
 /// Human-readable name for an entity. Used by the editor and debug systems.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component)]
 pub struct Name(pub String);

@@ -1,0 +1,1139 @@
+//! The live dock state and the mutate -> solve -> push loop.
+//!
+//! [`DockState`] owns the [`DockTree`] and the last solved [`Layout`]. The Slint
+//! side talks in solve-order indices (which leaf, which splitter); this layer
+//! resolves those back to tree paths through the cached layout, applies the
+//! mutation, re-solves against the current area, and pushes fresh
+//! [`LeafSlot`]/[`SplitterSlot`] models into the [`EditorBridge`] global.
+
+use std::{collections::HashMap, path::PathBuf, rc::Rc};
+
+use slint::VecModel;
+
+use super::model::DockTree;
+use super::registry::{self, PanelRole, Region};
+use super::solve::{Layout, Size};
+use crate::{LeafSlot, SplitterSlot, WindowMenuEntry};
+
+#[path = "bind/descriptors.rs"]
+mod descriptors;
+#[path = "bind/hit_testing.rs"]
+mod hit_testing;
+#[path = "bind/model_push.rs"]
+mod model_push;
+#[path = "bind/panels.rs"]
+mod panels;
+#[path = "bind/project.rs"]
+mod project;
+#[path = "bind/splitters.rs"]
+mod splitters;
+
+/// Height (px) of a leaf's tab strip, mirroring `Theme.tab-height` in the UI. The
+/// solved leaf rect includes the strip; panel-tab drop zones are classified within
+/// the BODY below it (where a panel actually mounts), so the strip is subtracted.
+const TAB_STRIP_PX: f32 = 34.0;
+
+/// Live dock layout state. Kept in its own `RefCell` (separate from the editor
+/// host) so a dock mutation never transitively needs the host borrow.
+pub struct DockState {
+    tree: DockTree,
+    floating: Vec<String>,
+    /// The leaf path + tab index a panel occupied just before it was floated,
+    /// keyed by panel id. `float_panel` records it; `dock_floating_panel`
+    /// consumes it (falling back to the generic `open_panel` heuristic when the
+    /// leaf no longer exists) so a redock restores the panel's original tab
+    /// position instead of always appending it to the end (finding E26).
+    floating_origin: HashMap<String, (Vec<usize>, usize)>,
+    available_builtin_panels: registry::PanelAvailability,
+    managed_panels: Vec<ManagedPanelDescriptor>,
+    area: Size,
+    /// The dock area's window-relative origin (logical px), reported by the dock
+    /// region in the UI. Panel-tab drags arrive in window coordinates (from each
+    /// tab's `absolute-position`); subtracting this origin converts them to the
+    /// dock-area coordinate space the solved leaf rects live in.
+    area_origin: (f32, f32),
+    /// Last solved layout, used to resolve Slint's solve-order indices back to
+    /// tree paths before the next mutation.
+    layout: Layout,
+    /// Project root the layout is persisted under; `None` disables persistence
+    /// (e.g. in tests).
+    layout_root: Option<PathBuf>,
+    leaf_model: Rc<VecModel<LeafSlot>>,
+    splitter_model: Rc<VecModel<SplitterSlot>>,
+    window_menu_model: Rc<VecModel<WindowMenuEntry>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ManagedPanelDescriptor {
+    pub id: String,
+    pub title: String,
+    pub closable: bool,
+    pub role: PanelRole,
+    pub default_region: Region,
+    pub default_floating: bool,
+}
+
+impl Default for DockState {
+    fn default() -> Self {
+        DockState::new()
+    }
+}
+
+impl DockState {
+    pub fn new() -> Self {
+        DockState {
+            tree: registry::default_tree(),
+            floating: Vec::new(),
+            floating_origin: HashMap::new(),
+            available_builtin_panels: registry::PanelAvailability::all(),
+            managed_panels: Vec::new(),
+            area: Size { w: 0.0, h: 0.0 },
+            area_origin: (0.0, 0.0),
+            layout: Layout::default(),
+            layout_root: None,
+            leaf_model: Rc::new(VecModel::default()),
+            splitter_model: Rc::new(VecModel::default()),
+            window_menu_model: Rc::new(VecModel::default()),
+        }
+    }
+
+    /// Record a new dock-area size (re-solved on the next push).
+    pub fn set_area(&mut self, w: f32, h: f32) {
+        if w < 1.0 || h < 1.0 {
+            return;
+        }
+        self.area = Size { w, h };
+    }
+
+    /// Record the dock area's window-relative origin (logical px). Panel-tab drags
+    /// report window coordinates; this lets the drag handlers translate them into
+    /// the dock-area space the solved leaf rects use.
+    pub fn set_area_origin(&mut self, x: f32, y: f32) {
+        self.area_origin = (x, y);
+    }
+
+    /// Convert a window-relative point to dock-area coordinates.
+    pub fn window_to_area(&self, x: f32, y: f32) -> (f32, f32) {
+        (x - self.area_origin.0, y - self.area_origin.1)
+    }
+
+    /// The dock area's window-relative origin (logical px). The inverse offset of
+    /// [`DockState::window_to_area`], used to put a dock-area leaf rect back into
+    /// window coordinates for the root-level drag overlay.
+    pub fn area_origin(&self) -> (f32, f32) {
+        self.area_origin
+    }
+
+    /// Whether the viewport panel is currently docked (gates the readback timer).
+    pub fn is_viewport_mounted(&self) -> bool {
+        self.tree.is_mounted(registry::VIEWPORT)
+            || self.tree.is_mounted(registry::ASSET_PREVIEW)
+            || self.tree.is_mounted(registry::GAME_VIEW)
+            || self.is_floating(registry::VIEWPORT)
+            || self.is_floating(registry::ASSET_PREVIEW)
+            || self.is_floating(registry::GAME_VIEW)
+    }
+
+    pub fn is_viewport_visible(&self) -> bool {
+        self.tree.is_selected(registry::VIEWPORT) || self.is_floating(registry::VIEWPORT)
+    }
+
+    pub fn is_game_view_visible(&self) -> bool {
+        self.tree.is_selected(registry::GAME_VIEW) || self.is_floating(registry::GAME_VIEW)
+    }
+
+    pub fn is_asset_preview_visible(&self) -> bool {
+        self.tree.is_selected(registry::ASSET_PREVIEW) || self.is_floating(registry::ASSET_PREVIEW)
+    }
+
+    pub fn selected_hierarchy_context(&self) -> Option<&'static str> {
+        self.layout
+            .leaves
+            .iter()
+            .filter_map(|leaf| leaf.tabs.get(leaf.selected))
+            .find_map(|panel| match panel.as_str() {
+                registry::WORLD_HIERARCHY => Some("world"),
+                _ => None,
+            })
+    }
+
+    /// Whether the profiler panel is currently docked.
+    #[cfg(test)]
+    pub fn is_profiler_mounted(&self) -> bool {
+        self.tree.is_mounted(registry::PROFILER) || self.is_floating(registry::PROFILER)
+    }
+
+    pub fn is_profiler_visible(&self) -> bool {
+        self.tree.is_selected(registry::PROFILER) || self.is_floating(registry::PROFILER)
+    }
+
+    pub fn is_floating(&self, panel: &str) -> bool {
+        self.floating.iter().any(|floating| floating == panel)
+    }
+
+    pub fn is_panel_mounted(&self, panel: &str) -> bool {
+        self.tree.is_mounted(panel) || self.is_floating(panel)
+    }
+
+    pub fn title_for(&self, panel: &str) -> String {
+        self.descriptor_for(panel)
+            .map(|descriptor| descriptor.title.to_string())
+            .unwrap_or_else(|| panel.to_string())
+    }
+
+    pub fn short_title_for(&self, panel: &str) -> String {
+        if registry::is_known(panel) {
+            registry::short_title_for(panel).to_string()
+        } else {
+            self.title_for(panel)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dock::persist;
+    use crate::dock::projection::zone_to_int;
+    use crate::dock::registry::{
+        ASSETS, ASSET_PREVIEW, GAME_VIEW, INSPECTOR, LOG, PROFILER, TASKS, TIMELINE, VIEWPORT,
+        WORLD_HIERARCHY,
+    };
+    use slint::Model;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    struct TempProject(PathBuf);
+
+    impl TempProject {
+        fn new(tag: &str) -> Self {
+            let dir =
+                std::env::temp_dir().join(format!("acacia-dock-bind-{}-{tag}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempProject {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// Build a state solved over a known area, ready for index-resolution tests.
+    fn solved(area: Size) -> DockState {
+        let mut state = DockState::new();
+        state.set_area(area.w, area.h);
+        state.resolve();
+        state
+    }
+
+    fn bottom_tool_leaf_index(state: &DockState) -> usize {
+        state
+            .layout
+            .leaves
+            .iter()
+            .position(|leaf| {
+                leaf.tabs.iter().any(|tab| tab == ASSETS)
+                    && leaf.tabs.iter().any(|tab| tab == TIMELINE)
+                    && leaf
+                        .tabs
+                        .iter()
+                        .all(|tab| matches!(registry::role_for(tab), Some(PanelRole::Tool)))
+            })
+            .expect("bottom tool leaf present")
+    }
+
+    #[test]
+    fn bind_project_restores_viewport_as_authoring_surface() {
+        let project = TempProject::new("viewport-authoring");
+        let mut saved_tree = registry::default_tree();
+        assert!(saved_tree.select_panel(GAME_VIEW));
+        assert!(saved_tree.is_selected(GAME_VIEW));
+        persist::save(project.path(), &saved_tree, &[]).unwrap();
+
+        let mut state = DockState::new();
+        state.bind_project(project.path().to_path_buf());
+
+        assert!(state.is_viewport_visible());
+        assert!(!state.is_game_view_visible());
+    }
+
+    #[test]
+    fn panel_lifecycle_policy_is_split_from_dock_state_root() {
+        let bind_src = include_str!("bind.rs");
+        let panels_src = include_str!("bind/panels.rs");
+
+        assert!(
+            bind_src.contains("#[path = \"bind/panels.rs\"]\nmod panels;"),
+            "dock state root must load panel lifecycle policy through a focused module"
+        );
+        for (prefix, name) in [
+            ("pub fn ", "open_or_select_panel("),
+            ("pub fn ", "toggle_panel("),
+            ("pub fn ", "float_panel("),
+            ("pub fn ", "dock_floating_panel("),
+            ("pub fn ", "drop_panel("),
+            ("fn ", "open_panel("),
+            ("fn ", "pick_same_role_target("),
+        ] {
+            let helper = format!("{prefix}{name}");
+            assert!(
+                !bind_src.contains(&helper),
+                "dock state root must not own panel lifecycle helper `{helper}`"
+            );
+            assert!(
+                panels_src.contains(&helper),
+                "panel lifecycle module must own helper `{helper}`"
+            );
+        }
+    }
+
+    #[test]
+    fn splitter_drag_policy_is_split_from_dock_state_root() {
+        let bind_src = include_str!("bind.rs");
+        let splitters_src = include_str!("bind/splitters.rs");
+
+        assert!(
+            bind_src.contains("#[path = \"bind/splitters.rs\"]\nmod splitters;"),
+            "dock state root must load splitter drag policy through a focused module"
+        );
+        for (prefix, name) in [
+            ("pub fn ", "drag_splitter("),
+            ("fn ", "splitter_min_fractions("),
+        ] {
+            let helper = format!("{prefix}{name}");
+            assert!(
+                !bind_src.contains(&helper),
+                "dock state root must not own splitter helper `{helper}`"
+            );
+            assert!(
+                splitters_src.contains(&helper),
+                "splitter module must own splitter helper `{helper}`"
+            );
+        }
+    }
+
+    #[test]
+    fn project_lifecycle_policy_is_split_from_dock_state_root() {
+        let bind_src = include_str!("bind.rs");
+        let project_src = include_str!("bind/project.rs");
+
+        assert!(
+            bind_src.contains("#[path = \"bind/project.rs\"]\nmod project;"),
+            "dock state root must load project lifecycle policy through a focused module"
+        );
+        for (prefix, name) in [
+            ("pub fn ", "bind_project("),
+            ("pub fn ", "set_panel_availability("),
+            ("pub fn ", "set_managed_panels("),
+            ("pub fn ", "floating_panels("),
+            ("pub fn ", "save("),
+            ("pub fn ", "reset("),
+        ] {
+            let helper = format!("{prefix}{name}");
+            assert!(
+                !bind_src.contains(&helper),
+                "dock state root must not own project lifecycle helper `{helper}`"
+            );
+            assert!(
+                project_src.contains(&helper),
+                "project lifecycle module must own helper `{helper}`"
+            );
+        }
+    }
+
+    #[test]
+    fn managed_panels_are_window_menu_entries_and_dock_like_registered_panels() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        state.set_managed_panels(vec![ManagedPanelDescriptor {
+            id: "acacia.tests.plugin.window".to_string(),
+            title: "Plugin Window".to_string(),
+            closable: true,
+            role: PanelRole::Inspector,
+            default_region: Region::Right,
+            default_floating: false,
+        }]);
+
+        let menu = state.window_menu_entries();
+        let entry = menu
+            .iter()
+            .find(|entry| entry.id.as_str() == "acacia.tests.plugin.window")
+            .expect("managed panel should appear in Window menu");
+        assert_eq!(entry.title.as_str(), "Plugin Window");
+        assert!(!entry.open);
+
+        state.toggle_panel("acacia.tests.plugin.window");
+        state.resolve();
+
+        assert!(state.is_panel_mounted("acacia.tests.plugin.window"));
+        let leaf = state
+            .layout
+            .leaves
+            .iter()
+            .find(|leaf| {
+                leaf.tabs
+                    .iter()
+                    .any(|tab| tab == "acacia.tests.plugin.window")
+            })
+            .expect("managed panel should dock into a leaf");
+        let slot = state.leaf_slot(leaf);
+        let tab = (0..slot.tabs.row_count())
+            .filter_map(|index| slot.tabs.row_data(index))
+            .find(|tab| tab.panel_id.as_str() == "acacia.tests.plugin.window")
+            .expect("managed panel tab should be present");
+        assert_eq!(tab.title.as_str(), "Plugin Window");
+        assert_eq!(tab.short_title.as_str(), "Plugin Window");
+    }
+
+    #[test]
+    fn disabled_package_panels_are_not_menu_entries_or_openable() {
+        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-render"]).unwrap();
+        let mut state = DockState::new();
+        state.set_panel_availability(registry::PanelAvailability::for_packages(&packages));
+        state.set_area(1280.0, 720.0);
+        state.resolve();
+
+        let menu_ids = state
+            .window_menu_entries()
+            .into_iter()
+            .map(|entry| entry.id.to_string())
+            .collect::<Vec<_>>();
+        assert!(menu_ids.contains(&VIEWPORT.to_string()));
+        assert!(!menu_ids.contains(&TIMELINE.to_string()));
+
+        state.toggle_panel(TIMELINE);
+        state.open_or_select_panel(TIMELINE);
+        state.float_panel(TIMELINE);
+
+        assert!(!state.is_panel_mounted(TIMELINE));
+    }
+
+    #[test]
+    fn managed_panels_can_default_to_floating_without_being_remapped() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        state.set_managed_panels(vec![ManagedPanelDescriptor {
+            id: "acacia.tests.floating.window".to_string(),
+            title: "Floating Plugin".to_string(),
+            closable: true,
+            role: PanelRole::Render,
+            default_region: Region::Center,
+            default_floating: true,
+        }]);
+
+        state.toggle_panel("acacia.tests.floating.window");
+
+        assert!(state.is_floating("acacia.tests.floating.window"));
+        assert!(state.is_panel_mounted("acacia.tests.floating.window"));
+    }
+
+    #[test]
+    fn set_area_ignores_zero_size_startup_callbacks() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 700.0,
+        });
+        let before = state.area;
+
+        state.set_area(0.0, 0.0);
+
+        assert_eq!(state.area, before);
+    }
+
+    #[test]
+    fn select_tab_resolves_leaf_index_to_the_right_leaf() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        // Find the solve-order index of the bottom leaf.
+        let leaf_index = bottom_tool_leaf_index(&state);
+        state.select_tab(leaf_index, 1);
+        let path = state.layout.leaves[leaf_index].path.clone();
+        match state.tree.node_at(&path) {
+            Some(crate::dock::model::DockNode::Leaf { selected, .. }) => assert_eq!(*selected, 1),
+            other => panic!("unexpected node: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn drag_splitter_resolves_index_and_moves_the_boundary() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 700.0,
+        });
+        // The first vertical gutter sits between the authoring hierarchy leaf
+        // and the center column.
+        let sp_index = state
+            .layout
+            .splitters
+            .iter()
+            .position(|s| s.vertical)
+            .expect("a vertical gutter exists");
+        let sp = state.layout.splitters[sp_index].clone();
+        // Drag the boundary to 40% of the root split's extent.
+        let cursor = sp.axis_origin + 0.40 * sp.axis_available;
+        state.drag_splitter(sp_index, cursor);
+        state.resolve();
+        let hierarchy_leaf = state
+            .layout
+            .leaves
+            .iter()
+            .find(|l| l.tabs.iter().any(|tab| tab == WORLD_HIERARCHY))
+            .unwrap();
+        // The hierarchy leaf should now occupy roughly 40% of the usable width.
+        let ratio = hierarchy_leaf.rect.w / sp.axis_available;
+        assert!(
+            (ratio - 0.40).abs() < 0.02,
+            "hierarchy width ratio was {ratio}"
+        );
+    }
+
+    #[test]
+    fn drag_splitter_clamps_bottom_tool_stack_to_role_minimum() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let sp_index = state
+            .layout
+            .splitters
+            .iter()
+            .position(|s| !s.vertical)
+            .expect("a horizontal gutter exists");
+        let sp = state.layout.splitters[sp_index].clone();
+        let cursor = sp.axis_origin + 0.98 * sp.axis_available;
+        state.drag_splitter(sp_index, cursor);
+        state.resolve();
+
+        let tool_leaf = state
+            .layout
+            .leaves
+            .iter()
+            .find(|leaf| leaf.tabs.iter().any(|tab| tab == TIMELINE))
+            .expect("timeline remains in the tool stack");
+        assert!(
+            tool_leaf.rect.h + 0.5 >= registry::role_min_height(PanelRole::Tool),
+            "tool stack height {} fell below role minimum",
+            tool_leaf.rect.h
+        );
+    }
+
+    #[test]
+    fn drop_panel_center_ignores_cross_role_target_leaf() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let before = state.tree.clone();
+        let target = bottom_tool_leaf_index(&state);
+        state.drop_panel(target, WORLD_HIERARCHY, 0.5, 0.5);
+        assert_eq!(state.tree, before);
+    }
+
+    #[test]
+    fn drop_panel_center_allows_same_role_target_leaf() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let target = bottom_tool_leaf_index(&state);
+        state.drop_panel(target, TASKS, 0.5, 0.5);
+        let (path, selected) = state.tree.find_panel(TASKS).unwrap();
+        match state.tree.node_at(&path) {
+            Some(crate::dock::model::DockNode::Leaf { tabs, .. }) => {
+                assert!(tabs
+                    .iter()
+                    .all(|tab| { matches!(registry::role_for(tab), Some(PanelRole::Tool)) }));
+                assert_eq!(selected, tabs.len() - 1);
+            }
+            other => panic!("unexpected node: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn drop_panel_edge_ignores_cross_role_target_leaf() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let before = state.tree.clone();
+        let target = state
+            .layout
+            .leaves
+            .iter()
+            .position(|l| l.tabs == [VIEWPORT, ASSET_PREVIEW, GAME_VIEW])
+            .unwrap();
+        state.drop_panel(target, INSPECTOR, 0.05, 0.5);
+        assert_eq!(state.tree, before);
+    }
+
+    // --- Panel-tab drag docking ---
+
+    #[test]
+    fn leaf_at_maps_a_pixel_to_its_leaf_and_none_outside() {
+        let state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        // Every leaf's own center must hit-test back to itself.
+        for (index, leaf) in state.layout.leaves.iter().enumerate() {
+            let cx = leaf.rect.x + leaf.rect.w / 2.0;
+            let cy = leaf.rect.y + leaf.rect.h / 2.0;
+            assert_eq!(
+                state.leaf_at(cx, cy),
+                Some(index),
+                "a leaf's center should hit-test to itself"
+            );
+        }
+        // Far outside the dock area hits nothing.
+        assert_eq!(state.leaf_at(-50.0, -50.0), None);
+        assert_eq!(state.leaf_at(5000.0, 5000.0), None);
+    }
+
+    #[test]
+    fn leaf_at_returns_none_in_a_splitter_gutter() {
+        let state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        // The center of a vertical gutter sits between two leaves; the solved leaf
+        // rects exclude the gutter, so the point belongs to no leaf.
+        let gutter = state
+            .layout
+            .splitters
+            .iter()
+            .find(|s| s.vertical)
+            .expect("a vertical gutter exists");
+        let gx = gutter.rect.x + gutter.rect.w / 2.0;
+        let gy = gutter.rect.y + gutter.rect.h / 2.0;
+        assert_eq!(
+            state.leaf_at(gx, gy),
+            None,
+            "a point inside the gutter belongs to no leaf"
+        );
+    }
+
+    #[test]
+    fn hover_zone_is_non_mutating_and_agrees_with_drop_zone() {
+        let state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let tree_before = state.tree.clone();
+        let leaf_index = 0;
+        let r = state.layout.leaves[leaf_index].rect.clone();
+        // Body center -> Center.
+        let bx = r.x + r.w / 2.0;
+        let by = r.y + TAB_STRIP_PX + (r.h - TAB_STRIP_PX) / 2.0;
+        assert_eq!(
+            state.hover_zone(leaf_index, bx, by),
+            Some(crate::dock::model::DropPosition::Center)
+        );
+        // Far-left of the body -> Left edge.
+        let lx = r.x + 0.02 * r.w;
+        assert_eq!(
+            state.hover_zone(leaf_index, lx, by),
+            Some(crate::dock::model::DropPosition::Edge(
+                crate::dock::model::Side::Left
+            ))
+        );
+        // Top of the body -> Top edge.
+        let ty = r.y + TAB_STRIP_PX + 0.02 * (r.h - TAB_STRIP_PX);
+        assert_eq!(
+            state.hover_zone(leaf_index, bx, ty),
+            Some(crate::dock::model::DropPosition::Edge(
+                crate::dock::model::Side::Top
+            ))
+        );
+        // hover_zone never touched the tree.
+        assert_eq!(
+            state.tree, tree_before,
+            "hover_zone must not mutate the tree"
+        );
+    }
+
+    #[test]
+    fn hover_zone_for_panel_hides_incompatible_role_targets() {
+        let state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let inspector_leaf = state
+            .layout
+            .leaves
+            .iter()
+            .position(|leaf| leaf.tabs == [INSPECTOR])
+            .expect("inspector leaf exists");
+        let rect = state.layout.leaves[inspector_leaf].rect;
+        let x = rect.x + rect.w / 2.0;
+        let y = rect.y + TAB_STRIP_PX + (rect.h - TAB_STRIP_PX) / 2.0;
+        assert_eq!(
+            state.hover_zone_for_panel(inspector_leaf, TIMELINE, x, y),
+            None,
+            "Timeline must not preview a tab/drop target on the Inspector leaf"
+        );
+    }
+
+    #[test]
+    fn hover_zone_matches_drop_panel_for_the_same_cursor() {
+        // The zone hover_zone reports for a cursor must be the same one drop_panel
+        // would apply: pick an edge point, classify it, drop there, and confirm the
+        // tree split matches what drop_panel_zone produced.
+        let mut a = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let mut b = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let target = a
+            .layout
+            .leaves
+            .iter()
+            .position(|l| l.tabs == [VIEWPORT, ASSET_PREVIEW, GAME_VIEW])
+            .unwrap();
+        let r = a.layout.leaves[target].rect.clone();
+        // A left-edge cursor in the body.
+        let cx = r.x + 0.05 * r.w;
+        let cy = r.y + TAB_STRIP_PX + (r.h - TAB_STRIP_PX) / 2.0;
+        let zone = a.hover_zone(target, cx, cy).expect("a zone");
+        a.drop_panel_zone(target, GAME_VIEW, zone);
+        // drop_panel takes normalized BODY coords; the same cursor normalized.
+        let nx = (cx - r.x) / r.w;
+        let ny = (cy - (r.y + TAB_STRIP_PX)) / (r.h - TAB_STRIP_PX);
+        b.drop_panel(target, GAME_VIEW, nx, ny);
+        assert_eq!(
+            a.tree, b.tree,
+            "drop_panel_zone(hover_zone(cursor)) must match drop_panel(normalized cursor)"
+        );
+    }
+
+    #[test]
+    fn zone_int_encoding_round_trips_every_variant() {
+        use crate::dock::model::{DropPosition, Side};
+        assert_eq!(zone_to_int(DropPosition::Center), 0);
+        assert_eq!(zone_to_int(DropPosition::Edge(Side::Left)), 1);
+        assert_eq!(zone_to_int(DropPosition::Edge(Side::Right)), 2);
+        assert_eq!(zone_to_int(DropPosition::Edge(Side::Top)), 3);
+        assert_eq!(zone_to_int(DropPosition::Edge(Side::Bottom)), 4);
+    }
+
+    #[test]
+    fn drop_panel_zone_center_ignores_cross_role_target() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let before = state.tree.clone();
+        let target = bottom_tool_leaf_index(&state);
+        state.drop_panel_zone(
+            target,
+            WORLD_HIERARCHY,
+            crate::dock::model::DropPosition::Center,
+        );
+        assert_eq!(state.tree, before);
+    }
+
+    #[test]
+    fn drop_panel_zone_edge_ignores_cross_role_target() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let before = state.tree.clone();
+        let target = state
+            .layout
+            .leaves
+            .iter()
+            .position(|l| l.tabs == [VIEWPORT, ASSET_PREVIEW, GAME_VIEW])
+            .unwrap();
+        state.drop_panel_zone(
+            target,
+            INSPECTOR,
+            crate::dock::model::DropPosition::Edge(crate::dock::model::Side::Left),
+        );
+        assert_eq!(state.tree, before);
+    }
+
+    #[test]
+    fn drag_drop_outside_every_leaf_floats_the_panel() {
+        // A release whose dock-area point lies in no leaf (here, far outside the
+        // solved area) resolves to no target, so the dropped handler floats the
+        // panel. This test exercises the state transition the handler performs.
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        // window_to_area with a zero origin is identity; a point past the area hits
+        // no leaf.
+        let (ax, ay) = state.window_to_area(5000.0, 5000.0);
+        assert_eq!(state.leaf_at(ax, ay), None, "released outside every leaf");
+        // The handler's outside branch floats the panel.
+        assert!(state.float_panel(INSPECTOR));
+        assert!(state.is_floating(INSPECTOR));
+        assert!(!state.tree.is_mounted(INSPECTOR));
+    }
+
+    #[test]
+    fn window_to_area_subtracts_the_recorded_origin() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        state.set_area_origin(10.0, 30.0);
+        assert_eq!(state.window_to_area(110.0, 130.0), (100.0, 100.0));
+        assert_eq!(state.area_origin(), (10.0, 30.0));
+    }
+
+    #[test]
+    fn viewport_mounted_reflects_the_tree() {
+        let mut state = DockState::new();
+        assert!(state.is_viewport_mounted());
+        assert!(
+            state.is_viewport_visible()
+                || state.is_asset_preview_visible()
+                || state.is_game_view_visible()
+        );
+        state.tree.close_panel(VIEWPORT);
+        state.tree.close_panel(ASSET_PREVIEW);
+        state.tree.close_panel(GAME_VIEW);
+        assert!(!state.is_viewport_mounted());
+        assert!(!state.is_viewport_visible());
+        assert!(!state.is_asset_preview_visible());
+        assert!(!state.is_game_view_visible());
+        // Inspector is unaffected.
+        assert!(state.tree.is_mounted(INSPECTOR));
+    }
+
+    #[test]
+    fn profiler_visible_requires_selected_tab_or_floating_window() {
+        let mut state = DockState::new();
+        assert!(state.is_profiler_mounted());
+        assert!(!state.is_profiler_visible());
+
+        let (path, tab) = state.tree.find_panel(PROFILER).unwrap();
+        state.tree.select_tab(&path, tab);
+
+        assert!(state.is_profiler_visible());
+
+        state.tree.close_panel(PROFILER);
+        state.floating.push(PROFILER.into());
+
+        assert!(state.is_profiler_mounted());
+        assert!(state.is_profiler_visible());
+    }
+
+    #[test]
+    fn toggle_panel_closes_then_reopens_a_closable_panel() {
+        let mut state = DockState::new();
+        assert!(state.tree.is_mounted(INSPECTOR));
+        state.toggle_panel(INSPECTOR);
+        assert!(!state.tree.is_mounted(INSPECTOR), "toggle should close it");
+        state.toggle_panel(INSPECTOR);
+        assert!(state.tree.is_mounted(INSPECTOR), "toggle should reopen it");
+        // Reopened exactly once.
+        let count = state
+            .tree
+            .mounted_panels()
+            .iter()
+            .filter(|p| *p == INSPECTOR)
+            .count();
+        assert_eq!(count, 1);
+    }
+
+    #[test]
+    fn toggle_panel_refuses_to_close_the_non_closable_viewport() {
+        let mut state = DockState::new();
+        state.toggle_panel(VIEWPORT);
+        assert!(state.is_viewport_mounted(), "viewport must stay mounted");
+    }
+
+    #[test]
+    fn window_menu_entries_expose_open_state_and_closability() {
+        let mut state = DockState::new();
+        state.toggle_panel(INSPECTOR);
+
+        let menu = state.window_menu_entries();
+        let viewport = menu.iter().find(|entry| entry.id == VIEWPORT).unwrap();
+        assert!(viewport.open);
+        assert!(!viewport.closable);
+
+        let inspector = menu.iter().find(|entry| entry.id == INSPECTOR).unwrap();
+        assert!(!inspector.open);
+        assert!(inspector.closable);
+    }
+
+    #[test]
+    fn float_panel_detaches_from_tree_and_keeps_menu_open() {
+        let mut state = DockState::new();
+        assert!(state.tree.is_mounted(INSPECTOR));
+
+        assert!(state.float_panel(INSPECTOR));
+
+        assert!(!state.tree.is_mounted(INSPECTOR));
+        assert!(state.is_floating(INSPECTOR));
+        let menu = state.window_menu_entries();
+        let inspector = menu.iter().find(|entry| entry.id == INSPECTOR).unwrap();
+        assert!(inspector.open);
+    }
+
+    #[test]
+    fn dock_floating_panel_returns_panel_to_home_region() {
+        let mut state = DockState::new();
+        state.float_panel(ASSETS);
+
+        assert!(state.dock_floating_panel(ASSETS));
+
+        assert!(!state.is_floating(ASSETS));
+        assert!(state.tree.is_mounted(ASSETS));
+        let (assets_path, _) = state.tree.find_panel(ASSETS).expect("assets remounted");
+        match state.tree.node_at(&assets_path) {
+            Some(crate::dock::model::DockNode::Leaf { tabs, .. }) => {
+                assert!(
+                    tabs.iter().any(|tab| tab == LOG),
+                    "assets should return to the bottom-region tab stack"
+                );
+            }
+            other => panic!("unexpected node: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn bind_project_persists_and_restores_across_sessions() {
+        let dir = std::env::temp_dir().join(format!("acacia-dock-bind-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // Session 1: close Inspector and persist.
+        let mut first = DockState::new();
+        first.bind_project(dir.clone());
+        first.toggle_panel(INSPECTOR);
+        first.save();
+        assert!(!first.tree.is_mounted(INSPECTOR));
+
+        // Session 2: a fresh state binding the same project restores the complete
+        // v1 panel set.
+        let mut second = DockState::new();
+        second.bind_project(dir.clone());
+        assert!(
+            second.tree.is_mounted(INSPECTOR),
+            "registered v1 panels are ensured on load"
+        );
+        assert!(second.is_viewport_mounted(), "views are ensured on load");
+
+        // Reset returns to the factory layout (Inspector back).
+        second.reset();
+        assert!(second.tree.is_mounted(INSPECTOR));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn bind_project_restores_a_floating_panel_as_floating_not_docked() {
+        let dir =
+            std::env::temp_dir().join(format!("acacia-dock-float-restore-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // Session 1: float Inspector out into its own window, then persist.
+        let mut first = DockState::new();
+        first.bind_project(dir.clone());
+        assert!(first.float_panel(INSPECTOR));
+        assert!(!first.tree.is_mounted(INSPECTOR));
+        first.save();
+
+        // Session 2: a fresh state binding the same project must restore Inspector
+        // as FLOATING (so the caller recreates its window), never re-docked into
+        // the tree — re-docking is what produced the windowless ghost.
+        let mut second = DockState::new();
+        second.bind_project(dir.clone());
+        assert!(
+            second.is_floating(INSPECTOR),
+            "a panel saved floating restores as floating"
+        );
+        assert!(
+            !second.tree.is_mounted(INSPECTOR),
+            "a restored float must not also be docked"
+        );
+        assert_eq!(
+            second.floating_panels(),
+            vec![INSPECTOR.to_string()],
+            "floating_panels reports the exact set of windows to recreate"
+        );
+        // The Window menu shows it open (open == docked || floating), and because
+        // it is floating the startup path will recreate its window — no ghost.
+        let menu = second.window_menu_entries();
+        let inspector = menu.iter().find(|entry| entry.id == INSPECTOR).unwrap();
+        assert!(
+            inspector.open,
+            "a restored float shows open in the Window menu"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reopened_panel_lands_near_its_home_region() {
+        let mut state = DockState::new();
+        // Close then reopen Assets; it should rejoin a Bottom-region leaf (the one
+        // still holding Log, also a Bottom panel).
+        state.toggle_panel(ASSETS);
+        state.toggle_panel(ASSETS);
+        let (assets_path, _) = state.tree.find_panel(ASSETS).expect("assets remounted");
+        match state.tree.node_at(&assets_path) {
+            Some(crate::dock::model::DockNode::Leaf { tabs, .. }) => {
+                assert!(tabs.iter().any(|t| t == LOG), "should rejoin the log leaf");
+            }
+            other => panic!("unexpected node: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn dock_floating_inspector_restores_right_region() {
+        let mut state = DockState::new();
+        state.float_panel(INSPECTOR);
+
+        assert!(state.dock_floating_panel(INSPECTOR));
+
+        assert!(!state.is_floating(INSPECTOR));
+        assert_eq!(state.tree.find_panel(INSPECTOR), Some((vec![2], 0)));
+    }
+
+    #[test]
+    fn dock_floating_panel_restores_its_original_tab_index_not_the_end() {
+        // LOG shares a multi-tab leaf with several siblings (ASSETS, DEBUGGER,
+        // PROFILER, ...); floating it out and redocking must land it back at its
+        // own original slot, not appended after every other tab (finding E26).
+        let mut state = DockState::new();
+        let (home_path, home_index) = state.tree.find_panel(LOG).expect("log mounted");
+        assert_ne!(
+            home_index, 0,
+            "test needs LOG to start mid-stack, not first"
+        );
+
+        assert!(state.float_panel(LOG));
+        assert!(state.dock_floating_panel(LOG));
+
+        assert!(!state.is_floating(LOG));
+        assert_eq!(
+            state.tree.find_panel(LOG),
+            Some((home_path, home_index)),
+            "redock must restore the exact leaf + tab index, not just the leaf"
+        );
+    }
+
+    #[test]
+    fn dock_floating_panel_falls_back_when_the_original_leaf_is_gone() {
+        // INSPECTOR is the sole tab of its leaf, so floating it collapses that
+        // leaf entirely (normalize removes the now-empty node) -- the recorded
+        // origin path no longer resolves to a leaf, so the redock must fall back
+        // to the generic near-home-region heuristic instead of silently failing.
+        let mut state = DockState::new();
+
+        assert!(state.float_panel(INSPECTOR));
+        assert!(state.dock_floating_panel(INSPECTOR));
+
+        assert!(!state.is_floating(INSPECTOR));
+        assert!(state.tree.is_mounted(INSPECTOR));
+    }
+
+    #[test]
+    fn float_and_redock_a_solo_tab_does_not_splice_into_a_compacted_sibling() {
+        // Regression test for a dock float/redock corruption: three single-tab
+        // sibling leaves under one Split. Floating world-hierarchy (index 0, the
+        // sole tab of its leaf) empties and removes that leaf, and normalize()
+        // compacts the surviving siblings -- assets shifts from index 1 down to
+        // index 0. A path recorded BEFORE that compaction ([0]) would then
+        // resolve to assets' leaf, not world-hierarchy's old one; redocking via
+        // that stale path spliced the tab into assets instead of falling back.
+        // Because world-hierarchy was its leaf's sole tab, `float_panel` must not
+        // record an origin at all, so the redock takes the open_panel fallback.
+        use crate::dock::model::{DockChild, DockNode, Orientation};
+
+        let mut state = DockState::new();
+        state.tree = DockTree::new(DockNode::Split {
+            orientation: Orientation::Horizontal,
+            children: vec![
+                DockChild {
+                    weight: 1.0 / 3.0,
+                    node: DockNode::leaf(WORLD_HIERARCHY),
+                },
+                DockChild {
+                    weight: 1.0 / 3.0,
+                    node: DockNode::leaf(ASSETS),
+                },
+                DockChild {
+                    weight: 1.0 / 3.0,
+                    node: DockNode::leaf(INSPECTOR),
+                },
+            ],
+        });
+
+        assert!(state.float_panel(WORLD_HIERARCHY));
+        assert!(state.dock_floating_panel(WORLD_HIERARCHY));
+
+        assert!(!state.is_floating(WORLD_HIERARCHY));
+        assert!(state.tree.is_mounted(WORLD_HIERARCHY));
+
+        let (assets_path, _) = state.tree.find_panel(ASSETS).expect("assets still mounted");
+        match state.tree.node_at(&assets_path) {
+            Some(DockNode::Leaf { tabs, .. }) => assert_eq!(
+                tabs,
+                &vec![ASSETS.to_string()],
+                "world-hierarchy must not be spliced into assets' leaf"
+            ),
+            other => panic!("unexpected node: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn float_and_redock_a_tab_from_a_multi_tab_leaf_returns_to_the_same_slot() {
+        // Companion to the solo-tab regression above: when the floated panel is
+        // NOT its leaf's sole tab, the leaf survives normalization untouched (no
+        // sibling compaction happens), so the recorded origin path must still
+        // resolve correctly and the redock must land back at the exact same
+        // leaf and tab index.
+        use crate::dock::model::{DockChild, DockNode, Orientation};
+
+        let mut state = DockState::new();
+        state.tree = DockTree::new(DockNode::Split {
+            orientation: Orientation::Horizontal,
+            children: vec![
+                DockChild {
+                    weight: 0.5,
+                    node: DockNode::leaf_tabs(vec![
+                        WORLD_HIERARCHY.to_string(),
+                        ASSETS.to_string(),
+                    ]),
+                },
+                DockChild {
+                    weight: 0.5,
+                    node: DockNode::leaf(INSPECTOR),
+                },
+            ],
+        });
+
+        assert!(state.float_panel(ASSETS));
+        assert!(state.dock_floating_panel(ASSETS));
+
+        assert!(!state.is_floating(ASSETS));
+        assert_eq!(
+            state.tree.find_panel(ASSETS),
+            Some((vec![0], 1)),
+            "redock must restore the exact leaf and tab index"
+        );
+    }
+}

@@ -40,7 +40,7 @@ public readonly ref struct MeshData
 /// script-supplied vertex data, without any authored asset on disk. Geometry is
 /// encoded and registered with the asset server natively; the returned
 /// <see cref="AssetRef{MeshAsset}"/> can be assigned to a
-/// <see cref="MeshFilter3D.Mesh"/> and renders like any imported mesh.
+/// <c>MeshFilter3D.Mesh</c> and renders like any imported mesh.
 /// </summary>
 public static class Mesh
 {

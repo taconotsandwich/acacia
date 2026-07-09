@@ -39,12 +39,15 @@
 //!   original guidance and CONTRIBUTING.md.
 
 pub mod atlas_upload;
+#[cfg(feature = "physics-2d")]
 pub mod collision;
 pub mod frame_prep;
+pub mod gpu_frame;
 pub mod hydration;
 pub mod loader;
 pub mod pipeline;
 pub mod plugin;
+pub mod render2d_feature;
 pub mod render_feature;
 pub mod render_plugin;
 pub mod render_resources;
@@ -55,13 +58,15 @@ pub mod tilemap_serde;
 pub mod tileset;
 pub mod visible_range;
 
+#[cfg(feature = "physics-2d")]
 pub use collision::{
     generate_tilemap_colliders_system, TilemapColliderChild, TilemapColliderState,
 };
 pub use frame_prep::{
-    prepare_tilemap, prepare_tilemap_frame_system, CollectedTilemap, TilemapInfo,
-    TilemapPreparedFrame, EMPTY_TILE_GPU,
+    canonical_tileset_handle, prepare_tilemap, prepare_tilemap_frame_system, CollectedTilemap,
+    TilemapInfo, TilemapPreparedFrame, TilemapUploadKeys, EMPTY_TILE_GPU,
 };
+pub use gpu_frame::{upload_tilemap_gpu_frame_system, TilemapGpuPreparedFrame};
 pub use hydration::hydrate_tilemap_tiles_system;
 pub use loader::TilesetLoader;
 pub use pipeline::{
@@ -69,12 +74,15 @@ pub use pipeline::{
     TilemapPipelineDescriptor,
 };
 pub use plugin::TilemapPlugin;
+pub use render2d_feature::{Render2DFeature, RENDER2D_FEATURE_ID};
 pub use render_feature::{TilemapRenderFeature, TILEMAP_FEATURE_ID};
-pub use render_plugin::TilemapRenderPlugin;
+pub use render_plugin::{Render2DPlugin, TilemapRenderPlugin, TilemapRenderPrepPlugin};
 pub use render_resources::{prepare_tilemap_render_resources_system, TilemapRenderResources};
 pub use sort::encode_tilemap_sort_key;
 pub use tile_data::{ReservedTileId, TileData, TileDataLoader, EMPTY_TILE};
-pub use tilemap::{OutOfBounds, Projection, TileDataLenMismatch, Tilemap};
+pub use tilemap::{
+    iso_grid_to_local, iso_local_to_grid, OutOfBounds, Projection, TileDataLenMismatch, Tilemap,
+};
 pub use tilemap_serde::register_tilemap_descriptor;
 pub use tileset::{
     StoredTileCollision, StoredTileDef, StoredTileset, TileCollision, TileDef, Tileset,

@@ -1,0 +1,111 @@
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum DesktopTargetPlatform {
+    Fedora,
+    MacOs,
+    SteamOs,
+    Ubuntu,
+}
+
+impl DesktopTargetPlatform {
+    pub(super) fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "fedora" => Ok(Self::Fedora),
+            "macos" => Ok(Self::MacOs),
+            "steamos" => Ok(Self::SteamOs),
+            "ubuntu" => Ok(Self::Ubuntu),
+            other => Err(format!(
+                "unknown target platform '{other}'; expected fedora, steamos, ubuntu, or macos"
+            )),
+        }
+    }
+
+    pub(super) fn id(self) -> &'static str {
+        match self {
+            Self::Fedora => "fedora",
+            Self::MacOs => "macos",
+            Self::SteamOs => "steamos",
+            Self::Ubuntu => "ubuntu",
+        }
+    }
+
+    pub(super) fn is_linux(self) -> bool {
+        matches!(self, Self::Fedora | Self::SteamOs | Self::Ubuntu)
+    }
+}
+
+#[derive(Debug)]
+pub(super) struct BuildBundleOptions {
+    pub(super) clean: bool,
+    pub(super) release: bool,
+    pub(super) engine_profile: String,
+    pub(super) target_platform: Option<DesktopTargetPlatform>,
+    pub(super) help: bool,
+}
+
+impl Default for BuildBundleOptions {
+    fn default() -> Self {
+        Self {
+            clean: false,
+            release: false,
+            engine_profile: "full".to_string(),
+            target_platform: None,
+            help: false,
+        }
+    }
+}
+
+impl BuildBundleOptions {
+    pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
+        let mut options = Self::default();
+        let mut index = 0;
+        while index < args.len() {
+            let arg = &args[index];
+            match arg.as_str() {
+                "--clean" => options.clean = true,
+                "--release" => options.release = true,
+                "-h" | "--help" | "help" => options.help = true,
+                "--engine-profile" => {
+                    index += 1;
+                    let value = args
+                        .get(index)
+                        .ok_or_else(|| "--engine-profile requires a value".to_string())?;
+                    options.engine_profile = value.clone();
+                }
+                value if value.starts_with("--engine-profile=") => {
+                    options.engine_profile = value["--engine-profile=".len()..].to_string();
+                }
+                "--target-platform" => {
+                    index += 1;
+                    let value = args
+                        .get(index)
+                        .ok_or_else(|| "--target-platform requires a value".to_string())?;
+                    options.target_platform = Some(DesktopTargetPlatform::parse(value)?);
+                }
+                value if value.starts_with("--target-platform=") => {
+                    options.target_platform = Some(DesktopTargetPlatform::parse(
+                        &value["--target-platform=".len()..],
+                    )?);
+                }
+                other => return Err(format!("unknown build-bundle option '{other}'")),
+            }
+            index += 1;
+        }
+        Ok(options)
+    }
+}
+
+pub(super) fn print_build_bundle_help() {
+    println!("Usage: just build-profile <profile> [options]");
+    println!();
+    println!("Builds the Acacia bundle artifacts required by the selected package profile.");
+    println!("Profiles select packages; packages contribute CLI, managed, launcher, or editor-shell artifacts.");
+    println!("Headed macOS bundles stage target/dev-app/acacia.app.");
+    println!("Other bundles stage target/dev-bundle/acacia-<platform>.");
+    println!();
+    println!("Options:");
+    println!("  --clean                         Clean bundle build artifacts before building.");
+    println!("  --release                       Build release artifacts.");
+    println!("  --target-platform <platform>    fedora, steamos, ubuntu, or macos. Required.");
+    println!("  --engine-profile <profile>      Built-in profile id or TOML profile path. Defaults to full.");
+    println!("  -h, --help                      Show this help.");
+}

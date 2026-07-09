@@ -17,8 +17,29 @@ acacia-gpu = { path = "../acacia-gpu" }
 acacia-input = { path = "../acacia-input" }
 acacia-render = { path = "../acacia-render" }
 winit = { workspace = true, features = ["android-native-activity"] }
-wgpu = { workspace = true }
-png = "0.18"
+wgpu.workspace = true
 thiserror.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+tracing.workspace = true
+
+# Headless frame capture (env-gated ACACIA_CAPTURE_*) encodes the CPU readback
+# to PNG. Native-only: the web path renders to a live canvas, never to a file.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+png = "=0.18.1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = [
+    "Document",
+    "DomRect",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlCanvasElement",
+    "KeyboardEvent",
+    "PointerEvent",
+    "Window",
+] }
 
 [dev-dependencies]

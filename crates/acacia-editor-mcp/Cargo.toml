@@ -1,0 +1,14 @@
+[package]
+name = "acacia-editor-mcp"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "acacia-editor-mcp"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

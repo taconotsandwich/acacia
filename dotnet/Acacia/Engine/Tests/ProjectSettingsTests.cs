@@ -157,25 +157,36 @@ public class ProjectSettingsTests
     {
         var s = new AcaciaRenderPipelineAsset();
 
-        Assert.Equal("", s.default_renderer);
-        Assert.True(s.DefaultRenderer.IsEmpty);
+        Assert.Equal("", s.default_camera3d_renderer);
+        Assert.Equal("", s.default_camera2d_renderer);
+        Assert.True(s.DefaultCamera3DRenderer.IsEmpty);
+        Assert.True(s.DefaultCamera2DRenderer.IsEmpty);
 
-        var rendererId = AssetId.New();
-        s.DefaultRenderer = AssetRef<AcaciaRendererAsset>.From(rendererId);
-        Assert.Equal(rendererId.ToString(), s.default_renderer);
-        Assert.Equal(rendererId, s.DefaultRenderer.Id);
+        var renderer3DId = AssetId.New();
+        s.DefaultCamera3DRenderer = AssetRef<AcaciaRenderer3DAsset>.From(renderer3DId);
+        Assert.Equal(renderer3DId.ToString(), s.default_camera3d_renderer);
+        Assert.Equal(renderer3DId, s.DefaultCamera3DRenderer.Id);
+        Assert.Equal(renderer3DId, s.DefaultRendererFor(AcaciaRenderSourceKind.Camera3D).Id);
 
-        s.DefaultRenderer = AssetRef<AcaciaRendererAsset>.Empty;
-        Assert.Equal("", s.default_renderer);
+        var renderer2DId = AssetId.New();
+        s.DefaultCamera2DRenderer = AssetRef<AcaciaRenderer2DAsset>.From(renderer2DId);
+        Assert.Equal(renderer2DId.ToString(), s.default_camera2d_renderer);
+        Assert.Equal(renderer2DId, s.DefaultCamera2DRenderer.Id);
+        Assert.Equal(renderer2DId, s.DefaultRendererFor(AcaciaRenderSourceKind.Camera2D).Id);
+
+        s.DefaultCamera3DRenderer = AssetRef<AcaciaRenderer3DAsset>.Empty;
+        s.DefaultCamera2DRenderer = AssetRef<AcaciaRenderer2DAsset>.Empty;
+        Assert.Equal("", s.default_camera3d_renderer);
+        Assert.Equal("", s.default_camera2d_renderer);
     }
 
     [Fact]
-    public void AcaciaRendererAsset_DefaultValues()
+    public void AcaciaRenderer3DAsset_DefaultValues()
     {
-        var s = new AcaciaRendererAsset();
+        var s = new AcaciaRenderer3DAsset();
 
-        Assert.Equal(AcaciaRenderingPath.Forward, s.rendering_path);
-        Assert.Equal(AcaciaRenderingPath.Forward, s.RenderingPath);
+        Assert.Equal(AcaciaRenderer3DPath.Forward, s.rendering_path);
+        Assert.Equal(AcaciaRenderer3DPath.Forward, s.RenderingPath);
         Assert.Equal(1.0f, s.render_scale, 5);
         Assert.Equal(1.0f, s.RenderScale, 5);
         Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba16Float, s.hdr_format);
@@ -192,13 +203,13 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_TypedApiWrapsSerializedFields()
+    public void AcaciaRenderer3DAsset_TypedApiWrapsSerializedFields()
     {
         var gbufferId = AssetId.New();
         var tonemapId = AssetId.New();
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderingPath.Deferred,
+            RenderingPath = AcaciaRenderer3DPath.Deferred,
             RenderScale = 0.5f,
             HdrFormat = AcaciaHdrRenderTargetFormat.Rgba32Float,
             LdrFormat = AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb,
@@ -210,7 +221,7 @@ public class ProjectSettingsTests
             AssetRef<AcaciaRendererFeatureAsset>.From(gbufferId),
             AssetRef<AcaciaRendererFeatureAsset>.From(tonemapId));
 
-        Assert.Equal(AcaciaRenderingPath.Deferred, s.rendering_path);
+        Assert.Equal(AcaciaRenderer3DPath.Deferred, s.rendering_path);
         Assert.Equal(0.5f, s.render_scale, 5);
         Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba32Float, s.hdr_format);
         Assert.Equal(AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb, s.ldr_format);
@@ -224,9 +235,9 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ToPipelineConfigTomlSerializesRenderTargetSettings()
+    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlSerializesRenderTargetSettings()
     {
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             render_scale = 0.75f,
             hdr_format = AcaciaHdrRenderTargetFormat.Rg11B10Ufloat,
@@ -235,18 +246,18 @@ public class ProjectSettingsTests
         };
 
         Assert.Equal(
-            "type = \"AcaciaRendererAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 0.75\nhdr_format = \"rg11b10_ufloat\"\nldr_format = \"bgra8_unorm\"\ndepth_format = \"depth24_plus\"\nsample_count = 1\n",
+            "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 0.75\nhdr_format = \"rg11b10_ufloat\"\nldr_format = \"bgra8_unorm\"\ndepth_format = \"depth24_plus\"\nsample_count = 1\n",
             s.ToPipelineConfigToml());
     }
 
     [Theory]
-    [InlineData(AcaciaRenderingPath.Forward, 0)]
-    [InlineData(AcaciaRenderingPath.ForwardPlus, 1)]
-    [InlineData(AcaciaRenderingPath.Deferred, 2)]
-    public void AcaciaRendererAsset_ToPipelineConfigTomlEmitsRenderingPath(
-        AcaciaRenderingPath path, int expected)
+    [InlineData(AcaciaRenderer3DPath.Forward, 0)]
+    [InlineData(AcaciaRenderer3DPath.ForwardPlus, 1)]
+    [InlineData(AcaciaRenderer3DPath.Deferred, 2)]
+    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlEmitsRenderingPath(
+        AcaciaRenderer3DPath path, int expected)
     {
-        var s = new AcaciaRendererAsset { RenderingPath = path };
+        var s = new AcaciaRenderer3DAsset { RenderingPath = path };
 
         Assert.Contains(
             $"rendering_path = {expected}\n",
@@ -254,7 +265,7 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ToPipelineConfigTomlPreservesOrderAndEnabledState()
+    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlPreservesOrderAndEnabledState()
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
@@ -265,18 +276,18 @@ public class ProjectSettingsTests
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\nenabled = false\norder = 2");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { compositeId.ToString(), opaqueId.ToString() },
         };
 
         Assert.Equal(
-            "type = \"AcaciaRendererAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::opaque_unlit\"\nenabled = true\n\n[[features]]\nid = \"acacia::composite\"\nenabled = false\n",
+            "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::opaque_unlit\"\nenabled = true\n\n[[features]]\nid = \"acacia::composite\"\nenabled = false\n",
             s.ToPipelineConfigToml());
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ToPipelineConfigTomlUsesFeatureAssetsAndSettings()
+    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlUsesFeatureAssetsAndSettings()
     {
         DataBridge.ClearCache();
         var shadowId = AssetId.New();
@@ -287,18 +298,18 @@ public class ProjectSettingsTests
         LoadDataAsset(
             tonemapId.ToString(),
             "type = \"AcaciaTonemapFeature\"\nenabled = false\norder = 2\nexposure = 1.25\ncontrast = 0.9");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { tonemapId.ToString(), shadowId.ToString() },
         };
 
         Assert.Equal(
-            "type = \"AcaciaRendererAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::shadow_csm\"\nenabled = true\nsettings = { atlas_size = 2048, cascade_count = 2, max_distance = 100, depth_bias = 0.005, slope_bias = 1.5, normal_bias = 0.02, filter_radius = 1, cascade_split_lambda = 0.5, quality = 1 }\n\n[[features]]\nid = \"acacia::tonemap\"\nenabled = false\nsettings = { exposure = 1.25, contrast = 0.9 }\n",
+            "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::shadow_csm\"\nenabled = true\nsettings = { atlas_size = 2048, cascade_count = 2, max_distance = 100, depth_bias = 0.005, slope_bias = 1.5, normal_bias = 0.02, filter_radius = 1, cascade_split_lambda = 0.5, quality = 1 }\n\n[[features]]\nid = \"acacia::tonemap\"\nenabled = false\nsettings = { exposure = 1.25, contrast = 0.9 }\n",
             s.ToPipelineConfigToml());
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ToPipelineConfigTomlSerializesShadowAndTonemapSettings()
+    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlSerializesShadowAndTonemapSettings()
     {
         DataBridge.ClearCache();
         var shadowId = AssetId.New();
@@ -309,25 +320,25 @@ public class ProjectSettingsTests
         LoadDataAsset(
             tonemapId.ToString(),
             "type = \"AcaciaTonemapFeature\"\nexposure = 1.5\ncontrast = 1.2\norder = 1");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { shadowId.ToString(), tonemapId.ToString() },
         };
 
         Assert.Equal(
-            "type = \"AcaciaRendererAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::shadow_csm\"\nenabled = true\nsettings = { atlas_size = 4096, cascade_count = 3, max_distance = 250, depth_bias = 0.01, slope_bias = 0.02, normal_bias = 0.03, filter_radius = 2, cascade_split_lambda = 0.75, quality = 2 }\n\n[[features]]\nid = \"acacia::tonemap\"\nenabled = true\nsettings = { exposure = 1.5, contrast = 1.2 }\n",
+            "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::shadow_csm\"\nenabled = true\nsettings = { atlas_size = 4096, cascade_count = 3, max_distance = 250, depth_bias = 0.01, slope_bias = 0.02, normal_bias = 0.03, filter_radius = 2, cascade_split_lambda = 0.75, quality = 2 }\n\n[[features]]\nid = \"acacia::tonemap\"\nenabled = true\nsettings = { exposure = 1.5, contrast = 1.2 }\n",
             s.ToPipelineConfigToml());
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ToPipelineConfigTomlSerializesNativePostFeature()
+    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlSerializesNativePostFeature()
     {
         DataBridge.ClearCache();
         var bloomId = AssetId.New();
         LoadDataAsset(
             bloomId.ToString(),
             "type = \"AcaciaBloomFeature\"\nthreshold = 1.25\nintensity = 0.9\nscatter = 0.35\nmax_iterations = 5");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { bloomId.ToString() },
         };
@@ -339,7 +350,70 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ToPipelineConfigTomlSerializesIndirectDrawFeature()
+    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlSerializesSkyboxCubemapSettings()
+    {
+        DataBridge.ClearCache();
+        var skyboxId = AssetId.New();
+        LoadDataAsset(
+            skyboxId.ToString(),
+            "type = \"AcaciaSkyboxFeature\"\nintensity = 1.5\nface_px = \"project://assets/sky/px.png\"\nface_nx = \"project://assets/sky/nx.png\"\nface_py = \"project://assets/sky/py.png\"\nface_ny = \"project://assets/sky/ny.png\"\nface_pz = \"project://assets/sky/pz.png\"\nface_nz = \"project://assets/sky/nz.png\"");
+        var s = new AcaciaRenderer3DAsset
+        {
+            feature_assets = new[] { skyboxId.ToString() },
+        };
+
+        var toml = s.ToPipelineConfigToml();
+
+        Assert.Contains("id = \"acacia::skybox\"", toml, StringComparison.Ordinal);
+        Assert.Contains(
+            "settings = { intensity = 1.5, face_px = \"project://assets/sky/px.png\", face_nx = \"project://assets/sky/nx.png\", face_py = \"project://assets/sky/py.png\", face_ny = \"project://assets/sky/ny.png\", face_pz = \"project://assets/sky/pz.png\", face_nz = \"project://assets/sky/nz.png\" }",
+            toml,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlOmitsUnsetSkyboxFaces()
+    {
+        DataBridge.ClearCache();
+        var skyboxId = AssetId.New();
+        LoadDataAsset(
+            skyboxId.ToString(),
+            "type = \"AcaciaSkyboxFeature\"");
+        var s = new AcaciaRenderer3DAsset
+        {
+            feature_assets = new[] { skyboxId.ToString() },
+        };
+
+        var toml = s.ToPipelineConfigToml();
+
+        Assert.Contains("id = \"acacia::skybox\"", toml, StringComparison.Ordinal);
+        Assert.Contains("settings = { intensity = 1 }", toml, StringComparison.Ordinal);
+        Assert.DoesNotContain("face_px", toml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AcaciaSkyboxFeature_ValidateRejectsPartialFacesAndBadIntensity()
+    {
+        DataBridge.ClearCache();
+        var skyboxId = AssetId.New();
+        LoadDataAsset(
+            skyboxId.ToString(),
+            "type = \"AcaciaSkyboxFeature\"\nintensity = -1.0\nface_px = \"project://assets/sky/px.png\"");
+        var s = new AcaciaRenderer3DAsset
+        {
+            feature_assets = new[] { skyboxId.ToString() },
+        };
+
+        var diagnostics = s.Validate();
+
+        Assert.Contains(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("intensity", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("face_nx", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("face_nz", StringComparison.Ordinal));
+        Assert.DoesNotContain(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("'face_px'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlSerializesIndirectDrawFeature()
     {
         DataBridge.ClearCache();
         var indirectId = AssetId.New();
@@ -358,7 +432,7 @@ public class ProjectSettingsTests
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 3");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             feature_assets = new[]
             {
@@ -378,16 +452,16 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderPipeline_LoadProjectRenderer_ThrowsWhenUnset()
+    public void AcaciaRenderPipeline_LoadProjectCameraRenderer_ThrowsWhenUnset()
     {
         DataBridge.ClearCache();
 
         Assert.Throws<InvalidOperationException>(
-            () => AcaciaRenderPipeline.LoadProjectRenderer());
+            () => AcaciaRenderPipeline.LoadProjectCameraRenderer(AcaciaRenderSourceKind.Camera3D));
     }
 
     [Fact]
-    public void AcaciaRenderPipeline_LoadProjectRenderer_LoadsConfiguredRenderer()
+    public void AcaciaRenderPipeline_LoadProjectCameraRenderer_LoadsConfiguredRenderer()
     {
         DataBridge.ClearCache();
         var rendererId = AssetId.New();
@@ -401,19 +475,19 @@ public class ProjectSettingsTests
             "type = \"AcaciaTonemapFeature\"\norder = 1");
         LoadDataAsset(
             rendererId.ToString(),
-            $"type = \"AcaciaRendererAsset\"\nfeature_assets = [\"{gbufferId}\", \"{tonemapId}\"]");
+            $"type = \"AcaciaRenderer3DAsset\"\nfeature_assets = [\"{gbufferId}\", \"{tonemapId}\"]");
         LoadDataAsset(
             "settings://render_pipeline",
-            $"type = \"AcaciaRenderPipelineAsset\"\ndefault_renderer = \"{rendererId}\"");
+            $"type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"{rendererId}\"");
 
-        var renderer = AcaciaRenderPipeline.LoadProjectRenderer();
+        var renderer = AcaciaRenderPipeline.LoadProjectCameraRenderer(AcaciaRenderSourceKind.Camera3D);
 
         Assert.Equal(rendererId, renderer.Id);
         Assert.Equal(new[] { gbufferId.ToString(), tonemapId.ToString() }, renderer.feature_assets);
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ValidateAcceptsForwardFeatureSet()
+    public void AcaciaRenderer3DAsset_ValidateAcceptsForwardFeatureSet()
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
@@ -428,7 +502,7 @@ public class ProjectSettingsTests
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 2");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
@@ -437,7 +511,87 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ValidateAcceptsForwardPlusFeatureSet()
+    public void AcaciaRenderer2DAsset_ValidateAccepts2DFeatureSet()
+    {
+        DataBridge.ClearCache();
+        var render2dId = AssetId.New();
+        var overlayId = AssetId.New();
+        var compositeId = AssetId.New();
+        LoadDataAsset(
+            render2dId.ToString(),
+            "type = \"AcaciaRender2DFeature\"");
+        LoadDataAsset(
+            compositeId.ToString(),
+            "type = \"AcaciaCompositeFeature\"\norder = 1");
+        LoadDataAsset(
+            overlayId.ToString(),
+            "type = \"AcaciaUiOverlayFeature\"\norder = 2");
+        var s = new AcaciaRenderer2DAsset
+        {
+            feature_assets = new[] { render2dId.ToString(), compositeId.ToString(), overlayId.ToString() },
+        };
+
+        Assert.Empty(s.Validate());
+    }
+
+    [Fact]
+    public void AcaciaRenderer2DAsset_ValidateRejectsWorldUiWithoutDepth()
+    {
+        DataBridge.ClearCache();
+        var render2dId = AssetId.New();
+        var worldUiId = AssetId.New();
+        var compositeId = AssetId.New();
+        LoadDataAsset(
+            render2dId.ToString(),
+            "type = \"AcaciaRender2DFeature\"");
+        LoadDataAsset(
+            worldUiId.ToString(),
+            "type = \"AcaciaUiWorldSpaceFeature\"\norder = 1");
+        LoadDataAsset(
+            compositeId.ToString(),
+            "type = \"AcaciaCompositeFeature\"\norder = 2");
+        var s = new AcaciaRenderer2DAsset
+        {
+            feature_assets = new[] { render2dId.ToString(), worldUiId.ToString(), compositeId.ToString() },
+        };
+
+        Assert.Contains(s.Validate(), d => d.Code == "ACRP109" && d.Message.Contains("depth:depth", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AcaciaRenderer3DAsset_ValidateRejects2DOnlyFeature()
+    {
+        DataBridge.ClearCache();
+        var render2dId = AssetId.New();
+        LoadDataAsset(
+            render2dId.ToString(),
+            "type = \"AcaciaRender2DFeature\"");
+        var s = new AcaciaRenderer3DAsset
+        {
+            feature_assets = new[] { render2dId.ToString() },
+        };
+
+        Assert.Contains(s.Validate(), d => d.Code == "ACRP113" && d.Message.Contains("2D-only", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AcaciaRenderer2DAsset_ValidateRejects3DOnlyFeature()
+    {
+        DataBridge.ClearCache();
+        var opaqueId = AssetId.New();
+        LoadDataAsset(
+            opaqueId.ToString(),
+            "type = \"AcaciaOpaqueFeature\"");
+        var s = new AcaciaRenderer2DAsset
+        {
+            feature_assets = new[] { opaqueId.ToString() },
+        };
+
+        Assert.Contains(s.Validate(), d => d.Code == "ACRP113" && d.Message.Contains("3D-only", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AcaciaRenderer3DAsset_ValidateAcceptsForwardPlusFeatureSet()
     {
         DataBridge.ClearCache();
         var forwardPlusId = AssetId.New();
@@ -456,9 +610,9 @@ public class ProjectSettingsTests
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 3");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderingPath.ForwardPlus,
+            RenderingPath = AcaciaRenderer3DPath.ForwardPlus,
             feature_assets = new[] { forwardPlusId.ToString(), opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
 
@@ -466,7 +620,7 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ValidateRejectsForwardPlusMissingOrWrongOrder()
+    public void AcaciaRenderer3DAsset_ValidateRejectsForwardPlusMissingOrWrongOrder()
     {
         DataBridge.ClearCache();
         var forwardPlusId = AssetId.New();
@@ -486,14 +640,14 @@ public class ProjectSettingsTests
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 2");
 
-        var missing = new AcaciaRendererAsset
+        var missing = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderingPath.ForwardPlus,
+            RenderingPath = AcaciaRenderer3DPath.ForwardPlus,
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
-        var wrongOrder = new AcaciaRendererAsset
+        var wrongOrder = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderingPath.ForwardPlus,
+            RenderingPath = AcaciaRenderer3DPath.ForwardPlus,
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString(), forwardPlusId.ToString() },
         };
 
@@ -502,7 +656,7 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ValidateForAdditiveMergeAcceptsPartialDeferredAsset()
+    public void AcaciaRenderer3DAsset_ValidateForAdditiveMergeAcceptsPartialDeferredAsset()
     {
         // A deferred renderer that only layers a post-process (bloom) onto the
         // plugin baseline: it intentionally omits gbuffer/deferred_lighting (the
@@ -514,9 +668,9 @@ public class ProjectSettingsTests
         LoadDataAsset(
             bloomId.ToString(),
             "type = \"AcaciaBloomFeature\"\norder = 2\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderingPath.Deferred,
+            RenderingPath = AcaciaRenderer3DPath.Deferred,
             feature_assets = new[] { bloomId.ToString() },
         };
 
@@ -525,7 +679,7 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ValidateForAdditiveMergeStillRejectsInvalidFeatureSettings()
+    public void AcaciaRenderer3DAsset_ValidateForAdditiveMergeStillRejectsInvalidFeatureSettings()
     {
         // Intrinsic per-feature validity is still enforced in additive mode --
         // only the self-completeness/whole-pipeline-ordering checks are dropped.
@@ -534,9 +688,9 @@ public class ProjectSettingsTests
         LoadDataAsset(
             bloomId.ToString(),
             "type = \"AcaciaBloomFeature\"\nthreshold = -1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderingPath.Deferred,
+            RenderingPath = AcaciaRenderer3DPath.Deferred,
             feature_assets = new[] { bloomId.ToString() },
         };
 
@@ -544,7 +698,7 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ValidateAcceptsNativePostFeatureSet()
+    public void AcaciaRenderer3DAsset_ValidateAcceptsNativePostFeatureSet()
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
@@ -571,7 +725,7 @@ public class ProjectSettingsTests
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 5");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             feature_assets = new[]
             {
@@ -590,7 +744,7 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ValidateRejectsInvalidAdvancedPostSettings()
+    public void AcaciaRenderer3DAsset_ValidateRejectsInvalidAdvancedPostSettings()
     {
         DataBridge.ClearCache();
         var colorGradingId = AssetId.New();
@@ -606,15 +760,15 @@ public class ProjectSettingsTests
             taaId.ToString(),
             "type = \"AcaciaAntiAliasingFeature\"\nmode = 3");
 
-        var colorDiagnostics = new AcaciaRendererAsset
+        var colorDiagnostics = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { colorGradingId.ToString() },
         }.Validate();
-        var smaaDiagnostics = new AcaciaRendererAsset
+        var smaaDiagnostics = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { smaaId.ToString() },
         }.Validate();
-        var taaDiagnostics = new AcaciaRendererAsset
+        var taaDiagnostics = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { taaId.ToString() },
         }.Validate();
@@ -626,7 +780,7 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ToPipelineConfigTomlSerializesDisabledNativePostFeatures()
+    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlSerializesDisabledNativePostFeatures()
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
@@ -637,7 +791,7 @@ public class ProjectSettingsTests
         LoadDataAsset(
             bloomId.ToString(),
             "type = \"AcaciaBloomFeature\"\nenabled = false\norder = 1");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { opaqueId.ToString(), bloomId.ToString() },
         };
@@ -650,14 +804,14 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ToPipelineConfigTomlRejectsEnabledUnsupportedFeature()
+    public void AcaciaRenderer3DAsset_ToPipelineConfigTomlRejectsEnabledUnsupportedFeature()
     {
         DataBridge.ClearCache();
         var skinnedId = AssetId.New();
         LoadDataAsset(
             skinnedId.ToString(),
             "type = \"AcaciaSkinnedMeshFeature\"\nenabled = true");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { skinnedId.ToString() },
         };
@@ -670,7 +824,7 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ValidateAcceptsDeferredFeatureSet()
+    public void AcaciaRenderer3DAsset_ValidateAcceptsDeferredFeatureSet()
     {
         DataBridge.ClearCache();
         var gbufferId = AssetId.New();
@@ -689,9 +843,9 @@ public class ProjectSettingsTests
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 3");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
-            rendering_path = AcaciaRenderingPath.Deferred,
+            rendering_path = AcaciaRenderer3DPath.Deferred,
             feature_assets = new[] { gbufferId.ToString(), lightingId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
 
@@ -704,14 +858,14 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ValidateRejectsMissingPathFeature()
+    public void AcaciaRenderer3DAsset_ValidateRejectsMissingPathFeature()
     {
         DataBridge.ClearCache();
         var tonemapId = AssetId.New();
         LoadDataAsset(
             tonemapId.ToString(),
             "type = \"AcaciaTonemapFeature\"");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { tonemapId.ToString() },
         };
@@ -722,7 +876,7 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ValidateRejectsBrokenFeatureOrder()
+    public void AcaciaRenderer3DAsset_ValidateRejectsBrokenFeatureOrder()
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
@@ -737,7 +891,7 @@ public class ProjectSettingsTests
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 3");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
@@ -748,14 +902,14 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ValidateRejectsDuplicateAndInvalidEntries()
+    public void AcaciaRenderer3DAsset_ValidateRejectsDuplicateAndInvalidEntries()
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
         LoadDataAsset(
             opaqueId.ToString(),
             "type = \"AcaciaOpaqueFeature\"\norder = -1");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             render_scale = 0.0f,
             sample_count = 4,
@@ -772,9 +926,9 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ValidateRejectsInvalidMsaaSampleCount()
+    public void AcaciaRenderer3DAsset_ValidateRejectsInvalidMsaaSampleCount()
     {
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             sample_count = 3,
         };
@@ -785,14 +939,14 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset_ValidateRejectsInvalidFeatureSettings()
+    public void AcaciaRenderer3DAsset_ValidateRejectsInvalidFeatureSettings()
     {
         DataBridge.ClearCache();
         var shadowId = AssetId.New();
         LoadDataAsset(
             shadowId.ToString(),
             "type = \"AcaciaShadowFeature\"\ncascade_count = 9\nmax_distance = -1");
-        var s = new AcaciaRendererAsset
+        var s = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { shadowId.ToString() },
         };
@@ -825,6 +979,7 @@ public class ProjectSettingsTests
             new AcaciaColorGradingFeature(),
             new AcaciaAntiAliasingFeature(),
             new AcaciaTonemapFeature(),
+            new AcaciaRender2DFeature(),
             new AcaciaUiOverlayFeature(),
             new AcaciaUiScreenCameraFeature(),
             new AcaciaUiWorldSpaceFeature(),
@@ -856,6 +1011,7 @@ public class ProjectSettingsTests
                 AcaciaRenderFeatureIds.ColorGrading,
                 AcaciaRenderFeatureIds.AntiAliasing,
                 AcaciaRenderFeatureIds.Tonemap,
+                AcaciaRenderFeatureIds.Render2D,
                 AcaciaRenderFeatureIds.UiOverlay,
                 AcaciaRenderFeatureIds.UiScreenCamera,
                 AcaciaRenderFeatureIds.UiWorldSpace,
@@ -880,6 +1036,7 @@ public class ProjectSettingsTests
         Assert.True(new AcaciaColorGradingFeature().IsNativeBacked);
         Assert.True(new AcaciaAntiAliasingFeature().IsNativeBacked);
         Assert.True(new AcaciaTonemapFeature().IsNativeBacked);
+        Assert.True(new AcaciaRender2DFeature().IsNativeBacked);
         Assert.True(new AcaciaUiOverlayFeature().IsNativeBacked);
         Assert.True(new AcaciaUiScreenCameraFeature().IsNativeBacked);
         Assert.True(new AcaciaUiWorldSpaceFeature().IsNativeBacked);

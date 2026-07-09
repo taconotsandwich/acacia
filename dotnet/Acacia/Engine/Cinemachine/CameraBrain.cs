@@ -59,7 +59,7 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     /// The camera this brain drives. When null (the default) the brain drives the
     /// engine's main camera (<see cref="Camera3D.Main"/> -- the highest-priority enabled
     /// base camera). Set this to drive a specific camera instead, e.g. a split-screen
-    /// viewport camera or a render-to-texture camera, so a scene can run more than one
+    /// viewport camera or a render-to-texture camera, so a world can run more than one
     /// brain at once.
     /// </summary>
     public Camera3D? TargetCamera;

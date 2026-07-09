@@ -254,7 +254,7 @@ mod tests {
     fn snapshot_merged_catalog_keys() {
         let mut project_reg = AssetRegistry::new();
         project_reg.register("player_model");
-        project_reg.register("main_scene");
+        project_reg.register("main_world");
 
         let mut pkg_reg = AssetRegistry::new();
         pkg_reg.register("bloom_shader");

@@ -59,5 +59,54 @@ public partial class DynamicScript : AcaciaScript
 /// <summary>Script with an authored asset reference.</summary>
 public partial class AssetRefScript : AcaciaScript
 {
-    [SerializeField] private AssetRef<NodeAsset> _prefab;
+    [SerializeField] private AssetRef<NodeAsset> _node_asset;
+}
+
+/// <summary>Data asset mirroring BrowserQuest's WeaponStatsData -- scalar fields.</summary>
+public class WeaponStatsData : AcaciaData
+{
+    public string kind = "";
+    public int level = 1;
+    public int power = 1;
+}
+
+/// <summary>Data asset with a string array -- mirrors DialogData.lines.</summary>
+public class DialogData : AcaciaData
+{
+    public string kind = "";
+    public string[] lines = System.Array.Empty<string>();
+}
+
+/// <summary>Data asset exercising every supported scalar/array/enum data field,
+/// plus an AssetRef field harvested as a typed `assetRef` manifest entry and
+/// loaded via AssetRef&lt;T&gt;.TryParse in the runtime populate delegate.</summary>
+public enum LootRarity { Common, Rare, Epic }
+public class AllDataTypes : AcaciaData
+{
+    public int intField;
+    public float floatField;
+    public double doubleField;
+    public bool boolField;
+    public long longField;
+    public byte byteField;
+    public string stringField = "";
+    public Vector2 vec2Field;
+    public Vector3 vec3Field;
+    public Vector4 vec4Field;
+    public Quaternion quatField;
+    public LootRarity rarity;
+    public int[] intArray = System.Array.Empty<int>();
+    public long[] longArray = System.Array.Empty<long>();
+    public float[] floatArray = System.Array.Empty<float>();
+    public string[] stringArray = System.Array.Empty<string>();
+    // AssetRef is harvested as a typed `assetRef` manifest entry (asset_type
+    // keyed by the "Node" catalog type) and converted via AssetRef<NodeAsset>.TryParse.
+    public AssetRef<NodeAsset> nodeAsset;
+}
+
+/// <summary>Abstract data base -- must be excluded from the manifest (no TOML
+/// type header is ever written for a non-instantiable type).</summary>
+public abstract class AbstractData : AcaciaData
+{
+    public int shared;
 }

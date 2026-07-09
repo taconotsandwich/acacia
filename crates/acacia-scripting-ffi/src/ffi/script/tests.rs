@@ -1,0 +1,1121 @@
+use acacia_ecs::world::World;
+use acacia_scripting_core::script_host::ScriptTypeId;
+use acacia_scripting_core::script_type_map::ScriptTypeMap;
+use acacia_scripting_core::{DynamicFieldEncoding, DynamicScriptFields, PendingScriptFields};
+
+use super::*;
+use acacia_scripting_core::dispatch::ScriptDispatcher;
+use acacia_scripting_core::ffi::entity::acacia_entity_create;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::field_map::{
+    dynamic_binary_to_toml, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
+    FieldMapResource, DYNAMIC_TAG_STRING, VERSION,
+};
+use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
+use std::fs::File;
+use std::io::Write;
+use std::path::PathBuf;
+
+const TYPE_ID: FfiScriptTypeId = FfiScriptTypeId(42);
+const GC_HANDLE: FfiGCHandle = FfiGCHandle(0xDEAD);
+
+fn setup_world() -> World {
+    let mut world = World::new();
+    world.insert_resource(ScriptDispatcher::new());
+    world
+}
+
+fn register_type(type_id: FfiScriptTypeId) -> StatusCode {
+    let name = "TestScript";
+    unsafe { acacia_script_register_type(type_id, name.as_ptr(), name.len() as i32, 0xFF) }
+}
+
+#[test]
+fn pending_script_blob_matches_full_or_simple_type_name() {
+    let mut world = setup_world();
+    let entity = world.spawn();
+    let mut pending = PendingScriptFields::default();
+    pending
+        .scripts
+        .insert("TestScript".to_string(), b"speed = 3.5\n".to_vec());
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    world.add_component(entity, pending);
+
+    assert_eq!(
+        pending_script_blob(&world, entity, "Game.Scripts.TestScript"),
+        Some(b"speed = 3.5\n".to_vec())
+    );
+    assert_eq!(
+        pending_script_blob(&world, entity, "TestScript"),
+        Some(b"speed = 3.5\n".to_vec())
+    );
+}
+
+fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
+    let mut data = Vec::new();
+    data.extend_from_slice(b"ACSF");
+    data.extend_from_slice(&VERSION.to_le_bytes());
+    data.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+
+    for entry in entries {
+        data.extend_from_slice(&entry.type_id.to_le_bytes());
+        data.extend_from_slice(&entry.blob_size.to_le_bytes());
+        data.extend_from_slice(&entry.blob_alignment.to_le_bytes());
+        data.extend_from_slice(&(entry.fields.len() as u16).to_le_bytes());
+
+        for field in &entry.fields {
+            data.push(field.type_tag);
+            data.extend_from_slice(&field.ecs_offset.to_le_bytes());
+            let name_bytes = field.name.as_bytes();
+            data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+            data.extend_from_slice(name_bytes);
+        }
+
+        data.extend_from_slice(&(entry.dynamic_fields.len() as u16).to_le_bytes());
+        for field in &entry.dynamic_fields {
+            data.push(field.kind as u8);
+            data.push(field.element_tag);
+            data.push(field.key_tag);
+            data.push(field.value_tag);
+            let name_bytes = field.name.as_bytes();
+            data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+            data.extend_from_slice(name_bytes);
+        }
+    }
+
+    data
+}
+
+fn write_field_map(entries: &[FieldBlobEntry]) -> PathBuf {
+    let mut path = std::env::temp_dir();
+    path.push(format!(
+        "acacia_field_map_test_{}.bin",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+
+    let data = build_field_map_bin(entries);
+    let mut file = File::create(&path).expect("failed to create temporary field_map.bin");
+    file.write_all(&data)
+        .expect("failed to write temporary field_map.bin");
+    path
+}
+
+fn call_field_map_load(path: &PathBuf) -> StatusCode {
+    let bytes = path.to_string_lossy().as_bytes().to_vec();
+    unsafe { acacia_field_map_load(bytes.as_ptr(), bytes.len() as i32) }
+}
+
+fn field_map_layout(user_field_size: usize, requested_alignment: usize) -> (usize, usize) {
+    let total_blob_size = align_up(user_field_size, requested_alignment).unwrap();
+    (requested_alignment, total_blob_size)
+}
+
+#[test]
+fn register_type_success() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let status = register_type(TYPE_ID);
+    assert_eq!(status, StatusCode::Ok);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn register_field_blob_aligns_user_field_size() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let status = acacia_script_register_field_blob(TYPE_ID, 1, 16);
+    assert_eq!(status, StatusCode::Ok);
+
+    let tid = ScriptTypeId::from(TYPE_ID);
+    let map = world.resource::<ScriptTypeMap>();
+    let blob_id = map
+        .field_blob_component_id(tid)
+        .expect("field blob should be registered");
+    assert_eq!(map.user_field_size(tid), 1);
+    // 1 user-field byte rounded up to the 16-byte requested alignment.
+    assert_eq!(map.field_blob_size(tid), 16);
+
+    let layout = world
+        .component_registry()
+        .get(blob_id)
+        .expect("blob component must exist")
+        .layout;
+    assert_eq!(layout.size(), 16);
+    assert_eq!(layout.align(), 16);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn register_field_blob_zero_size_registers_no_component() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let status = acacia_script_register_field_blob(TYPE_ID, 0, 16);
+    assert_eq!(status, StatusCode::Ok);
+
+    let tid = ScriptTypeId::from(TYPE_ID);
+    let map = world.resource::<ScriptTypeMap>();
+    assert_eq!(map.field_blob_component_id(tid), None);
+    assert_eq!(map.field_blob_size(tid), 0);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn register_type_null_ptr_returns_invalid_argument() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let status = unsafe { acacia_script_register_type(TYPE_ID, std::ptr::null(), 0, 0xFF) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn register_type_negative_len_returns_invalid_argument() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let name = "x";
+    let status = unsafe { acacia_script_register_type(TYPE_ID, name.as_ptr(), -1, 0xFF) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn field_map_load_before_register_uses_layout_and_name_lookup() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entry = FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 12,
+        blob_alignment: 16,
+        fields: Vec::new(),
+        dynamic_fields: Vec::new(),
+    };
+    let path = write_field_map(std::slice::from_ref(&entry));
+    let status = call_field_map_load(&path);
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(status, StatusCode::Ok);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let tid = ScriptTypeId::from(TYPE_ID);
+    let (expected_align, expected_total) = field_map_layout(12, 16);
+    let map = world.resource::<ScriptTypeMap>();
+    assert_eq!(map.user_field_size(tid), 12);
+    assert_eq!(map.field_blob_size(tid), expected_total);
+
+    let blob_id = map
+        .field_blob_component_id(tid)
+        .expect("field blob should be registered from field map");
+    let layout = world
+        .component_registry()
+        .get(blob_id)
+        .expect("blob component must exist")
+        .layout;
+    assert_eq!(layout.size(), expected_total);
+    assert_eq!(layout.align(), expected_align);
+
+    let field_map = world.resource::<FieldMapResource>();
+    assert!(field_map.get_by_name("TestScript").is_some());
+
+    clear_world_ptr();
+}
+
+#[test]
+fn field_map_load_after_register_updates_layout() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let tid = ScriptTypeId::from(TYPE_ID);
+    assert_eq!(world.resource::<ScriptTypeMap>().user_field_size(tid), 0);
+
+    let entry = FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 7,
+        blob_alignment: 32,
+        fields: Vec::new(),
+        dynamic_fields: Vec::new(),
+    };
+    let path = write_field_map(std::slice::from_ref(&entry));
+    let status = call_field_map_load(&path);
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(status, StatusCode::Ok);
+
+    let (_, expected_total) = field_map_layout(7, 32);
+    let map = world.resource::<ScriptTypeMap>();
+    assert_eq!(map.user_field_size(tid), 7);
+    assert_eq!(map.field_blob_size(tid), expected_total);
+    assert!(world
+        .resource::<FieldMapResource>()
+        .get_by_name("TestScript")
+        .is_some());
+
+    clear_world_ptr();
+}
+
+#[test]
+fn register_type_no_world_returns_internal_error() {
+    clear_world_ptr();
+    let status = register_type(TYPE_ID);
+    assert_eq!(status, StatusCode::InternalError);
+}
+
+#[test]
+fn attach_without_registered_type_returns_script_not_found() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+    let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    assert_eq!(status, StatusCode::ScriptNotFound);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_success() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    assert_eq!(status, StatusCode::Ok);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn set_get_dynamic_field_round_trips_for_attached_script() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let field_name = "Label";
+    let payload = b"hello dynamic";
+    let status = unsafe {
+        acacia_script_set_dynamic_field(
+            entity,
+            TYPE_ID,
+            field_name.as_ptr(),
+            field_name.len() as i32,
+            DynamicFieldEncoding::Binary as u8,
+            payload.as_ptr(),
+            payload.len() as i32,
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
+
+    let mut encoding = 0u8;
+    let mut required_len = 0i32;
+    let status = unsafe {
+        acacia_script_get_dynamic_field(
+            entity,
+            TYPE_ID,
+            field_name.as_ptr(),
+            field_name.len() as i32,
+            &mut encoding,
+            std::ptr::null_mut(),
+            0,
+            &mut required_len,
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(encoding, DynamicFieldEncoding::Binary as u8);
+    assert_eq!(required_len, payload.len() as i32);
+
+    let mut out = vec![0u8; required_len as usize];
+    let status = unsafe {
+        acacia_script_get_dynamic_field(
+            entity,
+            TYPE_ID,
+            field_name.as_ptr(),
+            field_name.len() as i32,
+            &mut encoding,
+            out.as_mut_ptr(),
+            out.len() as i32,
+            &mut required_len,
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(out, payload);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn get_dynamic_field_rejects_small_output_buffer() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let field_name = "Label";
+    let payload = b"hello dynamic";
+    let status = unsafe {
+        acacia_script_set_dynamic_field(
+            entity,
+            TYPE_ID,
+            field_name.as_ptr(),
+            field_name.len() as i32,
+            DynamicFieldEncoding::Binary as u8,
+            payload.as_ptr(),
+            payload.len() as i32,
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
+
+    let mut encoding = 0u8;
+    let mut required_len = 0i32;
+    let mut out = [0u8; 2];
+    let status = unsafe {
+        acacia_script_get_dynamic_field(
+            entity,
+            TYPE_ID,
+            field_name.as_ptr(),
+            field_name.len() as i32,
+            &mut encoding,
+            out.as_mut_ptr(),
+            out.len() as i32,
+            &mut required_len,
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(required_len, payload.len() as i32);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn set_dynamic_field_requires_attached_script() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    let field_name = "Label";
+    let payload = b"orphan";
+
+    let status = unsafe {
+        acacia_script_set_dynamic_field(
+            entity,
+            TYPE_ID,
+            field_name.as_ptr(),
+            field_name.len() as i32,
+            DynamicFieldEncoding::Binary as u8,
+            payload.as_ptr(),
+            payload.len() as i32,
+        )
+    };
+    assert_eq!(status, StatusCode::ScriptNotFound);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_to_dead_entity_returns_entity_dead() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
+    let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    assert_eq!(status, StatusCode::EntityDead);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn detach_success() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    let status = acacia_script_detach(entity, TYPE_ID);
+    assert_eq!(status, StatusCode::Ok);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn detach_not_found_returns_script_not_found() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+    let status = acacia_script_detach(entity, TYPE_ID);
+    assert_eq!(status, StatusCode::ScriptNotFound);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn set_enabled_false_disables_script() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+
+    let status = acacia_script_set_enabled(entity, TYPE_ID, FfiBool::FALSE);
+    assert_eq!(status, StatusCode::Ok);
+
+    clear_world_ptr();
+
+    let e = acacia_core::Entity::from(entity);
+    let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
+    let comp_id = world
+        .get_resource::<ScriptTypeMap>()
+        .and_then(|m| m.component_id(tid))
+        .expect("script type must be registered");
+    let enabled = unsafe {
+        world
+            .get_component_ptr_mut_by_id(e, comp_id)
+            .map(|ptr| {
+                let slot = &*(ptr as *const acacia_scripting_core::script_slot::ScriptSlot);
+                slot.enabled != 0
+            })
+            .unwrap_or(true)
+    };
+    assert!(!enabled);
+}
+
+#[test]
+fn set_enabled_no_script_returns_not_found() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+    let status = acacia_script_set_enabled(entity, TYPE_ID, FfiBool::FALSE);
+    assert_eq!(status, StatusCode::ScriptNotFound);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn set_enabled_dead_entity_returns_entity_dead() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let entity = acacia_entity_create();
+    acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
+    let status = acacia_script_set_enabled(entity, TYPE_ID, FfiBool::FALSE);
+    assert_eq!(status, StatusCode::EntityDead);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_no_world_returns_internal_error() {
+    clear_world_ptr();
+    let status = acacia_script_attach(FfiEntity(1), TYPE_ID, GC_HANDLE);
+    assert_eq!(status, StatusCode::InternalError);
+}
+
+#[test]
+fn detach_no_world_returns_internal_error() {
+    clear_world_ptr();
+    let status = acacia_script_detach(FfiEntity(1), TYPE_ID);
+    assert_eq!(status, StatusCode::InternalError);
+}
+
+// --- Lifecycle callback tests ---
+
+use std::cell::{Cell, RefCell};
+
+thread_local! {
+    static AWAKE_COUNT: Cell<u32> = const { Cell::new(0) };
+    static ENABLE_COUNT: Cell<u32> = const { Cell::new(0) };
+    static DISABLE_COUNT: Cell<u32> = const { Cell::new(0) };
+    static DESTROY_COUNT: Cell<u32> = const { Cell::new(0) };
+    static CALLBACK_ORDER: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+}
+
+fn reset_lifecycle_counts() {
+    AWAKE_COUNT.with(|c| c.set(0));
+    ENABLE_COUNT.with(|c| c.set(0));
+    DISABLE_COUNT.with(|c| c.set(0));
+    DESTROY_COUNT.with(|c| c.set(0));
+    CALLBACK_ORDER.with(|c| c.borrow_mut().clear());
+}
+
+unsafe extern "C" fn mock_awake(_gc: u64, _e: u64) {
+    AWAKE_COUNT.with(|c| c.set(c.get() + 1));
+    CALLBACK_ORDER.with(|c| c.borrow_mut().push("awake"));
+}
+
+unsafe extern "C" fn mock_enable(_gc: u64, _e: u64) {
+    ENABLE_COUNT.with(|c| c.set(c.get() + 1));
+    CALLBACK_ORDER.with(|c| c.borrow_mut().push("enable"));
+}
+
+unsafe extern "C" fn mock_disable(_gc: u64, _e: u64) {
+    DISABLE_COUNT.with(|c| c.set(c.get() + 1));
+}
+
+unsafe extern "C" fn mock_destroy(_gc: u64, _e: u64) {
+    DESTROY_COUNT.with(|c| c.set(c.get() + 1));
+}
+
+unsafe extern "C" fn mock_sync_from(_gc: u64, _ptr: *const u8, _sz: u32) {
+    CALLBACK_ORDER.with(|c| c.borrow_mut().push("sync_from"));
+}
+
+fn setup_world_with_lifecycle() -> World {
+    let mut world = World::new();
+    let mut dispatcher = ScriptDispatcher::new();
+    dispatcher.on_awake = Some(mock_awake);
+    dispatcher.on_enable = Some(mock_enable);
+    dispatcher.on_disable = Some(mock_disable);
+    dispatcher.on_destroy = Some(mock_destroy);
+    world.insert_resource(dispatcher);
+    world
+}
+
+#[test]
+fn attach_fires_awake_then_enable() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    assert_eq!(status, StatusCode::Ok);
+
+    assert_eq!(
+        AWAKE_COUNT.with(|c| c.get()),
+        1,
+        "on_awake must fire once on attach"
+    );
+    assert_eq!(
+        ENABLE_COUNT.with(|c| c.get()),
+        1,
+        "on_enable must fire once on attach"
+    );
+    assert_eq!(
+        DISABLE_COUNT.with(|c| c.get()),
+        0,
+        "on_disable must not fire on attach"
+    );
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        0,
+        "on_destroy must not fire on attach"
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_syncs_ecs_blob_before_awake() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    world.resource_mut::<ScriptDispatcher>().on_sync_from_ecs = Some(mock_sync_from);
+    set_world_ptr(&mut world as *mut World);
+
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "speed".to_string(),
+        }],
+        dynamic_fields: Vec::new(),
+    }]));
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    let mut pending = PendingScriptFields::default();
+    pending
+        .scripts
+        .insert("TestScript".to_string(), b"speed = 3.5\n".to_vec());
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    world.add_component(acacia_core::Entity::from(entity), pending);
+
+    let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    assert_eq!(status, StatusCode::Ok);
+
+    CALLBACK_ORDER.with(|order| {
+        assert_eq!(
+            order.borrow().as_slice(),
+            ["sync_from", "awake", "enable"],
+            "scene field blob must be copied to managed before Awake"
+        );
+    });
+
+    let tid = ScriptTypeId::from(TYPE_ID);
+    let map = world.resource::<ScriptTypeMap>();
+    let blob_id = map
+        .field_blob_component_id(tid)
+        .expect("field blob should be registered");
+    let blob_size = map.field_blob_size(tid);
+    let mut blob = vec![0u8; blob_size];
+    let copied = unsafe {
+        world.get_component_bytes_by_id(
+            acacia_core::Entity::from(entity),
+            blob_id,
+            blob.as_mut_ptr(),
+            blob.len(),
+        )
+    };
+    assert_eq!(copied, Some(blob_size));
+    assert_eq!(f32::from_le_bytes(blob[0..4].try_into().unwrap()), 3.5);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_hydrates_pending_dynamic_fields() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let label_field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Scalar,
+        element_tag: 0,
+        key_tag: 0,
+        value_tag: DYNAMIC_TAG_STRING,
+        name: "label".to_string(),
+    };
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![label_field.clone()],
+    }]));
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    let mut pending = PendingScriptFields::default();
+    pending
+        .scripts
+        .insert("TestScript".to_string(), b"label = \"Spawned\"\n".to_vec());
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    world.add_component(acacia_core::Entity::from(entity), pending);
+
+    let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    assert_eq!(status, StatusCode::Ok);
+
+    let dynamic = world
+        .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
+        .expect("dynamic serialized fields should be attached");
+    let value = dynamic
+        .get(TYPE_ID.0, "label")
+        .expect("pending TOML should hydrate the dynamic field");
+    assert_eq!(value.encoding, DynamicFieldEncoding::Binary);
+    assert_eq!(
+        dynamic_binary_to_toml(&value.bytes, &label_field),
+        Some(toml::Value::String("Spawned".to_string()))
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn set_enabled_false_fires_on_disable() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    reset_lifecycle_counts();
+
+    let status = acacia_script_set_enabled(entity, TYPE_ID, FfiBool::FALSE);
+    assert_eq!(status, StatusCode::Ok);
+
+    assert_eq!(
+        DISABLE_COUNT.with(|c| c.get()),
+        1,
+        "on_disable must fire on enabled->disabled"
+    );
+    assert_eq!(
+        ENABLE_COUNT.with(|c| c.get()),
+        0,
+        "on_enable must not fire on enabled->disabled"
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn set_enabled_true_fires_on_enable() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    acacia_script_set_enabled(entity, TYPE_ID, FfiBool::FALSE);
+    reset_lifecycle_counts();
+
+    let status = acacia_script_set_enabled(entity, TYPE_ID, FfiBool::TRUE);
+    assert_eq!(status, StatusCode::Ok);
+
+    assert_eq!(
+        ENABLE_COUNT.with(|c| c.get()),
+        1,
+        "on_enable must fire on disabled->enabled"
+    );
+    assert_eq!(
+        DISABLE_COUNT.with(|c| c.get()),
+        0,
+        "on_disable must not fire on disabled->enabled"
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn set_enabled_same_state_no_callback() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    reset_lifecycle_counts();
+
+    let status = acacia_script_set_enabled(entity, TYPE_ID, FfiBool::TRUE);
+    assert_eq!(status, StatusCode::Ok);
+
+    assert_eq!(
+        ENABLE_COUNT.with(|c| c.get()),
+        0,
+        "on_enable must not fire when already enabled"
+    );
+    assert_eq!(
+        DISABLE_COUNT.with(|c| c.get()),
+        0,
+        "on_disable must not fire when already enabled"
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn detach_fires_on_disable_then_on_destroy() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    reset_lifecycle_counts();
+
+    let status = acacia_script_detach(entity, TYPE_ID);
+    assert_eq!(status, StatusCode::Ok);
+
+    assert_eq!(
+        DISABLE_COUNT.with(|c| c.get()),
+        1,
+        "on_disable must fire on detach of enabled script"
+    );
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        1,
+        "on_destroy must fire on detach"
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn detach_disabled_only_fires_on_destroy() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    acacia_script_set_enabled(entity, TYPE_ID, FfiBool::FALSE);
+    reset_lifecycle_counts();
+
+    let status = acacia_script_detach(entity, TYPE_ID);
+    assert_eq!(status, StatusCode::Ok);
+
+    assert_eq!(
+        DISABLE_COUNT.with(|c| c.get()),
+        0,
+        "on_disable must not fire on detach of disabled script"
+    );
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        1,
+        "on_destroy must fire on detach regardless of enabled state"
+    );
+
+    clear_world_ptr();
+}
+
+// --- Execution order tests ---
+
+#[test]
+fn set_execution_order_success() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let status = acacia_script_set_execution_order(TYPE_ID, -50);
+    assert_eq!(status, StatusCode::Ok);
+
+    let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
+    let order = world
+        .get_resource::<ScriptTypeMap>()
+        .map(|m| m.execution_order(tid))
+        .unwrap_or(0);
+    assert_eq!(order, -50);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn set_execution_order_no_world_returns_internal_error() {
+    clear_world_ptr();
+    let status = acacia_script_set_execution_order(TYPE_ID, 10);
+    assert_eq!(status, StatusCode::InternalError);
+}
+
+// --- DisallowMultiple tests ---
+
+#[test]
+fn set_disallow_multiple_success() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let status = acacia_script_set_disallow_multiple(TYPE_ID, 1);
+    assert_eq!(status, StatusCode::Ok);
+
+    let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
+    let disallow = world
+        .get_resource::<ScriptTypeMap>()
+        .map(|m| m.disallow_multiple(tid))
+        .unwrap_or(false);
+    assert!(disallow);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn set_disallow_multiple_unregistered_returns_not_found() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let status = acacia_script_set_disallow_multiple(FfiScriptTypeId(999), 1);
+    assert_eq!(status, StatusCode::ScriptNotFound);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn set_disallow_multiple_no_world_returns_internal_error() {
+    clear_world_ptr();
+    let status = acacia_script_set_disallow_multiple(TYPE_ID, 1);
+    assert_eq!(status, StatusCode::InternalError);
+}
+
+#[test]
+fn attach_disallow_multiple_blocks_second_attach() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    acacia_script_set_disallow_multiple(TYPE_ID, 1);
+
+    let entity = acacia_entity_create();
+    let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    assert_eq!(status, StatusCode::Ok);
+
+    let status2 = acacia_script_attach(entity, TYPE_ID, FfiGCHandle(0xBEEF));
+    assert_eq!(status2, StatusCode::AlreadyExists);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_without_disallow_multiple_allows_reattach() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    // disallow_multiple is false by default
+
+    let entity = acacia_entity_create();
+    let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    assert_eq!(status, StatusCode::Ok);
+
+    // Without disallow_multiple, a second attach overwrites (no error)
+    let status2 = acacia_script_attach(entity, TYPE_ID, FfiGCHandle(0xBEEF));
+    assert_eq!(status2, StatusCode::Ok);
+
+    clear_world_ptr();
+}
+
+// --- RequiredComponents tests ---
+
+#[test]
+fn set_required_components_success() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let ids: [u64; 2] = [100, 200];
+    let status = unsafe { acacia_script_set_required_components(TYPE_ID, ids.as_ptr(), 2) };
+    assert_eq!(status, StatusCode::Ok);
+
+    let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
+    let required = world
+        .get_resource::<ScriptTypeMap>()
+        .map(|m| m.required_components(tid).to_vec())
+        .unwrap_or_default();
+    assert_eq!(required.len(), 2);
+    assert_eq!(required[0], ScriptTypeId(100));
+    assert_eq!(required[1], ScriptTypeId(200));
+
+    clear_world_ptr();
+}
+
+#[test]
+fn set_required_components_unregistered_returns_not_found() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let ids: [u64; 1] = [100];
+    let status =
+        unsafe { acacia_script_set_required_components(FfiScriptTypeId(999), ids.as_ptr(), 1) };
+    assert_eq!(status, StatusCode::ScriptNotFound);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn set_required_components_no_world_returns_internal_error() {
+    clear_world_ptr();
+    let ids: [u64; 1] = [100];
+    let status = unsafe { acacia_script_set_required_components(TYPE_ID, ids.as_ptr(), 1) };
+    assert_eq!(status, StatusCode::InternalError);
+}
+
+#[test]
+fn set_required_components_negative_count_returns_invalid_argument() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let status = unsafe { acacia_script_set_required_components(TYPE_ID, std::ptr::null(), -1) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn set_required_components_zero_count_clears() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let ids: [u64; 1] = [100];
+    unsafe {
+        acacia_script_set_required_components(TYPE_ID, ids.as_ptr(), 1);
+    }
+    let status = unsafe { acacia_script_set_required_components(TYPE_ID, std::ptr::null(), 0) };
+    assert_eq!(status, StatusCode::Ok);
+
+    let tid = acacia_scripting_core::script_host::ScriptTypeId::from(TYPE_ID);
+    let required = world
+        .get_resource::<ScriptTypeMap>()
+        .map(|m| m.required_components(tid).to_vec())
+        .unwrap_or_default();
+    assert!(required.is_empty());
+
+    clear_world_ptr();
+}
+
+// --- RequireComponent validation in attach ---
+
+#[test]
+fn attach_missing_required_component_returns_error() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let dep_id = FfiScriptTypeId(43);
+    register_type(dep_id);
+
+    let ids: [u64; 1] = [dep_id.0];
+    unsafe {
+        acacia_script_set_required_components(TYPE_ID, ids.as_ptr(), 1);
+    }
+
+    let entity = acacia_entity_create();
+    let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    assert_eq!(status, StatusCode::MissingRequiredComponent);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_with_required_component_present_succeeds() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let dep_id = FfiScriptTypeId(43);
+    register_type(dep_id);
+
+    let ids: [u64; 1] = [dep_id.0];
+    unsafe {
+        acacia_script_set_required_components(TYPE_ID, ids.as_ptr(), 1);
+    }
+
+    let entity = acacia_entity_create();
+
+    let status = acacia_script_attach(entity, dep_id, FfiGCHandle(0xABCD));
+    assert_eq!(status, StatusCode::Ok);
+
+    let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    assert_eq!(status, StatusCode::Ok);
+
+    clear_world_ptr();
+}

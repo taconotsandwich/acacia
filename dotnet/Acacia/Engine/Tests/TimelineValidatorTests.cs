@@ -1,0 +1,272 @@
+using System.Numerics;
+using Acacia.Engine.Timeline;
+using Xunit;
+
+namespace Acacia.Engine.Tests;
+
+/// <summary>
+/// Tests the runtime-expressible portion of the timeline validator. Build-time binding /
+/// type / method-existence checks land alongside the bindgen component-API integration.
+/// </summary>
+public class TimelineValidatorTests
+{
+    private static AnimationCurve<Vector3> ZeroCurveVec3 =>
+        new(new[] { new Keyframe<Vector3>(0f, Vector3.Zero) }, InterpolationMode.Linear);
+
+    private static TrackTypeId BoundId => new(99);
+    private static TrackTypeId UnboundId => TrackTypeId.Unbound;
+
+    // ---------------------------------------------------------------------
+    // Three-way overlap
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public void Validate_TwoOverlappingClips_NoError()
+    {
+        var track = Track("X", BoundId);
+        track.AddClip(CurveClip("a", 0f, 3f, ZeroCurveVec3));
+        track.AddClip(CurveClip("b", 2f, 3f, ZeroCurveVec3));
+
+        var asset = Asset(10f, new[] { track });
+        var diagnostics = TimelineValidator.Validate(asset);
+        Assert.DoesNotContain(diagnostics, d => d.Severity == TimelineDiagnosticSeverity.Error);
+    }
+
+    [Fact]
+    public void Validate_ThreeOverlappingClips_ReportsError()
+    {
+        var track = Track("X", BoundId);
+        track.AddClip(CurveClip("a", 0f, 5f, ZeroCurveVec3));
+        track.AddClip(CurveClip("b", 1f, 5f, ZeroCurveVec3));
+        track.AddClip(CurveClip("c", 2f, 5f, ZeroCurveVec3));
+
+        var asset = Asset(10f, new[] { track });
+        var diagnostics = TimelineValidator.Validate(asset);
+        var error = Assert.Single(diagnostics, d => d.Severity == TimelineDiagnosticSeverity.Error);
+        Assert.Contains("3 simultaneously overlapping clips", error.Message);
+    }
+
+    [Fact]
+    public void Validate_BackToBackClipsAtSameInstant_NoError()
+    {
+        // Boundary case: clip A ends at t=2, clip B starts at t=2. Sorting events with ends
+        // before starts at the same time keeps the active count from spuriously hitting 3
+        // when only two clips overlap elsewhere.
+        var track = Track("X", BoundId);
+        track.AddClip(CurveClip("a", 0f, 2f, ZeroCurveVec3));
+        track.AddClip(CurveClip("b", 2f, 2f, ZeroCurveVec3));
+        track.AddClip(CurveClip("c", 3f, 2f, ZeroCurveVec3));  // overlaps the second
+
+        var asset = Asset(10f, new[] { track });
+        var diagnostics = TimelineValidator.Validate(asset);
+        Assert.DoesNotContain(diagnostics, d => d.Severity == TimelineDiagnosticSeverity.Error);
+    }
+
+    // ---------------------------------------------------------------------
+    // Zero-duration value-track clip warning
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public void Validate_ZeroDurationCurveClip_WarnsButDoesNotError()
+    {
+        var track = Track("X", BoundId);
+        track.AddClip(CurveClip("zero", 1f, 0f, ZeroCurveVec3));
+
+        var asset = Asset(5f, new[] { track });
+        var diagnostics = TimelineValidator.Validate(asset);
+        Assert.Contains(diagnostics, d =>
+            d.Severity == TimelineDiagnosticSeverity.Warning
+            && d.Message.Contains("zero duration on a value track"));
+    }
+
+    [Fact]
+    public void Validate_ZeroDurationMethodCallClip_DoesNotWarn()
+    {
+        // Method-call clips are intentionally zero-duration; they should not be flagged.
+        var track = Track("X", BoundId);
+        track.AddClip(MethodCallClip("call", 2f, "C", "M"));
+
+        var asset = Asset(5f, new[] { track });
+        var diagnostics = TimelineValidator.Validate(asset);
+        Assert.DoesNotContain(diagnostics, d => d.Message.Contains("zero duration"));
+    }
+
+    // ---------------------------------------------------------------------
+    // Unbound TrackTypeId error
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public void Validate_UnboundTrackTypeId_EmitsError()
+    {
+        var track = Track("Mystery", UnboundId);
+        var asset = Asset(1f, new[] { track });
+        var diagnostics = TimelineValidator.Validate(asset);
+        Assert.Contains(diagnostics, d =>
+            d.Severity == TimelineDiagnosticSeverity.Error
+            && d.Message.Contains("unbound TrackTypeId"));
+    }
+
+    [Fact]
+    public void GeneratedValidator_DelegatesToTimelineValidator()
+    {
+        var track = Track("Mystery", UnboundId);
+        var asset = Asset(1f, new[] { track });
+
+        var diagnostics = GeneratedTimelineValidator.Validate(asset);
+
+        Assert.Contains(diagnostics, d =>
+            d.Severity == TimelineDiagnosticSeverity.Error
+            && d.Message.Contains("unbound TrackTypeId"));
+    }
+
+    // ---------------------------------------------------------------------
+    // Markers past timeline end
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public void Validate_MarkerPastDuration_EmitsWarning()
+    {
+        var asset = Asset(
+            duration: 2f,
+            tracks: Array.Empty<TimelineTrack>(),
+            markers: new[] { Marker("TooLate", 5f) });
+        var diagnostics = TimelineValidator.Validate(asset);
+        Assert.Contains(diagnostics, d =>
+            d.Severity == TimelineDiagnosticSeverity.Warning
+            && d.Message.Contains("past the timeline duration"));
+    }
+
+    [Fact]
+    public void Validate_MarkerAtDuration_DoesNotWarn()
+    {
+        // Spec section 6: markers fire on previous_t < s <= current_t. A marker at duration
+        // fires exactly when playback reaches the end.
+        var asset = Asset(
+            duration: 5f,
+            tracks: Array.Empty<TimelineTrack>(),
+            markers: new[] { Marker("AtEnd", 5f) });
+        var diagnostics = TimelineValidator.Validate(asset);
+        Assert.DoesNotContain(diagnostics, d => d.Message.Contains("past the timeline duration"));
+    }
+
+    // ---------------------------------------------------------------------
+    // Clean asset
+    // ---------------------------------------------------------------------
+
+    [Fact]
+    public void Validate_WellFormedAsset_ProducesNoDiagnostics()
+    {
+        var track = Track("Move", BoundId);
+        track.AddClip(CurveClip("a", 0f, 2f, ZeroCurveVec3));
+        track.AddClip(CurveClip("b", 2.5f, 2f, ZeroCurveVec3));
+
+        var asset = Asset(
+            duration: 10f,
+            tracks: new[] { track },
+            markers: new[] { Marker("Begin", 1f) });
+
+        var diagnostics = TimelineValidator.Validate(asset);
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public void Validate_MissingRequiredBinding_EmitsError()
+    {
+        var track = Track("Move", BoundId);
+        var asset = Asset(1f, new[] { track });
+
+        var diagnostics = TimelineValidator.Validate(asset, new TimelineBindingSet());
+
+        Assert.Contains(diagnostics, d =>
+            d.Code == "MissingBinding"
+            && d.BindingId == RootBindingId);
+    }
+
+    [Fact]
+    public void Validate_ClipBindingReference_UnknownBindingEmitsError()
+    {
+        var track = Track("Control", BoundId);
+        track.AddClip(new TimelineControlClip(
+            new TimelineClipId("Enable"),
+            0f,
+            1f,
+            new TimelineBindingId("Missing"),
+            TimelineControlMode.EnableEntity));
+        var asset = Asset(1f, new[] { track });
+
+        var diagnostics = TimelineValidator.Validate(asset);
+
+        Assert.Contains(diagnostics, d =>
+            d.Code == "UnknownClipBinding"
+            && d.BindingId == new TimelineBindingId("Missing"));
+    }
+
+    [Fact]
+    public void Validate_ClipBindingReference_WrongKindEmitsError()
+    {
+        var track = Track("Control", BoundId);
+        track.AddClip(new TimelineControlClip(
+            new TimelineClipId("Enable"),
+            0f,
+            1f,
+            new TimelineBindingId("Prefab"),
+            TimelineControlMode.EnableEntity));
+        var asset = Asset(
+            duration: 1f,
+            tracks: new[] { track },
+            bindings: new[]
+            {
+                RootBindingSlot,
+                new TimelineBindingSlot(new TimelineBindingId("Prefab"), TimelineBindingKind.Asset, Required: true),
+            });
+
+        var diagnostics = TimelineValidator.Validate(asset);
+
+        Assert.Contains(diagnostics, d =>
+            d.Code == "InvalidClipBindingKind"
+            && d.BindingId == new TimelineBindingId("Prefab"));
+    }
+
+    [Fact]
+    public void Validate_NestedTimelineClip_RequiresTimeControlBinding()
+    {
+        var nestedBinding = new TimelineBindingId("Intro");
+        var track = Track("Nested", BoundId);
+        track.AddClip(new TimelineNestedTimelineClip(
+            new TimelineClipId("IntroClip"),
+            0f,
+            1f,
+            nestedBinding));
+        var asset = Asset(
+            duration: 1f,
+            tracks: new[] { track },
+            bindings: new[]
+            {
+                RootBindingSlot,
+                new TimelineBindingSlot(nestedBinding, TimelineBindingKind.Timeline, Required: true),
+            });
+
+        var diagnostics = TimelineValidator.Validate(asset);
+
+        Assert.Contains(diagnostics, d =>
+            d.Code == "InvalidClipBindingKind"
+            && d.BindingId == nestedBinding);
+    }
+
+    [Fact]
+    public void Validate_GroupReferencesUnknownTrack_EmitsError()
+    {
+        var asset = Asset(
+            duration: 1f,
+            groups: new[]
+            {
+                Group("Group", "Group", new[] { new TimelineTrackId("Missing") }),
+            });
+
+        var diagnostics = TimelineValidator.Validate(asset);
+
+        Assert.Contains(diagnostics, d =>
+            d.Code == "UnknownGroupTrack"
+            && d.TrackId == new TimelineTrackId("Missing"));
+    }
+}

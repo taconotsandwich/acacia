@@ -1,4 +1,3 @@
-use std::any::TypeId;
 use std::marker::PhantomData;
 
 use acacia_core::Entity;
@@ -11,6 +10,9 @@ use crate::world::World;
 // ---------------------------------------------------------------------------
 // Debug-mode access validation (cfg'd out in release builds)
 // ---------------------------------------------------------------------------
+
+#[cfg(debug_assertions)]
+use std::any::TypeId;
 
 #[cfg(debug_assertions)]
 use crate::query::access::Access;

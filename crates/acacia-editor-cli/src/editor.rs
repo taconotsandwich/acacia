@@ -1,0 +1,560 @@
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::{BufRead, Write},
+    path::{Path, PathBuf},
+};
+
+use acacia_api_desc::DescriptorManifest;
+use acacia_editor::host::{EditorHost, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_editor::protocol::{
+    dispatch_session_line, json_to_host_value, record_session_line, replay_session_log,
+    response_to_json, SessionReplayLog, SessionReplayOptions, DEFAULT_REPLAY_MAX_PAYLOAD_BYTES,
+    DEFAULT_REPLAY_MAX_STEPS,
+};
+use clap::Subcommand;
+use serde_json::Value;
+
+use acacia_project::manifest::ProjectManifest;
+
+use crate::error::EditorCliError as CliError;
+
+#[derive(Subcommand)]
+pub enum EditorAction {
+    /// Print the current editor backend snapshot as JSON.
+    Snapshot,
+
+    /// Dispatch a raw editor host API request with ordinary JSON arguments.
+    Dispatch {
+        /// Editor API route, for example Acacia.Editor.EditorApplication.Session.
+        api: String,
+
+        /// Ordinary JSON object used as route arguments.
+        #[arg(long, default_value = "{}")]
+        args: String,
+
+        /// Dispatch as a command with no expected return value.
+        #[arg(long)]
+        command: bool,
+    },
+
+    /// List Rust-backed headless editor host routes.
+    Routes,
+
+    /// Describe one route, or every route when no API is supplied.
+    Describe {
+        /// Editor API route to describe.
+        api: Option<String>,
+    },
+
+    /// Run a stateful session: read line-delimited JSON requests on stdin and
+    /// write one compact JSON response per request on stdout, against a single
+    /// long-lived editor host so mutations persist across requests.
+    Session {
+        /// Write a replayable NDJSON request/response log when the session ends.
+        #[arg(long)]
+        log: Option<PathBuf>,
+    },
+
+    /// Replay a session log against a fresh headless editor host.
+    Replay {
+        /// NDJSON replay log written by `editor session --log`.
+        log: PathBuf,
+
+        /// Re-drive requests without comparing responses exactly.
+        #[arg(long)]
+        no_strict: bool,
+
+        /// Maximum replay steps accepted from the log.
+        #[arg(long)]
+        max_steps: Option<usize>,
+
+        /// Maximum request+response bytes accepted per replay step.
+        #[arg(long)]
+        max_payload_bytes: Option<usize>,
+    },
+}
+
+/// Build an [`EditorHost`] with the built-in component manifest injected.
+///
+/// The Slint shell injects the manifest in its host construction; the headless
+/// CLI must do the same or the inspector routes (`Inspection.Inspector.*`)
+/// return empty schemas and the post-rebase subsystem components (terrain,
+/// navigation, particles) are neither inspectable nor attachable over the agent
+/// JSON-RPC session. The play backend is added by the caller.
+fn component_manifest_for_project(project: Option<&Path>) -> Result<DescriptorManifest, CliError> {
+    if let Some(project) = project {
+        let manifest = ProjectManifest::load(project)?;
+        let packages = manifest.resolve_engine_packages()?;
+        return Ok(acacia_editor_manifest::build_builtin_manifest_for_packages(
+            &packages,
+        ));
+    }
+    Ok(acacia_editor_manifest::build_builtin_manifest())
+}
+
+fn resolve_component_manifest_for_project(project: &Path) -> Result<DescriptorManifest, String> {
+    component_manifest_for_project(Some(project)).map_err(|err| err.to_string())
+}
+
+fn editor_host_with_manifest(project: Option<&Path>) -> Result<EditorHost, CliError> {
+    let mut host = EditorHost::new();
+    host.set_component_manifest_resolver(resolve_component_manifest_for_project);
+    host.set_component_manifest(component_manifest_for_project(project)?);
+    Ok(host)
+}
+
+pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), CliError> {
+    let mut host = editor_host_with_manifest(project)?;
+    // Drive real headless play mode: load the current world document, step
+    // frames, and read state back.
+    host.set_play_backend(Box::new(acacia_editor_runtime::RuntimePlayBackend::new()));
+    if let Some(project) = project {
+        let response = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Launcher.Launcher.OpenProject")
+                .with_argument("path", project.display().to_string().into()),
+        );
+        fail_if_error("open project", &response)?;
+    }
+
+    let response = match action {
+        EditorAction::Snapshot => {
+            host.dispatch(EditorHostRequest::value("Acacia.Editor.Headless.Snapshot"))
+        }
+        EditorAction::Dispatch { api, args, command } => {
+            let arguments = parse_arguments(&args)?;
+            let mut request = if command {
+                EditorHostRequest::command(api)
+            } else {
+                EditorHostRequest::value(api)
+            };
+            request.arguments = arguments;
+            host.dispatch(request)
+        }
+        EditorAction::Routes => {
+            let routes = EditorHost::supported_routes()
+                .iter()
+                .map(|route| Value::String((*route).to_string()))
+                .collect::<Vec<_>>();
+            print_json(Value::Array(routes))?;
+            return Ok(());
+        }
+        EditorAction::Describe { api } => {
+            let request = match api {
+                Some(api) => EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute")
+                    .with_argument("route", api.into()),
+                None => EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoutes"),
+            };
+            host.dispatch(request)
+        }
+        EditorAction::Session { log } => {
+            let mut replay_log = log.as_ref().map(|_| SessionReplayLog::new());
+            run_session_with_log(
+                &mut host,
+                std::io::stdin().lock(),
+                std::io::stdout().lock(),
+                replay_log.as_mut(),
+            )?;
+            if let (Some(path), Some(log)) = (log, replay_log) {
+                let encoded = log.to_json_lines().map_err(CliError::Other)?;
+                fs::write(&path, encoded).map_err(|err| {
+                    CliError::Other(format!(
+                        "failed to write replay log {}: {err}",
+                        path.display()
+                    ))
+                })?;
+            }
+            return Ok(());
+        }
+        EditorAction::Replay {
+            log,
+            no_strict,
+            max_steps,
+            max_payload_bytes,
+        } => {
+            let input = fs::read_to_string(&log).map_err(|err| {
+                CliError::Other(format!(
+                    "failed to read replay log {}: {err}",
+                    log.display()
+                ))
+            })?;
+            let replay_log = SessionReplayLog::from_json_lines(&input)
+                .map_err(|err| CliError::Other(format!("invalid replay log: {err}")))?;
+            let strict_responses = !no_strict;
+            let options = SessionReplayOptions {
+                max_steps: max_steps.unwrap_or(DEFAULT_REPLAY_MAX_STEPS),
+                max_payload_bytes: max_payload_bytes.unwrap_or(DEFAULT_REPLAY_MAX_PAYLOAD_BYTES),
+                strict_responses,
+            };
+            let report = replay_session_log(&mut host, &replay_log, &options)
+                .map_err(|err| CliError::Other(format!("editor replay failed: {err}")))?;
+            let failed = strict_responses && !report.mismatches.is_empty();
+            print_json(replay_report_to_json(report))?;
+            if failed {
+                return Err(CliError::Other(
+                    "editor replay response mismatch".to_string(),
+                ));
+            }
+            return Ok(());
+        }
+    };
+
+    let output = response_to_json(response);
+    let failed = output.get("error").is_some_and(|error| !error.is_null());
+    print_json(output)?;
+    if failed {
+        return Err(CliError::Other("editor host request failed".to_string()));
+    }
+    Ok(())
+}
+
+fn run_session_with_log(
+    host: &mut EditorHost,
+    input: impl BufRead,
+    mut output: impl Write,
+    mut log: Option<&mut SessionReplayLog>,
+) -> Result<(), CliError> {
+    let mut step = 0_u64;
+    for line in input.lines() {
+        let line = line?;
+        let request = line.trim();
+        if request.is_empty() {
+            continue;
+        }
+        let outcome = if let Some(log) = log.as_mut() {
+            record_session_line(host, request, step, log)
+        } else {
+            dispatch_session_line(host, request)
+        };
+        output.write_all(outcome.json.as_bytes())?;
+        output.write_all(b"\n")?;
+        output.flush()?;
+        step += 1;
+    }
+    Ok(())
+}
+
+fn parse_arguments(args: &str) -> Result<BTreeMap<String, EditorHostValue>, CliError> {
+    let parsed = serde_json::from_str::<Value>(args)
+        .map_err(|err| CliError::Other(format!("invalid editor argument JSON: {err}")))?;
+    let Value::Object(fields) = parsed else {
+        return Err(CliError::Other(
+            "editor arguments must be a JSON object".to_string(),
+        ));
+    };
+
+    Ok(fields
+        .into_iter()
+        .map(|(key, value)| (key, json_to_host_value(value)))
+        .collect())
+}
+
+fn fail_if_error(action: &str, response: &EditorHostResponse) -> Result<(), CliError> {
+    if let Some(error) = &response.error {
+        return Err(CliError::Other(format!(
+            "editor {action} failed: {}",
+            error.message
+        )));
+    }
+    Ok(())
+}
+
+fn print_json(value: Value) -> Result<(), CliError> {
+    let output = serde_json::to_string_pretty(&value)
+        .map_err(|err| CliError::Other(format!("failed to encode editor output: {err}")))?;
+    println!("{output}");
+    Ok(())
+}
+
+fn replay_report_to_json(report: acacia_editor::protocol::SessionReplayReport) -> Value {
+    serde_json::json!({
+        "replayedSteps": report.replayed_steps,
+        "mismatchCount": report.mismatches.len(),
+        "mismatches": report.mismatches.into_iter().map(|mismatch| {
+            serde_json::json!({
+                "step": mismatch.step,
+                "request": mismatch.request,
+                "expected": mismatch.expected,
+                "actual": mismatch.actual,
+            })
+        }).collect::<Vec<_>>(),
+    })
+}
+
+#[cfg(test)]
+fn run_session(
+    host: &mut EditorHost,
+    input: impl BufRead,
+    output: impl Write,
+) -> Result<(), CliError> {
+    run_session_with_log(host, input, output, None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn copy_dir_all(src: &Path, dst: &Path) {
+        fs::create_dir_all(dst).unwrap();
+        for entry in fs::read_dir(src).unwrap() {
+            let entry = entry.unwrap();
+            let from = entry.path();
+            let to = dst.join(entry.file_name());
+            if entry.file_type().unwrap().is_dir() {
+                copy_dir_all(&from, &to);
+            } else {
+                fs::copy(&from, &to).unwrap();
+            }
+        }
+    }
+
+    fn scaffold_project_copy() -> (tempfile::TempDir, PathBuf) {
+        let temp = tempfile::tempdir().unwrap();
+        let project = temp.path().join("scaffold-project");
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/scaffold-project");
+        copy_dir_all(&fixture, &project);
+        (temp, project)
+    }
+
+    fn run_lines(host: &mut EditorHost, requests: &[&str]) -> Vec<Value> {
+        let input = requests.join("\n");
+        let mut output = Vec::new();
+        run_session(host, input.as_bytes(), &mut output).unwrap();
+        String::from_utf8(output)
+            .unwrap()
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn session_persists_state_across_requests_and_saves_to_disk() {
+        let (_temp, project) = scaffold_project_copy();
+        let world_file = project.join("assets/worlds/main.acacia");
+        assert!(!fs::read_to_string(&world_file)
+            .unwrap()
+            .contains("SessionTestNode"));
+
+        let mut host = EditorHost::new();
+        let responses = run_lines(
+            &mut host,
+            &[
+                &format!(
+                    r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
+                    project.display()
+                ),
+                r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"SessionTestNode","dimension":"3d"}}}"#,
+                r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#,
+                r#"{"api":"Acacia.Editor.EditorApplication.SaveCurrentWorld","command":true}"#,
+            ],
+        );
+
+        assert_eq!(responses.len(), 4, "one response per request line");
+        // Every request succeeded.
+        for response in &responses {
+            assert!(response["error"].is_null(), "unexpected error: {response}");
+        }
+
+        // The snapshot taken AFTER the create reflects the new node, proving the
+        // mutation persisted across requests within one session.
+        let nodes = responses[2]["value"]["nodes"].as_array().unwrap();
+        assert!(
+            nodes.iter().any(|node| node["name"] == "SessionTestNode"),
+            "created node missing from later snapshot: {nodes:?}"
+        );
+
+        // The save wrote the mutation through to disk.
+        let saved = fs::read_to_string(&world_file).unwrap();
+        assert!(
+            saved.contains("SessionTestNode"),
+            "save did not persist node to disk"
+        );
+    }
+
+    #[test]
+    fn session_survives_malformed_lines_and_keeps_going() {
+        let mut host = EditorHost::new();
+        let responses = run_lines(
+            &mut host,
+            &[
+                "not json at all",
+                r#"{"arguments":{}}"#,
+                r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#,
+            ],
+        );
+
+        assert_eq!(responses.len(), 3);
+        assert_eq!(responses[0]["error"]["kind"], "InvalidArguments");
+        assert_eq!(responses[1]["error"]["kind"], "InvalidArguments");
+        // A valid request after bad lines is still served.
+        assert!(responses[2]["error"].is_null());
+    }
+
+    #[test]
+    fn session_log_records_replayable_requests_and_responses() {
+        let mut host = EditorHost::new();
+        let mut log = SessionReplayLog::new();
+        let mut output = Vec::new();
+        run_session_with_log(
+            &mut host,
+            r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#.as_bytes(),
+            &mut output,
+            Some(&mut log),
+        )
+        .unwrap();
+
+        assert_eq!(log.entries.len(), 1);
+        assert_eq!(log.entries[0].step, 0);
+        assert_eq!(
+            log.entries[0].request,
+            r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#
+        );
+        assert_eq!(
+            String::from_utf8(output).unwrap().trim(),
+            log.entries[0].response
+        );
+
+        let encoded = log.to_json_lines().unwrap();
+        let decoded = SessionReplayLog::from_json_lines(&encoded).unwrap();
+        let report = replay_session_log(
+            &mut EditorHost::new(),
+            &decoded,
+            &SessionReplayOptions::default(),
+        )
+        .unwrap();
+        assert!(report.mismatches.is_empty());
+
+        let json = replay_report_to_json(report);
+        assert_eq!(json["replayedSteps"], 1);
+        assert_eq!(json["mismatchCount"], 0);
+    }
+
+    /// End-to-end proof that the CLI host injection (Workstream D) surfaces the
+    /// post-rebase subsystem components over the agent JSON-RPC session: build
+    /// the host exactly as `cmd_editor` does, open a real project, create an
+    /// entity, and confirm terrain / navigation / particle components are
+    /// attachable. Without `editor_host_with_manifest`, this list is empty.
+    #[test]
+    fn agent_session_lists_new_subsystem_components_as_attachable() {
+        let (_temp, project) = scaffold_project_copy();
+        let manifest_path = project.join("acacia.toml");
+        let manifest = fs::read_to_string(&manifest_path).unwrap();
+        fs::write(
+            &manifest_path,
+            manifest.replace(
+                "  \"acacia-storage\",\n",
+                "  \"acacia-navigation3d\",\n  \"acacia-terrain\",\n  \"acacia-particles3d\",\n  \"acacia-storage\",\n",
+            ),
+        )
+        .unwrap();
+        let mut host = editor_host_with_manifest(Some(&project)).unwrap();
+
+        let responses = run_lines(
+            &mut host,
+            &[
+                &format!(
+                    r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
+                    project.display()
+                ),
+                r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"AttachProbe","dimension":"3d"}}}"#,
+            ],
+        );
+        assert!(
+            responses[0]["error"].is_null(),
+            "open project: {}",
+            responses[0]
+        );
+        assert!(
+            responses[1]["error"].is_null(),
+            "create node: {}",
+            responses[1]
+        );
+        let node_id = responses[1]["value"]
+            .as_str()
+            .expect("CreateNode returns the new node id");
+
+        let attach = run_lines(
+            &mut host,
+            &[&format!(
+                r#"{{"api":"Acacia.Editor.Inspection.Inspector.GetAttachableComponents","arguments":{{"node":"{node_id}"}}}}"#
+            )],
+        );
+        assert!(attach[0]["error"].is_null(), "attachable: {}", attach[0]);
+        let keys: Vec<String> = attach[0]["value"]
+            .as_array()
+            .expect("GetAttachableComponents returns a list")
+            .iter()
+            .filter_map(|schema| {
+                schema["componentType"]["stableId"]
+                    .as_str()
+                    .map(str::to_string)
+            })
+            .collect();
+        for expected in [
+            "acacia.terrain.Terrain",
+            "acacia.navigation3d.NavMeshAgent",
+            "acacia.particles3d.ParticleSystem3D",
+        ] {
+            assert!(
+                keys.iter().any(|key| key == expected),
+                "agent session: `{expected}` is not attachable; got {keys:?}"
+            );
+        }
+    }
+
+    /// End-to-end proof of the navigation authoring route (Workstream E): the
+    /// CLI's runtime backend bakes a navmesh from agent-supplied geometry and
+    /// returns usable mesh stats over the JSON-RPC wire, with no GPU, no play
+    /// session, and no CoreCLR.
+    #[test]
+    fn agent_session_bakes_navmesh_from_geometry() {
+        let mut host = EditorHost::new();
+        host.set_play_backend(Box::new(acacia_editor_runtime::RuntimePlayBackend::new()));
+
+        // A 20x20 ground quad on the Y=0 plane (two triangles), wound so the
+        // face normals point up (+Y) and the surface is walkable.
+        let request = r#"{"api":"Acacia.Editor.Authoring.Navigation.Bake","arguments":{"vertices":[-10.0,0.0,-10.0,10.0,0.0,-10.0,10.0,0.0,10.0,-10.0,0.0,10.0],"indices":[0,2,1,0,3,2]}}"#;
+        let responses = run_lines(&mut host, &[request]);
+
+        assert!(
+            responses[0]["error"].is_null(),
+            "bake error: {}",
+            responses[0]
+        );
+        let value = &responses[0]["value"];
+        let polygons = value["polygonCount"]
+            .as_u64()
+            .expect("polygonCount present");
+        assert!(
+            polygons >= 1,
+            "expected at least one navmesh polygon; got {value}"
+        );
+        assert!(
+            value["vertexCount"].as_u64().expect("vertexCount present") >= 3,
+            "expected baked vertices; got {value}"
+        );
+        assert_eq!(
+            value["boundsMin"].as_array().expect("boundsMin").len(),
+            3,
+            "boundsMin should be a 3-vector"
+        );
+    }
+
+    /// Malformed geometry is rejected with a clear error rather than panicking.
+    #[test]
+    fn navmesh_bake_rejects_malformed_geometry() {
+        let mut host = EditorHost::new();
+        host.set_play_backend(Box::new(acacia_editor_runtime::RuntimePlayBackend::new()));
+
+        // 'vertices' length not a multiple of 3.
+        let request = r#"{"api":"Acacia.Editor.Authoring.Navigation.Bake","arguments":{"vertices":[0.0,0.0],"indices":[0,1,2]}}"#;
+        let responses = run_lines(&mut host, &[request]);
+        assert!(
+            !responses[0]["error"].is_null(),
+            "expected an error for malformed vertices; got {}",
+            responses[0]
+        );
+    }
+}

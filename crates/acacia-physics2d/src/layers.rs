@@ -65,6 +65,13 @@ impl CollisionMatrix2D {
         Self { masks: [0; 32] }
     }
 
+    /// Build a matrix from raw per-layer bitmask rows. Used to apply the
+    /// authored `CollisionMatrices` bridge resource published by project
+    /// settings.
+    pub fn from_masks(masks: [u32; 32]) -> Self {
+        Self { masks }
+    }
+
     pub fn enable(&mut self, a: u8, b: u8) {
         self.masks[a as usize] |= 1u32 << b;
         self.masks[b as usize] |= 1u32 << a;

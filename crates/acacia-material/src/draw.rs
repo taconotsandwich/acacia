@@ -547,7 +547,7 @@ fn upload_image_texture(
     Some(handle)
 }
 
-fn image_wgpu_format(format: ImageFormat) -> wgpu::TextureFormat {
+pub(crate) fn image_wgpu_format(format: ImageFormat) -> wgpu::TextureFormat {
     match format {
         ImageFormat::Rgba8 => wgpu::TextureFormat::Rgba8UnormSrgb,
         ImageFormat::Bc7 => wgpu::TextureFormat::Bc7RgbaUnormSrgb,

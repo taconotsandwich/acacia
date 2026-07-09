@@ -2,11 +2,12 @@ namespace Acacia.Engine;
 
 /// <summary>A single sprite frame inside a <see cref="TextureAtlas"/>.</summary>
 /// <remarks>
-/// Backed by the runtime <c>acacia_sprite::sprite_asset::Sprite</c> asset.
+/// Backed by the runtime <c>acacia_render2d::sprite_asset::Sprite</c> asset.
 /// Only the parent atlas id and the importer-baked pixels-per-unit are
 /// exposed today -- the underlying rect/pivot live on the atlas and are
 /// resolved by the renderer at draw time.
 /// </remarks>
+[AssetCatalogType("Sprite")]
 public sealed class Sprite : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -25,7 +26,7 @@ public sealed class Sprite : Asset
         get
         {
             byte* idBytes = stackalloc byte[16];
-            StatusCode status = NativeMethods.acacia_sprite_atlas_id(Handle, (IntPtr)idBytes);
+            StatusCode status = NativeMethods.acacia_render2d_atlas_id(Handle, (IntPtr)idBytes);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
                     NativeErrors.Describe("Sprite is not loaded", status));
@@ -38,7 +39,7 @@ public sealed class Sprite : Asset
     {
         get
         {
-            float value = NativeMethods.acacia_sprite_pixels_per_unit(Handle);
+            float value = NativeMethods.acacia_render2d_pixels_per_unit(Handle);
             if (!float.IsFinite(value) || value <= 0f)
                 throw new InvalidOperationException("Sprite is not loaded.");
             return value;

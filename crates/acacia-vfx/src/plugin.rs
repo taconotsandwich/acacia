@@ -32,12 +32,16 @@ use acacia_node::NodeComponentRegistry;
 use acacia_render::RenderPipeline;
 
 use crate::budget::VfxBudget;
-use crate::emitter::{ParticleEmitter, ParticleEmitter2D};
+use crate::emitter::ParticleEmitter;
+#[cfg(feature = "particles2d")]
+use crate::emitter::ParticleEmitter2D;
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
 use crate::node_descriptors::register_emitter_descriptors;
 use crate::render::{register_vfx_render_systems, VfxBillboardFeature, VfxBillboardTarget};
 use crate::render_gpu::{register_vfx_gpu_systems, VfxGpuRenderFeature};
-use crate::simulate::{particle_simulate_2d, particle_simulate_3d, vfx_budget_begin_frame};
+#[cfg(feature = "particles2d")]
+use crate::simulate::particle_simulate_2d;
+use crate::simulate::{particle_simulate_3d, vfx_budget_begin_frame};
 
 /// System-set label for the particle simulation systems within `Update`.
 pub const PARTICLE_SIMULATE_SET: &str = "ParticleSimulate";
@@ -59,14 +63,15 @@ impl VfxPlugin {
 
 impl Plugin for VfxPlugin {
     fn build(&self, app: &mut App) {
-        // Emitter component registration (mirrors acacia-render / acacia-sprite).
+        // Emitter component registration (mirrors acacia-render / acacia-render2d).
         app.world
             .register_component::<ParticleEmitter>("ParticleEmitter");
+        #[cfg(feature = "particles2d")]
         app.world
             .register_component::<ParticleEmitter2D>("ParticleEmitter2D");
 
         // Node serialization descriptors so emitters resolve under their stable
-        // keys (acacia.vfx.ParticleEmitter / acacia.vfx.ParticleEmitter2D) when
+        // keys (acacia.particles3d.ParticleSystem3D / acacia.particles2d.ParticleSystem2D) when
         // a scene is saved/loaded/inspected. No-op if the NodeComponentRegistry
         // resource is absent (e.g. a headless build without NodePlugin), exactly
         // as acacia-render's RenderGraphPlugin guards it.
@@ -115,6 +120,7 @@ impl Plugin for VfxPlugin {
         // archetypes, so they never conflict.
         app.schedule
             .add_system_to_set(Phase::Update, PARTICLE_SIMULATE_SET, particle_simulate_3d);
+        #[cfg(feature = "particles2d")]
         app.schedule
             .add_system_to_set(Phase::Update, PARTICLE_SIMULATE_SET, particle_simulate_2d);
 
@@ -126,7 +132,7 @@ impl Plugin for VfxPlugin {
 
 /// Plugin that wires the CPU particle *rendering* path into the engine.
 ///
-/// Mirrors `acacia_sprite::SpriteRenderPlugin`: it adds
+/// Mirrors `acacia_render2d::SpriteRenderPlugin`: it adds
 /// [`VfxBillboardFeature`](crate::render::VfxBillboardFeature) to the active
 /// [`RenderPipeline`] resource (if present) and registers the lazy-init + per-
 /// frame prep systems that build the cached GPU resources, view uniform, and
@@ -200,7 +206,7 @@ mod tests {
 
         let server = app.world.get_resource::<AssetServer>().unwrap();
         let bytes = br#"
-type = "acacia.vfx.ParticleEffect"
+type = "acacia.particles.ParticleEffect"
 spawn_rate = 0.0
 speed_range = [1.0, 2.0]
 lifetime_range = [0.5, 1.0]
@@ -215,7 +221,7 @@ max_particles = 16
 
     #[test]
     fn plugin_registers_emitter_node_descriptors() {
-        // VfxPlugin must register node descriptors under the stable vfx keys so
+        // VfxPlugin must register node descriptors under the stable particle keys so
         // a saved scene can resolve the emitter components.
         use acacia_api_desc::DescriptorKey;
         use acacia_node::{NodeComponentRegistry, NodePlugin};
@@ -228,10 +234,10 @@ max_particles = 16
             .world
             .get_resource::<NodeComponentRegistry>()
             .expect("NodePlugin installs the registry");
-        let key = DescriptorKey::new("acacia.vfx.ParticleEmitter").unwrap();
+        let key = DescriptorKey::new("acacia.particles3d.ParticleSystem3D").unwrap();
         let descriptor = registry
             .get_by_descriptor_key(&key)
-            .expect("ParticleEmitter resolves by acacia.vfx.ParticleEmitter");
+            .expect("ParticleEmitter resolves by acacia.particles3d.ParticleSystem3D");
         assert_eq!(descriptor.name, "ParticleEmitter");
         assert!(registry.get_by_name("ParticleEmitter2D").is_some());
     }
@@ -243,8 +249,9 @@ max_particles = 16
         // (Stopped) runtime state through the `#[serde(from = ...Authored)]`
         // shadow (mirrors acacia-render's node round-trip test).
         use acacia_core::{AssetId, AssetRef};
+        use acacia_ecs::transform3d::LocalTransform3D;
         use acacia_node::{
-            load_node, save_node, to_toml_string, NodeComponentRegistry, NodePlugin,
+            load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
         };
         use uuid::Uuid;
 
@@ -257,6 +264,9 @@ max_particles = 16
         let effect = AssetId::new();
         let entity = app.world.spawn();
         app.world.assign_id(entity);
+        app.world.add_component(entity, NodeDimension::D3);
+        app.world
+            .add_component(entity, LocalTransform3D::identity());
         let mut emitter = ParticleEmitter::from_ref(AssetRef::new(effect));
         emitter.backend = ParticleBackend::Gpu;
         emitter.seed = 1234;

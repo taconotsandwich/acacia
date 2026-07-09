@@ -43,6 +43,7 @@ use thiserror::Error;
 
 use crate::components::Terrain;
 use crate::hole_mask::HoleMask;
+use crate::streaming::TerrainGpuReleaseQueue;
 use crate::upload::{allocate_terrain_textures, TerrainGpuAllocation, TerrainGpuTextures};
 
 /// Minimum tile capacity. Even a 1x1 grid asks for 4 so a future
@@ -598,6 +599,37 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
         let mut storage = TerrainGpuStorage::new();
         storage.replace_with(textures, alloc);
         world.add_component(entity, storage);
+    }
+}
+
+/// Drain [`TerrainGpuReleaseQueue`] and release each queued slot on
+/// the recorded parent's [`TerrainGpuStorage`].
+///
+/// `streaming::despawn_orphaned_terrain_tiles_system` (`runtime`) has
+/// no dependency on this module (`runtime-render`), so it cannot call
+/// [`TerrainGpuStorage::release_slot`] directly when a tile evicts —
+/// it queues the release instead. This system is the other half of
+/// that split: scheduled every `Phase::PreRender` tick by
+/// [`crate::TerrainRenderPlugin`], ahead of
+/// [`allocate_terrain_gpu_storage_system`] so a slot freed this frame
+/// is available for reallocation in the same tick. Draining
+/// unconditionally every frame is what keeps the queue bounded while
+/// `runtime-render` is enabled — see [`TerrainGpuReleaseQueue`]'s docs
+/// for the `runtime`-only case where nothing drains it.
+///
+/// A parent entity that died before this system ran (fully despawned,
+/// not just missing the `Terrain` component) has no `TerrainGpuStorage`
+/// to look up; the queued entry is simply dropped, which is correct —
+/// the storage component died with the entity.
+pub fn drain_terrain_gpu_release_queue_system(world: &mut World) {
+    let Some(queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() else {
+        return;
+    };
+    let pending = queue.drain();
+    for (parent, coord) in pending {
+        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(parent) {
+            storage.release_slot(coord);
+        }
     }
 }
 

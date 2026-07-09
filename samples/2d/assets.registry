@@ -1,0 +1,109 @@
+[[assets]]
+id = "5bcf2407-0b96-4645-a772-41bda47a668d"
+path = "rendering/default_renderer.acaciadata"
+type_name = "AcaciaRenderer2DAsset"
+
+[[assets]]
+id = "2262b585-d848-438a-9520-8772c2ce3600"
+path = "rendering/presets/forward_plus_renderer.acaciadata"
+type_name = "AcaciaRenderer3DAsset"
+
+[[assets]]
+id = "7fc4857d-871e-494c-ae09-199901a1d1a2"
+path = "rendering/presets/deferred_renderer.acaciadata"
+type_name = "AcaciaRenderer3DAsset"
+
+[[assets]]
+id = "ae126b60-c7d1-49ce-ab22-b28c91638ad8"
+path = "rendering/features/render2d.acaciadata"
+type_name = "AcaciaRender2DFeature"
+
+[[assets]]
+id = "bf8f93dc-b017-4d0f-9803-0419ee378132"
+path = "rendering/features/shadow_csm.acaciadata"
+type_name = "AcaciaShadowFeature"
+
+[[assets]]
+id = "6363d9a9-8525-4ed4-b210-b14406800674"
+path = "rendering/features/opaque.acaciadata"
+type_name = "AcaciaOpaqueFeature"
+
+[[assets]]
+id = "1cb715ac-c6d3-411d-a07a-9058a0fb75e2"
+path = "rendering/features/forward_plus_lighting.acaciadata"
+type_name = "AcaciaForwardPlusLightingFeature"
+
+[[assets]]
+id = "b3cfbeb1-570f-49a3-8906-41dd21c86a7b"
+path = "rendering/features/skybox.acaciadata"
+type_name = "AcaciaSkyboxFeature"
+
+[[assets]]
+id = "8e9678d1-01ac-496e-b256-07f433f73b54"
+path = "rendering/features/tonemap.acaciadata"
+type_name = "AcaciaTonemapFeature"
+
+[[assets]]
+id = "fbdea301-dbd3-42ae-b9d3-70450c6b0c43"
+path = "rendering/features/ui_overlay.acaciadata"
+type_name = "AcaciaUiOverlayFeature"
+
+[[assets]]
+id = "d4ae8f0c-3219-472b-9a6a-16c9dd3406e8"
+path = "rendering/features/composite.acaciadata"
+type_name = "AcaciaCompositeFeature"
+
+[[assets]]
+id = "b319d987-9fe6-4d20-8111-4fafbfc022fc"
+path = "rendering/features/deferred_gbuffer.acaciadata"
+type_name = "AcaciaGBufferFeature"
+
+[[assets]]
+id = "08bd9985-3dc7-42eb-9753-6e8239fbe8f6"
+path = "rendering/features/deferred_depth_copy.acaciadata"
+type_name = "AcaciaDepthCopyFeature"
+
+[[assets]]
+id = "56f8c4a9-d306-47aa-891d-7bb87e3e808f"
+path = "rendering/features/deferred_decals.acaciadata"
+type_name = "AcaciaDecalFeature"
+
+[[assets]]
+id = "fe57adcd-ecc0-4832-9db2-22367fcd992f"
+path = "rendering/features/deferred_ssao.acaciadata"
+type_name = "AcaciaSsaoFeature"
+
+[[assets]]
+id = "307f43e6-b3fd-4792-89e7-75483b7110e3"
+path = "rendering/features/deferred_lighting.acaciadata"
+type_name = "AcaciaDeferredLightingFeature"
+
+[[assets]]
+id = "a8b71823-3158-443d-a984-8e7a3fe42b55"
+path = "rendering/features/deferred_skybox.acaciadata"
+type_name = "AcaciaSkyboxFeature"
+
+[[assets]]
+id = "8430cbcc-8493-4058-ab4d-74b5ec5d2cc1"
+path = "rendering/features/deferred_bloom.acaciadata"
+type_name = "AcaciaBloomFeature"
+
+[[assets]]
+id = "a08f0fba-b340-4a05-b684-94bb580b08b9"
+path = "rendering/features/deferred_color_grading.acaciadata"
+type_name = "AcaciaColorGradingFeature"
+
+[[assets]]
+id = "4b3a9b11-b6eb-4c76-84ef-79976b8e511e"
+path = "rendering/features/deferred_tonemap.acaciadata"
+type_name = "AcaciaTonemapFeature"
+
+[[assets]]
+id = "62da4618-7b1b-48e9-8fb5-298fd7bf8c11"
+path = "rendering/features/deferred_anti_aliasing.acaciadata"
+type_name = "AcaciaAntiAliasingFeature"
+
+[[assets]]
+id = "cbd9baa8-90b1-4711-b701-f3620591537a"
+path = "rendering/features/deferred_composite.acaciadata"
+type_name = "AcaciaCompositeFeature"

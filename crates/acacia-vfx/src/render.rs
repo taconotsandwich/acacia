@@ -1,6 +1,6 @@
 //! CPU particle billboard rendering.
 //!
-//! This module mirrors `acacia-sprite`'s instanced renderer
+//! This module mirrors `acacia-render2d`'s instanced renderer
 //! (`render_feature.rs` + `render_resources.rs` + `view_uniform.rs` +
 //! `pipeline.rs`) as closely as possible — correctness-by-imitation. The
 //! proven shape is:
@@ -55,20 +55,27 @@ use std::collections::{HashMap, HashSet};
 use acacia_app::App;
 use acacia_core::{AssetRef, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, Phase};
+#[cfg(feature = "particles2d")]
+use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::{GlobalTransform3D, Phase};
 use acacia_gpu::GpuDevice;
 use acacia_loader::AssetServer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{Camera3D, CurrentRenderCamera};
-use acacia_sprite::{build_view_projection, Camera2D, PixelsPerUnit, ScreenSize};
+#[cfg(feature = "particles2d")]
+use acacia_render2d::{build_view_projection, Camera2D, PixelsPerUnit, ScreenSize};
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec2, Vec3};
+#[cfg(feature = "particles2d")]
+use glam::Vec2;
+use glam::Vec3;
 use wgpu::util::DeviceExt;
 
 use crate::effect::{ParticleEffect, RenderMode};
-use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter, ParticleEmitter2D};
+#[cfg(feature = "particles2d")]
+use crate::emitter::ParticleEmitter2D;
+use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
 use crate::instance::{self, ParticleInstance3D};
 
 /// Default graph color target name for the billboard pass: the always-imported
@@ -127,7 +134,7 @@ impl Resource for VfxBillboardTarget {}
 /// (falling back to `hdr_format` in headless builds with no swapchain yet);
 /// any other target (e.g. [`VFX_HDR_COLOR_TARGET`]) is an offscreen HDR
 /// attachment and uses `hdr_format`. Mirrors the format selection in
-/// `acacia_sprite`'s render feature + lazy-init so the cached pipeline always
+/// `acacia_render2d`'s render feature + lazy-init so the cached pipeline always
 /// matches the attachment it draws into.
 pub(crate) fn billboard_color_format(world: &World, target: &str) -> wgpu::TextureFormat {
     let settings = world
@@ -239,14 +246,14 @@ pub const BILLBOARD_SHADER_SRC: &str = include_str!("../../../shaders/vfx/billbo
 
 fn compile_billboard_shader(device: &wgpu::Device) -> wgpu::ShaderModule {
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("acacia.vfx.billboard.shader"),
+        label: Some("acacia.particles.billboard.shader"),
         source: wgpu::ShaderSource::Wgsl(BILLBOARD_SHADER_SRC.into()),
     })
 }
 
 fn view_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("acacia.vfx.view_bgl"),
+        label: Some("acacia.particles.view_bgl"),
         entries: &[wgpu::BindGroupLayoutEntry {
             binding: 0,
             visibility: wgpu::ShaderStages::VERTEX,
@@ -262,7 +269,7 @@ fn view_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
 
 fn texture_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("acacia.vfx.texture_bgl"),
+        label: Some("acacia.particles.texture_bgl"),
         entries: &[
             wgpu::BindGroupLayoutEntry {
                 binding: 0,
@@ -315,7 +322,7 @@ fn create_billboard_pipeline(
     sample_count: u32,
 ) -> wgpu::RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("acacia.vfx.billboard.pipeline_layout"),
+        label: Some("acacia.particles.billboard.pipeline_layout"),
         bind_group_layouts: &[view_bgl, texture_bgl],
         immediate_size: 0,
     });
@@ -332,7 +339,7 @@ fn create_billboard_pipeline(
     };
 
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("acacia.vfx.billboard.pipeline"),
+        label: Some("acacia.particles.billboard.pipeline"),
         layout: Some(&layout),
         vertex: wgpu::VertexState {
             module: shader,
@@ -377,6 +384,7 @@ fn create_billboard_pipeline(
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 enum VfxEmitterView {
     ThreeD,
+    #[cfg(feature = "particles2d")]
     TwoD,
 }
 
@@ -394,6 +402,7 @@ impl EmitterKey {
         }
     }
 
+    #[cfg(feature = "particles2d")]
     fn two_d(entity: Entity) -> Self {
         Self {
             entity,
@@ -448,6 +457,11 @@ pub struct VfxRenderResources {
     sample_count: u32,
 }
 
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for VfxRenderResources {}
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for VfxRenderResources {}
+
 impl Resource for VfxRenderResources {}
 
 impl VfxRenderResources {
@@ -473,18 +487,18 @@ impl VfxRenderResources {
         );
 
         let quad_vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("acacia.vfx.unit_quad_vb"),
+            label: Some("acacia.particles.unit_quad_vb"),
             contents: bytemuck::cast_slice(&UNIT_QUAD_VERTICES),
             usage: wgpu::BufferUsages::VERTEX,
         });
         let quad_index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("acacia.vfx.unit_quad_ib"),
+            label: Some("acacia.particles.unit_quad_ib"),
             contents: bytemuck::cast_slice(&UNIT_QUAD_INDICES),
             usage: wgpu::BufferUsages::INDEX,
         });
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("acacia.vfx.sampler"),
+            label: Some("acacia.particles.sampler"),
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
@@ -540,7 +554,7 @@ impl VfxRenderResources {
         };
         if needs_new {
             let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("acacia.vfx.instance_buffer"),
+                label: Some("acacia.particles.instance_buffer"),
                 size: cap as u64 * std::mem::size_of::<ParticleInstance3D>() as u64,
                 usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
@@ -608,6 +622,65 @@ fn reconciled_draw_count(key: EmitterKey, current: u32, live: &HashSet<EmitterKe
     }
 }
 
+struct VfxInstanceUpload {
+    key: EmitterKey,
+    max_particles: u32,
+    instances: Vec<ParticleInstance3D>,
+}
+
+impl Default for VfxInstanceUpload {
+    fn default() -> Self {
+        Self {
+            key: EmitterKey::three_d(Entity::new(0, 0)),
+            max_particles: 0,
+            instances: Vec::new(),
+        }
+    }
+}
+
+#[derive(Default)]
+struct VfxInstancePrepScratch {
+    uploads: Vec<VfxInstanceUpload>,
+    upload_count: usize,
+    existing: HashSet<EmitterKey>,
+    live: HashSet<EmitterKey>,
+}
+
+impl Resource for VfxInstancePrepScratch {}
+
+impl VfxInstancePrepScratch {
+    fn begin_frame(&mut self) {
+        self.upload_count = 0;
+        self.existing.clear();
+        self.live.clear();
+        for upload in &mut self.uploads {
+            upload.instances.clear();
+            upload.max_particles = 0;
+        }
+    }
+
+    fn next_upload(&mut self, key: EmitterKey) -> &mut VfxInstanceUpload {
+        let index = self.upload_count;
+        self.upload_count += 1;
+        if index == self.uploads.len() {
+            self.uploads.push(VfxInstanceUpload::default());
+        }
+        let upload = &mut self.uploads[index];
+        upload.key = key;
+        upload.max_particles = 0;
+        upload.instances.clear();
+        upload
+    }
+
+    fn active_uploads(&self) -> &[VfxInstanceUpload] {
+        &self.uploads[..self.upload_count]
+    }
+
+    fn active_uploads_empty(&self) -> bool {
+        self.upload_count == 0
+    }
+}
+
 /// Create a 1x1 white texture + a bind group for it (the default particle
 /// texture). Returns `(view, bind_group)`. The view is kept alive by being
 /// owned in [`VfxRenderResources`]; the bind group references it.
@@ -622,7 +695,7 @@ fn create_default_white_texture(
     sampler: &wgpu::Sampler,
 ) -> (wgpu::TextureView, wgpu::BindGroup) {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("acacia.vfx.default_white"),
+        label: Some("acacia.particles.default_white"),
         size: wgpu::Extent3d {
             width: 1,
             height: 1,
@@ -656,7 +729,7 @@ fn create_default_white_texture(
     );
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("acacia.vfx.default_white_bg"),
+        label: Some("acacia.particles.default_white_bg"),
         layout: texture_bgl,
         entries: &[
             wgpu::BindGroupEntry {
@@ -681,36 +754,45 @@ fn create_default_white_texture(
 pub struct VfxViewBuffer {
     buffer_3d: wgpu::Buffer,
     bind_group_3d: wgpu::BindGroup,
+    #[cfg(feature = "particles2d")]
     buffer_2d: wgpu::Buffer,
+    #[cfg(feature = "particles2d")]
     bind_group_2d: wgpu::BindGroup,
 }
+
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for VfxViewBuffer {}
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for VfxViewBuffer {}
 
 impl Resource for VfxViewBuffer {}
 
 impl VfxViewBuffer {
     fn new(gpu: &GpuDevice, layout: &wgpu::BindGroupLayout) -> Self {
         let buffer_3d = gpu.device().create_buffer(&wgpu::BufferDescriptor {
-            label: Some("acacia.vfx.view_uniform"),
+            label: Some("acacia.particles.view_uniform"),
             size: std::mem::size_of::<VfxViewUniform>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let bind_group_3d = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("acacia.vfx.view_bg"),
+            label: Some("acacia.particles.view_bg"),
             layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
                 resource: buffer_3d.as_entire_binding(),
             }],
         });
+        #[cfg(feature = "particles2d")]
         let buffer_2d = gpu.device().create_buffer(&wgpu::BufferDescriptor {
-            label: Some("acacia.vfx.view_uniform_2d"),
+            label: Some("acacia.particles.view_uniform_2d"),
             size: std::mem::size_of::<VfxViewUniform>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        #[cfg(feature = "particles2d")]
         let bind_group_2d = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("acacia.vfx.view_bg_2d"),
+            label: Some("acacia.particles.view_bg_2d"),
             layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
@@ -720,7 +802,9 @@ impl VfxViewBuffer {
         Self {
             buffer_3d,
             bind_group_3d,
+            #[cfg(feature = "particles2d")]
             buffer_2d,
+            #[cfg(feature = "particles2d")]
             bind_group_2d,
         }
     }
@@ -745,6 +829,7 @@ impl VfxViewBuffer {
         &self.bind_group_3d
     }
 
+    #[cfg(feature = "particles2d")]
     pub(crate) fn bind_group_2d(&self) -> &wgpu::BindGroup {
         &self.bind_group_2d
     }
@@ -804,6 +889,7 @@ fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
 
 /// Pick the active 2D camera using the same highest-priority rule as the sprite
 /// renderer.
+#[cfg(feature = "particles2d")]
 fn active_camera_2d(world: &World) -> Option<(Camera2D, Vec2)> {
     let camera_tid = ComponentTypeId::of::<Camera2D>();
     let transform_tid = ComponentTypeId::of::<GlobalTransform2D>();
@@ -856,6 +942,7 @@ pub fn build_view_uniform(
 /// Build the VFX view uniform for the active 2D camera. 2D particles are
 /// widened onto the z=0 plane, so fixed +X/+Y billboard axes match sprite
 /// coordinates and the camera contributes only an orthographic VP matrix.
+#[cfg(feature = "particles2d")]
 pub fn build_view_uniform_2d(
     camera: &Camera2D,
     camera_pos: Vec2,
@@ -877,6 +964,7 @@ fn camera_world_position(transform: &GlobalTransform3D) -> Vec3 {
     transform.position
 }
 
+#[cfg(feature = "particles2d")]
 fn camera2d_world_position(position: Vec2) -> Vec3 {
     Vec3::new(position.x, position.y, 0.0)
 }
@@ -909,6 +997,7 @@ fn resolve_effect(world: &World, emitter: &ParticleEmitter) -> ParticleEffect {
     resolve_effect_ref(world, emitter.effect)
 }
 
+#[cfg(feature = "particles2d")]
 fn resolve_effect_2d(world: &World, emitter: &ParticleEmitter2D) -> ParticleEffect {
     resolve_effect_ref(world, emitter.effect)
 }
@@ -958,6 +1047,7 @@ fn max_active_stretch_3d(world: &World) -> f32 {
 }
 
 /// Largest [`stretch_for_mode`] across all active 2D CPU emitters this frame.
+#[cfg(feature = "particles2d")]
 fn max_active_stretch_2d(world: &World) -> f32 {
     let emitter_tid = ComponentTypeId::of::<ParticleEmitter2D>();
     let mut stretch = 0.0f32;
@@ -1085,24 +1175,27 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
             .write_buffer(&view.buffer_3d, 0, bytemuck::bytes_of(&uniform));
     }
 
-    if let Some((camera, camera_pos)) = active_camera_2d(world) {
-        let screen = world
-            .get_resource::<ScreenSize>()
-            .copied()
-            .unwrap_or_default();
-        let ppu = world
-            .get_resource::<PixelsPerUnit>()
-            .copied()
-            .unwrap_or_default();
-        let uniform = build_view_uniform_2d(
-            &camera,
-            camera_pos,
-            &screen,
-            &ppu,
-            max_active_stretch_2d(world),
-        );
-        gpu.queue()
-            .write_buffer(&view.buffer_2d, 0, bytemuck::bytes_of(&uniform));
+    #[cfg(feature = "particles2d")]
+    {
+        if let Some((camera, camera_pos)) = active_camera_2d(world) {
+            let screen = world
+                .get_resource::<ScreenSize>()
+                .copied()
+                .unwrap_or_default();
+            let ppu = world
+                .get_resource::<PixelsPerUnit>()
+                .copied()
+                .unwrap_or_default();
+            let uniform = build_view_uniform_2d(
+                &camera,
+                camera_pos,
+                &screen,
+                &ppu,
+                max_active_stretch_2d(world),
+            );
+            gpu.queue()
+                .write_buffer(&view.buffer_2d, 0, bytemuck::bytes_of(&uniform));
+        }
     }
 }
 
@@ -1131,26 +1224,25 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     let camera_pos_3d = active_camera(world)
         .map(|(_, xf)| camera_world_position(&xf))
         .unwrap_or(Vec3::ZERO);
+    #[cfg(feature = "particles2d")]
     let camera_pos_2d = active_camera_2d(world)
         .map(|(_, pos)| camera2d_world_position(pos))
         .unwrap_or(Vec3::ZERO);
 
+    let mut scratch = world
+        .remove_resource::<VfxInstancePrepScratch>()
+        .unwrap_or_default();
+    scratch.begin_frame();
+
     // Collect the work first (immutable world borrow), then upload (needs the
     // resources mutably + the queue). Two-phase to satisfy the borrow checker
-    // and keep the world reads cheap.
-    struct Upload {
-        key: EmitterKey,
-        max_particles: u32,
-        instances: Vec<ParticleInstance3D>,
-    }
-    let mut uploads: Vec<Upload> = Vec::new();
+    // and keep the world reads cheap. The scratch resource keeps the upload
+    // lists and per-emitter instance vectors allocated across frames.
     // Every CPU emitter that still exists this frame (any state). Used to drop
     // cache entries for despawned / component-removed emitters so their GPU
     // buffers don't leak.
-    let mut existing: HashSet<EmitterKey> = HashSet::new();
     // Emitters that produced instances this frame (the only ones that should
     // be drawn). Everything cached but absent here gets its draw count zeroed.
-    let mut live: HashSet<EmitterKey> = HashSet::new();
 
     let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
     for table in world.archetypes().tables_iter() {
@@ -1167,7 +1259,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             let key = EmitterKey::three_d(entity);
             // The emitter exists (it's a CPU emitter we track), so it must not
             // be dropped from the cache even if it has nothing to draw.
-            existing.insert(key);
+            scratch.existing.insert(key);
             if emitter.state() == EmitterState::Stopped {
                 continue;
             }
@@ -1177,68 +1269,69 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
 
             let effect = resolve_effect(world, emitter);
             let grid = sheet_grid(&effect);
-            let mut instances = instance::build_instances(emitter.particles(), grid);
-            if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
-                sort_back_to_front(&mut instances, camera_pos_3d);
+            {
+                let upload = scratch.next_upload(key);
+                instance::build_instances_into(emitter.particles(), grid, &mut upload.instances);
+                if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
+                    sort_back_to_front(&mut upload.instances, camera_pos_3d);
+                }
+
+                // Buffer capacity tracks the emitter's max_particles (its buffer
+                // capacity), so a single allocation serves the emitter's lifetime.
+                upload.max_particles = emitter
+                    .particles()
+                    .capacity()
+                    .max(emitter.max_particles)
+                    .max(upload.instances.len() as u32);
             }
-
-            // Buffer capacity tracks the emitter's max_particles (its buffer
-            // capacity), so a single allocation serves the emitter's lifetime.
-            let max_particles = emitter
-                .particles()
-                .capacity()
-                .max(emitter.max_particles)
-                .max(instances.len() as u32);
-
-            live.insert(key);
-            uploads.push(Upload {
-                key,
-                max_particles,
-                instances,
-            });
+            scratch.live.insert(key);
         }
     }
 
-    let emitter2d_tid = ComponentTypeId::of::<ParticleEmitter2D>();
-    for table in world.archetypes().tables_iter() {
-        if !table.has_component(emitter2d_tid) {
-            continue;
-        }
-        for &entity in table.entities() {
-            let Some(emitter) = world.get_component::<ParticleEmitter2D>(entity) else {
-                continue;
-            };
-            if emitter.backend != ParticleBackend::Cpu {
+    #[cfg(feature = "particles2d")]
+    {
+        let emitter2d_tid = ComponentTypeId::of::<ParticleEmitter2D>();
+        for table in world.archetypes().tables_iter() {
+            if !table.has_component(emitter2d_tid) {
                 continue;
             }
-            let key = EmitterKey::two_d(entity);
-            existing.insert(key);
-            if emitter.state() == EmitterState::Stopped {
-                continue;
-            }
-            if emitter.particle_count() == 0 {
-                continue;
-            }
+            for &entity in table.entities() {
+                let Some(emitter) = world.get_component::<ParticleEmitter2D>(entity) else {
+                    continue;
+                };
+                if emitter.backend != ParticleBackend::Cpu {
+                    continue;
+                }
+                let key = EmitterKey::two_d(entity);
+                scratch.existing.insert(key);
+                if emitter.state() == EmitterState::Stopped {
+                    continue;
+                }
+                if emitter.particle_count() == 0 {
+                    continue;
+                }
 
-            let effect = resolve_effect_2d(world, emitter);
-            let grid = sheet_grid(&effect);
-            let mut instances = instance::build_instances(emitter.particles(), grid);
-            if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
-                sort_back_to_front(&mut instances, camera_pos_2d);
+                let effect = resolve_effect_2d(world, emitter);
+                let grid = sheet_grid(&effect);
+                {
+                    let upload = scratch.next_upload(key);
+                    instance::build_instances_into(
+                        emitter.particles(),
+                        grid,
+                        &mut upload.instances,
+                    );
+                    if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
+                        sort_back_to_front(&mut upload.instances, camera_pos_2d);
+                    }
+
+                    upload.max_particles = emitter
+                        .particles()
+                        .capacity()
+                        .max(emitter.max_particles)
+                        .max(upload.instances.len() as u32);
+                }
+                scratch.live.insert(key);
             }
-
-            let max_particles = emitter
-                .particles()
-                .capacity()
-                .max(emitter.max_particles)
-                .max(instances.len() as u32);
-
-            live.insert(key);
-            uploads.push(Upload {
-                key,
-                max_particles,
-                instances,
-            });
         }
     }
 
@@ -1251,8 +1344,9 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     let mut resources = world
         .remove_resource::<VfxRenderResources>()
         .expect("VfxRenderResources confirmed present above");
-    if uploads.is_empty() && resources.emitter_instances.is_empty() {
+    if scratch.active_uploads_empty() && resources.emitter_instances.is_empty() {
         world.insert_resource(resources);
+        world.insert_resource(scratch);
         return;
     }
     {
@@ -1261,7 +1355,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             .expect("GpuDevice confirmed present above");
         let device = gpu.device();
         let queue = gpu.queue();
-        for up in &uploads {
+        for up in scratch.active_uploads() {
             let entry = resources.ensure_emitter_buffer(device, up.key, up.max_particles);
             queue.write_buffer(&entry.buffer, 0, bytemuck::cast_slice(&up.instances));
             entry.count = up.instances.len() as u32;
@@ -1270,8 +1364,9 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     // Zero draw counts for stopped/drained emitters and drop entries for
     // emitters that no longer exist, so the draw loop only ever issues draws
     // for buffers uploaded this frame.
-    resources.reconcile_draw_counts(&live, &existing);
+    resources.reconcile_draw_counts(&scratch.live, &scratch.existing);
     world.insert_resource(resources);
+    world.insert_resource(scratch);
 }
 
 // ---------------------------------------------------------------------------
@@ -1407,6 +1502,7 @@ impl RenderFeature for VfxBillboardFeature {
                     }
                     let view_bind_group = match key.view {
                         VfxEmitterView::ThreeD => view.bind_group(),
+                        #[cfg(feature = "particles2d")]
                         VfxEmitterView::TwoD => view.bind_group_2d(),
                     };
                     pass.set_bind_group(0, view_bind_group, &[]);
@@ -1437,6 +1533,9 @@ impl RenderFeature for VfxBillboardFeature {
 /// GPU prep (`render_gpu::prepare_gpu_particles_system`) and the sprite
 /// renderer (`prepare_sprite_frame_system`), which both prep in `PreRender`.
 pub(crate) fn register_vfx_render_systems(app: &mut App) {
+    if app.world.get_resource::<VfxInstancePrepScratch>().is_none() {
+        app.add_resource(VfxInstancePrepScratch::default());
+    }
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_render_resources_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_view_uniform_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_instances_system);
@@ -1697,6 +1796,46 @@ mod tests {
         existing.insert(key_2d);
         assert!(!keep_cache_entry(key_3d, &existing));
         assert!(keep_cache_entry(key_2d, &existing));
+    }
+
+    #[test]
+    fn instance_prep_scratch_reuses_upload_slots_and_capacity() {
+        let key = EmitterKey::three_d(Entity::new(5, 0));
+        let mut scratch = VfxInstancePrepScratch::default();
+
+        scratch.begin_frame();
+        {
+            let upload = scratch.next_upload(key);
+            upload.instances.reserve(16);
+            upload.instances.push(ParticleInstance3D {
+                position: [0.0, 0.0, 0.0],
+                size: 1.0,
+                color: 0,
+                rotation: 0.0,
+                uv_rect: instance::FULL_UV_RECT,
+            });
+            upload.max_particles = 16;
+        }
+        scratch.existing.insert(key);
+        scratch.live.insert(key);
+        let capacity = scratch.uploads[0].instances.capacity();
+
+        scratch.begin_frame();
+        assert_eq!(scratch.upload_count, 0);
+        assert!(scratch.existing.is_empty());
+        assert!(scratch.live.is_empty());
+
+        let upload = scratch.next_upload(key);
+        assert_eq!(upload.instances.len(), 0);
+        assert_eq!(upload.instances.capacity(), capacity);
+        assert_eq!(upload.max_particles, 0);
+    }
+
+    #[test]
+    fn register_vfx_render_systems_installs_instance_prep_scratch() {
+        let mut app = App::new();
+        register_vfx_render_systems(&mut app);
+        assert!(app.world.get_resource::<VfxInstancePrepScratch>().is_some());
     }
 
     #[test]

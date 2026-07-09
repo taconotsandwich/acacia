@@ -16,7 +16,7 @@
 //! All three share the same three bind group layouts:
 //!
 //! - Group 0: view uniform (camera view-projection + world position).
-//!   Matches the view binding in `acacia-render` / `acacia-sprite`.
+//!   Matches the view binding in `acacia-render` / `acacia-render2d`.
 //! - Group 1: per-frame + per-ring uniforms ([`TerrainFrameUniform`]
 //!   and [`RingUniform`]).
 //! - Group 2: heightmap texture array + sampler + splatmap texture

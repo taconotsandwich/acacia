@@ -1,0 +1,426 @@
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    sync::{Arc, Mutex},
+};
+
+use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
+use acacia_input::provider::RawInputEvent;
+use acacia_input::raw::touch::MAX_FINGERS;
+use acacia_input::types::ActionValue;
+use wasm_bindgen::{closure::Closure, JsCast};
+use winit::dpi::PhysicalSize;
+use winit::event_loop::EventLoopProxy;
+use winit::window::Window;
+
+use super::frame_timing::{
+    canvas_scale_factor_from_extents, physical_canvas_size, positive_f64, web_render_scale,
+};
+use super::input::{
+    allocate_touch_slot, dom_key_code_to_control_name, emit_touch_control_events,
+    pointer_button_name, queue_input, TouchKind,
+};
+use super::AcaciaEvent;
+
+#[cfg(target_arch = "wasm32")]
+pub(super) struct WebFramePump {
+    _callback: Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl WebFramePump {
+    pub(super) fn start(
+        window: Arc<Window>,
+        event_proxy: EventLoopProxy<AcaciaEvent>,
+        frame_gate: Rc<Cell<bool>>,
+    ) -> Self {
+        let callback = Rc::new(RefCell::new(None));
+        let callback_for_loop = callback.clone();
+        let closure = Closure::<dyn FnMut(f64)>::new(move |_| {
+            // Arm exactly one redraw for this animation frame. winit may surface
+            // the redraw through either `RedrawRequested` (request_redraw) or the
+            // user event (send_event) depending on the browser, and both are sent
+            // here so the loop keeps running whichever path the browser delivers.
+            // `redraw()` consumes this gate so the per-frame work (time/update/
+            // present) runs at most once even though multiple redraw requests are
+            // queued each frame (this pump, the redraw self-reschedule,
+            // `about_to_wait`, and input handlers all funnel into `redraw()`).
+            frame_gate.set(true);
+            window.request_redraw();
+            let _ = event_proxy.send_event(AcaciaEvent::Redraw);
+            request_animation_frame(&callback_for_loop);
+        });
+
+        *callback.borrow_mut() = Some(closure);
+        request_animation_frame(&callback);
+
+        Self {
+            _callback: callback,
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn request_animation_frame(callback: &Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>) {
+    let Some(browser_window) = web_sys::window() else {
+        return;
+    };
+    let callback_ref = callback.borrow();
+    let Some(callback) = callback_ref.as_ref() else {
+        return;
+    };
+    let _ = browser_window.request_animation_frame(callback.as_ref().unchecked_ref());
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) fn set_web_runtime_error(text: String) {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let Some(document) = window.document() else {
+        return;
+    };
+    let element = match document.get_element_by_id("acacia-error") {
+        Some(element) => element,
+        None => {
+            let Ok(element) = document.create_element("pre") else {
+                return;
+            };
+            element.set_id("acacia-error");
+            let _ = element.set_attribute(
+                "style",
+                "position:fixed;inset:16px;margin:0;padding:16px;overflow:auto;color:#ffd7d7;background:#2a1010;border:1px solid #7c2d2d;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;z-index:2147483647",
+            );
+            if let Some(body) = document.body() {
+                let _ = body.append_child(&element);
+            }
+            element
+        }
+    };
+    element.set_text_content(Some(&text));
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) struct WebInputBridge {
+    _listeners: Vec<Closure<dyn FnMut(web_sys::Event)>>,
+}
+
+#[cfg(target_arch = "wasm32")]
+#[derive(Clone, Copy)]
+pub(super) struct WebCanvasMetrics {
+    pub(super) size: PhysicalSize<u32>,
+    pub(super) scale_factor: f64,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl WebInputBridge {
+    pub(super) fn install(
+        canvas: &web_sys::HtmlCanvasElement,
+        input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+        window: Arc<Window>,
+    ) -> Self {
+        let mut listeners = Vec::new();
+        // Slot table shared across the four pointer listeners so a touch contact
+        // keeps the same finger index from `pointerdown` through `pointerup`.
+        // The listeners run on the single-threaded JS event loop, so `RefCell`
+        // is sufficient — no contention is possible.
+        let touch_slots = Rc::new(RefCell::new([None; MAX_FINGERS]));
+        install_pointer_listener(
+            canvas,
+            "pointermove",
+            PointerDispatch::Position,
+            input_queue.clone(),
+            window.clone(),
+            touch_slots.clone(),
+            &mut listeners,
+        );
+        install_pointer_listener(
+            canvas,
+            "pointerdown",
+            PointerDispatch::Press,
+            input_queue.clone(),
+            window.clone(),
+            touch_slots.clone(),
+            &mut listeners,
+        );
+        install_pointer_listener(
+            canvas,
+            "pointerup",
+            PointerDispatch::Release,
+            input_queue.clone(),
+            window.clone(),
+            touch_slots.clone(),
+            &mut listeners,
+        );
+        install_pointer_listener(
+            canvas,
+            "pointercancel",
+            PointerDispatch::Cancel,
+            input_queue.clone(),
+            window.clone(),
+            touch_slots,
+            &mut listeners,
+        );
+        install_keyboard_listener(
+            "keydown",
+            true,
+            input_queue.clone(),
+            window.clone(),
+            &mut listeners,
+        );
+        install_keyboard_listener("keyup", false, input_queue, window, &mut listeners);
+
+        Self {
+            _listeners: listeners,
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+#[derive(Clone, Copy)]
+enum PointerDispatch {
+    Position,
+    Press,
+    Release,
+    Cancel,
+}
+
+#[cfg(target_arch = "wasm32")]
+#[allow(clippy::type_complexity)]
+fn install_pointer_listener(
+    canvas: &web_sys::HtmlCanvasElement,
+    event_name: &'static str,
+    dispatch: PointerDispatch,
+    input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+    window: Arc<Window>,
+    touch_slots: Rc<RefCell<[Option<i32>; MAX_FINGERS]>>,
+    listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
+) {
+    let canvas_for_event = canvas.clone();
+    let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+        let Some(pointer) = event.dyn_ref::<web_sys::PointerEvent>() else {
+            return;
+        };
+
+        event.prevent_default();
+        let position = canvas_pointer_position(&canvas_for_event, pointer);
+        let is_touch = matches!(pointer.pointer_type().as_str(), "touch" | "pen");
+
+        // The primary pointer (of any kind) drives the mouse cursor, mirroring
+        // the browser's own mouse-event synthesis so that mouse-only content
+        // keeps responding to a single touch.
+        if pointer.is_primary() {
+            queue_input(
+                &input_queue,
+                "Mouse/Position".to_string(),
+                ActionValue::Vector2(position),
+            );
+            match dispatch {
+                PointerDispatch::Position => {}
+                PointerDispatch::Press => {
+                    if let Some(button) = pointer_button_name(pointer.button()) {
+                        queue_input(
+                            &input_queue,
+                            format!("Mouse/{button}"),
+                            ActionValue::Bool(true),
+                        );
+                    }
+                }
+                PointerDispatch::Release => {
+                    if let Some(button) = pointer_button_name(pointer.button()) {
+                        queue_input(
+                            &input_queue,
+                            format!("Mouse/{button}"),
+                            ActionValue::Bool(false),
+                        );
+                    }
+                }
+                PointerDispatch::Cancel => {
+                    for button in ["LeftButton", "MiddleButton", "RightButton"] {
+                        queue_input(
+                            &input_queue,
+                            format!("Mouse/{button}"),
+                            ActionValue::Bool(false),
+                        );
+                    }
+                }
+            }
+        }
+
+        // Every touch/pen contact — primary or not — additionally drives its own
+        // finger slot, so multi-touch gestures (pinch, two-finger pan) reach the
+        // input system instead of being collapsed onto the single mouse cursor.
+        if is_touch {
+            let kind = match dispatch {
+                PointerDispatch::Press => TouchKind::Began,
+                PointerDispatch::Position => TouchKind::Moved,
+                PointerDispatch::Release => TouchKind::Ended,
+                PointerDispatch::Cancel => TouchKind::Canceled,
+            };
+            let mut slots = touch_slots.borrow_mut();
+            if let Some(slot) = allocate_touch_slot(
+                &mut slots[..],
+                pointer.pointer_id(),
+                kind == TouchKind::Began,
+            ) {
+                let pressure = Some(pointer.pressure());
+                emit_touch_control_events(slot, kind, position, pressure, |control_path, value| {
+                    queue_input(&input_queue, control_path.to_string(), value);
+                });
+                if kind.is_terminal() {
+                    slots[slot] = None;
+                }
+            }
+        }
+
+        window.request_redraw();
+    });
+
+    if let Err(err) =
+        canvas.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
+    {
+        eprintln!("failed to install web pointer input listener for {event_name}: {err:?}");
+        return;
+    }
+    listeners.push(listener);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn install_keyboard_listener(
+    event_name: &'static str,
+    pressed: bool,
+    input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+    window: Arc<Window>,
+    listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
+) {
+    let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+        let Some(keyboard) = event.dyn_ref::<web_sys::KeyboardEvent>() else {
+            return;
+        };
+        let Some(name) = dom_key_code_to_control_name(&keyboard.code()) else {
+            return;
+        };
+
+        event.prevent_default();
+        queue_input(
+            &input_queue,
+            format!("Keyboard/{name}"),
+            ActionValue::Bool(pressed),
+        );
+        window.request_redraw();
+    });
+
+    let Some(document) = web_sys::window().and_then(|window| window.document()) else {
+        eprintln!(
+            "failed to install web keyboard input listener for {event_name}: document not found"
+        );
+        return;
+    };
+    if let Err(err) =
+        document.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
+    {
+        eprintln!("failed to install web keyboard input listener for {event_name}: {err:?}");
+        return;
+    }
+    listeners.push(listener);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn canvas_pointer_position(
+    canvas: &web_sys::HtmlCanvasElement,
+    event: &web_sys::PointerEvent,
+) -> [f32; 2] {
+    let rect = canvas.get_bounding_client_rect();
+    let css_width = rect.width().max(1.0);
+    let css_height = rect.height().max(1.0);
+    let backing_width = f64::from(canvas.width().max(1));
+    let backing_height = f64::from(canvas.height().max(1));
+    let x = ((f64::from(event.client_x()) - rect.left()) * backing_width / css_width)
+        .clamp(0.0, backing_width);
+    let y = ((f64::from(event.client_y()) - rect.top()) * backing_height / css_height)
+        .clamp(0.0, backing_height);
+    [x as f32, y as f32]
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(super) fn sync_canvas_backing_metrics(
+    canvas: &web_sys::HtmlCanvasElement,
+    config: &PlayerConfig,
+) -> WebCanvasMetrics {
+    let fallback_width = canvas.width().max(1);
+    let fallback_height = canvas.height().max(1);
+    let fallback_size = PhysicalSize::new(fallback_width, fallback_height);
+    let rect = canvas.get_bounding_client_rect();
+    let rect_css_width = positive_f64(rect.width());
+    let rect_css_height = positive_f64(rect.height());
+
+    if matches!(
+        config.web_canvas_resize_policy,
+        WebCanvasResizePolicy::Manual
+    ) {
+        return WebCanvasMetrics {
+            size: fallback_size,
+            scale_factor: canvas_scale_factor_from_extents(
+                rect_css_width,
+                rect_css_height,
+                fallback_width,
+                fallback_height,
+            )
+            .unwrap_or(1.0),
+        };
+    }
+
+    let Some(window) = web_sys::window() else {
+        return WebCanvasMetrics {
+            size: fallback_size,
+            scale_factor: canvas_scale_factor_from_extents(
+                rect_css_width,
+                rect_css_height,
+                fallback_width,
+                fallback_height,
+            )
+            .unwrap_or(1.0),
+        };
+    };
+
+    let css_width = rect_css_width
+        .or_else(|| {
+            window
+                .inner_width()
+                .ok()
+                .and_then(|value| value.as_f64())
+                .filter(|value| *value > 0.0)
+        })
+        .unwrap_or(fallback_width as f64);
+    let css_height = positive_f64(rect.height())
+        .or_else(|| {
+            window
+                .inner_height()
+                .ok()
+                .and_then(|value| value.as_f64())
+                .filter(|value| *value > 0.0)
+        })
+        .unwrap_or(fallback_height as f64);
+    let scale = web_render_scale(&window, config);
+    let size = physical_canvas_size(css_width, css_height, scale);
+    let width = size.width;
+    let height = size.height;
+
+    if canvas.width() != width {
+        canvas.set_width(width);
+    }
+    if canvas.height() != height {
+        canvas.set_height(height);
+    }
+
+    WebCanvasMetrics {
+        size,
+        scale_factor: canvas_scale_factor_from_extents(
+            Some(css_width),
+            Some(css_height),
+            width,
+            height,
+        )
+        .unwrap_or(scale),
+    }
+}

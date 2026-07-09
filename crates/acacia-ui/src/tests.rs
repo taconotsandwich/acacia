@@ -1,18 +1,28 @@
 use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_loader::{AssetServer, Handle};
-use acacia_node::{load_node, save_node, to_toml_string, NodeComponentRegistry, NodePlugin};
+use acacia_node::{
+    load_node, save_world_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
+};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::{UiDrawList, UiGpuBuffers};
+use acacia_ui_paint::{
+    UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiScreenCameraAuthoringPreview,
+    UiScreenCameraDrawList, UiWorldSpaceDrawList,
+};
 use acacia_ui_text::{FontSystem, GlyphAtlas};
+use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 use uuid::Uuid;
 
-use crate::canvas::{RenderMode, UICanvas};
+use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use crate::canvas_state::{UiDocumentStore, UiFontAssets};
 use crate::document::UIDocument;
 use crate::document_loader::UIDocumentLoader;
+use crate::geometry_cache::NodeGeometry;
 use crate::html_parser::parse_html;
 use crate::plugin::UiPlugin;
+use crate::systems::{
+    build_canvas_state_from_doc, ui_layout_system, ui_paint_system, ui_style_resolution_system,
+};
 
 #[test]
 fn parse_simple_html() {
@@ -107,6 +117,15 @@ fn css_extraction_from_style_tag() {
 }
 
 #[test]
+fn document_loader_accepts_only_html_extension() {
+    use acacia_loader::loader::AssetLoader;
+
+    let loader = UIDocumentLoader;
+
+    assert_eq!(loader.extensions(), &["html"]);
+}
+
+#[test]
 fn plugin_registers_resources() {
     let mut app = App::new();
     app.add_plugin(UiPlugin);
@@ -167,6 +186,546 @@ fn plugin_registers_ui_document_loader() {
 }
 
 #[test]
+fn ui_layout_recomputes_when_screen_space_viewport_changes() {
+    let document = crate::parse_ui_document(
+        r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
+    );
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let mut store = UiDocumentStore::new();
+    store.insert(
+        entity,
+        build_canvas_state_from_doc(
+            &document,
+            None,
+            RenderMode::ScreenSpaceOverlay,
+            CanvasScaleMode::ConstantPixelSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            None,
+            None,
+            [960.0, 540.0],
+            CanvasScreenMatchMode::MatchWidthOrHeight,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        ),
+    );
+    world.insert_resource(store);
+    world.insert_resource(WindowState {
+        width: 800,
+        height: 600,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+
+    ui_layout_system(&mut world);
+    {
+        let state = world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .expect("canvas should exist");
+        assert_eq!(state.last_layout_size, Some([800.0, 600.0]));
+    }
+    {
+        let state = world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(entity)
+            .expect("canvas should exist");
+        state.geometry_cache.insert(0, NodeGeometry::default());
+    }
+    {
+        let window = world.resource_mut::<WindowState>();
+        window.width = 1024;
+        window.height = 768;
+        window.resized = true;
+    }
+
+    ui_layout_system(&mut world);
+
+    let state = world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .expect("canvas should exist");
+    assert_eq!(state.last_layout_size, Some([1024.0, 768.0]));
+    assert!(
+        state.geometry_cache.get(0).is_none(),
+        "viewport resize should clear cached geometry"
+    );
+}
+
+#[test]
+fn scale_with_screen_size_uses_reference_resolution_for_same_aspect_viewport() {
+    let document = crate::parse_ui_document(
+        r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
+    );
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let mut store = UiDocumentStore::new();
+    store.insert(
+        entity,
+        build_canvas_state_from_doc(
+            &document,
+            None,
+            RenderMode::ScreenSpaceOverlay,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            None,
+            None,
+            [960.0, 448.0],
+            CanvasScreenMatchMode::MatchWidthOrHeight,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        ),
+    );
+    world.insert_resource(store);
+    world.insert_resource(WindowState {
+        width: 600,
+        height: 280,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+
+    ui_layout_system(&mut world);
+
+    let state = world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .expect("canvas should exist");
+    let [width, height] = state.last_layout_size.expect("layout should run");
+    assert!((width - 960.0).abs() < 0.001);
+    assert!((height - 448.0).abs() < 0.001);
+}
+
+fn layout_size_for_screen_match_mode(
+    screen_match_mode: CanvasScreenMatchMode,
+    viewport_size: [u32; 2],
+) -> [f32; 2] {
+    let document = crate::parse_ui_document(
+        r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
+    );
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let mut store = UiDocumentStore::new();
+    store.insert(
+        entity,
+        build_canvas_state_from_doc(
+            &document,
+            None,
+            RenderMode::ScreenSpaceOverlay,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            None,
+            None,
+            [960.0, 448.0],
+            screen_match_mode,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        ),
+    );
+    world.insert_resource(store);
+    world.insert_resource(WindowState {
+        width: viewport_size[0],
+        height: viewport_size[1],
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+
+    ui_layout_system(&mut world);
+
+    world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .expect("canvas should exist")
+        .last_layout_size
+        .expect("layout should run")
+}
+
+#[test]
+fn scale_with_screen_size_expand_keeps_layout_area_at_least_reference() {
+    let [width, height] =
+        layout_size_for_screen_match_mode(CanvasScreenMatchMode::Expand, [1280, 448]);
+
+    assert!((width - 1280.0).abs() < 0.001);
+    assert!((height - 448.0).abs() < 0.001);
+}
+
+#[test]
+fn scale_with_screen_size_shrink_keeps_layout_area_within_reference() {
+    let [width, height] =
+        layout_size_for_screen_match_mode(CanvasScreenMatchMode::Shrink, [1280, 448]);
+
+    assert!((width - 960.0).abs() < 0.001);
+    assert!((height - 336.0).abs() < 0.001);
+}
+
+#[test]
+fn screen_space_camera_scaled_canvas_uses_full_target_without_authoring_rect() {
+    let document = crate::parse_ui_document(
+        r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
+    );
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let camera = world.spawn();
+    let mut store = UiDocumentStore::new();
+    store.insert(
+        entity,
+        build_canvas_state_from_doc(
+            &document,
+            None,
+            RenderMode::ScreenSpaceCamera,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            Some(camera),
+            None,
+            [960.0, 448.0],
+            CanvasScreenMatchMode::MatchWidthOrHeight,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        ),
+    );
+    world.insert_resource(store);
+    world.insert_resource(WindowState {
+        width: 1280,
+        height: 720,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UiOverlayDrawList::new());
+    world.insert_resource(UiScreenCameraDrawList::new());
+    world.insert_resource(UiWorldSpaceDrawList::new());
+
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_paint_system(&mut world);
+
+    let camera_entries = &world.resource::<UiScreenCameraDrawList>().entries;
+    assert_eq!(camera_entries.len(), 1);
+    assert_eq!(camera_entries[0].screen_rect, None);
+    assert_eq!(camera_entries[0].target_camera, Some(camera));
+}
+
+#[test]
+fn screen_space_overlay_scaled_canvas_uses_authoring_preview_rect() {
+    let document = crate::parse_ui_document(
+        r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
+    );
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let camera = world.spawn();
+    let mut store = UiDocumentStore::new();
+    store.insert(
+        entity,
+        build_canvas_state_from_doc(
+            &document,
+            None,
+            RenderMode::ScreenSpaceOverlay,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            None,
+            None,
+            [960.0, 448.0],
+            CanvasScreenMatchMode::MatchWidthOrHeight,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        ),
+    );
+    world.insert_resource(store);
+    world.insert_resource(WindowState {
+        width: 1280,
+        height: 720,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UiOverlayDrawList::new());
+    world.insert_resource(UiScreenCameraDrawList::new());
+    world.insert_resource(UiWorldSpaceDrawList::new());
+    let mut preview = UiScreenCameraAuthoringPreview::default();
+    preview.set_main_target(camera, [120, 80, 600, 280], [1920, 896], 2.0);
+    world.insert_resource(preview);
+
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_paint_system(&mut world);
+
+    let state = world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .expect("canvas should exist");
+    assert_eq!(state.last_layout_size, Some([960.0, 448.0]));
+
+    let overlay_entries = &world.resource::<UiOverlayDrawList>().entries;
+    assert_eq!(overlay_entries.len(), 1);
+    assert_eq!(overlay_entries[0].screen_rect, Some([120, 80, 600, 280]));
+    assert_eq!(overlay_entries[0].layout_size, [960.0, 448.0]);
+    assert_eq!(overlay_entries[0].target_camera, None);
+}
+
+#[test]
+fn screen_space_camera_scaled_canvas_uses_authoring_preview_rect() {
+    let document = crate::parse_ui_document(
+        r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
+    );
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let camera = world.spawn();
+    let mut store = UiDocumentStore::new();
+    store.insert(
+        entity,
+        build_canvas_state_from_doc(
+            &document,
+            None,
+            RenderMode::ScreenSpaceCamera,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            Some(camera),
+            None,
+            [960.0, 448.0],
+            CanvasScreenMatchMode::MatchWidthOrHeight,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        ),
+    );
+    world.insert_resource(store);
+    world.insert_resource(WindowState {
+        width: 600,
+        height: 280,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UiOverlayDrawList::new());
+    world.insert_resource(UiScreenCameraDrawList::new());
+    world.insert_resource(UiWorldSpaceDrawList::new());
+    let mut preview = UiScreenCameraAuthoringPreview::default();
+    preview.set_main_target(entity, [0, 0, 600, 280], [600, 280], 1.0);
+    world.insert_resource(preview);
+
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_paint_system(&mut world);
+
+    let camera_entries = &world.resource::<UiScreenCameraDrawList>().entries;
+    assert_eq!(camera_entries.len(), 1);
+    assert_eq!(camera_entries[0].screen_rect, Some([0, 0, 600, 280]));
+    assert_eq!(camera_entries[0].target_camera, Some(camera));
+}
+
+#[test]
+fn screen_space_camera_authoring_preview_layout_uses_target_size() {
+    let document = crate::parse_ui_document(
+        r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
+    );
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let camera = world.spawn();
+    let mut store = UiDocumentStore::new();
+    store.insert(
+        entity,
+        build_canvas_state_from_doc(
+            &document,
+            None,
+            RenderMode::ScreenSpaceCamera,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            Some(camera),
+            None,
+            [960.0, 448.0],
+            CanvasScreenMatchMode::MatchWidthOrHeight,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        ),
+    );
+    world.insert_resource(store);
+    world.insert_resource(WindowState {
+        width: 1280,
+        height: 720,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UiOverlayDrawList::new());
+    world.insert_resource(UiScreenCameraDrawList::new());
+    world.insert_resource(UiWorldSpaceDrawList::new());
+    let mut preview = UiScreenCameraAuthoringPreview::default();
+    preview.set_main_target(camera, [120, 80, 600, 280], [1920, 896], 2.0);
+    world.insert_resource(preview);
+
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_paint_system(&mut world);
+
+    let state = world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .expect("canvas should exist");
+    assert_eq!(state.last_layout_size, Some([960.0, 448.0]));
+
+    let camera_entries = &world.resource::<UiScreenCameraDrawList>().entries;
+    assert_eq!(camera_entries.len(), 1);
+    assert_eq!(camera_entries[0].screen_rect, Some([120, 80, 600, 280]));
+    assert_eq!(camera_entries[0].layout_size, [960.0, 448.0]);
+    assert_eq!(camera_entries[0].target_camera, Some(camera));
+}
+
+#[test]
+fn ui_canvas_descriptor_rejects_screen_space_camera_without_target_camera() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(UiPlugin);
+
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let entity = app.world.spawn();
+    let mut value = descriptor.default_fn.as_ref().unwrap()();
+    let table = value.as_table_mut().unwrap();
+    table.insert(
+        "RenderMode".to_string(),
+        toml::Value::String("ScreenSpaceCamera".to_string()),
+    );
+
+    let err = (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("TargetCamera is required when RenderMode is ScreenSpaceCamera"),
+        "unexpected error: {err}"
+    );
+}
+
+fn test_camera_target(world: &acacia_ecs::World, target: acacia_core::Entity) -> bool {
+    world.is_alive(target)
+}
+
+#[test]
+fn ui_canvas_descriptor_accepts_screen_space_camera_with_registered_camera_target() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(UiPlugin);
+
+    let camera = app.world.spawn();
+    let camera_id = app.world.assign_id(camera);
+    app.world
+        .resource_mut::<acacia_render::CameraViewportProviders>()
+        .register_target_validator(test_camera_target);
+
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let entity = app.world.spawn();
+    let mut value = descriptor.default_fn.as_ref().unwrap()();
+    let table = value.as_table_mut().unwrap();
+    table.insert(
+        "RenderMode".to_string(),
+        toml::Value::String("ScreenSpaceCamera".to_string()),
+    );
+    table.insert(
+        "TargetCamera".to_string(),
+        toml::Value::String(camera_id.to_string()),
+    );
+
+    (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap();
+    let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
+    assert_eq!(canvas.mode, RenderMode::ScreenSpaceCamera);
+    assert_eq!(canvas.target_camera, Some(camera));
+}
+
+#[test]
+fn ui_canvas_descriptor_rejects_world_space_without_world_placement() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(UiPlugin);
+
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let entity = app.world.spawn();
+    let mut value = descriptor.default_fn.as_ref().unwrap()();
+    let table = value.as_table_mut().unwrap();
+    table.insert(
+        "RenderMode".to_string(),
+        toml::Value::String("WorldSpace".to_string()),
+    );
+
+    let err = (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("WorldPlacement is required when RenderMode is WorldSpace"),
+        "unexpected error: {err}"
+    );
+}
+
+#[test]
+fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(UiPlugin);
+
+    let placement = app.world.spawn();
+    let placement_id = app.world.assign_id(placement);
+    app.world.add_component(
+        placement,
+        acacia_ecs::transform2d::LocalTransform2D::default(),
+    );
+
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let entity = app.world.spawn();
+    let mut value = descriptor.default_fn.as_ref().unwrap()();
+    let table = value.as_table_mut().unwrap();
+    table.insert(
+        "RenderMode".to_string(),
+        toml::Value::String("WorldSpace".to_string()),
+    );
+    table.insert(
+        "WorldPlacement".to_string(),
+        toml::Value::String(placement_id.to_string()),
+    );
+
+    (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap();
+    let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
+    assert_eq!(canvas.mode, RenderMode::WorldSpace);
+    assert_eq!(canvas.world_placement, Some(placement));
+}
+
+#[test]
 fn plugin_node_components_save_and_load_with_stable_fields() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
@@ -175,13 +734,30 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     let document = AssetId::new();
     let entity = app.world.spawn();
     app.world.assign_id(entity);
+    let placement = app.world.spawn();
+    app.world.assign_id(placement);
+    // UICanvas is `ComponentDimension::Any` and attaches to a general node, which
+    // carries no transform component of any kind. World-space placement is an
+    // explicit reference to a separate dimensional node.
+    app.world.add_component(entity, NodeDimension::General);
+    app.world.add_component(placement, NodeDimension::D2);
+    app.world.add_component(
+        placement,
+        acacia_ecs::transform2d::LocalTransform2D::default(),
+    );
     app.world.add_component(
         entity,
         UICanvas {
             document: Handle::<UIDocument>::new(document),
             mode: RenderMode::WorldSpace,
+            scale_mode: CanvasScaleMode::ScaleWithScreenSize,
+            target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 12,
             target_camera: None,
+            world_placement: Some(placement),
+            reference_resolution: [960.0, 448.0],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.0,
             pixels_per_unit: 64.0,
             world_size: [3.0, 2.0],
             depth_test: false,
@@ -189,11 +765,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         },
     );
 
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
-    let node_file = save_node(&app.world, &registry, Uuid::new_v4(), "UiNode", &[entity])
+    let node_file = save_world_node(&app.world, Uuid::new_v4(), "UiNode", &[entity, placement])
         .expect("ui components should save");
     let toml = to_toml_string(&node_file).expect("node file should serialize");
 
@@ -218,11 +790,15 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .unwrap();
     let load = load_node(&mut loaded_app.world, &loaded_registry, &toml)
         .expect("ui components should load");
-    let loaded = load.root_entities[0];
-
-    let canvas = loaded_app
-        .world
-        .get_component::<UICanvas>(loaded)
+    let (loaded, canvas) = load
+        .root_entities
+        .iter()
+        .find_map(|&entity| {
+            loaded_app
+                .world
+                .get_component::<UICanvas>(entity)
+                .map(|canvas| (entity, canvas))
+        })
         .expect("ui canvas should load");
     assert_eq!(canvas.document.id(), document);
     assert!(
@@ -230,8 +806,24 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         "serialized UICanvas document handle should use the AssetServer handle"
     );
     assert_eq!(canvas.mode, RenderMode::WorldSpace);
+    assert_eq!(canvas.scale_mode, CanvasScaleMode::ScaleWithScreenSize);
+    assert_eq!(canvas.target_window, acacia_window::PRIMARY_WINDOW_ID);
     assert_eq!(canvas.sort_order, 12);
     assert_eq!(canvas.target_camera, None);
+    let placement = canvas
+        .world_placement
+        .expect("world-space canvas should preserve explicit placement");
+    assert_ne!(placement, loaded);
+    assert!(loaded_app
+        .world
+        .get_component::<acacia_ecs::transform2d::LocalTransform2D>(placement)
+        .is_some());
+    assert_eq!(canvas.reference_resolution, [960.0, 448.0]);
+    assert_eq!(
+        canvas.screen_match_mode,
+        CanvasScreenMatchMode::MatchWidthOrHeight
+    );
+    assert_eq!(canvas.match_width_or_height, 0.0);
     assert_eq!(canvas.pixels_per_unit, 64.0);
     assert_eq!(canvas.world_size, [3.0, 2.0]);
     assert!(!canvas.depth_test);
@@ -601,4 +1193,33 @@ fn style_dirty_propagates_to_descendants() {
             .contains(DirtyFlags::STYLE_DIRTY),
         "great-grandchild should have STYLE_DIRTY propagated from root"
     );
+}
+
+#[test]
+fn style_dirty_propagates_wide_tree() {
+    let mut dom = crate::dom::DomTree::new();
+    let mut leaves = Vec::new();
+    for _ in 0..512 {
+        let branch = dom.add_node(0, "div");
+        for _ in 0..4 {
+            leaves.push(dom.add_node(branch, "span"));
+        }
+    }
+
+    for node in &mut dom.nodes {
+        node.dirty = DirtyFlags::empty();
+    }
+
+    dom.mark_dirty(0, DirtyFlags::STYLE_DIRTY);
+
+    assert!(
+        dom.node(0).dirty.contains(DirtyFlags::STYLE_DIRTY),
+        "root should have STYLE_DIRTY"
+    );
+    for leaf in leaves {
+        assert!(
+            dom.node(leaf).dirty.contains(DirtyFlags::STYLE_DIRTY),
+            "leaf node {leaf} should have STYLE_DIRTY propagated from root"
+        );
+    }
 }

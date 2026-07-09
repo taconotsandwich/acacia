@@ -17,7 +17,7 @@
 //!   produce an empty range — a degenerate tilemap can't intersect anything
 //!   meaningfully.
 
-use acacia_sprite::Rect2;
+use acacia_render2d::Rect2;
 use glam::{UVec2, Vec2};
 
 /// A half-open rectangle of tile indices. Iterate as
@@ -63,7 +63,7 @@ impl TileRange {
 ///   (`tileset.tile_size / pixels_per_unit` scaled by the tilemap transform).
 /// - `grid_size` — the `Tilemap.size` field.
 /// - `viewport` — the camera's world-space viewport rect (from
-///   `acacia_sprite::camera2d::viewport_rect`).
+///   `acacia_render2d::camera2d::viewport_rect`).
 pub fn visible_tile_range(
     tilemap_origin: Vec2,
     tile_world_size: Vec2,
@@ -111,7 +111,8 @@ pub fn visible_tile_range(
 /// Visible tile range for an isometric tilemap layer.
 ///
 /// For iso layouts, tile `(gx, gy)`'s centre lives at
-/// `origin + ((gx - gy) * tw / 2, (gx + gy) * th / 2)`. The viewport's
+/// `origin + ((gx - gy) * tw / 2, -(gx + gy) * th / 2)` — rows grow toward
+/// the viewer (down-screen in a +Y-up world). The viewport's
 /// four corners are inverse-projected into tile-space, the resulting
 /// bounding box is expanded by ±1 cell to cover diamond overlap on the
 /// edges, and the result is clamped to the grid bounds.
@@ -130,13 +131,6 @@ pub fn visible_tile_range_iso(
     let grid_x = grid_size.x as i64;
     let grid_y = grid_size.y as i64;
 
-    // Inverse iso projection: given world (wx, wy) relative to the tilemap
-    // origin, the continuous tile coordinate is
-    //   gx = wx/tw + wy/th
-    //   gy = wy/th - wx/tw
-    let inv_tw = 1.0 / tile_world_size.x;
-    let inv_th = 1.0 / tile_world_size.y;
-
     let corners = [
         viewport.min - tilemap_origin,
         Vec2::new(viewport.max.x, viewport.min.y) - tilemap_origin,
@@ -149,12 +143,11 @@ pub fn visible_tile_range_iso(
     let mut min_gy = f32::INFINITY;
     let mut max_gy = f32::NEG_INFINITY;
     for c in corners {
-        let gx = c.x * inv_tw + c.y * inv_th;
-        let gy = c.y * inv_th - c.x * inv_tw;
-        min_gx = min_gx.min(gx);
-        max_gx = max_gx.max(gx);
-        min_gy = min_gy.min(gy);
-        max_gy = max_gy.max(gy);
+        let g = crate::tilemap::iso_local_to_grid(c, tile_world_size);
+        min_gx = min_gx.min(g.x);
+        max_gx = max_gx.max(g.x);
+        min_gy = min_gy.min(g.y);
+        max_gy = max_gy.max(g.y);
     }
 
     // Expand by ±1 cell to cover diamond overlap on the visible edges:
@@ -348,8 +341,8 @@ mod tests {
     #[test]
     fn iso_viewport_covers_full_grid_yields_full_range() {
         // 4x4 iso grid with 2x1 tiles: the grid diamond spans
-        // x ∈ [-3, 3], y ∈ [0, 3.5] in world space (tile centres are at
-        // ((gx-gy)*1, (gx+gy)*0.5)). A big viewport covers it all.
+        // x ∈ [-3, 3], y ∈ [-3.5, 0] in world space (tile centres are at
+        // ((gx-gy)*1, -(gx+gy)*0.5)). A big viewport covers it all.
         let range = visible_tile_range_iso(
             Vec2::ZERO,
             Vec2::new(2.0, 1.0),
@@ -365,7 +358,7 @@ mod tests {
     #[test]
     fn iso_viewport_outside_grid_yields_empty_range() {
         // Iso 4x4 grid at origin with 2x1 tiles spans roughly
-        // x ∈ [-3, 3], y ∈ [0, 3.5]. Viewport far to the right.
+        // x ∈ [-3, 3], y ∈ [-3.5, 0]. Viewport far to the right.
         let range = visible_tile_range_iso(
             Vec2::ZERO,
             Vec2::new(2.0, 1.0),
@@ -377,16 +370,17 @@ mod tests {
 
     #[test]
     fn iso_bbox_for_pinhole_viewport_stays_small_and_includes_target_cell() {
-        // A near-zero-size viewport over world (0, 4) on a 9x9 iso grid
-        // (tile_world = 1x1) hits the cell whose centre is (gx-gy, gx+gy)*0.5
-        // = (0, 4) → gx = gy = 4. After the ±1 margin and ceil/floor of the
-        // float-bbox the range may extend a couple of cells either way, but
-        // should never blow up beyond the inverse-iso bbox + 2 margin cells.
+        // A near-zero-size viewport over world (0, -4) on a 9x9 iso grid
+        // (tile_world = 1x1) hits the cell whose centre is
+        // (gx-gy, -(gx+gy))*0.5 = (0, -4) → gx = gy = 4. After the ±1 margin
+        // and ceil/floor of the float-bbox the range may extend a couple of
+        // cells either way, but should never blow up beyond the inverse-iso
+        // bbox + 2 margin cells.
         let range = visible_tile_range_iso(
             Vec2::ZERO,
             Vec2::splat(1.0),
             UVec2::new(9, 9),
-            Rect2::new(Vec2::new(0.0, 4.0), Vec2::new(0.01, 4.01)),
+            Rect2::new(Vec2::new(0.0, -4.01), Vec2::new(0.01, -4.0)),
         );
         // Target cell (4, 4) is included.
         assert!(
@@ -410,7 +404,7 @@ mod tests {
         let origin = Vec2::new(-5.0, -2.0);
         let tile_size = Vec2::new(2.0, 1.0);
         let grid = UVec2::new(8, 8);
-        let viewport = Rect2::new(Vec2::new(-3.0, 0.0), Vec2::new(2.0, 4.0));
+        let viewport = Rect2::new(Vec2::new(-3.0, -6.0), Vec2::new(2.0, -2.0));
 
         let range = visible_tile_range_iso(origin, tile_size, grid, viewport);
 
@@ -419,7 +413,7 @@ mod tests {
                 let centre = origin
                     + Vec2::new(
                         (gx as f32 - gy as f32) * tile_size.x * 0.5,
-                        (gx as f32 + gy as f32) * tile_size.y * 0.5,
+                        -(gx as f32 + gy as f32) * tile_size.y * 0.5,
                     );
                 let half = tile_size * 0.5;
                 let aabb = Rect2::new(centre - half, centre + half);

@@ -1,0 +1,227 @@
+use std::path::{Path, PathBuf};
+
+use super::{collect_files, copy_optional_dir, find_named_or_ext, sanitize_identifier};
+
+pub fn bundle_android(
+    output_dir: &Path,
+    app_name: &str,
+    linked_dir: &Path,
+) -> Result<(), std::io::Error> {
+    let project_dir = output_dir.join(format!("{app_name}-android"));
+    let app_dir = project_dir.join("app");
+    let main_dir = app_dir.join("src/main");
+    let jni_dir = main_dir.join("jniLibs/arm64-v8a");
+    let assets_dir = main_dir.join("assets");
+
+    // Re-stage the inputs we own from scratch so a rebuild never ships a stale
+    // managed library or asset left behind by an earlier bundle (e.g. a `.so`
+    // that has since moved from `assets/` to `jniLibs/`). Gradle's own build
+    // outputs live elsewhere in the project and are left untouched.
+    let _ = std::fs::remove_dir_all(&jni_dir);
+    let _ = std::fs::remove_dir_all(&assets_dir);
+    std::fs::create_dir_all(&jni_dir)?;
+    std::fs::create_dir_all(&assets_dir)?;
+
+    let native_lib =
+        find_named_or_ext(linked_dir, "libacacia_runtime.so", "so").ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::NotFound, "missing Android runtime .so")
+        })?;
+    std::fs::copy(native_lib, jni_dir.join("libacacia_runtime.so"))?;
+    copy_optional_dir(&linked_dir.join("data"), &assets_dir.join("data"))?;
+    stage_android_scripts(
+        &linked_dir.join("scripts"),
+        &jni_dir,
+        &assets_dir.join("scripts"),
+    )?;
+
+    std::fs::write(
+        project_dir.join("settings.gradle"),
+        format!(
+            r#"pluginManagement {{
+    repositories {{
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }}
+}}
+dependencyResolutionManagement {{
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {{
+        google()
+        mavenCentral()
+    }}
+}}
+rootProject.name = "{app_name}"
+include ":app"
+"#
+        ),
+    )?;
+    std::fs::write(
+        project_dir.join("build.gradle"),
+        r#"plugins {
+    id "com.android.application" version "8.6.1" apply false
+}
+"#,
+    )?;
+    std::fs::write(
+        app_dir.join("build.gradle"),
+        format!(
+            r#"plugins {{
+    id "com.android.application"
+}}
+
+android {{
+    namespace "com.acacia.{id}"
+    compileSdk 35
+
+    defaultConfig {{
+        applicationId "com.acacia.{id}"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+    }}
+}}
+"#,
+            id = sanitize_identifier(app_name),
+        ),
+    )?;
+    std::fs::write(
+        main_dir.join("AndroidManifest.xml"),
+        format!(
+            r#"<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:allowBackup="false"
+        android:hasCode="false"
+        android:label="{app_name}">
+        <activity
+            android:name="android.app.NativeActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
+            android:exported="true"
+            android:screenOrientation="fullSensor">
+            <meta-data android:name="android.app.lib_name" android:value="acacia_runtime" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+"#,
+            app_name = app_name,
+        ),
+    )?;
+
+    // Emit a manifest of every bundled asset (paths relative to `assets/`).
+    // On Android the runtime cannot recursively enumerate APK asset
+    // directories through AAssetManager, so it reads this list to know which
+    // files to extract to internal storage on launch.
+    write_android_asset_manifest(&assets_dir)?;
+
+    // `local.properties` points Gradle at the host SDK so the emitted project
+    // builds both from our CLI and when opened directly in Android Studio.
+    // Best effort: skipped when no SDK can be located.
+    if let Some(sdk) = resolve_android_sdk() {
+        std::fs::write(
+            project_dir.join("local.properties"),
+            format!("sdk.dir={}\n", sdk.display()),
+        )?;
+    }
+
+    Ok(())
+}
+
+/// Name of the asset-extraction manifest emitted into `assets/`. Must match the
+/// constant the Android runtime reads (`acacia-winit` asset extraction).
+const ANDROID_ASSET_MANIFEST: &str = "acacia_asset_manifest.txt";
+
+/// Fixed soname under which the managed NativeAOT scripting library is staged
+/// into `jniLibs/`. Android API 29+ refuses to `dlopen` executable code from
+/// app-writable storage, so the managed library cannot ride along in the
+/// extracted `assets/scripts/` tree like other platforms; it must live in the
+/// read-only `nativeLibraryDir`. The runtime loads it by this exact name (see
+/// the matching constant in `acacia-runtime`), letting the dynamic linker
+/// resolve it from `nativeLibraryDir`.
+const ANDROID_MANAGED_SONAME: &str = "libacacia_managed_scripts.so";
+
+/// Stage a project's managed-scripting payload into the Android Gradle project.
+///
+/// The NativeAOT shared library goes into `jniLibs/` (read-only
+/// `nativeLibraryDir`) under [`ANDROID_MANAGED_SONAME`]; the runtime loads it
+/// from there by name. Data files the managed runtime reads at startup --
+/// notably `field_map.bin` -- go into `assets/scripts/` for extraction to
+/// internal storage. NativeAOT debug artifacts (`*.so.dbg`, `*.pdb`) and the
+/// engine's XML doc are dropped: none are needed at runtime, and a stripped
+/// Android build would otherwise carry tens of megabytes of dead weight.
+///
+/// Only the first shared library (sorted, matching the runtime's selection) is
+/// staged as the managed library; a project is expected to produce a single
+/// game assembly.
+fn stage_android_scripts(
+    scripts_src: &Path,
+    jni_dir: &Path,
+    assets_scripts_dir: &Path,
+) -> Result<(), std::io::Error> {
+    if !scripts_src.is_dir() {
+        return Ok(());
+    }
+
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(scripts_src)?
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.is_file())
+        .collect();
+    entries.sort();
+
+    let mut managed_lib_staged = false;
+    for path in entries {
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+
+        if extension == "so" {
+            if !managed_lib_staged {
+                std::fs::create_dir_all(jni_dir)?;
+                std::fs::copy(&path, jni_dir.join(ANDROID_MANAGED_SONAME))?;
+                managed_lib_staged = true;
+            }
+            continue;
+        }
+
+        if matches!(extension, "dbg" | "pdb" | "xml") {
+            continue;
+        }
+
+        std::fs::create_dir_all(assets_scripts_dir)?;
+        std::fs::copy(&path, assets_scripts_dir.join(name))?;
+    }
+
+    Ok(())
+}
+
+fn write_android_asset_manifest(assets_dir: &Path) -> Result<(), std::io::Error> {
+    let mut lines: Vec<String> = collect_files(assets_dir)?
+        .iter()
+        .filter_map(|path| path.strip_prefix(assets_dir).ok())
+        .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+        .filter(|rel| rel != ANDROID_ASSET_MANIFEST)
+        .collect();
+    lines.sort();
+    std::fs::write(assets_dir.join(ANDROID_ASSET_MANIFEST), lines.join("\n"))
+}
+
+/// Locate the Android SDK root from the standard environment variables, falling
+/// back to the conventional macOS install path.
+pub fn resolve_android_sdk() -> Option<PathBuf> {
+    for key in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
+        if let Some(value) = std::env::var_os(key) {
+            let path = PathBuf::from(value);
+            if path.exists() {
+                return Some(path);
+            }
+        }
+    }
+    let home = std::env::var_os("HOME")?;
+    let path = PathBuf::from(home).join("Library/Android/sdk");
+    path.exists().then_some(path)
+}

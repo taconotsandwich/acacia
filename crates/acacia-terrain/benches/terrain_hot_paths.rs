@@ -31,7 +31,7 @@ fn build_heightmap(resolution: u32) -> Vec<u8> {
     let count = (resolution * resolution) as usize;
     let mut out = Vec::with_capacity(count * 2);
     for i in 0..count {
-        let v = ((i as u32 * u16::MAX as u32) / count.max(1) as u32) as u16;
+        let v = ((i as u64 * u16::MAX as u64) / count.max(1) as u64) as u16;
         out.extend_from_slice(&v.to_le_bytes());
     }
     out

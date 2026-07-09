@@ -1,5 +1,5 @@
 use acacia_app::Plugin;
-use acacia_ecs::{Command, Commands, Phase, Res, World};
+use acacia_ecs::{Command, Commands, Phase, Res, ResMut, Resource, World};
 
 use crate::eviction::{AssetMemoryConfig, MemoryPressureEvent};
 use crate::loader::{BinaryAssetLoader, TextAssetLoader};
@@ -9,6 +9,22 @@ use crate::server::{AssetEvent, AssetServer};
 /// registers the `AssetEvent` event type.
 pub struct AssetLoaderPlugin;
 
+struct RefCountCleanupTick {
+    frame: u8,
+    cadence: u8,
+}
+
+impl Resource for RefCountCleanupTick {}
+
+impl Default for RefCountCleanupTick {
+    fn default() -> Self {
+        Self {
+            frame: 0,
+            cadence: 30,
+        }
+    }
+}
+
 impl Plugin for AssetLoaderPlugin {
     fn build(&self, app: &mut acacia_app::App) {
         if app.world.get_resource::<AssetServer>().is_none() {
@@ -16,6 +32,9 @@ impl Plugin for AssetLoaderPlugin {
         }
         if app.world.get_resource::<AssetMemoryConfig>().is_none() {
             app.add_resource(AssetMemoryConfig::default());
+        }
+        if app.world.get_resource::<RefCountCleanupTick>().is_none() {
+            app.add_resource(RefCountCleanupTick::default());
         }
         {
             let server = app.world.resource_mut::<AssetServer>();
@@ -45,8 +64,14 @@ fn asset_tick_system(server: Res<AssetServer>, mut commands: Commands) {
 fn ref_count_cleanup_system(
     server: Res<AssetServer>,
     config: Res<AssetMemoryConfig>,
+    mut tick: ResMut<RefCountCleanupTick>,
     mut commands: Commands,
 ) {
+    tick.frame = tick.frame.wrapping_add(1);
+    if tick.frame % tick.cadence.max(1) != 0 {
+        return;
+    }
+
     server.update_eviction_pool();
 
     let budget_bytes = config.unreferenced_pool_mb as u64 * 1024 * 1024;

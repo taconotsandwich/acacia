@@ -40,7 +40,7 @@ use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::RenderPipeline;
-use acacia_sprite::{
+use acacia_render2d::{
     AlphaMode, Camera2D, FilterMode, PixelsPerUnit, Rect2, ScreenSize, SpritePlugin,
     SpriteRenderPlugin, TextureAtlas,
 };
@@ -309,6 +309,7 @@ fn run(input: &Path, output: &Path) -> Result<(), String> {
         .ok_or("GpuDevice resource missing")?;
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -317,6 +318,7 @@ fn run(input: &Path, output: &Path) -> Result<(), String> {
         .execute_with_world(
             gpu_ref,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,

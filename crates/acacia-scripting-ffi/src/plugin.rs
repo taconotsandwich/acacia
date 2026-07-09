@@ -1,17 +1,14 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
-use acacia_core::Entity;
 use acacia_ecs::tags::LayerNames;
-use acacia_ecs::{GlobalTransform2D, LocalTransform2D, Phase, World};
-use acacia_scripting_core::ffi::camera_2d::{
-    install_camera2d_projection_adapters, Camera2DProjectionError,
-};
-use acacia_scripting_core::types::FfiVec2;
-use acacia_scripting_core::StatusCode;
-use acacia_sprite::{Camera2D, PixelsPerUnit, ScreenSize};
-use glam::Vec2;
 
-use crate::systems::{script_fixed_update, script_late_update, script_swap_events, script_update};
+#[cfg(feature = "acacia-render2d")]
+#[path = "plugin/camera2d.rs"]
+mod camera2d;
+#[path = "plugin/schedule.rs"]
+mod schedule;
+
+use crate::systems::ScriptActiveStates;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::time::TimeResource;
 
@@ -29,7 +26,8 @@ pub struct ScriptingPlugin;
 
 impl Plugin for ScriptingPlugin {
     fn build(&self, app: &mut App) {
-        install_camera2d_projection_adapters(camera2d_screen_to_world, camera2d_world_to_screen);
+        #[cfg(feature = "acacia-render2d")]
+        camera2d::install_projection_adapters();
 
         app.add_resource(ScriptDispatcher::new());
         if app.world.get_resource::<TimeResource>().is_none() {
@@ -38,127 +36,12 @@ impl Plugin for ScriptingPlugin {
         if app.world.get_resource::<LayerNames>().is_none() {
             app.add_resource(LayerNames::default());
         }
+        if app.world.get_resource::<ScriptActiveStates>().is_none() {
+            app.add_resource(ScriptActiveStates::default());
+        }
 
-        app.add_exclusive_system(Phase::EarlyUpdate, |world| {
-            let Some(app_time) = world.get_resource::<acacia_app::Time>() else {
-                return;
-            };
-            let delta_time = app_time.delta_secs();
-            let elapsed = app_time.total_secs();
-            let frame_count = app_time.frame_count();
-            let fixed_delta_time = world.resource::<TimeResource>().fixed_delta_time;
-            let scale = world.resource::<TimeResource>().scale;
-            let time = world.resource_mut::<TimeResource>();
-            time.delta_time = delta_time * scale;
-            time.elapsed = elapsed;
-            time.frame_count = frame_count;
-            time.fixed_delta_time = fixed_delta_time;
-        });
-
-        app.add_exclusive_system(Phase::EarlyUpdate, |world| {
-            script_swap_events(world);
-        });
-
-        app.add_exclusive_system(Phase::Update, |world| {
-            let has_start = world.resource::<ScriptDispatcher>().on_start.is_some();
-            let has_update = world.resource::<ScriptDispatcher>().on_update.is_some();
-            if has_start || has_update {
-                let dt = world.resource::<TimeResource>().delta_time;
-                script_update(world, dt);
-            }
-        });
-
-        app.add_exclusive_system(Phase::FixedUpdate, |world| {
-            let has_fixed = world
-                .resource::<ScriptDispatcher>()
-                .on_fixed_update
-                .is_some();
-            if has_fixed {
-                let fdt = world.resource::<TimeResource>().fixed_delta_time;
-                script_fixed_update(world, fdt);
-            }
-        });
-
-        app.add_exclusive_system(Phase::LateUpdate, |world| {
-            let has_late = world
-                .resource::<ScriptDispatcher>()
-                .on_late_update
-                .is_some();
-            if has_late {
-                let dt = world.resource::<TimeResource>().delta_time;
-                script_late_update(world, dt);
-            }
-        });
+        schedule::install_script_schedule(app);
     }
-}
-
-fn camera2d_context(
-    world: &World,
-    entity: Entity,
-) -> Result<(Camera2D, Vec2, ScreenSize, PixelsPerUnit), Camera2DProjectionError> {
-    let camera = world
-        .get_component::<Camera2D>(entity)
-        .copied()
-        .ok_or_else(|| {
-            Camera2DProjectionError::new(StatusCode::ComponentNotFound, "entity has no Camera2D")
-        })?;
-    let position = world
-        .get_component::<GlobalTransform2D>(entity)
-        .map(|transform| transform.position)
-        .or_else(|| {
-            world
-                .get_component::<LocalTransform2D>(entity)
-                .map(|transform| transform.position)
-        })
-        .unwrap_or(Vec2::ZERO);
-    let screen = world
-        .get_resource::<ScreenSize>()
-        .copied()
-        .unwrap_or_default();
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .copied()
-        .unwrap_or_default();
-
-    Ok((camera, position, screen, ppu))
-}
-
-fn camera2d_screen_to_world(
-    world: &World,
-    entity: Entity,
-    screen_point: FfiVec2,
-) -> Result<FfiVec2, Camera2DProjectionError> {
-    let (camera, position, screen, ppu) = camera2d_context(world, entity)?;
-    let result = acacia_sprite::screen_to_world(
-        &camera,
-        position,
-        Vec2::new(screen_point.x, screen_point.y),
-        &screen,
-        &ppu,
-    );
-    Ok(FfiVec2 {
-        x: result.x,
-        y: result.y,
-    })
-}
-
-fn camera2d_world_to_screen(
-    world: &World,
-    entity: Entity,
-    world_point: FfiVec2,
-) -> Result<FfiVec2, Camera2DProjectionError> {
-    let (camera, position, screen, ppu) = camera2d_context(world, entity)?;
-    let result = acacia_sprite::world_to_screen(
-        &camera,
-        position,
-        Vec2::new(world_point.x, world_point.y),
-        &screen,
-        &ppu,
-    );
-    Ok(FfiVec2 {
-        x: result.x,
-        y: result.y,
-    })
 }
 
 #[cfg(test)]
@@ -187,5 +70,32 @@ mod tests {
         assert!(dispatcher.on_fixed_update.is_none());
         assert!(dispatcher.on_late_update.is_none());
         assert!(dispatcher.on_destroy.is_none());
+    }
+
+    #[test]
+    fn plugin_schedule_wiring_is_split_from_resource_registration() {
+        let plugin_src = include_str!("plugin.rs");
+        let plugin_prefix = plugin_src
+            .split("#[cfg(test)]")
+            .next()
+            .expect("plugin source prefix");
+        let schedule_src = include_str!("plugin/schedule.rs");
+
+        assert!(
+            plugin_prefix.contains("mod schedule;"),
+            "ScriptingPlugin must register a focused schedule module"
+        );
+        assert!(
+            plugin_prefix.contains("schedule::install_script_schedule(app);"),
+            "ScriptingPlugin must delegate phase wiring to the schedule module"
+        );
+        assert!(
+            !plugin_prefix.contains("add_exclusive_system"),
+            "ScriptingPlugin resource registration must not own scheduler wiring"
+        );
+        assert!(
+            schedule_src.contains("install_script_schedule"),
+            "schedule module must own scripting scheduler wiring"
+        );
     }
 }

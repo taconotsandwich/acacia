@@ -1,0 +1,958 @@
+import { Theme, AssetRow, FolderRow } from "../theme.slint";
+import { Icons, Icon } from "../icons.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow } from "../widgets.slint";
+import { Tooltips, TooltipBubble } from "../tooltip.slint";
+import { EditorBridge } from "../bridge.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
+
+// Asset browser panel: a two-pane browser under one full-width header. The header
+// strip spans the WHOLE panel (covering the folder pane too, Unity-style) and
+// carries a leading "+ Create" button, the folder breadcrumb, and a search field.
+// Below it, the LEFT pane is the derived folder tree (click a folder to scope the
+// grid); a draggable splitter sets its width. The RIGHT side carries a
+// selection-scoped rename strip and the wrapping thumbnail grid or dense list for
+// assets directly in that folder. Creation, import, and refresh live in the
+// browser right-click context menu; the visible grid/list toggle mirrors the
+// same View menu. Content only; the titled frame / tab header is supplied by
+// whatever docks it. All data and actions flow through the EditorBridge global
+// so a re-tabbed panel needs no per-instance sync.
+export component AssetsPanel inherits Rectangle {
+    background: Theme.panel-bg;
+
+    // Folder-pane width is locally owned and live-dragged by the internal
+    // splitter (NOT persisted; the dock's indexed splitter solver is separate).
+    property <length> folder-pane-width: 200px;
+    property <length> folder-pane-min: 120px;
+    property <length> folder-pane-max: 400px;
+    property <length> summary-height: EditorBridge.has-asset-selection ? 34px : 0px;
+    // The full-width header sits above BOTH panes; everything below it offsets by
+    // the toolbar height.
+    property <length> body-top: Theme.toolbar-height;
+    property <length> body-height: Math.max(0px, root.height - root.body-top);
+    property <length> content-top: root.body-top + root.summary-height;
+    property <length> content-width: Math.max(0px, root.width - root.folder-pane-width);
+
+    // Left folder pane: sits BELOW the full-width header. Its right edge is the
+    // single hairline / splitter (drawn separately), so it carries no border of
+    // its own (no double line).
+    Rectangle {
+        x: 0px;
+        y: root.body-top;
+        width: root.folder-pane-width;
+        height: root.body-height;
+        background: Theme.panel-bg;
+        clip: true;
+        folder-list := ListView {
+            width: 100%;
+            height: 100%;
+            for row in EditorBridge.folder-rows: Rectangle {
+                width: parent.width;
+                height: Theme.row-height;
+                background: row.selected
+                    ? Theme.selection-bg
+                    : (folder-touch.has-hover ? Theme.hover-bg : transparent);
+                folder-touch := TouchArea {
+                    clicked => {
+                        EditorBridge.select-folder(row.path);
+                    }
+                    HorizontalLayout {
+                        padding-left: Theme.content-inset + row.depth * Theme.indent-step;
+                        padding-right: Theme.content-inset;
+                        spacing: Theme.spacing-norm;
+                        IconTextRow {
+                            icon: Icons.folder;
+                            text: row.name;
+                            content-color: Theme.text;
+                            icon-size: Theme.icon-size;
+                            label-font-size: Theme.font-label;
+                            gap: 5px;
+                            horizontal-stretch: 1;
+                        }
+                        AlignedText {
+                            text: row.asset-count > 0 ? Theme.asset-count-label(row.asset-count) : "";
+                            color: Theme.dim-text;
+                            label-font-size: Theme.font-body;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Full-width header strip: spans the WHOLE panel (over the folder pane too),
+    // matching Unity's Project window. Leading "+ Create" button, then the
+    // breadcrumb, then the search field.
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: Theme.toolbar-height;
+        background: Theme.header-bg;
+        clip: true;
+        HorizontalLayout {
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
+            // Fixed-height layout children pin to padding-top, so split the
+            // strip's slack evenly to center the field box, matching the
+            // hierarchy header.
+            padding-top: (Theme.toolbar-height - Theme.field-height) / 2;
+            padding-bottom: (Theme.toolbar-height - Theme.field-height) / 2;
+            spacing: Theme.spacing-norm;
+            // "+ Create" button: opens the SAME browser context menu as a
+            // right-click on empty space (creation / import / view actions). It
+            // anchors the native menu just under itself, read fresh from the
+            // button's absolute position at click time (absolute-position is not
+            // reactive, so it must be read synchronously here).
+            create-button := FlatButton {
+                icon: Icons.plus;
+                tooltip: "Create";
+                control-height: Theme.field-height;
+                clicked => {
+                    Tooltips.tooltip-text = "";
+                    browser-ctx.show({
+                        x: create-button.absolute-position.x - browser-ctx.absolute-position.x,
+                        y: create-button.absolute-position.y - browser-ctx.absolute-position.y + create-button.height,
+                    });
+                }
+            }
+            // Breadcrumb: the current folder scope, the only textual indicator of
+            // which folder the grid/list is showing.
+            AlignedText {
+                text: EditorBridge.asset-browser-folder == "" ? "Assets" : "Assets / " + EditorBridge.asset-browser-folder;
+                color: Theme.dim-text;
+                label-font-size: Theme.font-body;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            // Search box: substring match on the asset name, scoped to the
+            // current folder subtree. Empty shows the folder-scoped grid. The
+            // glyph and field are direct layout children (no centering wrapper):
+            // the strip padding centers the field box, mirroring the hierarchy
+            // filter.
+            Rectangle {
+                width: 14px;
+                Icon {
+                    source: Icons.search;
+                    tint: Theme.dim-text;
+                    width: Theme.icon-size-sm;
+                    height: Theme.icon-size-sm;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2 + Theme.baseline-nudge;
+                }
+            }
+            Rectangle {
+                width: Math.min(320px, Math.max(168px, root.width / 4));
+                height: Theme.field-height;
+                border-radius: Theme.control-radius;
+                border-width: 1px;
+                border-color: search-input.has-focus ? Theme.accent : Theme.soft-border;
+                background: Theme.field-bg;
+                forward-focus: search-input;
+
+                search-input := TextInput {
+                    x: 5px;
+                    width: Math.max(0px, parent.width - 10px);
+                    height: 100%;
+                    text <=> EditorBridge.asset-filter;
+                    color: Theme.text;
+                    font-size: Theme.font-label;
+                    font-family: Theme.ui-font;
+                    vertical-alignment: center;
+                    horizontal-alignment: left;
+                    single-line: true;
+                    edited => {
+                        EditorBridge.asset-filter-changed(self.text);
+                    }
+                    changed text => {
+                        if (self.has-focus) {
+                            EditorBridge.asset-filter-changed(self.text);
+                        }
+                    }
+                    changed has-focus => {
+                        EditorBridge.set-text-focus(self.has-focus);
+                        if (!self.has-focus) {
+                            EditorBridge.restore-root-focus();
+                        }
+                    }
+                    key-pressed(event) => {
+                        if (event.text == Key.Escape) {
+                            self.text = "";
+                            EditorBridge.asset-filter-changed("");
+                            self.clear-focus();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+                Text {
+                    x: 5px;
+                    width: Math.max(0px, parent.width - 10px);
+                    height: 100%;
+                    visible: search-input.text == "";
+                    text: "Search";
+                    color: Theme.dim-text;
+                    font-size: Theme.font-label;
+                    font-family: Theme.ui-font;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+            // View-mode toggles: plain flat segments on the strip (no bordered
+            // pill), matching the Log panel's filter toggles. Each draws its own
+            // hover/active chrome, so the pair reads as a group against the
+            // header background without a wrapping box.
+            FlatButton {
+                icon: Icons.grid;
+                tooltip: "Thumbnail Grid";
+                active: !EditorBridge.assets-list-view;
+                control-height: Theme.field-height;
+                clicked => {
+                    EditorBridge.assets-list-view = false;
+                }
+            }
+            FlatButton {
+                icon: Icons.list;
+                tooltip: "Dense List";
+                active: EditorBridge.assets-list-view;
+                control-height: Theme.field-height;
+                clicked => {
+                    EditorBridge.assets-list-view = true;
+                }
+            }
+        }
+    }
+
+    // Selection strip: rename + labels fields with kind/state captions. The
+    // asset's path is NOT repeated here -- the inspector header already shows
+    // it, and the fixed columns must fit the content pane without pushing
+    // anything past the panel edge.
+    if EditorBridge.has-asset-selection: Rectangle {
+        x: root.folder-pane-width;
+        y: root.body-top;
+        width: root.content-width;
+        height: 34px;
+        background: Theme.header-bg;
+        clip: true;
+        Rectangle {
+            y: parent.height - 1px;
+            height: 1px;
+            background: Theme.border;
+        }
+        HorizontalLayout {
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
+            // Fixed-height layout children pin to padding-top, so split the
+            // strip's slack evenly to center the 26px field boxes.
+            padding-top: 4px;
+            padding-bottom: 4px;
+            spacing: 10px;
+            AlignedText {
+                text: "Name";
+                color: Theme.dim-text;
+                label-font-size: Theme.font-caption;
+                width: 34px;
+            }
+            asset-name-field := FlatField {
+                text: EditorBridge.selected-asset-name;
+                placeholder: "Asset name";
+                horizontal-stretch: 1;
+                // rename-asset resolves the selected asset at commit time, so a
+                // blur commit must be dropped when the selection swapped under
+                // the focused field.
+                commit-stamp: EditorBridge.selected-asset-path;
+                // Rename-on-create: a just-created asset (e.g. New Script) reveals
+                // itself as the selection, which lands here as a commit-stamp
+                // change. If it matches the creation command's pending path,
+                // steal focus into this field so the user can immediately type
+                // the real name, then clear the flag so it only fires once.
+                changed commit-stamp => {
+                    if (EditorBridge.pending-asset-rename-path != ""
+                        && EditorBridge.selected-asset-path == EditorBridge.pending-asset-rename-path) {
+                        EditorBridge.pending-asset-rename-path = "";
+                        asset-name-field.focus();
+                    }
+                }
+                accepted(value) => {
+                    EditorBridge.rename-asset(value);
+                }
+            }
+            AlignedText {
+                text: "Labels";
+                color: Theme.dim-text;
+                label-font-size: Theme.font-caption;
+                width: 42px;
+            }
+            FlatField {
+                text: EditorBridge.selected-asset-labels;
+                placeholder: "comma-separated";
+                width: 168px;
+                // set-asset-labels resolves the selected asset at commit time;
+                // same stale-blur hazard as the name field above.
+                commit-stamp: EditorBridge.selected-asset-path;
+                accepted(value) => {
+                    EditorBridge.set-asset-labels(value);
+                }
+            }
+            AlignedText {
+                text: "Type: " + EditorBridge.selected-asset-kind;
+                color: Theme.dim-text;
+                label-font-size: Theme.font-body;
+                width: 132px;
+                overflow: elide;
+            }
+            AlignedText {
+                text: "State: " + EditorBridge.selected-asset-state;
+                color: Theme.dim-text;
+                label-font-size: Theme.font-body;
+                width: 92px;
+                overflow: elide;
+            }
+        }
+    }
+
+    asset-content := Rectangle {
+        x: root.folder-pane-width;
+        y: root.content-top;
+        width: root.content-width;
+        height: Math.max(0px, root.height - root.content-top);
+        background: Theme.panel-bg;
+        clip: true;
+
+        // Native macOS right-click context menu for the browser background
+        // (empty space, no asset under cursor). Auto-trigger is dead
+        // (`enabled: false`): the tile/row TouchAreas and the background
+        // TouchArea below show it programmatically. Text-only by convention,
+        // matching the native MenuBar.
+        browser-ctx := ContextMenuArea {
+            enabled: false;
+            Menu {
+                // Creation entries live under their own submenu, matching the
+                // top-level MenuBar's Assets > Create (main.slint) -- this menu
+                // is otherwise the odd one out, mixing creation, database
+                // maintenance, and view-mode toggles as flat siblings.
+                Menu {
+                    title: "Create";
+                    MenuItem {
+                        title: "New Folder";
+                        activated => {
+                            EditorBridge.create-folder();
+                        }
+                    }
+                    if EditorBridge.can-create-material: MenuItem {
+                        title: "New Material";
+                        activated => {
+                            EditorBridge.create-material();
+                        }
+                    }
+                    // One item per harvested data type. When no schema is built
+                    // the single disabled hint stands in, pointing at Build
+                    // Scripts -- matching main.slint's Assets > Create submenu.
+                    Menu {
+                        title: "New Data Asset";
+                        for type-name in EditorBridge.data-asset-types: MenuItem {
+                            title: type-name;
+                            activated => {
+                                EditorBridge.create-data-asset(type-name);
+                            }
+                        }
+                        if EditorBridge.data-asset-types.length == 0: MenuItem {
+                            title: "Run Build Scripts to add types";
+                            enabled: false;
+                        }
+                    }
+                    if EditorBridge.can-create-animation-clip: MenuItem {
+                        title: "New Animation Clip";
+                        activated => {
+                            EditorBridge.create-animation-clip();
+                        }
+                    }
+                    if EditorBridge.can-create-timeline: MenuItem {
+                        title: "New Timeline";
+                        activated => {
+                            EditorBridge.create-timeline();
+                        }
+                    }
+                    if EditorBridge.can-create-ui-document: MenuItem {
+                        title: "New UI Document";
+                        activated => {
+                            EditorBridge.create-ui-document();
+                        }
+                    }
+                    MenuItem {
+                        title: "New Script";
+                        activated => {
+                            EditorBridge.create-script();
+                        }
+                    }
+                    if EditorBridge.can-create-primitive-mesh: MenuSeparator { }
+                    if EditorBridge.can-create-primitive-mesh: MenuItem {
+                        title: "New Cube";
+                        activated => {
+                            EditorBridge.create-primitive-mesh("cube");
+                        }
+                    }
+                    if EditorBridge.can-create-primitive-mesh: MenuItem {
+                        title: "New Sphere";
+                        activated => {
+                            EditorBridge.create-primitive-mesh("sphere");
+                        }
+                    }
+                    if EditorBridge.can-create-primitive-mesh: MenuItem {
+                        title: "New Plane";
+                        activated => {
+                            EditorBridge.create-primitive-mesh("plane");
+                        }
+                    }
+                    if EditorBridge.can-create-primitive-mesh: MenuItem {
+                        title: "New Capsule";
+                        activated => {
+                            EditorBridge.create-primitive-mesh("capsule");
+                        }
+                    }
+                }
+                MenuItem {
+                    title: "Import Asset…";
+                    activated => {
+                        EditorBridge.import-asset();
+                    }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: "Refresh Database";
+                    activated => {
+                        EditorBridge.refresh-assets();
+                    }
+                }
+                MenuItem {
+                    title: "Reimport Stale Assets";
+                    activated => {
+                        EditorBridge.reimport-stale-assets();
+                    }
+                }
+                MenuSeparator { }
+                Menu {
+                    title: "View";
+                    MenuItem {
+                        title: "Thumbnail Grid";
+                        enabled: EditorBridge.assets-list-view;
+                        activated => {
+                            EditorBridge.assets-list-view = false;
+                        }
+                    }
+                    MenuItem {
+                        title: "Dense List";
+                        enabled: !EditorBridge.assets-list-view;
+                        activated => {
+                            EditorBridge.assets-list-view = true;
+                        }
+                    }
+                }
+            }
+
+            // Native macOS right-click context menu for individual asset items.
+            // Auto-trigger is dead (`enabled: false`): the tile/row TouchAreas
+            // show it programmatically after selecting the asset. Items act on
+            // the SELECTED asset (the select runs before show(), which blocks
+            // synchronously). Text-only by convention, matching the native
+            // MenuBar.
+            item-ctx := ContextMenuArea {
+                enabled: false;
+                Menu {
+                    MenuItem {
+                        title: "Open";
+                        activated => {
+                            EditorBridge.open-asset();
+                        }
+                    }
+                    MenuItem {
+                        title: "Reveal in File Manager";
+                        activated => {
+                            EditorBridge.reveal-asset();
+                        }
+                    }
+                    MenuItem {
+                        title: "Instantiate";
+                        enabled: EditorBridge.selected-asset-kind == "Node";
+                        activated => {
+                            EditorBridge.instantiate-node-asset();
+                        }
+                    }
+                    MenuItem {
+                        title: "Reimport";
+                        activated => {
+                            EditorBridge.reimport-asset();
+                        }
+                    }
+                    MenuItem {
+                        title: "Move";
+                        activated => {
+                            EditorBridge.move-asset();
+                        }
+                    }
+                    MenuItem {
+                        title: "Delete";
+                        activated => {
+                            EditorBridge.delete-asset();
+                        }
+                    }
+                }
+
+                if EditorBridge.assets-list-view: list-scroll := ScrollView {
+                    width: 100%;
+                    height: 100%;
+                    property <length> row-h: Theme.asset-grid-row-height;
+                    property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
+                    property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
+                    property <length> content-height: self.item-count * self.row-h;
+                    viewport-width: self.visible-width;
+                    viewport-height: Math.max(self.visible-height, self.content-height);
+                    // A row Rectangle destroyed mid-hover (navigating folders,
+                    // or an import/delete changing the row set) never fires its
+                    // per-row name tooltip's shown->false handler, so its
+                    // bubble would stick (finding X4, same root cause as
+                    // hierarchy.slint's ListView scroll-clear guard).
+                    changed viewport-y => {
+                        Tooltips.tooltip-text = "";
+                    }
+                    changed item-count => {
+                        Tooltips.tooltip-text = "";
+                    }
+
+                    list-canvas := Rectangle {
+                        width: list-scroll.visible-width;
+                        height: list-scroll.viewport-height;
+                        property <length> row-h: list-scroll.row-h;
+                        property <int> folder-count: list-scroll.folder-count;
+
+                        // Background TouchArea: covers the scrollable content
+                        // beneath the tiles/rows. It owns only right-clicks, so
+                        // item DragAreas and row clicks still handle selection.
+                        TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            pointer-event(event) => {
+                                if (event.button == PointerEventButton.right
+                                    && event.kind == PointerEventKind.down) {
+                                    Tooltips.tooltip-text = "";
+                                    browser-ctx.show({
+                                        x: self.absolute-position.x - browser-ctx.absolute-position.x + self.mouse-x,
+                                        y: self.absolute-position.y - browser-ctx.absolute-position.y + self.mouse-y,
+                                    });
+                                }
+                            }
+                        }
+
+                        for folder[folder-index] in EditorBridge.asset-child-folder-rows: Rectangle {
+                            width: list-canvas.width;
+                            height: list-canvas.row-h;
+                            y: folder-index * list-canvas.row-h;
+                            background: folder-list-touch.has-hover ? Theme.hover-bg : transparent;
+                            Rectangle {
+                                y: parent.height - 1px;
+                                height: 1px;
+                                background: Theme.soft-border;
+                            }
+                            folder-list-touch := TouchArea {
+                                clicked => {
+                                    EditorBridge.select-folder(folder.path);
+                                }
+                                HorizontalLayout {
+                                    padding-left: Theme.content-inset;
+                                    padding-right: Theme.content-inset;
+                                    spacing: Theme.spacing-loose;
+                                    IconTextRow {
+                                        icon: Icons.folder;
+                                        text: folder.name;
+                                        content-color: Theme.text;
+                                        icon-size: Theme.icon-size;
+                                        label-font-size: Theme.font-label;
+                                        gap: 8px;
+                                        horizontal-stretch: 1;
+                                    }
+                                    AlignedText {
+                                        text: "Folder";
+                                        color: Theme.dim-text;
+                                        label-font-size: Theme.font-body;
+                                        width: 92px;
+                                        overflow: elide;
+                                    }
+                                    AlignedText {
+                                        text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "";
+                                        color: Theme.dim-text;
+                                        label-font-size: Theme.font-body;
+                                        width: 74px;
+                                        overflow: elide;
+                                    }
+                                    AlignedText {
+                                        text: folder.path;
+                                        color: Theme.dim-text;
+                                        label-font-size: Theme.font-caption;
+                                        horizontal-alignment: right;
+                                        width: 220px;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                        }
+
+                    for tile[tile-index] in EditorBridge.asset-rows: Rectangle {
+                        width: list-canvas.width;
+                        height: list-canvas.row-h;
+                        y: (tile-index + list-canvas.folder-count) * list-canvas.row-h;
+                        background: tile.selected
+                            ? Theme.selection-bg
+                            : (list-touch.has-hover ? Theme.hover-bg : transparent);
+                        Rectangle {
+                            y: parent.height - 1px;
+                            height: 1px;
+                            background: Theme.soft-border;
+                        }
+                        // Drag the asset id out to drop targets (e.g. inspector
+                        // reference fields). The asset id alone identifies it; the
+                        // reference picker lists every asset regardless of sub-kind, so
+                        // a single constant mime is enough. Panel-tab drags use a
+                        // hand-rolled TouchArea (no mime) so the two never collide. The
+                        // inner TouchArea still receives plain clicks: a DragArea only
+                        // intercepts after the pointer crosses its drag threshold.
+                        DragArea {
+                            mime-type: "application/x-acacia-asset";
+                            data: tile.id;
+                            list-touch := TouchArea {
+                                pointer-event(event) => {
+                                    if (event.button == PointerEventButton.left
+                                        && event.kind == PointerEventKind.up) {
+                                        EditorBridge.select-asset(tile.id);
+                                    } else if (event.button == PointerEventButton.right
+                                        && event.kind == PointerEventKind.down) {
+                                        // Right-down: clear the overlay tooltip so it does not
+                                        // linger over the native menu, select this asset (items
+                                        // act on the selection), then show the per-asset context
+                                        // menu. show() enters a nested AppKit tracking loop and
+                                        // blocks synchronously, so it is the LAST statement here.
+                                        Tooltips.tooltip-text = "";
+                                        EditorBridge.select-asset(tile.id);
+                                        item-ctx.show({
+                                            x: self.absolute-position.x - item-ctx.absolute-position.x + self.mouse-x,
+                                            y: self.absolute-position.y - item-ctx.absolute-position.y + self.mouse-y,
+                                        });
+                                    }
+                                }
+                                HorizontalLayout {
+                                    padding-left: Theme.content-inset;
+                                    padding-right: Theme.content-inset;
+                                    spacing: Theme.spacing-loose;
+                                    // Image assets show their decoded preview; every other
+                                    // kind shows its tinted Heroicon glyph instead of the
+                                    // placeholder swatch (see AssetRow.has-thumbnail/icon).
+                                    Rectangle {
+                                        width: 22px;
+                                        height: 22px;
+                                        y: (parent.height - self.height) / 2;
+                                        if tile.has-thumbnail: Image {
+                                            source: tile.thumbnail;
+                                            image-fit: contain;
+                                            width: 100%;
+                                            height: 100%;
+                                        }
+                                        if !tile.has-thumbnail: Icon {
+                                            source: Icons.kind-icon(tile.icon);
+                                            tint: Theme.dim-text;
+                                            width: Theme.icon-size;
+                                            height: Theme.icon-size;
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                    }
+                                    AlignedText {
+                                        text: tile.name;
+                                        color: Theme.text;
+                                        label-font-size: Theme.font-label;
+                                        overflow: elide;
+                                        horizontal-stretch: 1;
+                                    }
+                                    AlignedText {
+                                        text: tile.kind;
+                                        color: Theme.dim-text;
+                                        label-font-size: Theme.font-body;
+                                        width: 92px;
+                                        overflow: elide;
+                                    }
+                                    AlignedText {
+                                        text: tile.state;
+                                        color: Theme.dim-text;
+                                        label-font-size: Theme.font-body;
+                                        width: 74px;
+                                        overflow: elide;
+                                    }
+                                    AlignedText {
+                                        text: tile.path;
+                                        color: Theme.dim-text;
+                                        label-font-size: Theme.font-caption;
+                                        horizontal-alignment: right;
+                                        width: 220px;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                        }
+                        // Full-name tooltip: the name column elides long names, so
+                        // hovering the row reveals the untruncated string, mirroring
+                        // hierarchy.slint's row tooltip.
+                        TooltipBubble {
+                            x: Math.min(root.width - self.width - 6px, Theme.content-inset);
+                            y: root.height + 3px;
+                            text: tile.name;
+                            shown: list-touch.has-hover;
+                        }
+                    }
+                    }
+                }
+
+                if !EditorBridge.assets-list-view: grid-scroll := ScrollView {
+                    width: 100%;
+                    height: 100%;
+                    property <length> tile-w: 96px;
+                    property <length> tile-h: 116px;
+                    property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
+                    property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
+                    property <float> columns: Math.max(1, Math.floor(self.visible-width / self.tile-w));
+                    property <float> row-count: Math.ceil(self.item-count / self.columns);
+                    property <length> content-height: self.row-count * self.tile-h;
+                    viewport-width: self.visible-width;
+                    viewport-height: Math.max(self.visible-height, self.content-height);
+                    // See list-canvas's guard above (finding X4): the same
+                    // per-tile name tooltip can stick past a tile's destroy.
+                    changed viewport-y => {
+                        Tooltips.tooltip-text = "";
+                    }
+                    changed item-count => {
+                        Tooltips.tooltip-text = "";
+                    }
+
+                    grid-canvas := Rectangle {
+                        width: grid-scroll.visible-width;
+                        height: grid-scroll.viewport-height;
+                        property <length> tile-w: grid-scroll.tile-w;
+                        property <length> tile-h: grid-scroll.tile-h;
+                        property <int> folder-count: grid-scroll.folder-count;
+                        property <float> columns: grid-scroll.columns;
+
+                        TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            pointer-event(event) => {
+                                if (event.button == PointerEventButton.right
+                                    && event.kind == PointerEventKind.down) {
+                                    Tooltips.tooltip-text = "";
+                                    browser-ctx.show({
+                                        x: self.absolute-position.x - browser-ctx.absolute-position.x + self.mouse-x,
+                                        y: self.absolute-position.y - browser-ctx.absolute-position.y + self.mouse-y,
+                                    });
+                                }
+                            }
+                        }
+
+                        for folder[idx] in EditorBridge.asset-child-folder-rows: Rectangle {
+                            width: grid-canvas.tile-w;
+                            height: grid-canvas.tile-h;
+                            x: Math.mod(idx, grid-canvas.columns) * grid-canvas.tile-w;
+                            y: Math.floor(idx / grid-canvas.columns) * grid-canvas.tile-h;
+                            border-radius: 3px;
+                            background: folder-grid-touch.has-hover ? Theme.hover-bg : transparent;
+                            border-color: transparent;
+                            border-width: 1px;
+                            folder-grid-touch := TouchArea {
+                                clicked => {
+                                    EditorBridge.select-folder(folder.path);
+                                }
+                                VerticalLayout {
+                                    padding: 6px;
+                                    spacing: Theme.spacing-tight;
+                                    AlignedIcon {
+                                        source: Icons.folder;
+                                        tint: Theme.text;
+                                        // Large grid-tile display glyph (60px tile): a hero size
+                                        // outside the two icon-size tokens by design.
+                                        icon-size: 32px;
+                                        width: 100%;
+                                        height: 60px;
+                                    }
+                                    Text {
+                                        text: folder.name;
+                                        color: Theme.text;
+                                        font-size: Theme.font-body;
+                                        font-family: Theme.ui-font;
+                                        height: 18px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        wrap: no-wrap;
+                                    }
+                                    Text {
+                                        text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "Folder";
+                                        color: Theme.dim-text;
+                                        font-size: Theme.font-caption;
+                                        font-family: Theme.ui-font;
+                                        height: 18px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        wrap: no-wrap;
+                                    }
+                                }
+                            }
+                        }
+
+                    for tile[idx] in EditorBridge.asset-rows: Rectangle {
+                        property <int> item-index: idx + grid-canvas.folder-count;
+                        width: grid-canvas.tile-w;
+                        height: grid-canvas.tile-h;
+                        x: Math.mod(self.item-index, grid-canvas.columns) * grid-canvas.tile-w;
+                        y: Math.floor(self.item-index / grid-canvas.columns) * grid-canvas.tile-h;
+                        border-radius: 3px;
+                        background: tile.selected
+                            ? Theme.selection-bg
+                            : (grid-touch.has-hover ? Theme.hover-bg : transparent);
+                        border-color: tile.selected ? Theme.accent : transparent;
+                        border-width: 1px;
+                        // Drag the asset id out (see the list view note). Declared
+                        // before the actions button so that button stays on top and
+                        // keeps receiving clicks; the DragArea only intercepts after
+                        // crossing its drag threshold, so plain tile clicks still
+                        // reach grid-touch.
+                        DragArea {
+                            mime-type: "application/x-acacia-asset";
+                            data: tile.id;
+                            grid-touch := TouchArea {
+                                pointer-event(event) => {
+                                    if (event.button == PointerEventButton.left
+                                        && event.kind == PointerEventKind.up) {
+                                        EditorBridge.select-asset(tile.id);
+                                    } else if (event.button == PointerEventButton.right
+                                        && event.kind == PointerEventKind.down) {
+                                        // Right-down: clear the overlay tooltip so it does not
+                                        // linger over the native menu, select this asset (items
+                                        // act on the selection), then show the per-asset context
+                                        // menu. show() blocks synchronously, so it is last.
+                                        Tooltips.tooltip-text = "";
+                                        EditorBridge.select-asset(tile.id);
+                                        item-ctx.show({
+                                            x: self.absolute-position.x - item-ctx.absolute-position.x + self.mouse-x,
+                                            y: self.absolute-position.y - item-ctx.absolute-position.y + self.mouse-y,
+                                        });
+                                    }
+                                }
+                                VerticalLayout {
+                                    padding: 6px;
+                                    spacing: Theme.spacing-tight;
+                                    Rectangle {
+                                        width: 100%;
+                                        height: 60px;
+                                        // Image assets show their decoded preview; every
+                                        // other kind shows its tinted Heroicon glyph
+                                        // centered in the tile (see has-thumbnail/icon).
+                                        if tile.has-thumbnail: Image {
+                                            source: tile.thumbnail;
+                                            image-fit: contain;
+                                            width: 100%;
+                                            height: parent.height;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                        if !tile.has-thumbnail: Icon {
+                                            source: Icons.kind-icon(tile.icon);
+                                            tint: Theme.dim-text;
+                                            // Large grid-tile display glyph (60px tile): a hero size
+                                            // outside the two icon-size tokens by design.
+                                            width: 32px;
+                                            height: 32px;
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                    }
+                                    Text {
+                                        text: tile.name;
+                                        color: Theme.text;
+                                        font-size: Theme.font-body;
+                                        font-family: Theme.ui-font;
+                                        height: 18px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        wrap: no-wrap;
+                                    }
+                                    Text {
+                                        text: tile.kind + " / " + tile.state;
+                                        color: Theme.dim-text;
+                                        font-size: Theme.font-caption;
+                                        font-family: Theme.ui-font;
+                                        height: 18px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        wrap: no-wrap;
+                                    }
+                                }
+                            }
+                        }
+                        // Full-name tooltip: the name caption elides long names, so
+                        // hovering the tile reveals the untruncated string, mirroring
+                        // hierarchy.slint's row tooltip.
+                        TooltipBubble {
+                            x: Math.min(root.width - self.width - 6px, 6px);
+                            y: root.height + 3px;
+                            text: tile.name;
+                            shown: grid-touch.has-hover;
+                        }
+                    }
+                    }
+                }
+            }
+        }
+    }
+
+    // Splitter between the folder pane and the content area. A wide invisible
+    // TouchArea (col-resize) straddles the pane boundary below the header; a
+    // single 1px hairline (the ONLY line between the two panes) is centered in
+    // it, swelling to the accent on hover/drag like the dock's SplitHandle.
+    // Declared LAST so it z-stacks above the content tiles (whose TouchAreas
+    // would otherwise steal the right half of the handle's hit region).
+    // absolute-position is NOT reactive, so the drag reads the handle's own
+    // absolute x synchronously inside the pointer callback and derives the new
+    // width from the live cursor, then clamps it.
+    splitter := TouchArea {
+        x: root.folder-pane-width - self.width / 2;
+        y: root.body-top;
+        width: Theme.splitter-hit-size;
+        height: root.body-height;
+        mouse-cursor: MouseCursor.ew-resize;
+        property <bool> active: self.has-hover || self.pressed;
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            width: splitter.active ? 4px : 1px;
+            height: 100%;
+            background: splitter.active ? Theme.accent : Theme.border;
+        }
+
+        moved => {
+            if (self.pressed) {
+                self.apply(self.absolute-position.x + self.mouse-x);
+            }
+        }
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                self.apply(self.absolute-position.x + self.mouse-x);
+            }
+        }
+        // Clamp the new pane width from an absolute (root-space) cursor x. The
+        // handle's own absolute-position.x is its left edge; (cursor - that) is
+        // the cursor offset within the handle, and (handle.x + offset) is the
+        // boundary in panel-local coords.
+        function apply(cursor-abs-x: length) {
+            root.folder-pane-width = Math.clamp(
+                self.x + (cursor-abs-x - self.absolute-position.x),
+                root.folder-pane-min,
+                root.folder-pane-max);
+        }
+    }
+}

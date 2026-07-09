@@ -6,20 +6,37 @@ edition = "2021"
 [features]
 default = []
 editor = []
+runtime = [
+    "dep:acacia-api-desc",
+    "dep:acacia-app",
+    "dep:acacia-core",
+    "dep:acacia-derive",
+    "dep:acacia-ecs",
+    "dep:acacia-loader",
+    "dep:acacia-node",
+    "dep:acacia-reflect",
+]
+runtime-render = [
+    "runtime",
+    "dep:acacia-gpu",
+    "dep:acacia-mesh",
+    "dep:acacia-render",
+]
+physics = ["dep:acacia-physics"]
 
 [dependencies]
-acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-core = { path = "../acacia-core" }
-acacia-derive = { path = "../acacia-derive" }
-acacia-ecs = { path = "../acacia-ecs" }
-acacia-app = { path = "../acacia-app" }
-acacia-gpu = { path = "../acacia-gpu" }
-acacia-loader = { path = "../acacia-loader" }
-acacia-mesh = { path = "../acacia-mesh" }
-acacia-node = { path = "../acacia-node" }
-acacia-physics = { path = "../acacia-physics" }
-acacia-reflect = { path = "../acacia-reflect" }
-acacia-render = { path = "../acacia-render" }
+acacia-api-desc = { path = "../acacia-api-desc", optional = true }
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-derive = { path = "../acacia-derive", optional = true }
+acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-loader = { path = "../acacia-loader", optional = true }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-node = { path = "../acacia-node", optional = true }
+acacia-physics = { path = "../acacia-physics", optional = true }
+acacia-reflect = { path = "../acacia-reflect", optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
 glam = { workspace = true }
 serde = { workspace = true }
 bytemuck = { workspace = true }

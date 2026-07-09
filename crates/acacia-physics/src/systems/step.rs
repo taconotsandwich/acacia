@@ -10,8 +10,7 @@ pub fn physics_step(
 ) {
     let gravity = vec3_to_rapier(config.gravity);
 
-    let entries = force_buffer.drain();
-    for entry in entries {
+    for entry in force_buffer.drain_entries() {
         match entry {
             ForceEntry::Force { entity, force } => {
                 if let Some(body) = physics_world.get_body_mut(entity) {

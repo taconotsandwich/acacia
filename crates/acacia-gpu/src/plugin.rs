@@ -5,6 +5,7 @@ use acacia_ecs::Phase;
 
 use crate::bind_group_store::BindGroupStore;
 use crate::blit_queue::BlitQueue;
+use crate::buffer_pool::BufferPool;
 use crate::buffer_store::BufferStore;
 use crate::compute_buffer::ComputeBufferRegistry;
 use crate::compute_shader::{
@@ -32,6 +33,10 @@ impl GpuPlugin {
         Ok(())
     }
 
+    pub fn insert_device(app: &mut App, gpu: GpuDevice) {
+        Self::insert_resources(app, gpu);
+    }
+
     fn insert_resources(app: &mut App, gpu: GpuDevice) {
         app.add_resource(gpu);
         Self::insert_gpu_stores(app);
@@ -39,6 +44,7 @@ impl GpuPlugin {
 
     fn insert_gpu_stores(app: &mut App) {
         app.add_resource(BufferStore::new());
+        app.add_resource(BufferPool::new());
         app.add_resource(TextureStore::new());
         app.add_resource(TexturePool::new());
         app.add_resource(SamplerCache::new());
@@ -61,6 +67,7 @@ impl GpuPlugin {
         app.schedule
             .configure_set_order(Phase::PreRender, "ComputeDispatch", "FrustumCull");
         app.add_system(Phase::PreRender, texture_pool_evict_system);
+        app.add_system(Phase::PreRender, buffer_pool_evict_system);
     }
 }
 
@@ -74,6 +81,10 @@ impl Plugin for GpuPlugin {
 
 fn texture_pool_evict_system(mut pool: ResMut<TexturePool>, mut textures: ResMut<TextureStore>) {
     pool.evict_stale(&mut textures, 3);
+}
+
+fn buffer_pool_evict_system(mut pool: ResMut<BufferPool>, mut buffers: ResMut<BufferStore>) {
+    pool.evict_stale(&mut buffers, 3);
 }
 
 type ComputeDispatchSystemParams<'w> = (
@@ -148,6 +159,7 @@ mod tests {
 
         app.world.resource::<GpuDevice>();
         app.world.resource::<BufferStore>();
+        app.world.resource::<BufferPool>();
         app.world.resource::<TextureStore>();
         app.world.resource::<TexturePool>();
         app.world.resource::<SamplerCache>();

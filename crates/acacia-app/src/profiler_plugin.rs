@@ -18,6 +18,9 @@ impl Resource for ProfilerStateRes {}
 struct ProfilerFrameCounter(u64);
 impl Resource for ProfilerFrameCounter {}
 
+struct ProfilerSchedulerState(bool);
+impl Resource for ProfilerSchedulerState {}
+
 /// Staging area: GPU pass timings resolved from the previous frame, waiting
 /// to be attached to the current `FrameRecord`.
 ///
@@ -28,6 +31,15 @@ pub struct PendingGpuPassTimings(pub Vec<acacia_profiler::GpuPassTiming>);
 
 #[cfg(feature = "profiler-gpu")]
 impl Resource for PendingGpuPassTimings {}
+
+#[cfg(feature = "profiler-gpu")]
+fn drain_pending_gpu_pass_timings(
+    pending: &mut PendingGpuPassTimings,
+) -> Vec<acacia_profiler::GpuPassTiming> {
+    let mut drained = Vec::with_capacity(pending.0.len());
+    drained.extend(pending.0.drain(..));
+    drained
+}
 
 /// Plugin that collects per-frame timing data from the ECS scheduler.
 ///
@@ -43,20 +55,38 @@ pub struct ProfilerPlugin;
 impl Plugin for ProfilerPlugin {
     fn build(&self, app: &mut App) {
         let config = ProfilerConfig::default();
+        let enabled = config.enabled;
         let capacity = config.ring_buffer_capacity;
 
         app.add_resource(ProfilerConfigRes(config));
         app.add_resource(ProfilerStateRes(ProfilerState::new(capacity)));
         app.add_resource(ProfilerFrameCounter(0));
+        app.add_resource(ProfilerSchedulerState(enabled));
 
         #[cfg(feature = "profiler-gpu")]
         {
             app.add_resource(PendingGpuPassTimings(Vec::new()));
         }
 
-        enable_profiling(true);
+        enable_profiling(enabled);
+        if !enabled {
+            let _ = take_frame_timings();
+        }
 
+        app.add_exclusive_system(Phase::EarlyUpdate, profiler_sync_scheduler);
         app.add_exclusive_system(Phase::EarlyUpdate, profiler_finalize);
+    }
+}
+
+fn profiler_sync_scheduler(world: &mut acacia_ecs::World) {
+    let enabled = world.resource::<ProfilerConfigRes>().0.enabled;
+    let state = world.resource_mut::<ProfilerSchedulerState>();
+    if state.0 != enabled {
+        enable_profiling(enabled);
+        if !enabled {
+            let _ = take_frame_timings();
+        }
+        state.0 = enabled;
     }
 }
 
@@ -65,6 +95,10 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
     if !enabled {
         return;
     }
+
+    // Anchor custom-span start times to this frame's collection point so
+    // SpanRecord.start_us is frame-relative (used by the Chrome/Perfetto export).
+    acacia_profiler::scope::set_frame_origin(std::time::Instant::now());
 
     if let Some(timing_data) = take_frame_timings() {
         let frame_number = {
@@ -101,17 +135,21 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
         #[cfg(feature = "profiler-gpu")]
         let gpu_passes = {
             let pending = world.resource_mut::<PendingGpuPassTimings>();
-            std::mem::take(&mut pending.0)
+            drain_pending_gpu_pass_timings(pending)
         };
         #[cfg(not(feature = "profiler-gpu"))]
         let gpu_passes = vec![];
+
+        // Drain the custom spans (`scope!()` / ScopeGuard) recorded on this
+        // thread since the last frame. Empty when nothing is instrumented.
+        let spans = acacia_profiler::scope::take_spans();
 
         let record = FrameRecord {
             frame_number,
             total_us: timing_data.total_us,
             phases,
             systems,
-            spans: vec![],
+            spans,
             gpu_passes,
         };
 
@@ -131,12 +169,28 @@ mod tests {
         assert!(app.world.get_resource::<ProfilerConfigRes>().is_some());
         assert!(app.world.get_resource::<ProfilerStateRes>().is_some());
         assert!(app.world.get_resource::<ProfilerFrameCounter>().is_some());
+        assert!(app.world.get_resource::<ProfilerSchedulerState>().is_some());
     }
 
     #[test]
-    fn collects_timing_after_frames() {
+    fn profiler_is_disabled_by_default() {
         let mut app = App::new();
         app.add_plugin(ProfilerPlugin);
+
+        app.update();
+        app.update();
+        app.update();
+
+        let state = &app.world.resource::<ProfilerStateRes>().0;
+        assert!(state.is_empty(), "expected no frames when disabled");
+    }
+
+    #[test]
+    fn collects_timing_after_enabled_frames() {
+        let mut app = App::new();
+        app.add_plugin(ProfilerPlugin);
+
+        app.world.resource_mut::<ProfilerConfigRes>().0.enabled = true;
 
         // Run a few frames so timing data is generated.
         app.update();
@@ -159,7 +213,11 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(ProfilerPlugin);
 
-        // Disable profiling via config.
+        app.world.resource_mut::<ProfilerConfigRes>().0.enabled = true;
+        app.update();
+
+        app.world.resource_mut::<ProfilerStateRes>().0.clear();
+
         app.world.resource_mut::<ProfilerConfigRes>().0.enabled = false;
 
         app.update();
@@ -168,5 +226,23 @@ mod tests {
 
         let state = &app.world.resource::<ProfilerStateRes>().0;
         assert!(state.is_empty(), "expected no frames when disabled");
+    }
+
+    #[cfg(feature = "profiler-gpu")]
+    #[test]
+    fn draining_gpu_timings_preserves_pending_capacity() {
+        let mut pending = PendingGpuPassTimings(Vec::new());
+        pending.0.reserve(8);
+        let capacity = pending.0.capacity();
+
+        pending.0.push(acacia_profiler::GpuPassTiming {
+            name: "main".to_string(),
+            duration_us: 12.0,
+        });
+        let timings = drain_pending_gpu_pass_timings(&mut pending);
+
+        assert_eq!(timings.len(), 1);
+        assert!(pending.0.is_empty());
+        assert_eq!(pending.0.capacity(), capacity);
     }
 }

@@ -3,6 +3,14 @@ name = "acacia-tilemap"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+# 2D physics collider generation from tile collision shapes. Off by default so
+# enabling only the `acacia-render2d` engine package (2D rendering) does not drag
+# in `acacia-physics2d`; the `acacia-physics2d` engine package weakly re-enables
+# this feature when both 2D rendering and 2D physics are selected. Mirrors the
+# `acacia-render2d` crate's own `lighting-2d = ["dep:acacia-light2d"]` gate.
+physics-2d = ["dep:acacia-physics2d"]
+
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
@@ -12,9 +20,9 @@ acacia-gpu = { path = "../acacia-gpu" }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-node = { path = "../acacia-node" }
-acacia-physics2d = { path = "../acacia-physics2d" }
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render" }
-acacia-sprite = { path = "../acacia-sprite" }
+acacia-render2d = { path = "../acacia-render2d" }
 bytemuck.workspace = true
 glam.workspace = true
 serde.workspace = true
@@ -25,5 +33,5 @@ wgpu.workspace = true
 [dev-dependencies]
 acacia-import = { path = "../acacia-import" }
 image.workspace = true
-naga = { version = "28", features = ["wgsl-in"] }
+naga = { version = "=28.0.0", features = ["wgsl-in"] }
 proptest.workspace = true

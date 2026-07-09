@@ -1,0 +1,316 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use acacia_editor::host::EditorHost;
+use acacia_editor::state::SectionKind;
+use slint::{ComponentHandle, Model};
+
+use super::command_helpers::run_command;
+use crate::dock;
+use crate::dock::bind::DockState;
+use crate::{EditorBridge, MainWindow};
+
+fn smoke_error(message: impl Into<String>) -> std::io::Error {
+    std::io::Error::new(
+        std::io::ErrorKind::Other,
+        format!("acacia-editor-shell smoke: {}", message.into()),
+    )
+}
+
+pub(super) fn smoke_assert_dock_float_round_trip(
+    dock: &mut DockState,
+    window: &MainWindow,
+) -> Result<(), std::io::Error> {
+    let bridge = window.global::<EditorBridge>();
+    let default_leaves = slint::Model::row_count(&bridge.get_dock_leaves());
+    if !dock.float_panel(dock::registry::INSPECTOR) {
+        return Err(smoke_error(
+            "Inspector panel should float from the default dock",
+        ));
+    }
+    dock.push_models(window);
+    let floated_leaves = slint::Model::row_count(&bridge.get_dock_leaves());
+    let floated_menu_open = bridge
+        .get_window_menu()
+        .iter()
+        .any(|entry| entry.id.as_str() == dock::registry::INSPECTOR && entry.open);
+    if !dock.is_floating(dock::registry::INSPECTOR) || !floated_menu_open {
+        return Err(smoke_error(
+            "floating Inspector should remain open in the Window menu",
+        ));
+    }
+
+    if !dock.dock_floating_panel(dock::registry::INSPECTOR) {
+        return Err(smoke_error(
+            "floating Inspector should dock back into the tree",
+        ));
+    }
+    dock.push_models(window);
+    let redocked_leaves = slint::Model::row_count(&bridge.get_dock_leaves());
+    let redocked_menu_open = bridge
+        .get_window_menu()
+        .iter()
+        .any(|entry| entry.id.as_str() == dock::registry::INSPECTOR && entry.open);
+    if dock.is_floating(dock::registry::INSPECTOR) || !redocked_menu_open {
+        return Err(smoke_error(
+            "redocked Inspector should not remain floating and should stay open",
+        ));
+    }
+    if redocked_leaves != default_leaves {
+        return Err(smoke_error(
+            "redocked Inspector should restore its right-side dock leaf",
+        ));
+    }
+
+    println!(
+        "acacia-editor-shell smoke: dock_float panel=inspector default_leaves={default_leaves} \
+         floated_leaves={floated_leaves} redocked_leaves={redocked_leaves}",
+    );
+    Ok(())
+}
+
+pub(super) fn smoke_assert_inspector_paths(
+    host: &Rc<RefCell<EditorHost>>,
+    window: &MainWindow,
+) -> Result<(), std::io::Error> {
+    let (node_id, node_name, project_name, requires_script_node) = {
+        let snapshot = host.borrow().service().snapshot();
+        let requires_script_node = snapshot.project_name == "acacia-browser-quest";
+        let scripted = snapshot.nodes.iter().find(|node| !node.scripts.is_empty());
+        if requires_script_node && scripted.is_none() {
+            return Err(smoke_error(
+                "Browser Quest should expose at least one scripted world node",
+            ));
+        }
+        let node = scripted
+            .or_else(|| snapshot.nodes.iter().find(|node| node.name != "Root"))
+            .or_else(|| snapshot.nodes.first())
+            .ok_or_else(|| smoke_error("world node hierarchy should not be empty"))?;
+        (
+            node.id.clone(),
+            node.name.clone(),
+            snapshot.project_name,
+            requires_script_node,
+        )
+    };
+
+    let result = run_command(host, window, {
+        let node_id = node_id.clone();
+        move |service| service.select_node(&node_id)
+    });
+    if !result.is_success() {
+        return Err(smoke_error(format!(
+            "node selection failed for {node_name}: {}",
+            result.message
+        )));
+    }
+
+    let node_snapshot = host.borrow().service().snapshot();
+    let bridge = window.global::<EditorBridge>();
+    let node_bridge_rows = slint::Model::row_count(&bridge.get_inspector_rows());
+    let node_field_rows: usize = node_snapshot
+        .inspector_sections
+        .iter()
+        .map(|section| section.fields.len())
+        .sum();
+    let script_sections = node_snapshot
+        .inspector_sections
+        .iter()
+        .filter(|section| section.kind == SectionKind::Script)
+        .count();
+    let script_rows = node_snapshot
+        .inspector_sections
+        .iter()
+        .flat_map(|section| section.fields.iter())
+        .filter(|field| field.is_script)
+        .count();
+
+    if node_snapshot.selected_node_id != node_id {
+        return Err(smoke_error(
+            "node selection did not reach the service snapshot",
+        ));
+    }
+    if !node_snapshot.selected_asset_id.is_empty() {
+        return Err(smoke_error(
+            "node selection should clear the selected asset",
+        ));
+    }
+    if node_snapshot.inspector_sections.is_empty() || node_bridge_rows == 0 {
+        return Err(smoke_error("node selection should populate Inspector rows"));
+    }
+    if bridge.get_inspector_target_name().as_str() != node_name {
+        return Err(smoke_error(
+            "Inspector target name did not match selected node",
+        ));
+    }
+    if bridge.get_inspector_target_source().as_str() != "World Node" {
+        return Err(smoke_error(
+            "Inspector target source did not identify a world node",
+        ));
+    }
+    if bridge.get_inspector_target_type().as_str() != "node" {
+        return Err(smoke_error(
+            "Inspector target type did not identify a world node",
+        ));
+    }
+    if bridge.get_selected_node_id().as_str() != node_id
+        || bridge.get_inspector_selection_count() != node_snapshot.selected_node_ids.len() as i32
+    {
+        return Err(smoke_error(
+            "node selection metadata did not reach the Inspector bridge",
+        ));
+    }
+    if !bridge.get_has_inspector_selection()
+        || !bridge.get_inspector_can_rename()
+        || !bridge.get_inspector_has_enabled_toggle()
+    {
+        return Err(smoke_error(
+            "node Inspector target affordances should be enabled",
+        ));
+    }
+    if requires_script_node && (script_sections == 0 || script_rows == 0) {
+        return Err(smoke_error(
+            "Browser Quest scripted node should expose script Inspector rows",
+        ));
+    }
+
+    let (asset_id, asset_name, asset_kind) = {
+        let snapshot = host.borrow().service().snapshot();
+        let asset = snapshot
+            .assets
+            .iter()
+            .find(|asset| !asset.inspector_fields.is_empty())
+            .ok_or_else(|| smoke_error("asset browser should expose inspectable assets"))?;
+        (asset.id.clone(), asset.name.clone(), asset.kind.clone())
+    };
+
+    let result = run_command(host, window, {
+        let asset_id = asset_id.clone();
+        move |service| service.select_asset(&asset_id)
+    });
+    if !result.is_success() {
+        return Err(smoke_error(format!(
+            "asset selection failed for {asset_name}: {}",
+            result.message
+        )));
+    }
+
+    let asset_snapshot = host.borrow().service().snapshot();
+    let asset_bridge_rows = slint::Model::row_count(&bridge.get_inspector_rows());
+    let asset_field_rows: usize = asset_snapshot
+        .inspector_sections
+        .iter()
+        .map(|section| section.fields.len())
+        .sum();
+
+    if asset_snapshot.selected_asset_id != asset_id {
+        return Err(smoke_error(
+            "asset selection did not reach the service snapshot",
+        ));
+    }
+    if !asset_snapshot.selected_node_id.is_empty() {
+        return Err(smoke_error(
+            "asset selection should clear the selected node",
+        ));
+    }
+    if asset_snapshot.inspector_sections.is_empty() || asset_bridge_rows == 0 {
+        return Err(smoke_error(
+            "asset selection should populate Inspector rows",
+        ));
+    }
+    if bridge.get_inspector_target_name().as_str() != asset_name
+        || bridge.get_inspector_target_kind().as_str() != asset_kind
+    {
+        return Err(smoke_error("Inspector target did not match selected asset"));
+    }
+    if bridge.get_inspector_target_source().as_str() != "Asset"
+        || bridge.get_selected_asset_name().as_str() != asset_name
+        || bridge.get_selected_asset_kind().as_str() != asset_kind
+        || bridge.get_selected_asset_path().is_empty()
+        || bridge.get_selected_asset_state().is_empty()
+    {
+        return Err(smoke_error(
+            "asset selection metadata did not reach the bridge",
+        ));
+    }
+    if bridge.get_inspector_target_type().as_str() != "asset" {
+        return Err(smoke_error(
+            "Inspector target type did not identify an asset",
+        ));
+    }
+    if !bridge.get_has_inspector_selection()
+        || bridge.get_inspector_can_rename()
+        || bridge.get_inspector_has_enabled_toggle()
+    {
+        return Err(smoke_error(
+            "asset Inspector target affordances should be read-only",
+        ));
+    }
+
+    let result = run_command(host, window, move |service| {
+        service.select_project_settings()
+    });
+    if !result.is_success() {
+        return Err(smoke_error(format!(
+            "project-settings selection failed: {}",
+            result.message
+        )));
+    }
+
+    let settings_snapshot = host.borrow().service().snapshot();
+    let settings_bridge_rows = slint::Model::row_count(&bridge.get_inspector_rows());
+    let settings_field_rows: usize = settings_snapshot
+        .inspector_sections
+        .iter()
+        .map(|section| section.fields.len())
+        .sum();
+
+    if settings_snapshot.inspector_target_type != "project-settings" {
+        return Err(smoke_error(
+            "project-settings selection did not reach the service snapshot",
+        ));
+    }
+    if !settings_snapshot.selected_node_id.is_empty()
+        || !settings_snapshot.selected_asset_id.is_empty()
+    {
+        return Err(smoke_error(
+            "project-settings selection should clear the node/asset target",
+        ));
+    }
+    if settings_snapshot.inspector_sections.is_empty() || settings_bridge_rows == 0 {
+        return Err(smoke_error(
+            "project-settings selection should populate Inspector rows",
+        ));
+    }
+    if bridge.get_inspector_target_type().as_str() != "project-settings" {
+        return Err(smoke_error(
+            "Inspector target type did not identify project settings",
+        ));
+    }
+    if bridge.get_inspector_target_name().as_str() != "Project Settings" {
+        return Err(smoke_error(
+            "Inspector target name did not identify project settings",
+        ));
+    }
+    if !bridge.get_has_inspector_selection()
+        || bridge.get_inspector_can_rename()
+        || bridge.get_inspector_has_enabled_toggle()
+    {
+        return Err(smoke_error(
+            "project-settings Inspector target affordances should be read-only",
+        ));
+    }
+
+    println!(
+        "acacia-editor-shell smoke: inspector project=\"{project_name}\" node=\"{node_name}\" \
+         node_sections={node_sections} node_fields={node_field_rows} node_bridge_rows={node_bridge_rows} \
+         script_sections={script_sections} script_rows={script_rows} asset=\"{asset_name}\" \
+         asset_kind=\"{asset_kind}\" asset_sections={asset_sections} asset_fields={asset_field_rows} \
+         asset_bridge_rows={asset_bridge_rows} settings_sections={settings_sections} \
+         settings_fields={settings_field_rows} settings_bridge_rows={settings_bridge_rows}",
+        node_sections = node_snapshot.inspector_sections.len(),
+        asset_sections = asset_snapshot.inspector_sections.len(),
+        settings_sections = settings_snapshot.inspector_sections.len(),
+    );
+    Ok(())
+}

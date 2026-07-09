@@ -1,7 +1,16 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use acacia_asset::{Importer, PlatformProfile, TextureFormatOverride};
+mod builtins;
+
+use acacia_asset::{Importer, PlatformProfile};
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ImporterDescriptor {
+    pub id: String,
+    pub extensions: Vec<String>,
+    pub is_fallback: bool,
+}
 
 /// Registry that maps file extensions to their importer implementations.
 ///
@@ -57,47 +66,42 @@ impl ImporterRegistry {
         self.importers[self.fallback_idx].as_ref()
     }
 
+    pub fn get_by_id(&self, id: &str) -> Option<&dyn Importer> {
+        self.importers
+            .iter()
+            .find(|importer| importer.id() == id)
+            .map(|importer| importer.as_ref())
+    }
+
+    pub fn has_importer_for_file(&self, path: &Path) -> bool {
+        let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+            return false;
+        };
+        self.extension_map.contains_key(&ext.to_lowercase())
+            || self.importers[self.fallback_idx]
+                .extensions()
+                .contains(&ext)
+    }
+
     /// Return all registered importers (including the fallback).
     pub fn all_importers(&self) -> &[Box<dyn Importer>] {
         &self.importers
     }
 
-    /// Create a registry pre-populated with all built-in importers, using the
-    /// default `desktop` profile to seed importers that consume per-platform
-    /// settings.
-    pub fn with_defaults() -> Self {
-        Self::with_profile(PlatformProfile::default())
-    }
-
-    /// Create a registry tuned for a specific platform profile. Importers
-    /// that consume per-platform overrides (currently only `ImageImporter`)
-    /// are seeded with the profile's texture-format and size-cap values.
-    pub fn with_profile(profile: PlatformProfile) -> Self {
-        let mut registry = Self::new(crate::copy_importer::CopyImporter);
-        registry.register(crate::gltf_importer::GltfImporter);
-        registry.register(crate::fbx_importer::FbxImporter);
-        let texture_format = if matches!(profile.texture_format, TextureFormatOverride::Original) {
-            crate::compression::format_for_profile(&profile.name)
-        } else {
-            profile.texture_format
-        };
-        registry.register(crate::image_importer::ImageImporter {
-            max_texture_size: profile.max_texture_size,
-            texture_format,
-            ..crate::image_importer::ImageImporter::default()
-        });
-        registry.register(crate::shader_importer::ShaderImporter);
-        registry.register(crate::audio_importer::AudioImporter);
-        registry.register(crate::sprite_atlas_importer::SpriteAtlasImporter);
-        registry.register(crate::sprite_anim_importer::SpriteAnimImporter);
-        registry.register(crate::sprite_sheet_importer::SpriteSheetImporter);
-        registry.register(crate::aseprite_importer::AsepriteImporter);
-        registry.register(crate::tileset_importer::TilesetImporter);
-        registry.register(crate::tiled_map_importer::TiledMapImporter);
-        registry.register(crate::tile_data_importer::TileDataImporter);
-        registry.register(crate::ui_document_importer::UIDocumentImporter);
-        registry.register(crate::node_importer::NodeImporter);
-        registry
+    pub fn descriptors(&self) -> Vec<ImporterDescriptor> {
+        self.importers
+            .iter()
+            .enumerate()
+            .map(|(idx, importer)| ImporterDescriptor {
+                id: importer.id().to_string(),
+                extensions: importer
+                    .extensions()
+                    .iter()
+                    .map(|extension| (*extension).to_string())
+                    .collect(),
+                is_fallback: idx == self.fallback_idx,
+            })
+            .collect()
     }
 
     /// Build an `ImportPipeline` from this registry, transferring all
@@ -130,9 +134,42 @@ impl ImporterRegistry {
 mod tests {
     use super::*;
     use crate::copy_importer::CopyImporter;
+    #[cfg(feature = "acacia-render3d")]
     use crate::gltf_importer::GltfImporter;
+    #[cfg(feature = "acacia-render")]
     use crate::image_importer::ImageImporter;
     use std::path::PathBuf;
+
+    #[test]
+    fn builtins_registration_is_split_by_package_domain() {
+        let builtins_src = include_str!("registry/builtins.rs");
+        let packages_src = include_str!("registry/builtins/packages.rs");
+
+        assert!(
+            builtins_src.contains("packages::register_enabled_importers"),
+            "built-in importer registry root must delegate package importer registration"
+        );
+        for token in [
+            "register_render_importers",
+            "register_render2d_importers",
+            "register_render3d_importers",
+            "register_acaciadata_importers",
+            "register_fbx_importer",
+            "register_audio_importers",
+            "register_video_importers",
+            "register_terrain_importers",
+            "register_ui_importers",
+        ] {
+            assert!(
+                packages_src.contains(token),
+                "package importer registry module must own `{token}`"
+            );
+            assert!(
+                !builtins_src.contains(token),
+                "built-in importer registry root must not own `{token}`"
+            );
+        }
+    }
 
     #[test]
     fn fallback_returned_for_unknown_extension() {
@@ -141,6 +178,7 @@ mod tests {
         assert!(importer.extensions().contains(&"txt"));
     }
 
+    #[cfg(feature = "acacia-render3d")]
     #[test]
     fn registered_importer_returned_for_known_extension() {
         let mut registry = ImporterRegistry::new(CopyImporter);
@@ -148,8 +186,10 @@ mod tests {
         let importer = registry.get_for_file(Path::new("model.glb"));
         assert!(importer.extensions().contains(&"glb"));
         assert!(importer.extensions().contains(&"gltf"));
+        assert_eq!(registry.get_by_id("gltf").map(Importer::id), Some("gltf"));
     }
 
+    #[cfg(feature = "acacia-render")]
     #[test]
     fn case_insensitive_extension_lookup() {
         let mut registry = ImporterRegistry::new(CopyImporter);
@@ -158,6 +198,15 @@ mod tests {
         assert!(importer.extensions().contains(&"png"));
     }
 
+    #[cfg(all(
+        feature = "acacia-render",
+        feature = "acacia-render2d",
+        feature = "acacia-render3d",
+        feature = "acacia-animation",
+        feature = "acacia-audio",
+        feature = "acacia-terrain",
+        feature = "acacia-ui"
+    ))]
     #[test]
     fn with_defaults_has_all_importers() {
         let registry = ImporterRegistry::with_defaults();
@@ -197,6 +246,14 @@ mod tests {
             "tmx should map to TiledMapImporter"
         );
 
+        let terrain = registry.get_for_file(Path::new("world.terrain"));
+        assert!(terrain.extensions().contains(&"terrain"));
+        assert_eq!(
+            terrain.version(),
+            crate::TERRAIN_DATA_IMPORTER_VERSION,
+            "terrain should map to TerrainDataImporter"
+        );
+
         let tmj = registry.get_for_file(Path::new("level.tmj"));
         assert!(tmj.extensions().contains(&"tmj"));
         assert_eq!(
@@ -212,6 +269,78 @@ mod tests {
             crate::UI_DOCUMENT_IMPORTER_VERSION,
             "html should map to UIDocumentImporter"
         );
+
+        let ids = registry
+            .descriptors()
+            .into_iter()
+            .map(|descriptor| descriptor.id)
+            .collect::<Vec<_>>();
+        assert!(ids.contains(&"copy".to_string()));
+        assert!(ids.contains(&"image".to_string()));
+        assert!(ids.contains(&"shader".to_string()));
+    }
+
+    #[cfg(feature = "acacia-ui")]
+    #[test]
+    fn registry_with_packages_only_registers_enabled_package_importers() {
+        let registry = ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |p| {
+            matches!(
+                p,
+                "acacia-core" | "acacia-input" | "acacia-render" | "acacia-ui"
+            )
+        });
+
+        assert!(registry.has_importer_for_file(Path::new("ui/hud.html")));
+        assert!(registry.has_importer_for_file(Path::new("copy.txt")));
+        assert!(!registry.has_importer_for_file(Path::new("data.acaciadata")));
+        assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
+        assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
+        assert!(!registry.has_importer_for_file(Path::new("sound.wav")));
+        assert!(!registry.has_importer_for_file(Path::new("world.terrain")));
+
+        let ids = registry
+            .descriptors()
+            .into_iter()
+            .map(|descriptor| descriptor.id)
+            .collect::<Vec<_>>();
+        assert!(!ids.contains(&"tiled-map".to_string()));
+        assert!(!ids.contains(&"fbx".to_string()));
+        assert!(!ids.contains(&"audio".to_string()));
+        assert!(!ids.contains(&"acaciadata".to_string()));
+        assert!(!ids.contains(&"terrain-data".to_string()));
+    }
+
+    #[cfg(feature = "acacia-animation")]
+    #[test]
+    fn registry_with_animation_package_registers_acaciadata_importer() {
+        let registry = ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |p| {
+            matches!(p, "acacia-core" | "acacia-animation")
+        });
+
+        assert!(registry.has_importer_for_file(Path::new("data.acaciadata")));
+        assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
+
+        let ids = registry
+            .descriptors()
+            .into_iter()
+            .map(|descriptor| descriptor.id)
+            .collect::<Vec<_>>();
+        assert!(ids.contains(&"acaciadata".to_string()));
+    }
+
+    #[cfg(feature = "acacia-terrain")]
+    #[test]
+    fn registry_with_terrain_package_registers_terrain_importer() {
+        let registry = ImporterRegistry::with_profile_and_filter(PlatformProfile::default(), |p| {
+            matches!(
+                p,
+                "acacia-core" | "acacia-render" | "acacia-render3d" | "acacia-terrain"
+            )
+        });
+        assert!(registry.has_importer_for_file(Path::new("world.terrain")));
+        assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
+        assert!(registry.has_importer_for_file(Path::new("model.glb")));
+        assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
     }
 
     #[test]

@@ -381,7 +381,7 @@ params = [
 doc = "Copy the underlying image asset id of a loaded TextureAtlas as a 16-byte UUID."
 
 [[functions]]
-name = "acacia_sprite_atlas_id"
+name = "acacia_render2d_atlas_id"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
@@ -390,7 +390,7 @@ params = [
 doc = "Copy the parent atlas id of a loaded Sprite as a 16-byte UUID."
 
 [[functions]]
-name = "acacia_sprite_pixels_per_unit"
+name = "acacia_render2d_pixels_per_unit"
 returns = "f32"
 params = [
     { name = "handle", type = "u64" },

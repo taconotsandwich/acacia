@@ -11,6 +11,28 @@ public enum WindowMode : byte
     Exclusive = 2,
 }
 
+/// <summary>Stable runtime id for a native window.</summary>
+public readonly struct WindowId : IEquatable<WindowId>
+{
+    /// <summary>The primary runtime window id.</summary>
+    public static WindowId Primary { get; } = new(0);
+
+    /// <summary>Raw native window id value.</summary>
+    public ulong Value { get; }
+
+    public WindowId(ulong value)
+    {
+        Value = value;
+    }
+
+    public bool Equals(WindowId other) => Value == other.Value;
+    public override bool Equals(object? obj) => obj is WindowId other && Equals(other);
+    public override int GetHashCode() => Value.GetHashCode();
+    public static bool operator ==(WindowId left, WindowId right) => left.Equals(right);
+    public static bool operator !=(WindowId left, WindowId right) => !left.Equals(right);
+    public override string ToString() => Value.ToString();
+}
+
 /// <summary>Physical pixel size for a window client area.</summary>
 public readonly struct WindowSize : IEquatable<WindowSize>
 {
@@ -38,34 +60,142 @@ public readonly struct WindowSize : IEquatable<WindowSize>
     public override string ToString() => $"{Width}x{Height}";
 }
 
-/// <summary>Main runtime window. Acacia v1 exposes a single gameplay window.</summary>
-public sealed class Window
+/// <summary>Settings used when creating a runtime window.</summary>
+public sealed class WindowDescriptor
 {
-    /// <summary>The main runtime window.</summary>
-    public static Window Main { get; } = new();
-
-    private Window()
-    {
-    }
+    private string _title = "Acacia";
+    private WindowSize _size = new(1920, 1080);
+    private WindowMode _mode = WindowMode.Windowed;
+    private CursorLockMode _cursorLockMode = CursorLockMode.None;
 
     /// <summary>The window title shown by the operating system.</summary>
     public string Title
     {
-        get => ReadTitle();
-        set => SetTitle(value);
+        get => _title;
+        set
+        {
+            RuntimeReferenceGuards.RequireName(value, nameof(value));
+            _title = value;
+        }
+    }
+
+    /// <summary>The requested window client-area size in physical pixels.</summary>
+    public WindowSize Size
+    {
+        get => _size;
+        set => _size = value;
+    }
+
+    /// <summary>Whether the user can resize the window.</summary>
+    public bool Resizable { get; set; } = true;
+
+    /// <summary>The requested display mode.</summary>
+    public WindowMode Mode
+    {
+        get => _mode;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            _mode = value;
+        }
+    }
+
+    /// <summary>Whether presentation should synchronize to display refresh.</summary>
+    public bool VSync { get; set; } = true;
+
+    /// <summary>Whether the operating-system cursor starts visible over the window.</summary>
+    public bool CursorVisible { get; set; } = true;
+
+    /// <summary>How the cursor starts constrained relative to the window.</summary>
+    public CursorLockMode CursorLockMode
+    {
+        get => _cursorLockMode;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            _cursorLockMode = value;
+        }
+    }
+}
+
+/// <summary>Runtime native window.</summary>
+public sealed class Window
+{
+    /// <summary>The main runtime window.</summary>
+    public static Window Main { get; } = new(WindowId.Primary);
+
+    private Window(WindowId id)
+    {
+        Id = id;
+    }
+
+    /// <summary>Create a runtime window.</summary>
+    public static unsafe Window Create(WindowDescriptor descriptor)
+    {
+        if (descriptor is null)
+            throw new ArgumentNullException(nameof(descriptor));
+
+        byte[] titleBytes = RuntimeReferenceGuards.GetUtf8Bytes(descriptor.Title, nameof(descriptor.Title));
+        fixed (byte* titlePtr = titleBytes)
+        {
+            var ffi = new FfiWindowDescriptor
+            {
+                TitlePtr = (IntPtr)titlePtr,
+                TitleLen = titleBytes.Length,
+                Width = descriptor.Size.Width,
+                Height = descriptor.Size.Height,
+                Resizable = descriptor.Resizable ? (byte)1 : (byte)0,
+                Mode = (byte)descriptor.Mode,
+                Vsync = descriptor.VSync ? (byte)1 : (byte)0,
+                CursorVisible = descriptor.CursorVisible ? (byte)1 : (byte)0,
+                CursorLockMode = (byte)descriptor.CursorLockMode,
+            };
+            ulong id = 0;
+            ThrowIfFailed(
+                NativeMethods.acacia_window_create((IntPtr)(&ffi), (IntPtr)(&id)),
+                "failed to create window");
+            return new Window(new WindowId(id));
+        }
+    }
+
+    /// <summary>Return a runtime window wrapper when the id is known.</summary>
+    public static Window? TryGet(WindowId id)
+    {
+        byte exists = NativeMethods.acacia_window_exists(id.Value);
+        if (exists == 0)
+            return null;
+        if (exists == 1)
+            return id == WindowId.Primary ? Main : new Window(id);
+        throw new InvalidOperationException($"Window existence check returned invalid native boolean value {exists}.");
+    }
+
+    /// <summary>Known runtime windows.</summary>
+    public static IReadOnlyList<Window> All => ReadAll();
+
+    /// <summary>The stable runtime id for this window.</summary>
+    public WindowId Id { get; }
+
+    /// <summary>Whether this is the primary runtime window.</summary>
+    public bool IsPrimary => Id == WindowId.Primary;
+
+    /// <summary>The window title shown by the operating system.</summary>
+    public string Title
+    {
+        get => ReadTitle(Id);
+        set => SetTitle(Id, value);
     }
 
     /// <summary>The window client-area size in physical pixels.</summary>
     public WindowSize Size
     {
         get => new(Width, Height);
-        set => ThrowIfFailed(NativeMethods.acacia_window_set_size(value.Width, value.Height), "failed to set window size");
+        set => ThrowIfFailed(NativeMethods.acacia_window_set_size_by_id(Id.Value, value.Width, value.Height), "failed to set window size");
     }
 
     /// <summary>The window client-area width in physical pixels.</summary>
     public int Width
     {
-        get => RequirePositiveNative(NativeMethods.acacia_window_get_width(), "window width");
+        get => RequirePositiveNative(NativeMethods.acacia_window_get_width_by_id(Id.Value), "window width");
         set
         {
             if (value <= 0)
@@ -77,7 +207,7 @@ public sealed class Window
     /// <summary>The window client-area height in physical pixels.</summary>
     public int Height
     {
-        get => RequirePositiveNative(NativeMethods.acacia_window_get_height(), "window height");
+        get => RequirePositiveNative(NativeMethods.acacia_window_get_height_by_id(Id.Value), "window height");
         set
         {
             if (value <= 0)
@@ -90,55 +220,55 @@ public sealed class Window
     public float AspectRatio => (float)Width / Height;
 
     /// <summary>The platform scale factor for the window.</summary>
-    public double ScaleFactor => RequirePositiveNative(NativeMethods.acacia_window_get_scale_factor(), "window scale factor");
+    public double ScaleFactor => RequirePositiveNative(NativeMethods.acacia_window_get_scale_factor_by_id(Id.Value), "window scale factor");
 
     /// <summary>Whether the window currently has input focus.</summary>
-    public bool Focused => ReadBoolByte(NativeMethods.acacia_window_is_focused(), nameof(Focused));
+    public bool Focused => ReadBoolByte(NativeMethods.acacia_window_is_focused_by_id(Id.Value), nameof(Focused));
 
     /// <summary>Whether the window is minimized.</summary>
-    public bool Minimized => ReadBoolByte(NativeMethods.acacia_window_is_minimized(), nameof(Minimized));
+    public bool Minimized => ReadBoolByte(NativeMethods.acacia_window_is_minimized_by_id(Id.Value), nameof(Minimized));
 
     /// <summary>Whether a close request has been received or issued.</summary>
-    public bool CloseRequested => ReadBoolByte(NativeMethods.acacia_window_is_close_requested(), nameof(CloseRequested));
+    public bool CloseRequested => ReadBoolByte(NativeMethods.acacia_window_is_close_requested_by_id(Id.Value), nameof(CloseRequested));
 
     /// <summary>Whether the window size changed during the current frame.</summary>
-    public bool ResizedThisFrame => ReadBoolByte(NativeMethods.acacia_window_is_resized_this_frame(), nameof(ResizedThisFrame));
+    public bool ResizedThisFrame => ReadBoolByte(NativeMethods.acacia_window_is_resized_this_frame_by_id(Id.Value), nameof(ResizedThisFrame));
 
     /// <summary>The runtime display mode for the window.</summary>
     public WindowMode Mode
     {
         get
         {
-            var mode = (WindowMode)NativeMethods.acacia_window_get_mode();
+            var mode = (WindowMode)NativeMethods.acacia_window_get_mode_by_id(Id.Value);
             EnumGuards.ThrowIfUndefined(mode, nameof(Mode));
             return mode;
         }
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_window_set_mode((byte)value), "failed to set window mode");
+            ThrowIfFailed(NativeMethods.acacia_window_set_mode_by_id(Id.Value, (byte)value), "failed to set window mode");
         }
     }
 
     /// <summary>Whether the user can resize the window.</summary>
     public bool Resizable
     {
-        get => ReadBoolByte(NativeMethods.acacia_window_is_resizable(), nameof(Resizable));
-        set => ThrowIfFailed(NativeMethods.acacia_window_set_resizable(value ? (byte)1 : (byte)0), "failed to set window resizable state");
+        get => ReadBoolByte(NativeMethods.acacia_window_is_resizable_by_id(Id.Value), nameof(Resizable));
+        set => ThrowIfFailed(NativeMethods.acacia_window_set_resizable_by_id(Id.Value, value ? (byte)1 : (byte)0), "failed to set window resizable state");
     }
 
     /// <summary>Whether presentation is synchronized to the display refresh.</summary>
     public bool VSync
     {
-        get => ReadBoolByte(NativeMethods.acacia_window_is_vsync_enabled(), nameof(VSync));
-        set => ThrowIfFailed(NativeMethods.acacia_window_set_vsync(value ? (byte)1 : (byte)0), "failed to set window vsync");
+        get => ReadBoolByte(NativeMethods.acacia_window_is_vsync_enabled_by_id(Id.Value), nameof(VSync));
+        set => ThrowIfFailed(NativeMethods.acacia_window_set_vsync_by_id(Id.Value, value ? (byte)1 : (byte)0), "failed to set window vsync");
     }
 
     /// <summary>Whether the operating-system cursor is visible over the window.</summary>
     public bool CursorVisible
     {
-        get => ReadBoolByte(NativeMethods.acacia_window_is_cursor_visible(), nameof(CursorVisible));
-        set => ThrowIfFailed(NativeMethods.acacia_window_set_cursor_visible(value ? (byte)1 : (byte)0), "failed to set cursor visibility");
+        get => ReadBoolByte(NativeMethods.acacia_window_is_cursor_visible_by_id(Id.Value), nameof(CursorVisible));
+        set => ThrowIfFailed(NativeMethods.acacia_window_set_cursor_visible_by_id(Id.Value, value ? (byte)1 : (byte)0), "failed to set cursor visibility");
     }
 
     /// <summary>How the cursor is constrained relative to the window.</summary>
@@ -146,26 +276,59 @@ public sealed class Window
     {
         get
         {
-            var mode = (CursorLockMode)NativeMethods.acacia_window_get_cursor_lock_mode();
+            var mode = (CursorLockMode)NativeMethods.acacia_window_get_cursor_lock_mode_by_id(Id.Value);
             EnumGuards.ThrowIfUndefined(mode, nameof(CursorLockMode));
             return mode;
         }
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_window_set_cursor_lock_mode((byte)value), "failed to set cursor lock mode");
+            ThrowIfFailed(NativeMethods.acacia_window_set_cursor_lock_mode_by_id(Id.Value, (byte)value), "failed to set cursor lock mode");
         }
+    }
+
+    /// <summary>Whether committed text input is enabled for this window.</summary>
+    public bool TextInputEnabled
+    {
+        get => ReadBoolByte(NativeMethods.acacia_window_is_text_input_enabled_by_id(Id.Value), nameof(TextInputEnabled));
+        set => ThrowIfFailed(NativeMethods.acacia_window_set_text_input_enabled_by_id(Id.Value, value ? (byte)1 : (byte)0), "failed to set window text input state");
     }
 
     /// <summary>Requests that the backend closes the window.</summary>
     public void RequestClose()
     {
-        ThrowIfFailed(NativeMethods.acacia_window_request_close(), "failed to request window close");
+        ThrowIfFailed(NativeMethods.acacia_window_request_close_by_id(Id.Value), "failed to request window close");
     }
 
-    private static unsafe string ReadTitle()
+    private static unsafe IReadOnlyList<Window> ReadAll()
     {
-        int required = NativeMethods.acacia_window_get_title(IntPtr.Zero, 0);
+        int required = NativeMethods.acacia_windows_get_ids(IntPtr.Zero, 0);
+        if (required == int.MinValue)
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to read windows", StatusCode.InternalError));
+
+        int count = required < 0 ? -required : required;
+        ulong[] ids = new ulong[count];
+        fixed (ulong* idsPtr = ids)
+        {
+            int written = NativeMethods.acacia_windows_get_ids((IntPtr)idsPtr, ids.Length);
+            if (written == int.MinValue)
+                throw new InvalidOperationException(NativeErrors.Describe("Failed to read windows", StatusCode.InternalError));
+            if (written < 0 || written > ids.Length)
+                throw new InvalidOperationException("Native window id buffer contract was violated.");
+
+            var windows = new List<Window>(written);
+            for (int i = 0; i < written; i++)
+            {
+                var id = new WindowId(ids[i]);
+                windows.Add(id == WindowId.Primary ? Main : new Window(id));
+            }
+            return windows;
+        }
+    }
+
+    private static unsafe string ReadTitle(WindowId id)
+    {
+        int required = NativeMethods.acacia_window_get_title_by_id(id.Value, IntPtr.Zero, 0);
         if (required == int.MinValue)
             throw new InvalidOperationException(NativeErrors.Describe("Failed to read window title", StatusCode.InternalError));
         if (required == 0)
@@ -177,7 +340,7 @@ public sealed class Window
         byte[] bytes = new byte[length];
         fixed (byte* ptr = bytes)
         {
-            int written = NativeMethods.acacia_window_get_title((IntPtr)ptr, bytes.Length);
+            int written = NativeMethods.acacia_window_get_title_by_id(id.Value, (IntPtr)ptr, bytes.Length);
             if (written == int.MinValue)
                 throw new InvalidOperationException(NativeErrors.Describe("Failed to read window title", StatusCode.InternalError));
             if (written < 0 || written > bytes.Length)
@@ -186,12 +349,12 @@ public sealed class Window
         }
     }
 
-    private static unsafe void SetTitle(string value)
+    private static unsafe void SetTitle(WindowId id, string value)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(value, nameof(value));
         fixed (byte* ptr = bytes)
         {
-            ThrowIfFailed(NativeMethods.acacia_window_set_title((IntPtr)ptr, bytes.Length), "failed to set window title");
+            ThrowIfFailed(NativeMethods.acacia_window_set_title_by_id(id.Value, (IntPtr)ptr, bytes.Length), "failed to set window title");
         }
     }
 

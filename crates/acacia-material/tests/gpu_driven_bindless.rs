@@ -298,6 +298,7 @@ fn gpu_driven_bindless_samples_per_instance_textures() {
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let mut bind_groups = BindGroupStore::new();
     let mut samplers = SamplerCache::new();
@@ -548,6 +549,7 @@ fn gpu_driven_bindless_samples_per_instance_textures() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,

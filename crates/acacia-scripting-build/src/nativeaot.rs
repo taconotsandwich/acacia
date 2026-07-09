@@ -23,6 +23,8 @@ pub struct NativeAotBuilder {
     output_dir: PathBuf,
     configuration: String,
     runtime_identifier: String,
+    path_prepends: Vec<PathBuf>,
+    msbuild_properties: Vec<(String, String)>,
 }
 
 impl NativeAotBuilder {
@@ -32,6 +34,8 @@ impl NativeAotBuilder {
             output_dir: PathBuf::from("bin/nativeaot"),
             configuration: "Release".to_owned(),
             runtime_identifier: detect_rid(),
+            path_prepends: Vec::new(),
+            msbuild_properties: Vec::new(),
         }
     }
 
@@ -47,6 +51,19 @@ impl NativeAotBuilder {
 
     pub fn runtime_identifier(mut self, rid: impl Into<String>) -> Self {
         self.runtime_identifier = rid.into();
+        self
+    }
+
+    /// Directories prepended to `PATH` for the `dotnet publish` invocation.
+    /// Used to put the Android NDK's LLVM toolchain ahead of any host clang so
+    /// ILC links the bionic target with the cross-compiler.
+    pub fn prepend_path(mut self, dirs: Vec<PathBuf>) -> Self {
+        self.path_prepends = dirs;
+        self
+    }
+
+    pub fn msbuild_property(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+        self.msbuild_properties.push((name.into(), value.into()));
         self
     }
 
@@ -89,7 +106,24 @@ impl NativeAotBuilder {
             .arg("-p:AcaciaUsePrebuiltSourceGenerator=true")
             .arg("-o")
             .arg(&self.output_dir);
-        configure_nativeaot_env(&mut command);
+        if self.runtime_identifier.starts_with("linux-bionic") {
+            // Raw-bionic NativeAOT (Android): the RID is not a first-class
+            // publish target, so suppress the unsupported-RID hard error and
+            // resolve the AOT compiler from the runtime pack rather than
+            // building it from a source-built runtime we do not have.
+            command
+                .arg("-p:DisableUnsupportedError=true")
+                .arg("-p:PublishAotUsingRuntimePack=true");
+        }
+        for (name, value) in &self.msbuild_properties {
+            if !value.is_empty() {
+                command.arg(format!(
+                    "-p:{name}={}",
+                    msbuild_escape_property_value(value)
+                ));
+            }
+        }
+        configure_nativeaot_env(&mut command, &self.runtime_identifier, &self.path_prepends);
         let output = command.output()?;
 
         if !output.status.success() {
@@ -103,9 +137,17 @@ impl NativeAotBuilder {
             )));
         }
 
-        find_native_library(&self.output_dir, &self.project_path)
-            .ok_or_else(|| NativeAotError::OutputNotFound(self.output_dir.display().to_string()))
+        find_native_library(
+            &self.output_dir,
+            &self.project_path,
+            &self.runtime_identifier,
+        )
+        .ok_or_else(|| NativeAotError::OutputNotFound(self.output_dir.display().to_string()))
     }
+}
+
+fn msbuild_escape_property_value(value: &str) -> String {
+    value.replace('%', "%25").replace(';', "%3B")
 }
 
 /// Detect the runtime identifier for the current platform.
@@ -142,13 +184,13 @@ fn detect_rid() -> String {
     }
 }
 
-fn native_lib_name_candidates(project_path: &Path) -> Vec<String> {
+fn native_lib_name_candidates(project_path: &Path, rid: &str) -> Vec<String> {
     let stem = project_path
         .file_stem()
         .and_then(|s| s.to_str())
         .unwrap_or("output");
     let assembly_name = read_assembly_name(project_path).unwrap_or_else(|| stem.to_string());
-    let extension = native_lib_extension();
+    let extension = native_lib_extension(rid);
 
     vec![
         format!("{assembly_name}.{extension}"),
@@ -158,21 +200,23 @@ fn native_lib_name_candidates(project_path: &Path) -> Vec<String> {
     ]
 }
 
-fn native_lib_extension() -> &'static str {
-    #[cfg(target_os = "macos")]
-    {
-        "dylib"
-    }
-    #[cfg(target_os = "linux")]
-    {
-        "so"
-    }
-    #[cfg(target_os = "windows")]
-    {
+/// The library extension produced by NativeAOT for a given *target* RID.
+///
+/// This is keyed on the publish target, not the host OS: cross-compiling for
+/// Android (`linux-bionic-arm64`) from macOS still emits a `.so`, so a
+/// host-`cfg` choice would look for the wrong file. iOS is special: it builds a
+/// static archive (`NativeLib=Static`) that Xcode links into the app, so its
+/// RIDs emit a `.a` regardless of the host OS.
+fn native_lib_extension(rid: &str) -> &'static str {
+    if rid.starts_with("ios") {
+        // iOS uses NativeLib=Static -> a managed object archive, not a dylib.
+        "a"
+    } else if rid.starts_with("win") {
         "dll"
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
-    {
+    } else if rid.starts_with("osx") || rid.starts_with("maccatalyst") {
+        "dylib"
+    } else {
+        // linux, linux-bionic (Android), and other ELF Unix targets.
         "so"
     }
 }
@@ -185,15 +229,15 @@ fn read_assembly_name(project_path: &Path) -> Option<String> {
     (!value.is_empty()).then(|| value.to_string())
 }
 
-fn find_native_library(output_dir: &Path, project_path: &Path) -> Option<PathBuf> {
-    for name in native_lib_name_candidates(project_path) {
+fn find_native_library(output_dir: &Path, project_path: &Path, rid: &str) -> Option<PathBuf> {
+    for name in native_lib_name_candidates(project_path, rid) {
         let path = output_dir.join(name);
         if path.exists() {
             return Some(path);
         }
     }
 
-    let extension = native_lib_extension();
+    let extension = native_lib_extension(rid);
     let mut candidates = Vec::new();
     for entry in std::fs::read_dir(output_dir).ok()? {
         let path = entry.ok()?.path();
@@ -264,13 +308,36 @@ fn find_source_generator_project(project_path: &Path) -> Option<PathBuf> {
     }
 }
 
-fn configure_nativeaot_env(command: &mut Command) {
+fn configure_nativeaot_env(command: &mut Command, rid: &str, path_prepends: &[PathBuf]) {
+    if !path_prepends.is_empty() {
+        prepend_env_path(command, "PATH", path_prepends);
+    }
+
+    // The host openssl/brotli `LIBRARY_PATH` hints only help when ILC links for
+    // the host. A cross-compiled bionic target links through the NDK clang's
+    // own sysroot, so feeding it host library paths is at best noise.
+    if rid.starts_with("linux-bionic") {
+        return;
+    }
+
     #[cfg(target_os = "macos")]
     {
         let dirs = macos_native_lib_dirs();
         if !dirs.is_empty() {
             prepend_env_path(command, "LIBRARY_PATH", &dirs);
         }
+    }
+}
+
+/// Prepend `dirs` to a `PATH`-style environment variable for `command`,
+/// preserving the inherited value after them.
+fn prepend_env_path(command: &mut Command, key: &str, dirs: &[PathBuf]) {
+    let mut values: Vec<PathBuf> = dirs.to_vec();
+    if let Some(existing) = std::env::var_os(key) {
+        values.extend(std::env::split_paths(&existing));
+    }
+    if let Ok(joined) = std::env::join_paths(values) {
+        command.env(key, joined);
     }
 }
 
@@ -321,17 +388,6 @@ fn push_unique_path(paths: &mut Vec<PathBuf>, path: PathBuf) {
     }
 }
 
-#[cfg(target_os = "macos")]
-fn prepend_env_path(command: &mut Command, key: &str, dirs: &[PathBuf]) {
-    let mut values: Vec<PathBuf> = dirs.to_vec();
-    if let Some(existing) = std::env::var_os(key) {
-        values.extend(std::env::split_paths(&existing));
-    }
-    if let Ok(joined) = std::env::join_paths(values) {
-        command.env(key, joined);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -345,11 +401,35 @@ mod tests {
     #[test]
     fn native_lib_name_from_csproj() {
         let path = Path::new("Acacia.Engine.csproj");
-        let names = native_lib_name_candidates(path);
-        #[cfg(target_os = "macos")]
-        assert!(names.contains(&"libAcacia.Engine.dylib".to_string()));
-        #[cfg(target_os = "linux")]
-        assert!(names.contains(&"libAcacia.Engine.so".to_string()));
+        assert!(native_lib_name_candidates(path, "osx-arm64")
+            .contains(&"libAcacia.Engine.dylib".to_string()));
+        assert!(native_lib_name_candidates(path, "linux-x64")
+            .contains(&"libAcacia.Engine.so".to_string()));
+    }
+
+    #[test]
+    fn native_lib_extension_keys_on_target_not_host() {
+        // The Android cross-compile (bionic) emits an ELF `.so` even from a
+        // macOS or Windows host.
+        assert_eq!(native_lib_extension("linux-bionic-arm64"), "so");
+        assert_eq!(native_lib_extension("linux-x64"), "so");
+        assert_eq!(native_lib_extension("osx-arm64"), "dylib");
+        // iOS publishes a static archive (NativeLib=Static), not a dylib.
+        assert_eq!(native_lib_extension("ios-arm64"), "a");
+        assert_eq!(native_lib_extension("win-x64"), "dll");
+    }
+
+    #[test]
+    fn native_lib_name_for_ios_is_static_archive() {
+        let path = Path::new("GameAssembly.csproj");
+        for rid in ["ios-arm64", "iossimulator-arm64"] {
+            let names = native_lib_name_candidates(path, rid);
+            assert!(
+                names.contains(&"GameAssembly.a".to_string()),
+                "expected GameAssembly.a for {rid}, got {names:?}"
+            );
+        }
+        assert_eq!(native_lib_extension("iossimulator-arm64"), "a");
     }
 
     #[test]

@@ -1,0 +1,111 @@
+use std::collections::HashMap;
+
+use acacia_app::ProfilerPlugin;
+use acacia_ecs::GlobalTransform3D;
+use acacia_gizmos::GizmoTool;
+use acacia_gpu::GpuDevice;
+use acacia_render::camera::{Camera3D, CameraClearMode};
+use glam::Vec2;
+
+use crate::viewport_world::build_editor_viewport_app;
+
+#[cfg(feature = "editor-package-acacia-render2d")]
+use super::camera::spawn_editor_camera_2d;
+use super::camera::{EditorCamera, RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
+use super::display::{create_frame_target, sync_display_resources};
+use super::readback::opaque_black;
+use super::{gizmo, grid, ViewportRenderer};
+use crate::viewport_contract::ViewportViewMode;
+
+impl ViewportRenderer {
+    /// Build the headless render app at the given size with an editor camera but
+    /// no world yet (call [`set_world`](Self::set_world) to load one).
+    ///
+    /// Returns a renderer even if no GPU adapter is available; in that case
+    /// `render()` yields an opaque-black buffer and `gpu_ready()` is false.
+    pub fn new(width: u32, height: u32) -> Self {
+        let width = width.max(1);
+        let height = height.max(1);
+
+        let mut app = build_editor_viewport_app();
+        // Per-frame ECS timing (phases + systems) into a ring buffer. The editor
+        // profiler panel reads `ProfilerStateRes` back each tick, the same way
+        // `render()` reads `GpuDevice`/`TextureStore` after `app.update()`.
+        app.add_plugin(ProfilerPlugin);
+        // Camera3D is registered by RenderGraphPlugin and GlobalTransform3D by the
+        // preview app; both registrations are idempotent.
+        app.world.register_component::<Camera3D>("Camera3D");
+        app.world
+            .register_component::<GlobalTransform3D>("GlobalTransform3D");
+        #[cfg(feature = "editor-package-acacia-ui")]
+        app.world
+            .insert_resource(acacia_ui_paint::UiScreenCameraAuthoringPreview::default());
+        sync_display_resources(&mut app.world, width, height, 1.0);
+
+        let editor_camera = EditorCamera::default();
+        let camera = app.world.spawn();
+        app.world.add_component(
+            camera,
+            Camera3D {
+                clear_mode: CameraClearMode::SolidColor,
+                clear_color: EDITOR_CAMERA_CLEAR_COLOR,
+                // Outrank any camera authored in the world so the editor view wins.
+                priority: 1000,
+                ..Camera3D::default()
+            },
+        );
+        app.world
+            .add_component(camera, editor_camera.global_transform());
+
+        #[cfg(feature = "editor-package-acacia-render2d")]
+        let editor_camera_2d = spawn_editor_camera_2d(&mut app);
+
+        let (gizmo_axes, gizmo_tips) = gizmo::spawn_gizmo_entities(&mut app);
+        let grid_entity = grid::spawn_editor_grid(&mut app);
+
+        let gpu_ready = app.world.get_resource::<GpuDevice>().is_some();
+
+        let target = create_frame_target(&mut app.world, width, height);
+
+        // Console command registry: builtins (help/find/spawn-empty/...) plus the
+        // node commands (node.load). Commands run against this preview world.
+        let mut command_registry = acacia_console::CommandRegistry::new();
+        acacia_console::register_builtin_commands(&mut command_registry);
+        acacia_node::register_node_console_commands(&mut command_registry);
+
+        Self {
+            app,
+            camera,
+            #[cfg(feature = "editor-package-acacia-render2d")]
+            editor_camera_2d,
+            editor_camera,
+            editor_camera_2d_position: Vec2::ZERO,
+            editor_camera_2d_world_height: None,
+            screen_camera_preview_target: None,
+            target,
+            width,
+            height,
+            gpu_ready,
+            world_entities: Vec::new(),
+            entity_to_node: HashMap::new(),
+            mesh_cache_dir: None,
+            project_root: None,
+            gizmo_axes,
+            gizmo_tips,
+            gizmo_tool: GizmoTool::Move,
+            gizmo_visible: true,
+            selected_node: None,
+            gizmo_drag: None,
+            grid_entity,
+            view_mode: ViewportViewMode::D3,
+            view_mode_locked: false,
+            command_registry,
+            poisoned: false,
+            last_frame: opaque_black(width, height),
+            pending_readback: None,
+            completed_readbacks: 0,
+            scale_factor: 1.0,
+            current_surface: RenderSurface::Editor,
+        }
+    }
+}

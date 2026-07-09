@@ -8,7 +8,10 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
-use crate::components::{NavMeshAgent, NavMeshAreaModifier, NavMeshObstacle, NavMeshSurface};
+use crate::components::{
+    NavMeshAgent, NavMeshAgent2D, NavMeshAreaModifier, NavMeshObstacle, NavMeshObstacle2D,
+    NavMeshSurface, NavMeshSurface2D,
+};
 use crate::off_mesh_link::OffMeshLink;
 
 pub fn register_nav_mesh_surface_descriptor(registry: &mut NodeComponentRegistry) {
@@ -17,6 +20,32 @@ pub fn register_nav_mesh_surface_descriptor(registry: &mut NodeComponentRegistry
         navigation_descriptor(
             "NavMeshSurface",
             "Nav Mesh Surface",
+            vec![
+                field(
+                    "agent_type_ids",
+                    "Agent Type IDs",
+                    desc::FieldType::Array {
+                        element: Box::new(desc::FieldType::U32),
+                    },
+                ),
+                field("area_override", "Area Override", desc::FieldType::U32),
+                field(
+                    "collect_children",
+                    "Collect Children",
+                    desc::FieldType::Bool,
+                ),
+            ],
+        ),
+    );
+}
+
+pub fn register_nav_mesh_surface_2d_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_with_default_component_descriptor::<NavMeshSurface2D>(
+        "NavMeshSurface2D",
+        navigation_descriptor_for_dimension(
+            "NavMeshSurface2D",
+            "NavMeshSurface2D",
+            desc::ComponentDimension::Requires2D,
             vec![
                 field(
                     "agent_type_ids",
@@ -90,6 +119,56 @@ pub fn register_nav_mesh_agent_descriptor(registry: &mut NodeComponentRegistry) 
     );
 }
 
+pub fn register_nav_mesh_agent_2d_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_with_default_component_descriptor::<NavMeshAgent2D>(
+        "NavMeshAgent2D",
+        navigation_descriptor_for_dimension(
+            "NavMeshAgent2D",
+            "NavMeshAgent2D",
+            desc::ComponentDimension::Requires2D,
+            vec![
+                field("agent_type_id", "Agent Type ID", desc::FieldType::U32),
+                field_with_range("speed", "Speed", desc::FieldType::F32, 0.0, 20.0),
+                field_with_range(
+                    "angular_speed",
+                    "Angular Speed",
+                    desc::FieldType::F32,
+                    0.0,
+                    720.0,
+                ),
+                field_with_range(
+                    "acceleration",
+                    "Acceleration",
+                    desc::FieldType::F32,
+                    0.0,
+                    30.0,
+                ),
+                field_with_range(
+                    "stopping_distance",
+                    "Stopping Distance",
+                    desc::FieldType::F32,
+                    0.0,
+                    2.0,
+                ),
+                field_with_range("radius", "Radius", desc::FieldType::F32, 0.0, 5.0),
+                field(
+                    "avoidance_enabled",
+                    "Avoidance Enabled",
+                    desc::FieldType::Bool,
+                ),
+                field_with_range(
+                    "avoidance_priority",
+                    "Avoidance Priority",
+                    desc::FieldType::U32,
+                    0.0,
+                    99.0,
+                ),
+                field("auto_braking", "Auto Braking", desc::FieldType::Bool),
+            ],
+        ),
+    );
+}
+
 pub fn register_nav_mesh_obstacle_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<NavMeshObstacle>(
         "NavMeshObstacle",
@@ -102,7 +181,38 @@ pub fn register_nav_mesh_obstacle_descriptor(registry: &mut NodeComponentRegistr
                     "Shape",
                     desc::FieldType::Custom {
                         descriptor: desc::DescriptorRef::new(
-                            desc::DescriptorKey::new("acacia.navigation.ObstacleShape").unwrap(),
+                            desc::DescriptorKey::new("acacia.navigation3d.ObstacleShape").unwrap(),
+                        ),
+                    },
+                ),
+                field("carve", "Carve", desc::FieldType::Bool),
+                field_with_range(
+                    "carve_move_threshold",
+                    "Carve Move Threshold",
+                    desc::FieldType::F32,
+                    0.0,
+                    5.0,
+                ),
+            ],
+        ),
+    );
+}
+
+pub fn register_nav_mesh_obstacle_2d_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_with_default_component_descriptor::<NavMeshObstacle2D>(
+        "NavMeshObstacle2D",
+        navigation_descriptor_for_dimension(
+            "NavMeshObstacle2D",
+            "NavMeshObstacle2D",
+            desc::ComponentDimension::Requires2D,
+            vec![
+                field(
+                    "shape",
+                    "Shape",
+                    desc::FieldType::Custom {
+                        descriptor: desc::DescriptorRef::new(
+                            desc::DescriptorKey::new("acacia.navigation2d.ObstacleShape2D")
+                                .unwrap(),
                         ),
                     },
                 ),
@@ -132,7 +242,7 @@ pub fn register_nav_mesh_area_modifier_descriptor(registry: &mut NodeComponentRe
                     "Shape",
                     desc::FieldType::Custom {
                         descriptor: desc::DescriptorRef::new(
-                            desc::DescriptorKey::new("acacia.navigation.AreaModifierShape")
+                            desc::DescriptorKey::new("acacia.navigation3d.AreaModifierShape")
                                 .unwrap(),
                         ),
                     },
@@ -165,12 +275,32 @@ fn navigation_descriptor(
     display_name: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
+    navigation_descriptor_for_dimension(
+        name,
+        display_name,
+        desc::ComponentDimension::Requires3D,
+        fields,
+    )
+}
+
+fn navigation_descriptor_for_dimension(
+    name: &'static str,
+    display_name: &'static str,
+    dimension: desc::ComponentDimension,
+    fields: Vec<desc::FieldDescriptor>,
+) -> desc::ComponentDescriptor {
+    let package = match dimension {
+        desc::ComponentDimension::Requires2D => "acacia.navigation2d",
+        desc::ComponentDimension::Requires3D => "acacia.navigation3d",
+        desc::ComponentDimension::Any => "acacia.navigation",
+    };
     let mut descriptor = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new(format!("acacia.navigation.{name}")).unwrap(),
+        desc::DescriptorKey::new(format!("{package}.{name}")).unwrap(),
         name,
         display_name,
         desc::ComponentCategory::Custom("navigation".to_string()),
         desc::ComponentClassification::authoring(),
+        dimension,
     );
     descriptor.fields = fields;
     descriptor
@@ -200,4 +330,55 @@ fn field_with_range(
         arguments: serde_json::json!({ "min": min, "max": max }),
     });
     descriptor
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn obstacle_2d_descriptor_uses_navigation2d_shape_namespace() {
+        let mut registry = NodeComponentRegistry::new();
+        register_nav_mesh_obstacle_2d_descriptor(&mut registry);
+        let descriptor = registry
+            .get_by_name("NavMeshObstacle2D")
+            .expect("NavMeshObstacle2D descriptor")
+            .component_descriptor
+            .fields
+            .iter()
+            .find(|field| field.name == "shape")
+            .expect("shape field");
+
+        let desc::FieldType::Custom { descriptor } = &descriptor.ty else {
+            panic!("shape should be a custom descriptor");
+        };
+
+        assert_eq!(
+            descriptor.key.as_str(),
+            "acacia.navigation2d.ObstacleShape2D"
+        );
+    }
+
+    #[test]
+    fn navigation_descriptors_use_dimension_owned_package_keys() {
+        let mut registry = NodeComponentRegistry::new();
+        register_nav_mesh_agent_descriptor(&mut registry);
+        register_nav_mesh_surface_descriptor(&mut registry);
+        register_nav_mesh_obstacle_descriptor(&mut registry);
+        register_nav_mesh_agent_2d_descriptor(&mut registry);
+        register_nav_mesh_surface_2d_descriptor(&mut registry);
+        register_nav_mesh_obstacle_2d_descriptor(&mut registry);
+
+        for key in [
+            "acacia.navigation3d.NavMeshAgent",
+            "acacia.navigation3d.NavMeshSurface",
+            "acacia.navigation3d.NavMeshObstacle",
+            "acacia.navigation2d.NavMeshAgent2D",
+            "acacia.navigation2d.NavMeshSurface2D",
+            "acacia.navigation2d.NavMeshObstacle2D",
+        ] {
+            let key = desc::DescriptorKey::new(key).unwrap();
+            assert!(registry.get_by_descriptor_key(&key).is_some());
+        }
+    }
 }

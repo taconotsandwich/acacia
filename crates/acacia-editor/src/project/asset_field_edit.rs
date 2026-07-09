@@ -1,0 +1,299 @@
+use std::path::{Path, PathBuf};
+
+use acacia_asset::registry::AssetRegistry;
+use acacia_core::AssetId;
+
+use crate::data_fields::{DataFieldDescriptor, DataTypeSchema};
+use crate::material_fields::{material_fields, MaterialFieldDescriptor};
+use crate::state::{parse_component_field_value, EditorState};
+
+use super::paths::write_project_file_atomically;
+use super::toml_edit_value::toml_value_to_item;
+use super::{
+    asset_entries_from_registry, import_project_file, AssetFileRewrite, AssetFilesystemOperation,
+    AssetLifecycleScan, EditorProjectError, ProjectImportOptions,
+};
+
+/// Read just the `type` header from a `.acaciadata` source file, or `None` if it
+/// cannot be read/parsed or carries no header. Used by the asset-edit dispatch to
+/// route a data file to the data path without parsing the whole document twice.
+pub(super) fn read_data_type_header(source_file: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(source_file).ok()?;
+    let table: toml::Table = toml::from_str(&text).ok()?;
+    table
+        .get("type")
+        .and_then(toml::Value::as_str)
+        .map(ToString::to_string)
+}
+
+/// Material `.acaciadata` source edit: rewrite one TOML key in place via
+/// `toml_edit`, preserving comments, ordering, the `type` header, and untouched
+/// keys. The write is atomic and snapshotted for undo/redo; the asset is
+/// reimported afterwards.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn set_project_material_field_journaled(
+    state: &mut EditorState,
+    project_dir: PathBuf,
+    registry: AssetRegistry,
+    id: AssetId,
+    asset_id: &str,
+    source_file: PathBuf,
+    field_key: &str,
+    value: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let before_bytes = std::fs::read(&source_file)?;
+    let text = String::from_utf8(before_bytes.clone())
+        .map_err(|_| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?;
+
+    let mut document = text
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|_| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?;
+    let material_type = document
+        .get("type")
+        .and_then(toml_edit::Item::as_str)
+        .ok_or_else(|| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?
+        .to_string();
+    let descriptors = material_fields(&material_type)
+        .ok_or_else(|| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?;
+    let descriptor = descriptors
+        .iter()
+        .find(|descriptor| descriptor.key == field_key)
+        .ok_or_else(|| EditorProjectError::UnknownMaterialField {
+            material_type: material_type.clone(),
+            field: field_key.to_string(),
+        })?;
+
+    apply_material_field_edit(&mut document, descriptor, value)?;
+
+    let after_text = document.to_string();
+    let after_bytes = after_text.into_bytes();
+    if after_bytes == before_bytes {
+        return Ok(AssetFilesystemOperation {
+            label: format!("Edit material {asset_id}.{field_key}"),
+            project_dir,
+            before_registry_toml: registry.to_toml()?,
+            after_registry_toml: registry.to_toml()?,
+            moves: Vec::new(),
+            rewrites: Vec::new(),
+        });
+    }
+
+    write_project_file_atomically(&source_file, &after_bytes)?;
+    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+
+    let registry_toml = registry.to_toml()?;
+    state.replace_assets_undoable(
+        format!("Edit material {asset_id}.{field_key}"),
+        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+    );
+    state.report_info(format!("Edited material {asset_id}.{field_key}."), "assets");
+
+    Ok(AssetFilesystemOperation {
+        label: format!("Edit material {asset_id}.{field_key}"),
+        project_dir,
+        before_registry_toml: registry_toml.clone(),
+        after_registry_toml: registry_toml,
+        moves: Vec::new(),
+        rewrites: vec![AssetFileRewrite {
+            file: source_file.clone(),
+            reimport_file: source_file,
+            asset_id: id,
+            created: false,
+            before_bytes,
+            after_bytes,
+        }],
+    })
+}
+
+/// Data `.acaciadata` source edit: rewrite one TOML key in place via `toml_edit`,
+/// preserving comments, ordering, the `type` header, and untouched keys. The edit
+/// is validated against the harvested `schema`, the write is atomic and
+/// snapshotted for undo/redo, and the asset is reimported afterwards. Mirrors
+/// [`set_project_material_field_journaled`] exactly; only the schema source (the
+/// build-time [`DataTypeSchema`]) and the error variants differ.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn set_project_data_field_journaled(
+    state: &mut EditorState,
+    project_dir: PathBuf,
+    registry: AssetRegistry,
+    id: AssetId,
+    asset_id: &str,
+    source_file: PathBuf,
+    schema: &DataTypeSchema,
+    field_key: &str,
+    value: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let before_bytes = std::fs::read(&source_file)?;
+    let text = String::from_utf8(before_bytes.clone())
+        .map_err(|_| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
+    let mut document = text
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|_| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
+
+    let descriptor = schema
+        .fields
+        .iter()
+        .find(|descriptor| descriptor.key == field_key)
+        .ok_or_else(|| EditorProjectError::UnknownDataField {
+            data_type: schema.name.clone(),
+            field: field_key.to_string(),
+        })?;
+
+    apply_data_field_edit(&mut document, descriptor, value)?;
+
+    let after_text = document.to_string();
+    let after_bytes = after_text.into_bytes();
+    if after_bytes == before_bytes {
+        return Ok(AssetFilesystemOperation {
+            label: format!("Edit data {asset_id}.{field_key}"),
+            project_dir,
+            before_registry_toml: registry.to_toml()?,
+            after_registry_toml: registry.to_toml()?,
+            moves: Vec::new(),
+            rewrites: Vec::new(),
+        });
+    }
+
+    write_project_file_atomically(&source_file, &after_bytes)?;
+    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+
+    let registry_toml = registry.to_toml()?;
+    state.replace_assets_undoable(
+        format!("Edit data {asset_id}.{field_key}"),
+        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+    );
+    state.report_info(format!("Edited data {asset_id}.{field_key}."), "assets");
+
+    Ok(AssetFilesystemOperation {
+        label: format!("Edit data {asset_id}.{field_key}"),
+        project_dir,
+        before_registry_toml: registry_toml.clone(),
+        after_registry_toml: registry_toml,
+        moves: Vec::new(),
+        rewrites: vec![AssetFileRewrite {
+            file: source_file.clone(),
+            reimport_file: source_file,
+            asset_id: id,
+            created: false,
+            before_bytes,
+            after_bytes,
+        }],
+    })
+}
+
+/// Validate `value` against a harvested data `descriptor` and apply it onto
+/// `document`. String and `AssetRef` fields clear the key when given an empty
+/// value (so a field can be unset — an unset reference must not persist as an
+/// empty string, mirroring [`apply_material_field_edit`]); every other
+/// scalar/enum is parsed with the shared component value parser and written as
+/// TOML. Array fields are read-only in the inspector and never reach this path;
+/// if one is targeted anyway it is rejected.
+fn apply_data_field_edit(
+    document: &mut toml_edit::DocumentMut,
+    descriptor: &DataFieldDescriptor,
+    value: &str,
+) -> Result<(), EditorProjectError> {
+    use acacia_api_desc::FieldType;
+
+    let key = descriptor.key.as_str();
+
+    if matches!(descriptor.ty, FieldType::Array { .. }) {
+        return Err(EditorProjectError::InvalidDataFieldValue {
+            field: key.to_string(),
+            message: "array fields are read-only in the data inspector".to_string(),
+        });
+    }
+
+    // Asset references (and plain strings) clear the key when empty; a non-empty
+    // value is stored trimmed.
+    if matches!(
+        descriptor.ty,
+        FieldType::AssetRef { .. } | FieldType::String
+    ) {
+        let trimmed = value.trim();
+        if trimmed.is_empty() {
+            document.as_table_mut().remove(key);
+        } else {
+            document[key] = toml_edit::value(trimmed.to_string());
+        }
+        return Ok(());
+    }
+
+    let parsed =
+        parse_component_field_value(&descriptor.ty, value, "data", key).map_err(|err| {
+            EditorProjectError::InvalidDataFieldValue {
+                field: key.to_string(),
+                message: err.to_string(),
+            }
+        })?;
+    document[key] = toml_value_to_item(&parsed);
+    Ok(())
+}
+
+/// Validate `value` against `descriptor` and apply it onto `document`. Texture
+/// references and other string fields clear the key when given an empty value;
+/// `alpha_mode` is validated against the loader's grammar; every other field is
+/// parsed with the shared component value parser and written as TOML.
+fn apply_material_field_edit(
+    document: &mut toml_edit::DocumentMut,
+    descriptor: &MaterialFieldDescriptor,
+    value: &str,
+) -> Result<(), EditorProjectError> {
+    use acacia_api_desc::FieldType;
+
+    let key = descriptor.key;
+
+    // `alpha_mode` is a free-form string with a restricted grammar.
+    if key == "alpha_mode" {
+        let trimmed = value.trim();
+        validate_alpha_mode(trimmed).map_err(|message| {
+            EditorProjectError::InvalidMaterialFieldValue {
+                field: key.to_string(),
+                message,
+            }
+        })?;
+        document[key] = toml_edit::value(trimmed.to_string());
+        return Ok(());
+    }
+
+    // Texture references (and any other string field) clear the key when empty.
+    if matches!(
+        descriptor.ty,
+        FieldType::AssetRef { .. } | FieldType::String
+    ) {
+        let trimmed = value.trim();
+        if trimmed.is_empty() {
+            document.as_table_mut().remove(key);
+        } else {
+            document[key] = toml_edit::value(trimmed.to_string());
+        }
+        return Ok(());
+    }
+
+    let parsed =
+        parse_component_field_value(&descriptor.ty, value, "material", key).map_err(|err| {
+            EditorProjectError::InvalidMaterialFieldValue {
+                field: key.to_string(),
+                message: err.to_string(),
+            }
+        })?;
+    document[key] = toml_value_to_item(&parsed);
+    Ok(())
+}
+
+/// Mirror of `parse_alpha_mode` in `crates/acacia-material/src/loader.rs`: legal
+/// values are `opaque`, `blend`, or `cutoff:<float>` (empty counts as opaque).
+fn validate_alpha_mode(value: &str) -> Result<(), String> {
+    if value.is_empty() || value == "opaque" || value == "blend" {
+        return Ok(());
+    }
+    if let Some(threshold) = value.strip_prefix("cutoff:") {
+        return threshold
+            .parse::<f32>()
+            .map(|_| ())
+            .map_err(|err| format!("invalid cutoff threshold: {err}"));
+    }
+    Err(format!(
+        "expected 'opaque', 'blend', or 'cutoff:<float>', got '{value}'"
+    ))
+}

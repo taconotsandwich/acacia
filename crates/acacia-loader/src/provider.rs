@@ -352,6 +352,53 @@ impl AssetProvider for MemoryProvider {
 }
 
 // ---------------------------------------------------------------------------
+// PackedMemoryProvider
+// ---------------------------------------------------------------------------
+
+/// In-memory provider for packed content-group files.
+///
+/// Browser runtimes fetch each group file before app startup, then serve
+/// catalog entries by extracting bytes from the stored group payload.
+pub struct PackedMemoryProvider {
+    groups: HashMap<String, Vec<u8>>,
+}
+
+impl PackedMemoryProvider {
+    pub fn new() -> Self {
+        Self {
+            groups: HashMap::new(),
+        }
+    }
+
+    pub fn insert_group(&mut self, file: impl Into<String>, bytes: Vec<u8>) {
+        self.groups.insert(file.into(), bytes);
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.groups.is_empty()
+    }
+}
+
+impl Default for PackedMemoryProvider {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl AssetProvider for PackedMemoryProvider {
+    fn can_serve(&self, group: &GroupDescriptor) -> bool {
+        self.groups.contains_key(&group.file)
+    }
+
+    fn fetch(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
+        let data = self.groups.get(&group.file).ok_or_else(|| {
+            AssetError::NotFound(format!("packed group {} not in memory", group.file))
+        })?;
+        extract_group_entry_bytes(group, entry, data, &group.file)
+    }
+}
+
+// ---------------------------------------------------------------------------
 // LocalProvider
 // ---------------------------------------------------------------------------
 
@@ -417,6 +464,7 @@ impl AssetProvider for LocalProvider {
 
 /// Async counterpart to `AssetProvider`. Implementations can perform
 /// non-blocking I/O (e.g., network fetches).
+#[cfg(not(target_arch = "wasm32"))]
 #[allow(async_fn_in_trait)]
 pub trait AsyncAssetProvider: Send + Sync + 'static {
     /// Whether this provider can serve assets from the given group.
@@ -435,7 +483,7 @@ pub trait AsyncAssetProvider: Send + Sync + 'static {
 }
 
 // ---------------------------------------------------------------------------
-// HttpProvider (native only)
+// HttpProvider (native http feature only)
 // ---------------------------------------------------------------------------
 
 /// Fetches assets from a remote HTTP(S) server.
@@ -445,12 +493,14 @@ pub trait AsyncAssetProvider: Send + Sync + 'static {
 ///
 /// Stores a `reqwest::Client` (async) and `ureq::Agent` (sync) for connection
 /// pooling across requests.
+#[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
 pub struct HttpProvider {
     base_url: String,
     async_client: reqwest::Client,
     sync_agent: ureq::Agent,
 }
 
+#[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
 impl HttpProvider {
     /// Create a new HttpProvider with the given base URL.
     ///
@@ -478,6 +528,7 @@ impl HttpProvider {
     }
 }
 
+#[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
 impl AssetProvider for HttpProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true
@@ -497,6 +548,7 @@ impl AssetProvider for HttpProvider {
     }
 }
 
+#[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
 impl AsyncAssetProvider for HttpProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true
@@ -542,6 +594,7 @@ impl AsyncAssetProvider for HttpProvider {
 }
 
 /// Async wrapper around `LocalProvider` for consistency.
+#[cfg(not(target_arch = "wasm32"))]
 impl AsyncAssetProvider for LocalProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true
@@ -716,7 +769,7 @@ mod tests {
         let root = unique_temp_dir("local-async-fetch");
         std::fs::create_dir_all(&root).unwrap();
         let id = AssetId::new();
-        let (body, group, entry) = packed_group_for(id, b"payload", Compression::Zstd);
+        let (body, group, entry) = packed_group_for(id, b"payload", Compression::Lz4);
         std::fs::write(root.join("test.bin"), body).unwrap();
 
         let provider = LocalProvider::new(&root);
@@ -773,18 +826,21 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn http_provider_base_url() {
         let provider = HttpProvider::new("https://cdn.example.com/assets");
         assert_eq!(provider.base_url(), "https://cdn.example.com/assets");
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn http_provider_strips_trailing_slash() {
         let provider = HttpProvider::new("https://cdn.example.com/assets/");
         assert_eq!(provider.base_url(), "https://cdn.example.com/assets");
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn http_provider_group_url() {
         let provider = HttpProvider::new("https://cdn.example.com/assets");
@@ -795,12 +851,14 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn http_provider_can_serve_any_group() {
         let provider = HttpProvider::new("https://cdn.example.com");
         assert!(AssetProvider::can_serve(&provider, &test_group()));
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn http_provider_sync_fetch_returns_correct_slice() {
         let rt = tokio::runtime::Runtime::new().unwrap();
@@ -819,6 +877,7 @@ mod tests {
         assert_eq!(result, b"payload");
     }
 
+    #[cfg(feature = "http")]
     #[test]
     fn http_provider_sync_fetch_network_error() {
         let provider = HttpProvider::new("http://127.0.0.1:1");
@@ -828,11 +887,12 @@ mod tests {
         assert!(result.is_err());
     }
 
+    #[cfg(feature = "http")]
     #[tokio::test]
     async fn http_provider_async_fetch_returns_correct_slice() {
         let mock_server = wiremock::MockServer::start().await;
         let id = AssetId::new();
-        let (body, group, entry) = packed_group_for(id, b"payload", Compression::Zstd);
+        let (body, group, entry) = packed_group_for(id, b"payload", Compression::Lz4);
         wiremock::Mock::given(wiremock::matchers::method("GET"))
             .and(wiremock::matchers::path("/test.bin"))
             .respond_with(wiremock::ResponseTemplate::new(200).set_body_bytes(body))
@@ -846,6 +906,7 @@ mod tests {
         assert_eq!(result, b"payload");
     }
 
+    #[cfg(feature = "http")]
     #[tokio::test]
     async fn http_provider_fetch_group_returns_all_bytes() {
         let mock_server = wiremock::MockServer::start().await;
@@ -861,6 +922,7 @@ mod tests {
         assert_eq!(result, b"entiregroupfile");
     }
 
+    #[cfg(feature = "http")]
     #[tokio::test]
     async fn http_provider_async_fetch_out_of_bounds() {
         let mock_server = wiremock::MockServer::start().await;

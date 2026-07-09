@@ -89,6 +89,26 @@ params = [
 doc = "Apply an instant torque impulse to the rigidbody."
 
 [[functions]]
+name = "acacia_rigidbody3d_add_force_at_point"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "force", type = "*const Vec3" },
+    { name = "point", type = "*const Vec3" },
+]
+doc = "Apply a continuous force at a world-space point on the rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody3d_add_impulse_at_point"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "impulse", type = "*const Vec3" },
+    { name = "point", type = "*const Vec3" },
+]
+doc = "Apply an instant impulse at a world-space point on the rigidbody."
+
+[[functions]]
 name = "acacia_rigidbody3d_get_velocity"
 returns = "StatusCode"
 params = [

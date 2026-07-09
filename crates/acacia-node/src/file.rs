@@ -5,6 +5,53 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 pub const COMPONENT_FIELDS_FIELD: &str = "fields";
+pub const SCRIPT_METADATA_TABLE: &str = "__acacia";
+pub const SCRIPT_ENABLED_FIELD: &str = "enabled";
+
+pub fn script_table_enabled(script: &toml::Table) -> bool {
+    script
+        .get(SCRIPT_METADATA_TABLE)
+        .and_then(toml::Value::as_table)
+        .and_then(|metadata| metadata.get(SCRIPT_ENABLED_FIELD))
+        .and_then(toml::Value::as_bool)
+        .unwrap_or(true)
+}
+
+pub fn set_script_table_enabled(script: &mut toml::Table, enabled: bool) {
+    if enabled {
+        if let Some(metadata) = script
+            .get_mut(SCRIPT_METADATA_TABLE)
+            .and_then(toml::Value::as_table_mut)
+        {
+            metadata.remove(SCRIPT_ENABLED_FIELD);
+        }
+        if script
+            .get(SCRIPT_METADATA_TABLE)
+            .and_then(toml::Value::as_table)
+            .is_some_and(toml::Table::is_empty)
+        {
+            script.remove(SCRIPT_METADATA_TABLE);
+        }
+        return;
+    }
+
+    let metadata = script
+        .entry(SCRIPT_METADATA_TABLE.to_string())
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+    let metadata = metadata
+        .as_table_mut()
+        .expect("reserved script metadata must stay a TOML table");
+    metadata.insert(
+        SCRIPT_ENABLED_FIELD.to_string(),
+        toml::Value::Boolean(false),
+    );
+}
+
+pub fn script_fields_without_metadata(script: &toml::Table) -> toml::Table {
+    let mut fields = script.clone();
+    fields.remove(SCRIPT_METADATA_TABLE);
+    fields
+}
 
 /// Top-level node file structure mapping to the `.acacia` TOML format.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -47,14 +94,13 @@ fn default_ambient_color() -> [f32; 3] {
 
 /// Per-node data in the node file.
 ///
-/// **Transform mutual exclusion**: when `[node.transform_2d]` is present in
-/// the source TOML, the node is a 2D node and the renderer uses
-/// `transform_2d`. Otherwise the node is 3D and uses `transform_3d`. The pre-parse
-/// pass [`crate::load::detect_transform_conflicts`] rejects files where both
-/// tables explicitly appear on the same `[[node]]` entry with
-/// [`crate::error::NodeError::ConflictingTransforms`]; once that passes,
-/// `transform_3d` is always populated (either explicitly or as identity) and
-/// `transform_2d` is `Some` iff the node is 2D.
+/// **At most one transform key per node, driven by `dimension`**: a general
+/// node carries neither `transform_3d` nor `transform_2d`; a 2D node carries
+/// only `transform_2d`; a 3D node carries only `transform_3d` (emitted even at
+/// identity). The pre-parse pass [`crate::load::detect_transform_conflicts`]
+/// rejects files where both tables explicitly appear on the same `[[node]]`
+/// entry with [`crate::error::NodeError::ConflictingTransforms`], and the loader
+/// rejects a transform key that disagrees with the `dimension` key.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct NodeData {
     pub id: Uuid,
@@ -63,8 +109,19 @@ pub struct NodeData {
     pub order: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Uuid>,
-    #[serde(default)]
-    pub transform_3d: Transform3DData,
+    /// The node's dimension kind as authored: `"general"`, `"2d"`, or `"3d"`
+    /// (lowercase). Required on every node. Held as the raw string so the loader
+    /// can reject unknown values with a
+    /// precise error rather than serde's generic one. The serializer emits this
+    /// key on every node from the entity's authoritative dimension marker.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dimension: Option<String>,
+    /// The 3D transform table. `Some` for a 3D node (emitted even at identity),
+    /// `None` for a general or 2D node so the serializer omits the
+    /// `[node.transform_3d]` table entirely. The loader reads `dimension` and
+    /// rejects a table that disagrees with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transform_3d: Option<Transform3DData>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform_2d: Option<Transform2DData>,
     #[serde(default, skip_serializing_if = "toml::Table::is_empty")]

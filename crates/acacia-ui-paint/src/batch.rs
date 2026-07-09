@@ -16,6 +16,9 @@ pub struct UiBatch {
     pub instance_start: u32,
     pub instance_count: u32,
     pub scissor: Option<[u32; 4]>,
+    /// Source key for `Image` batches. For static background images this is the
+    /// image path; for a `<Video>` surface it is the `video:<n>` sentinel (see
+    /// `UiGpuBuffers::image_bind_group`). `None` for non-image batches.
     pub image_key: Option<String>,
 }
 
@@ -31,8 +34,13 @@ pub struct UiDrawList {
 #[derive(Debug, Clone)]
 pub struct UiCanvasDrawEntry {
     pub entity: acacia_core::Entity,
+    pub target_window: acacia_window::WindowId,
     pub sort_order: i32,
     pub target_camera: Option<acacia_core::Entity>,
+    pub world_placement: Option<acacia_core::Entity>,
+    pub view_index: u32,
+    pub layout_size: [f32; 2],
+    pub screen_rect: Option<[i32; 4]>,
     pub pixels_per_unit: f32,
     pub world_size: [f32; 2],
     pub depth_test: bool,

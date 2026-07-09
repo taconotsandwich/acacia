@@ -90,14 +90,18 @@ public static class PlayModeRuntime
                         out byte mask,
                         out AcaciaScript? behaviour))
                     {
+                        Console.Error.WriteLine(
+                            $"[Acacia] PlayModeRuntime.Enter: no registered script factory named '{scriptName}', skipping");
                         continue;
                     }
                     if (behaviour == null) continue;
 
-                    // Bind entity.
+                    // Bind entity. A dimensional script on a node lacking the
+                    // matching transform throws here; contain it per script so a
+                    // single offender cannot abort the whole attach batch.
                     var entity = new Entity { Bits = entityBits };
-                    behaviour.Entity = new EntityRef(entity);
-                    behaviour.BindDimensionalTransform(entity);
+                    if (!TryBindScriptForAttach(behaviour, entity, scriptName))
+                        continue;
 
                     // Allocate GCHandle.
                     ulong gcHandle = MarshalHelper.Alloc(behaviour);
@@ -142,6 +146,36 @@ public static class PlayModeRuntime
                 *(int*)outBufLenPtr = 0;
             }
             return -1;
+        }
+    }
+
+    /// <summary>
+    /// Bind a single script's entity and dimensional transform for play-mode
+    /// attach, containing any failure to that one script.
+    ///
+    /// <see cref="AcaciaScript.BindDimensionalTransform"/> throws when a
+    /// dimensional script (<see cref="AcaciaScript2D"/> / <see cref="AcaciaScript3D"/>)
+    /// sits on a node lacking the matching transform. The throw is correct, but
+    /// its blast radius is not: it must skip and report that script only, never
+    /// abort the rest of the attach batch.
+    ///
+    /// Returns true if the script bound and may be attached, false if it threw
+    /// and should be skipped. Factored out as an internal method so the
+    /// containment can be exercised in managed-only tests.
+    /// </summary>
+    internal static bool TryBindScriptForAttach(AcaciaScript behaviour, Entity entity, string scriptName)
+    {
+        try
+        {
+            behaviour.Entity = new EntityRef(entity);
+            behaviour.BindDimensionalTransform(entity);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(
+                $"[Acacia] Skipping script '{scriptName}' on entity {entity.Bits:X}: failed to bind during play enter: {ex}");
+            return false;
         }
     }
 
@@ -202,16 +236,17 @@ public static class PlayModeRuntime
     /// so the native caller can surface it as a hard, visible startup failure.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_apply_project_renderer")]
-    public static int ApplyProjectRenderer()
+    public static int ApplyProjectRenderer(int sourceKind)
     {
-        return InvokeApplyProjectRenderer();
+        return InvokeApplyProjectRenderer(sourceKind);
     }
 
-    public static int InvokeApplyProjectRenderer()
+    public static int InvokeApplyProjectRenderer(int sourceKind)
     {
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
         try
         {
-            AcaciaRenderPipeline.ApplyProjectSettings();
+            AcaciaRenderPipeline.ApplyProjectSettings((AcaciaRenderSourceKind)sourceKind);
             return 0;
         }
         catch (Exception ex)
@@ -219,6 +254,9 @@ public static class PlayModeRuntime
             Console.Error.WriteLine($"[Acacia] PlayModeRuntime.ApplyProjectRenderer failed: {ex}");
             return -1;
         }
+#else
+        return 0;
+#endif
     }
 
 }

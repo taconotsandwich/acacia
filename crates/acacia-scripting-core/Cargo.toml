@@ -6,7 +6,6 @@ edition = "2021"
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-app = { path = "../acacia-app" }
 dashmap.workspace = true
 glam.workspace = true
 serde_json.workspace = true
@@ -15,3 +14,10 @@ uuid.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "script_command_queue"
+harness = false

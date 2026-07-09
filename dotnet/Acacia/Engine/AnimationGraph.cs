@@ -1162,12 +1162,16 @@ public sealed class AnimationGraphAsset : AcaciaData
     }
 }
 
+[AssetCatalogType("Skeleton")]
 public sealed class SkeletonAsset : Asset;
 
+[AssetCatalogType("BoneMask")]
 public sealed class BoneMaskAsset : Asset;
 
+[AssetCatalogType("MirrorMapping")]
 public sealed class MirrorMappingAsset : Asset;
 
+[AssetCatalogType("MotionDatabase")]
 public sealed class MotionDatabaseAsset : Asset;
 
 internal static class AnimationGraphBinary

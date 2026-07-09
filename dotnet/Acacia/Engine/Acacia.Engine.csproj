@@ -11,13 +11,235 @@
   <PropertyGroup Condition="'$(AcaciaEditor)' == 'true'">
     <DefineConstants>$(DefineConstants);ACACIA_EDITOR</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(AcaciaBrowser)' == 'true'">
+    <DefineConstants>$(DefineConstants);ACACIA_BROWSER</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcaciaEnginePackageDefines)' != ''">
+    <DefineConstants>$(DefineConstants);ACACIA_ENGINE_PACKAGE_FILTERED;$(AcaciaEnginePackageDefines)</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Tests/**" />
+    <Compile Remove="Benchmarks/**" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))">
+    <Compile Remove="Behavior/**/*.cs" />
+    <Compile Remove="Gameplay/AgentBrain.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS'))">
+    <Compile Remove="Collections/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE'))">
+    <Compile Remove="Persistence/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))">
+    <Compile Remove="Timeline/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_INPUT'))">
+    <Compile Remove="ControlScheme.cs" />
+    <Compile Remove="Cursor.cs" />
+    <Compile Remove="CursorMode.cs" />
+    <Compile Remove="Gamepad.cs" />
+    <Compile Remove="Input.cs" />
+    <Compile Remove="InputAction.cs" />
+    <Compile Remove="InputActionContext.cs" />
+    <Compile Remove="InputActionMapAsset.cs" />
+    <Compile Remove="InputCallbackDispatcher.cs" />
+    <Compile Remove="InputContext.cs" />
+    <Compile Remove="InputControlPath.cs" />
+    <Compile Remove="InputDevice.cs" />
+    <Compile Remove="InputGuards.cs" />
+    <Compile Remove="InputSettings.cs" />
+    <Compile Remove="InputSystem.cs" />
+    <Compile Remove="InputValue.cs" />
+    <Compile Remove="InputValueType.cs" />
+    <Compile Remove="IntentEntry.cs" />
+    <Compile Remove="Keyboard.cs" />
+    <Compile Remove="Mouse.cs" />
+    <Compile Remove="SchemeChangedDispatcher.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))">
+    <Compile Remove="UI.cs" />
+    <Compile Remove="UICanvas.cs" />
+    <Compile Remove="UIWorldPlacement.cs" />
+    <Compile Remove="UI/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO'))">
+    <Compile Remove="Audio.cs" />
+    <Compile Remove="AudioBus.cs" />
+    <Compile Remove="AudioGuards.cs" />
+    <Compile Remove="AudioListener2D.cs" />
+    <Compile Remove="AudioListener3D.cs" />
+    <Compile Remove="AudioMixer.cs" />
+    <Compile Remove="AudioMixerSettings.cs" />
+    <Compile Remove="AudioNativeMethods.cs" />
+    <Compile Remove="AudioSource2D.cs" />
+    <Compile Remove="AudioSource3D.cs" />
+    <Compile Remove="AudioTypes.cs" />
+    <Compile Remove="AudioVoice.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION'))">
+    <Compile Remove="AnimationCurve.cs" />
+    <Compile Remove="AnimationGraph.cs" />
+    <Compile Remove="Animator3D.cs" />
+    <Compile Remove="MontageHandle.cs" />
+    <Compile Remove="RootMotionMode.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA'))">
+    <Compile Remove="Cinemachine/**/*.cs" />
+    <Compile Remove="Tweening/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER'))">
+    <Compile Remove="AcaciaRenderPipeline.cs" />
+    <Compile Remove="AsyncGPUReadback.cs" />
+    <Compile Remove="ComputeBuffer.cs" />
+    <Compile Remove="ComputeShader.cs" />
+    <Compile Remove="Graphics.cs" />
+    <Compile Remove="LitMaterial.cs" />
+    <Compile Remove="Material.cs" />
+    <Compile Remove="Mesh.cs" />
+    <Compile Remove="PbrMaterial.cs" />
+    <Compile Remove="PrimitiveMesh.cs" />
+    <Compile Remove="RenderTexture.cs" />
+    <Compile Remove="Renderer.cs" />
+    <Compile Remove="StylizedMaterial.cs" />
+    <Compile Remove="Texture2D.cs" />
+    <Compile Remove="UnlitMaterial.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D'))">
+    <Compile Remove="AnimationClip2D.cs" />
+    <Compile Remove="Animator2D.cs" />
+    <Compile Remove="Camera2D.cs" />
+    <Compile Remove="Cinemachine/CameraBlend2D.cs" />
+    <Compile Remove="Cinemachine/CameraBrain2D.cs" />
+    <Compile Remove="Cinemachine/CameraState2D.cs" />
+    <Compile Remove="Cinemachine/VirtualCamera2D.cs" />
+    <Compile Remove="Sprite.cs" />
+    <Compile Remove="SpriteRenderer2D.cs" />
+    <Compile Remove="SpriteRendererNativeMethods.cs" />
+    <Compile Remove="TextureAtlas.cs" />
+    <Compile Remove="Tilemap.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D'))">
+    <Compile Remove="Lighting2D/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D'))">
+    <Compile Remove="BillboardRenderer3D.cs" />
+    <Compile Remove="Camera3D.cs" />
+    <Compile Remove="Cinemachine/CameraBlend.cs" />
+    <Compile Remove="Cinemachine/CameraBrain.cs" />
+    <Compile Remove="Cinemachine/CameraState.cs" />
+    <Compile Remove="Cinemachine/VirtualCamera3D.cs" />
+    <Compile Remove="Decal3D.cs" />
+    <Compile Remove="DirectionalLight3D.cs" />
+    <Compile Remove="LineRenderer3D.cs" />
+    <Compile Remove="MeshFilter3D.cs" />
+    <Compile Remove="MeshRenderer3D.cs" />
+    <Compile Remove="PointLight3D.cs" />
+    <Compile Remove="PrimitiveMesh.cs" />
+    <Compile Remove="SkinnedMeshRenderer3D.cs" />
+    <Compile Remove="SpotLight3D.cs" />
+    <Compile Remove="TrailRenderer3D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN'))">
+    <Compile Remove="Terrain/**/*.cs" />
+    <Compile Remove="TerrainSettings.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D'))">
+    <Compile Remove="CharacterController2D.cs" />
+    <Compile Remove="Collider2D.cs" />
+    <Compile Remove="DistanceJoint2D.cs" />
+    <Compile Remove="FixedJoint2D.cs" />
+    <Compile Remove="Joint2D.cs" />
+    <Compile Remove="Layers2D.cs" />
+    <Compile Remove="Physics2D.cs" />
+    <Compile Remove="Physics2DSettings.cs" />
+    <Compile Remove="PrismaticJoint2D.cs" />
+    <Compile Remove="RevoluteJoint2D.cs" />
+    <Compile Remove="Rigidbody2D.cs" />
+    <Compile Remove="SpringJoint2D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D'))">
+    <Compile Remove="BoxCollider3D.cs" />
+    <Compile Remove="CapsuleCollider3D.cs" />
+    <Compile Remove="CharacterController3D.cs" />
+    <Compile Remove="Collider3D.cs" />
+    <Compile Remove="ConeCollider3D.cs" />
+    <Compile Remove="CylinderCollider3D.cs" />
+    <Compile Remove="FixedJoint3D.cs" />
+    <Compile Remove="HeightfieldCollider3D.cs" />
+    <Compile Remove="Joint3D.cs" />
+    <Compile Remove="MeshCollider3D.cs" />
+    <Compile Remove="Physics3D.cs" />
+    <Compile Remove="Physics3DSettings.cs" />
+    <Compile Remove="PhysicsHit3D.cs" />
+    <Compile Remove="PhysicsQuery3D.cs" />
+    <Compile Remove="PrismaticJoint3D.cs" />
+    <Compile Remove="RevoluteJoint3D.cs" />
+    <Compile Remove="Rigidbody3D.cs" />
+    <Compile Remove="RopeJoint3D.cs" />
+    <Compile Remove="SphereCollider3D.cs" />
+    <Compile Remove="SphericalJoint3D.cs" />
+    <Compile Remove="SpringJoint3D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D'))">
+    <Compile Remove="NavMesh2D.cs" />
+    <Compile Remove="NavMeshAgent2D.cs" />
+    <Compile Remove="NavMeshObstacle2D.cs" />
+    <Compile Remove="NavMeshSurface2D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D'))">
+    <Compile Remove="NavMesh3D.cs" />
+    <Compile Remove="NavMeshAgent3D.cs" />
+    <Compile Remove="NavMeshObstacle3D.cs" />
+    <Compile Remove="NavMeshSurface3D.cs" />
+    <Compile Remove="OffMeshLinkData.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D')) And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D'))">
+    <Compile Remove="NavMesh.cs" />
+    <Compile Remove="NavMeshBuilder.cs" />
+    <Compile Remove="NavMeshDebug.cs" />
+    <Compile Remove="NavMeshHit.cs" />
+    <Compile Remove="NavigationGuards.cs" />
+    <Compile Remove="NavPath.cs" />
+    <Compile Remove="TiledNavMesh.cs" />
+    <Compile Remove="TiledNavMeshTestHelpers.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D')) And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))">
+    <Compile Remove="Particles.cs" />
+    <Compile Remove="ParticleEventDispatcher.cs" />
+    <Compile Remove="ParticleEventNativeMethods.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D'))">
+    <Compile Remove="ParticleSystem2D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))">
+    <Compile Remove="ParticleSystem3D.cs" />
+    <Compile Remove="ParticleSystemRenderer3D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO'))">
+    <Compile Remove="VideoEvents.cs" />
+    <Compile Remove="VideoNativeMethods.cs" />
+    <Compile Remove="VideoPlayer.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NET'))">
+    <Compile Remove="AcaciaNet.cs" />
+    <Compile Remove="AcaciaNetBincode.cs" />
+    <Compile Remove="NativeMethodsNet.cs" />
+    <Compile Remove="NetBackend.cs" />
+    <Compile Remove="NetSession.cs" />
+    <Compile Remove="NetworkingAttributes.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH'))">
+    <Compile Remove="Cloth3D.cs" />
+    <Compile Remove="ClothSkinningCoefficient.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.IO.Hashing" Version="9.0.0" />
+    <PackageReference Include="Tomlyn" Version="0.19.0" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Acacia.Editor" />
+    <InternalsVisibleTo Include="Acacia.Engine.Benchmarks" />
     <InternalsVisibleTo Include="Acacia.Engine.Tests" />
     <InternalsVisibleTo Include="ScriptTestAssembly" />
   </ItemGroup>

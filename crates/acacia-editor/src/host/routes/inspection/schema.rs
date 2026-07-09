@@ -1,0 +1,305 @@
+use acacia_api_desc::{ComponentDescriptor, DescriptorManifest, FieldDescriptor, FieldType};
+
+use crate::{
+    host::{object, EditorHostErrorKind, EditorHostResponse, EditorHostValue},
+    state::{EditorPanelSnapshot, Node},
+};
+
+#[path = "schema/value.rs"]
+mod value;
+pub(super) use value::{property_value_for_field, property_value_to_edit_string};
+
+pub(super) fn component_descriptor<'a>(
+    manifest: &'a DescriptorManifest,
+    component: &str,
+) -> Option<&'a ComponentDescriptor> {
+    manifest.components.iter().find(|descriptor| {
+        descriptor.name == component
+            || descriptor.key.as_str() == component
+            || descriptor.id.to_string() == component
+            || (!descriptor.display_name.is_empty() && descriptor.display_name == component)
+    })
+}
+
+pub(super) fn missing_component_manifest_response() -> EditorHostResponse {
+    EditorHostResponse::error(
+        EditorHostErrorKind::State,
+        "No component descriptor manifest is loaded.",
+    )
+}
+
+pub(super) fn attached_component_descriptors<'a>(
+    node: &Node,
+    manifest: &'a DescriptorManifest,
+) -> Vec<&'a ComponentDescriptor> {
+    node.components
+        .keys()
+        .filter_map(|component| component_descriptor(manifest, component))
+        .collect()
+}
+
+pub(super) fn inspector_context_value(
+    snapshot: &EditorPanelSnapshot,
+    manifest: &DescriptorManifest,
+    targets: &[String],
+) -> EditorHostValue {
+    let target_values = EditorHostValue::List(
+        targets
+            .iter()
+            .cloned()
+            .map(EditorHostValue::String)
+            .collect(),
+    );
+    let Some(first_target) = targets.first() else {
+        return object([
+            ("nodes", target_values),
+            ("components", EditorHostValue::List(Vec::new())),
+        ]);
+    };
+    let Some(first_node) = snapshot.nodes.iter().find(|node| node.id == *first_target) else {
+        return object([
+            ("nodes", target_values),
+            ("components", EditorHostValue::List(Vec::new())),
+        ]);
+    };
+
+    let component_states = attached_component_descriptors(first_node, manifest)
+        .into_iter()
+        .map(|descriptor| inspector_component_state_value(snapshot, manifest, targets, descriptor))
+        .collect();
+    object([
+        ("nodes", target_values),
+        ("components", EditorHostValue::List(component_states)),
+    ])
+}
+
+fn inspector_component_state_value(
+    snapshot: &EditorPanelSnapshot,
+    _manifest: &DescriptorManifest,
+    targets: &[String],
+    descriptor: &ComponentDescriptor,
+) -> EditorHostValue {
+    let properties = descriptor
+        .fields
+        .iter()
+        .filter(|field| field.visibility.editor_visible)
+        .map(|field| {
+            let values = targets
+                .iter()
+                .filter_map(|target| {
+                    snapshot
+                        .nodes
+                        .iter()
+                        .find(|node| node.id == *target)
+                        .and_then(|node| node.components.get(&descriptor.name))
+                        .and_then(toml::Value::as_table)
+                        .map(|table| {
+                            property_value_for_field(
+                                &field.ty,
+                                table.get(&field.name),
+                                field.default_value.as_ref(),
+                            )
+                        })
+                })
+                .collect::<Vec<_>>();
+            let first = values.first().cloned().unwrap_or_else(|| {
+                property_value_for_field(&field.ty, None, field.default_value.as_ref())
+            });
+            let has_multiple_values = values.iter().any(|value| value != &first);
+            // A property is overridden if any target's effective value differs
+            // from its node_asset baseline (only set for node_asset-instance members).
+            let is_overridden = targets.iter().any(|target| {
+                let Some(baseline_components) = snapshot.instance_baselines.get(target) else {
+                    return false;
+                };
+                let Some(node) = snapshot.nodes.iter().find(|node| node.id == *target) else {
+                    return false;
+                };
+                let Some(table) = node
+                    .components
+                    .get(&descriptor.name)
+                    .and_then(toml::Value::as_table)
+                else {
+                    return false;
+                };
+                let value = property_value_for_field(
+                    &field.ty,
+                    table.get(&field.name),
+                    field.default_value.as_ref(),
+                );
+                let baseline = property_value_for_field(
+                    &field.ty,
+                    baseline_components
+                        .get(&descriptor.name)
+                        .and_then(toml::Value::as_table)
+                        .and_then(|baseline| baseline.get(&field.name)),
+                    field.default_value.as_ref(),
+                );
+                value != baseline
+            });
+            object([
+                ("schema", property_schema_value(field)),
+                ("value", first),
+                ("hasMultipleValues", has_multiple_values.into()),
+                ("isOverridden", is_overridden.into()),
+            ])
+        })
+        .collect();
+    object([
+        ("schema", component_schema_value(descriptor)),
+        ("properties", EditorHostValue::List(properties)),
+    ])
+}
+
+pub(super) fn component_schema_value(descriptor: &ComponentDescriptor) -> EditorHostValue {
+    object([
+        ("componentType", component_type_ref_value(descriptor)),
+        (
+            "displayName",
+            component_display_name(descriptor).to_string().into(),
+        ),
+        ("source", "Generated".into()),
+        ("allowMultiple", false.into()),
+        (
+            "properties",
+            EditorHostValue::List(
+                descriptor
+                    .fields
+                    .iter()
+                    .filter(|field| field.visibility.editor_visible)
+                    .map(property_schema_value)
+                    .collect(),
+            ),
+        ),
+    ])
+}
+
+fn component_type_ref_value(descriptor: &ComponentDescriptor) -> EditorHostValue {
+    object([
+        ("stableId", descriptor.key.as_str().to_string().into()),
+        (
+            "displayName",
+            component_display_name(descriptor).to_string().into(),
+        ),
+    ])
+}
+
+fn component_display_name(descriptor: &ComponentDescriptor) -> &str {
+    if descriptor.display_name.is_empty() {
+        descriptor.name.as_str()
+    } else {
+        descriptor.display_name.as_str()
+    }
+}
+
+pub(super) fn property_schema_value(field: &FieldDescriptor) -> EditorHostValue {
+    object([
+        ("path", field.name.clone().into()),
+        ("displayName", field_display_name(field).to_string().into()),
+        ("kind", inspector_field_kind(&field.ty).into()),
+        ("typeName", inspector_type_name(&field.ty).into()),
+        ("source", "Generated".into()),
+        ("isReadOnly", (!field_is_inline_editable(&field.ty)).into()),
+        ("isNullable", false.into()),
+        ("group", EditorHostValue::Null),
+        ("tooltip", EditorHostValue::Null),
+        ("min", EditorHostValue::Null),
+        ("max", EditorHostValue::Null),
+        ("options", property_options_value(&field.ty)),
+    ])
+}
+
+fn field_display_name(field: &FieldDescriptor) -> &str {
+    if field.display_name.is_empty() {
+        field.name.as_str()
+    } else {
+        field.display_name.as_str()
+    }
+}
+
+fn inspector_field_kind(ty: &FieldType) -> &'static str {
+    match ty {
+        FieldType::Bool => "Bool",
+        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => "Int",
+        FieldType::F32 | FieldType::F64 => "Float",
+        FieldType::String => "String",
+        FieldType::Vec2 => "Vector2",
+        FieldType::Vec3 => "Vector3",
+        FieldType::Vec4 => "Vector4",
+        FieldType::Quat => "Quaternion",
+        FieldType::Color => "Color",
+        FieldType::Enum { .. } => "Enum",
+        FieldType::AssetRef { .. } => "Asset",
+        FieldType::EntityRef => "Node",
+        FieldType::Table { .. } => "Object",
+        FieldType::Array { .. } => "Array",
+        FieldType::Bytes | FieldType::Custom { .. } => "Object",
+    }
+}
+
+fn inspector_type_name(ty: &FieldType) -> String {
+    match ty {
+        FieldType::Bool => "bool".to_string(),
+        FieldType::I32 => "i32".to_string(),
+        FieldType::I64 => "i64".to_string(),
+        FieldType::U32 => "u32".to_string(),
+        FieldType::U64 => "u64".to_string(),
+        FieldType::F32 => "f32".to_string(),
+        FieldType::F64 => "f64".to_string(),
+        FieldType::String => "string".to_string(),
+        FieldType::Vec2 => "Vector2".to_string(),
+        FieldType::Vec3 => "Vector3".to_string(),
+        FieldType::Vec4 => "Vector4".to_string(),
+        FieldType::Quat => "Quaternion".to_string(),
+        FieldType::Color => "Color".to_string(),
+        FieldType::Enum { .. } => "enum".to_string(),
+        FieldType::AssetRef { asset_type } => asset_type
+            .as_ref()
+            .map(|asset_type| asset_type.key.as_str().to_string())
+            .unwrap_or_else(|| "Asset".to_string()),
+        FieldType::EntityRef => "NodeRef".to_string(),
+        FieldType::Table { .. } => "Table".to_string(),
+        FieldType::Array { element } => format!("Array<{}>", inspector_type_name(element)),
+        FieldType::Bytes => "bytes".to_string(),
+        FieldType::Custom { descriptor } => descriptor.key.as_str().to_string(),
+    }
+}
+
+fn property_options_value(ty: &FieldType) -> EditorHostValue {
+    match ty {
+        FieldType::Enum { variants } => EditorHostValue::List(
+            variants
+                .iter()
+                .map(|variant| {
+                    object([
+                        ("value", variant.clone().into()),
+                        ("displayName", variant.clone().into()),
+                    ])
+                })
+                .collect(),
+        ),
+        _ => EditorHostValue::List(Vec::new()),
+    }
+}
+
+fn field_is_inline_editable(ty: &FieldType) -> bool {
+    matches!(
+        ty,
+        FieldType::Bool
+            | FieldType::I32
+            | FieldType::I64
+            | FieldType::U32
+            | FieldType::U64
+            | FieldType::F32
+            | FieldType::F64
+            | FieldType::String
+            | FieldType::Vec2
+            | FieldType::Vec3
+            | FieldType::Vec4
+            | FieldType::Quat
+            | FieldType::Color
+            | FieldType::Enum { .. }
+            | FieldType::AssetRef { .. }
+            | FieldType::EntityRef
+    )
+}

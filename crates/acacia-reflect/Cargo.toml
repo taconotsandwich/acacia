@@ -9,4 +9,4 @@ serde.workspace = true
 
 [dev-dependencies]
 acacia-derive = { path = "../acacia-derive" }
-serde_json = { version = "1" }
+serde_json = { version = "=1.0.150" }

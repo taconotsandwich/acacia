@@ -16,7 +16,7 @@ public enum Interpolation2D : byte
 
 /// <summary>
 /// 2D rigid body component. Wraps the native <c>Rigidbody2D</c> backed by rapier2d.
-/// Mirrors <see cref="Rigidbody3D"/> for the 2D physics world.
+/// Mirrors <c>Rigidbody3D</c> for the 2D physics world.
 /// </summary>
 public sealed partial class Rigidbody2D : Component2D
 {
@@ -207,6 +207,32 @@ public sealed partial class Rigidbody2D : Component2D
     /// <summary>Queue an instant torque impulse (scalar) for the next physics step.</summary>
     public void AddTorqueImpulse(float impulse) =>
         NativeMethods.acacia_rigidbody2d_apply_torque_impulse(Entity.Inner, PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
+
+    /// <summary>Queue a continuous force at a world-space position for the next physics step.</summary>
+    public void AddForceAtPosition(Vector2 force, Vector2 position)
+    {
+        force = PhysicsGuards.RequireFinite(force, nameof(force));
+        position = PhysicsGuards.RequireFinite(position, nameof(position));
+        unsafe
+        {
+            var f = new Vec2 { X = force.X, Y = force.Y };
+            var p = new Vec2 { X = position.X, Y = position.Y };
+            NativeMethods.acacia_rigidbody2d_apply_force_at_point(Entity.Inner, (nint)(&f), (nint)(&p));
+        }
+    }
+
+    /// <summary>Queue an instant impulse at a world-space position for the next physics step.</summary>
+    public void AddImpulseAtPosition(Vector2 impulse, Vector2 position)
+    {
+        impulse = PhysicsGuards.RequireFinite(impulse, nameof(impulse));
+        position = PhysicsGuards.RequireFinite(position, nameof(position));
+        unsafe
+        {
+            var i = new Vec2 { X = impulse.X, Y = impulse.Y };
+            var p = new Vec2 { X = position.X, Y = position.Y };
+            NativeMethods.acacia_rigidbody2d_apply_impulse_at_point(Entity.Inner, (nint)(&i), (nint)(&p));
+        }
+    }
 
     /// <summary>Wake up a sleeping body so it participates in physics again.</summary>
     public void WakeUp() => NativeMethods.acacia_rigidbody2d_wake_up(Entity.Inner);

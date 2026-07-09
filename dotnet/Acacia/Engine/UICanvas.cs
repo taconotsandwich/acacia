@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Acacia.UI;
 
 namespace Acacia.Engine;
 
@@ -14,12 +15,27 @@ public enum RenderMode : byte
     WorldSpace = 2,
 }
 
+public enum CanvasScaleMode : byte
+{
+    ConstantPixelSize = 0,
+    ScaleWithScreenSize = 1,
+}
+
+public enum CanvasScreenMatchMode : byte
+{
+    MatchWidthOrHeight = 0,
+    Expand = 1,
+    Shrink = 2,
+}
+
 /// <summary>
 /// A UICanvas component attached to an entity. Controls the render mode
 /// and sort order for an in-world or screen-space UI document.
 /// </summary>
 public sealed class UICanvas : Component
 {
+    private UiPanel? panel;
+
     internal UICanvas(EntityRef entity)
     {
         Entity = entity;
@@ -30,25 +46,46 @@ public sealed class UICanvas : Component
     /// identified by its UUID (as registered in the project's asset registry).
     /// Returns a <see cref="UICanvas"/> wrapper for the newly added component.
     /// </summary>
-    internal static UICanvas Add(
+    public static UICanvas Add(
         EntityRef entity,
         Guid documentId,
-        RenderMode mode = RenderMode.ScreenSpaceOverlay,
+        RenderMode mode,
+        CanvasScaleMode scaleMode,
+        Vector2 referenceResolution,
+        CanvasScreenMatchMode screenMatchMode,
+        float matchWidthOrHeight,
+        WindowId? targetWindow = null,
         int sortOrder = 0,
-        EntityRef? targetCamera = null)
+        CameraRef? targetCamera = null,
+        UIWorldPlacement? worldPlacement = null)
     {
         RequireDocumentId(documentId);
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));
+        EnumGuards.ThrowIfUndefined(scaleMode, nameof(scaleMode));
+        EnumGuards.ThrowIfUndefined(screenMatchMode, nameof(screenMatchMode));
+        RequirePositiveFinite(referenceResolution, nameof(referenceResolution));
+        RequireMatchWidthOrHeight(matchWidthOrHeight, nameof(matchWidthOrHeight));
+        RequireScreenSpaceCameraTarget(mode, targetCamera);
+        RequireWorldSpacePlacement(mode, worldPlacement);
         if (targetCamera.HasValue)
-            EntityGuards.EnsureAlive(targetCamera.Value.Inner);
+            EntityGuards.EnsureAlive(targetCamera.Value.Inner.Inner);
+        if (worldPlacement.HasValue)
+            EntityGuards.EnsureAlive(worldPlacement.Value.Inner.Inner);
         EntityGuards.EnsureAlive(entity.Inner);
         unsafe
         {
             FfiUiCanvas data = default;
             UuidConvert.ToBigEndian(documentId, data.DocumentId);
             data.RenderMode = (byte)mode;
+            data.ScaleMode = (byte)scaleMode;
+            data.TargetWindow = (targetWindow ?? WindowId.Primary).Value;
             data.SortOrder = sortOrder;
-            data.TargetCamera = targetCamera.HasValue ? targetCamera.Value.Inner.Bits : 0;
+            data.TargetCamera = targetCamera.HasValue ? targetCamera.Value.Inner.Inner.Bits : 0;
+            data.WorldPlacement = worldPlacement.HasValue ? worldPlacement.Value.Inner.Inner.Bits : 0;
+            data.ReferenceResolutionX = referenceResolution.X;
+            data.ReferenceResolutionY = referenceResolution.Y;
+            data.ScreenMatchMode = (byte)screenMatchMode;
+            data.MatchWidthOrHeight = matchWidthOrHeight;
             data.PixelsPerUnit = 100.0f;
             data.WorldSizeX = 1.0f;
             data.WorldSizeY = 1.0f;
@@ -60,6 +97,8 @@ public sealed class UICanvas : Component
         }
         return new UICanvas(entity);
     }
+
+    public UiPanel Panel => panel ??= UiPanel.ForCanvas(Entity);
 
     /// <summary>Remove the UICanvas component from an entity.</summary>
     public static void Remove(EntityRef entity)
@@ -110,6 +149,36 @@ public sealed class UICanvas : Component
         }
     }
 
+    public CanvasScaleMode ScaleMode
+    {
+        get
+        {
+            var data = ReadData();
+            var mode = (CanvasScaleMode)data.ScaleMode;
+            EnumGuards.ThrowIfUndefined(mode, nameof(ScaleMode));
+            return mode;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            var data = ReadData();
+            data.ScaleMode = (byte)value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>Window that receives this canvas when using a screen-space render mode.</summary>
+    public WindowId TargetWindow
+    {
+        get => new(ReadData().TargetWindow);
+        set
+        {
+            var data = ReadData();
+            data.TargetWindow = value.Value;
+            WriteData(data);
+        }
+    }
+
     /// <summary>
     /// Get or set the sort order. Higher values render on top of lower values
     /// for canvases using the same render mode.
@@ -130,9 +199,9 @@ public sealed class UICanvas : Component
     }
 
     /// <summary>
-    /// Camera3D entity used by <see cref="RenderMode.ScreenSpaceCamera"/>. Null means the main camera.
+    /// Camera used by <see cref="RenderMode.ScreenSpaceCamera"/>. Required for camera-space canvases.
     /// </summary>
-    public EntityRef? TargetCamera
+    public CameraRef? TargetCamera
     {
         get
         {
@@ -141,20 +210,96 @@ public sealed class UICanvas : Component
                 return null;
             var entity = new Entity { Bits = data.TargetCamera };
             EntityGuards.EnsureAlive(entity);
-            return new EntityRef(entity);
+            return CameraRef.FromEntityUnchecked(new EntityRef(entity));
         }
         set
         {
             if (value.HasValue)
-                EntityGuards.EnsureAlive(value.Value.Inner);
+                EntityGuards.EnsureAlive(value.Value.Inner.Inner);
             var data = ReadData();
-            data.TargetCamera = value.HasValue ? value.Value.Inner.Bits : 0;
+            data.TargetCamera = value.HasValue ? value.Value.Inner.Inner.Bits : 0;
             WriteData(data);
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     public void SetTargetCamera(Camera3D? camera) =>
-        TargetCamera = camera?.Entity;
+        TargetCamera = camera is null ? null : CameraRef.From(camera);
+#endif
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+    public void SetTargetCamera(Camera2D? camera) =>
+        TargetCamera = camera is null ? null : CameraRef.From(camera);
+#endif
+
+    /// <summary>Node placement used by <see cref="RenderMode.WorldSpace"/>.</summary>
+    public UIWorldPlacement? WorldPlacement
+    {
+        get
+        {
+            var data = ReadData();
+            if (data.WorldPlacement == 0)
+                return null;
+            var entity = new Entity { Bits = data.WorldPlacement };
+            EntityGuards.EnsureAlive(entity);
+            return UIWorldPlacement.FromEntityUnchecked(new EntityRef(entity));
+        }
+        set
+        {
+            if (value.HasValue)
+                EntityGuards.EnsureAlive(value.Value.Inner.Inner);
+            var data = ReadData();
+            data.WorldPlacement = value.HasValue ? value.Value.Inner.Inner.Bits : 0;
+            WriteData(data);
+        }
+    }
+
+    public Vector2 ReferenceResolution
+    {
+        get
+        {
+            var data = ReadData();
+            return new Vector2(data.ReferenceResolutionX, data.ReferenceResolutionY);
+        }
+        set
+        {
+            RequirePositiveFinite(value, nameof(value));
+            var data = ReadData();
+            data.ReferenceResolutionX = value.X;
+            data.ReferenceResolutionY = value.Y;
+            WriteData(data);
+        }
+    }
+
+    public CanvasScreenMatchMode ScreenMatchMode
+    {
+        get
+        {
+            var data = ReadData();
+            var mode = (CanvasScreenMatchMode)data.ScreenMatchMode;
+            EnumGuards.ThrowIfUndefined(mode, nameof(ScreenMatchMode));
+            return mode;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            var data = ReadData();
+            data.ScreenMatchMode = (byte)value;
+            WriteData(data);
+        }
+    }
+
+    public float MatchWidthOrHeight
+    {
+        get => ReadData().MatchWidthOrHeight;
+        set
+        {
+            RequireMatchWidthOrHeight(value, nameof(value));
+            var data = ReadData();
+            data.MatchWidthOrHeight = value;
+            WriteData(data);
+        }
+    }
 
     /// <summary>UI pixels represented by one world unit for world-space canvases.</summary>
     public float PixelsPerUnit
@@ -237,11 +382,26 @@ public sealed class UICanvas : Component
     {
         var mode = (RenderMode)data.RenderMode;
         EnumGuards.ThrowIfUndefined(mode, nameof(FfiUiCanvas.RenderMode));
+        var scaleMode = (CanvasScaleMode)data.ScaleMode;
+        EnumGuards.ThrowIfUndefined(scaleMode, nameof(FfiUiCanvas.ScaleMode));
+        var screenMatchMode = (CanvasScreenMatchMode)data.ScreenMatchMode;
+        EnumGuards.ThrowIfUndefined(screenMatchMode, nameof(FfiUiCanvas.ScreenMatchMode));
+        RequireScreenSpaceCameraTarget(mode, data.TargetCamera);
+        RequireWorldSpacePlacement(mode, data.WorldPlacement);
         unsafe
         {
             if (UuidConvert.FromBigEndian(data.DocumentId) == Guid.Empty)
                 throw new InvalidOperationException("UICanvas document id must not be empty.");
         }
+        if (!float.IsFinite(data.ReferenceResolutionX) ||
+            !float.IsFinite(data.ReferenceResolutionY) ||
+            data.ReferenceResolutionX <= 0f ||
+            data.ReferenceResolutionY <= 0f)
+        {
+            throw new InvalidOperationException("UICanvas reference resolution must be finite and greater than zero.");
+        }
+        if (!float.IsFinite(data.MatchWidthOrHeight) || data.MatchWidthOrHeight < 0f || data.MatchWidthOrHeight > 1f)
+            throw new InvalidOperationException("UICanvas match width or height must be finite and between zero and one.");
         if (!float.IsFinite(data.PixelsPerUnit) || data.PixelsPerUnit <= 0f)
             throw new InvalidOperationException("UICanvas pixels-per-unit must be finite and greater than zero.");
         if (!float.IsFinite(data.WorldSizeX) ||
@@ -272,5 +432,41 @@ public sealed class UICanvas : Component
     {
         if (documentId == Guid.Empty)
             throw new ArgumentException("DocumentId must not be empty.", nameof(documentId));
+    }
+
+    private static void RequirePositiveFinite(Vector2 value, string paramName)
+    {
+        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || value.X <= 0f || value.Y <= 0f)
+            throw new ArgumentOutOfRangeException(paramName, "Value must contain finite values greater than zero.");
+    }
+
+    private static void RequireMatchWidthOrHeight(float value, string paramName)
+    {
+        if (!float.IsFinite(value) || value < 0f || value > 1f)
+            throw new ArgumentOutOfRangeException(paramName, "MatchWidthOrHeight must be finite and between zero and one.");
+    }
+
+    private static void RequireScreenSpaceCameraTarget(RenderMode mode, CameraRef? targetCamera)
+    {
+        if (mode == RenderMode.ScreenSpaceCamera && !targetCamera.HasValue)
+            throw new InvalidOperationException("ScreenSpaceCamera UICanvas requires a target camera.");
+    }
+
+    private static void RequireScreenSpaceCameraTarget(RenderMode mode, ulong targetCamera)
+    {
+        if (mode == RenderMode.ScreenSpaceCamera && targetCamera == 0)
+            throw new InvalidOperationException("ScreenSpaceCamera UICanvas requires a target camera.");
+    }
+
+    private static void RequireWorldSpacePlacement(RenderMode mode, UIWorldPlacement? worldPlacement)
+    {
+        if (mode == RenderMode.WorldSpace && !worldPlacement.HasValue)
+            throw new InvalidOperationException("WorldSpace UICanvas requires world placement.");
+    }
+
+    private static void RequireWorldSpacePlacement(RenderMode mode, ulong worldPlacement)
+    {
+        if (mode == RenderMode.WorldSpace && worldPlacement == 0)
+            throw new InvalidOperationException("WorldSpace UICanvas requires world placement.");
     }
 }

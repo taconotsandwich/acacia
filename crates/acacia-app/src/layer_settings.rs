@@ -1,4 +1,4 @@
-use acacia_ecs::tags::LayerNames;
+use acacia_ecs::tags::{CollisionMatrices, LayerNames};
 use acacia_ecs::Resource;
 
 use crate::settings::{
@@ -107,6 +107,14 @@ impl SettingsProvider for LayerSettings {
 
     fn apply_to_world(&self, world: &mut acacia_ecs::World) {
         world.insert_resource(LayerNames::from_csv(&self.layer_names));
+        // Publish the authored collision matrices as a dimension-agnostic
+        // bridge resource. Each physics plugin reads this and applies the
+        // relevant matrix into its own `CollisionMatrix` / `CollisionMatrix2D`
+        // resource on the next world load.
+        world.insert_resource(CollisionMatrices {
+            matrix_3d: self.collision_matrix_3d,
+            matrix_2d: self.collision_matrix_2d,
+        });
     }
 
     fn schema() -> SettingsSchema {
@@ -166,5 +174,96 @@ mod tests {
         assert_eq!(names.get(1), Some("Gameplay"));
         assert_eq!(names.get(2), None);
         assert_eq!(names.get(3), Some("UI"));
+    }
+
+    #[test]
+    fn missing_matrix_keys_default_to_all_collide() {
+        let table: toml::Table = "layer_names = \"Default\"\n".parse().unwrap();
+        let settings = LayerSettings::from_toml_table(&table).unwrap();
+        assert_eq!(settings.collision_matrix_3d, [u32::MAX; 32]);
+        assert_eq!(settings.collision_matrix_2d, [u32::MAX; 32]);
+    }
+
+    #[test]
+    fn matrix_arrays_parse_per_row_masks() {
+        // Author a 3D matrix that disables the (0,1) pair (rows 0 and 1 clear
+        // each other's bit) and leaves every other row all-ones. The 2D matrix
+        // is left absent and must default to all-collide.
+        let mut rows_3d = [u32::MAX; 32];
+        rows_3d[0] = u32::MAX & !(1 << 1);
+        rows_3d[1] = u32::MAX & !(1 << 0);
+        let body = format!(
+            "layer_names = \"Default\"\ncollision_matrix_3d = [{}]\n",
+            rows_3d
+                .iter()
+                .map(|m| m.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        let table: toml::Table = body.parse().unwrap();
+        let settings = LayerSettings::from_toml_table(&table).unwrap();
+        assert_eq!(settings.collision_matrix_3d[0], u32::MAX & !(1 << 1));
+        assert_eq!(settings.collision_matrix_3d[1], u32::MAX & !(1 << 0));
+        assert_eq!(settings.collision_matrix_3d[2], u32::MAX);
+        // Absent 2D key falls back to the all-collide default.
+        assert_eq!(settings.collision_matrix_2d, [u32::MAX; 32]);
+    }
+
+    #[test]
+    fn matrix_round_trips_through_toml() {
+        let mut settings = LayerSettings::default();
+        settings.collision_matrix_3d[5] = 0b1010;
+        settings.collision_matrix_2d[7] = 0b0101;
+        let table = settings.to_toml_table().unwrap();
+        let restored = LayerSettings::from_toml_table(&table).unwrap();
+        assert_eq!(restored.collision_matrix_3d, settings.collision_matrix_3d);
+        assert_eq!(restored.collision_matrix_2d, settings.collision_matrix_2d);
+    }
+
+    #[test]
+    fn apply_to_world_publishes_collision_matrices_bridge() {
+        let mut settings = LayerSettings::default();
+        settings.collision_matrix_3d[2] = 0b0011;
+        settings.collision_matrix_2d[4] = 0b1100;
+
+        let mut app = App::new();
+        settings.apply_to_world(&mut app.world);
+
+        let bridge = app.world.resource::<CollisionMatrices>();
+        assert_eq!(bridge.matrix_3d[2], 0b0011);
+        assert_eq!(bridge.matrix_2d[4], 0b1100);
+        // Untouched rows keep the all-collide default.
+        assert_eq!(bridge.matrix_3d[0], u32::MAX);
+        assert_eq!(bridge.matrix_2d[0], u32::MAX);
+    }
+
+    #[test]
+    fn loading_layer_settings_publishes_authored_matrices() {
+        let dir = tempdir().unwrap();
+        let settings_dir = dir.path().join("ProjectSettings");
+        std::fs::create_dir_all(&settings_dir).unwrap();
+        // Disable the (0,1) pair in 3D only.
+        let mut rows_3d = [u32::MAX; 32];
+        rows_3d[0] = u32::MAX & !(1 << 1);
+        rows_3d[1] = u32::MAX & !(1 << 0);
+        let contents = format!(
+            "layer_names = \"Default,Gameplay\"\ncollision_matrix_3d = [{}]\n",
+            rows_3d
+                .iter()
+                .map(|m| m.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        std::fs::write(settings_dir.join("layers.acaciadata"), contents).unwrap();
+
+        let mut app = App::new();
+        app.register_settings::<LayerSettings>();
+        load_all_settings(&mut app.world, dir.path());
+
+        let bridge = app.world.resource::<CollisionMatrices>();
+        assert_eq!(bridge.matrix_3d[0] & (1 << 1), 0, "(0,1) disabled in 3D");
+        assert_eq!(bridge.matrix_3d[1] & (1 << 0), 0, "(1,0) disabled in 3D");
+        // 2D was absent in the file -> all-collide default.
+        assert_eq!(bridge.matrix_2d, [u32::MAX; 32]);
     }
 }

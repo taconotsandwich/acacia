@@ -3,18 +3,53 @@ name = "acacia-terrain"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+# CPU core: data model, stored/TOML descriptors, tile streaming logic,
+# authoring data ops, and node-file descriptor registration. No GPU or
+# render crate in the dependency tree, so a headless/server build can
+# select this alone. Mirrors the `acacia-cloth` / `acacia-animation`
+# `runtime` / `runtime-render` split.
+runtime = [
+    "dep:acacia-api-desc",
+    "dep:acacia-app",
+    "dep:acacia-core",
+    "dep:acacia-ecs",
+    "dep:acacia-image",
+    "dep:acacia-loader",
+    "dep:acacia-node",
+]
+# GPU tile storage, clipmap meshing, and the render-feature/pipeline
+# modules, layered on top of `runtime`.
+runtime-render = [
+    "runtime",
+    "dep:acacia-gpu",
+    "dep:acacia-render",
+    "dep:bytemuck",
+    "dep:wgpu",
+]
+# 3D physics collider + rigidbody wiring (heightfield collider sync from
+# streamed tiles). Off by default so enabling only the `acacia-render3d`
+# engine package (3D rendering, which terrain requires) does not drag in
+# `acacia-physics`; the `acacia-physics3d` engine package weakly re-enables
+# this feature when both 3D rendering and 3D physics are selected. Mirrors
+# the `acacia-tilemap` crate's own `physics-2d = ["dep:acacia-physics2d"]`
+# gate. Implies `runtime`: `physics.rs` sits on `crate::data` /
+# `crate::components` (the CPU core), not on anything render-only.
+physics-3d = ["dep:acacia-physics", "runtime"]
+
 [dependencies]
-acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-app = { path = "../acacia-app" }
-acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
-acacia-gpu = { path = "../acacia-gpu" }
-acacia-image = { path = "../acacia-image" }
-acacia-loader = { path = "../acacia-loader" }
-acacia-node = { path = "../acacia-node" }
-acacia-physics = { path = "../acacia-physics" }
-acacia-render = { path = "../acacia-render" }
-bytemuck.workspace = true
+acacia-api-desc = { path = "../acacia-api-desc", optional = true }
+acacia-app = { path = "../acacia-app", optional = true }
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-image = { path = "../acacia-image", optional = true }
+acacia-loader = { path = "../acacia-loader", optional = true }
+acacia-node = { path = "../acacia-node", optional = true }
+acacia-physics = { path = "../acacia-physics", optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
+bytemuck = { workspace = true, optional = true }
 lz4_flex.workspace = true
 glam.workspace = true
 serde.workspace = true
@@ -22,14 +57,14 @@ thiserror.workspace = true
 toml.workspace = true
 tracing.workspace = true
 uuid.workspace = true
-wgpu.workspace = true
+wgpu = { workspace = true, optional = true }
 
 [dev-dependencies]
 criterion.workspace = true
 half.workspace = true
 image.workspace = true
 insta.workspace = true
-naga = { version = "28", features = ["wgsl-in"] }
+naga = { version = "=28.0.0", features = ["wgsl-in"] }
 pollster.workspace = true
 proptest.workspace = true
 serde_json.workspace = true
@@ -38,3 +73,49 @@ tempfile.workspace = true
 [[bench]]
 name = "terrain_hot_paths"
 harness = false
+required-features = ["runtime"]
+
+[[test]]
+name = "directory_loader"
+path = "tests/directory_loader.rs"
+required-features = ["runtime"]
+
+[[test]]
+name = "end_to_end_asset_io"
+path = "tests/end_to_end_asset_io.rs"
+required-features = ["runtime"]
+
+[[test]]
+name = "end_to_end"
+path = "tests/end_to_end.rs"
+required-features = ["runtime"]
+
+[[test]]
+name = "node_descriptor"
+path = "tests/node_descriptor.rs"
+required-features = ["runtime"]
+
+[[test]]
+name = "shader_parse"
+path = "tests/shader_parse.rs"
+required-features = ["runtime-render"]
+
+[[test]]
+name = "streaming_asset_io"
+path = "tests/streaming_asset_io.rs"
+required-features = ["runtime"]
+
+[[test]]
+name = "streaming_collider_integration"
+path = "tests/streaming_collider_integration.rs"
+required-features = ["physics-3d"]
+
+[[test]]
+name = "terrain_despawn_cleanup"
+path = "tests/terrain_despawn_cleanup.rs"
+required-features = ["runtime-render", "physics-3d"]
+
+[[test]]
+name = "multi_terrain"
+path = "tests/multi_terrain.rs"
+required-features = ["runtime-render", "physics-3d"]

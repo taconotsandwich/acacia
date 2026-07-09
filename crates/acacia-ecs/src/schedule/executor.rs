@@ -74,6 +74,10 @@ pub struct PhaseExecutor {
     flat_systems: Vec<FlatSystem>,
     /// Dependency graph built from system access during `initialize()`.
     graph: Option<SystemGraph>,
+    parallel_remaining: Vec<AtomicUsize>,
+    parallel_scheduled: Vec<AtomicBool>,
+    flush_indices: Vec<usize>,
+    next_flush_indices: Vec<usize>,
     /// When true, use rayon-based parallel dispatch. When false, sequential.
     parallel: bool,
 }
@@ -92,7 +96,11 @@ impl PhaseExecutor {
             exclusive_systems: Vec::new(),
             flat_systems: Vec::new(),
             graph: None,
-            parallel: true,
+            parallel_remaining: Vec::new(),
+            parallel_scheduled: Vec::new(),
+            flush_indices: Vec::new(),
+            next_flush_indices: Vec::new(),
+            parallel: !cfg!(target_arch = "wasm32"),
         }
     }
 
@@ -189,15 +197,27 @@ impl PhaseExecutor {
     }
 
     fn set_ordering_edges(&self, all_systems: &[(String, SystemEntry)]) -> Vec<(usize, usize)> {
+        use std::collections::HashMap;
+
+        let mut indices_by_label: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (idx, (label, _)) in all_systems.iter().enumerate() {
+            indices_by_label
+                .entry(label.as_str())
+                .or_default()
+                .push(idx);
+        }
+
         let mut edges = Vec::new();
         for (before, after) in &self.ordering_constraints {
-            for (from, (from_label, _)) in all_systems.iter().enumerate() {
-                if from_label != before {
-                    continue;
-                }
-                for (to, (to_label, _)) in all_systems.iter().enumerate() {
-                    if to_label == after && from != to {
-                        edges.push((from, to));
+            if let (Some(from_indices), Some(to_indices)) = (
+                indices_by_label.get(before.as_str()),
+                indices_by_label.get(after.as_str()),
+            ) {
+                for &from in from_indices {
+                    for &to in to_indices {
+                        if from != to {
+                            edges.push((from, to));
+                        }
                     }
                 }
             }
@@ -383,6 +403,15 @@ impl PhaseExecutor {
                 entry: SyncCell::new(entry),
             })
             .collect();
+        let system_count = self.flat_systems.len();
+        self.parallel_remaining.clear();
+        self.parallel_scheduled.clear();
+        self.parallel_remaining
+            .extend((0..system_count).map(|_| AtomicUsize::new(0)));
+        self.parallel_scheduled
+            .extend((0..system_count).map(|_| AtomicBool::new(false)));
+        self.flush_indices.clear();
+        self.next_flush_indices.clear();
     }
 
     /// Run all systems, then flush all command queues.
@@ -488,28 +517,35 @@ impl PhaseExecutor {
             return;
         }
 
-        // Initialize atomic in-degree counters.
-        let remaining: Vec<AtomicUsize> = graph
-            .initial_in_degrees()
-            .into_iter()
-            .map(AtomicUsize::new)
-            .collect();
-        let scheduled: Vec<AtomicBool> = (0..n).map(|_| AtomicBool::new(false)).collect();
+        if self.parallel_remaining.len() != n {
+            self.parallel_remaining.clear();
+            self.parallel_remaining
+                .extend((0..n).map(|_| AtomicUsize::new(0)));
+        }
+        if self.parallel_scheduled.len() != n {
+            self.parallel_scheduled.clear();
+            self.parallel_scheduled
+                .extend((0..n).map(|_| AtomicBool::new(false)));
+        }
+        for i in 0..n {
+            self.parallel_remaining[i].store(graph.in_degree(i), Ordering::Release);
+            self.parallel_scheduled[i].store(false, Ordering::Release);
+        }
         let completed = AtomicUsize::new(0);
 
         let context = ParallelRunContext {
             systems: &self.flat_systems,
             cell: unsafe { UnsafeWorldCell::new(world) },
             graph,
-            remaining: &remaining,
-            scheduled: &scheduled,
+            remaining: &self.parallel_remaining,
+            scheduled: &self.parallel_scheduled,
             completed: &completed,
         };
 
         rayon::scope(|scope| {
             for i in 0..n {
-                if remaining[i].load(Ordering::Acquire) == 0
-                    && !scheduled[i].swap(true, Ordering::AcqRel)
+                if self.parallel_remaining[i].load(Ordering::Acquire) == 0
+                    && !self.parallel_scheduled[i].swap(true, Ordering::AcqRel)
                 {
                     spawn_system(scope, i, &context);
                 }
@@ -525,18 +561,25 @@ impl PhaseExecutor {
 
     /// Flush command queues from all systems, looping until no more work.
     fn flush_commands(&mut self, world: &mut World) {
+        self.flush_indices.clear();
+        self.flush_indices.extend(0..self.flat_systems.len());
+
         for iteration in 0..8 {
             let mut any_flushed = false;
-            for cell in &self.flat_systems {
+            self.next_flush_indices.clear();
+            for &index in &self.flush_indices {
+                let cell = &self.flat_systems[index];
                 let entry = unsafe { &mut *cell.entry.get() };
                 let system = &mut entry.system;
                 if system.flush_commands(world) {
                     any_flushed = true;
+                    self.next_flush_indices.push(index);
                 }
             }
             if !any_flushed {
                 break;
             }
+            std::mem::swap(&mut self.flush_indices, &mut self.next_flush_indices);
             if iteration == 7 {
                 panic!("command flush exceeded 8 iterations -- possible infinite loop");
             }
@@ -680,6 +723,31 @@ mod tests {
         assert_eq!(graph.in_degree(0), 0);
         assert_eq!(graph.in_degree(1), 1);
         assert_eq!(graph.dependencies(1), &[0]);
+    }
+
+    #[test]
+    fn set_ordering_edges_cover_all_systems_in_ordered_sets() {
+        let mut executor = PhaseExecutor::new();
+        executor.configure_set_order("A", "B");
+        executor.configure_set_order("B", "C");
+
+        let make_entry = || {
+            SystemEntry::new(Box::new(InitCountingSystem::new(
+                Arc::new(AtomicUsize::new(0)),
+                Arc::new(AtomicUsize::new(0)),
+            )))
+        };
+        let systems = vec![
+            ("A".to_string(), make_entry()),
+            ("A".to_string(), make_entry()),
+            ("B".to_string(), make_entry()),
+            ("C".to_string(), make_entry()),
+            ("B".to_string(), make_entry()),
+        ];
+
+        let edges = executor.set_ordering_edges(&systems);
+
+        assert_eq!(edges, vec![(0, 2), (0, 4), (1, 2), (1, 4), (2, 3), (4, 3)]);
     }
 
     #[test]

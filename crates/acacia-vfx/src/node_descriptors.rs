@@ -6,8 +6,8 @@
 //! component through a [`NodeComponentDescriptor`] keyed by a stable
 //! [`DescriptorKey`](acacia_api_desc::DescriptorKey). Without that descriptor,
 //! saving/inspecting/round-tripping a scene that contains an emitter fails to
-//! resolve a descriptor (the key `acacia.vfx.ParticleEmitter` /
-//! `acacia.vfx.ParticleEmitter2D` is mapped in
+//! resolve a descriptor (the key `acacia.particles3d.ParticleSystem3D` /
+//! `acacia.particles2d.ParticleSystem2D` is mapped in
 //! `acacia_node::default_descriptor_key_for_component` but nothing registers
 //! under it).
 //!
@@ -23,7 +23,9 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
-use crate::emitter::{ParticleEmitter, ParticleEmitter2D};
+use crate::emitter::ParticleEmitter;
+#[cfg(feature = "particles2d")]
+use crate::emitter::ParticleEmitter2D;
 
 /// Register node descriptors for both particle emitter components.
 ///
@@ -33,11 +35,12 @@ use crate::emitter::{ParticleEmitter, ParticleEmitter2D};
 /// registered the emitters) is a no-op.
 pub fn register_emitter_descriptors(registry: &mut NodeComponentRegistry) {
     register_particle_emitter_descriptor(registry);
+    #[cfg(feature = "particles2d")]
     register_particle_emitter_2d_descriptor(registry);
 }
 
 /// Register the [`ParticleEmitter`] (3D) node descriptor under the key
-/// `acacia.vfx.ParticleEmitter`.
+/// `acacia.particles3d.ParticleSystem3D`.
 pub fn register_particle_emitter_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("ParticleEmitter").is_some() {
         return;
@@ -49,7 +52,8 @@ pub fn register_particle_emitter_descriptor(registry: &mut NodeComponentRegistry
 }
 
 /// Register the [`ParticleEmitter2D`] node descriptor under the key
-/// `acacia.vfx.ParticleEmitter2D`.
+/// `acacia.particles2d.ParticleSystem2D`.
+#[cfg(feature = "particles2d")]
 pub fn register_particle_emitter_2d_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name("ParticleEmitter2D").is_some() {
         return;
@@ -79,15 +83,40 @@ fn vfx_descriptor(
     display_name: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
+    // A particle emitter spawns into world space, so it requires a node of its
+    // dimension. `ParticleEmitter` is 3D; `ParticleEmitter2D` is 2D.
+    let dimension = if name.ends_with("2D") {
+        desc::ComponentDimension::Requires2D
+    } else {
+        desc::ComponentDimension::Requires3D
+    };
+    let display_name = dimensioned_component_display_name(name, display_name);
+    let key = if name.ends_with("2D") {
+        "acacia.particles2d.ParticleSystem2D"
+    } else {
+        "acacia.particles3d.ParticleSystem3D"
+    };
     let mut descriptor = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new(format!("acacia.vfx.{name}")).unwrap(),
+        desc::DescriptorKey::new(key).unwrap(),
         name,
         display_name,
         desc::ComponentCategory::Custom("vfx".to_string()),
         desc::ComponentClassification::authoring(),
+        dimension,
     );
     descriptor.fields = fields;
     descriptor
+}
+
+fn dimensioned_component_display_name(
+    name: &'static str,
+    display_name: &'static str,
+) -> &'static str {
+    if name.ends_with("2D") || name.ends_with("3D") {
+        name
+    } else {
+        display_name
+    }
 }
 
 fn field(
@@ -127,20 +156,20 @@ mod tests {
     use acacia_node::NodeComponentRegistry;
 
     #[test]
-    fn registers_both_emitters_under_vfx_keys() {
+    fn registers_both_emitters_under_particle_keys() {
         let mut registry = NodeComponentRegistry::new();
         register_emitter_descriptors(&mut registry);
 
-        let key_3d = DescriptorKey::new("acacia.vfx.ParticleEmitter").unwrap();
-        let key_2d = DescriptorKey::new("acacia.vfx.ParticleEmitter2D").unwrap();
+        let key_3d = DescriptorKey::new("acacia.particles3d.ParticleSystem3D").unwrap();
+        let key_2d = DescriptorKey::new("acacia.particles2d.ParticleSystem2D").unwrap();
 
         let d3 = registry
             .get_by_descriptor_key(&key_3d)
-            .expect("3D emitter descriptor resolves by acacia.vfx.ParticleEmitter");
+            .expect("3D emitter descriptor resolves by acacia.particles3d.ParticleSystem3D");
         assert_eq!(d3.name, "ParticleEmitter");
         let d2 = registry
             .get_by_descriptor_key(&key_2d)
-            .expect("2D emitter descriptor resolves by acacia.vfx.ParticleEmitter2D");
+            .expect("2D emitter descriptor resolves by acacia.particles2d.ParticleSystem2D");
         assert_eq!(d2.name, "ParticleEmitter2D");
     }
 

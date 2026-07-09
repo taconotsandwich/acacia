@@ -48,4 +48,58 @@ pub enum NodeError {
 
     #[error("node file must have exactly 1 root node, found {0}")]
     InvalidRootCount(usize),
+
+    #[error("unknown node-file format_version {0}; this build understands only strict v1")]
+    UnknownFormatVersion(u32),
+
+    #[error(
+        "node {0} is missing the required `dimension` key (strict v1 requires it on every node)"
+    )]
+    MissingDimension(uuid::Uuid),
+
+    #[error(
+        "node {node} has unknown dimension {value:?}; valid values are \"general\", \"2d\", \"3d\""
+    )]
+    UnknownDimension { node: uuid::Uuid, value: String },
+
+    #[error("node {node} declares dimension \"{dimension}\" but {detail}")]
+    DimensionTransformMismatch {
+        node: uuid::Uuid,
+        dimension: String,
+        detail: String,
+    },
+
+    #[error(
+        "dimension hierarchy violation: {child} ({child_kind}) cannot be a child of {parent} ({parent_kind})"
+    )]
+    InvalidDimensionEdge {
+        child: uuid::Uuid,
+        child_kind: String,
+        parent: uuid::Uuid,
+        parent_kind: String,
+    },
+
+    #[error("cannot serialize node \"{name}\" ({node}): {detail}")]
+    MarkerComponentMismatch {
+        node: uuid::Uuid,
+        name: String,
+        detail: String,
+    },
+
+    #[error(
+        "instance override for node {node} contains a `dimension` key; a node's kind is defined solely by its source file and is not overridable"
+    )]
+    DimensionNotOverridable { node: uuid::Uuid },
+
+    #[error("instance {detail} override targets {node} ({node_kind}), which does not accept it")]
+    InvalidTransformOverride {
+        node: uuid::Uuid,
+        node_kind: String,
+        detail: String,
+    },
+
+    #[error(
+        "root placement (root_transform / WorldPose) is only valid for a 3D-rooted asset; the root {node} is {root_kind}"
+    )]
+    InvalidRootPlacement { node: uuid::Uuid, root_kind: String },
 }

@@ -1,13 +1,18 @@
-use std::path::Path;
-
 use super::runtime::ScriptingError;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
     ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn,
-    ManagedPlayFreeFn, OnAwakeFn, OnCollisionFn, OnDestroyFn, OnDisableFn, OnEnableFn,
-    OnFixedUpdateFn, OnLateUpdateFn, OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn, OnTriggerFn,
-    OnUpdateFn, ScriptDispatcher, SwapEventsFn,
+    ManagedPlayFreeFn, OnAwakeFn, OnCollision2DFn, OnCollision3DFn, OnDestroyFn, OnDisableFn,
+    OnEnableFn, OnFixedUpdateFn, OnLateUpdateFn, OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn,
+    OnTrigger2DFn, OnTrigger3DFn, OnUpdateFn, ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
 };
+
+#[cfg(not(target_os = "ios"))]
+#[path = "nativeaot/dlopen.rs"]
+mod dlopen;
+#[cfg(target_os = "ios")]
+#[path = "nativeaot/static_link.rs"]
+mod static_link;
 
 /// Function pointer type for the NativeAOT managed init entry point.
 pub type ManagedInitFn = unsafe extern "C" fn() -> i32;
@@ -18,9 +23,15 @@ pub type ManagedVersionFn = unsafe extern "C" fn() -> i32;
 pub type RegisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32, *const u8, i32);
 pub type UnregisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32);
 
-/// A NativeAOT runtime loaded from a pre-compiled shared library.
+/// A NativeAOT runtime. On most targets it is loaded from a pre-compiled shared
+/// library; on iOS, where `dlopen` of an app-private library is not available,
+/// it is bound to the managed archive statically linked into the app binary.
 pub struct NativeAotRuntime {
-    _library: libloading::Library,
+    /// Keeps the loaded shared library mapped for the lifetime of the runtime.
+    /// iOS links the managed runtime into the executable, so there is no
+    /// library handle to retain there.
+    #[cfg(not(target_os = "ios"))]
+    _library: acacia_dylib::DynamicLibrary,
     pub init: ManagedInitFn,
     pub version: ManagedVersionFn,
     pub on_start: OnStartFn,
@@ -29,10 +40,14 @@ pub struct NativeAotRuntime {
     pub on_late_update: OnLateUpdateFn,
     pub on_destroy: OnDestroyFn,
     pub on_awake: OnAwakeFn,
+    pub begin_script_frame: ScriptFrameFn,
+    pub end_script_frame: ScriptFrameFn,
     pub on_enable: OnEnableFn,
     pub on_disable: OnDisableFn,
-    pub on_collision: OnCollisionFn,
-    pub on_trigger: OnTriggerFn,
+    pub on_collision_3d: Option<OnCollision3DFn>,
+    pub on_trigger_3d: Option<OnTrigger3DFn>,
+    pub on_collision_2d: Option<OnCollision2DFn>,
+    pub on_trigger_2d: Option<OnTrigger2DFn>,
     pub on_sync_from_ecs: OnSyncFromEcsFn,
     pub on_sync_to_ecs: OnSyncToEcsFn,
     pub swap_events: SwapEventsFn,
@@ -48,271 +63,8 @@ pub struct NativeAotRuntime {
 }
 
 impl NativeAotRuntime {
-    /// Load a NativeAOT-compiled shared library and resolve its entry points.
-    pub fn load(lib_path: &Path) -> Result<Self, ScriptingError> {
-        if !lib_path.exists() {
-            return Err(ScriptingError::AssemblyNotFound(
-                lib_path.display().to_string(),
-            ));
-        }
-
-        // Safety: Loading a shared library is inherently unsafe. The caller
-        // must ensure the library is a valid NativeAOT build output.
-        let library = unsafe {
-            libloading::Library::new(lib_path).map_err(|e| ScriptingError::FunctionNotFound {
-                type_name: lib_path.display().to_string(),
-                method_name: format!("library load: {}", e),
-            })?
-        };
-
-        // Safety: We trust that the NativeAOT library exports these symbols
-        // with the correct signatures as defined by [UnmanagedCallersOnly].
-        let init: ManagedInitFn = unsafe {
-            *library.get(b"acacia_managed_init\0").map_err(|e| {
-                ScriptingError::FunctionNotFound {
-                    type_name: "NativeEntry".to_owned(),
-                    method_name: format!("acacia_managed_init: {}", e),
-                }
-            })?
-        };
-
-        let version: ManagedVersionFn = unsafe {
-            *library.get(b"acacia_managed_version\0").map_err(|e| {
-                ScriptingError::FunctionNotFound {
-                    type_name: "NativeEntry".to_owned(),
-                    method_name: format!("acacia_managed_version: {}", e),
-                }
-            })?
-        };
-
-        let on_start: OnStartFn = unsafe {
-            *library
-                .get(b"managed_on_start\0")
-                .map_err(|e| ScriptingError::FunctionNotFound {
-                    type_name: "ScriptBridge".to_owned(),
-                    method_name: format!("managed_on_start: {}", e),
-                })?
-        };
-
-        let on_update: OnUpdateFn = unsafe {
-            *library
-                .get(b"managed_on_update\0")
-                .map_err(|e| ScriptingError::FunctionNotFound {
-                    type_name: "ScriptBridge".to_owned(),
-                    method_name: format!("managed_on_update: {}", e),
-                })?
-        };
-
-        let on_fixed_update: OnFixedUpdateFn = unsafe {
-            *library.get(b"managed_on_fixed_update\0").map_err(|e| {
-                ScriptingError::FunctionNotFound {
-                    type_name: "ScriptBridge".to_owned(),
-                    method_name: format!("managed_on_fixed_update: {}", e),
-                }
-            })?
-        };
-
-        let on_late_update: OnLateUpdateFn = unsafe {
-            *library.get(b"managed_on_late_update\0").map_err(|e| {
-                ScriptingError::FunctionNotFound {
-                    type_name: "ScriptBridge".to_owned(),
-                    method_name: format!("managed_on_late_update: {}", e),
-                }
-            })?
-        };
-
-        let on_destroy: OnDestroyFn = unsafe {
-            *library
-                .get(b"managed_on_destroy\0")
-                .map_err(|e| ScriptingError::FunctionNotFound {
-                    type_name: "ScriptBridge".to_owned(),
-                    method_name: format!("managed_on_destroy: {}", e),
-                })?
-        };
-
-        let on_awake: OnAwakeFn = unsafe {
-            *library
-                .get(b"managed_on_awake\0")
-                .map_err(|e| ScriptingError::FunctionNotFound {
-                    type_name: "ScriptBridge".to_owned(),
-                    method_name: format!("managed_on_awake: {}", e),
-                })?
-        };
-
-        let on_enable: OnEnableFn = unsafe {
-            *library
-                .get(b"managed_on_enable\0")
-                .map_err(|e| ScriptingError::FunctionNotFound {
-                    type_name: "ScriptBridge".to_owned(),
-                    method_name: format!("managed_on_enable: {}", e),
-                })?
-        };
-
-        let on_disable: OnDisableFn = unsafe {
-            *library
-                .get(b"managed_on_disable\0")
-                .map_err(|e| ScriptingError::FunctionNotFound {
-                    type_name: "ScriptBridge".to_owned(),
-                    method_name: format!("managed_on_disable: {}", e),
-                })?
-        };
-
-        let on_collision: OnCollisionFn = unsafe {
-            *library.get(b"managed_on_collision\0").map_err(|e| {
-                ScriptingError::FunctionNotFound {
-                    type_name: "ScriptBridge".to_owned(),
-                    method_name: format!("managed_on_collision: {}", e),
-                }
-            })?
-        };
-
-        let on_trigger: OnTriggerFn = unsafe {
-            *library
-                .get(b"managed_on_trigger\0")
-                .map_err(|e| ScriptingError::FunctionNotFound {
-                    type_name: "ScriptBridge".to_owned(),
-                    method_name: format!("managed_on_trigger: {}", e),
-                })?
-        };
-
-        let on_sync_from_ecs: OnSyncFromEcsFn = unsafe {
-            *library.get(b"managed_sync_from_ecs\0").map_err(|e| {
-                ScriptingError::FunctionNotFound {
-                    type_name: "ScriptBridge".to_owned(),
-                    method_name: format!("managed_sync_from_ecs: {}", e),
-                }
-            })?
-        };
-
-        let on_sync_to_ecs: OnSyncToEcsFn = unsafe {
-            *library.get(b"managed_sync_to_ecs\0").map_err(|e| {
-                ScriptingError::FunctionNotFound {
-                    type_name: "ScriptBridge".to_owned(),
-                    method_name: format!("managed_sync_to_ecs: {}", e),
-                }
-            })?
-        };
-
-        let swap_events: SwapEventsFn = unsafe {
-            *library.get(b"managed_swap_events\0").map_err(|e| {
-                ScriptingError::FunctionNotFound {
-                    type_name: "ScriptBridge".to_owned(),
-                    method_name: format!("managed_swap_events: {}", e),
-                }
-            })?
-        };
-
-        let data_load: DataLoadFn = unsafe {
-            *library
-                .get(b"managed_data_load\0")
-                .map_err(|e| ScriptingError::FunctionNotFound {
-                    type_name: "DataBridge".to_owned(),
-                    method_name: format!("managed_data_load: {}", e),
-                })?
-        };
-
-        let data_evict: DataEvictFn = unsafe {
-            *library
-                .get(b"managed_data_evict\0")
-                .map_err(|e| ScriptingError::FunctionNotFound {
-                    type_name: "DataBridge".to_owned(),
-                    method_name: format!("managed_data_evict: {}", e),
-                })?
-        };
-
-        let data_reload: DataReloadFn = unsafe {
-            *library.get(b"managed_data_reload\0").map_err(|e| {
-                ScriptingError::FunctionNotFound {
-                    type_name: "DataBridge".to_owned(),
-                    method_name: format!("managed_data_reload: {}", e),
-                }
-            })?
-        };
-
-        let play_enter: ManagedPlayEnterFn = unsafe {
-            *library
-                .get(b"managed_play_enter\0")
-                .map_err(|e| ScriptingError::FunctionNotFound {
-                    type_name: "PlayModeRuntime".to_owned(),
-                    method_name: format!("managed_play_enter: {}", e),
-                })?
-        };
-
-        let play_exit: ManagedPlayExitFn = unsafe {
-            *library
-                .get(b"managed_play_exit\0")
-                .map_err(|e| ScriptingError::FunctionNotFound {
-                    type_name: "PlayModeRuntime".to_owned(),
-                    method_name: format!("managed_play_exit: {}", e),
-                })?
-        };
-
-        let play_free: ManagedPlayFreeFn = unsafe {
-            *library
-                .get(b"managed_play_free\0")
-                .map_err(|e| ScriptingError::FunctionNotFound {
-                    type_name: "PlayModeRuntime".to_owned(),
-                    method_name: format!("managed_play_free: {}", e),
-                })?
-        };
-
-        // Optional: managed libraries built before the additive startup-merge
-        // entry existed must still load, so resolve with `.ok()`.
-        let apply_project_renderer: Option<ManagedApplyProjectRendererFn> = unsafe {
-            library
-                .get(b"managed_apply_project_renderer\0")
-                .ok()
-                .map(|s: libloading::Symbol<ManagedApplyProjectRendererFn>| *s)
-        };
-
-        // Safety: These plugin-registration exports are optional. A managed
-        // library built before they existed (or a stripped test host) must still
-        // load successfully, so resolve them with `.ok()` instead of erroring.
-        let register_plugin_library: Option<RegisterPluginLibraryFn> = unsafe {
-            library
-                .get(b"managed_register_plugin_library\0")
-                .ok()
-                .map(|s: libloading::Symbol<RegisterPluginLibraryFn>| *s)
-        };
-
-        let unregister_plugin_library: Option<UnregisterPluginLibraryFn> = unsafe {
-            library
-                .get(b"managed_unregister_plugin_library\0")
-                .ok()
-                .map(|s: libloading::Symbol<UnregisterPluginLibraryFn>| *s)
-        };
-
-        Ok(Self {
-            _library: library,
-            init,
-            version,
-            on_start,
-            on_update,
-            on_fixed_update,
-            on_late_update,
-            on_destroy,
-            on_awake,
-            on_enable,
-            on_disable,
-            on_collision,
-            on_trigger,
-            on_sync_from_ecs,
-            on_sync_to_ecs,
-            swap_events,
-            data_load,
-            data_evict,
-            data_reload,
-            play_enter,
-            play_exit,
-            play_free,
-            apply_project_renderer,
-            register_plugin_library,
-            unregister_plugin_library,
-        })
-    }
-
-    /// Return the optional managed plugin-library registration hooks resolved
-    /// at load time. Both are `None` when the managed library predates them.
+    /// Return the managed plugin-library registration hooks resolved at load
+    /// time. Both are `None` only on platforms without dynamic plugin loading.
     pub fn plugin_library_hooks(
         &self,
     ) -> (
@@ -347,10 +99,14 @@ impl NativeAotRuntime {
                 on_late_update: Some(self.on_late_update),
                 on_destroy: Some(self.on_destroy),
                 on_awake: Some(self.on_awake),
+                begin_script_frame: Some(self.begin_script_frame),
+                end_script_frame: Some(self.end_script_frame),
                 on_enable: Some(self.on_enable),
                 on_disable: Some(self.on_disable),
-                on_collision: Some(self.on_collision),
-                on_trigger: Some(self.on_trigger),
+                on_collision_3d: self.on_collision_3d,
+                on_trigger_3d: self.on_trigger_3d,
+                on_collision_2d: self.on_collision_2d,
+                on_trigger_2d: self.on_trigger_2d,
                 on_sync_from_ecs: Some(self.on_sync_from_ecs),
                 on_sync_to_ecs: Some(self.on_sync_to_ecs),
                 swap_events: Some(self.swap_events),
@@ -375,9 +131,10 @@ mod tests {
     unsafe extern "C" fn mock_late_update(_gc: u64, _e: u64, _dt: f32) {}
     unsafe extern "C" fn mock_destroy(_gc: u64, _e: u64) {}
     unsafe extern "C" fn mock_awake(_gc: u64, _e: u64) {}
+    unsafe extern "C" fn mock_script_frame() {}
     unsafe extern "C" fn mock_enable(_gc: u64, _e: u64) {}
     unsafe extern "C" fn mock_disable(_gc: u64, _e: u64) {}
-    unsafe extern "C" fn mock_collision(
+    unsafe extern "C" fn mock_collision_3d(
         _gc: u64,
         _e: u64,
         _other: u64,
@@ -387,7 +144,19 @@ mod tests {
         _impulse: f32,
     ) {
     }
-    unsafe extern "C" fn mock_trigger(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
+    unsafe extern "C" fn mock_collision_2d(
+        _gc: u64,
+        _e: u64,
+        _other: u64,
+        _kind: u8,
+        _contacts: *const u8,
+        _len: i32,
+        _normal_impulse: f32,
+        _tangent_impulse: f32,
+    ) {
+    }
+    unsafe extern "C" fn mock_trigger_3d(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
+    unsafe extern "C" fn mock_trigger_2d(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
     unsafe extern "C" fn mock_sync_from(_gc: u64, _ptr: *const u8, _sz: u32) {}
     unsafe extern "C" fn mock_sync_to(_gc: u64, _ptr: *mut u8, _sz: u32) {}
 
@@ -400,10 +169,14 @@ mod tests {
             on_late_update: Some(mock_late_update),
             on_destroy: Some(mock_destroy),
             on_awake: Some(mock_awake),
+            begin_script_frame: Some(mock_script_frame),
+            end_script_frame: Some(mock_script_frame),
             on_enable: Some(mock_enable),
             on_disable: Some(mock_disable),
-            on_collision: Some(mock_collision),
-            on_trigger: Some(mock_trigger),
+            on_collision_3d: Some(mock_collision_3d),
+            on_trigger_3d: Some(mock_trigger_3d),
+            on_collision_2d: Some(mock_collision_2d),
+            on_trigger_2d: Some(mock_trigger_2d),
             on_sync_from_ecs: Some(mock_sync_from),
             on_sync_to_ecs: Some(mock_sync_to),
             ..ScriptDispatcher::new()
@@ -414,19 +187,15 @@ mod tests {
         assert!(d.on_late_update.is_some());
         assert!(d.on_destroy.is_some());
         assert!(d.on_awake.is_some());
+        assert!(d.begin_script_frame.is_some());
+        assert!(d.end_script_frame.is_some());
         assert!(d.on_enable.is_some());
         assert!(d.on_disable.is_some());
-        assert!(d.on_collision.is_some());
-        assert!(d.on_trigger.is_some());
+        assert!(d.on_collision_3d.is_some());
+        assert!(d.on_trigger_3d.is_some());
+        assert!(d.on_collision_2d.is_some());
+        assert!(d.on_trigger_2d.is_some());
         assert!(d.on_sync_from_ecs.is_some());
         assert!(d.on_sync_to_ecs.is_some());
-    }
-
-    #[test]
-    #[cfg(feature = "dotnet")]
-    fn nativeaot_load_nonexistent_returns_err() {
-        use std::path::Path;
-        let result = NativeAotRuntime::load(Path::new("/nonexistent/does_not_exist.dylib"));
-        assert!(result.is_err());
     }
 }

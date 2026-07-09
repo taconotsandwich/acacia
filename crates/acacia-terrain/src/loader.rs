@@ -36,8 +36,8 @@ use glam::{UVec2, Vec2};
 use uuid::Uuid;
 
 use crate::data::TerrainData;
+use crate::hole_mask::HOLE_SENTINEL_HEIGHT;
 use crate::layer::TerrainLayer;
-use crate::physics::HOLE_SENTINEL_HEIGHT;
 use crate::stored::{
     StoredDirectoryTerrainData, StoredDirectoryTerrainLayer, StoredPhysicsSection,
     StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer,

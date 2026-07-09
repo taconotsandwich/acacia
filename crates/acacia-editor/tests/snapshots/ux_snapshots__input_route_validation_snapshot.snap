@@ -1,0 +1,203 @@
+---
+source: crates/acacia-editor/tests/ux_snapshots.rs
+expression: "normalize_snapshot(snapshot, None)"
+---
+{
+  "noBackend": [
+    {
+      "case": "keyboard input without backend",
+      "response": {
+        "error": {
+          "kind": "State",
+          "message": "No play backend is installed."
+        },
+        "message": "",
+        "refreshHints": [],
+        "value": null
+      }
+    },
+    {
+      "case": "pointer without backend",
+      "response": {
+        "error": {
+          "kind": "State",
+          "message": "No play backend is installed."
+        },
+        "message": "",
+        "refreshHints": [],
+        "value": null
+      }
+    },
+    {
+      "case": "pointer missing coordinate",
+      "response": {
+        "error": {
+          "kind": "InvalidArguments",
+          "message": "SendPointer requires numeric 'x' and 'y'."
+        },
+        "message": "",
+        "refreshHints": [],
+        "value": null
+      }
+    },
+    {
+      "case": "pointer malformed button list",
+      "response": {
+        "error": {
+          "kind": "InvalidArguments",
+          "message": "SendPointer 'buttons' must be a list of button-name strings (e.g. \"LeftButton\")."
+        },
+        "message": "",
+        "refreshHints": [],
+        "value": null
+      }
+    }
+  ],
+  "routes": [
+    {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": {
+        "api": "Acacia.Editor.EditorApplication.SendInput",
+        "description": "Drive the live play session's keyboard for the next frame — the headless 'input' channel for real-time, input-driven games. The backend feeds raw device state so a running script reads it through the normal Keyboard API (Keyboard.Current.IsPressed) on the next StepFrame; the agent is the player. State persists until the next call: hold a key by repeating it each step, release it by omitting it. Requires a runtime backend and an active scripted play session.",
+        "kind": "command",
+        "lifecycle": {
+          "deprecated": false,
+          "replacedBy": null,
+          "since": "0.1.0",
+          "stability": "stable"
+        },
+        "notes": [
+          "Errors when no backend or no active session accepts input."
+        ],
+        "protocolVersion": "2026-06-18",
+        "request": {
+          "api": "Acacia.Editor.EditorApplication.SendInput",
+          "arguments": [
+            {
+              "description": "Control names held this frame, e.g. [\"ArrowLeft\", \"Space\"] (matching the engine's Key enum). Empty or omitted releases all keys.",
+              "name": "keys",
+              "required": false,
+              "type": "list<string>"
+            }
+          ],
+          "expectsResult": false
+        },
+        "response": {
+          "error": "null on success; otherwise object { kind: string, message: string }",
+          "message": "string command/status message",
+          "refreshHints": "list<string>",
+          "value": "command result"
+        },
+        "routeId": "Acacia.Editor.EditorApplication.SendInput",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": {
+        "api": "Acacia.Editor.EditorApplication.SendPointer",
+        "description": "Drive the live play session's mouse for the next frame — the pointer counterpart to SendInput. Sets the cursor position and the held buttons so a running script reads them through the mouse control paths (Mouse/Position, Mouse/LeftButton) on the next StepFrame. State persists until the next call. Requires a runtime backend and an active scripted play session.",
+        "kind": "command",
+        "lifecycle": {
+          "deprecated": false,
+          "replacedBy": null,
+          "since": "0.1.0",
+          "stability": "stable"
+        },
+        "notes": [
+          "Errors when no backend or no active session accepts input."
+        ],
+        "protocolVersion": "2026-06-18",
+        "request": {
+          "api": "Acacia.Editor.EditorApplication.SendPointer",
+          "arguments": [
+            {
+              "description": "Cursor x position (viewport pixels).",
+              "name": "x",
+              "required": true,
+              "type": "number"
+            },
+            {
+              "description": "Cursor y position (viewport pixels).",
+              "name": "y",
+              "required": true,
+              "type": "number"
+            },
+            {
+              "description": "Buttons held this frame under Mouse/, e.g. [\"LeftButton\"]. Empty or omitted releases all buttons.",
+              "name": "buttons",
+              "required": false,
+              "type": "list<string>"
+            }
+          ],
+          "expectsResult": false
+        },
+        "response": {
+          "error": "null on success; otherwise object { kind: string, message: string }",
+          "message": "string command/status message",
+          "refreshHints": "list<string>",
+          "value": "command result"
+        },
+        "routeId": "Acacia.Editor.EditorApplication.SendPointer",
+        "schemaVersion": 1
+      }
+    }
+  ],
+  "withBackend": [
+    {
+      "case": "keyboard input list accepted",
+      "response": {
+        "error": null,
+        "message": "Holding keys: ArrowLeft, Space.",
+        "refreshHints": [],
+        "value": null
+      }
+    },
+    {
+      "case": "keyboard input release accepted",
+      "response": {
+        "error": null,
+        "message": "Released all keys.",
+        "refreshHints": [],
+        "value": null
+      }
+    },
+    {
+      "case": "keyboard malformed key list",
+      "response": {
+        "error": {
+          "kind": "InvalidArguments",
+          "message": "SendInput 'keys' must be a list of control-name strings (e.g. \"ArrowLeft\")."
+        },
+        "message": "",
+        "refreshHints": [],
+        "value": null
+      }
+    },
+    {
+      "case": "keyboard malformed scalar",
+      "response": {
+        "error": {
+          "kind": "InvalidArguments",
+          "message": "SendInput 'keys' must be a string or a list of strings."
+        },
+        "message": "",
+        "refreshHints": [],
+        "value": null
+      }
+    },
+    {
+      "case": "pointer input accepted",
+      "response": {
+        "error": null,
+        "message": "Pointer at (12.5, 42.0), holding: LeftButton.",
+        "refreshHints": [],
+        "value": null
+      }
+    }
+  ]
+}

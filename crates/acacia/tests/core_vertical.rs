@@ -13,7 +13,7 @@ use acacia_material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_mesh::Mesh;
 use acacia_node::{
     create_node, is_node_entity, load_node_into_world, save_world_node, to_toml_string,
-    NodeComponentRegistry, NodePlugin,
+    NodeComponentRegistry, NodeDimension, NodePlugin,
 };
 use uuid::Uuid;
 
@@ -35,7 +35,7 @@ fn spawn_vertical_entity(
     mesh_id: AssetId,
     material_id: AssetId,
 ) -> acacia::core::Entity {
-    let entity = create_node(&mut app.world);
+    let entity = create_node(&mut app.world, NodeDimension::D3);
     app.world.assign_id(entity);
     app.world.add_component(
         entity,
@@ -72,7 +72,7 @@ fn spawn_vertical_entity(
 }
 
 fn spawn_camera(app: &mut App) -> acacia::core::Entity {
-    let camera = create_node(&mut app.world);
+    let camera = create_node(&mut app.world, NodeDimension::D3);
     app.world.assign_id(camera);
     app.world.add_component(camera, Camera3D::default());
     app.world.add_component(camera, DirectionalLight::default());

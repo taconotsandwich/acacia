@@ -1,0 +1,13 @@
+[package]
+name = "acacia-ui-core"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-ui-layout = { path = "../acacia-ui-layout" }
+acacia-ui-style = { path = "../acacia-ui-style" }
+html5ever = { workspace = true }
+markup5ever = { workspace = true }
+taffy = { workspace = true }

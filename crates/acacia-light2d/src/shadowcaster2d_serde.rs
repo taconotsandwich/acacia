@@ -15,7 +15,7 @@ use crate::components::ShadowCaster2D;
 use crate::serde_helpers::field_error;
 
 const SCHEMA_NAME: &str = "ShadowCaster2D";
-const DESCRIPTOR_KEY: &str = "acacia.light2d.ShadowCaster2D";
+const DESCRIPTOR_KEY: &str = "acacia.render2d.ShadowCaster2D";
 
 fn vec2_to_toml(v: Vec2) -> toml::Value {
     toml::Value::Array(vec![
@@ -98,9 +98,10 @@ pub fn register_shadowcaster2d_descriptor(registry: &mut NodeComponentRegistry) 
     let mut cd = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
         SCHEMA_NAME,
-        "Shadow Caster 2D",
+        SCHEMA_NAME,
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires2D,
     );
     cd.fields.push(desc::FieldDescriptor::new(
         "Shape",

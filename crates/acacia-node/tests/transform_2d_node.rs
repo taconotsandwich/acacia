@@ -2,8 +2,8 @@
 //!
 //! Cross-references the spec at the design notes "Failure Mode Tests":
 //! - Conflicting transforms on the same node -> parse error
-//! - 2D child under 3D parent -> `MixedDimensionHierarchy`
-//! - 3D child under 2D parent -> `MixedDimensionHierarchy`
+//! - 2D child under 3D parent -> `InvalidDimensionEdge`
+//! - 3D child under 2D parent -> `InvalidDimensionEdge`
 //! - Pure 2D parent + 2D child -> loads cleanly, both spawned with LocalTransform2D
 
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
@@ -65,6 +65,7 @@ format_version = 1
 [[node]]
 id = "aaaaaaaa-0000-0000-0000-000000000001"
 name = "ParentIs3D"
+dimension = "3d"
 
 [node.transform_3d]
 position = [0.0, 0.0, 0.0]
@@ -75,6 +76,7 @@ scale = [1.0, 1.0, 1.0]
 id = "bbbbbbbb-0000-0000-0000-000000000002"
 name = "ChildIs2D"
 parent = "aaaaaaaa-0000-0000-0000-000000000001"
+dimension = "2d"
 
 [node.transform_2d]
 position = [0.0, 0.0]
@@ -85,8 +87,8 @@ scale = [1.0, 1.0]
     let registry = registry();
     let result = load_node(&mut world, &registry, toml);
     assert!(
-        matches!(result, Err(NodeError::MixedDimensionHierarchy { .. })),
-        "expected MixedDimensionHierarchy, got {:?}",
+        matches!(result, Err(NodeError::InvalidDimensionEdge { .. })),
+        "expected InvalidDimensionEdge, got {:?}",
         result
     );
 }
@@ -102,6 +104,7 @@ format_version = 1
 [[node]]
 id = "cccccccc-0000-0000-0000-000000000001"
 name = "ParentIs2D"
+dimension = "2d"
 
 [node.transform_2d]
 position = [0.0, 0.0]
@@ -112,6 +115,7 @@ scale = [1.0, 1.0]
 id = "dddddddd-0000-0000-0000-000000000002"
 name = "ChildIs3D"
 parent = "cccccccc-0000-0000-0000-000000000001"
+dimension = "3d"
 
 [node.transform_3d]
 position = [0.0, 0.0, 0.0]
@@ -122,8 +126,8 @@ scale = [1.0, 1.0, 1.0]
     let registry = registry();
     let result = load_node(&mut world, &registry, toml);
     assert!(
-        matches!(result, Err(NodeError::MixedDimensionHierarchy { .. })),
-        "expected MixedDimensionHierarchy, got {:?}",
+        matches!(result, Err(NodeError::InvalidDimensionEdge { .. })),
+        "expected InvalidDimensionEdge, got {:?}",
         result
     );
 }
@@ -139,6 +143,7 @@ format_version = 1
 [[node]]
 id = "eeeeeeee-0000-0000-0000-000000000001"
 name = "Parent"
+dimension = "2d"
 
 [node.transform_2d]
 position = [10.0, 20.0]
@@ -149,6 +154,7 @@ scale = [1.0, 1.0]
 id = "ffffffff-0000-0000-0000-000000000002"
 name = "Child"
 parent = "eeeeeeee-0000-0000-0000-000000000001"
+dimension = "2d"
 
 [node.transform_2d]
 position = [5.0, 0.0]
@@ -200,6 +206,7 @@ format_version = 1
 [[node]]
 id = "11112222-0000-0000-0000-000000000001"
 name = "Solo3D"
+dimension = "3d"
 
 [node.transform_3d]
 position = [1.0, 2.0, 3.0]

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Numerics;
 
 namespace Acacia.Engine;
@@ -40,22 +41,13 @@ public sealed class Transform2D : Component2D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                Vec2 v;
-                NativeMethods.acacia_entity_get_position_2d(_entity, (IntPtr)(&v));
-                return new Vector2(v.X, v.Y);
-            }
+            var (position, _, _) = GetLocalTransform();
+            return position;
         }
         set
         {
-            EnsureAlive();
-            unsafe
-            {
-                var v = new Vec2 { X = value.X, Y = value.Y };
-                NativeMethods.acacia_entity_set_position_2d(_entity, (IntPtr)(&v));
-            }
+            var (_, rotation, scale) = GetLocalTransform();
+            SetLocalTransform(value, rotation, scale);
         }
     }
 
@@ -64,13 +56,8 @@ public sealed class Transform2D : Component2D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                Vec2 v;
-                NativeMethods.acacia_entity_get_global_position_2d(_entity, (IntPtr)(&v));
-                return new Vector2(v.X, v.Y);
-            }
+            var (position, _, _) = GetWorldTransform();
+            return position;
         }
         set
         {
@@ -90,21 +77,13 @@ public sealed class Transform2D : Component2D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                float value;
-                NativeMethods.acacia_entity_get_rotation_2d(_entity, (IntPtr)(&value));
-                return value;
-            }
+            var (_, rotation, _) = GetLocalTransform();
+            return rotation;
         }
         set
         {
-            EnsureAlive();
-            unsafe
-            {
-                NativeMethods.acacia_entity_set_rotation_2d(_entity, (IntPtr)(&value));
-            }
+            var (position, _, scale) = GetLocalTransform();
+            SetLocalTransform(position, value, scale);
         }
     }
 
@@ -113,13 +92,8 @@ public sealed class Transform2D : Component2D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                float value;
-                NativeMethods.acacia_entity_get_global_rotation_2d(_entity, (IntPtr)(&value));
-                return value;
-            }
+            var (_, rotation, _) = GetWorldTransform();
+            return rotation;
         }
         set
         {
@@ -172,10 +146,15 @@ public sealed class Transform2D : Component2D
     public (Vector2 Position, float Rotation, Vector2 Scale) GetLocalTransform()
     {
         EnsureAlive();
+        if (TransformFrameCache.TryReadLocal2D(_entity, out var cached))
+            return FromFfiTransform(cached);
+
         unsafe
         {
             FfiTransform2D t;
-            NativeMethods.acacia_entity_get_transform_2d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_entity_get_transform_2d(_entity, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to read local transform");
+            TransformFrameCache.StoreLocal2D(_entity, t);
             return FromFfiTransform(t);
         }
     }
@@ -187,7 +166,301 @@ public sealed class Transform2D : Component2D
         unsafe
         {
             var t = ToFfiTransform(position, rotation, scale);
-            NativeMethods.acacia_entity_set_transform_2d(_entity, (IntPtr)(&t));
+            if (TransformFrameCache.TryQueueLocal2D(_entity, t))
+                return;
+
+            var status = NativeMethods.acacia_entity_set_transform_2d(_entity, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to write local transform");
+        }
+    }
+
+    /// <summary>Read local-space positions for a batch of 2D transforms.</summary>
+    internal static void GetLocalPositions(ReadOnlySpan<Transform2D> transforms, Span<Vector2> positions)
+    {
+        var count = transforms.Length;
+        if (positions.Length < count)
+            throw new ArgumentException("Destination position span is shorter than the transform batch.", nameof(positions));
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var ffiPositions = ArrayPool<Vec2>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            FillEntityBatch(transforms, entities.AsSpan(0, count));
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (Vec2* positionPtr = ffiPositions)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_get_position_2d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)positionPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read local position batch");
+                }
+            }
+
+            for (var i = 0; i < count; i++)
+                positions[i] = FromFfiVec2(ffiPositions[i]);
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<Vec2>.Shared.Return(ffiPositions);
+            ArrayPool<Entity>.Shared.Return(entities);
+        }
+    }
+
+    /// <summary>Set local-space positions for a batch of 2D transforms.</summary>
+    internal static void SetLocalPositions(ReadOnlySpan<Transform2D> transforms, ReadOnlySpan<Vector2> positions)
+    {
+        if (transforms.Length != positions.Length)
+            throw new ArgumentException("Transform and position batches must have the same length.", nameof(positions));
+
+        var count = transforms.Length;
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var ffiPositions = ArrayPool<Vec2>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            FillEntityBatch(transforms, entities.AsSpan(0, count));
+            for (var i = 0; i < count; i++)
+                ffiPositions[i] = ToFfiVec2(positions[i]);
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (Vec2* positionPtr = ffiPositions)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_set_position_2d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)positionPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to write local position batch");
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<Vec2>.Shared.Return(ffiPositions);
+            ArrayPool<Entity>.Shared.Return(entities);
+        }
+    }
+
+    /// <summary>Read local-space rotations for a batch of 2D transforms.</summary>
+    internal static void GetLocalRotations(ReadOnlySpan<Transform2D> transforms, Span<float> rotations)
+    {
+        var count = transforms.Length;
+        if (rotations.Length < count)
+            throw new ArgumentException("Destination rotation span is shorter than the transform batch.", nameof(rotations));
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            FillEntityBatch(transforms, entities.AsSpan(0, count));
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (float* rotationPtr = rotations)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_get_rotation_2d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)rotationPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read local rotation batch");
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<Entity>.Shared.Return(entities);
+        }
+    }
+
+    /// <summary>Set local-space rotations for a batch of 2D transforms.</summary>
+    internal static void SetLocalRotations(ReadOnlySpan<Transform2D> transforms, ReadOnlySpan<float> rotations)
+    {
+        if (transforms.Length != rotations.Length)
+            throw new ArgumentException("Transform and rotation batches must have the same length.", nameof(rotations));
+
+        var count = transforms.Length;
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var ffiRotations = ArrayPool<float>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            FillEntityBatch(transforms, entities.AsSpan(0, count));
+            rotations.CopyTo(ffiRotations.AsSpan(0, count));
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (float* rotationPtr = ffiRotations)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_set_rotation_2d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)rotationPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to write local rotation batch");
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<float>.Shared.Return(ffiRotations);
+            ArrayPool<Entity>.Shared.Return(entities);
+        }
+    }
+
+    /// <summary>Read world-space positions for a batch of 2D transforms.</summary>
+    internal static void GetWorldPositions(ReadOnlySpan<Transform2D> transforms, Span<Vector2> positions)
+    {
+        var count = transforms.Length;
+        if (positions.Length < count)
+            throw new ArgumentException("Destination position span is shorter than the transform batch.", nameof(positions));
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var ffiPositions = ArrayPool<Vec2>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            FillEntityBatch(transforms, entities.AsSpan(0, count));
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (Vec2* positionPtr = ffiPositions)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_get_global_position_2d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)positionPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read world position batch");
+                }
+            }
+
+            for (var i = 0; i < count; i++)
+                positions[i] = FromFfiVec2(ffiPositions[i]);
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<Vec2>.Shared.Return(ffiPositions);
+            ArrayPool<Entity>.Shared.Return(entities);
+        }
+    }
+
+    /// <summary>Read world-space rotations for a batch of 2D transforms.</summary>
+    internal static void GetWorldRotations(ReadOnlySpan<Transform2D> transforms, Span<float> rotations)
+    {
+        var count = transforms.Length;
+        if (rotations.Length < count)
+            throw new ArgumentException("Destination rotation span is shorter than the transform batch.", nameof(rotations));
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            FillEntityBatch(transforms, entities.AsSpan(0, count));
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (float* rotationPtr = rotations)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_get_global_rotation_2d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)rotationPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read world rotation batch");
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<Entity>.Shared.Return(entities);
+        }
+    }
+
+    /// <summary>Set full local-space transforms for a batch of 2D transforms.</summary>
+    internal static void SetLocalTransforms(
+        ReadOnlySpan<Transform2D> transforms,
+        ReadOnlySpan<(Vector2 Position, float Rotation, Vector2 Scale)> poses)
+    {
+        if (transforms.Length != poses.Length)
+            throw new ArgumentException("Transform and pose batches must have the same length.", nameof(poses));
+
+        var count = transforms.Length;
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var ffiTransforms = ArrayPool<FfiTransform2D>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var transform = transforms[i];
+                if (transform is null)
+                    throw new ArgumentException("Transform batch contains a null transform.", nameof(transforms));
+                entities[i] = transform._entity;
+                ffiTransforms[i] = ToFfiTransform(poses[i].Position, poses[i].Rotation, poses[i].Scale);
+            }
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (FfiTransform2D* transformPtr = ffiTransforms)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_set_transform_2d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)transformPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to write local transform batch");
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<FfiTransform2D>.Shared.Return(ffiTransforms);
+            ArrayPool<Entity>.Shared.Return(entities);
         }
     }
 
@@ -207,14 +480,69 @@ public sealed class Transform2D : Component2D
         SetLocalTransform(position, rotation, scale);
     }
 
+    /// <summary>Read full world-space transforms for a batch of 2D transforms.</summary>
+    internal static void GetWorldTransforms(
+        ReadOnlySpan<Transform2D> transforms,
+        Span<(Vector2 Position, float Rotation, Vector2 Scale)> poses)
+    {
+        var count = transforms.Length;
+        if (poses.Length < count)
+            throw new ArgumentException("Destination pose span is shorter than the transform batch.", nameof(poses));
+        if (count == 0)
+            return;
+
+        var entities = ArrayPool<Entity>.Shared.Rent(count);
+        var ffiTransforms = ArrayPool<FfiTransform2D>.Shared.Rent(count);
+        var statuses = ArrayPool<StatusCode>.Shared.Rent(count);
+        try
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var transform = transforms[i];
+                if (transform is null)
+                    throw new ArgumentException("Transform batch contains a null transform.", nameof(transforms));
+                entities[i] = transform._entity;
+            }
+
+            unsafe
+            {
+                fixed (Entity* entityPtr = entities)
+                fixed (FfiTransform2D* transformPtr = ffiTransforms)
+                fixed (StatusCode* statusPtr = statuses)
+                {
+                    var status = NativeMethods.acacia_entity_get_global_transform_2d_batch(
+                        (IntPtr)entityPtr,
+                        (IntPtr)transformPtr,
+                        (IntPtr)statusPtr,
+                        (UIntPtr)count);
+                    ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read world transform batch");
+                }
+            }
+
+            for (var i = 0; i < count; i++)
+                poses[i] = FromFfiTransform(ffiTransforms[i]);
+        }
+        finally
+        {
+            ArrayPool<StatusCode>.Shared.Return(statuses);
+            ArrayPool<FfiTransform2D>.Shared.Return(ffiTransforms);
+            ArrayPool<Entity>.Shared.Return(entities);
+        }
+    }
+
     /// <summary>Get this node's full world-space 2D transform.</summary>
     public (Vector2 Position, float Rotation, Vector2 Scale) GetWorldTransform()
     {
         EnsureAlive();
+        if (TransformFrameCache.TryReadWorld2D(_entity, out var cached))
+            return FromFfiTransform(cached);
+
         unsafe
         {
             FfiTransform2D t;
-            NativeMethods.acacia_entity_get_global_transform_2d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_entity_get_global_transform_2d(_entity, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to read world transform");
+            TransformFrameCache.StoreWorld2D(_entity, t);
             return FromFfiTransform(t);
         }
     }
@@ -236,13 +564,52 @@ public sealed class Transform2D : Component2D
         unsafe
         {
             FfiTransform2D t;
-            NativeMethods.acacia_entity_get_global_transform_2d(parent, (IntPtr)(&t));
+            if (TransformFrameCache.TryReadWorld2D(parent, out t))
+            {
+                (position, rotation, scale) = FromFfiTransform(t);
+                return true;
+            }
+
+            var status = NativeMethods.acacia_entity_get_global_transform_2d(parent, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to read parent world transform");
+            TransformFrameCache.StoreWorld2D(parent, t);
             (position, rotation, scale) = FromFfiTransform(t);
             return true;
         }
     }
 
     private void EnsureAlive() => EntityGuards.EnsureAlive(_entity);
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private static void ThrowIfBatchFailed(StatusCode status, ReadOnlySpan<StatusCode> statuses, string message)
+    {
+        if (status == StatusCode.Ok)
+            return;
+
+        for (var i = 0; i < statuses.Length; i++)
+        {
+            if (statuses[i] != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe($"{message} at index {i}", statuses[i]));
+        }
+
+        throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private static void FillEntityBatch(ReadOnlySpan<Transform2D> transforms, Span<Entity> entities)
+    {
+        for (var i = 0; i < transforms.Length; i++)
+        {
+            var transform = transforms[i];
+            if (transform is null)
+                throw new ArgumentException("Transform batch contains a null transform.", nameof(transforms));
+            entities[i] = transform._entity;
+        }
+    }
 
     private static (Vector2 Position, float Rotation, Vector2 Scale) FromFfiTransform(FfiTransform2D t)
     {
@@ -252,6 +619,12 @@ public sealed class Transform2D : Component2D
             new Vector2(t.Scale.X, t.Scale.Y)
         );
     }
+
+    private static Vector2 FromFfiVec2(Vec2 value) =>
+        new(value.X, value.Y);
+
+    private static Vec2 ToFfiVec2(Vector2 value) =>
+        new() { X = value.X, Y = value.Y };
 
     private static FfiTransform2D ToFfiTransform(Vector2 position, float rotation, Vector2 scale)
     {

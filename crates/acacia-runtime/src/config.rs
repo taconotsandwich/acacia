@@ -1,0 +1,176 @@
+#[cfg(not(target_arch = "wasm32"))]
+use crate::RuntimeError;
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RuntimeConfig {
+    #[serde(default)]
+    pub(crate) project_name: String,
+    #[serde(default)]
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub(crate) startup_world: Option<String>,
+    #[serde(default)]
+    pub(crate) startup_node_bin: Option<String>,
+    /// Engine package IDs enabled for this build. Populated by the CLI from
+    /// `acacia.toml`'s `[engine.packages].enabled` after dependency closure.
+    #[serde(default)]
+    pub(crate) engine_packages: Vec<String>,
+    /// Data-dir-relative ProjectSettings files to fetch on browser builds,
+    /// populated by the CLI. Native builds continue scanning ProjectSettings/.
+    #[serde(default)]
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    pub(crate) project_settings: Vec<String>,
+    /// Project-configured iso projection angle in degrees, sourced from
+    /// `acacia.toml`'s `[rendering_2d].isometric_angle`. The runtime installs
+    /// `IsometricProjection::from_angle_degrees(angle)` before `SpritePlugin`
+    /// runs when the `acacia-render2d` package is enabled.
+    #[serde(default)]
+    #[cfg_attr(not(feature = "acacia-render2d"), allow(dead_code))]
+    pub(crate) isometric_angle: Option<f32>,
+    /// Project-configured YSort/IsometricSort depth scale, sourced from
+    /// `acacia.toml`'s `[rendering_2d].y_sort_scale`. The runtime installs
+    /// `YSortScale(scale)` before `SpritePlugin` runs when the `rendering-2d`
+    /// package is enabled.
+    #[serde(default)]
+    #[cfg_attr(not(feature = "acacia-render2d"), allow(dead_code))]
+    pub(crate) y_sort_scale: Option<f32>,
+    #[serde(default = "default_max_save_slots")]
+    #[cfg_attr(not(feature = "acacia-storage"), allow(dead_code))]
+    pub(crate) max_save_slots: u32,
+    #[serde(default = "default_persistence_encryption")]
+    #[cfg_attr(not(feature = "acacia-storage"), allow(dead_code))]
+    pub(crate) persistence_encryption: String,
+    #[serde(default = "default_persistence_integrity")]
+    #[cfg_attr(not(feature = "acacia-storage"), allow(dead_code))]
+    pub(crate) persistence_integrity: String,
+    #[serde(default)]
+    #[cfg_attr(
+        any(target_arch = "wasm32", not(feature = "acacia-storage")),
+        allow(dead_code)
+    )]
+    pub(crate) persistence_secret_key_env: Option<String>,
+    /// RELEASE static-linked native plugin names. In release builds the CLI
+    /// compiles each native plugin as a `staticlib` and force-links it into the
+    /// host executable instead of shipping a dylib, so these have no path:
+    /// they are registered with the C# DllImport resolver under the `@main`
+    /// sentinel. Populated by the CLI from `acacia.toml`'s `[native_plugins]`
+    /// on release builds; empty for dev builds.
+    #[serde(default)]
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub(crate) static_native_plugins: Vec<String>,
+    /// Native C-ABI plugin dylibs to load at boot, keyed by manifest name.
+    /// Each value is a data-dir-relative path to the compiled dylib. Populated
+    /// by the CLI from `acacia.toml`'s `[native_plugins]`. Loaded (and watched
+    /// for hot-reload) by `load_native_plugins`.
+    #[serde(default)]
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    pub(crate) native_plugins: std::collections::HashMap<String, String>,
+}
+
+impl Default for RuntimeConfig {
+    fn default() -> Self {
+        Self {
+            project_name: String::new(),
+            startup_world: None,
+            startup_node_bin: None,
+            engine_packages: vec!["acacia-core".to_string()],
+            project_settings: Vec::new(),
+            isometric_angle: None,
+            y_sort_scale: None,
+            max_save_slots: default_max_save_slots(),
+            persistence_encryption: default_persistence_encryption(),
+            persistence_integrity: default_persistence_integrity(),
+            persistence_secret_key_env: None,
+            static_native_plugins: Vec::new(),
+            native_plugins: std::collections::HashMap::new(),
+        }
+    }
+}
+
+impl RuntimeConfig {
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn default_3d() -> Self {
+        Self {
+            engine_packages: vec![
+                "acacia-core".to_string(),
+                "acacia-input".to_string(),
+                "acacia-render".to_string(),
+                "acacia-render3d".to_string(),
+                "acacia-ui".to_string(),
+                "acacia-physics3d".to_string(),
+                "acacia-audio".to_string(),
+                "acacia-animation".to_string(),
+                "acacia-camera".to_string(),
+                "acacia-storage".to_string(),
+            ],
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn has_package(&self, id: &str) -> bool {
+        self.engine_packages.iter().any(|package| package == id)
+    }
+
+    #[cfg_attr(
+        any(not(feature = "acacia-render"), feature = "server"),
+        allow(dead_code)
+    )]
+    pub(crate) fn has_rendering(&self) -> bool {
+        self.has_package("acacia-render")
+            || self.has_package("acacia-render2d")
+            || self.has_package("acacia-render3d")
+            || self.has_package("acacia-ui")
+            || self.has_package("acacia-video")
+    }
+
+    #[cfg_attr(
+        any(not(feature = "internal-window"), feature = "server"),
+        allow(dead_code)
+    )]
+    pub(crate) fn has_window_output(&self) -> bool {
+        self.has_rendering()
+    }
+
+    #[cfg_attr(not(feature = "internal-physics"), allow(dead_code))]
+    pub(crate) fn has_physics(&self) -> bool {
+        self.has_package("acacia-physics2d") || self.has_package("acacia-physics3d")
+    }
+
+    #[cfg_attr(not(feature = "internal-particles"), allow(dead_code))]
+    pub(crate) fn has_particles(&self) -> bool {
+        self.has_package("acacia-particles2d") || self.has_package("acacia-particles3d")
+    }
+
+    /// A project is 2D-only when it opts into `acacia-render2d` and not
+    /// `acacia-render3d`. Such projects skip the 3D material pipelines, which
+    /// bind up to 6 descriptor sets and exceed the `maxBoundDescriptorSets`
+    /// minimum of 4 that mobile Vulkan (and the Android emulator's SwiftShader)
+    /// enforce, and render through the 2D pipeline instead.
+    pub(crate) fn is_2d_only(&self) -> bool {
+        self.has_package("acacia-render2d") && !self.has_package("acacia-render3d")
+    }
+}
+
+impl RuntimeConfig {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn load(data_dir: &std::path::Path) -> Result<Self, RuntimeError> {
+        let path = data_dir.join("runtime.toml");
+        if !path.exists() {
+            return Ok(Self::default());
+        }
+        let text = std::fs::read_to_string(&path)?;
+        Ok(toml::from_str(&text)?)
+    }
+}
+
+fn default_max_save_slots() -> u32 {
+    10
+}
+
+fn default_persistence_encryption() -> String {
+    "none".to_string()
+}
+
+fn default_persistence_integrity() -> String {
+    "none".to_string()
+}

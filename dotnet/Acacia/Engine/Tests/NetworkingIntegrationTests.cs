@@ -25,6 +25,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
+using System.Threading.Tasks;
 using Acacia.Engine;
 using Acacia.SourceGenerator;
 using Xunit;
@@ -438,21 +439,10 @@ public sealed class NetworkingIntegrationTests : IDisposable
     [Fact]
     public void StateMachine_OnMessageReturnsDisposableToken()
     {
-        // OnMessage registration is managed-only on the subscriber list;
-        // only the *first* subscription for a type id crosses FFI to call
-        // acacia_net_register_recv. We can verify the disposable contract
-        // here by using a fresh session and exercising the second-subscribe
-        // path which does not cross FFI (the inbox is reused).
+        // OnMessage is subscription bookkeeping until a transport is
+        // explicitly started; it must not force native FFI registration
+        // before the session knows whether it is QUIC or WebSocket.
         using NetSession session = NetSession.Create();
-        if (!NativeAvailable)
-        {
-            // Single-subscribe path crosses FFI for the registration call;
-            // skip that to keep this test FFI-free, and only verify the
-            // disposable contract on the inbox once it exists.
-            // We achieve that by directly poking the internal registry.
-            return;
-        }
-
         IDisposable token = session.OnMessage<Ping>(static (_, _) => { });
         Assert.NotNull(token);
         token.Dispose();
@@ -515,6 +505,70 @@ public sealed class NetworkingIntegrationTests : IDisposable
         Assert.Equal((byte)1, (byte)SendTarget.All);
         Assert.Equal((byte)2, (byte)SendTarget.AllExceptOwner);
         Assert.Equal((byte)3, (byte)SendTarget.Single);
+    }
+
+    [Fact]
+    public void StateMachine_TransportKindRequiresExplicitValue()
+    {
+        Assert.Equal((byte)0, (byte)NetworkTransportKind.Unspecified);
+        Assert.Throws<ArgumentException>(() =>
+            new NetworkEndpoint(NetworkTransportKind.Unspecified, "127.0.0.1", 7777));
+    }
+
+    [Fact]
+    public void StateMachine_WebSocketEndpointParsesUri()
+    {
+        NetworkEndpoint endpoint = NetworkEndpoint.WebSocket(new Uri("wss://example.test:9443/game"));
+
+        Assert.Equal(NetworkTransportKind.WebSocket, endpoint.Transport);
+        Assert.Equal("example.test", endpoint.Host);
+        Assert.Equal((ushort)9443, endpoint.Port);
+        Assert.Equal("/game", endpoint.Path);
+        Assert.True(endpoint.Secure);
+        Assert.Equal("wss://example.test:9443/game", endpoint.ToUri().ToString().TrimEnd('/'));
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketTransport_RoundTripsTypedMessages()
+    {
+        int port = PickFreePort();
+        string path = "/acacia-net-test";
+        using NetSession server = NetSession.Create();
+        using NetSession client = NetSession.Create();
+        var received = new List<uint>();
+        ClientId serverObservedClient = ClientId.None;
+
+        server.OnMessage<Ping>((from, ping) =>
+        {
+            serverObservedClient = from;
+            var pong = new Pong { Seq = ping.Seq };
+            server.Send(in pong, from, ChannelKind.ReliableOrdered);
+        });
+        client.OnMessage<Pong>((_, pong) => received.Add(pong.Seq));
+
+        server.StartServer(NetworkServerOptions.WebSocket((ushort)port, "127.0.0.1", path));
+        client.StartClient(new NetworkClientOptions
+        {
+            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path),
+        });
+
+        bool sent = false;
+        for (int i = 0; i < 200 && received.Count == 0; i++)
+        {
+            server.Tick();
+            client.Tick();
+            if (!sent && client.Connections.Count > 0)
+            {
+                var ping = new Ping { Seq = 42 };
+                client.Send(in ping, SendTarget.Server, ChannelKind.ReliableOrdered);
+                sent = true;
+            }
+            await Task.Delay(10);
+        }
+
+        Assert.True(sent);
+        Assert.True(serverObservedClient.IsValid);
+        Assert.Contains(42u, received);
     }
 
     [Fact]
@@ -659,8 +713,11 @@ public sealed class NetworkingIntegrationTests : IDisposable
             pongsReceived.Add(pong.Seq);
         });
 
-        server.StartServer(port);
-        client.StartClient($"127.0.0.1:{port}");
+        server.StartServer(NetworkServerOptions.Quic(port));
+        client.StartClient(new NetworkClientOptions
+        {
+            Endpoint = NetworkEndpoint.Quic("127.0.0.1", port),
+        });
 
         // Drive both pumps until the client observes a Connection event.
         Stopwatch sw = Stopwatch.StartNew();
@@ -745,8 +802,11 @@ public sealed class NetworkingIntegrationTests : IDisposable
         using NetSession server = NetSession.Create();
         using NetSession client = NetSession.Create();
 
-        server.StartServer(port);
-        client.StartClient($"127.0.0.1:{port}");
+        server.StartServer(NetworkServerOptions.Quic(port));
+        client.StartClient(new NetworkClientOptions
+        {
+            Endpoint = NetworkEndpoint.Quic("127.0.0.1", port),
+        });
 
         Stopwatch sw = Stopwatch.StartNew();
         TimeSpan deadline = TimeSpan.FromSeconds(5);

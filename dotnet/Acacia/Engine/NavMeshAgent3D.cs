@@ -28,7 +28,7 @@ public sealed class NavMeshAgent3D : Component3D
             Transform3D = Transform3D.For(entity.Inner);
     }
 
-    // -- Configuration (cached on the managed side; written through scene
+    // -- Configuration (cached on the managed side; written through world
     //    serialization at load time and via the editor inspector). --
 
     /// <summary>Agent type used for pathfinding (selects which baked navmesh to use).</summary>

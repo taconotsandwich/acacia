@@ -10,12 +10,12 @@
 //! `tilemap_serde`) parses the asset reference from the node file; a
 //! hydration system attaches the decoded data to the component once the
 //! asset is loaded. The handle field is not part of the public spec data
-//! shape but mirrors the way `acacia-sprite::SpriteRenderer` carries
+//! shape but mirrors the way `acacia-render2d::SpriteRenderer` carries
 //! `Handle<Sprite>` alongside the spec fields.
 
 use acacia_ecs::Component;
 use acacia_loader::Handle;
-use glam::UVec2;
+use glam::{IVec2, UVec2, Vec2};
 
 use crate::tile_data::TileData;
 use crate::tileset::Tileset;
@@ -28,9 +28,11 @@ use crate::tileset::Tileset;
 ///
 /// `Isometric` projects tile coordinates onto a diamond grid:
 /// tile `(gx, gy)`'s centre lives at
-/// `origin + ((gx - gy) * tw / 2, (gx + gy) * th / 2)` where
-/// `(tw, th) = tile_world_size`. Cells overlap vertically, so the renderer
-/// emits them back-to-front (lower `gx + gy` first) via CPU-side sorting.
+/// `origin + ((gx - gy) * tw / 2, -(gx + gy) * th / 2)` where
+/// `(tw, th) = tile_world_size` — rows grow toward the viewer (down-screen
+/// in a +Y-up world), matching the flare/Tiled iso convention. Cells overlap
+/// vertically, so the renderer emits them back-to-front (lower `gx + gy`
+/// first) via CPU-side sorting.
 /// Visible-range culling expands the orthogonal bbox by ±1 cell to cover
 /// diamond overlap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -38,6 +40,59 @@ pub enum Projection {
     #[default]
     Orthogonal,
     Isometric,
+}
+
+impl Projection {
+    /// Tilemap-local world position of `cell`'s centre.
+    ///
+    /// Orthogonal: the tilemap origin is cell `(0, 0)`'s *min corner*, so the
+    /// centre is `(cell + 0.5) * tile_world_size`. Isometric: the origin is
+    /// cell `(0, 0)`'s *centre* and the grid maps through
+    /// [`iso_grid_to_local`]. Pure math — `cell` may lie outside the grid.
+    pub fn cell_centre_local(self, cell: IVec2, tile_world_size: Vec2) -> Vec2 {
+        let g = Vec2::new(cell.x as f32, cell.y as f32);
+        match self {
+            Projection::Orthogonal => (g + Vec2::splat(0.5)) * tile_world_size,
+            Projection::Isometric => iso_grid_to_local(g, tile_world_size),
+        }
+    }
+
+    /// Cell containing the tilemap-local point `local`. Inverse of
+    /// [`Self::cell_centre_local`] in the sense that a cell's centre always
+    /// maps back to that cell.
+    ///
+    /// Orthogonal cells own their min edges (`floor`); isometric cells are
+    /// the diamonds centred on integer grid coordinates (`round`, so points
+    /// exactly on a diamond edge resolve half-away-from-zero). Pure math —
+    /// the result may lie outside the grid.
+    pub fn cell_from_local(self, local: Vec2, tile_world_size: Vec2) -> IVec2 {
+        let g = match self {
+            Projection::Orthogonal => (local / tile_world_size).floor(),
+            Projection::Isometric => iso_local_to_grid(local, tile_world_size).round(),
+        };
+        IVec2::new(g.x as i32, g.y as i32)
+    }
+}
+
+/// Map continuous grid coordinates to tilemap-local world units for an
+/// isometric layer. Cell `(gx, gy)`'s diamond is the image of the centred
+/// unit square `[gx-½, gx+½] × [gy-½, gy+½]` under this map; matches the
+/// shader's quad-placement formula (rows grow toward the viewer, down-screen
+/// in a +Y-up world).
+pub fn iso_grid_to_local(g: Vec2, tile_world_size: Vec2) -> Vec2 {
+    Vec2::new(
+        (g.x - g.y) * tile_world_size.x * 0.5,
+        -(g.x + g.y) * tile_world_size.y * 0.5,
+    )
+}
+
+/// Inverse of [`iso_grid_to_local`]: continuous grid coordinates of a
+/// tilemap-local point. `tile_world_size` must be non-zero on both axes.
+pub fn iso_local_to_grid(local: Vec2, tile_world_size: Vec2) -> Vec2 {
+    Vec2::new(
+        local.x / tile_world_size.x - local.y / tile_world_size.y,
+        -local.y / tile_world_size.y - local.x / tile_world_size.x,
+    )
 }
 
 /// Result of attempting to mutate a tile out of bounds via [`Tilemap::set_tile`].
@@ -96,6 +151,10 @@ pub struct Tilemap {
     /// World-space projection mode (orthogonal grid vs. isometric diamond).
     /// Defaults to `Orthogonal` for backwards compatibility.
     pub projection: Projection,
+    /// Runtime content revision. Mutating tile data or render-affecting
+    /// tilemap metadata through Tilemap methods increments this so render
+    /// upload code can skip unchanged buffers without scanning tile payloads.
+    pub revision: u64,
 }
 
 impl Tilemap {
@@ -120,6 +179,7 @@ impl Tilemap {
             sort_layer,
             sort_order,
             projection: Projection::Orthogonal,
+            revision: 1,
         }
     }
 
@@ -148,13 +208,17 @@ impl Tilemap {
             sort_layer,
             sort_order,
             projection: Projection::Orthogonal,
+            revision: 1,
         })
     }
 
     /// Set the projection mode in-place. Returns `self` so it can chain off
     /// the constructors above without breaking their existing signatures.
     pub fn with_projection(mut self, projection: Projection) -> Self {
-        self.projection = projection;
+        if self.projection != projection {
+            self.projection = projection;
+            self.bump_revision();
+        }
         self
     }
 
@@ -192,7 +256,10 @@ impl Tilemap {
             y,
             size: self.size,
         })?;
-        self.tiles[i] = tile;
+        if self.tiles[i] != tile {
+            self.tiles[i] = tile;
+            self.bump_revision();
+        }
         Ok(())
     }
 
@@ -201,7 +268,11 @@ impl Tilemap {
     /// the no-op variant when callers want it explicit.
     pub fn set_tile_clamped(&mut self, x: u32, y: u32, tile: Option<u16>) {
         if let Some(i) = self.linear_index(x, y) {
+            if self.tiles[i] == tile {
+                return;
+            }
             self.tiles[i] = tile;
+            self.bump_revision();
         }
     }
 
@@ -216,8 +287,15 @@ impl Tilemap {
                 actual: data.tiles.len(),
             });
         }
-        self.tiles.clone_from(&data.tiles);
+        if self.tiles != data.tiles {
+            self.tiles.clone_from(&data.tiles);
+            self.bump_revision();
+        }
         Ok(())
+    }
+
+    fn bump_revision(&mut self) {
+        self.revision = self.revision.wrapping_add(1).max(1);
     }
 }
 
@@ -313,10 +391,20 @@ mod tests {
     #[test]
     fn set_tile_in_bounds_succeeds_and_reads_back() {
         let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
+        let before = m.revision;
         m.set_tile(2, 1, Some(7)).expect("in-bounds set");
         assert_eq!(m.get_tile(2, 1), Some(7));
+        assert!(m.revision > before);
         // Sibling cell still empty.
         assert!(m.get_tile(2, 2).is_none());
+    }
+
+    #[test]
+    fn unchanged_tile_write_does_not_bump_revision() {
+        let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
+        let before = m.revision;
+        m.set_tile(1, 1, None).expect("in-bounds set");
+        assert_eq!(m.revision, before);
     }
 
     #[test]
@@ -348,8 +436,113 @@ mod tests {
         let data = TileData {
             tiles: vec![Some(0), None, Some(1), Some(2)],
         };
+        let before = m.revision;
         m.apply_tile_data(&data).expect("matching length");
         assert_eq!(m.tiles, vec![Some(0), None, Some(1), Some(2)]);
+        assert!(m.revision > before);
+        let after = m.revision;
+        m.apply_tile_data(&data).expect("same payload");
+        assert_eq!(m.revision, after);
+    }
+
+    #[test]
+    fn iso_local_to_grid_inverts_iso_grid_to_local() {
+        let tws = Vec2::new(1.0, 0.5);
+        for g in [
+            Vec2::new(0.0, 0.0),
+            Vec2::new(3.5, -1.25),
+            Vec2::new(-2.0, 7.0),
+            Vec2::new(0.5, 0.5),
+        ] {
+            let back = iso_local_to_grid(iso_grid_to_local(g, tws), tws);
+            assert!(
+                (back - g).abs().max_element() < 1e-5,
+                "round trip for {g:?} gave {back:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn cell_centre_round_trips_through_cell_from_local() {
+        let tws = Vec2::new(0.16, 0.08);
+        for projection in [Projection::Orthogonal, Projection::Isometric] {
+            for cell in [
+                IVec2::new(0, 0),
+                IVec2::new(7, 3),
+                IVec2::new(-4, 9),
+                IVec2::new(-1, -1),
+                IVec2::new(255, 255),
+            ] {
+                let centre = projection.cell_centre_local(cell, tws);
+                let back = projection.cell_from_local(centre, tws);
+                assert_eq!(back, cell, "{projection:?} round trip for {cell:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn orthogonal_cell_centre_offsets_from_min_corner_origin() {
+        let tws = Vec2::new(1.0, 0.5);
+        let c = Projection::Orthogonal.cell_centre_local(IVec2::new(0, 0), tws);
+        assert!((c - Vec2::new(0.5, 0.25)).abs().max_element() < 1e-6);
+        let c = Projection::Orthogonal.cell_centre_local(IVec2::new(2, 1), tws);
+        assert!((c - Vec2::new(2.5, 0.75)).abs().max_element() < 1e-6);
+    }
+
+    #[test]
+    fn isometric_cell_centre_matches_renderer_formula() {
+        // Mirrors the frame_prep/shader cases: tile_world_size (1, 0.5),
+        // centre = ((gx-gy)*0.5, -(gx+gy)*0.25).
+        let tws = Vec2::new(1.0, 0.5);
+        let cases = [
+            (IVec2::new(0, 0), Vec2::new(0.0, 0.0)),
+            (IVec2::new(1, 0), Vec2::new(0.5, -0.25)),
+            (IVec2::new(0, 1), Vec2::new(-0.5, -0.25)),
+            (IVec2::new(2, 1), Vec2::new(0.5, -0.75)),
+        ];
+        for (cell, expected) in cases {
+            let c = Projection::Isometric.cell_centre_local(cell, tws);
+            assert!(
+                (c - expected).abs().max_element() < 1e-6,
+                "iso centre for {cell:?} = {c:?}, expected {expected:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn orthogonal_cells_own_their_min_edges() {
+        let tws = Vec2::new(1.0, 1.0);
+        // A point exactly on cell (1, 1)'s min corner belongs to (1, 1).
+        assert_eq!(
+            Projection::Orthogonal.cell_from_local(Vec2::new(1.0, 1.0), tws),
+            IVec2::new(1, 1)
+        );
+        // Just below it belongs to (0, 0).
+        assert_eq!(
+            Projection::Orthogonal.cell_from_local(Vec2::new(0.999, 0.999), tws),
+            IVec2::new(0, 0)
+        );
+        // Negative side: (-0.001, -0.001) is inside cell (-1, -1).
+        assert_eq!(
+            Projection::Orthogonal.cell_from_local(Vec2::new(-0.001, -0.001), tws),
+            IVec2::new(-1, -1)
+        );
+    }
+
+    #[test]
+    fn isometric_cell_from_local_picks_the_containing_diamond() {
+        let tws = Vec2::new(1.0, 0.5);
+        // Slightly inside cell (1, 0)'s diamond, off-centre toward (0, 0).
+        let near_edge = iso_grid_to_local(Vec2::new(0.6, 0.0), tws);
+        assert_eq!(
+            Projection::Isometric.cell_from_local(near_edge, tws),
+            IVec2::new(1, 0)
+        );
+        let near_origin = iso_grid_to_local(Vec2::new(0.4, 0.0), tws);
+        assert_eq!(
+            Projection::Isometric.cell_from_local(near_origin, tws),
+            IVec2::new(0, 0)
+        );
     }
 
     #[test]

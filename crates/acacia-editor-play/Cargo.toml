@@ -1,0 +1,12 @@
+[package]
+name = "acacia-editor-play"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "acacia_editor_play"
+path = "src/lib.rs"
+
+[dependencies]
+acacia-node = { path = "../acacia-node" }
+thiserror.workspace = true

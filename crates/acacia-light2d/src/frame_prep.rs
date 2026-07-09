@@ -8,6 +8,7 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::Active;
 use acacia_gpu::{BufferStore, GpuDevice};
 
 use crate::components::{AmbientLight2D, DirectionalLight2D, Light2DViewport, PointLight2D};
@@ -39,9 +40,9 @@ pub const SHADOW_LIGHT_SOFT_CAP: usize = 16;
 /// lazy GPU init completes). Mirrors `prepare_lights` in
 /// `crates/acacia-material/src/lit_plugin.rs:29-96`.
 pub fn prepare_lights_2d(
-    ambient_lights: Query<'_, &AmbientLight2D>,
-    dir_lights: Query<'_, (&GlobalTransform2D, &DirectionalLight2D)>,
-    point_lights: Query<'_, (Entity, &GlobalTransform2D, &PointLight2D)>,
+    ambient_lights: Query<'_, &AmbientLight2D, Active>,
+    dir_lights: Query<'_, (&GlobalTransform2D, &DirectionalLight2D), Active>,
+    point_lights: Query<'_, (Entity, &GlobalTransform2D, &PointLight2D), Active>,
     viewport: Option<Res<Light2DViewport>>,
     shadow_frame: Option<Res<ShadowPreparedFrame>>,
     gpu: Option<Res<GpuDevice>>,

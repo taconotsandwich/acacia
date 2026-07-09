@@ -16,6 +16,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::MAX_RESOLUTION;
 
+/// Sentinel height value substituted for hole vertices wherever a hole's
+/// height is sampled or encoded (query sampling, authoring gizmos, the
+/// `[physics]` loader validation, and — when the `physics-3d` feature is
+/// enabled — the Rapier heightfield collider, which interprets this value
+/// as "no collision at this vertex"). Lives here rather than in
+/// `crate::physics` because it is read by hole-sampling code that must
+/// keep working regardless of whether `physics-3d` is enabled.
+pub(crate) const HOLE_SENTINEL_HEIGHT: f32 = f32::MIN;
+
 /// Returned from [`HoleMask::set_hole`] / [`HoleMask::is_hole`] when the
 /// caller asks about a vertex outside the mask's resolution. The mask
 /// silently saturating would mask bugs in the streaming/authoring layers,

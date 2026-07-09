@@ -35,6 +35,158 @@ public enum SendTarget : byte
     Single = 3,
 }
 
+/// <summary>Explicit transport stack used by a network session.</summary>
+public enum NetworkTransportKind : byte
+{
+    Unspecified = 0,
+    Quic = 1,
+    WebSocket = 2,
+    HttpPolling = 3,
+    Loopback = 4,
+}
+
+/// <summary>Network endpoint with an explicit transport kind.</summary>
+public readonly record struct NetworkEndpoint
+{
+    public NetworkEndpoint(
+        NetworkTransportKind transport,
+        string host,
+        ushort port,
+        string path = "",
+        bool secure = false)
+    {
+        if (transport == NetworkTransportKind.Unspecified)
+            throw new ArgumentException("Network endpoint transport must be explicit.", nameof(transport));
+        if (string.IsNullOrWhiteSpace(host))
+            throw new ArgumentException("Network endpoint host must not be empty.", nameof(host));
+
+        Transport = transport;
+        Host = host.Trim();
+        Port = port;
+        Path = NormalizePath(path);
+        Secure = secure;
+        Address = port == 0 ? Host : $"{Host}:{port}";
+    }
+
+    private NetworkEndpoint(
+        NetworkTransportKind transport,
+        string host,
+        ushort port,
+        string path,
+        bool secure,
+        string address)
+    {
+        Transport = transport;
+        Host = host;
+        Port = port;
+        Path = NormalizePath(path);
+        Secure = secure;
+        Address = address;
+    }
+
+    public NetworkTransportKind Transport { get; }
+    public string Host { get; }
+    public ushort Port { get; }
+    public string Path { get; }
+    public bool Secure { get; }
+    public string Address { get; }
+
+    public static NetworkEndpoint Quic(string address)
+    {
+        if (string.IsNullOrWhiteSpace(address))
+            throw new ArgumentException("QUIC endpoint address must not be empty.", nameof(address));
+        return new NetworkEndpoint(
+            NetworkTransportKind.Quic,
+            host: address.Trim(),
+            port: 0,
+            path: "",
+            secure: false,
+            address: address.Trim());
+    }
+
+    public static NetworkEndpoint Quic(string host, ushort port) =>
+        new(NetworkTransportKind.Quic, host, port);
+
+    public static NetworkEndpoint WebSocket(
+        string host,
+        ushort port,
+        string path = "/",
+        bool secure = false) =>
+        new(NetworkTransportKind.WebSocket, host, port, path, secure);
+
+    public static NetworkEndpoint WebSocket(Uri uri)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        if (uri.Scheme != "ws" && uri.Scheme != "wss")
+            throw new ArgumentException("WebSocket endpoint URI must use ws:// or wss://.", nameof(uri));
+        int port = uri.IsDefaultPort ? (uri.Scheme == "wss" ? 443 : 80) : uri.Port;
+        if (port < 0 || port > ushort.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(uri), "WebSocket endpoint port is outside the ushort range.");
+        return WebSocket(uri.Host, (ushort)port, uri.AbsolutePath, uri.Scheme == "wss");
+    }
+
+    public static NetworkEndpoint HttpPolling(
+        string host,
+        ushort port,
+        string path = "/",
+        bool secure = false) =>
+        new(NetworkTransportKind.HttpPolling, host, port, path, secure);
+
+    public Uri ToUri()
+    {
+        return Transport switch
+        {
+            NetworkTransportKind.WebSocket => new UriBuilder(Secure ? "wss" : "ws", Host, Port, Path).Uri,
+            NetworkTransportKind.HttpPolling => new UriBuilder(Secure ? "https" : "http", Host, Port, Path).Uri,
+            _ => throw new InvalidOperationException($"Network transport {Transport} does not have a URI form."),
+        };
+    }
+
+    private static string NormalizePath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return "";
+        string trimmed = path.Trim();
+        return trimmed.StartsWith("/", StringComparison.Ordinal) ? trimmed : "/" + trimmed;
+    }
+}
+
+/// <summary>Explicit client startup options.</summary>
+public sealed class NetworkClientOptions
+{
+    public required NetworkEndpoint Endpoint { get; init; }
+}
+
+/// <summary>Explicit server startup options.</summary>
+public sealed class NetworkServerOptions
+{
+    public required NetworkTransportKind Transport { get; init; }
+    public string Host { get; init; } = "";
+    public ushort Port { get; init; }
+    public string Path { get; init; } = "/";
+    public bool Secure { get; init; }
+
+    public static NetworkServerOptions Quic(ushort port, string host = "[::]") => new()
+    {
+        Transport = NetworkTransportKind.Quic,
+        Host = host,
+        Port = port,
+    };
+
+    public static NetworkServerOptions WebSocket(
+        ushort port,
+        string host = "127.0.0.1",
+        string path = "/",
+        bool secure = false) => new()
+    {
+        Transport = NetworkTransportKind.WebSocket,
+        Host = host,
+        Port = port,
+        Path = path,
+        Secure = secure,
+    };
+}
+
 /// <summary>
 /// Why a peer was disconnected. Mirrors Rust's <c>FfiDisconnectReason</c>;
 /// see <c>crates/acacia-net/FFI_CONTRACT.md</c>.
@@ -118,14 +270,14 @@ public interface INetMessage
 /// </summary>
 public static class Network
 {
-    /// <summary>Start a listening server on the given port.</summary>
-    public static void StartServer(ushort port) => SessionManager.Default.StartServer(port);
+    /// <summary>Start a listening server using an explicit transport.</summary>
+    public static void StartServer(NetworkServerOptions options) => SessionManager.Default.StartServer(options);
 
-    /// <summary>Connect to a server at the given address ("host:port" or "[::1]:port").</summary>
-    public static void StartClient(string address) => SessionManager.Default.StartClient(address);
+    /// <summary>Connect to a server using an explicit transport endpoint.</summary>
+    public static void StartClient(NetworkClientOptions options) => SessionManager.Default.StartClient(options);
 
-    /// <summary>Start as host (server + local client). Convenience for single-process play.</summary>
-    public static void StartHost(ushort port = 7777) => SessionManager.Default.StartHost(port);
+    /// <summary>Start as host using an explicit server transport.</summary>
+    public static void StartHost(NetworkServerOptions options) => SessionManager.Default.StartHost(options);
 
     /// <summary>Stop the active session, disconnecting all peers.</summary>
     public static void Stop() => SessionManager.Default.Stop();
@@ -219,6 +371,18 @@ public static class Network
     /// FFI on every replicated entity per tick.</para>
     /// </remarks>
     public static ClientId LocalClientId => SessionManager.Default.LocalClientId;
+
+    /// <summary>Send generated raw payload bytes to a single connection.</summary>
+    public static uint SendRaw(ClientId targetClient, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) =>
+        SessionManager.Default.SendRaw(targetClient, typeId, channel, payload);
+
+    /// <summary>Broadcast generated raw payload bytes to every connected peer.</summary>
+    public static uint BroadcastRaw(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) =>
+        SessionManager.Default.BroadcastRaw(typeId, channel, payload);
+
+    /// <summary>Send generated RPC payload bytes through the active session.</summary>
+    public static uint SendRpcRaw(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload) =>
+        SessionManager.Default.SendRpcRaw(typeId, targetKind, targetConn, payload);
 }
 
 // ---------------------------------------------------------------------------

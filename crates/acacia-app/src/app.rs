@@ -1,3 +1,4 @@
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 
 use acacia_ecs::{Event, IntoSystem, Phase, Resource, Schedule, World};
@@ -6,9 +7,12 @@ use crate::plugin::{Plugin, PluginGroup};
 use crate::settings::{SettingsProvider, SettingsRegistry};
 
 /// Newtype wrapper to implement Resource for FunctionRegistry.
+#[cfg(not(target_arch = "wasm32"))]
 pub struct DylibRegistry(pub acacia_dylib::FunctionRegistry);
+#[cfg(not(target_arch = "wasm32"))]
 impl Resource for DylibRegistry {}
 
+#[cfg(not(target_arch = "wasm32"))]
 impl std::ops::Deref for DylibRegistry {
     type Target = acacia_dylib::FunctionRegistry;
     fn deref(&self) -> &Self::Target {
@@ -16,6 +20,7 @@ impl std::ops::Deref for DylibRegistry {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl std::ops::DerefMut for DylibRegistry {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.0
@@ -23,7 +28,9 @@ impl std::ops::DerefMut for DylibRegistry {
 }
 
 /// Newtype wrapper to implement Resource for LibWatcher.
+#[cfg(not(target_arch = "wasm32"))]
 pub struct DylibWatcher(pub acacia_dylib::LibWatcher);
+#[cfg(not(target_arch = "wasm32"))]
 impl Resource for DylibWatcher {}
 
 /// C-ABI hook invoked when a native plugin library is registered.
@@ -140,6 +147,7 @@ impl App {
     ///
     /// The shared library must export an `_acacia_manifest` symbol.
     /// Returns the library name on success.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn load_dylib_plugin(&mut self, path: &Path) -> Result<String, acacia_dylib::DylibError> {
         if self.world.get_resource::<DylibRegistry>().is_none() {
             self.world
@@ -157,6 +165,7 @@ impl App {
     /// stops resolving symbols against it before the handle is closed.
     ///
     /// No-op (returns `Ok`) if no `DylibRegistry` resource is present.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn unload_native_plugin(&mut self, name: &str) -> Result<(), acacia_dylib::DylibError> {
         self.notify_plugin_unregistered(name);
         if self.world.get_resource::<DylibRegistry>().is_none() {
@@ -169,6 +178,7 @@ impl App {
     /// Notify the scripting host that a plugin library is now resolvable at
     /// `path`, passing the canonicalized absolute path so the C# DllImport
     /// resolver can locate it. No-op if no notifier/hook is registered.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn notify_plugin_registered(&self, name: &str, path: &Path) {
         let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
             return;
@@ -223,6 +233,7 @@ impl App {
 
     /// Notify the scripting host that a plugin library is no longer resolvable.
     /// No-op if no notifier/hook is registered.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn notify_plugin_unregistered(&self, name: &str) {
         let Some(notifier) = self.world.get_resource::<PluginLibraryNotifier>() else {
             return;
@@ -244,6 +255,7 @@ impl App {
     /// Each entry is expected to have a `path` field relative to `project_root`
     /// pointing at a crate directory whose compiled dylib is located in
     /// `<path>/target/<profile>/`.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn discover_native_plugins(
         &mut self,
         plugins: &std::collections::HashMap<String, acacia_dylib::abi::NativePluginEntry>,
@@ -291,6 +303,7 @@ impl App {
     /// its collectible-ALC reload infrastructure (GameplayAssemblyLoader /
     /// ReloadBridge) by wiring the CoreCLR plugin notifier and triggering a full
     /// ALC reload here; left for when the editor runtime lands.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn process_lib_reloads(&mut self) {
         let Some(watcher) = self.world.get_resource_mut::<DylibWatcher>() else {
             return;
@@ -328,10 +341,28 @@ impl App {
         }
     }
 
+    #[cfg(target_arch = "wasm32")]
+    pub fn process_lib_reloads(&mut self) {}
+
     /// Run one frame: initialize (if needed) + execute schedule.
     pub fn update(&mut self) {
         self.process_lib_reloads();
         self.schedule.run_once(&mut self.world);
+    }
+
+    /// Run one frame like [`update`](Self::update), but catch a panic from any
+    /// system (e.g. a panicking script) so a host loop can recover instead of
+    /// aborting the process. On a caught panic the world is left as the unwind
+    /// left it; callers should stop driving this `App` (play mode: exit the
+    /// session; viewport: skip the frame) rather than assume a clean state.
+    /// The scripting layer's `DeferredDispatchGuard` already drains its command
+    /// queues during the unwind, so the deferred-command state stays consistent.
+    pub fn update_guarded(&mut self) -> Result<(), TickPanic> {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.update())).map_err(
+            |payload| TickPanic {
+                message: panic_message(payload),
+            },
+        )
     }
 
     /// Initialize the schedule and run exactly one frame.
@@ -376,6 +407,34 @@ impl Default for App {
     }
 }
 
+/// Error returned by [`App::update_guarded`] when a system panicked during the
+/// tick. Carries the panic payload's message for logging.
+#[derive(Debug, Clone)]
+pub struct TickPanic {
+    pub message: String,
+}
+
+impl std::fmt::Display for TickPanic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "engine tick panicked: {}", self.message)
+    }
+}
+
+impl std::error::Error for TickPanic {}
+
+/// Best-effort extraction of a human-readable message from a panic payload.
+/// Rust's `panic!`/`unwrap`/`expect` produce `&'static str` or `String`
+/// payloads; anything else falls back to a fixed label.
+fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
+    if let Some(s) = payload.downcast_ref::<&'static str>() {
+        (*s).to_string()
+    } else if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "panic with non-string payload".to_string()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use acacia_ecs::{system::param::ResMut, Event, Phase, Resource};
@@ -415,6 +474,40 @@ mod tests {
         app.add_system(Phase::Update, increment);
         app.update();
 
+        assert_eq!(app.world.resource::<Counter>().value, 1);
+    }
+
+    #[test]
+    fn update_guarded_catches_panic_without_aborting() {
+        fn boom(_c: ResMut<Counter>) {
+            panic!("kaboom in a system");
+        }
+
+        let mut app = App::new();
+        app.add_resource(Counter { value: 0 });
+        app.add_system(Phase::Update, boom);
+
+        // First tick: the panic is caught and its message surfaced.
+        let err = app
+            .update_guarded()
+            .expect_err("a panicking system must yield Err");
+        assert!(err.message.contains("kaboom"), "got: {}", err.message);
+
+        // The guard keeps catching on subsequent ticks instead of aborting the
+        // process (the same `boom` system panics again).
+        assert!(app.update_guarded().is_err());
+    }
+
+    #[test]
+    fn update_guarded_returns_ok_for_clean_tick() {
+        fn increment(mut c: ResMut<Counter>) {
+            c.value += 1;
+        }
+
+        let mut app = App::new();
+        app.add_resource(Counter { value: 0 });
+        app.add_system(Phase::Update, increment);
+        app.update_guarded().expect("a clean tick returns Ok");
         assert_eq!(app.world.resource::<Counter>().value, 1);
     }
 

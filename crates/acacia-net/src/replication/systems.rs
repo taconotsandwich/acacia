@@ -28,8 +28,7 @@ use crate::NetInbox;
 // replicated row on every tick, even when the row's per-slot tick had not
 // advanced (i.e. the row was unchanged since the last sync). The W8
 // stress harness measured this as the dominant cost at N=8 K=500
-// (server tick 26.5ms median, 43ms p95 vs 33.3ms budget; see
-// `samples/net-stress/RESULTS.md`).
+// (server tick 26.5ms median, 43ms p95 vs 33.3ms budget).
 //
 // Strategy: cache `encode_full(ptr)` keyed by `(Entity, ComponentTypeId)`.
 // Invalidate when the per-slot tick column reports a newer tick than the

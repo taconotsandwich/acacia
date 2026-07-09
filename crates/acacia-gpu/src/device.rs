@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use acacia_ecs::Resource;
 
 use crate::error::GpuError;
+use crate::surface::Surface;
 
 /// Fixed capacity of bindless `binding_array<texture_2d<f32>>` declarations
 /// (spec task #15). The device raises `max_sampled_textures_per_shader_stage`
@@ -31,17 +32,63 @@ impl Resource for GpuDevice {}
 
 impl GpuDevice {
     pub fn new(compatible_surface: Option<&wgpu::Surface<'_>>) -> Result<Self, GpuError> {
+        pollster::block_on(Self::new_async(compatible_surface))
+    }
+
+    pub async fn new_async(
+        compatible_surface: Option<&wgpu::Surface<'_>>,
+    ) -> Result<Self, GpuError> {
+        let instance = Self::new_instance();
+        let adapter = Self::select_adapter_async(&instance, compatible_surface).await?;
+        Self::new_with_instance_and_adapter(instance, adapter).await
+    }
+
+    pub async fn new_async_with_surface<'window>(
+        target: impl Into<wgpu::SurfaceTarget<'window>>,
+        width: u32,
+        height: u32,
+    ) -> Result<(Self, Surface<'window>), GpuError> {
+        let instance = Self::new_instance();
+        let raw_surface = instance.create_surface(target)?;
+        let adapter = Self::select_adapter_async(&instance, Some(&raw_surface)).await?;
+        let gpu = Self::new_with_instance_and_adapter(instance, adapter).await?;
+        let surface = Surface::from_existing(&gpu, raw_surface, width, height)?;
+        Ok((gpu, surface))
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub async fn new_async_with_html_canvas(
+        canvas: web_sys::HtmlCanvasElement,
+        width: u32,
+        height: u32,
+    ) -> Result<(Self, Surface<'static>), GpuError> {
+        Self::new_async_with_surface(wgpu::SurfaceTarget::Canvas(canvas), width, height).await
+    }
+
+    fn new_instance() -> wgpu::Instance {
         let backends = wgpu::Backends::PRIMARY;
 
-        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+        // Validation layers are not packaged in the APK, and the emulator's
+        // guest Vulkan driver (`vulkan.ranchu.so`) segfaults inside
+        // `vkSetDebugUtilsObjectNameEXT` when wgpu labels objects, so disable
+        // the debug/validation instance flags on Android. Every other platform
+        // keeps wgpu's build-config default (validation on in debug builds).
+        #[cfg(target_os = "android")]
+        let flags = wgpu::InstanceFlags::empty();
+        #[cfg(not(target_os = "android"))]
+        let flags = wgpu::InstanceFlags::default();
+
+        wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends,
+            flags,
             ..Default::default()
-        });
+        })
+    }
 
-        // Reject software renderers (e.g. lavapipe, SwiftShader) which are
-        // extremely slow and burn CPU. Prefer discrete/integrated hardware.
-        let adapter = Self::select_adapter(&instance, compatible_surface)?;
-
+    async fn new_with_instance_and_adapter(
+        instance: wgpu::Instance,
+        adapter: wgpu::Adapter,
+    ) -> Result<Self, GpuError> {
         let info = adapter.get_info();
         tracing::info!(
             "GPU adapter: {} ({:?}, {:?})",
@@ -55,13 +102,14 @@ impl GpuDevice {
 
         let requested_features = Self::required_features() | Self::optional_features(&adapter);
 
-        let (device, queue) =
-            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor {
                 label: Some("acacia"),
                 required_features: requested_features,
                 required_limits: Self::required_limits(&adapter),
                 ..Default::default()
-            }))?;
+            })
+            .await?;
 
         device.set_device_lost_callback(move |_reason, _msg| {
             device_lost_clone.store(true, Ordering::Release);
@@ -172,6 +220,19 @@ impl GpuDevice {
             .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION)
     }
 
+    /// Whether the device can sample `texture_depth_cube_array` with a
+    /// `sampler_comparison`, both required by the deferred-lighting
+    /// `HAS_SHADOWS` shader variants (point-light shadow cube arrays + PCF
+    /// comparison sampling). The iOS Simulator and some low-end GPUs lack the
+    /// `CUBE_ARRAY_TEXTURES` / `COMPARISON_SAMPLERS` downlevel flags; on those
+    /// the engine skips building the shadow lighting variants and renders point
+    /// lights without shadows. Real iOS devices and desktop Metal advertise both.
+    pub fn supports_cube_array_shadows(&self) -> bool {
+        let flags = self.adapter.get_downlevel_capabilities().flags;
+        flags.contains(wgpu::DownlevelFlags::CUBE_ARRAY_TEXTURES)
+            && flags.contains(wgpu::DownlevelFlags::COMPARISON_SAMPLERS)
+    }
+
     /// Whether count-buffer variants of multi-draw indirect calls are enabled.
     pub fn supports_multi_draw_indirect_count(&self) -> bool {
         self.features
@@ -217,22 +278,26 @@ impl GpuDevice {
 
     /// Enumerate adapters, prefer discrete > integrated > other, reject
     /// software fallback.
-    fn select_adapter(
+    async fn select_adapter_async(
         instance: &wgpu::Instance,
         compatible_surface: Option<&wgpu::Surface<'_>>,
     ) -> Result<wgpu::Adapter, GpuError> {
-        let hint_adapter =
-            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        let hint_adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
                 compatible_surface,
                 force_fallback_adapter: false,
-            }));
+            })
+            .await;
 
         match hint_adapter {
             Ok(a) if a.get_info().device_type != wgpu::DeviceType::Cpu => Ok(a),
+            #[cfg(target_arch = "wasm32")]
+            _ => Err(GpuError::NoAdapter),
+            #[cfg(not(target_arch = "wasm32"))]
             _ => {
                 let mut all: Vec<wgpu::Adapter> =
-                    pollster::block_on(instance.enumerate_adapters(wgpu::Backends::PRIMARY));
+                    instance.enumerate_adapters(wgpu::Backends::PRIMARY).await;
                 all.sort_by_key(|a| match a.get_info().device_type {
                     wgpu::DeviceType::DiscreteGpu => 0,
                     wgpu::DeviceType::IntegratedGpu => 1,
@@ -240,9 +305,29 @@ impl GpuDevice {
                     wgpu::DeviceType::Other => 3,
                     wgpu::DeviceType::Cpu => 4,
                 });
-                all.into_iter()
-                    .find(|a| a.get_info().device_type != wgpu::DeviceType::Cpu)
-                    .ok_or(GpuError::NoAdapter)
+                if let Some(hw) = all
+                    .iter()
+                    .position(|a| a.get_info().device_type != wgpu::DeviceType::Cpu)
+                {
+                    return Ok(all.swap_remove(hw));
+                }
+                // No hardware adapter exists. On Android the only Vulkan device
+                // may be a software rasterizer -- notably the SwiftShader-backed
+                // emulator, whose adapter reports as `Cpu`. There a slow rendered
+                // frame beats a black screen, and real devices always expose a
+                // hardware Vulkan GPU so this path is emulator-only. Every other
+                // platform keeps rejecting software fallbacks so a broken GPU
+                // driver fails loudly instead of silently dropping to llvmpipe.
+                #[cfg(target_os = "android")]
+                if let Some(software) = all.into_iter().next() {
+                    tracing::warn!(
+                        "no hardware GPU adapter found; falling back to software \
+                         rendering on '{}'",
+                        software.get_info().name
+                    );
+                    return Ok(software);
+                }
+                Err(GpuError::NoAdapter)
             }
         }
     }
@@ -258,6 +343,9 @@ impl GpuDevice {
         let supported = adapter.features();
         for feature in [
             wgpu::Features::TIMESTAMP_QUERY,
+            // Allows writing timestamps directly on the command encoder (between
+            // render passes), which the profiler's per-pass GPU timing uses.
+            wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS,
             wgpu::Features::FLOAT32_FILTERABLE,
             wgpu::Features::TEXTURE_FORMAT_16BIT_NORM,
             wgpu::Features::TEXTURE_COMPRESSION_BC,
@@ -367,6 +455,21 @@ mod tests {
             downlevel
                 .flags
                 .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION),
+        );
+    }
+
+    #[test]
+    fn supports_cube_array_shadows_matches_downlevel_flags() {
+        let Some(gpu) = try_init_gpu() else { return };
+        let downlevel = gpu.adapter().get_downlevel_capabilities();
+        assert_eq!(
+            gpu.supports_cube_array_shadows(),
+            downlevel
+                .flags
+                .contains(wgpu::DownlevelFlags::CUBE_ARRAY_TEXTURES)
+                && downlevel
+                    .flags
+                    .contains(wgpu::DownlevelFlags::COMPARISON_SAMPLERS),
         );
     }
 

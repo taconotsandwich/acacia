@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use acacia_gpu::{
-    BufferDescriptor, BufferHandle, BufferStore, GpuDevice, TextureDescriptor, TextureHandle,
-    TexturePool, TextureStore,
+    BufferDescriptor, BufferHandle, BufferPool, BufferStore, GpuDevice, TextureDescriptor,
+    TextureHandle, TexturePool, TextureStore,
 };
 
 use crate::compile::CompiledGraph;
@@ -33,6 +33,7 @@ impl ResourceAllocations {
         compiled: &CompiledGraph,
         graph: &RenderGraph,
         pool: &mut TexturePool,
+        buffer_pool: &mut BufferPool,
         textures: &mut TextureStore,
         buffers: &mut BufferStore,
         gpu: &GpuDevice,
@@ -106,7 +107,8 @@ impl ResourceAllocations {
                     }
                 }
                 VirtualResourceDesc::Buffer { usage, size } => {
-                    let handle = buffers.create(
+                    let handle = buffer_pool.acquire(
+                        buffers,
                         gpu,
                         &BufferDescriptor {
                             label: &resource.name,
@@ -177,16 +179,15 @@ impl ResourceAllocations {
     /// Release a single resource back to the pool or release its handle.
     /// Imported textures are not owned by the graph and are not released.
     ///
-    /// Buffers are released via `release_handle` rather than `destroy` so
-    /// that bind groups recorded in the in-flight command encoder still
-    /// reference a live wgpu buffer at submit time. wgpu's internal ref
-    /// counting frees the buffer once all references drop (e.g. after the
-    /// frame submission completes).
+    /// Buffers are returned to the render graph buffer pool. Graph lifetimes
+    /// guarantee a transient buffer is not released until its last pass use, so
+    /// a later acquire may reuse the same physical buffer without overlapping
+    /// uses in the command stream.
     pub fn release(
         &mut self,
         res_id: VirtualResourceId,
         pool: &mut TexturePool,
-        buffers: &mut BufferStore,
+        buffer_pool: &mut BufferPool,
     ) {
         if let Some(physical) = self.map.remove(&res_id) {
             match physical {
@@ -200,7 +201,7 @@ impl ResourceAllocations {
                     }
                 }
                 PhysicalResource::Buffer(handle) => {
-                    let _ = buffers.release_handle(handle);
+                    buffer_pool.release(handle);
                 }
                 PhysicalResource::Imported(_) => {
                     // Imported textures are not owned by the graph
@@ -210,9 +211,8 @@ impl ResourceAllocations {
     }
 
     /// Release all remaining pool-allocated resources back to the pool.
-    /// Releases buffer handles via `release_handle` (see [`Self::release`]).
     /// This handles imported resources and any resources not yet released.
-    pub fn release_all(self, pool: &mut TexturePool, buffers: &mut BufferStore) {
+    pub fn release_all(self, pool: &mut TexturePool, buffer_pool: &mut BufferPool) {
         for (_, physical) in self.map {
             match physical {
                 PhysicalResource::Texture {
@@ -225,7 +225,7 @@ impl ResourceAllocations {
                     }
                 }
                 PhysicalResource::Buffer(handle) => {
-                    let _ = buffers.release_handle(handle);
+                    buffer_pool.release(handle);
                 }
                 PhysicalResource::Imported(_) => {
                     // Imported textures are not owned by the graph
@@ -355,6 +355,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
 
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_pass("test", |b| {
@@ -372,6 +373,7 @@ mod tests {
             &compiled,
             &graph,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             gpu,
@@ -380,7 +382,7 @@ mod tests {
 
         let color_id = graph.resource_names["color"];
         assert!(allocs.texture_handle(color_id).is_some());
-        allocs.release_all(&mut pool, &mut buffers);
+        allocs.release_all(&mut pool, &mut buffer_pool);
     }
 
     #[test]
@@ -389,6 +391,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
 
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_pass("bloom", |b| {
@@ -406,6 +409,7 @@ mod tests {
             &compiled,
             &graph,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             gpu,
@@ -414,7 +418,7 @@ mod tests {
 
         let bloom_id = graph.resource_names["bloom_out"];
         assert!(allocs.texture_handle(bloom_id).is_some());
-        allocs.release_all(&mut pool, &mut buffers);
+        allocs.release_all(&mut pool, &mut buffer_pool);
     }
 
     #[test]
@@ -423,6 +427,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
 
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_pass("shadow", |b| {
@@ -440,6 +445,7 @@ mod tests {
             &compiled,
             &graph,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             gpu,
@@ -448,7 +454,7 @@ mod tests {
 
         let shadow_id = graph.resource_names["shadow_map"];
         assert!(allocs.texture_handle(shadow_id).is_some());
-        allocs.release_all(&mut pool, &mut buffers);
+        allocs.release_all(&mut pool, &mut buffer_pool);
     }
 
     #[test]
@@ -457,6 +463,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
 
         let mut graph = RenderGraph::new(1920, 1080);
         graph.set_sample_count(4);
@@ -471,6 +478,7 @@ mod tests {
             &compiled,
             &graph,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             gpu,
@@ -488,7 +496,7 @@ mod tests {
         assert_eq!(textures.sample_count(depth_attachment).unwrap(), 4);
         assert_eq!(allocs.resolve_target_handle(hdr_id), Some(hdr_sampled));
 
-        allocs.release_all(&mut pool, &mut buffers);
+        allocs.release_all(&mut pool, &mut buffer_pool);
     }
 
     #[test]
@@ -497,6 +505,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
 
         let mut graph = RenderGraph::new(1920, 1080);
         graph.set_sample_count(4);
@@ -510,6 +519,7 @@ mod tests {
             &compiled,
             &graph,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             gpu,
@@ -524,7 +534,7 @@ mod tests {
         assert_eq!(textures.sample_count(bloom_attachment).unwrap(), 1);
         assert_eq!(allocs.resolve_target_handle(bloom_id), None);
 
-        allocs.release_all(&mut pool, &mut buffers);
+        allocs.release_all(&mut pool, &mut buffer_pool);
     }
 
     #[test]
@@ -533,6 +543,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
 
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_compute_pass("cluster", |b| {
@@ -554,6 +565,7 @@ mod tests {
             &compiled,
             &graph,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             gpu,
@@ -565,7 +577,63 @@ mod tests {
             Some(PhysicalResource::Buffer(_)) => {}
             other => panic!("expected Buffer, got {other:?}"),
         }
-        allocs.release_all(&mut pool, &mut buffers);
+        allocs.release_all(&mut pool, &mut buffer_pool);
+    }
+
+    #[test]
+    fn buffer_allocation_reuses_buffer_pool() {
+        let Some(gpu) = try_init_gpu() else { return };
+        let mut textures = TextureStore::new();
+        let mut buffers = BufferStore::new();
+        let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
+
+        let mut graph = RenderGraph::new(1920, 1080);
+        graph.add_compute_pass("cluster", |b| {
+            b.write_buffer("clusters", wgpu::BufferUsages::STORAGE, 4096);
+        });
+        graph.add_pass("lighting", |b| {
+            b.read_buffer("clusters");
+            b.write_color("hdr", wgpu::TextureFormat::Rgba16Float);
+        });
+        graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+        graph.add_pass("out", |b| {
+            b.read("hdr");
+            b.write_to("swap");
+        });
+        graph.set_output("swap");
+        let cluster_id = graph.resource_names["clusters"];
+        let compiled = graph.compile().unwrap();
+
+        let allocs = ResourceAllocations::allocate(
+            &compiled,
+            &graph,
+            &mut pool,
+            &mut buffer_pool,
+            &mut textures,
+            &mut buffers,
+            gpu,
+        )
+        .unwrap();
+        let first = allocs.buffer_handle(cluster_id).unwrap();
+        assert_eq!(buffer_pool.in_use_count(), 1);
+        allocs.release_all(&mut pool, &mut buffer_pool);
+        assert_eq!(buffer_pool.in_use_count(), 0);
+        assert_eq!(buffer_pool.available_count(), 1);
+
+        let allocs = ResourceAllocations::allocate(
+            &compiled,
+            &graph,
+            &mut pool,
+            &mut buffer_pool,
+            &mut textures,
+            &mut buffers,
+            gpu,
+        )
+        .unwrap();
+        let second = allocs.buffer_handle(cluster_id).unwrap();
+        assert_eq!(first, second);
+        allocs.release_all(&mut pool, &mut buffer_pool);
     }
 
     #[test]
@@ -574,6 +642,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
 
         // Create a real texture to import
         let imported_handle = textures.create(
@@ -606,6 +675,7 @@ mod tests {
             &compiled,
             &graph,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             gpu,
@@ -617,7 +687,7 @@ mod tests {
             Some(PhysicalResource::Imported(h)) => assert_eq!(*h, imported_handle),
             other => panic!("expected Imported, got {other:?}"),
         }
-        allocs.release_all(&mut pool, &mut buffers);
+        allocs.release_all(&mut pool, &mut buffer_pool);
     }
 
     #[test]
@@ -626,6 +696,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
 
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_pass("test", |b| {
@@ -643,6 +714,7 @@ mod tests {
             &compiled,
             &graph,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             gpu,
@@ -650,7 +722,7 @@ mod tests {
         .unwrap();
 
         assert_eq!(pool.in_use_count(), 1);
-        allocs.release_all(&mut pool, &mut buffers);
+        allocs.release_all(&mut pool, &mut buffer_pool);
         assert_eq!(pool.in_use_count(), 0);
         assert_eq!(pool.available_count(), 1);
     }
@@ -661,6 +733,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
 
         let mut graph = RenderGraph::new(1920, 1080);
         graph.add_pass("writer", |b| {
@@ -690,6 +763,7 @@ mod tests {
             &compiled,
             &graph,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             gpu,

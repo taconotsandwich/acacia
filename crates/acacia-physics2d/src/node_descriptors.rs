@@ -46,7 +46,7 @@ pub fn register_rigidbody_descriptor_2d(registry: &mut NodeComponentRegistry) {
                 ),
                 field("ccd_enabled", "CCD Enabled", desc::FieldType::Bool),
                 field("mass_override", "Mass Override", desc::FieldType::F32),
-                field("world", "World", desc::FieldType::U32),
+                layer_mask_field("world", "World"),
                 field(
                     "interpolation",
                     "Interpolation",
@@ -65,7 +65,7 @@ pub fn register_layers2d_descriptor_2d(registry: &mut NodeComponentRegistry) {
         physics2d_descriptor(
             "Layers2D",
             "Layers 2D",
-            vec![field("bits", "Bits", desc::FieldType::U32)],
+            vec![layer_mask_field("bits", "Bits")],
         ),
     );
 }
@@ -114,7 +114,7 @@ pub fn register_character_controller_descriptor_2d(registry: &mut NodeComponentR
                 field("slope_limit", "Slope Limit", desc::FieldType::F32),
                 field("step_height", "Step Height", desc::FieldType::F32),
                 field("snap_to_ground", "Snap To Ground", desc::FieldType::F32),
-                field("layers", "Layers", desc::FieldType::U32),
+                layer_mask_field("layers", "Layers"),
                 field("max_iterations", "Max Iterations", desc::FieldType::U32),
             ],
         ),
@@ -200,15 +200,30 @@ fn physics2d_descriptor(
     display_name: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
+    let display_name = dimensioned_component_display_name(name, display_name);
     let mut descriptor = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new(format!("acacia.physics2d.{name}")).unwrap(),
         name,
         display_name,
         desc::ComponentCategory::Physics,
         desc::ComponentClassification::authoring(),
+        // The 2D physics family (colliders, rigidbody, character controller,
+        // collision layers) simulates in 2D world space.
+        desc::ComponentDimension::Requires2D,
     );
     descriptor.fields = fields;
     descriptor
+}
+
+fn dimensioned_component_display_name(
+    name: &'static str,
+    display_name: &'static str,
+) -> &'static str {
+    if name.ends_with("2D") || name.ends_with("3D") {
+        name
+    } else {
+        display_name
+    }
 }
 
 fn field(
@@ -217,6 +232,18 @@ fn field(
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
     desc::FieldDescriptor::new(name, display_name, ty)
+}
+
+/// A `u32` collision-layer mask. The `Flags` attribute marks the field as a
+/// 32-bit bitmask so the inspector renders the layer-mask checklist (decoding
+/// authored layer names) instead of a raw integer field. The same attribute
+/// name backs the C# `[Flags]` script-field mapping, so both share one widget.
+fn layer_mask_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
+    let mut descriptor = field(name, display_name, desc::FieldType::U32);
+    descriptor
+        .attributes
+        .push(desc::FieldAttribute::marker("Flags"));
+    descriptor
 }
 
 fn custom_ref(key: &'static str) -> desc::FieldType {

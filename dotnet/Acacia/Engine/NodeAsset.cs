@@ -1,9 +1,9 @@
-using System.Numerics;
 using System.Threading;
 
 namespace Acacia.Engine;
 
 /// <summary>A loaded node asset. Loading does not create live nodes.</summary>
+[AssetCatalogType("Node")]
 public sealed class NodeAsset : Asset, IDisposable
 {
     private readonly bool _ownsHandle;
@@ -63,11 +63,11 @@ public sealed class NodeAsset : Asset, IDisposable
     public Node Spawn(SpawnOptions options = default)
     {
         EnsureNotDisposed();
-        if (options.WorldPose is { } worldPose)
-            RuntimeReferenceGuards.RequireNodePose(worldPose, nameof(options.WorldPose));
+        var rootDimension = GetRootDimension();
+        options.ValidatePlacementForRoot(rootDimension, nameof(options));
         options.Parent?.EnsureAlive();
 
-        var node = SpawnLoadedAsset(options.WorldPose);
+        var node = SpawnLoadedAsset();
         World.ApplySpawnOptions(node, options);
         return node;
     }
@@ -98,13 +98,12 @@ public sealed class NodeAsset : Asset, IDisposable
         _disposed = true;
     }
 
-    private Node SpawnLoadedAsset(NodePose? worldPose)
+    private Node SpawnLoadedAsset()
     {
-        var pose = worldPose ?? NodePose.Identity;
-        Entity entity = NativeMethods.acacia_node_asset_instantiate(_handle, ToFfiTransform(pose));
+        Entity entity = NativeMethods.acacia_node_asset_instantiate(_handle, ToFfiTransform(NodePose.Identity), 0);
         if (entity.Bits == 0)
             throw new InvalidOperationException(NativeErrors.Describe("Node asset spawn failed."));
-        return new Node(entity);
+        return Node.FromEntity(entity);
     }
 
     private void EnsureNotDisposed()
@@ -113,11 +112,24 @@ public sealed class NodeAsset : Asset, IDisposable
             throw new ObjectDisposedException(nameof(NodeAsset));
     }
 
+    private unsafe NodeDimension GetRootDimension()
+    {
+        byte dimension;
+        var status = NativeMethods.acacia_node_asset_root_dimension(_handle, (IntPtr)(&dimension));
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Node asset root dimension failed", status));
+
+        var nodeDimension = (NodeDimension)dimension;
+        if (!Enum.IsDefined(nodeDimension))
+            throw new InvalidOperationException($"Native node asset root dimension returned invalid value {dimension}.");
+        return nodeDimension;
+    }
+
     private static FfiTransform3D ToFfiTransform(NodePose pose)
     {
-        Vector3 position = pose.Position;
-        Quaternion rotation = pose.Rotation;
-        Vector3 scale = pose.Scale;
+        System.Numerics.Vector3 position = pose.Position;
+        System.Numerics.Quaternion rotation = pose.Rotation;
+        System.Numerics.Vector3 scale = pose.Scale;
         return new FfiTransform3D
         {
             Position = new Vec3 { X = position.X, Y = position.Y, Z = position.Z },

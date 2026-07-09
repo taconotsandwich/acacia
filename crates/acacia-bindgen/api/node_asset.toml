@@ -15,10 +15,20 @@ params = [
 doc = "Unload a node asset handle."
 
 [[functions]]
+name = "acacia_node_asset_root_dimension"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_dimension", type = "*mut u8" },
+]
+doc = "Get the single reusable-node-asset root dimension. Writes the NodeDimension wire code to out_dimension."
+
+[[functions]]
 name = "acacia_node_asset_instantiate"
 returns = "Entity"
 params = [
     { name = "handle", type = "u64" },
     { name = "transform", type = "Transform3D" },
+    { name = "has_transform", type = "u8" },
 ]
-doc = "Instantiate a node asset at the given 3D transform."
+doc = "Instantiate a node asset. When has_transform is non-zero the 3D root transform places the root (a 3D-rooted-asset affordance); when zero no root placement is requested and the asset spawns at its authored transforms."

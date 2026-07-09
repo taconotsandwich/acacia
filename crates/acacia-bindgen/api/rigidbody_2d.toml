@@ -83,6 +83,26 @@ params = [
 doc = "Apply an instant torque impulse to the rigidbody (scalar in 2D)."
 
 [[functions]]
+name = "acacia_rigidbody2d_apply_force_at_point"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "force", type = "*const Vec2" },
+    { name = "point", type = "*const Vec2" },
+]
+doc = "Apply a continuous force at a world-space point on the 2D rigidbody."
+
+[[functions]]
+name = "acacia_rigidbody2d_apply_impulse_at_point"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "impulse", type = "*const Vec2" },
+    { name = "point", type = "*const Vec2" },
+]
+doc = "Apply an instant impulse at a world-space point on the 2D rigidbody."
+
+[[functions]]
 name = "acacia_rigidbody2d_get_linear_velocity"
 returns = "StatusCode"
 params = [

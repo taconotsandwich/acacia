@@ -2,9 +2,10 @@ namespace Acacia.Engine;
 
 /// <summary>
 /// A packed sprite atlas loaded through the AssetServer. Mirrors
-/// <c>acacia_sprite::sprite_asset::TextureAtlas</c>; provides name-based
+/// <c>acacia_render2d::sprite_asset::TextureAtlas</c>; provides name-based
 /// lookup of the contained <see cref="Sprite"/> frames.
 /// </summary>
+[AssetCatalogType("TextureAtlas")]
 public sealed class TextureAtlas : Asset
 {
     private readonly AssetServerAssetState _state;

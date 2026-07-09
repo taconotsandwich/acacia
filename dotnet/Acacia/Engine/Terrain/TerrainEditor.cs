@@ -16,12 +16,11 @@
 // ## FFI wiring
 //
 // Each method dispatches to one of the `acacia_terrain_editor_*`
-// FFI exports declared in `NativeMethodsTerrain.cs`, which in turn
-// run the matching Rust authoring tool against the per-tile
-// `TerrainTileData` asset and mark the tile's `dirty_region`. The
-// FFI is responsible for walking the terrain's loaded tiles,
-// dispatching against each one whose footprint overlaps the brush,
-// and updating the upload-system handshake.
+// generated FFI exports, which in turn run the matching Rust authoring
+// tool against the per-tile `TerrainTileData` asset and mark the tile's
+// `dirty_region`. The FFI is responsible for walking the terrain's
+// loaded tiles, dispatching against each one whose footprint overlaps
+// the brush, and updating the upload-system handshake.
 #nullable enable
 using System;
 using System.Numerics;
@@ -199,7 +198,7 @@ public static class TerrainEditor
         terrain.EnsureAttached();
         EnsureEditMode();
         var status = NativeMethods.acacia_terrain_editor_set_hole(
-            terrain.Entity.Inner, position.X, position.Z, radius, isHole);
+            terrain.Entity.Inner, position.X, position.Z, radius, isHole ? (byte)1 : (byte)0);
         ThrowIfFfiFailed(status, nameof(SetHole));
     }
 

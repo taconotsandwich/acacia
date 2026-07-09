@@ -1,0 +1,142 @@
+use std::path::Path;
+
+#[cfg(test)]
+use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
+
+use crate::error::BuildError as CliError;
+use crate::platform::{BuildProfile, TargetPlatform};
+
+#[path = "build/assets.rs"]
+mod assets;
+#[path = "build/browser_wasm.rs"]
+mod browser_wasm;
+#[path = "build/bundle_step.rs"]
+mod bundle_step;
+#[path = "build/cargo_jobs.rs"]
+mod cargo_jobs;
+#[path = "build/content_group_assets.rs"]
+mod content_group_assets;
+#[path = "build/content_group_format.rs"]
+mod content_group_format;
+#[path = "build/content_groups.rs"]
+mod content_groups;
+#[path = "build/context.rs"]
+mod context;
+#[path = "build/engine_paths.rs"]
+mod engine_paths;
+#[path = "build/fs.rs"]
+mod fs;
+#[path = "build/managed.rs"]
+mod managed;
+#[path = "build/managed_coreclr.rs"]
+mod managed_coreclr;
+#[path = "build/managed_field_scanner.rs"]
+mod managed_field_scanner;
+#[path = "build/managed_msbuild.rs"]
+mod managed_msbuild;
+#[path = "build/managed_packages.rs"]
+mod managed_packages;
+#[path = "build/managed_source_generator.rs"]
+mod managed_source_generator;
+#[path = "build/native_plugins.rs"]
+mod native_plugins;
+#[path = "build/package_dependencies.rs"]
+mod package_dependencies;
+#[path = "build/packages.rs"]
+mod packages;
+#[path = "build/runtime.rs"]
+mod runtime;
+#[path = "build/runtime_manifest.rs"]
+mod runtime_manifest;
+#[path = "build/runtime_stage.rs"]
+mod runtime_stage;
+#[path = "build/runtime_toolchain.rs"]
+mod runtime_toolchain;
+#[path = "build/wasm.rs"]
+mod wasm;
+#[path = "build/web_boot.rs"]
+mod web_boot;
+#[path = "build/web_bridge.rs"]
+mod web_bridge;
+#[path = "build/web_bundle.rs"]
+mod web_bundle;
+#[path = "build/web_managed.rs"]
+mod web_managed;
+use assets::{
+    reset_build_data_dir, step_generate_project_audio_buses, step_import,
+    step_merge_package_assets, step_pack_nodes,
+};
+#[cfg(test)]
+use browser_wasm::clean_browser_wasm_publish_cache;
+use bundle_step::step_bundle;
+use content_groups::{step_generate_catalog, step_pack_content_groups};
+use context::validate_platform_build_package;
+pub use context::BuildContext;
+use engine_paths::{resolve_engine_paths, workspace_root};
+#[cfg(test)]
+use fs::{copy_dir_recursive, walk_files};
+use managed::step_compile_csharp;
+#[cfg(test)]
+use managed_msbuild::msbuild_property_arg;
+#[cfg(test)]
+use managed_source_generator::inject_source_generator_targets_with_extra_compile;
+use native_plugins::step_build_native_plugins;
+use packages::step_resolve_packages;
+use runtime::step_compile_runtime;
+#[cfg(test)]
+use runtime::{
+    runtime_cargo_features_for_build, runtime_cargo_subcommand, runtime_cargo_target_args,
+};
+use runtime_manifest::{step_copy_project_settings, step_write_runtime_manifest};
+#[cfg(test)]
+use runtime_stage::prune_non_runtime_script_artifacts;
+use runtime_stage::step_link;
+#[cfg(test)]
+use wasm::locked_wasm_bindgen_version_from_str;
+#[cfg(test)]
+use web_boot::write_dotnet_boot_config;
+#[cfg(test)]
+use web_bridge::emit_web_browser_exports_cs;
+#[cfg(test)]
+use web_bundle::{copy_web_public_assets, write_web_bundle_files};
+
+pub fn cmd_build(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    headless: bool,
+) -> Result<(), CliError> {
+    let mut ctx = BuildContext::new_with_headless(project_dir, profile, target, headless)?;
+    validate_platform_build_package(ctx.target, &ctx.engine_packages)?;
+
+    eprintln!(
+        "building {} for {} ({}{})",
+        ctx.manifest.project.name,
+        ctx.target.as_str(),
+        ctx.profile.cargo_profile(),
+        if ctx.headless { ", headless" } else { "" },
+    );
+
+    step_resolve_packages(&mut ctx)?;
+    reset_build_data_dir(&ctx)?;
+    step_import(&ctx)?;
+    step_merge_package_assets(&ctx)?;
+    step_pack_nodes(&ctx)?;
+    step_pack_content_groups(&ctx)?;
+    step_generate_catalog(&ctx)?;
+    step_build_native_plugins(&mut ctx)?;
+    step_write_runtime_manifest(&ctx)?;
+    step_copy_project_settings(&ctx)?;
+    step_generate_project_audio_buses(&ctx)?;
+    let scripts_dir = step_compile_csharp(&ctx)?;
+    let runtime_dir = step_compile_runtime(&ctx)?;
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir)?;
+    step_bundle(&ctx, &linked_dir)?;
+
+    eprintln!("build output: {}", ctx.build_dir.display());
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "build/tests.rs"]
+mod tests;

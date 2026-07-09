@@ -1,0 +1,275 @@
+use crate::state::EditorState;
+
+use super::paths::{
+    is_ui_document_path, open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
+    source_path_from_registry_path, write_project_file_atomically,
+};
+use super::{
+    asset_entries_from_registry, import_project_file, load_asset_registry, normalize_asset_stem,
+    read_asset_registry, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
+    EditorProjectError, ProjectImportOptions,
+};
+
+#[path = "ui_authoring/styles.rs"]
+mod styles;
+
+pub use styles::{
+    edit_ui_document_stylesheet_field_journaled, set_ui_document_style_property_journaled,
+};
+
+/// Default markup for a freshly created UI document. Valid HTML-style markup that
+/// `acacia_ui::parse_ui_document` parses into a panel with a label and a button.
+/// Every element carries the editor's stable `data-acacia-id` so the Inspector
+/// can expose an authoring hierarchy without deriving ids from order or tags.
+const DEFAULT_UI_DOCUMENT: &str = "<html>\n  <head>\n    <style>\n      #panel-root { padding: 12px; }\n      #title { font-size: 18px; }\n    </style>\n  </head>\n  <body>\n    <panel data-acacia-id=\"panel-root\" id=\"panel-root\" class=\"root\">\n      <label data-acacia-id=\"title\" id=\"title\">New Document</label>\n      <button data-acacia-id=\"button\" id=\"button\">Click</button>\n    </panel>\n  </body>\n</html>\n";
+
+/// Create a UI document asset at `assets/ui/<name>.html` from the default
+/// template and reconcile it into the registry. Returns the project-relative
+/// path. The runtime loads UI markup via the UIDocument loader; the editor only
+/// needs the file plus a registry record.
+pub fn create_ui_document_asset(
+    state: &mut EditorState,
+    name: &str,
+) -> Result<String, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let stem = normalize_asset_stem(name)?;
+    let relative_path = format!("assets/ui/{stem}.html");
+    let document_path = project_dir.join(&relative_path);
+    if document_path.exists() {
+        return Err(EditorProjectError::AssetPathExists(
+            document_path.display().to_string(),
+        ));
+    }
+    if let Some(parent) = document_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&document_path, DEFAULT_UI_DOCUMENT)?;
+    state.set_assets(load_asset_registry(&project_dir)?);
+    state.report_info(format!("Created UI document {stem}."), "assets");
+    Ok(relative_path)
+}
+
+/// Edit one field of a stable UI document element and journal the file rewrite
+/// for undo/redo. The element is identified only by `data-acacia-id`; missing ids
+/// or duplicate ids are hard errors rather than compatibility fallbacks.
+pub fn edit_ui_document_element_field_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+    element_id: &str,
+    field: &str,
+    value: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let id = parse_asset_id(asset_id)?;
+    let entry = registry
+        .lookup(id)
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+
+    let source_path = source_path_from_registry_path(&entry.path);
+    if !is_ui_document_path(&source_path) {
+        return Err(EditorProjectError::NotEditableUiDocument(
+            asset_id.to_string(),
+        ));
+    }
+    let source_file = resolve_asset_source_file(&project_dir, &source_path)?
+        .ok_or_else(|| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
+
+    let before_bytes = std::fs::read(&source_file)?;
+    let markup = String::from_utf8(before_bytes.clone())
+        .map_err(|_| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
+    let after_markup =
+        crate::ui_document::edit_ui_element_field(&markup, element_id, field, value)?;
+    let after_bytes = after_markup.into_bytes();
+    let label = format!("Edit UI document {asset_id}.{element_id}.{field}");
+    let registry_toml = registry.to_toml()?;
+
+    if after_bytes == before_bytes {
+        return Ok(AssetFilesystemOperation {
+            label,
+            project_dir,
+            before_registry_toml: registry_toml.clone(),
+            after_registry_toml: registry_toml,
+            moves: Vec::new(),
+            rewrites: Vec::new(),
+        });
+    }
+
+    write_project_file_atomically(&source_file, &after_bytes)?;
+    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+
+    state.replace_assets_undoable(
+        label.clone(),
+        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+    );
+    state.report_info(format!("Edited UI element {element_id}.{field}."), "ui");
+
+    Ok(AssetFilesystemOperation {
+        label,
+        project_dir,
+        before_registry_toml: registry_toml.clone(),
+        after_registry_toml: registry_toml,
+        moves: Vec::new(),
+        rewrites: vec![AssetFileRewrite {
+            file: source_file.clone(),
+            reimport_file: source_file,
+            asset_id: id,
+            created: false,
+            before_bytes,
+            after_bytes,
+        }],
+    })
+}
+
+/// Insert one authored UI element template into a UIDocument source file and
+/// journal the rewrite for undo/redo. `parent_element_id == ""` inserts under
+/// the document body; otherwise the parent is resolved by required
+/// `data-acacia-id`.
+pub fn insert_ui_document_element_template_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+    parent_element_id: &str,
+    template_key: &str,
+) -> Result<(AssetFilesystemOperation, String), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let id = parse_asset_id(asset_id)?;
+    let entry = registry
+        .lookup(id)
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+
+    let source_path = source_path_from_registry_path(&entry.path);
+    if !is_ui_document_path(&source_path) {
+        return Err(EditorProjectError::NotEditableUiDocument(
+            asset_id.to_string(),
+        ));
+    }
+    let source_file = resolve_asset_source_file(&project_dir, &source_path)?
+        .ok_or_else(|| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
+
+    let before_bytes = std::fs::read(&source_file)?;
+    let markup = String::from_utf8(before_bytes.clone())
+        .map_err(|_| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
+    let (after_markup, inserted_id) =
+        crate::ui_document::insert_ui_element_template(&markup, parent_element_id, template_key)?;
+    let after_bytes = after_markup.into_bytes();
+    let label = format!("Insert UI document {asset_id}.{inserted_id}");
+    let registry_toml = registry.to_toml()?;
+
+    if after_bytes == before_bytes {
+        return Ok((
+            AssetFilesystemOperation {
+                label,
+                project_dir,
+                before_registry_toml: registry_toml.clone(),
+                after_registry_toml: registry_toml,
+                moves: Vec::new(),
+                rewrites: Vec::new(),
+            },
+            inserted_id,
+        ));
+    }
+
+    write_project_file_atomically(&source_file, &after_bytes)?;
+    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+
+    state.replace_assets_undoable(
+        label.clone(),
+        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+    );
+    state.report_info(format!("Inserted UI element {inserted_id}."), "ui");
+
+    Ok((
+        AssetFilesystemOperation {
+            label,
+            project_dir,
+            before_registry_toml: registry_toml.clone(),
+            after_registry_toml: registry_toml,
+            moves: Vec::new(),
+            rewrites: vec![AssetFileRewrite {
+                file: source_file.clone(),
+                reimport_file: source_file,
+                asset_id: id,
+                created: false,
+                before_bytes,
+                after_bytes,
+            }],
+        },
+        inserted_id,
+    ))
+}
+
+/// Add explicit `data-acacia-id` attributes to authored elements in a UIDocument
+/// source file and journal the rewrite for undo/redo. This is an intentional
+/// source migration step for imported HTML; the parser and editor paths remain
+/// strict after the ids have been written.
+pub fn prepare_ui_document_authoring_ids_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+) -> Result<(AssetFilesystemOperation, usize), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let id = parse_asset_id(asset_id)?;
+    let entry = registry
+        .lookup(id)
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+
+    let source_path = source_path_from_registry_path(&entry.path);
+    if !is_ui_document_path(&source_path) {
+        return Err(EditorProjectError::NotEditableUiDocument(
+            asset_id.to_string(),
+        ));
+    }
+    let source_file = resolve_asset_source_file(&project_dir, &source_path)?
+        .ok_or_else(|| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
+
+    let before_bytes = std::fs::read(&source_file)?;
+    let markup = String::from_utf8(before_bytes.clone())
+        .map_err(|_| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
+    let (after_markup, inserted_count) = crate::ui_document::add_missing_authoring_ids(&markup)?;
+    let after_bytes = after_markup.into_bytes();
+    let label = format!("Prepare UI document {asset_id} authoring ids");
+    let registry_toml = registry.to_toml()?;
+
+    if after_bytes == before_bytes {
+        return Ok((
+            AssetFilesystemOperation {
+                label,
+                project_dir,
+                before_registry_toml: registry_toml.clone(),
+                after_registry_toml: registry_toml,
+                moves: Vec::new(),
+                rewrites: Vec::new(),
+            },
+            inserted_count,
+        ));
+    }
+
+    write_project_file_atomically(&source_file, &after_bytes)?;
+    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+
+    state.replace_assets_undoable(
+        label.clone(),
+        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+    );
+    state.report_info(format!("Added {inserted_count} UI authoring ids."), "ui");
+
+    Ok((
+        AssetFilesystemOperation {
+            label,
+            project_dir,
+            before_registry_toml: registry_toml.clone(),
+            after_registry_toml: registry_toml,
+            moves: Vec::new(),
+            rewrites: vec![AssetFileRewrite {
+                file: source_file.clone(),
+                reimport_file: source_file,
+                asset_id: id,
+                created: false,
+                before_bytes,
+                after_bytes,
+            }],
+        },
+        inserted_count,
+    ))
+}

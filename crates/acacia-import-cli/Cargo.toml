@@ -1,0 +1,17 @@
+[package]
+name = "acacia-import-cli"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-asset = { path = "../acacia-asset" }
+acacia-core = { path = "../acacia-core" }
+acacia-fbx = { path = "../acacia-fbx", features = ["mesh"] }
+acacia-import = { path = "../acacia-import" }
+acacia-loader = { path = "../acacia-loader" }
+acacia-project = { path = "../acacia-project" }
+thiserror.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

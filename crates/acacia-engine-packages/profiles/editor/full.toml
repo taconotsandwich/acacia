@@ -1,0 +1,4 @@
+schema = 1
+id = "full"
+name = "Full Editor"
+packages = ["acacia-editor", "*"]

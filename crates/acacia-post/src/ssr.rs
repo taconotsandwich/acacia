@@ -12,11 +12,11 @@
 use std::sync::Arc;
 
 use acacia_ecs::{GlobalTransform3D, World};
-use acacia_light::{IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 use acacia_render::camera::Camera3D;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::skybox::Skybox;
+use acacia_render::{IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 use glam::Mat4;
 use wgpu::util::DeviceExt;
 

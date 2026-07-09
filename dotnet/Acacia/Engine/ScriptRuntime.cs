@@ -15,10 +15,14 @@ namespace Acacia.Engine;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class ScriptRuntime
 {
+    private const string FieldMapPathEnvironmentVariable = "ACACIA_MANAGED_FIELD_MAP_PATH";
+
     private static bool _fieldMapLoaded;
+    private static readonly List<string> s_explicitFieldMapPaths = new();
     private static readonly Dictionary<ulong, ManagedScriptFactory> s_factoriesById = new();
     private static readonly Dictionary<string, ManagedScriptFactory> s_factoriesByName =
         new(StringComparer.Ordinal);
+    private static readonly Dictionary<Type, ulong> s_typeIdsByManagedType = new();
 
     private sealed class ManagedScriptFactory
     {
@@ -92,6 +96,7 @@ public static class ScriptRuntime
     {
         ScriptTypeSlot<T>.Registered = true;
         ScriptTypeSlot<T>.TypeId = typeId;
+        s_typeIdsByManagedType[typeof(T)] = typeId;
         Func<AcaciaScript> factory = create;
         RegisterManagedScriptFactory(typeId, name, callbackMask, factory);
     }
@@ -118,6 +123,9 @@ public static class ScriptRuntime
 
     internal static bool TryGetScriptTypeId(AcaciaScript instance, out ulong typeId)
     {
+        if (s_typeIdsByManagedType.TryGetValue(instance.GetType(), out typeId))
+            return true;
+
         var typeName = ScriptSerializer.GeneratedTypeName?.Invoke(instance);
         if (typeName != null && s_factoriesByName.TryGetValue(typeName, out var factory))
         {
@@ -139,6 +147,28 @@ public static class ScriptRuntime
     {
         s_factoriesById.Clear();
         s_factoriesByName.Clear();
+        s_typeIdsByManagedType.Clear();
+    }
+
+    internal static void ResetFieldMapLoadState()
+    {
+        _fieldMapLoaded = false;
+    }
+
+    internal static void ClearFieldMapCandidatePaths()
+    {
+        s_explicitFieldMapPaths.Clear();
+        Environment.SetEnvironmentVariable(FieldMapPathEnvironmentVariable, null);
+    }
+
+    internal static void AddFieldMapCandidatePath(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        var fullPath = Path.GetFullPath(path);
+        Environment.SetEnvironmentVariable(FieldMapPathEnvironmentVariable, fullPath);
+        if (!s_explicitFieldMapPaths.Contains(fullPath, StringComparer.Ordinal))
+            s_explicitFieldMapPaths.Insert(0, fullPath);
     }
 
     public static void LoadFieldMapForRegisteredScripts()
@@ -292,6 +322,12 @@ public static class ScriptRuntime
         if (_fieldMapLoaded)
             return;
 
+#if ACACIA_BROWSER
+        if (!LoadFieldMap("field_map.bin"))
+            throw new InvalidOperationException("Failed to initialize browser ECS field map.");
+        _fieldMapLoaded = true;
+        return;
+#else
         if (OperatingSystem.IsBrowser())
         {
             if (!LoadFieldMap("field_map.bin"))
@@ -318,6 +354,7 @@ public static class ScriptRuntime
         throw new FileNotFoundException(
             "ECS field map not found. Run Acacia.FieldScanner and deploy field_map.bin next to the managed assembly.",
             string.Join(Path.PathSeparator, candidates));
+#endif
     }
 
     public static bool LoadFieldMap(string path)
@@ -337,6 +374,28 @@ public static class ScriptRuntime
     private static string[] GetFieldMapCandidatePaths()
     {
         var paths = new List<string>();
+        var editorPlayFieldMap = Environment.GetEnvironmentVariable(FieldMapPathEnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(editorPlayFieldMap))
+            paths.Add(editorPlayFieldMap);
+        paths.AddRange(s_explicitFieldMapPaths);
+
+        // When the managed library is not co-located with its data files -- on
+        // Android the `.so` loads from the read-only nativeLibraryDir while
+        // assets are extracted to internal storage -- neither AppContext nor the
+        // current directory points at the field map. The runtime exports
+        // ACACIA_DATA_DIR at the extracted "data" directory; field_map.bin sits
+        // under its sibling "scripts" directory. Probe these first.
+        var dataDir = Environment.GetEnvironmentVariable("ACACIA_DATA_DIR");
+        if (!string.IsNullOrWhiteSpace(dataDir))
+        {
+            var trimmed = dataDir.TrimEnd(
+                Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar);
+            paths.Add(Path.Combine(trimmed, "field_map.bin"));
+            var root = Path.GetDirectoryName(trimmed);
+            if (!string.IsNullOrWhiteSpace(root))
+                paths.Add(Path.Combine(root, "scripts", "field_map.bin"));
+        }
 
         if (!string.IsNullOrWhiteSpace(AppContext.BaseDirectory))
         {
@@ -356,9 +415,21 @@ public static class ScriptRuntime
                 paths.Add(Path.Combine(assemblyDir, "field_map.bin"));
         }
 
-        if (!string.IsNullOrWhiteSpace(Environment.CurrentDirectory))
+        string? currentDirectory = null;
+        try
         {
-            paths.Add(Path.Combine(Environment.CurrentDirectory, "field_map.bin"));
+            currentDirectory = Environment.CurrentDirectory;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException)
+        {
+            // Some macOS app launch paths expose an unreadable process cwd.
+            // This is only a last-resort probe; explicit assembly/data paths
+            // above are authoritative for editor play and packaged runtimes.
+        }
+
+        if (!string.IsNullOrWhiteSpace(currentDirectory))
+        {
+            paths.Add(Path.Combine(currentDirectory, "field_map.bin"));
         }
 
         return paths.Distinct().ToArray();

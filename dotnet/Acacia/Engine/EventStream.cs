@@ -1,7 +1,7 @@
 namespace Acacia.Engine;
 
 /// <summary>Read-only view of events visible during the current event-buffer frame.</summary>
-public readonly ref struct EventStream<TEvent> where TEvent : struct
+public readonly ref struct EventStream<TEvent>
 {
     private readonly ReadOnlySpan<TEvent> _events;
 

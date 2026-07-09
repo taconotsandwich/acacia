@@ -30,6 +30,11 @@ impl DspClock {
         self.samples.load(Ordering::Acquire)
     }
 
+    /// The clock's sample rate (Hz).
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
     pub fn current_seconds(&self) -> f64 {
         self.current_samples() as f64 / self.sample_rate as f64
     }

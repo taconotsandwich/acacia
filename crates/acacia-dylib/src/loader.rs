@@ -2,9 +2,8 @@ use std::ffi::CStr;
 use std::panic::catch_unwind;
 use std::path::Path;
 
-use libloading::Library;
-
 use crate::abi::{LibManifest, LibMeta, ABI_VERSION};
+use crate::dynamic::DynamicLibrary;
 use crate::error::DylibError;
 
 type ManifestFn = unsafe extern "C-unwind" fn() -> LibManifest;
@@ -12,13 +11,15 @@ type ManifestFn = unsafe extern "C-unwind" fn() -> LibManifest;
 /// Load a dynamic library, validate its manifest, and resolve all declared exports.
 ///
 /// Returns the library handle, metadata, and list of validated export names.
-pub(crate) fn load_library(path: &Path) -> Result<(Library, LibMeta, Vec<String>), DylibError> {
-    let lib = unsafe { Library::new(path) }.map_err(|source| DylibError::LoadFailed {
+pub(crate) fn load_library(
+    path: &Path,
+) -> Result<(DynamicLibrary, LibMeta, Vec<String>), DylibError> {
+    let lib = unsafe { DynamicLibrary::load(path) }.map_err(|source| DylibError::LoadFailed {
         path: path.to_path_buf(),
         source,
     })?;
 
-    let manifest_fn: libloading::Symbol<ManifestFn> = unsafe { lib.get(b"_acacia_manifest\0") }
+    let manifest_fn: libloading::Symbol<ManifestFn> = unsafe { lib.symbol(b"_acacia_manifest\0") }
         .map_err(|source| DylibError::LoadFailed {
             path: path.to_path_buf(),
             source,
@@ -75,7 +76,7 @@ pub(crate) fn load_library(path: &Path) -> Result<(Library, LibMeta, Vec<String>
 
         // Verify the symbol actually exists in the library.
         let sym_name_bytes = format!("{}\0", sym_name);
-        let _sym: libloading::Symbol<*const ()> = unsafe { lib.get(sym_name_bytes.as_bytes()) }
+        let _sym: libloading::Symbol<*const ()> = unsafe { lib.symbol(sym_name_bytes.as_bytes()) }
             .map_err(|_| DylibError::SymbolNotFound {
                 library: name.clone(),
                 symbol: sym_name.clone(),

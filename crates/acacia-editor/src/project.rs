@@ -1,0 +1,202 @@
+#[cfg(test)]
+use acacia_asset::AssetKey;
+#[cfg(test)]
+use acacia_asset::{
+    registry::{AssetRegistry, RegistryEntry},
+    ImportManifest, PlatformProfile,
+};
+#[cfg(test)]
+use acacia_core::AssetId;
+#[cfg(test)]
+use acacia_import::{compute_input_fingerprint, ImporterRegistry};
+#[cfg(test)]
+use acacia_node::{write_node_file, NodeFile};
+#[cfg(test)]
+use acacia_project::{manifest::ProjectManifest, scaffold};
+#[cfg(test)]
+use std::path::{Path, PathBuf};
+
+#[cfg(test)]
+use crate::data_fields::DataAssetManifest;
+#[cfg(test)]
+use crate::state::{AssetEntry, AssetLifecycleState, InspectorField};
+#[cfg(test)]
+use crate::state::{NodeDimension, ScriptBehaviorEntry, ScriptDimension};
+#[cfg(all(test, feature = "editor-package-acacia-timeline"))]
+use crate::state::{TimelineClipView, TimelineSampleEdit, TimelineSampleValue, TimelineTrackView};
+
+#[cfg(feature = "editor-package-acacia-animation")]
+#[path = "project/animation.rs"]
+mod animation;
+#[path = "project/asset_create.rs"]
+mod asset_create;
+#[path = "project/asset_field_dispatch.rs"]
+mod asset_field_dispatch;
+#[path = "project/asset_field_edit.rs"]
+mod asset_field_edit;
+#[path = "project/asset_import.rs"]
+mod asset_import;
+#[path = "project/asset_lifecycle.rs"]
+mod asset_lifecycle;
+#[path = "project/asset_registry.rs"]
+mod asset_registry;
+#[path = "project/build.rs"]
+mod build;
+#[cfg(feature = "editor-package-acacia-ui")]
+#[path = "project/css_authoring.rs"]
+mod css_authoring;
+#[path = "project/data_inspector.rs"]
+mod data_inspector;
+#[path = "project/data_types.rs"]
+mod data_types;
+#[path = "project/error.rs"]
+mod error;
+#[path = "project/import_edit.rs"]
+mod import_edit;
+#[path = "project/import_inspector.rs"]
+mod import_inspector;
+#[path = "project/journal.rs"]
+mod journal;
+#[path = "project/lifecycle.rs"]
+mod lifecycle;
+#[path = "project/material_inspector.rs"]
+mod material_inspector;
+#[path = "project/node_asset.rs"]
+mod node_asset;
+#[path = "project/paths.rs"]
+mod paths;
+#[path = "project/scripts.rs"]
+mod scripts;
+#[path = "project/settings.rs"]
+mod settings;
+#[cfg(feature = "editor-package-acacia-timeline")]
+#[path = "project/timeline.rs"]
+mod timeline;
+#[path = "project/toml_edit_value.rs"]
+mod toml_edit_value;
+#[cfg(feature = "editor-package-acacia-ui")]
+#[path = "project/ui_authoring.rs"]
+mod ui_authoring;
+#[path = "project/video_inspector.rs"]
+mod video_inspector;
+#[cfg(all(test, feature = "editor-package-acacia-animation"))]
+use animation::animation_clip_inspector_fields;
+#[cfg(feature = "editor-package-acacia-animation")]
+pub use animation::create_animation_clip_asset;
+#[cfg(feature = "editor-package-acacia-animation")]
+pub(crate) use animation::{
+    animation_clip2d_set_key_duration, animation_clip2d_set_sample_rate,
+    animation_clip3d_set_sample_rate, selected_animation_view,
+};
+pub use asset_create::{create_data_asset, create_material_asset, create_primitive_mesh_asset};
+pub use asset_field_dispatch::set_project_asset_field_journaled;
+use asset_import::import_project_asset_sources;
+pub use asset_import::{
+    import_project_asset, import_project_asset_with_options, reimport_project_asset,
+    reimport_stale_project_assets, ProjectImportOptions, ProjectImportOutcome,
+};
+pub(super) use asset_lifecycle::{
+    asset_entries_from_registry, asset_entry_from_registry_entry, import_project_file,
+    load_asset_registry, load_asset_registry_with_scan, load_data_asset_manifest,
+    read_asset_registry, read_import_manifest, refresh_data_asset_type_names,
+    stale_source_paths_from_assets, write_asset_registry, AssetLifecycleScan,
+};
+pub use build::{
+    build_project_player, build_project_scripts, player_build_args, prepare_build_scripts_params,
+    prepare_platform_build_params, run_build_scripts_blocking, run_platform_build_blocking,
+    BuildCancelHandle, BuildOutcome, BuildScriptsParams, PlatformBuildError, PlatformBuildParams,
+    PlatformBuildSummary, PlayerBuildOptions,
+};
+#[cfg(test)]
+use build::{
+    ensure_source_generator_dll, managed_package_defines_for_manifest, msbuild_property_arg,
+    resolve_editor_dotnet_tools_from_candidates, run_cancellable_command, run_streaming_command,
+    which_on_path, workspace_root, EditorDotnetToolSource,
+};
+use build::{resolve_engine_paths, write_directory_build_props_if_available};
+#[cfg(feature = "editor-package-acacia-ui")]
+pub use css_authoring::edit_css_stylesheet_field_journaled;
+#[cfg(any(
+    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-timeline"
+))]
+use data_inspector::read_data_document;
+#[cfg(test)]
+use data_inspector::{data_inspector_fields, data_kind_label, DATA_HINT_GROUP};
+use data_types::{is_animation_clip_data_type, is_timeline_type};
+#[cfg(any(
+    test,
+    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-timeline"
+))]
+use data_types::{ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE, TIMELINE_DATA_TYPE};
+pub use error::EditorProjectError;
+use journal::{AssetFileMove, AssetFileRewrite};
+pub use journal::{AssetFilesystemOperation, SettingsFileRewrite};
+pub use lifecycle::{
+    create_project_into_state, load_project_world_file, open_project_into_state,
+    save_project_world_from_state, LoadedProjectInfo,
+};
+pub use node_asset::{
+    edit_node_asset_node_field_journaled, write_existing_node_asset, write_node_asset,
+};
+#[cfg(any(
+    feature = "editor-package-acacia-animation",
+    feature = "editor-package-acacia-timeline"
+))]
+use paths::resolve_asset_source_file;
+#[cfg(test)]
+use paths::{apply_asset_file_moves, infer_asset_kind, registry_from_entries};
+use paths::{existing_project_relative_file, normalize_asset_stem, writable_project_relative_file};
+pub use scripts::create_project_script_asset;
+#[cfg(test)]
+use scripts::project_script_namespace;
+use scripts::{
+    descriptor_status_console, load_script_behavior_manifest, report_descriptor_manifest_status,
+    script_manifest_console_level, EDITOR_SCRIPT_OUTPUT_DIR,
+};
+#[cfg(test)]
+use scripts::{
+    load_script_field_descriptors, parse_script_field_descriptors, DescriptorManifestStatus,
+    BEHAVIOR_MANIFEST_FILE, DESCRIPTOR_MANIFEST_FILE,
+};
+pub use settings::set_project_setting_journaled;
+#[cfg(test)]
+use std::process::Command;
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub use timeline::create_timeline_asset;
+#[cfg(all(test, feature = "editor-package-acacia-timeline"))]
+use timeline::parse_timeline_tracks;
+#[cfg(all(test, feature = "editor-package-acacia-timeline"))]
+use timeline::sample_timeline_table;
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub(crate) use timeline::{
+    apply_timeline_sample, sample_selected_timeline, selected_timeline_view,
+};
+#[cfg(feature = "editor-package-acacia-timeline")]
+pub use timeline::{
+    timeline_add_clip, timeline_add_marker, timeline_add_track, timeline_move_clip,
+    timeline_remove_clip, timeline_remove_marker, timeline_remove_track, timeline_trim_clip,
+};
+#[cfg(feature = "editor-package-acacia-ui")]
+pub use ui_authoring::{
+    create_ui_document_asset, edit_ui_document_element_field_journaled,
+    edit_ui_document_stylesheet_field_journaled, insert_ui_document_element_template_journaled,
+    prepare_ui_document_authoring_ids_journaled, set_ui_document_style_property_journaled,
+};
+#[cfg(test)]
+use video_inspector::video_inspector_fields;
+
+pub use asset_registry::{
+    delete_project_asset, delete_project_asset_journaled, get_project_asset_by_path,
+    move_project_asset, move_project_asset_journaled, refresh_project_assets,
+    refresh_project_assets_after_script_build, refresh_project_assets_with_options,
+    register_managed_project_asset, register_managed_project_assets, register_project_asset,
+    rename_project_asset, rename_project_asset_journaled, set_project_asset_labels,
+    ManagedProjectAssetOutput, ProjectAssetRefreshMode, ProjectAssetRefreshOptions,
+    ProjectAssetRefreshOutcome,
+};
+
+#[cfg(test)]
+#[path = "project/tests.rs"]
+mod tests;

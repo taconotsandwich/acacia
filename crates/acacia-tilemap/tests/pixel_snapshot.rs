@@ -1,7 +1,7 @@
 //! End-to-end GPU pixel test: drive a real `App` + render graph through one
 //! frame and assert the tilemap actually rasterises into the framebuffer.
 //!
-//! Mirrors the structure of `acacia-sprite/tests/full_app_integration.rs`.
+//! Mirrors the structure of `acacia-render2d/tests/full_app_integration.rs`.
 //! Skips gracefully on hosts without a wgpu adapter (CI runners without GPU).
 //!
 //! The scene: a 4×4 tilemap of solid-red tiles, centred at world origin.
@@ -20,7 +20,7 @@ use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::RenderPipeline;
-use acacia_sprite::{
+use acacia_render2d::{
     AlphaMode, Camera2D, FilterMode, PixelsPerUnit, Rect2, ScreenSize, SpritePlugin,
     SpriteRenderPlugin, TextureAtlas,
 };
@@ -239,6 +239,7 @@ fn tilemap_pipeline_rasterises_red_tiles_into_framebuffer() {
 
     let mut app = App::new();
     app.add_resource(gpu);
+    app.add_resource(textures);
     app.add_resource(RenderTargetSettings {
         hdr_format: TARGET_FORMAT,
         sample_count: 1,
@@ -294,6 +295,7 @@ fn tilemap_pipeline_rasterises_red_tiles_into_framebuffer() {
     );
 
     app.run_once();
+    let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
 
     // Build + execute the render graph against the output target.
     let mut graph = RenderGraph::new(TARGET_W, TARGET_H);
@@ -304,6 +306,7 @@ fn tilemap_pipeline_rasterises_red_tiles_into_framebuffer() {
     let gpu_ref = app.world.get_resource::<GpuDevice>().unwrap();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -312,6 +315,7 @@ fn tilemap_pipeline_rasterises_red_tiles_into_framebuffer() {
         .execute_with_world(
             gpu_ref,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,

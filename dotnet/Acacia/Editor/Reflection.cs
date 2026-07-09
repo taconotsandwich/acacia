@@ -51,19 +51,19 @@ public static class EditorReflection
         EditorApi.NotReady<IReadOnlyList<EditorInspectableType>>();
 
     public static IReadOnlyList<EditorInspectableMember> GetInspectableMembers(Type type) =>
-        EditorApi.NotReady<IReadOnlyList<EditorInspectableMember>>();
+        EditorApi.NotReady<IReadOnlyList<EditorInspectableMember>>(EditorApi.Arg("type", type));
 
     public static ComponentSchema BuildComponentSchema(Type componentType) =>
-        EditorApi.NotReady<ComponentSchema>();
+        EditorApi.NotReady<ComponentSchema>(EditorApi.Arg("componentType", componentType));
 
     public static ComponentTypeRef GetComponentTypeRef(Type componentType) =>
-        EditorApi.NotReady<ComponentTypeRef>();
+        EditorApi.NotReady<ComponentTypeRef>(EditorApi.Arg("componentType", componentType));
 
     public static void RegisterSchemaProvider(IEditorSchemaProvider provider) =>
-        EditorApi.NotReady();
+        EditorApi.NotReady(EditorApi.Arg("provider", provider));
 
     public static void UnregisterSchemaProvider(IEditorSchemaProvider provider) =>
-        EditorApi.NotReady();
+        EditorApi.NotReady(EditorApi.Arg("provider", provider));
 
     public static bool IsInspectableComponent(Type type) =>
         typeof(Component).IsAssignableFrom(type) && !type.IsAbstract;

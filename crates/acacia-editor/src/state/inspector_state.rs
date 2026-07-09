@@ -1,0 +1,266 @@
+use acacia_api_desc::ComponentDescriptor;
+
+use super::diagnostics::{component_descriptor_matches_name, editor_diagnostics_for_nodes};
+use super::inspector::{group_fields_into_sections, InspectorField, InspectorSection, SectionKind};
+use super::snapshot::{EditorDirtyState, EditorPanelSnapshot};
+use super::value_format::{
+    format_f32_lossless, format_quat_lossless, format_vec2_lossless, format_vec3_lossless,
+};
+use super::{transform_section_title, EditorState, Node, NodeDimension, SelectionState};
+
+impl EditorState {
+    pub fn snapshot(&self) -> EditorPanelSnapshot {
+        let dirty_state = EditorDirtyState {
+            world: self.nodes != self.saved_nodes,
+            asset_registry: self.assets != self.saved_assets,
+            project_settings: self.project_settings_dirty,
+            scripts: self.scripts_dirty,
+        };
+        let inspector_target = self.inspector_target();
+        let inspector_target_id = if self.project_settings_target {
+            String::new()
+        } else if !inspector_target.node_id.is_empty() {
+            inspector_target.node_id.clone()
+        } else {
+            inspector_target.asset_id.clone()
+        };
+        let inspector_target_type = if self.project_settings_target {
+            "project-settings"
+        } else if !inspector_target.node_id.is_empty() {
+            "node"
+        } else if !inspector_target.asset_id.is_empty() {
+            "asset"
+        } else {
+            "none"
+        };
+        let inspector_selection_count = if inspector_target_type == "node" {
+            if self.inspector_locked() {
+                1
+            } else {
+                self.selected_node_ids.len()
+            }
+        } else {
+            0
+        };
+        let component_descriptors = self
+            .component_manifest
+            .as_ref()
+            .map(|manifest| manifest.components.clone())
+            .unwrap_or_default();
+        let diagnostics = editor_diagnostics_for_nodes(
+            &self.expanded_nodes,
+            self.component_manifest
+                .as_ref()
+                .map(|manifest| manifest.components.as_slice()),
+            &self.script_behaviors,
+            self.script_behavior_discovery_error.as_deref(),
+        );
+        EditorPanelSnapshot {
+            project_name: self.project_name.clone(),
+            project_path: self.project_path.clone(),
+            nodes: self.expanded_nodes.clone(),
+            inspector_fields: self.inspector_fields_for_target(&inspector_target),
+            assets: self.assets.clone(),
+            component_descriptors,
+            script_behaviors: self.script_behaviors.clone(),
+            script_behavior_discovery_error: self.script_behavior_discovery_error.clone(),
+            data_asset_types: self.data_asset_type_names.clone(),
+            console_entries: self.console_entries.clone(),
+            component_manifest_available: self.component_manifest.is_some(),
+            diagnostics,
+            selected_node_id: self.selected_node_id.clone(),
+            selected_node_ids: self.selected_node_ids.clone(),
+            selected_node_name: self
+                .expanded_nodes
+                .iter()
+                .find(|node| node.id == self.selected_node_id)
+                .map(|node| node.name.clone())
+                .unwrap_or_default(),
+            // The selected-node transform readout mirrors what the inspector
+            // shows for the node's kind: a 2D node reports its native
+            // `transform_2d` (2-channel position/scale, scalar radians rotation);
+            // a 3D node reports the `vec3`/`quat` 3D fields; a general node has no
+            // transform and reports empty. This keeps the headless `inspect`
+            // readout coherent for 2D nodes (the wire `GetTransform` route keeps
+            // its 3D shape separately).
+            selected_node_position: self
+                .expanded_nodes
+                .iter()
+                .find(|node| node.id == self.selected_node_id)
+                .map(|node| match node.dimension {
+                    NodeDimension::General => String::new(),
+                    NodeDimension::D2 => {
+                        format_vec2_lossless(node.transform_2d.clone().unwrap_or_default().position)
+                    }
+                    NodeDimension::D3 => format_vec3_lossless(node.position),
+                })
+                .unwrap_or_default(),
+            selected_node_rotation: self
+                .expanded_nodes
+                .iter()
+                .find(|node| node.id == self.selected_node_id)
+                .map(|node| match node.dimension {
+                    NodeDimension::General => String::new(),
+                    NodeDimension::D2 => {
+                        format_f32_lossless(node.transform_2d.clone().unwrap_or_default().rotation)
+                    }
+                    NodeDimension::D3 => format_quat_lossless(node.rotation),
+                })
+                .unwrap_or_default(),
+            selected_node_scale: self
+                .expanded_nodes
+                .iter()
+                .find(|node| node.id == self.selected_node_id)
+                .map(|node| match node.dimension {
+                    NodeDimension::General => String::new(),
+                    NodeDimension::D2 => {
+                        format_vec2_lossless(node.transform_2d.clone().unwrap_or_default().scale)
+                    }
+                    NodeDimension::D3 => format_vec3_lossless(node.scale),
+                })
+                .unwrap_or_default(),
+            selected_asset_id: self.selected_asset_id.clone(),
+            inspector_target_id,
+            inspector_target_type: inspector_target_type.to_string(),
+            inspector_selection_count,
+            inspector_locked: self.inspector_locked(),
+            inspector_debug: self.inspector_debug,
+            asset_browser_folder: self.asset_browser_folder.clone(),
+            active_tool: self.active_tool.clone(),
+            viewport_status: self.viewport_status.clone(),
+            is_world_dirty: dirty_state.world,
+            is_asset_registry_dirty: dirty_state.asset_registry,
+            is_project_settings_dirty: dirty_state.project_settings,
+            are_scripts_dirty: dirty_state.scripts,
+            is_project_dirty: dirty_state.any(),
+            dirty_state,
+            can_save_world: self.world_document.is_some(),
+            can_undo: self.history.can_undo(),
+            instance_baselines: self
+                .expansion
+                .iter()
+                .map(|(id, meta)| (id.clone(), meta.source_baseline_components.clone()))
+                .collect(),
+            inspector_sections: self.inspector_sections_for_target(&inspector_target),
+            selected_is_node_instance: self.expansion.contains_key(&inspector_target.node_id),
+            selected_node_asset_path: self
+                .expansion
+                .get(&inspector_target.node_id)
+                .map(|meta| meta.source_path.clone()),
+            // The state owns no job queue; the service overrides this with the
+            // live jobs in `EditorService::snapshot`.
+            jobs: Vec::new(),
+            script_reload_state: crate::service::ScriptReloadState::Idle,
+            script_change_policy: crate::service::ScriptChangePolicy::ReloadAndContinue,
+            // Reading the selected timeline's source needs the project dir, which
+            // only the service has; it overrides this in `EditorService::snapshot`.
+            timeline_panel: None,
+            // Same for the selected animation clip source.
+            animation_panel: None,
+            can_redo: self.history.can_redo(),
+            undo_label: self.history.undo_label().unwrap_or_default().to_string(),
+            redo_label: self.history.redo_label().unwrap_or_default().to_string(),
+        }
+    }
+
+    fn node_inspector_fields(&self, node: &Node) -> Vec<InspectorField> {
+        let mut fields = node.inspector_fields.clone();
+        fields.extend(self.component_inspector_fields(node));
+        fields.extend(self.script_inspector_fields(node));
+        fields
+    }
+
+    fn inspector_fields_for_target(&self, target: &SelectionState) -> Vec<InspectorField> {
+        if self.project_settings_target {
+            return self.settings_inspector_fields();
+        }
+
+        if let Some(node) = self
+            .expanded_nodes
+            .iter()
+            .find(|node| node.id == target.node_id)
+        {
+            return self.node_inspector_fields(node);
+        }
+
+        if let Some(asset) = self.assets.iter().find(|asset| asset.id == target.asset_id) {
+            return asset.inspector_fields.clone();
+        }
+
+        Vec::new()
+    }
+
+    /// The Inspector target's rows grouped into collapsible sections. World
+    /// nodes include Node/Transform/component/script sections; assets use their
+    /// registry/import metadata sections.
+    fn current_inspector_sections(&self) -> Vec<InspectorSection> {
+        self.inspector_sections_for_target(&self.inspector_target())
+    }
+
+    fn inspector_sections_for_target(&self, target: &SelectionState) -> Vec<InspectorSection> {
+        if self.project_settings_target {
+            return group_fields_into_sections(
+                self.settings_inspector_fields(),
+                &self.collapsed_sections,
+            );
+        }
+
+        if let Some(node) = self
+            .expanded_nodes
+            .iter()
+            .find(|node| node.id == target.node_id)
+        {
+            let mut sections = group_fields_into_sections(
+                self.node_inspector_fields(node),
+                &self.collapsed_sections,
+            );
+            for section in &mut sections {
+                match section.kind {
+                    SectionKind::Transform => {
+                        section.title = transform_section_title(node.dimension).to_string();
+                    }
+                    SectionKind::Script => {
+                        section.enabled = node.script_enabled(&section.component);
+                    }
+                    _ => {}
+                }
+            }
+            return sections;
+        }
+
+        if let Some(asset) = self.assets.iter().find(|asset| asset.id == target.asset_id) {
+            return group_fields_into_sections(
+                asset.inspector_fields.clone(),
+                &self.collapsed_sections,
+            );
+        }
+
+        Vec::new()
+    }
+
+    /// Toggle a section's collapsed state (pure UI state, not undoable).
+    pub fn toggle_section_fold(&mut self, fold_key: &str) {
+        if !self.collapsed_sections.remove(fold_key) {
+            self.collapsed_sections.insert(fold_key.to_string());
+        }
+    }
+
+    /// Collapse or expand every section of the selected node.
+    pub fn set_all_sections_folded(&mut self, collapsed: bool) {
+        if !collapsed {
+            self.collapsed_sections.clear();
+            return;
+        }
+        for section in self.current_inspector_sections() {
+            self.collapsed_sections.insert(section.fold_key);
+        }
+    }
+
+    pub(super) fn find_component_descriptor(&self, name: &str) -> Option<&ComponentDescriptor> {
+        self.component_manifest
+            .as_ref()?
+            .components
+            .iter()
+            .find(|descriptor| component_descriptor_matches_name(descriptor, name))
+    }
+}

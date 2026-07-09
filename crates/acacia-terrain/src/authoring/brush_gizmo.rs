@@ -57,7 +57,7 @@ use glam::{UVec2, Vec2, Vec3};
 use crate::authoring::brush::BrushFalloff;
 use crate::components::Terrain;
 use crate::data::TerrainData;
-use crate::physics::HOLE_SENTINEL_HEIGHT;
+use crate::hole_mask::HOLE_SENTINEL_HEIGHT;
 use crate::query::{sample_terrain_height_world_xz, TileSampleData};
 
 /// Number of line segments used to tessellate each ring. 64 keeps the
@@ -91,6 +91,7 @@ pub trait GizmoSink {
     fn line(&mut self, p0: Vec3, p1: Vec3, color: [f32; 4]);
 }
 
+#[cfg(feature = "runtime-render")]
 impl GizmoSink for acacia_render::ImmediateDrawQueue {
     fn line(&mut self, p0: Vec3, p1: Vec3, color: [f32; 4]) {
         self.push_line(p0.to_array(), p1.to_array(), color);
@@ -659,6 +660,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "runtime-render")]
     #[test]
     fn gizmo_emits_into_immediate_draw_queue() {
         // Sanity-check that the `GizmoSink for ImmediateDrawQueue`

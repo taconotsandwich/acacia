@@ -58,8 +58,9 @@ fn shared_runtime() -> &'static CoreClrRuntime {
         .get_or_init(|| {
             build_test_assembly();
             let config = runtime_config_path();
-            let hostfxr = Hostfxr::load(&discover_hostfxr().expect("hostfxr must be discoverable"))
-                .expect("hostfxr must load");
+            let hostfxr =
+                Hostfxr::load(&discover_hostfxr(None).expect("hostfxr must be discoverable"))
+                    .expect("hostfxr must load");
             let runtime =
                 CoreClrRuntime::init(&hostfxr, &config).expect("runtime init should succeed");
             (hostfxr, runtime)
@@ -69,14 +70,42 @@ fn shared_runtime() -> &'static CoreClrRuntime {
 
 #[test]
 fn discover_hostfxr_succeeds() {
-    let path = discover_hostfxr().expect("hostfxr should be discoverable");
+    let path = discover_hostfxr(None).expect("hostfxr should be discoverable");
     assert!(path.exists(), "hostfxr path should exist: {:?}", path);
 }
 
 #[test]
 fn load_hostfxr_succeeds() {
-    let path = discover_hostfxr().unwrap();
+    let path = discover_hostfxr(None).unwrap();
     let _hostfxr = Hostfxr::load(&path).expect("should load hostfxr");
+}
+
+#[test]
+fn discover_hostfxr_prefers_bundled_app_dir() {
+    // A self-contained publish drops `libhostfxr` next to the runtime config;
+    // discovery must resolve that bundled copy before any host-installed runtime.
+    let dir = std::env::temp_dir().join(format!("acacia-hostfxr-bundle-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create temp app dir");
+    let bundled = dir.join(hostfxr_lib_name_for_test());
+    std::fs::write(&bundled, b"stub").expect("write stub hostfxr");
+    let resolved = discover_hostfxr(Some(&dir)).expect("bundled hostfxr should resolve");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(resolved, bundled);
+}
+
+fn hostfxr_lib_name_for_test() -> &'static str {
+    #[cfg(target_os = "macos")]
+    {
+        "libhostfxr.dylib"
+    }
+    #[cfg(target_os = "linux")]
+    {
+        "libhostfxr.so"
+    }
+    #[cfg(target_os = "windows")]
+    {
+        "hostfxr.dll"
+    }
 }
 
 #[test]

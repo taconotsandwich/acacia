@@ -26,10 +26,20 @@ pub struct ProfilerConfig {
 impl Default for ProfilerConfig {
     fn default() -> Self {
         Self {
-            enabled: true,
+            enabled: false,
             detail_level: DetailLevel::Standard,
             gpu_profiling: false,
             ring_buffer_capacity: 600,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn profiler_is_opt_in_by_default() {
+        assert!(!ProfilerConfig::default().enabled);
     }
 }

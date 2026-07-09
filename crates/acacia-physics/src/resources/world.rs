@@ -6,12 +6,12 @@ use smallvec::SmallVec;
 
 use rapier3d::prelude::*;
 
-use crate::conversions::{isometry_to_rapier, vec3_from_rapier};
+mod events;
+mod query;
+
 use crate::events::{
-    CollisionEvent, CollisionEventKind, ContactPoint, JointBrokenEvent, TriggerEvent,
-    TriggerEventKind,
+    CollisionEvent, CollisionEventKind, JointBrokenEvent, TriggerEvent, TriggerEventKind,
 };
-use crate::queries::{OverlapHit, PhysicsHit, PhysicsQueryFilter, QueryShape, QueryTriggerMode};
 
 /// Encode an `Entity` as a raw `u64` for use in hash-set keys.
 #[inline]
@@ -23,27 +23,6 @@ fn entity_to_u64(e: Entity) -> u64 {
 #[inline]
 fn entity_from_u64(v: u64) -> Entity {
     Entity::new(v as u32, (v >> 32) as u32)
-}
-
-/// Combine two depenetration components on a single axis: keep whichever pushes
-/// further from zero, preserving sign. If they disagree in sign, keep the larger
-/// magnitude (a deeper overlap on that axis wins).
-#[inline]
-fn max_toward(a: f32, b: f32) -> f32 {
-    if a.abs() >= b.abs() {
-        a
-    } else {
-        b
-    }
-}
-
-/// Conservative distance from a shape's centre to its surface along `dir`,
-/// derived from the shape's local AABB. Used by the depenetration fallback to
-/// push a fully-engulfed shape entirely clear of a surface (not just its centre).
-fn shape_extent_along(shape: &rapier3d::prelude::SharedShape, dir: glam::Vec3) -> f32 {
-    let aabb = shape.compute_local_aabb();
-    let half = vec3_from_rapier(aabb.half_extents());
-    half.x * dir.x.abs() + half.y * dir.y.abs() + half.z * dir.z.abs()
 }
 
 /// The core physics simulation resource wrapping Rapier.
@@ -69,6 +48,10 @@ pub struct PhysicsWorld {
     active_collisions: HashSet<[u64; 2]>,
     /// Currently active trigger overlaps (normalized).
     active_triggers: HashSet<[u64; 2]>,
+    event_collision_pairs_scratch: HashSet<[u64; 2]>,
+    event_trigger_pairs_scratch: HashSet<[u64; 2]>,
+    cleanup_live_entities: HashSet<Entity>,
+    cleanup_tracked_entities: HashSet<Entity>,
     /// Pending collision events, drained by the caller after each step.
     pub pending_collision_events: Vec<CollisionEvent>,
     /// Pending trigger events, drained by the caller after each step.
@@ -97,6 +80,10 @@ impl PhysicsWorld {
             entity_to_joint: HashMap::new(),
             active_collisions: HashSet::new(),
             active_triggers: HashSet::new(),
+            event_collision_pairs_scratch: HashSet::new(),
+            event_trigger_pairs_scratch: HashSet::new(),
+            cleanup_live_entities: HashSet::new(),
+            cleanup_tracked_entities: HashSet::new(),
             pending_collision_events: Vec::new(),
             pending_trigger_events: Vec::new(),
             pending_joint_broken_events: Vec::new(),
@@ -253,9 +240,30 @@ impl PhysicsWorld {
     }
 
     /// Return a snapshot of all entities currently tracked (i.e. that have a
-    /// Rapier rigid body). Used by the cleanup system to detect despawned entities.
+    /// Rapier rigid body).
     pub fn tracked_entities(&self) -> Vec<Entity> {
         self.entity_to_body.keys().copied().collect()
+    }
+
+    pub(crate) fn cleanup_dead_with_alive(
+        &mut self,
+        alive_entities: impl IntoIterator<Item = Entity>,
+    ) {
+        self.cleanup_live_entities.clear();
+        self.cleanup_live_entities.extend(alive_entities);
+
+        self.cleanup_tracked_entities.clear();
+        self.cleanup_tracked_entities
+            .extend(self.entity_to_body.keys().copied());
+
+        while let Some(entity) = self.cleanup_tracked_entities.iter().next().copied() {
+            self.cleanup_tracked_entities.remove(&entity);
+            if !self.cleanup_live_entities.contains(&entity) {
+                self.remove_body(entity);
+            }
+        }
+
+        self.cleanup_live_entities.clear();
     }
 
     /// Number of tracked rigid bodies.
@@ -376,657 +384,6 @@ impl PhysicsWorld {
             &(),
         );
         self.collect_events();
-    }
-
-    /// Produce a canonical key for an entity pair (smaller raw value first).
-    fn pair_key(a: Entity, b: Entity) -> [u64; 2] {
-        let ra = entity_to_u64(a);
-        let rb = entity_to_u64(b);
-        if ra <= rb {
-            [ra, rb]
-        } else {
-            [rb, ra]
-        }
-    }
-
-    /// Read the NarrowPhase and populate `pending_collision_events` and `pending_trigger_events`.
-    ///
-    /// Emits `Enter` on the first step a pair is in contact, `Stay` on every subsequent step
-    /// while contact persists, and `Exit` on the first step after contact ceases.
-    fn collect_events(&mut self) {
-        let mut current_contacts: HashSet<[u64; 2]> = HashSet::new();
-        let mut current_triggers: HashSet<[u64; 2]> = HashSet::new();
-
-        for pair in self.narrow_phase.contact_pairs() {
-            let entity_a = match self.collider_to_entity.get(&pair.collider1) {
-                Some(&e) => e,
-                None => continue,
-            };
-            let entity_b = match self.collider_to_entity.get(&pair.collider2) {
-                Some(&e) => e,
-                None => continue,
-            };
-
-            if !pair.has_any_active_contact() {
-                continue;
-            }
-
-            let key = Self::pair_key(entity_a, entity_b);
-            current_contacts.insert(key);
-
-            let kind = if self.active_collisions.contains(&key) {
-                CollisionEventKind::Stay
-            } else {
-                CollisionEventKind::Enter
-            };
-
-            let mut contact_points: SmallVec<[ContactPoint; 4]> = SmallVec::new();
-            let mut total_normal_impulse = 0.0_f32;
-            let mut total_tangent_impulse = Vec3::ZERO;
-
-            for manifold in &pair.manifolds {
-                let normal = vec3_from_rapier(manifold.data.normal);
-                let (t1, t2) = normal.any_orthonormal_pair();
-                for sc in &manifold.data.solver_contacts {
-                    let position = Vec3::new(sc.point.x, sc.point.y, sc.point.z);
-                    contact_points.push(ContactPoint {
-                        position,
-                        normal,
-                        penetration: -sc.dist,
-                        impulse: sc.warmstart_impulse,
-                    });
-                    total_normal_impulse += sc.warmstart_impulse;
-                    total_tangent_impulse +=
-                        t1 * sc.warmstart_tangent_impulse[0] + t2 * sc.warmstart_tangent_impulse[1];
-                }
-            }
-
-            self.pending_collision_events.push(CollisionEvent {
-                entity_a,
-                entity_b,
-                kind,
-                contact_points,
-                total_normal_impulse,
-                total_tangent_impulse,
-            });
-        }
-
-        for &key in &self.active_collisions {
-            if !current_contacts.contains(&key) {
-                let ea = entity_from_u64(key[0]);
-                let eb = entity_from_u64(key[1]);
-                self.pending_collision_events.push(CollisionEvent {
-                    entity_a: ea,
-                    entity_b: eb,
-                    kind: CollisionEventKind::Exit,
-                    contact_points: SmallVec::new(),
-                    total_normal_impulse: 0.0,
-                    total_tangent_impulse: Vec3::ZERO,
-                });
-            }
-        }
-
-        for (h1, h2, intersecting) in self.narrow_phase.intersection_pairs() {
-            if !intersecting {
-                continue;
-            }
-
-            let entity_a = match self.collider_to_entity.get(&h1) {
-                Some(&e) => e,
-                None => continue,
-            };
-            let entity_b = match self.collider_to_entity.get(&h2) {
-                Some(&e) => e,
-                None => continue,
-            };
-
-            let key = Self::pair_key(entity_a, entity_b);
-            current_triggers.insert(key);
-
-            let kind = if self.active_triggers.contains(&key) {
-                TriggerEventKind::Stay
-            } else {
-                TriggerEventKind::Enter
-            };
-            self.pending_trigger_events.push(TriggerEvent {
-                entity_a,
-                entity_b,
-                kind,
-            });
-        }
-
-        for &key in &self.active_triggers {
-            if !current_triggers.contains(&key) {
-                let ea = entity_from_u64(key[0]);
-                let eb = entity_from_u64(key[1]);
-                self.pending_trigger_events.push(TriggerEvent {
-                    entity_a: ea,
-                    entity_b: eb,
-                    kind: TriggerEventKind::Exit,
-                });
-            }
-        }
-
-        self.active_collisions = current_contacts;
-        self.active_triggers = current_triggers;
-    }
-
-    /// Drain and return all pending collision events (Enter, Stay, Exit) since the last call.
-    pub fn drain_collision_events(&mut self) -> Vec<CollisionEvent> {
-        std::mem::take(&mut self.pending_collision_events)
-    }
-
-    /// Drain and return all pending trigger events since the last call.
-    pub fn drain_trigger_events(&mut self) -> Vec<TriggerEvent> {
-        std::mem::take(&mut self.pending_trigger_events)
-    }
-
-    /// Drain and return all pending joint broken events since the last call.
-    pub fn drain_joint_broken_events(&mut self) -> Vec<JointBrokenEvent> {
-        std::mem::take(&mut self.pending_joint_broken_events)
-    }
-
-    fn make_layer_query_filter(layer_mask: u32) -> QueryFilter<'static> {
-        if layer_mask == u32::MAX {
-            QueryFilter::default()
-        } else {
-            let group = Group::from_bits_retain(layer_mask);
-            QueryFilter::default().groups(InteractionGroups::new(
-                Group::ALL,
-                group,
-                InteractionTestMode::And,
-            ))
-        }
-    }
-
-    fn make_query_filter(&self, query: PhysicsQueryFilter) -> QueryFilter<'static> {
-        let mut filter = Self::make_layer_query_filter(query.layer_mask);
-
-        filter = match query.trigger_mode {
-            QueryTriggerMode::Ignore => filter.exclude_sensors(),
-            QueryTriggerMode::Only => filter.exclude_solids(),
-            QueryTriggerMode::UseGlobal | QueryTriggerMode::Collide => filter,
-        };
-
-        if let Some(entity) = query.ignore_entity {
-            if let Some(body) = self.lookup_body(entity) {
-                filter = filter.exclude_rigid_body(body);
-            }
-
-            if let Some(collider) = self.lookup_collider(entity) {
-                filter = filter.exclude_collider(collider);
-            }
-        }
-
-        filter
-    }
-
-    fn includes_ray_hit(
-        &self,
-        handle: ColliderHandle,
-        intersection: &RayIntersection,
-        query: PhysicsQueryFilter,
-    ) -> bool {
-        if query.hit_backfaces {
-            return true;
-        }
-
-        match self
-            .collider_set
-            .get(handle)
-            .and_then(|collider| collider.shape().as_trimesh())
-        {
-            Some(mesh) => !mesh.is_backface(intersection.feature),
-            None => true,
-        }
-    }
-
-    fn query_shape_to_rapier(shape: &QueryShape) -> SharedShape {
-        match shape {
-            QueryShape::Sphere { radius } => SharedShape::ball(*radius),
-            QueryShape::Box { half_extents } => {
-                SharedShape::cuboid(half_extents.x, half_extents.y, half_extents.z)
-            }
-            QueryShape::Capsule {
-                half_height,
-                radius,
-            } => SharedShape::capsule_y(*half_height, *radius),
-        }
-    }
-
-    /// Cast a ray and return the first hit.
-    ///
-    /// The direction does not need to be normalized; the returned distance and
-    /// hit point are always in world-space units regardless of direction length.
-    pub fn raycast(
-        &self,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        layer_mask: u32,
-    ) -> Option<PhysicsHit> {
-        self.raycast_query(
-            origin,
-            direction,
-            max_distance,
-            PhysicsQueryFilter::from_layer_mask(layer_mask),
-        )
-    }
-
-    pub fn raycast_query(
-        &self,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        query: PhysicsQueryFilter,
-    ) -> Option<PhysicsHit> {
-        self.raycast_all_query(origin, direction, max_distance, query)
-            .into_iter()
-            .next()
-    }
-
-    fn raycast_all_unsorted_query(
-        &self,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        query: PhysicsQueryFilter,
-    ) -> Vec<PhysicsHit> {
-        let dir_length = direction.length();
-        if dir_length < 1e-10 {
-            return Vec::new();
-        }
-        let dir_normalized = direction / dir_length;
-
-        let filter = self.make_query_filter(query);
-        let query_pipeline = self.broad_phase.as_query_pipeline(
-            self.narrow_phase.query_dispatcher(),
-            &self.rigid_body_set,
-            &self.collider_set,
-            filter,
-        );
-        let ray = Ray::new(
-            Vector::new(origin.x, origin.y, origin.z),
-            Vector::new(dir_normalized.x, dir_normalized.y, dir_normalized.z),
-        );
-        query_pipeline
-            .intersect_ray(ray, max_distance, true)
-            .filter_map(|(handle, _collider, intersection)| {
-                if !self.includes_ray_hit(handle, &intersection, query) {
-                    return None;
-                }
-
-                let entity = self.collider_to_entity.get(&handle)?;
-                Some(PhysicsHit {
-                    entity: *entity,
-                    point: origin + dir_normalized * intersection.time_of_impact,
-                    normal: vec3_from_rapier(intersection.normal),
-                    distance: intersection.time_of_impact,
-                })
-            })
-            .collect()
-    }
-
-    /// Cast a ray and return all hits, sorted by distance.
-    ///
-    /// The direction does not need to be normalized; the returned distances and
-    /// hit points are always in world-space units regardless of direction length.
-    pub fn raycast_all(
-        &self,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        layer_mask: u32,
-    ) -> Vec<PhysicsHit> {
-        self.raycast_all_query(
-            origin,
-            direction,
-            max_distance,
-            PhysicsQueryFilter::from_layer_mask(layer_mask),
-        )
-    }
-
-    pub fn raycast_all_query(
-        &self,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        query: PhysicsQueryFilter,
-    ) -> Vec<PhysicsHit> {
-        let mut hits = self.raycast_all_unsorted_query(origin, direction, max_distance, query);
-        hits.sort_by(|a, b| {
-            a.distance
-                .partial_cmp(&b.distance)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        hits
-    }
-
-    /// Cast a shape and return the first hit.
-    ///
-    /// The direction does not need to be normalized; the returned distance and
-    /// hit point are always in world-space units regardless of direction length.
-    pub fn shapecast(
-        &self,
-        shape: &QueryShape,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        layer_mask: u32,
-    ) -> Option<PhysicsHit> {
-        self.shapecast_query(
-            shape,
-            origin,
-            Quat::IDENTITY,
-            direction,
-            max_distance,
-            PhysicsQueryFilter::from_layer_mask(layer_mask),
-        )
-    }
-
-    pub fn shapecast_query(
-        &self,
-        shape: &QueryShape,
-        origin: Vec3,
-        rotation: Quat,
-        direction: Vec3,
-        max_distance: f32,
-        query: PhysicsQueryFilter,
-    ) -> Option<PhysicsHit> {
-        let dir_length = direction.length();
-        if dir_length < 1e-10 {
-            return None;
-        }
-        let dir_normalized = direction / dir_length;
-
-        let filter = self.make_query_filter(query);
-        let query_pipeline = self.broad_phase.as_query_pipeline(
-            self.narrow_phase.query_dispatcher(),
-            &self.rigid_body_set,
-            &self.collider_set,
-            filter,
-        );
-        let rapier_shape = Self::query_shape_to_rapier(shape);
-        let shape_pos = isometry_to_rapier(origin, rotation);
-        let shape_vel = Vector::new(dir_normalized.x, dir_normalized.y, dir_normalized.z);
-        let options = rapier3d::parry::query::ShapeCastOptions {
-            max_time_of_impact: max_distance,
-            ..Default::default()
-        };
-        query_pipeline
-            .cast_shape(&shape_pos, shape_vel, rapier_shape.as_ref(), options)
-            .and_then(|(handle, hit)| {
-                let entity = self.collider_to_entity.get(&handle)?;
-                // `normal1` is the outward normal on the world collider (the
-                // obstacle), in world space, pointing back toward the cast shape
-                // -- matching raycast's surface-normal convention. `normal2` (the
-                // cast shape's own outward normal, pointing into the obstacle) is
-                // the opposite, and for a downward cast onto a floor it points
-                // straight down, which would misclassify the floor as a ceiling
-                // in the character controller. Use `normal1`.
-                Some(PhysicsHit {
-                    entity: *entity,
-                    point: origin + dir_normalized * hit.time_of_impact,
-                    normal: vec3_from_rapier(hit.normal1),
-                    distance: hit.time_of_impact,
-                })
-            })
-    }
-
-    /// Compute the minimal translation that pushes a query shape out of any
-    /// colliders it currently overlaps.
-    ///
-    /// For each overlapping collider, a contact query yields the penetration
-    /// depth and the world-space separation normal (pointing from the obstacle
-    /// toward the query shape). Penetrations shallower than `skin_width` are
-    /// ignored so a character resting flush against the ground does not jitter;
-    /// only real overlaps contribute. The returned vector points the shape out
-    /// of the deepest contact along each axis and has length equal to the
-    /// required push-out distance (penetration beyond the skin plus the skin
-    /// itself). Returns `Vec3::ZERO` when nothing is penetrated.
-    ///
-    /// The caller is responsible for capping how much of this translation it
-    /// applies per frame so that deep overlaps resolve gradually rather than
-    /// teleporting.
-    pub fn depenetration(
-        &self,
-        shape: &QueryShape,
-        origin: Vec3,
-        rotation: Quat,
-        skin_width: f32,
-        layer_mask: u32,
-    ) -> Vec3 {
-        use rapier3d::parry::query::contact;
-
-        let filter = self.make_query_filter(PhysicsQueryFilter::from_layer_mask(layer_mask));
-        let query_pipeline = self.broad_phase.as_query_pipeline(
-            self.narrow_phase.query_dispatcher(),
-            &self.rigid_body_set,
-            &self.collider_set,
-            filter,
-        );
-        let rapier_shape = Self::query_shape_to_rapier(shape);
-        let shape_pos = isometry_to_rapier(origin, rotation);
-
-        // Gather candidate colliders straight from the broad-phase BVH by AABB
-        // overlap, then resolve each with an exact contact query. We deliberately
-        // do NOT route through `intersect_shape`: its boolean intersection test
-        // is unreliable for a convex shape fully engulfed in a large collider
-        // (e.g. a character spawned deep inside solid ground), whereas the
-        // contact query's GJK/EPA reports the penetration robustly in that case.
-        let shape_aabb = rapier_shape.compute_aabb(&shape_pos);
-
-        // Accumulate the push-out as the per-axis maximum of each contact's
-        // correction. Summing instead would double-count shared corners (e.g.
-        // two floor triangles under a box), overshooting the shape upward.
-        let mut push = Vec3::ZERO;
-        let leaves = query_pipeline
-            .bvh
-            .leaves(|node: &rapier3d::parry::partitioning::BvhNode| {
-                node.aabb().intersects(&shape_aabb)
-            });
-        for leaf in leaves {
-            let Some((collider, handle)) = query_pipeline.colliders.get_unknown_gen(leaf) else {
-                continue;
-            };
-            if !query_pipeline
-                .filter
-                .test(query_pipeline.bodies, handle, collider)
-            {
-                continue;
-            }
-
-            let Ok(Some(contact)) = contact(
-                &shape_pos,
-                rapier_shape.as_ref(),
-                collider.position(),
-                collider.shape(),
-                0.0,
-            ) else {
-                continue;
-            };
-
-            // `dist < 0` is penetration depth.
-            let penetration = -contact.dist;
-            // `normal1` points from the character toward the obstacle, so the
-            // separation direction is its negation.
-            let mut separation = vec3_from_rapier(-contact.normal1);
-
-            let (dir, push_dist) = if penetration > skin_width {
-                // Reliable contact: push fully out and leave a skin-width gap so
-                // the swept move-and-slide that follows has clearance, rather
-                // than immediately re-detecting a zero-distance contact.
-                let dir = separation.normalize_or_zero();
-                (dir, penetration + skin_width)
-            } else {
-                // The contact query degenerates (reports a near-zero distance)
-                // when the convex character is engulfed deep inside a much larger
-                // solid -- EPA cannot recover the penetration depth there. Fall
-                // back to projecting the shape centre onto the collider: if the
-                // centre is inside, the projection gives the nearest surface
-                // point, and we step the character toward it. This is capped per
-                // frame by the caller and converges over a few frames until the
-                // shape straddles the surface and the contact query takes over.
-                // `solid = false` so an interior query point projects to the
-                // nearest boundary (with `is_inside = true`) instead of returning
-                // the point itself.
-                let projection = collider.shape().project_point(
-                    collider.position(),
-                    crate::conversions::vec3_to_rapier(origin),
-                    false,
-                );
-                if !projection.is_inside {
-                    continue;
-                }
-                let to_surface = vec3_from_rapier(projection.point) - origin;
-                separation = to_surface;
-                let dir = separation.normalize_or_zero();
-                if dir == Vec3::ZERO {
-                    continue;
-                }
-                // Move the whole shape clear: the centre must travel the distance
-                // to the surface PLUS the shape's own extent along the push
-                // direction (so the trailing side clears too), plus a skin gap.
-                // The per-frame cap keeps this gradual; once the shape pokes out,
-                // the precise contact branch above takes over.
-                let extent = shape_extent_along(&rapier_shape, dir);
-                (dir, to_surface.length() + extent + skin_width)
-            };
-
-            if dir == Vec3::ZERO {
-                continue;
-            }
-            let correction = dir * push_dist;
-            // Combine per axis by keeping whichever component pushes further in
-            // its own direction; this resolves the deepest overlap on each axis
-            // without summing shared corrections.
-            push = Vec3::new(
-                max_toward(push.x, correction.x),
-                max_toward(push.y, correction.y),
-                max_toward(push.z, correction.z),
-            );
-        }
-        push
-    }
-
-    /// Find all colliders overlapping a sphere.
-    pub fn overlap_sphere(&self, center: Vec3, radius: f32, layer_mask: u32) -> Vec<OverlapHit> {
-        self.overlap_sphere_query(
-            center,
-            radius,
-            PhysicsQueryFilter::from_layer_mask(layer_mask),
-        )
-    }
-
-    pub fn overlap_sphere_query(
-        &self,
-        center: Vec3,
-        radius: f32,
-        query: PhysicsQueryFilter,
-    ) -> Vec<OverlapHit> {
-        let filter = self.make_query_filter(query);
-        let query_pipeline = self.broad_phase.as_query_pipeline(
-            self.narrow_phase.query_dispatcher(),
-            &self.rigid_body_set,
-            &self.collider_set,
-            filter,
-        );
-        let shape = SharedShape::ball(radius);
-        let shape_pos = Pose::translation(center.x, center.y, center.z);
-        query_pipeline
-            .intersect_shape(shape_pos, shape.as_ref())
-            .filter_map(|(handle, _)| {
-                let entity = self.collider_to_entity.get(&handle)?;
-                Some(OverlapHit { entity: *entity })
-            })
-            .collect()
-    }
-
-    /// Find all colliders overlapping a box.
-    pub fn overlap_box(
-        &self,
-        center: Vec3,
-        half_extents: Vec3,
-        rotation: Quat,
-        layer_mask: u32,
-    ) -> Vec<OverlapHit> {
-        self.overlap_box_query(
-            center,
-            half_extents,
-            rotation,
-            PhysicsQueryFilter::from_layer_mask(layer_mask),
-        )
-    }
-
-    pub fn overlap_box_query(
-        &self,
-        center: Vec3,
-        half_extents: Vec3,
-        rotation: Quat,
-        query: PhysicsQueryFilter,
-    ) -> Vec<OverlapHit> {
-        let filter = self.make_query_filter(query);
-        let query_pipeline = self.broad_phase.as_query_pipeline(
-            self.narrow_phase.query_dispatcher(),
-            &self.rigid_body_set,
-            &self.collider_set,
-            filter,
-        );
-        let shape = SharedShape::cuboid(half_extents.x, half_extents.y, half_extents.z);
-        let shape_pos = isometry_to_rapier(center, rotation);
-        query_pipeline
-            .intersect_shape(shape_pos, shape.as_ref())
-            .filter_map(|(handle, _)| {
-                let entity = self.collider_to_entity.get(&handle)?;
-                Some(OverlapHit { entity: *entity })
-            })
-            .collect()
-    }
-
-    /// Find all colliders overlapping a capsule.
-    pub fn overlap_capsule_query(
-        &self,
-        center: Vec3,
-        half_height: f32,
-        radius: f32,
-        rotation: Quat,
-        query: PhysicsQueryFilter,
-    ) -> Vec<OverlapHit> {
-        let filter = self.make_query_filter(query);
-        let query_pipeline = self.broad_phase.as_query_pipeline(
-            self.narrow_phase.query_dispatcher(),
-            &self.rigid_body_set,
-            &self.collider_set,
-            filter,
-        );
-        let shape = SharedShape::capsule_y(half_height, radius);
-        let shape_pos = isometry_to_rapier(center, rotation);
-        query_pipeline
-            .intersect_shape(shape_pos, shape.as_ref())
-            .filter_map(|(handle, _)| {
-                let entity = self.collider_to_entity.get(&handle)?;
-                Some(OverlapHit { entity: *entity })
-            })
-            .collect()
-    }
-
-    /// Find all colliders containing a point.
-    pub fn point_inside(&self, point: Vec3, layer_mask: u32) -> Vec<OverlapHit> {
-        let filter = Self::make_layer_query_filter(layer_mask);
-        let query_pipeline = self.broad_phase.as_query_pipeline(
-            self.narrow_phase.query_dispatcher(),
-            &self.rigid_body_set,
-            &self.collider_set,
-            filter,
-        );
-        let pt = Vector::new(point.x, point.y, point.z);
-        query_pipeline
-            .intersect_point(pt)
-            .filter_map(|(handle, _)| {
-                let entity = self.collider_to_entity.get(&handle)?;
-                Some(OverlapHit { entity: *entity })
-            })
-            .collect()
     }
 
     /// Compute the effective friction and restitution for a contact pair between two materials.
@@ -1452,6 +809,93 @@ mod tests {
     }
 
     #[test]
+    fn collect_events_reuses_pair_scratch_sets() {
+        let mut world = PhysicsWorld::new();
+
+        let collision_a = Entity::new(20, 1);
+        let collision_b = Entity::new(21, 1);
+        let body_a = world.insert_body(
+            collision_a,
+            RigidBodyBuilder::dynamic()
+                .gravity_scale(0.0)
+                .translation(Vector::new(0.0, 0.0, 0.0))
+                .build(),
+        );
+        let body_b = world.insert_body(
+            collision_b,
+            RigidBodyBuilder::fixed()
+                .translation(Vector::new(0.5, 0.0, 0.0))
+                .build(),
+        );
+        world.insert_collider(collision_a, ColliderBuilder::ball(1.0).build(), body_a);
+        world.insert_collider(collision_b, ColliderBuilder::ball(1.0).build(), body_b);
+
+        let trigger_a = Entity::new(22, 1);
+        let trigger_b = Entity::new(23, 1);
+        let trigger_body_a = world.insert_body(
+            trigger_a,
+            RigidBodyBuilder::dynamic()
+                .gravity_scale(0.0)
+                .translation(Vector::new(10.0, 0.0, 0.0))
+                .build(),
+        );
+        let trigger_body_b = world.insert_body(
+            trigger_b,
+            RigidBodyBuilder::fixed()
+                .translation(Vector::new(10.5, 0.0, 0.0))
+                .build(),
+        );
+        world.insert_collider(
+            trigger_a,
+            ColliderBuilder::ball(1.0).sensor(true).build(),
+            trigger_body_a,
+        );
+        world.insert_collider(
+            trigger_b,
+            ColliderBuilder::ball(1.0).sensor(true).build(),
+            trigger_body_b,
+        );
+
+        step_world(&mut world, 2);
+        assert!(world
+            .pending_collision_events
+            .iter()
+            .any(|event| matches!(event.kind, CollisionEventKind::Enter)));
+        assert!(world
+            .pending_trigger_events
+            .iter()
+            .any(|event| matches!(event.kind, TriggerEventKind::Enter)));
+        let collision_scratch_capacity = world.event_collision_pairs_scratch.capacity();
+        let trigger_scratch_capacity = world.event_trigger_pairs_scratch.capacity();
+        assert!(collision_scratch_capacity >= world.active_collisions.len());
+        assert!(trigger_scratch_capacity >= world.active_triggers.len());
+        assert!(world.event_collision_pairs_scratch.is_empty());
+        assert!(world.event_trigger_pairs_scratch.is_empty());
+        world.pending_collision_events.clear();
+        world.pending_trigger_events.clear();
+
+        step_world(&mut world, 1);
+        assert_eq!(
+            world.event_collision_pairs_scratch.capacity(),
+            collision_scratch_capacity
+        );
+        assert_eq!(
+            world.event_trigger_pairs_scratch.capacity(),
+            trigger_scratch_capacity
+        );
+        assert!(world.event_collision_pairs_scratch.is_empty());
+        assert!(world.event_trigger_pairs_scratch.is_empty());
+        assert!(world
+            .pending_collision_events
+            .iter()
+            .any(|event| matches!(event.kind, CollisionEventKind::Stay)));
+        assert!(world
+            .pending_trigger_events
+            .iter()
+            .any(|event| matches!(event.kind, TriggerEventKind::Stay)));
+    }
+
+    #[test]
     fn layer_filtering_blocks_non_colliding_layers() {
         let mut world = PhysicsWorld::new();
         let ea = Entity::new(1, 1);
@@ -1556,6 +1000,54 @@ mod tests {
             !world.pending_collision_events.is_empty(),
             "pending_collision_events should be accessible directly"
         );
+    }
+
+    #[test]
+    fn event_vector_drains_reuse_pending_event_capacity() {
+        let mut world = PhysicsWorld::new();
+        let a = Entity::new(1, 1);
+        let b = Entity::new(2, 1);
+
+        world.pending_collision_events.reserve(4);
+        world.pending_trigger_events.reserve(4);
+        world.pending_joint_broken_events.reserve(4);
+        let capacities = (
+            world.pending_collision_events.capacity(),
+            world.pending_trigger_events.capacity(),
+            world.pending_joint_broken_events.capacity(),
+        );
+
+        world.pending_collision_events.push(CollisionEvent {
+            entity_a: a,
+            entity_b: b,
+            kind: CollisionEventKind::Enter,
+            contact_points: SmallVec::new(),
+            total_normal_impulse: 0.0,
+            total_tangent_impulse: Vec3::ZERO,
+        });
+        world.pending_trigger_events.push(TriggerEvent {
+            entity_a: a,
+            entity_b: b,
+            kind: TriggerEventKind::Enter,
+        });
+        world.pending_joint_broken_events.push(JointBrokenEvent {
+            joint_entity: Entity::new(3, 1),
+            body_a: a,
+            body_b: b,
+            breaking_force: 1.0,
+            breaking_torque: 0.0,
+        });
+
+        assert_eq!(world.drain_collision_events().len(), 1);
+        assert_eq!(world.drain_trigger_events().len(), 1);
+        assert_eq!(world.drain_joint_broken_events().len(), 1);
+
+        assert!(world.pending_collision_events.is_empty());
+        assert!(world.pending_trigger_events.is_empty());
+        assert!(world.pending_joint_broken_events.is_empty());
+        assert_eq!(world.pending_collision_events.capacity(), capacities.0);
+        assert_eq!(world.pending_trigger_events.capacity(), capacities.1);
+        assert_eq!(world.pending_joint_broken_events.capacity(), capacities.2);
     }
 
     use crate::queries::{PhysicsQueryFilter, QueryShape, QueryTriggerMode};
@@ -2440,5 +1932,37 @@ mod tests {
         assert_eq!(tracked.len(), 2);
         assert!(tracked.contains(&e1));
         assert!(tracked.contains(&e2));
+    }
+
+    #[test]
+    fn cleanup_dead_reuses_live_and_tracked_scratch_sets() {
+        let mut world = PhysicsWorld::new();
+        let mut alive = Vec::new();
+        for index in 0..32 {
+            let entity = Entity::new(index, 1);
+            world.insert_body(entity, make_dynamic_body());
+            alive.push(entity);
+        }
+
+        world.cleanup_dead_with_alive(alive.iter().copied());
+        let live_capacity = world.cleanup_live_entities.capacity();
+        let tracked_capacity = world.cleanup_tracked_entities.capacity();
+        assert!(live_capacity >= 32);
+        assert!(tracked_capacity >= 32);
+        assert!(world.cleanup_live_entities.is_empty());
+        assert!(world.cleanup_tracked_entities.is_empty());
+
+        world.cleanup_dead_with_alive(alive.iter().copied());
+        assert_eq!(world.cleanup_live_entities.capacity(), live_capacity);
+        assert_eq!(world.cleanup_tracked_entities.capacity(), tracked_capacity);
+        assert!(world.cleanup_live_entities.is_empty());
+        assert!(world.cleanup_tracked_entities.is_empty());
+
+        world.cleanup_dead_with_alive(alive.iter().copied().take(16));
+        assert_eq!(world.body_count(), 16);
+        assert_eq!(world.cleanup_live_entities.capacity(), live_capacity);
+        assert_eq!(world.cleanup_tracked_entities.capacity(), tracked_capacity);
+        assert!(world.cleanup_live_entities.is_empty());
+        assert!(world.cleanup_tracked_entities.is_empty());
     }
 }

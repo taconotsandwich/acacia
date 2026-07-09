@@ -1,0 +1,279 @@
+use std::path::PathBuf;
+use std::process::Command;
+
+use acacia_project::{manifest::ProjectManifest, scaffold};
+
+use crate::state::{EditorState, ScriptBehaviorEntry};
+
+use super::{
+    descriptor_status_console, load_script_behavior_manifest, EditorProjectError,
+    EDITOR_SCRIPT_OUTPUT_DIR,
+};
+
+#[path = "build/managed.rs"]
+mod managed;
+#[path = "build/platform.rs"]
+mod platform;
+#[path = "build/process.rs"]
+mod process;
+use managed::{
+    ensure_editor_engine_dll, refresh_directory_build_props, resolve_editor_dotnet_tools,
+    run_field_scanner, EditorDotnetTools,
+};
+pub(super) use managed::{
+    ensure_source_generator_dll, managed_package_defines_for_manifest, msbuild_property_arg,
+    resolve_engine_paths, write_directory_build_props_if_available,
+};
+#[cfg(test)]
+pub(super) use managed::{
+    resolve_editor_dotnet_tools_from_candidates, workspace_root, EditorDotnetToolSource,
+};
+pub use platform::{
+    prepare_platform_build_params, run_platform_build_blocking, PlatformBuildError,
+    PlatformBuildParams, PlatformBuildSummary,
+};
+#[cfg(test)]
+pub(super) use platform::{run_streaming_command, which_on_path};
+pub(in crate::project) use process::run_cancellable_command;
+pub use process::BuildCancelHandle;
+
+/// Options for a player (game) build, mapped onto the `acacia build` CLI flags.
+#[derive(Debug, Clone)]
+pub struct PlayerBuildOptions {
+    /// Build profile: `dev` or `release`.
+    pub profile: String,
+    /// Target platform (e.g. `linux`, `windows`, `web`); `None` builds for host.
+    pub target: Option<String>,
+    /// Build a headless / server target.
+    pub headless: bool,
+}
+
+impl Default for PlayerBuildOptions {
+    fn default() -> Self {
+        Self {
+            profile: "dev".to_string(),
+            target: None,
+            headless: false,
+        }
+    }
+}
+
+/// Build the `acacia build` argument vector for `project_dir`. Split out from the
+/// subprocess launch so the flag wiring is unit-testable without spawning a
+/// (multi-minute) native build.
+pub fn player_build_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec<String> {
+    let mut args = vec![
+        "build".to_string(),
+        "--project".to_string(),
+        project_dir.to_string(),
+        "--profile".to_string(),
+        options.profile.clone(),
+    ];
+    if let Some(target) = &options.target {
+        args.push("--target".to_string());
+        args.push(target.clone());
+    }
+    if options.headless {
+        args.push("--headless".to_string());
+    }
+    args
+}
+
+/// Build a runnable player (game) for the open project by invoking the existing
+/// `acacia build` pipeline as a subprocess — the same way [`build_project_scripts`]
+/// shells out to `dotnet`. The editor binary *is* the `acacia` CLI, so it
+/// self-invokes via `current_exe`. Returns the last line of the build's log
+/// (which carries `build output: <dir>`), or the captured failure output.
+pub fn build_project_player(
+    state: &EditorState,
+    options: &PlayerBuildOptions,
+) -> Result<String, EditorProjectError> {
+    if state.project_path().is_empty() {
+        return Err(EditorProjectError::NoOpenProject);
+    }
+    let exe = std::env::current_exe()
+        .map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;
+    let args = player_build_args(state.project_path(), options);
+    let output = Command::new(&exe)
+        .args(&args)
+        .output()
+        .map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    if output.status.success() {
+        let summary = stderr
+            .lines()
+            .rev()
+            .find(|line| !line.trim().is_empty())
+            .unwrap_or("player build complete")
+            .to_string();
+        Ok(summary)
+    } else {
+        Err(EditorProjectError::PlayerBuildFailed(
+            stderr.trim().to_string(),
+        ))
+    }
+}
+
+/// Everything the blocking script build needs, gathered on the UI thread so the
+/// off-thread [`run_build_scripts_blocking`] never touches `EditorState`. The only
+/// state input to a script build is the open project's directory, so this is just
+/// that path — but keeping it in a struct lets the worker carry it across the
+/// thread boundary by value and leaves room to grow without re-threading callers.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BuildScriptsParams {
+    /// Absolute path to the open project's root directory.
+    pub project_dir: PathBuf,
+}
+
+/// What a successful blocking build produced, to be applied back into
+/// [`EditorState`] on the UI thread by [`EditorService::apply_script_build_result`].
+/// Carries the data the old in-line body wrote to state — the console message,
+/// the discovered script behaviors, and the output directory (for callers that
+/// want it as a value) — so applying it is pure state mutation with no I/O.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BuildOutcome {
+    /// Directory the compiled scripts and behavior manifest were written to.
+    pub output_dir: PathBuf,
+    /// The compiled script behaviors discovered from the freshly built manifest.
+    pub behaviors: Vec<ScriptBehaviorEntry>,
+    /// The informational console line the build reports on success.
+    pub info_message: String,
+    /// A console warning to surface alongside the success line when the build
+    /// produced behaviours but no usable script-field descriptors (the descriptor
+    /// manifest is missing or broken), so the inspector will show header-only
+    /// scripts. `None` when descriptors loaded cleanly or there is nothing to flag.
+    pub descriptor_warning: Option<String>,
+    /// Path to the freshly built game script assembly (`<output_dir>/<AssemblyName>.dll`),
+    /// resolved from the same csproj the build just compiled. Lets a caller treat the
+    /// project's own compiled scripts as a Managed-editor plugin assembly (an
+    /// `EditorPlugin` subclass authored in the project can only be discovered once its
+    /// assembly is on disk) without re-deriving the assembly name convention.
+    pub script_assembly_path: PathBuf,
+}
+
+/// Gather the [`BuildScriptsParams`] for the open project. Pure with respect to
+/// the project path: it only validates that a project is open (a non-empty path),
+/// so it can run on the UI thread before handing the params to a build thread.
+/// Anything the blocking run derives from the project dir (manifest, csproj,
+/// output dir) is resolved inside [`run_build_scripts_blocking`], off-thread.
+pub fn prepare_build_scripts_params(
+    project_path: &str,
+) -> Result<BuildScriptsParams, EditorProjectError> {
+    if project_path.is_empty() {
+        return Err(EditorProjectError::NoOpenProject);
+    }
+    Ok(BuildScriptsParams {
+        project_dir: PathBuf::from(project_path),
+    })
+}
+
+/// Run the blocking C# script build: scaffold/refresh build inputs, shell out to
+/// `dotnet build`, run the field scanner, and load the resulting behavior
+/// manifest. Takes no `EditorState`, so it is safe to call on a background
+/// thread; the success data is returned as a [`BuildOutcome`] for the UI thread
+/// to apply via [`EditorService::apply_script_build_result`].
+///
+/// `cancel` lets the UI abort the build: it is checked between stages and used
+/// to kill the live `dotnet` process (see [`BuildCancelHandle`]). A cancelled
+/// build returns [`EditorProjectError::BuildCancelled`], distinct from a real
+/// failure, so callers can flip the job to `Cancelled` instead of `Failed`.
+pub fn run_build_scripts_blocking(
+    params: &BuildScriptsParams,
+    cancel: &BuildCancelHandle,
+) -> Result<BuildOutcome, EditorProjectError> {
+    let project_dir = &params.project_dir;
+    if cancel.is_cancelled() {
+        return Err(EditorProjectError::BuildCancelled);
+    }
+    let manifest = ProjectManifest::load(project_dir)?;
+    let package_defines = managed_package_defines_for_manifest(&manifest)?;
+    // Raw workspace runs rebuild the editor-side .NET projects before compiling
+    // user scripts. Bundled app runs consume the bundled DLLs instead; rebuilding
+    // repo-hosted helper projects from an app process runs into macOS document
+    // access boundaries and is not part of the packaged editor contract.
+    let mut editor_dotnet_tools = resolve_editor_dotnet_tools();
+    if editor_dotnet_tools
+        .as_ref()
+        .is_none_or(EditorDotnetTools::can_rebuild_workspace_projects)
+    {
+        ensure_source_generator_dll(cancel, project_dir)?;
+        ensure_editor_engine_dll(cancel, project_dir)?;
+        editor_dotnet_tools = resolve_editor_dotnet_tools();
+    }
+    refresh_directory_build_props(project_dir, editor_dotnet_tools.as_ref(), &package_defines)?;
+    let csproj = scaffold::ensure_csproj(project_dir, &manifest.project.name)?;
+    let output_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
+    std::fs::create_dir_all(&output_dir)?;
+
+    let mut command = Command::new("dotnet");
+    command
+        .arg("build")
+        .arg(&csproj)
+        .arg("-c")
+        .arg("Debug")
+        .arg("-o")
+        .arg(&output_dir)
+        .arg("-p:UseSharedCompilation=false")
+        .arg("-p:GenerateRuntimeConfigurationFiles=true")
+        .arg(msbuild_property_arg(
+            "AcaciaEnginePackageDefines",
+            &package_defines,
+        ))
+        .current_dir(project_dir)
+        .env("PWD", project_dir);
+    let output = run_cancellable_command(command, cancel, |err| {
+        EditorProjectError::DotnetUnavailable(err.to_string())
+    })?;
+
+    if !output.status.success() {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(EditorProjectError::DotnetBuildFailed(format!(
+            "stdout: {}; stderr: {}",
+            stdout.trim(),
+            stderr.trim()
+        )));
+    }
+
+    let script_assembly_path = run_field_scanner(
+        &csproj,
+        &output_dir,
+        &project_dir.join(".acacia-cache/field-scanner/editor"),
+        editor_dotnet_tools.as_ref(),
+        cancel,
+    )?;
+
+    let (behaviors, descriptor_status) = load_script_behavior_manifest(project_dir)?;
+    // The scanner just ran and would have failed the build above on a hard
+    // descriptor-load error, but a behaviour-without-descriptor mismatch can still
+    // slip through (e.g. a partial/older output). Surface it on the success line so
+    // the user knows why the freshly built scripts show no inspector fields.
+    let descriptor_warning =
+        descriptor_status_console(&descriptor_status, !behaviors.is_empty()).map(|(_, msg)| msg);
+    Ok(BuildOutcome {
+        info_message: format!("C# scripts built to {}.", output_dir.display()),
+        output_dir,
+        behaviors,
+        descriptor_warning,
+        script_assembly_path,
+    })
+}
+
+/// Synchronous script build: prepare params from `state`, run the blocking build,
+/// and apply the result back into `state`. Reimplemented on top of the split
+/// prepare/run/apply trio so the synchronous host route and the background job
+/// share one code path with identical behavior. The state writes here mirror
+/// [`EditorService::apply_script_build_result`].
+pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjectError> {
+    let params = prepare_build_scripts_params(state.project_path())?;
+    // The synchronous host route is not user-cancellable; hand it a fresh,
+    // never-tripped handle so it behaves exactly as before.
+    let outcome = run_build_scripts_blocking(&params, &BuildCancelHandle::new())?;
+    state.report_info(outcome.info_message, "scripting");
+    if let Some(warning) = outcome.descriptor_warning {
+        state.report_warn(warning, "scripting");
+    }
+    state.set_script_behavior_manifest(outcome.behaviors, None);
+    state.mark_scripts_saved();
+    Ok(())
+}

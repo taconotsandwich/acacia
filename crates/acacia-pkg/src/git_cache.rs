@@ -76,9 +76,7 @@ impl GitCache {
     /// List remote tags matching `v{semver}` pattern.
     pub fn list_tags(&self, name: &str, url: &str) -> Result<Vec<String>, PkgError> {
         let dir = self.ensure_cloned(name, url)?;
-        let output = git_in_bare(&dir)
-            .args(["tag", "--list", "v*"])
-            .output()?;
+        let output = git_in_bare(&dir).args(["tag", "--list", "v*"]).output()?;
         if !output.status.success() {
             return Err(PkgError::PackageNotFound(format!(
                 "git tag listing failed for {name}"
@@ -96,9 +94,7 @@ impl GitCache {
     /// Resolve a ref (tag, branch, or rev) to a full commit SHA.
     pub fn resolve_ref(&self, name: &str, url: &str, refspec: &str) -> Result<String, PkgError> {
         let dir = self.ensure_cloned(name, url)?;
-        let output = git_in_bare(&dir)
-            .args(["rev-parse", refspec])
-            .output()?;
+        let output = git_in_bare(&dir).args(["rev-parse", refspec]).output()?;
         if !output.status.success() {
             return Err(PkgError::CommitNotFound {
                 name: name.to_string(),

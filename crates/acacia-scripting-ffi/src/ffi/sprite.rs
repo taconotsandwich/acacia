@@ -6,9 +6,9 @@
 //! its underlying image handle so C# scripts can resolve named frames at
 //! runtime.
 
+use acacia_render2d::sprite_asset::{Sprite, TextureAtlas};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
-use acacia_sprite::sprite_asset::{Sprite, TextureAtlas};
 
 use crate::ffi::asset::loaded_asset;
 
@@ -202,7 +202,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_image_id(
 ///
 /// `out_asset_id_ptr` must point to at least 16 writable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_sprite_atlas_id(
+pub unsafe extern "C" fn acacia_render2d_atlas_id(
     handle: u64,
     out_asset_id_ptr: *mut u8,
 ) -> StatusCode {
@@ -221,7 +221,7 @@ pub unsafe extern "C" fn acacia_sprite_atlas_id(
 /// Pixels-per-unit baked into a loaded `Sprite`. Returns a negative value and
 /// sets the FFI last-error when the handle is invalid.
 #[no_mangle]
-pub extern "C" fn acacia_sprite_pixels_per_unit(handle: u64) -> f32 {
+pub extern "C" fn acacia_render2d_pixels_per_unit(handle: u64) -> f32 {
     match loaded_asset::<Sprite>(handle) {
         Some(sprite) if sprite.pixels_per_unit.is_finite() && sprite.pixels_per_unit > 0.0 => {
             sprite.pixels_per_unit

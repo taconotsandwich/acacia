@@ -7,14 +7,37 @@ public = true
 variants = ["ScreenSpaceOverlay", "ScreenSpaceCamera", "WorldSpace"]
 
 [[types]]
+name = "FfiCanvasScaleMode"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["ConstantPixelSize", "ScaleWithScreenSize"]
+
+[[types]]
+name = "FfiCanvasScreenMatchMode"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["MatchWidthOrHeight", "Expand", "Shrink"]
+
+[[types]]
 name = "FfiUiCanvas"
 kind = "struct"
 generate_ffi = true
 fields = [
     { name = "document_id", type = "[u8; 16]" },
     { name = "render_mode", type = "u8" },
+    { name = "scale_mode", type = "u8" },
+    { name = "target_window", type = "u64" },
     { name = "sort_order", type = "i32" },
     { name = "target_camera", type = "u64" },
+    { name = "world_placement", type = "u64" },
+    { name = "reference_resolution_x", type = "f32" },
+    { name = "reference_resolution_y", type = "f32" },
+    { name = "screen_match_mode", type = "u8" },
+    { name = "match_width_or_height", type = "f32" },
     { name = "pixels_per_unit", type = "f32" },
     { name = "world_size_x", type = "f32" },
     { name = "world_size_y", type = "f32" },
@@ -73,6 +96,16 @@ params = [
 doc = "Remove the UICanvas component from an entity."
 
 [[functions]]
+name = "acacia_ui_canvas_set_markup"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "markup_ptr", type = "*const u8" },
+    { name = "markup_len", type = "i32" },
+]
+doc = "Replace a canvas document with UTF-8 UI markup."
+
+[[functions]]
 name = "acacia_ui_query"
 returns = "StatusCode"
 params = [
@@ -93,6 +126,28 @@ params = [
     { name = "out_handle", type = "*mut u64" },
 ]
 doc = "Query a specific canvas entity's UI document by CSS selector."
+
+[[functions]]
+name = "acacia_ui_hit_test"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Hit-test a specific canvas in canvas layout coordinates. Returns zero handle when no element is hit."
+
+[[functions]]
+name = "acacia_ui_hit_test_window"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Hit-test a specific canvas in window coordinates using the same mapping as runtime UI input. Returns zero handle when no element is hit."
 
 [[functions]]
 name = "acacia_ui_element_get_text"
@@ -137,6 +192,15 @@ params = [
     { name = "out_len", type = "*mut i32" },
 ]
 doc = "Get an attribute value from an element."
+
+[[functions]]
+name = "acacia_ui_element_get_parent"
+returns = "StatusCode"
+params = [
+    { name = "element_handle", type = "u64" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Get an element's parent handle. Writes zero when the element is the document root."
 
 [[functions]]
 name = "acacia_ui_element_set_style"

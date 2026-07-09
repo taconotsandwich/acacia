@@ -8,7 +8,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{Active, GlobalTransform3D};
 use glam::Vec3;
 
 use crate::components::{NavMeshAgent, NavMeshObstacle};
@@ -41,9 +41,10 @@ const AGENT_RADIUS_SEGMENTS: usize = 16;
 /// Number of segments used when approximating a cylinder-obstacle ring.
 const OBSTACLE_RING_SEGMENTS: usize = 16;
 
-type AgentDebugQuery<'w> = Query<'w, (Entity, &'static NavMeshAgent, &'static GlobalTransform3D)>;
+type AgentDebugQuery<'w> =
+    Query<'w, (Entity, &'static NavMeshAgent, &'static GlobalTransform3D), Active>;
 type ObstacleDebugQuery<'w> =
-    Query<'w, (Entity, &'static NavMeshObstacle, &'static GlobalTransform3D)>;
+    Query<'w, (Entity, &'static NavMeshObstacle, &'static GlobalTransform3D), Active>;
 
 /// Populate the [`NavDebugDrawBuffer`] from the current navigation state.
 ///

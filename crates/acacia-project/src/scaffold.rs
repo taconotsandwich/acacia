@@ -1,9 +1,34 @@
-use std::path::{Path, PathBuf};
+use std::{
+    ffi::OsStr,
+    path::{Path, PathBuf},
+};
+
+use acacia_engine_packages::{managed_engine_package_defines, resolve_engine_packages};
+
+mod asset_registry;
+mod dotnet_project;
+mod render_assets;
+mod sample_templates;
+mod templates;
+
+#[cfg(test)]
+use asset_registry::acaciadata_type;
+use asset_registry::asset_registry_toml;
+pub use asset_registry::ensure_default_material;
+pub use dotnet_project::{
+    ensure_csproj, ensure_sln, generate_directory_build_props, generate_project_audio_buses,
+};
+use render_assets::{write_rendering_assets, RenderAssetIds};
+pub use sample_templates::{bundled_template_presets, default_template_id, TemplatePreset};
+use templates::*;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ProjectError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
+
+    #[error("{0}")]
+    EnginePackages(#[from] acacia_engine_packages::EnginePackageError),
 
     #[error("{0}")]
     Other(String),
@@ -16,22 +41,6 @@ pub struct EnginePaths {
     pub source_generator_dll: Option<PathBuf>,
 }
 
-/// Which scaffold variant to emit. The variant controls the contents of
-/// `acacia.toml`'s `[plugins]` section and the shape of the startup scene.
-/// Other scaffolded files are shared across templates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Template {
-    /// 3D-flavored default: empty `Root` node, full deferred/forward+ renderer
-    /// sample set, no `[plugins]` opt-in (runtime defaults to `["3D"]`).
-    #[default]
-    Default,
-
-    /// 2D-flavored: `[plugins] groups = ["2D"]` so the runtime registers
-    /// `SpritePlugin`/`TilemapPlugin`/`Physics2DPlugin`, and the startup
-    /// scene contains a `Camera2D` node ready to render.
-    Game2D,
-}
-
 /// Optional knobs for [`create_project`]. Use `ScaffoldOptions::default()` to
 /// keep prior behavior; set fields to customize.
 #[derive(Default)]
@@ -39,8 +48,9 @@ pub struct ScaffoldOptions<'a> {
     /// Overwrite the target directory if it already exists.
     pub force: bool,
 
-    /// Which template variant to scaffold.
-    pub template: Template,
+    /// Bundled sample template to scaffold. `None` resolves to the first
+    /// template from `samples/*` by `acacia-template.toml` order.
+    pub template_id: Option<String>,
 
     /// Skip the `git init` step that the scaffold runs at the end. Useful for
     /// projects that already live inside another repo or shouldn't have their
@@ -51,17 +61,71 @@ pub struct ScaffoldOptions<'a> {
     pub engine_paths: Option<&'a EnginePaths>,
 }
 
-const DEFAULT_MANIFEST: &str = r#"[project]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartupWorld {
+    /// Seeded 3D startup world: a `Root` node with a `Camera` (`Camera3D`)
+    /// and a `Directional Light` (`DirectionalLight3D`) child, so Play is
+    /// never a black Game View (finding N1). Used when the package set
+    /// includes `acacia-render3d`.
+    Camera3D,
+
+    /// Seeded 2D startup world: a `Root` node with a `Camera` (`Camera2D`)
+    /// child. Used when the package set includes `acacia-render2d` but not
+    /// `acacia-render3d`.
+    Camera2D,
+
+    /// Bare startup world: a `Root` node only, no camera or light. Used when
+    /// the package set has neither `acacia-render2d` nor `acacia-render3d`,
+    /// so no rendering package supplies the seeded camera/light components'
+    /// descriptors.
+    Empty3D,
+}
+
+#[derive(Default)]
+pub struct PackageScaffoldOptions<'a> {
+    pub force: bool,
+    pub engine_packages: Vec<String>,
+    pub skip_git_init: bool,
+    pub engine_paths: Option<&'a EnginePaths>,
+}
+
+fn startup_world_for_packages(engine_packages: &[String]) -> StartupWorld {
+    let has_render2d = engine_packages
+        .iter()
+        .any(|package| package == "acacia-render2d");
+    let has_render3d = engine_packages
+        .iter()
+        .any(|package| package == "acacia-render3d");
+    if has_render3d {
+        StartupWorld::Camera3D
+    } else if has_render2d {
+        StartupWorld::Camera2D
+    } else {
+        StartupWorld::Empty3D
+    }
+}
+
+fn manifest_for_packages(name: &str, engine_packages: &[String]) -> String {
+    let enabled = engine_packages
+        .iter()
+        .map(|package| format!("  \"{package}\","))
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!(
+        r#"[project]
 name = "{name}"
 version = "0.1.0"
 
 [engine]
 version = "0.1.0"
 
+[engine.packages]
+enabled = [
+{enabled}
+]
+
 [build]
-startup_scene = "assets/scenes/main.acacia"
-targets = ["windows", "linux", "macos"]
-aot = false
+startup_world = "assets/worlds/main.acacia"
 
 [audio]
 backend = "builtin"
@@ -71,625 +135,10 @@ runtime = "coreclr"
 entry_assembly = "GameAssembly"
 
 [editor]
-"#;
-
-/// 2D-flavored manifest. Identical to `DEFAULT_MANIFEST` plus a `[plugins]`
-/// section that opts the runtime into the 2D plugin group so sprite, tilemap,
-/// and 2D physics components are registered before the startup scene loads.
-const DEFAULT_MANIFEST_2D: &str = r#"[project]
-name = "{name}"
-version = "0.1.0"
-
-[engine]
-version = "0.1.0"
-
-[build]
-startup_scene = "assets/scenes/main.acacia"
-targets = ["windows", "linux", "macos"]
-aot = false
-
-[audio]
-backend = "builtin"
-
-[scripting]
-runtime = "coreclr"
-entry_assembly = "GameAssembly"
-
-[plugins]
-groups = ["2D"]
-
-[editor]
-"#;
-
-const DEFAULT_GITATTRIBUTES: &str = "*.acacia merge=acacia\n";
-
-const DEFAULT_GITCONFIG: &str = r#"[merge "acacia"]
-    name = Acacia node merge driver
-    driver = acacia merge-tool %O %A %B %P
-    recursive = binary
-
-[core]
-    hooksPath = .acacia/hooks
-"#;
-
-const DEFAULT_GITIGNORE: &str =
-    ".acacia-cache/\n.acacia-packages/\nbuild/\nDirectory.Build.props\nacacia.local.toml\n";
-
-const DEFAULT_CSPROJ: &str = r#"<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <AssemblyName>GameAssembly</AssemblyName>
-    <RootNamespace>{namespace}</RootNamespace>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-  </PropertyGroup>
-</Project>
-"#;
-
-const DEFAULT_SAMPLE_BEHAVIOUR: &str = r#"using Acacia.Engine;
-
-namespace {namespace}.Scripts;
-
-public class SampleBehaviour : AcaciaScript, IStart, IUpdate
-{
-    public void Start()
-    {
-    }
-
-    public void Update()
-    {
-    }
-}
-"#;
-
-const DEFAULT_PRE_COMMIT: &str = r#"#!/bin/sh
-# Acacia pre-commit hook: validate node files before committing.
-
-if ! command -v acacia >/dev/null 2>&1; then
-    echo "error: 'acacia' CLI not found. Install it to commit node files."
-    echo "       https://github.com/acacia-engine/acacia"
-    exit 1
-fi
-
-exit_code=0
-for file in $(git diff --cached --name-only --diff-filter=ACM | grep '\.acacia$'); do
-    if ! acacia merge-tool "$file" "$file" "$file" 2>/dev/null; then
-        echo "error: node file failed validation: $file"
-        exit_code=1
-    fi
-done
-
-exit $exit_code
-"#;
-
-const DEFAULT_NODE_TREE: &str = r#"[node_file]
-id = "{tree_id}"
-name = "main"
-format_version = 1
-
-[[node]]
-id = "{root_id}"
-name = "Root"
-"#;
-
-/// 2D-flavored startup scene. One `Root` node and one `Camera` node, both
-/// carrying `LocalTransform2D` so the loader treats the whole tree as 2D
-/// (a node without an explicit transform defaults to 3D, and mixing 2D and
-/// 3D in a hierarchy is rejected by the node loader). Background color is a
-/// dark blue-gray so a freshly scaffolded project shows it's rendering even
-/// before any sprite is added.
-const DEFAULT_NODE_TREE_2D: &str = r#"[node_file]
-id = "{tree_id}"
-name = "main"
-format_version = 1
-
-[[node]]
-id = "{root_id}"
-name = "Root"
-
-[node.transform_2d]
-position = [0.0, 0.0]
-rotation = 0.0
-scale = [1.0, 1.0]
-
-[[node]]
-id = "{camera_id}"
-name = "Camera"
-parent = "{root_id}"
-
-[node.transform_2d]
-position = [0.0, 0.0]
-rotation = 0.0
-scale = [1.0, 1.0]
-
-[node.components.Camera2D]
-Zoom = 1.0
-BackgroundR = 0.08
-BackgroundG = 0.10
-BackgroundB = 0.14
-BackgroundA = 1.0
-Priority = 0
-"#;
-
-const DEFAULT_SLN: &str = "\u{feff}\r\nMicrosoft Visual Studio Solution File, Format Version 12.00\r\n# Visual Studio Version 17\r\nVisualStudioVersion = 17.0.31903.59\r\nMinimumVisualStudioVersion = 10.0.40219.1\r\nProject(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"{project_name}\", \"assets\\scripts\\{project_name}.csproj\", \"{project_guid}\"\r\nEndProject\r\nGlobal\r\n\tGlobalSection(SolutionConfigurationPlatforms) = preSolution\r\n\t\tDebug|Any CPU = Debug|Any CPU\r\n\t\tRelease|Any CPU = Release|Any CPU\r\n\tEndGlobalSection\r\n\tGlobalSection(ProjectConfigurationPlatforms) = postSolution\r\n\t\t{project_guid}.Debug|Any CPU.ActiveCfg = Debug|Any CPU\r\n\t\t{project_guid}.Debug|Any CPU.Build.0 = Debug|Any CPU\r\n\t\t{project_guid}.Release|Any CPU.ActiveCfg = Release|Any CPU\r\n\t\t{project_guid}.Release|Any CPU.Build.0 = Release|Any CPU\r\n\tEndGlobalSection\r\nEndGlobal\r\n";
-
-const DEFAULT_MATERIAL: &str = r#"type = "acacia.material.unlit"
-
-base_color = [1.0, 1.0, 1.0, 1.0]
-alpha_mode = "opaque"
-"#;
-
-const DEFAULT_PHYSICS: &str = r#"type = "Physics3DSettings"
-gravity = [0.0, -9.81, 0.0]
-fixed_timestep = 0.016666
-velocity_iterations = 4
-stabilization_iterations = 1
-ccd_enabled = true
-sleep_linear_threshold = 0.1
-sleep_angular_threshold = 0.1
-sleep_time_threshold = 2.0
-default_friction = 0.5
-default_restitution = 0.0
-friction_combine = "average"
-restitution_combine = "average"
-"#;
-
-const DEFAULT_PHYSICS2D: &str = r#"type = "Physics2DSettings"
-gravity = [0.0, -9.81]
-fixed_timestep = 0.016666
-velocity_iterations = 4
-stabilization_iterations = 1
-ccd_enabled = true
-sleep_linear_threshold = 0.1
-sleep_angular_threshold = 0.1
-sleep_time_threshold = 2.0
-default_friction = 0.5
-default_restitution = 0.0
-friction_combine = "average"
-restitution_combine = "average"
-"#;
-
-const DEFAULT_LAYERS: &str = r#"type = "LayerSettings"
-layer_names = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"
-collision_matrix_3d = [4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295]
-collision_matrix_2d = [4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295]
-"#;
-
-const DEFAULT_INPUT: &str = r#"type = "InputSettings"
-default_scheme = "KeyboardMouse"
-log_capacity = 120
-"#;
-
-const DEFAULT_AUDIO_MIXER: &str = r#"type = "AudioMixerSettings"
-sample_rate = 48000
-buffer_size = 512
-physical_voices = 64
-virtual_voices = 512
-speed_of_sound = 343.0
-"#;
-
-const DEFAULT_AUDIO_MIXER_GRAPH: &str = r#"[[buses]]
-name = "Master"
-id = 0
-volume_db = 0.0
-
-[[buses]]
-name = "Music"
-id = 1
-parent = "Master"
-volume_db = 0.0
-
-[[buses]]
-name = "SFX"
-id = 2
-parent = "Master"
-volume_db = 0.0
-
-[[buses]]
-name = "Voice"
-id = 3
-parent = "Master"
-volume_db = 0.0
-
-[[buses]]
-name = "UI"
-id = 4
-parent = "Master"
-volume_db = 0.0
-"#;
-
-const DEFAULT_TERRAIN: &str = r#"type = "TerrainSettings"
-grid_size_x = 4
-grid_size_y = 4
-tile_world_size = 256.0
-height_range_min = 0.0
-height_range_max = 600.0
-heightmap_resolution = 513
-splatmap_resolution = 512
-heightmap_format = "R16Unorm"
-clipmap_base_resolution = 64
-collision_resolution = 129
-max_material_layers = 16
-streaming_load_distance = 2
-streaming_unload_distance = 3
-"#;
-
-const DEFAULT_PLAYER: &str = r#"type = "PlayerSettings"
-default_width = 1920
-default_height = 1080
-fullscreen_mode = "windowed"
-resizable = true
-vsync = true
-target_frame_rate = -1
-run_in_background = true
-color_space = "linear"
-default_cursor_visible = true
-default_cursor_lock_mode = "none"
-"#;
-
-const DEFAULT_TAGS: &str = r#"type = "TagSettings"
-tags = ["Untagged", "Player", "Enemy", "MainCamera", "GameController", "Respawn", "Finish", "EditorOnly"]
-"#;
-
-const DEFAULT_RENDER_PIPELINE: &str = r#"type = "AcaciaRenderPipelineAsset"
-default_renderer = "{renderer_id}"
-"#;
-
-const DEFAULT_RENDERER: &str = r#"type = "AcaciaRendererAsset"
-rendering_path = 0
-render_scale = 1.0
-hdr_format = 0
-ldr_format = 0
-depth_format = 0
-sample_count = 1
-feature_assets = [{feature_assets}]
-"#;
-
-const SAMPLE_FORWARD_PLUS_RENDERER: &str = r#"type = "AcaciaRendererAsset"
-rendering_path = 1
-render_scale = 1.0
-hdr_format = 0
-ldr_format = 0
-depth_format = 0
-sample_count = 1
-feature_assets = [{feature_assets}]
-"#;
-
-const SAMPLE_DEFERRED_RENDERER: &str = r#"type = "AcaciaRendererAsset"
-rendering_path = 2
-render_scale = 1.0
-hdr_format = 0
-ldr_format = 0
-depth_format = 0
-sample_count = 1
-feature_assets = [{feature_assets}]
-"#;
-
-const DEFAULT_SHADOW_FEATURE: &str = r#"type = "AcaciaShadowFeature"
-order = 0
-atlas_size = 2048
-cascade_count = 4
-max_distance = 100.0
-depth_bias = 0.005
-slope_bias = 1.5
-cascade_split_lambda = 0.5
-quality = 1
-"#;
-
-const DEFAULT_OPAQUE_FEATURE: &str = r#"type = "AcaciaOpaqueFeature"
-order = 1
-"#;
-
-const SAMPLE_FORWARD_PLUS_FEATURE: &str = r#"type = "AcaciaForwardPlusLightingFeature"
-order = 1
-tile_size = 16
-cluster_count_z = 24
-max_lights_per_cluster = 64
-"#;
-
-const DEFAULT_SKYBOX_FEATURE: &str = r#"type = "AcaciaSkyboxFeature"
-order = 2
-"#;
-
-const DEFAULT_TONEMAP_FEATURE: &str = r#"type = "AcaciaTonemapFeature"
-order = 3
-exposure = 1.0
-contrast = 1.0
-"#;
-
-const DEFAULT_UI_OVERLAY_FEATURE: &str = r#"type = "AcaciaUiOverlayFeature"
-order = 4
-"#;
-
-const DEFAULT_COMPOSITE_FEATURE: &str = r#"type = "AcaciaCompositeFeature"
-order = 5
-"#;
-
-const SAMPLE_GBUFFER_FEATURE: &str = r#"type = "AcaciaGBufferFeature"
-order = 1
-"#;
-
-const SAMPLE_DEPTH_COPY_FEATURE: &str = r#"type = "AcaciaDepthCopyFeature"
-order = 2
-"#;
-
-const SAMPLE_DECAL_FEATURE: &str = r#"type = "AcaciaDecalFeature"
-enabled = false
-order = 3
-"#;
-
-const SAMPLE_SSAO_FEATURE: &str = r#"type = "AcaciaSsaoFeature"
-order = 4
-radius = 0.5
-bias = 0.025
-sample_count = 32
-"#;
-
-const SAMPLE_DEFERRED_LIGHTING_FEATURE: &str = r#"type = "AcaciaDeferredLightingFeature"
-order = 5
-"#;
-
-const SAMPLE_SKYBOX_DEFERRED_FEATURE: &str = r#"type = "AcaciaSkyboxFeature"
-order = 6
-"#;
-
-const SAMPLE_BLOOM_FEATURE: &str = r#"type = "AcaciaBloomFeature"
-order = 7
-threshold = 1.0
-intensity = 0.8
-scatter = 0.7
-max_iterations = 6
-"#;
-
-const SAMPLE_COLOR_GRADING_FEATURE: &str = r#"type = "AcaciaColorGradingFeature"
-order = 8
-mode = 1
-post_exposure = 0.0
-contrast = 1.0
-saturation = 1.0
-temperature = 0.0
-tint = 0.0
-"#;
-
-const SAMPLE_TONEMAP_DEFERRED_FEATURE: &str = r#"type = "AcaciaTonemapFeature"
-order = 9
-exposure = 1.0
-contrast = 1.0
-"#;
-
-const SAMPLE_ANTI_ALIASING_FEATURE: &str = r#"type = "AcaciaAntiAliasingFeature"
-order = 10
-mode = 1
-quality = 2
-sharpness = 0.2
-"#;
-
-const SAMPLE_COMPOSITE_DEFERRED_FEATURE: &str = r#"type = "AcaciaCompositeFeature"
-order = 11
-"#;
-
-fn to_pascal_case(s: &str) -> String {
-    s.split(['-', '_', ' '])
-        .filter(|part| !part.is_empty())
-        .map(|part| {
-            let mut chars = part.chars();
-            match chars.next() {
-                None => String::new(),
-                Some(first) => {
-                    let upper: String = first.to_uppercase().collect();
-                    upper + chars.as_str()
-                }
-            }
-        })
-        .collect()
-}
-
-/// Generate `Directory.Build.props` at project root with absolute paths to engine DLLs.
-///
-/// MSBuild auto-imports `Directory.Build.props` from ancestor directories, so the
-/// user's `.csproj` doesn't need an explicit `<Import>`. This is regenerated every
-/// time the editor opens a project, so paths are always fresh.
-pub fn generate_directory_build_props(
-    project_dir: &Path,
-    paths: &EnginePaths,
-) -> Result<(), ProjectError> {
-    let engine_path = xml_escape(&paths.engine_dll.to_string_lossy());
-    let script_bin_path = xml_escape(
-        &project_dir
-            .join(".acacia-cache/scripts/bin")
-            .to_string_lossy(),
-    );
-    let script_obj_path = xml_escape(
-        &project_dir
-            .join(".acacia-cache/scripts/obj")
-            .to_string_lossy(),
-    );
-    let analyzer_section = match &paths.source_generator_dll {
-        Some(p) => format!(
-            "\n    <Analyzer Include=\"{}\" />",
-            xml_escape(&p.to_string_lossy())
-        ),
-        None => String::new(),
-    };
-
-    let content = format!(
-        r#"<!-- Auto-generated by Acacia. Do not check into version control. -->
-<Project>
-  <PropertyGroup>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-  </PropertyGroup>
-  <!-- Redirect IL build outputs into .acacia-cache so the project tree stays
-       clean for normal C# tooling (IDE, `dotnet build`, FieldScanner reload). -->
-  <PropertyGroup>
-    <BaseOutputPath>{script_bin_path}</BaseOutputPath>
-    <BaseIntermediateOutputPath>{script_obj_path}</BaseIntermediateOutputPath>
-  </PropertyGroup>
-  <ItemGroup>
-    <Reference Include="Acacia.Engine">
-      <HintPath>{engine_path}</HintPath>
-    </Reference>{analyzer_section}
-    <Using Include="System.Numerics" />
-  </ItemGroup>
-</Project>
 "#
-    );
-
-    std::fs::write(project_dir.join("Directory.Build.props"), content)?;
-    Ok(())
-}
-
-/// Ensure a project-named `.csproj` exists in `assets/scripts/`. Creates it from
-/// the default template if missing. Returns the path to the `.csproj`.
-pub fn ensure_csproj(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectError> {
-    let scripts_dir = project_dir.join("assets/scripts");
-    let pascal_name = to_pascal_case(name);
-    let csproj_path = scripts_dir.join(format!("{}.csproj", pascal_name));
-
-    if csproj_path.exists() {
-        return Ok(csproj_path);
-    }
-
-    std::fs::create_dir_all(&scripts_dir)?;
-
-    let namespace = to_pascal_case(name);
-    std::fs::write(
-        &csproj_path,
-        DEFAULT_CSPROJ.replace("{namespace}", &namespace),
-    )?;
-
-    // Create SampleBehaviour.cs if no .cs files exist yet.
-    let has_cs = std::fs::read_dir(&scripts_dir)?
-        .flatten()
-        .any(|e| e.path().extension().is_some_and(|ext| ext == "cs"));
-
-    if !has_cs {
-        std::fs::write(
-            scripts_dir.join("SampleBehaviour.cs"),
-            DEFAULT_SAMPLE_BEHAVIOUR.replace("{namespace}", &namespace),
-        )?;
-    }
-
-    Ok(csproj_path)
-}
-
-/// Generate the project-specific audio bus ID surface from ProjectSettings/audio_mixer.toml.
-pub fn generate_project_audio_buses(
-    project_dir: &Path,
-    namespace: &str,
-) -> Result<PathBuf, ProjectError> {
-    let config_path = project_dir.join("ProjectSettings/audio_mixer.toml");
-    let buses = acacia_bindgen::audio_bus_gen::load_audio_bus_config(&config_path)
-        .map_err(|e| ProjectError::Other(e.to_string()))?;
-    let csharp = acacia_bindgen::audio_bus_gen::emit_csharp_audio_buses(
-        &buses,
-        &format!("{namespace}.Scripts"),
-        "ProjectAudioBuses",
     )
-    .map_err(|e| ProjectError::Other(e.to_string()))?;
-    let output_path = project_dir.join("assets/scripts/ProjectAudioBuses.g.cs");
-    if let Some(parent) = output_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&output_path, csharp)?;
-    Ok(output_path)
 }
 
-/// Ensure a `.sln` file exists in the project root. If one already exists it is
-/// returned as-is; otherwise a new one is created. Returns the path to the `.sln`.
-pub fn ensure_sln(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectError> {
-    // Check for any existing .sln file.
-    for entry in std::fs::read_dir(project_dir)?.flatten() {
-        let path = entry.path();
-        if path.extension().is_some_and(|ext| ext == "sln") {
-            return Ok(path);
-        }
-    }
-
-    let pascal_name = to_pascal_case(name);
-    let project_guid = format!("{{{}}}", uuid::Uuid::new_v4().to_string().to_uppercase());
-    let sln_content = DEFAULT_SLN
-        .replace("{project_guid}", &project_guid)
-        .replace("{project_name}", &pascal_name);
-    let sln_name = format!("{}.sln", pascal_name);
-    let sln_path = project_dir.join(&sln_name);
-    std::fs::write(&sln_path, sln_content)?;
-
-    Ok(sln_path)
-}
-
-/// Ensure `assets/materials/default.acaciadata` exists in the project.
-/// Creates it from the default template if missing. Used at editor load time
-/// so existing projects get the default material automatically.
-pub fn ensure_default_material(project_dir: &Path) -> Result<PathBuf, ProjectError> {
-    let mat_dir = project_dir.join("assets/materials");
-    let mat_path = mat_dir.join("default.acaciadata");
-    if mat_path.exists() {
-        return Ok(mat_path);
-    }
-    std::fs::create_dir_all(&mat_dir)?;
-    std::fs::write(&mat_path, DEFAULT_MATERIAL)?;
-    Ok(mat_path)
-}
-
-fn xml_escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
-/// Extract the `type = "..."` header value from a `.acaciadata` file body.
-/// Every `.acaciadata` declares its type on its first non-empty line.
-fn acaciadata_type(body: &str) -> Option<&str> {
-    let first = body.lines().map(str::trim).find(|l| !l.is_empty())?;
-    let value = first
-        .strip_prefix("type")?
-        .trim_start()
-        .strip_prefix('=')?
-        .trim();
-    value.strip_prefix('"')?.strip_suffix('"')
-}
-
-/// Build the `assets.registry` TOML for the given `(path, id)` entries.
-///
-/// `.acaciadata` assets must carry an explicit `type_name`: their extension is
-/// ambiguous (unlike `.png`/`.glb`, whose type the build derives from the
-/// extension), so the content-group packer rejects `.acaciadata` entries that
-/// lack one. The value is read back from each asset's own `type` header so the
-/// registry stays in sync with the files — callers must therefore write the
-/// `.acaciadata` files before calling this.
-fn asset_registry_toml(
-    project_dir: &Path,
-    entries: &[(&str, uuid::Uuid)],
-) -> std::io::Result<String> {
-    let mut content = String::new();
-    for (path, id) in entries {
-        content.push_str("[[assets]]\n");
-        content.push_str("id = \"");
-        content.push_str(&id.to_string());
-        content.push_str("\"\n");
-        content.push_str("path = \"");
-        content.push_str(path);
-        content.push_str("\"\n");
-        if path.ends_with(".acaciadata") {
-            let body = std::fs::read_to_string(project_dir.join(path))?;
-            if let Some(type_name) = acaciadata_type(&body) {
-                content.push_str("type_name = \"");
-                content.push_str(type_name);
-                content.push_str("\"\n");
-            }
-        }
-        content.push('\n');
-    }
-    Ok(content)
-}
-
-/// Create a new Acacia project at `project_dir` with the given `name`.
-///
-/// Behavior is controlled by [`ScaffoldOptions`]: which template to emit,
-/// whether to overwrite an existing directory, whether to skip the trailing
-/// `git init`, and the engine DLL paths to use for `Directory.Build.props`.
 pub fn create_project(
     project_dir: &Path,
     name: &str,
@@ -697,10 +146,253 @@ pub fn create_project(
 ) -> Result<(), ProjectError> {
     let ScaffoldOptions {
         force,
-        template,
+        template_id,
         skip_git_init,
         engine_paths,
     } = options;
+    let template_id = match template_id {
+        Some(id) => id,
+        None => default_template_id()?,
+    };
+    let template = sample_templates::resolve_template(&template_id)?;
+    create_project_from_sample(
+        project_dir,
+        name,
+        force,
+        &template,
+        skip_git_init,
+        engine_paths,
+    )
+}
+
+fn create_project_from_sample(
+    project_dir: &Path,
+    name: &str,
+    force: bool,
+    template: &sample_templates::SampleTemplate,
+    skip_git_init: bool,
+    engine_paths: Option<&EnginePaths>,
+) -> Result<(), ProjectError> {
+    if project_dir.exists() {
+        if !force {
+            return Err(ProjectError::Other(format!(
+                "directory '{}' already exists. Use --force to overwrite.",
+                project_dir.display()
+            )));
+        }
+        std::fs::remove_dir_all(project_dir)?;
+    }
+
+    copy_sample_tree(&template.source_dir, project_dir)?;
+    finalize_sample_project(project_dir, name, template, engine_paths)?;
+    if !skip_git_init {
+        init_git(project_dir)?;
+    }
+    Ok(())
+}
+
+fn copy_sample_tree(source_dir: &Path, project_dir: &Path) -> Result<(), ProjectError> {
+    std::fs::create_dir_all(project_dir)?;
+    copy_sample_dir(source_dir, project_dir)
+}
+
+fn copy_sample_dir(source_dir: &Path, dest_dir: &Path) -> Result<(), ProjectError> {
+    std::fs::create_dir_all(dest_dir)?;
+    let mut entries = std::fs::read_dir(source_dir)?.collect::<Result<Vec<_>, _>>()?;
+    entries.sort_by_key(|entry| entry.file_name());
+    for entry in entries {
+        let file_name = entry.file_name();
+        if should_skip_sample_entry(&file_name) {
+            continue;
+        }
+        let source = entry.path();
+        let dest = dest_dir.join(&file_name);
+        if source.is_dir() {
+            copy_sample_dir(&source, &dest)?;
+        } else {
+            std::fs::copy(&source, &dest)?;
+            let permissions = std::fs::metadata(&source)?.permissions();
+            std::fs::set_permissions(&dest, permissions)?;
+        }
+    }
+    Ok(())
+}
+
+fn should_skip_sample_entry(file_name: &OsStr) -> bool {
+    matches!(
+        file_name.to_str(),
+        Some("acacia-template.toml" | ".git" | ".acacia-cache" | "target" | "build")
+    )
+}
+
+fn finalize_sample_project(
+    project_dir: &Path,
+    name: &str,
+    template: &sample_templates::SampleTemplate,
+    engine_paths: Option<&EnginePaths>,
+) -> Result<(), ProjectError> {
+    debug_assert!(!template.source_project_name.trim().is_empty());
+    std::fs::create_dir_all(project_dir.join(".acacia-cache"))?;
+    rewrite_manifest_project_name(&project_dir.join("acacia.toml"), name)?;
+
+    let namespace = to_pascal_case(name);
+    if let Some(source_namespace) = template.source_namespace.as_deref() {
+        rename_if_exists(
+            &project_dir
+                .join("assets/scripts")
+                .join(format!("{source_namespace}.csproj")),
+            &project_dir
+                .join("assets/scripts")
+                .join(format!("{namespace}.csproj")),
+        )?;
+        rename_if_exists(
+            &project_dir.join(format!("{source_namespace}.sln")),
+            &project_dir.join(format!("{namespace}.sln")),
+        )?;
+        rewrite_text_references(project_dir, source_namespace, &namespace)?;
+    }
+
+    if project_has_csharp(project_dir)? {
+        if project_dir
+            .join("ProjectSettings/audio_mixer.toml")
+            .is_file()
+        {
+            generate_project_audio_buses(project_dir, &namespace)?;
+        }
+
+        match engine_paths {
+            Some(paths) => {
+                let manifest = crate::manifest::ProjectManifest::load(project_dir)
+                    .map_err(|err| ProjectError::Other(err.to_string()))?;
+                let resolved_packages = manifest
+                    .resolve_engine_packages()
+                    .map_err(|err| ProjectError::Other(err.to_string()))?;
+                let package_defines = managed_engine_package_defines(&resolved_packages);
+                generate_directory_build_props(project_dir, paths, &package_defines)?;
+            }
+            None => {
+                tracing::warn!(
+                    "Engine DLLs not found — Directory.Build.props not generated. \
+                     The C# project will not build until engine DLLs are available. \
+                     Re-open the project in the editor to auto-generate it."
+                );
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn rewrite_manifest_project_name(manifest_path: &Path, name: &str) -> Result<(), ProjectError> {
+    let text = std::fs::read_to_string(manifest_path)?;
+    let mut document = text
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|err| ProjectError::Other(format!("parse {}: {err}", manifest_path.display())))?;
+    document["project"]["name"] = toml_edit::value(name);
+    std::fs::write(manifest_path, document.to_string())?;
+    Ok(())
+}
+
+fn rename_if_exists(source: &Path, dest: &Path) -> Result<(), ProjectError> {
+    if source.exists() {
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::rename(source, dest)?;
+    }
+    Ok(())
+}
+
+fn rewrite_text_references(
+    root: &Path,
+    source: &str,
+    replacement: &str,
+) -> Result<(), ProjectError> {
+    let mut entries = std::fs::read_dir(root)?.collect::<Result<Vec<_>, _>>()?;
+    entries.sort_by_key(|entry| entry.file_name());
+    for entry in entries {
+        let path = entry.path();
+        if path.is_dir() {
+            rewrite_text_references(&path, source, replacement)?;
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        if text.contains(source) {
+            std::fs::write(&path, text.replace(source, replacement))?;
+        }
+    }
+    Ok(())
+}
+
+fn project_has_csharp(project_dir: &Path) -> Result<bool, ProjectError> {
+    let scripts_dir = project_dir.join("assets/scripts");
+    if !scripts_dir.is_dir() {
+        return Ok(false);
+    }
+    for entry in std::fs::read_dir(scripts_dir)? {
+        let entry = entry?;
+        if entry.path().extension().and_then(OsStr::to_str) == Some("csproj") {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn init_git(project_dir: &Path) -> Result<(), ProjectError> {
+    let git_init = std::process::Command::new("git")
+        .arg("init")
+        .arg(project_dir)
+        .output();
+
+    if let Ok(output) = git_init {
+        if output.status.success() {
+            let git_config_path = project_dir.join(".git/config");
+            if git_config_path.exists() {
+                let mut config = std::fs::read_to_string(&git_config_path)?;
+                config.push_str("\n[include]\n    path = ../.gitconfig\n");
+                std::fs::write(&git_config_path, config)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn create_project_with_packages(
+    project_dir: &Path,
+    name: &str,
+    options: PackageScaffoldOptions<'_>,
+) -> Result<(), ProjectError> {
+    let PackageScaffoldOptions {
+        force,
+        engine_packages,
+        skip_git_init,
+        engine_paths,
+    } = options;
+    let startup_world = startup_world_for_packages(&engine_packages);
+    create_project_package_driven(
+        project_dir,
+        name,
+        force,
+        &engine_packages,
+        startup_world,
+        skip_git_init,
+        engine_paths,
+    )
+}
+
+fn create_project_package_driven(
+    project_dir: &Path,
+    name: &str,
+    force: bool,
+    engine_packages: &[String],
+    startup_world: StartupWorld,
+    skip_git_init: bool,
+    engine_paths: Option<&EnginePaths>,
+) -> Result<(), ProjectError> {
+    let resolved_packages = resolve_engine_packages(engine_packages.iter().map(String::as_str))?;
+    let package_defines = managed_engine_package_defines(&resolved_packages);
 
     if project_dir.exists() && !force {
         return Err(ProjectError::Other(format!(
@@ -712,128 +404,33 @@ pub fn create_project(
     let tree_id = uuid::Uuid::new_v4();
     let root_id = uuid::Uuid::new_v4();
     let camera_id = uuid::Uuid::new_v4();
-    let renderer_id = uuid::Uuid::new_v4();
-    let forward_plus_renderer_id = uuid::Uuid::new_v4();
-    let deferred_renderer_id = uuid::Uuid::new_v4();
-    let shadow_feature_id = uuid::Uuid::new_v4();
-    let opaque_feature_id = uuid::Uuid::new_v4();
-    let forward_plus_feature_id = uuid::Uuid::new_v4();
-    let skybox_feature_id = uuid::Uuid::new_v4();
-    let tonemap_feature_id = uuid::Uuid::new_v4();
-    let ui_overlay_feature_id = uuid::Uuid::new_v4();
-    let composite_feature_id = uuid::Uuid::new_v4();
-    let gbuffer_feature_id = uuid::Uuid::new_v4();
-    let depth_copy_feature_id = uuid::Uuid::new_v4();
-    let decal_feature_id = uuid::Uuid::new_v4();
-    let ssao_feature_id = uuid::Uuid::new_v4();
-    let deferred_lighting_feature_id = uuid::Uuid::new_v4();
-    let deferred_skybox_feature_id = uuid::Uuid::new_v4();
-    let bloom_feature_id = uuid::Uuid::new_v4();
-    let color_grading_feature_id = uuid::Uuid::new_v4();
-    let deferred_tonemap_feature_id = uuid::Uuid::new_v4();
-    let anti_aliasing_feature_id = uuid::Uuid::new_v4();
-    let deferred_composite_feature_id = uuid::Uuid::new_v4();
+    let light_id = uuid::Uuid::new_v4();
+    let has_render_assets = resolved_packages.contains("acacia-render");
+    let has_input_settings = resolved_packages.contains("acacia-input");
+    let has_audio_settings = resolved_packages.contains("acacia-audio");
+    let has_physics3d_settings = resolved_packages.contains("acacia-physics3d");
+    let has_physics2d_settings = resolved_packages.contains("acacia-physics2d");
+    let has_terrain_settings = resolved_packages.contains("acacia-terrain");
+    let scaffold_csharp = matches!(startup_world, StartupWorld::Camera3D);
+    let render_ids = has_render_assets.then(RenderAssetIds::new);
 
-    std::fs::create_dir_all(project_dir.join("assets/scenes"))?;
-    std::fs::create_dir_all(project_dir.join("assets/materials"))?;
-    std::fs::create_dir_all(project_dir.join("assets/rendering/features"))?;
-    std::fs::create_dir_all(project_dir.join("assets/rendering/samples"))?;
+    std::fs::create_dir_all(project_dir.join("assets/worlds"))?;
+    if has_render_assets {
+        std::fs::create_dir_all(project_dir.join("assets/materials"))?;
+        std::fs::create_dir_all(project_dir.join("assets/rendering/features"))?;
+        std::fs::create_dir_all(project_dir.join("assets/rendering/presets"))?;
+    }
     std::fs::create_dir_all(project_dir.join(".acacia/hooks"))?;
     std::fs::create_dir_all(project_dir.join(".acacia-cache"))?;
     std::fs::create_dir_all(project_dir.join("ProjectSettings"))?;
-    std::fs::create_dir_all(project_dir.join("assets/scripts"))?;
+    if scaffold_csharp {
+        std::fs::create_dir_all(project_dir.join("assets/scripts"))?;
+    }
 
-    let manifest_template = match template {
-        Template::Default => DEFAULT_MANIFEST,
-        Template::Game2D => DEFAULT_MANIFEST_2D,
-    };
     std::fs::write(
         project_dir.join("acacia.toml"),
-        manifest_template.replace("{name}", name),
+        manifest_for_packages(name, engine_packages),
     )?;
-    let render_assets = [
-        ("assets/rendering/default_renderer.acaciadata", renderer_id),
-        (
-            "assets/rendering/samples/forward_plus_renderer.acaciadata",
-            forward_plus_renderer_id,
-        ),
-        (
-            "assets/rendering/samples/deferred_renderer.acaciadata",
-            deferred_renderer_id,
-        ),
-        (
-            "assets/rendering/features/shadow_csm.acaciadata",
-            shadow_feature_id,
-        ),
-        (
-            "assets/rendering/features/opaque.acaciadata",
-            opaque_feature_id,
-        ),
-        (
-            "assets/rendering/features/forward_plus_lighting.acaciadata",
-            forward_plus_feature_id,
-        ),
-        (
-            "assets/rendering/features/skybox.acaciadata",
-            skybox_feature_id,
-        ),
-        (
-            "assets/rendering/features/tonemap.acaciadata",
-            tonemap_feature_id,
-        ),
-        (
-            "assets/rendering/features/ui_overlay.acaciadata",
-            ui_overlay_feature_id,
-        ),
-        (
-            "assets/rendering/features/composite.acaciadata",
-            composite_feature_id,
-        ),
-        (
-            "assets/rendering/features/deferred_gbuffer.acaciadata",
-            gbuffer_feature_id,
-        ),
-        (
-            "assets/rendering/features/deferred_depth_copy.acaciadata",
-            depth_copy_feature_id,
-        ),
-        (
-            "assets/rendering/features/deferred_decals.acaciadata",
-            decal_feature_id,
-        ),
-        (
-            "assets/rendering/features/deferred_ssao.acaciadata",
-            ssao_feature_id,
-        ),
-        (
-            "assets/rendering/features/deferred_lighting.acaciadata",
-            deferred_lighting_feature_id,
-        ),
-        (
-            "assets/rendering/features/deferred_skybox.acaciadata",
-            deferred_skybox_feature_id,
-        ),
-        (
-            "assets/rendering/features/deferred_bloom.acaciadata",
-            bloom_feature_id,
-        ),
-        (
-            "assets/rendering/features/deferred_color_grading.acaciadata",
-            color_grading_feature_id,
-        ),
-        (
-            "assets/rendering/features/deferred_tonemap.acaciadata",
-            deferred_tonemap_feature_id,
-        ),
-        (
-            "assets/rendering/features/deferred_anti_aliasing.acaciadata",
-            anti_aliasing_feature_id,
-        ),
-        (
-            "assets/rendering/features/deferred_composite.acaciadata",
-            deferred_composite_feature_id,
-        ),
-    ];
     std::fs::write(project_dir.join(".gitattributes"), DEFAULT_GITATTRIBUTES)?;
     std::fs::write(project_dir.join(".gitconfig"), DEFAULT_GITCONFIG)?;
     std::fs::write(project_dir.join(".gitignore"), DEFAULT_GITIGNORE)?;
@@ -846,150 +443,34 @@ pub fn create_project(
         std::fs::set_permissions(&hook_path, std::fs::Permissions::from_mode(0o755))?;
     }
 
-    let scene_contents = match template {
-        Template::Default => DEFAULT_NODE_TREE
+    let world_contents = match startup_world {
+        StartupWorld::Camera3D => DEFAULT_WORLD_CAMERA3D
             .replace("{tree_id}", &tree_id.to_string())
-            .replace("{root_id}", &root_id.to_string()),
-        Template::Game2D => DEFAULT_NODE_TREE_2D
+            .replace("{root_id}", &root_id.to_string())
+            .replace("{camera_id}", &camera_id.to_string())
+            .replace("{light_id}", &light_id.to_string()),
+        StartupWorld::Camera2D => DEFAULT_WORLD_CAMERA2D
             .replace("{tree_id}", &tree_id.to_string())
             .replace("{root_id}", &root_id.to_string())
             .replace("{camera_id}", &camera_id.to_string()),
+        StartupWorld::Empty3D => DEFAULT_WORLD_EMPTY3D
+            .replace("{tree_id}", &tree_id.to_string())
+            .replace("{root_id}", &root_id.to_string()),
     };
     std::fs::write(
-        project_dir.join("assets/scenes/main.acacia"),
-        scene_contents,
+        project_dir.join("assets/worlds/main.acacia"),
+        world_contents,
     )?;
 
-    std::fs::write(
-        project_dir.join("assets/materials/default.acaciadata"),
-        DEFAULT_MATERIAL,
-    )?;
-    let feature_assets = [
-        shadow_feature_id,
-        opaque_feature_id,
-        skybox_feature_id,
-        tonemap_feature_id,
-        ui_overlay_feature_id,
-        composite_feature_id,
-    ]
-    .iter()
-    .map(|id| format!("\"{id}\""))
-    .collect::<Vec<_>>()
-    .join(", ");
-    std::fs::write(
-        project_dir.join("assets/rendering/default_renderer.acaciadata"),
-        DEFAULT_RENDERER.replace("{feature_assets}", &feature_assets),
-    )?;
-    let forward_plus_feature_assets = [
-        shadow_feature_id,
-        forward_plus_feature_id,
-        opaque_feature_id,
-        skybox_feature_id,
-        tonemap_feature_id,
-        composite_feature_id,
-    ]
-    .iter()
-    .map(|id| format!("\"{id}\""))
-    .collect::<Vec<_>>()
-    .join(", ");
-    std::fs::write(
-        project_dir.join("assets/rendering/samples/forward_plus_renderer.acaciadata"),
-        SAMPLE_FORWARD_PLUS_RENDERER.replace("{feature_assets}", &forward_plus_feature_assets),
-    )?;
-    let deferred_feature_assets = [
-        shadow_feature_id,
-        gbuffer_feature_id,
-        depth_copy_feature_id,
-        decal_feature_id,
-        ssao_feature_id,
-        deferred_lighting_feature_id,
-        deferred_skybox_feature_id,
-        bloom_feature_id,
-        color_grading_feature_id,
-        deferred_tonemap_feature_id,
-        anti_aliasing_feature_id,
-        deferred_composite_feature_id,
-    ]
-    .iter()
-    .map(|id| format!("\"{id}\""))
-    .collect::<Vec<_>>()
-    .join(", ");
-    std::fs::write(
-        project_dir.join("assets/rendering/samples/deferred_renderer.acaciadata"),
-        SAMPLE_DEFERRED_RENDERER.replace("{feature_assets}", &deferred_feature_assets),
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/shadow_csm.acaciadata"),
-        DEFAULT_SHADOW_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/opaque.acaciadata"),
-        DEFAULT_OPAQUE_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/forward_plus_lighting.acaciadata"),
-        SAMPLE_FORWARD_PLUS_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/skybox.acaciadata"),
-        DEFAULT_SKYBOX_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/tonemap.acaciadata"),
-        DEFAULT_TONEMAP_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/ui_overlay.acaciadata"),
-        DEFAULT_UI_OVERLAY_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/composite.acaciadata"),
-        DEFAULT_COMPOSITE_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_gbuffer.acaciadata"),
-        SAMPLE_GBUFFER_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_depth_copy.acaciadata"),
-        SAMPLE_DEPTH_COPY_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_decals.acaciadata"),
-        SAMPLE_DECAL_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_ssao.acaciadata"),
-        SAMPLE_SSAO_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_lighting.acaciadata"),
-        SAMPLE_DEFERRED_LIGHTING_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_skybox.acaciadata"),
-        SAMPLE_SKYBOX_DEFERRED_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_bloom.acaciadata"),
-        SAMPLE_BLOOM_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_color_grading.acaciadata"),
-        SAMPLE_COLOR_GRADING_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_tonemap.acaciadata"),
-        SAMPLE_TONEMAP_DEFERRED_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_anti_aliasing.acaciadata"),
-        SAMPLE_ANTI_ALIASING_FEATURE,
-    )?;
-    std::fs::write(
-        project_dir.join("assets/rendering/features/deferred_composite.acaciadata"),
-        SAMPLE_COMPOSITE_DEFERRED_FEATURE,
-    )?;
+    let render_assets = if let Some(render_ids) = &render_ids {
+        std::fs::write(
+            project_dir.join("assets/materials/default.acaciadata"),
+            DEFAULT_MATERIAL,
+        )?;
+        write_rendering_assets(project_dir, render_ids)?
+    } else {
+        Vec::new()
+    };
 
     // Write the registry only after the .acaciadata files exist: the build's
     // content-group packer requires every .acaciadata entry to carry an
@@ -1001,10 +482,6 @@ pub fn create_project(
     )?;
 
     let namespace = to_pascal_case(name);
-    // C# scaffolding is opt-in via template. `Template::Game2D` skips it so a
-    // freshly scaffolded 2D project builds without needing the dotnet engine
-    // DLLs. Users can add C# scripts manually when they want behaviour.
-    let scaffold_csharp = !matches!(template, Template::Game2D);
     if scaffold_csharp {
         std::fs::write(
             project_dir.join(format!("assets/scripts/{}.csproj", namespace)),
@@ -1023,7 +500,7 @@ pub fn create_project(
         std::fs::write(project_dir.join(&sln_name), sln_content)?;
 
         match engine_paths {
-            Some(paths) => generate_directory_build_props(project_dir, paths)?,
+            Some(paths) => generate_directory_build_props(project_dir, paths, &package_defines)?,
             None => {
                 tracing::warn!(
                     "Engine DLLs not found — Directory.Build.props not generated. \
@@ -1034,38 +511,48 @@ pub fn create_project(
         }
     }
 
-    std::fs::write(
-        project_dir.join("ProjectSettings/physics.acaciadata"),
-        DEFAULT_PHYSICS,
-    )?;
-    std::fs::write(
-        project_dir.join("ProjectSettings/physics2d.acaciadata"),
-        DEFAULT_PHYSICS2D,
-    )?;
+    if has_physics3d_settings {
+        std::fs::write(
+            project_dir.join("ProjectSettings/physics.acaciadata"),
+            DEFAULT_PHYSICS,
+        )?;
+    }
+    if has_physics2d_settings {
+        std::fs::write(
+            project_dir.join("ProjectSettings/physics2d.acaciadata"),
+            DEFAULT_PHYSICS2D,
+        )?;
+    }
     std::fs::write(
         project_dir.join("ProjectSettings/layers.acaciadata"),
         DEFAULT_LAYERS,
     )?;
-    std::fs::write(
-        project_dir.join("ProjectSettings/input.acaciadata"),
-        DEFAULT_INPUT,
-    )?;
-    std::fs::write(
-        project_dir.join("ProjectSettings/audio_mixer.acaciadata"),
-        DEFAULT_AUDIO_MIXER,
-    )?;
+    if has_input_settings {
+        std::fs::write(
+            project_dir.join("ProjectSettings/input.acaciadata"),
+            DEFAULT_INPUT,
+        )?;
+    }
+    if has_audio_settings {
+        std::fs::write(
+            project_dir.join("ProjectSettings/audio_mixer.acaciadata"),
+            DEFAULT_AUDIO_MIXER,
+        )?;
+    }
     // `audio_mixer.toml` drives the C# audio-bus generator. Only emit it when
-    // C# scaffolding is enabled so the 2D template doesn't pull in dotnet.
-    if scaffold_csharp {
+    // C# scaffolding is enabled so render-only starter projects do not need dotnet.
+    if scaffold_csharp && has_audio_settings {
         std::fs::write(
             project_dir.join("ProjectSettings/audio_mixer.toml"),
             DEFAULT_AUDIO_MIXER_GRAPH,
         )?;
     }
-    std::fs::write(
-        project_dir.join("ProjectSettings/terrain.acaciadata"),
-        DEFAULT_TERRAIN,
-    )?;
+    if has_terrain_settings {
+        std::fs::write(
+            project_dir.join("ProjectSettings/terrain.acaciadata"),
+            DEFAULT_TERRAIN,
+        )?;
+    }
     std::fs::write(
         project_dir.join("ProjectSettings/player.acaciadata"),
         DEFAULT_PLAYER,
@@ -1074,30 +561,19 @@ pub fn create_project(
         project_dir.join("ProjectSettings/tags.acaciadata"),
         DEFAULT_TAGS,
     )?;
-    std::fs::write(
-        project_dir.join("ProjectSettings/render_pipeline.acaciadata"),
-        DEFAULT_RENDER_PIPELINE.replace("{renderer_id}", &renderer_id.to_string()),
-    )?;
-    if scaffold_csharp {
+    if let Some(render_ids) = &render_ids {
+        std::fs::write(
+            project_dir.join("ProjectSettings/render_pipeline.acaciadata"),
+            DEFAULT_RENDER_PIPELINE
+                .replace("{renderer_id}", &render_ids.default_renderer.to_string()),
+        )?;
+    }
+    if scaffold_csharp && has_audio_settings {
         generate_project_audio_buses(project_dir, &namespace)?;
     }
 
     if !skip_git_init {
-        let git_init = std::process::Command::new("git")
-            .arg("init")
-            .arg(project_dir)
-            .output();
-
-        if let Ok(output) = git_init {
-            if output.status.success() {
-                let git_config_path = project_dir.join(".git/config");
-                if git_config_path.exists() {
-                    let mut config = std::fs::read_to_string(&git_config_path)?;
-                    config.push_str("\n[include]\n    path = ../.gitconfig\n");
-                    std::fs::write(&git_config_path, config)?;
-                }
-            }
-        }
+        init_git(project_dir)?;
     }
 
     Ok(())
@@ -1128,7 +604,7 @@ mod tests {
             if !path.ends_with(".acaciadata") {
                 continue;
             }
-            let body = std::fs::read_to_string(project.join(path)).unwrap();
+            let body = std::fs::read_to_string(project.join("assets").join(path)).unwrap();
             let expected = acaciadata_type(&body).unwrap();
             assert!(
                 entry.contains(&format!("type_name = \"{expected}\"")),
@@ -1155,7 +631,7 @@ mod tests {
         assert!(project_path.join(".gitconfig").exists());
         assert!(project_path.join(".gitignore").exists());
         assert!(project_path.join(".acacia/hooks/pre-commit").exists());
-        assert!(project_path.join("assets/scenes/main.acacia").exists());
+        assert!(project_path.join("assets/worlds/main.acacia").exists());
         assert!(project_path
             .join("assets/materials/default.acaciadata")
             .exists());
@@ -1208,6 +684,46 @@ mod tests {
     }
 
     #[test]
+    fn registry_paths_are_assets_dir_relative() {
+        // The import pipeline registers assets by path relative to the
+        // assets directory. A scaffold entry under a different spelling
+        // ("assets/...") collides with the importer's entry by key, which
+        // skips the type_name update and later fails `acacia build` for
+        // every fresh project ("is .acaciadata but has no registry
+        // type_name").
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("registry-test");
+
+        create_project(&project_path, "registry-test", ScaffoldOptions::default()).unwrap();
+
+        let registry = std::fs::read_to_string(project_path.join("assets.registry")).unwrap();
+        let parsed: toml::Table = toml::from_str(&registry).unwrap();
+        let assets = parsed["assets"].as_array().unwrap();
+        assert!(!assets.is_empty());
+        for asset in assets {
+            let path = asset["path"].as_str().unwrap();
+            assert!(
+                !path.starts_with("assets/"),
+                "registry path '{path}' must be relative to the assets directory"
+            );
+        }
+
+        // The render pipeline settings reference the default renderer by the
+        // pre-registered id; the registry entry must pair that id with the
+        // assets-dir-relative path.
+        let pipeline = std::fs::read_to_string(
+            project_path.join("ProjectSettings/render_pipeline.acaciadata"),
+        )
+        .unwrap();
+        let pipeline: toml::Table = toml::from_str(&pipeline).unwrap();
+        let renderer_id = pipeline["default_camera3d_renderer"].as_str().unwrap();
+        assert!(assets.iter().any(|asset| {
+            asset["path"].as_str() == Some("rendering/default_renderer.acaciadata")
+                && asset["id"].as_str() == Some(renderer_id)
+        }));
+    }
+
+    #[test]
     fn generated_project_audio_buses_match_default_graph() {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("audio-bus-test");
@@ -1231,21 +747,66 @@ mod tests {
         create_project(&project_path, "parse-test", ScaffoldOptions::default()).unwrap();
 
         let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
-        assert_eq!(
-            manifest.build.startup_scene.as_deref(),
-            Some("assets/scenes/main.acacia")
+        let startup = manifest
+            .build
+            .startup_world
+            .as_deref()
+            .expect("scaffold must write [build].startup_world");
+        assert_eq!(startup, "assets/worlds/main.acacia");
+
+        // The consumer's startup key resolves to the node file the scaffold
+        // actually emitted: the scaffolded value is honored, not ignored.
+        assert!(
+            project_path.join(startup).is_file(),
+            "[build].startup_world must point at a node file the scaffold wrote"
         );
     }
 
     #[test]
-    fn scene_file_is_valid_toml() {
+    fn scaffold_build_section_only_writes_consumed_keys() {
+        // Regression: the scaffold used to emit `[build].targets` and
+        // `[build].aot`, but `acacia build` derives target and AOT from CLI
+        // flags and never reads those keys. Scaffolding them advertised
+        // configuration the engine silently ignores. The only `[build]` key
+        // the engine consumes is `startup_world`, so that is the only one the
+        // scaffold writes.
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("build-keys");
+
+        create_project(
+            &project_path,
+            "build-keys",
+            ScaffoldOptions {
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let manifest = std::fs::read_to_string(project_path.join("acacia.toml")).unwrap();
+        assert!(
+            manifest.contains("startup_world = \"assets/worlds/main.acacia\""),
+            "scaffold must keep the consumed [build].startup_world key"
+        );
+        assert!(
+            !manifest.contains("targets ="),
+            "scaffold must not write the ignored [build].targets key"
+        );
+        assert!(
+            !manifest.contains("aot ="),
+            "scaffold must not write the ignored [build].aot key"
+        );
+    }
+
+    #[test]
+    fn world_file_is_valid_toml() {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("toml-test");
 
         create_project(&project_path, "toml-test", ScaffoldOptions::default()).unwrap();
 
         let content =
-            std::fs::read_to_string(project_path.join("assets/scenes/main.acacia")).unwrap();
+            std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
         let parsed: Result<toml::Value, _> = toml::from_str(&content);
         assert!(parsed.is_ok());
     }
@@ -1339,13 +900,13 @@ mod tests {
         )
         .unwrap();
         assert!(render_pipeline.starts_with("type = \"AcaciaRenderPipelineAsset\""));
-        assert!(render_pipeline.contains("default_renderer = \""));
+        assert!(render_pipeline.contains("default_camera3d_renderer = \""));
 
         let renderer = std::fs::read_to_string(
             project_path.join("assets/rendering/default_renderer.acaciadata"),
         )
         .unwrap();
-        assert!(renderer.starts_with("type = \"AcaciaRendererAsset\""));
+        assert!(renderer.starts_with("type = \"AcaciaRenderer3DAsset\""));
         assert!(renderer.contains("feature_assets = ["));
     }
 
@@ -1433,7 +994,7 @@ mod tests {
     }
 
     #[test]
-    fn template_2d_writes_plugins_section() {
+    fn template_2d_writes_engine_packages() {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("template-2d");
 
@@ -1441,7 +1002,7 @@ mod tests {
             &project_path,
             "template-2d",
             ScaffoldOptions {
-                template: Template::Game2D,
+                template_id: Some("2d".to_string()),
                 skip_git_init: true,
                 ..Default::default()
             },
@@ -1450,44 +1011,88 @@ mod tests {
 
         let manifest = std::fs::read_to_string(project_path.join("acacia.toml")).unwrap();
         assert!(
-            manifest.contains("[plugins]"),
-            "2D manifest must include [plugins] section"
+            manifest.contains("[engine.packages]"),
+            "2D manifest must include [engine.packages] section"
         );
         assert!(
-            manifest.contains("groups = [\"2D\"]"),
-            "2D manifest must opt into the 2D plugin group"
+            manifest.contains("\"acacia-render2d\""),
+            "2D manifest must opt into acacia-render2d"
+        );
+        assert!(
+            manifest.contains("\"acacia-navigation2d\""),
+            "2D manifest must opt into acacia-navigation2d"
+        );
+        assert!(
+            !manifest.contains("[plugins]"),
+            "2D manifest must not write removed [plugins] section"
         );
     }
 
     #[test]
-    fn template_2d_scene_has_camera2d_node() {
+    fn template_2d_world_has_camera2d_node() {
         let dir = tempfile::tempdir().unwrap();
-        let project_path = dir.path().join("template-2d-scene");
+        let project_path = dir.path().join("template-2d-world");
 
         create_project(
             &project_path,
-            "template-2d-scene",
+            "template-2d-world",
             ScaffoldOptions {
-                template: Template::Game2D,
+                template_id: Some("2d".to_string()),
                 skip_git_init: true,
                 ..Default::default()
             },
         )
         .unwrap();
 
-        let scene =
-            std::fs::read_to_string(project_path.join("assets/scenes/main.acacia")).unwrap();
+        let world =
+            std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
         assert!(
-            scene.contains("[node.transform_2d]"),
-            "2D scene must use a 2D transform"
+            world.contains("[node.transform_2d]"),
+            "2D world must use a 2D transform"
         );
         assert!(
-            scene.contains("[node.components.Camera2D]"),
-            "2D scene must contain a Camera2D component"
+            world.contains("[node.components.Camera2D]"),
+            "2D world must contain a Camera2D component"
         );
 
-        let parsed: Result<toml::Value, _> = toml::from_str(&scene);
-        assert!(parsed.is_ok(), "2D scene must parse as valid TOML");
+        let parsed: Result<toml::Value, _> = toml::from_str(&world);
+        assert!(parsed.is_ok(), "2D world must parse as valid TOML");
+    }
+
+    #[test]
+    fn template_default_world_has_camera3d_node() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("template-default-world");
+
+        create_project(
+            &project_path,
+            "template-default-world",
+            ScaffoldOptions {
+                template_id: Some("3d".to_string()),
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let world =
+            std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
+        assert!(
+            world.contains("[node.transform_3d]"),
+            "default 3D world must use a 3D transform"
+        );
+        assert!(
+            world.contains("[node.components.Camera3D]"),
+            "default 3D world must contain a Camera3D component so Play is not \
+             a black Game View (finding N1)"
+        );
+        assert!(
+            world.contains("[node.components.DirectionalLight3D]"),
+            "default 3D world must seed a directional light"
+        );
+
+        let parsed: Result<toml::Value, _> = toml::from_str(&world);
+        assert!(parsed.is_ok(), "default 3D world must parse as valid TOML");
     }
 
     #[test]
@@ -1499,7 +1104,7 @@ mod tests {
             &project_path,
             "template-2d-no-cs",
             ScaffoldOptions {
-                template: Template::Game2D,
+                template_id: Some("2d".to_string()),
                 skip_git_init: true,
                 ..Default::default()
             },
@@ -1541,7 +1146,7 @@ mod tests {
     }
 
     #[test]
-    fn template_2d_manifest_parses_with_plugins_field() {
+    fn template_2d_manifest_parses_with_engine_packages() {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("template-2d-parse");
 
@@ -1549,7 +1154,7 @@ mod tests {
             &project_path,
             "template-2d-parse",
             ScaffoldOptions {
-                template: Template::Game2D,
+                template_id: Some("2d".to_string()),
                 skip_git_init: true,
                 ..Default::default()
             },
@@ -1557,7 +1162,167 @@ mod tests {
         .unwrap();
 
         let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
-        assert_eq!(manifest.plugins.resolved(), vec!["2D"]);
+        let packages = manifest.resolve_engine_packages().unwrap();
+        assert!(packages.contains("acacia-core"));
+        assert!(!packages.contains("acacia-editor"));
+        assert!(packages.contains("acacia-render"));
+        assert!(packages.contains("acacia-render2d"));
+        assert!(packages.contains("acacia-navigation2d"));
+        assert!(!packages.contains("acacia-render3d"));
+    }
+
+    #[test]
+    fn template_core_writes_bare_project_without_optional_assets() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("template-core");
+
+        create_project(
+            &project_path,
+            "template-core",
+            ScaffoldOptions {
+                template_id: Some("core".to_string()),
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
+        assert!(
+            manifest.engine.packages.enabled.is_empty(),
+            "core template must not seed optional project packages"
+        );
+        let packages = manifest.resolve_engine_packages().unwrap();
+        assert!(packages.contains("acacia-core"));
+        assert!(!packages.contains("acacia-editor"));
+        assert!(!packages.contains("acacia-render"));
+        assert!(!packages.contains("acacia-platform-build"));
+
+        let world =
+            std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
+        assert!(world.contains("name = \"Root\""));
+        assert!(!world.contains("[node.components.Camera"));
+        assert!(!world.contains("[node.components.DirectionalLight3D]"));
+
+        let registry = std::fs::read_to_string(project_path.join("assets.registry")).unwrap();
+        assert!(
+            registry.trim().is_empty(),
+            "core template must not pre-register render/material/script assets"
+        );
+        assert!(!project_path.join("assets/materials").exists());
+        assert!(!project_path.join("assets/rendering").exists());
+        assert!(!project_path.join("assets/scripts").exists());
+        assert!(!project_path
+            .join("ProjectSettings/render_pipeline.acaciadata")
+            .exists());
+        assert!(!project_path
+            .join("ProjectSettings/input.acaciadata")
+            .exists());
+        assert!(!project_path
+            .join("ProjectSettings/audio_mixer.acaciadata")
+            .exists());
+        assert!(!project_path
+            .join("ProjectSettings/physics.acaciadata")
+            .exists());
+        assert!(!project_path
+            .join("ProjectSettings/physics2d.acaciadata")
+            .exists());
+        assert!(!project_path
+            .join("ProjectSettings/terrain.acaciadata")
+            .exists());
+    }
+
+    #[test]
+    fn package_driven_scaffold_writes_selected_packages_and_camera2d_world() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("package-driven-2d");
+        let engine_packages = vec![
+            "acacia-input".to_string(),
+            "acacia-render2d".to_string(),
+            "acacia-ui".to_string(),
+            "acacia-camera".to_string(),
+            "acacia-platform-macos".to_string(),
+        ];
+
+        create_project_with_packages(
+            &project_path,
+            "package-driven-2d",
+            PackageScaffoldOptions {
+                engine_packages: engine_packages.clone(),
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
+        let world =
+            std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
+
+        assert_eq!(manifest.engine.packages.enabled, engine_packages);
+        assert!(world.contains("[node.components.Camera2D]"));
+        assert!(world.contains("[node.transform_2d]"));
+    }
+
+    #[test]
+    fn package_driven_scaffold_writes_managed_package_defines() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("package-defines");
+        let engine_dll = dir.path().join("Acacia.Engine.dll");
+        let generator_dll = dir.path().join("Acacia.SourceGenerator.dll");
+        std::fs::write(&engine_dll, b"engine").unwrap();
+        std::fs::write(&generator_dll, b"generator").unwrap();
+        let paths = EnginePaths {
+            engine_dll,
+            source_generator_dll: Some(generator_dll),
+        };
+
+        create_project_with_packages(
+            &project_path,
+            "package-defines",
+            PackageScaffoldOptions {
+                engine_packages: vec![
+                    "acacia-input".to_string(),
+                    "acacia-render2d".to_string(),
+                    "acacia-render3d".to_string(),
+                    "acacia-ui".to_string(),
+                ],
+                engine_paths: Some(&paths),
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let content = std::fs::read_to_string(project_path.join("Directory.Build.props")).unwrap();
+        assert!(content.contains("<AcaciaEnginePackageDefines>"));
+        assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
+        assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
+        assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D"));
+        assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D"));
+        assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
+        assert!(content.contains(
+            "<DefineConstants>$(DefineConstants);$(AcaciaEnginePackageDefines)</DefineConstants>"
+        ));
+    }
+
+    #[test]
+    fn package_driven_scaffold_rejects_required_package_selection() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("package-driven-reject");
+
+        let err = create_project_with_packages(
+            &project_path,
+            "package-driven-reject",
+            PackageScaffoldOptions {
+                engine_packages: vec!["acacia-core".to_string()],
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap_err();
+
+        assert!(matches!(err, ProjectError::EnginePackages(_)));
     }
 
     #[test]
@@ -1582,7 +1347,7 @@ mod tests {
     }
 
     #[test]
-    fn default_template_does_not_emit_plugins_section() {
+    fn default_template_writes_3d_engine_packages_without_plugins_section() {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("default-tmpl");
 
@@ -1599,12 +1364,151 @@ mod tests {
         let manifest = std::fs::read_to_string(project_path.join("acacia.toml")).unwrap();
         assert!(
             !manifest.contains("[plugins]"),
-            "default manifest should omit [plugins]; runtime falls back to 3D"
+            "default manifest must not write removed [plugins] section"
+        );
+        assert!(
+            manifest.contains("[engine.packages]"),
+            "default manifest must write [engine.packages]"
+        );
+        assert!(
+            manifest.contains("\"acacia-render3d\""),
+            "default manifest must opt into acacia-render3d"
         );
 
-        // And when reloaded, the manifest still resolves to 3D via the default.
         let parsed = crate::manifest::ProjectManifest::load(&project_path).unwrap();
-        assert_eq!(parsed.plugins.resolved(), vec!["3D"]);
+        let packages = parsed.resolve_engine_packages().unwrap();
+        assert!(packages.contains("acacia-render"));
+        assert!(packages.contains("acacia-render3d"));
+        assert!(!packages.contains("acacia-render2d"));
+    }
+
+    #[test]
+    fn package_driven_scaffold_with_no_rendering_packages_writes_empty3d_world() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("package-driven-empty");
+
+        create_project_with_packages(
+            &project_path,
+            "package-driven-empty",
+            PackageScaffoldOptions {
+                engine_packages: vec!["acacia-storage".to_string()],
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let world =
+            std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
+        assert!(
+            world.contains("[node.transform_3d]") || !world.contains("[node.transform_2d]"),
+            "world without a rendering package must not use a 2D transform"
+        );
+        assert!(
+            !world.contains("[node.components.Camera3D]"),
+            "world without acacia-render3d must not seed a Camera3D component"
+        );
+        assert!(
+            !world.contains("[node.components.Camera2D]"),
+            "world without acacia-render2d must not seed a Camera2D component"
+        );
+        assert!(
+            !world.contains("[node.components.DirectionalLight3D]"),
+            "world without acacia-render3d must not seed a DirectionalLight3D component"
+        );
+
+        let parsed: Result<toml::Value, _> = toml::from_str(&world);
+        assert!(parsed.is_ok(), "empty 3D world must parse as valid TOML");
+    }
+
+    #[test]
+    fn package_driven_scaffold_with_render3d_packages_writes_camera3d_world() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("package-driven-3d");
+
+        create_project_with_packages(
+            &project_path,
+            "package-driven-3d",
+            PackageScaffoldOptions {
+                engine_packages: vec!["acacia-render3d".to_string()],
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let world =
+            std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
+        assert!(world.contains("[node.components.Camera3D]"));
+        assert!(world.contains("[node.components.DirectionalLight3D]"));
+    }
+
+    #[test]
+    fn no_template_id_resolves_to_the_default_3d_preset() {
+        let dir = tempfile::tempdir().unwrap();
+        let default_path = dir.path().join("no-template-id");
+        let explicit_path = dir.path().join("explicit-3d");
+
+        create_project(
+            &default_path,
+            "no-template-id",
+            ScaffoldOptions {
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        create_project(
+            &explicit_path,
+            "explicit-3d",
+            ScaffoldOptions {
+                template_id: Some("3d".to_string()),
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let default_manifest = crate::manifest::ProjectManifest::load(&default_path).unwrap();
+        let explicit_manifest = crate::manifest::ProjectManifest::load(&explicit_path).unwrap();
+        assert_eq!(
+            default_manifest.engine.packages.enabled, explicit_manifest.engine.packages.enabled,
+            "template_id: None must scaffold the same package set as Some(\"3d\")"
+        );
+
+        let default_world =
+            std::fs::read_to_string(default_path.join("assets/worlds/main.acacia")).unwrap();
+        let explicit_world =
+            std::fs::read_to_string(explicit_path.join("assets/worlds/main.acacia")).unwrap();
+        assert!(default_world.contains("[node.components.Camera3D]"));
+        assert!(explicit_world.contains("[node.components.Camera3D]"));
+    }
+
+    #[test]
+    fn create_project_rejects_an_unknown_template_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("unknown-template");
+
+        let err = create_project(
+            &project_path,
+            "unknown-template",
+            ScaffoldOptions {
+                template_id: Some("does-not-exist".to_string()),
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap_err();
+
+        let message = err.to_string();
+        assert!(
+            message.contains("does-not-exist"),
+            "error must name the unknown template: {message}"
+        );
+        assert!(
+            message.contains("3d") && message.contains("2d"),
+            "error must list the valid template ids: {message}"
+        );
     }
 
     #[test]

@@ -1,0 +1,514 @@
+---
+source: crates/acacia-editor/tests/ux_snapshots.rs
+expression: "normalize_snapshot(snapshot, Some(&project_dir))"
+---
+{
+  "errors": [
+    {
+      "case": "unknown route",
+      "response": {
+        "error": {
+          "kind": "MissingRoute",
+          "message": "The editor host has no route for 'Acacia.Editor.Nope.DoesNotExist'."
+        },
+        "message": "",
+        "refreshHints": [],
+        "value": null
+      }
+    },
+    {
+      "case": "missing route descriptor",
+      "response": {
+        "error": {
+          "kind": "MissingRoute",
+          "message": "The editor host has no route descriptor for 'Acacia.Editor.Nope.DoesNotExist'."
+        },
+        "message": "",
+        "refreshHints": [],
+        "value": null
+      }
+    },
+    {
+      "case": "general node cannot carry a transform",
+      "response": {
+        "error": {
+          "kind": "State",
+          "message": "Create node failed: a general node has no transform of any kind, so it cannot be created with a transform; create a 2D or 3D node to place it"
+        },
+        "message": "",
+        "refreshHints": [
+          "Console"
+        ],
+        "value": null
+      }
+    },
+    {
+      "case": "dimension blocked component attach",
+      "response": {
+        "error": {
+          "kind": "State",
+          "message": "Component attach blocked: component 'SpatialOnly' (3D) cannot attach to Rules (General node): a General node accepts only matching-dimension components"
+        },
+        "message": "",
+        "refreshHints": [
+          "Console",
+          "Inspector"
+        ],
+        "value": null
+      }
+    },
+    {
+      "case": "missing node transform",
+      "response": {
+        "error": {
+          "kind": "State",
+          "message": "Node '$UUID1' was not found."
+        },
+        "message": "",
+        "refreshHints": [],
+        "value": null
+      }
+    }
+  ],
+  "routes": [
+    {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": {
+        "api": "Acacia.Editor.Headless.Snapshot",
+        "description": "Return one compact editor state snapshot for agent synchronization.",
+        "kind": "query",
+        "lifecycle": {
+          "deprecated": false,
+          "replacedBy": null,
+          "since": "0.1.0",
+          "stability": "stable"
+        },
+        "notes": [
+          "Use this after mutating commands to re-sync project, world, asset, selection, console, dirty, and undo state."
+        ],
+        "protocolVersion": "2026-06-18",
+        "request": {
+          "api": "Acacia.Editor.Headless.Snapshot",
+          "arguments": [],
+          "expectsResult": true
+        },
+        "response": {
+          "error": "null on success; otherwise object { kind: string, message: string }",
+          "message": "string command/status message",
+          "refreshHints": "list<string>",
+          "value": "object HeadlessSnapshot"
+        },
+        "routeId": "Acacia.Editor.Headless.Snapshot",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": {
+        "api": "Acacia.Editor.World.WorldNodes.CreateNode",
+        "description": "Create a world node.",
+        "kind": "command+value",
+        "lifecycle": {
+          "deprecated": false,
+          "replacedBy": null,
+          "since": "0.1.0",
+          "stability": "stable"
+        },
+        "notes": [],
+        "protocolVersion": "2026-06-18",
+        "request": {
+          "api": "Acacia.Editor.World.WorldNodes.CreateNode",
+          "arguments": [
+            {
+              "description": "Structured create options. Omit 'parent' (or pass null) to create at the top level of the open node file; pass a node id to create under it (placement is deterministic and never depends on the current selection). 'dimension' is required and pins the new node's kind. A general node has no transform, so combining dimension='general' with a transform is an error.",
+              "name": "options",
+              "required": true,
+              "type": "object { name?: string, parent?: string NodeId, transform?: EditorTransform, dimension: \"general\" | \"2d\" | \"3d\" }"
+            }
+          ],
+          "expectsResult": true
+        },
+        "response": {
+          "error": "null on success; otherwise object { kind: string, message: string }",
+          "message": "string command/status message",
+          "refreshHints": "list<string>",
+          "value": "string NodeId | null"
+        },
+        "routeId": "Acacia.Editor.World.WorldNodes.CreateNode",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": {
+        "api": "Acacia.Editor.World.WorldNodes.SetTransform3D",
+        "description": "Set a 3D world node transform.",
+        "kind": "command",
+        "lifecycle": {
+          "deprecated": false,
+          "replacedBy": null,
+          "since": "0.1.0",
+          "stability": "stable"
+        },
+        "notes": [
+          "Strictly 3D. A 2D node must use SetTransform2D. A general node has no transform of any kind and is a State error that writes nothing."
+        ],
+        "protocolVersion": "2026-06-18",
+        "request": {
+          "api": "Acacia.Editor.World.WorldNodes.SetTransform3D",
+          "arguments": [
+            {
+              "description": "Node id.",
+              "name": "node",
+              "required": true,
+              "type": "string NodeId"
+            },
+            {
+              "description": "Structured transform. All fields are required.",
+              "name": "transform",
+              "required": true,
+              "type": "object { position: vec3, rotation: quat, scale: vec3 }"
+            }
+          ],
+          "expectsResult": false
+        },
+        "response": {
+          "error": "null on success; otherwise object { kind: string, message: string }",
+          "message": "string command/status message",
+          "refreshHints": "list<string>",
+          "value": "command result"
+        },
+        "routeId": "Acacia.Editor.World.WorldNodes.SetTransform3D",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": {
+        "api": "Acacia.Editor.Inspection.Inspector.Inspect",
+        "description": "Return inspector context for one or more world nodes.",
+        "kind": "query",
+        "lifecycle": {
+          "deprecated": false,
+          "replacedBy": null,
+          "since": "0.1.0",
+          "stability": "stable"
+        },
+        "notes": [
+          "Either node or nodes is required."
+        ],
+        "protocolVersion": "2026-06-18",
+        "request": {
+          "api": "Acacia.Editor.Inspection.Inspector.Inspect",
+          "arguments": [
+            {
+              "description": "Single target node.",
+              "name": "node",
+              "required": false,
+              "type": "string NodeId"
+            },
+            {
+              "description": "Multiple target nodes.",
+              "name": "nodes",
+              "required": false,
+              "type": "list<string NodeId>"
+            }
+          ],
+          "expectsResult": true
+        },
+        "response": {
+          "error": "null on success; otherwise object { kind: string, message: string }",
+          "message": "string command/status message",
+          "refreshHints": "list<string>",
+          "value": "object InspectorContext"
+        },
+        "routeId": "Acacia.Editor.Inspection.Inspector.Inspect",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": {
+        "api": "Acacia.Editor.Inspection.Inspector.AttachComponent",
+        "description": "Attach a component to one node.",
+        "kind": "command",
+        "lifecycle": {
+          "deprecated": false,
+          "replacedBy": null,
+          "since": "0.1.0",
+          "stability": "stable"
+        },
+        "notes": [],
+        "protocolVersion": "2026-06-18",
+        "request": {
+          "api": "Acacia.Editor.Inspection.Inspector.AttachComponent",
+          "arguments": [
+            {
+              "description": "Node id.",
+              "name": "node",
+              "required": true,
+              "type": "string NodeId"
+            },
+            {
+              "description": "Component descriptor key/name/id/display name.",
+              "name": "componentType",
+              "required": true,
+              "type": "string | object { stableId?: string, displayName?: string }"
+            }
+          ],
+          "expectsResult": false
+        },
+        "response": {
+          "error": "null on success; otherwise object { kind: string, message: string }",
+          "message": "string command/status message",
+          "refreshHints": "list<string>",
+          "value": "command result"
+        },
+        "routeId": "Acacia.Editor.Inspection.Inspector.AttachComponent",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": {
+        "api": "Acacia.Editor.Inspection.Inspector.SetValue",
+        "description": "Write a typed inspector property value.",
+        "kind": "command",
+        "lifecycle": {
+          "deprecated": false,
+          "replacedBy": null,
+          "since": "0.1.0",
+          "stability": "stable"
+        },
+        "notes": [],
+        "protocolVersion": "2026-06-18",
+        "request": {
+          "api": "Acacia.Editor.Inspection.Inspector.SetValue",
+          "arguments": [
+            {
+              "description": "Node id.",
+              "name": "node",
+              "required": true,
+              "type": "string NodeId"
+            },
+            {
+              "description": "Component descriptor key/name/id/display name.",
+              "name": "componentType",
+              "required": true,
+              "type": "string | object { stableId?: string, displayName?: string }"
+            },
+            {
+              "description": "Property path.",
+              "name": "path",
+              "required": true,
+              "type": "string | object { value: string }"
+            },
+            {
+              "description": "New property value.",
+              "name": "value",
+              "required": true,
+              "type": "string | bool | number | object PropertyValue"
+            }
+          ],
+          "expectsResult": false
+        },
+        "response": {
+          "error": "null on success; otherwise object { kind: string, message: string }",
+          "message": "string command/status message",
+          "refreshHints": "list<string>",
+          "value": "command result"
+        },
+        "routeId": "Acacia.Editor.Inspection.Inspector.SetValue",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": {
+        "api": "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
+        "description": "Create an unlit material asset and import it as a loadable Material.",
+        "kind": "command+value",
+        "lifecycle": {
+          "deprecated": false,
+          "replacedBy": null,
+          "since": "0.1.0",
+          "stability": "stable"
+        },
+        "notes": [
+          "Set MeshRenderer3D.Material on a node to the returned id."
+        ],
+        "protocolVersion": "2026-06-18",
+        "request": {
+          "api": "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
+          "arguments": [
+            {
+              "description": "Asset file stem; written to assets/materials/<name>.acaciadata.",
+              "name": "name",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "description": "Base color; defaults to white [1,1,1,1].",
+              "name": "baseColor",
+              "required": false,
+              "type": "list<number>[4] (RGBA)"
+            }
+          ],
+          "expectsResult": true
+        },
+        "response": {
+          "error": "null on success; otherwise object { kind: string, message: string }",
+          "message": "string command/status message",
+          "refreshHints": "list<string>",
+          "value": "string AssetId"
+        },
+        "routeId": "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": {
+        "api": "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
+        "description": "Create a UI document asset at assets/ui/<name>.html from a default template, and register it. Returns the project-relative path.",
+        "kind": "command+value",
+        "lifecycle": {
+          "deprecated": false,
+          "replacedBy": null,
+          "since": "0.1.0",
+          "stability": "stable"
+        },
+        "notes": [
+          "Errors if the name is invalid or assets/ui/<name>.html already exists."
+        ],
+        "protocolVersion": "2026-06-18",
+        "request": {
+          "api": "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
+          "arguments": [
+            {
+              "description": "Asset file stem; written to assets/ui/<name>.html.",
+              "name": "name",
+              "required": true,
+              "type": "string"
+            }
+          ],
+          "expectsResult": true
+        },
+        "response": {
+          "error": "null on success; otherwise object { kind: string, message: string }",
+          "message": "string command/status message",
+          "refreshHints": "list<string>",
+          "value": "string path"
+        },
+        "routeId": "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": {
+        "api": "Acacia.Editor.Diagnostics.EditorConsole.Execute",
+        "description": "Execute an editor console command line.",
+        "kind": "command+value",
+        "lifecycle": {
+          "deprecated": false,
+          "replacedBy": null,
+          "since": "0.1.0",
+          "stability": "stable"
+        },
+        "notes": [],
+        "protocolVersion": "2026-06-18",
+        "request": {
+          "api": "Acacia.Editor.Diagnostics.EditorConsole.Execute",
+          "arguments": [
+            {
+              "description": "Console command line.",
+              "name": "commandLine",
+              "required": true,
+              "type": "string"
+            }
+          ],
+          "expectsResult": true
+        },
+        "response": {
+          "error": "null on success; otherwise object { kind: string, message: string }",
+          "message": "string command/status message",
+          "refreshHints": "list<string>",
+          "value": "object ConsoleCommandResult"
+        },
+        "routeId": "Acacia.Editor.Diagnostics.EditorConsole.Execute",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": {
+        "api": "Acacia.Editor.EditorApplication.RenderFrame",
+        "description": "Render the current world document to an image file offscreen (a headless screenshot) so an agent can see what it is building without a window. Requires a runtime backend with a GPU adapter; the active camera drives the view and clear color.",
+        "kind": "command",
+        "lifecycle": {
+          "deprecated": false,
+          "replacedBy": null,
+          "since": "0.1.0",
+          "stability": "stable"
+        },
+        "notes": [
+          "Errors when no runtime backend is installed or no GPU adapter is available."
+        ],
+        "protocolVersion": "2026-06-18",
+        "request": {
+          "api": "Acacia.Editor.EditorApplication.RenderFrame",
+          "arguments": [
+            {
+              "description": "Output image file to write (PNG, by extension).",
+              "name": "path",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "description": "Image width in pixels (default 640).",
+              "name": "width",
+              "required": false,
+              "type": "u64"
+            },
+            {
+              "description": "Image height in pixels (default 360).",
+              "name": "height",
+              "required": false,
+              "type": "u64"
+            }
+          ],
+          "expectsResult": false
+        },
+        "response": {
+          "error": "null on success; otherwise object { kind: string, message: string }",
+          "message": "string command/status message",
+          "refreshHints": "list<string>",
+          "value": "object: { path, width, height, nonBlank, meanLuma }"
+        },
+        "routeId": "Acacia.Editor.EditorApplication.RenderFrame",
+        "schemaVersion": 1
+      }
+    }
+  ]
+}

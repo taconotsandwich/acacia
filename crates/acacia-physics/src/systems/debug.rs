@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::{Active, LocalTransform3D};
 use glam::Vec3;
 
 use crate::components::character::{CharacterController3D, CharacterShape};
@@ -25,6 +25,7 @@ type DebugQuery<'w> = Query<
         Option<&'static CharacterController3D>,
         &'static LocalTransform3D,
     ),
+    Active,
 >;
 
 fn body_color(body_type: BodyType, is_trigger: bool) -> [f32; 4] {

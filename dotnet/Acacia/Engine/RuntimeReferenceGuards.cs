@@ -44,6 +44,20 @@ internal static class RuntimeReferenceGuards
         RequireFinite(pose.Scale, $"{name}.{nameof(NodePose.Scale)}");
     }
 
+    internal static void RequireNodePose(NodePose2D pose, string name)
+    {
+        RequireFinite(pose.Position, $"{name}.{nameof(NodePose2D.Position)}");
+        RequireFinite(pose.Rotation, $"{name}.{nameof(NodePose2D.Rotation)}");
+        RequireFinite(pose.Scale, $"{name}.{nameof(NodePose2D.Scale)}");
+    }
+
+    internal static void RequireNodePose(NodePose3D pose, string name)
+    {
+        RequireFinite(pose.Position, $"{name}.{nameof(NodePose3D.Position)}");
+        RequireFinite(pose.Rotation, $"{name}.{nameof(NodePose3D.Rotation)}");
+        RequireFinite(pose.Scale, $"{name}.{nameof(NodePose3D.Scale)}");
+    }
+
     internal static float RequireFinite(float value, string name)
     {
         if (!float.IsFinite(value))

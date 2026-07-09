@@ -1,0 +1,259 @@
+import { Theme } from "../theme.slint";
+import { EditorBridge } from "../bridge.slint";
+import { Icons } from "../icons.slint";
+import { FlatButton, ToolButton } from "../widgets.slint";
+
+// Live engine viewport panel: the readback frame scaled to fit, with a thin
+// status line beneath it. The black background shows through letterboxing.
+//
+// Content only — the titled frame / tab header is supplied by whatever docks it.
+// All data and input flow through the EditorBridge global so a re-tabbed panel
+// needs no per-instance sync: it reads the frame/status, publishes its on-screen
+// pixel size (so main.rs resizes the offscreen target to match), and emits the
+// pointer/scroll/key callbacks that drive the editor camera.
+export component ViewportPanel inherits Rectangle {
+    property <bool> world-context: EditorBridge.viewport-context-kind == "world";
+    property <bool> has-preview: root.world-context || EditorBridge.viewport-context-has-preview;
+
+    background: #000000;
+    border-color: Theme.border;
+    border-width: 1px;
+
+    viewport-cell := Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: Math.max(0px, root.height - Theme.icon-button-size);
+        clip: true;
+        // Report the on-screen size so main.rs resizes the render target to
+        // match the panel.
+        init => {
+            EditorBridge.viewport-px-width = self.width;
+            EditorBridge.viewport-px-height = self.height;
+        }
+        changed width => {
+            EditorBridge.viewport-px-width = self.width;
+        }
+        changed height => {
+            EditorBridge.viewport-px-height = self.height;
+        }
+        Image {
+            visible: root.has-preview;
+            source: EditorBridge.viewport-frame;
+            image-fit: contain;
+            width: 100%;
+            height: 100%;
+        }
+        if !root.has-preview: Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #111111;
+            Text {
+                x: Theme.content-inset;
+                y: Math.max(0px, parent.height / 2 - 32px);
+                width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                text: EditorBridge.viewport-context-label;
+                color: Theme.text;
+                font-size: Theme.font-label;
+                font-family: Theme.ui-font;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                x: Theme.content-inset;
+                y: Math.max(0px, parent.height / 2);
+                width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                text: EditorBridge.viewport-context-detail;
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+        if root.world-context: Rectangle {
+            width: 100%;
+            height: 100%;
+            // Keyboard focus for WASD/QE fly + F frame. Focused on click by the
+            // TouchArea below.
+            focus-scope := FocusScope {
+                key-pressed(event) => {
+                    EditorBridge.viewport-key(event.text, true);
+                    accept
+                }
+                key-released(event) => {
+                    EditorBridge.viewport-key(event.text, false);
+                    accept
+                }
+            }
+            // Mouse capture for orbit / pan / zoom / look.
+            TouchArea {
+                pointer-event(event) => {
+                    if (event.kind != PointerEventKind.move) {
+                        if (event.kind == PointerEventKind.down) {
+                            focus-scope.focus();
+                        }
+                        EditorBridge.viewport-pointer(
+                            event.button == PointerEventButton.left ? "left"
+                                : event.button == PointerEventButton.right ? "right"
+                                : event.button == PointerEventButton.middle ? "middle"
+                                : "other",
+                            event.kind == PointerEventKind.down ? "down"
+                                : event.kind == PointerEventKind.up ? "up"
+                                : "cancel",
+                            event.modifiers.alt,
+                            event.modifiers.shift,
+                            event.modifiers.control,
+                            self.mouse-x,
+                            self.mouse-y,
+                        );
+                    }
+                }
+                moved => {
+                    EditorBridge.viewport-moved(self.mouse-x, self.mouse-y);
+                }
+                scroll-event(event) => {
+                    EditorBridge.viewport-scroll(event.delta-y);
+                    accept
+                }
+            }
+
+            DropArea {
+                x: 0;
+                y: 0;
+                width: 100%;
+                height: 100%;
+                enabled: !EditorBridge.is-playing;
+                can-drop(event) => {
+                    event.mime-type == "application/x-acacia-asset"
+                }
+                dropped(event) => {
+                    EditorBridge.drop-asset-onto-viewport(event.data, event.position.x, event.position.y);
+                }
+            }
+
+            // Unity-style world-view tool overlay: the transform-tool segmented
+            // group floats at the viewport's top-left, above the rendered frame but
+            // below any modal chrome. It is a small fixed-size element, so pointer
+            // events outside its bounds fall through to the TouchArea above and keep
+            // picking / camera navigation working. Gated off during play, matching
+            // the toolbar group it replaced.
+            Rectangle {
+                x: 8px;
+                y: 8px;
+                width: group.preferred-width;
+                height: group.preferred-height;
+                background: Theme.header-bg;
+                border-radius: 4px;
+                border-width: 1px;
+                border-color: Theme.border;
+                group := HorizontalLayout {
+                    padding: 2px;
+                    spacing: 1px;
+                    ToolButton {
+                        icon: Icons.select;
+                        tooltip: "Select tool";
+                        enabled: !EditorBridge.is-playing;
+                        active: EditorBridge.active-tool == 0;
+                        clicked => {
+                            EditorBridge.set-tool(0);
+                        }
+                    }
+                    ToolButton {
+                        icon: Icons.move;
+                        tooltip: "Move tool";
+                        enabled: !EditorBridge.is-playing;
+                        active: EditorBridge.active-tool == 1;
+                        clicked => {
+                            EditorBridge.set-tool(1);
+                        }
+                    }
+                    ToolButton {
+                        icon: Icons.rotate;
+                        tooltip: "Rotate tool";
+                        enabled: !EditorBridge.is-playing;
+                        active: EditorBridge.active-tool == 2;
+                        clicked => {
+                            EditorBridge.set-tool(2);
+                        }
+                    }
+                    ToolButton {
+                        icon: Icons.scale;
+                        tooltip: "Scale tool";
+                        enabled: !EditorBridge.is-playing;
+                        active: EditorBridge.active-tool == 3;
+                        clicked => {
+                            EditorBridge.set-tool(3);
+                        }
+                    }
+                }
+            }
+
+            if EditorBridge.can-use-render-view-mode: Rectangle {
+                x: 8px;
+                y: 8px + Theme.icon-button-size + 6px;
+                width: view-group.preferred-width;
+                height: view-group.preferred-height;
+                background: Theme.header-bg;
+                border-radius: 4px;
+                border-width: 1px;
+                border-color: Theme.border;
+                view-group := HorizontalLayout {
+                    padding: 2px;
+                    spacing: 1px;
+                    ToolButton {
+                        icon: Icons.cube;
+                        tooltip: "3D view";
+                        enabled: !EditorBridge.is-playing;
+                        active: EditorBridge.viewport-view-mode == 0;
+                        clicked => {
+                            EditorBridge.set-viewport-view-mode(0);
+                        }
+                    }
+                    ToolButton {
+                        icon: Icons.grid;
+                        tooltip: "2D view";
+                        enabled: !EditorBridge.is-playing;
+                        active: EditorBridge.viewport-view-mode == 1;
+                        clicked => {
+                            EditorBridge.set-viewport-view-mode(1);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        y: root.height - self.height;
+        width: root.width;
+        height: Theme.icon-button-size;
+        background: Theme.header-bg;
+        HorizontalLayout {
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
+            spacing: Theme.spacing-norm;
+            FlatButton {
+                icon: Icons.select;
+                tooltip: "Frame selected node";
+                enabled: root.world-context && EditorBridge.has-selection;
+                clicked => {
+                    EditorBridge.viewport-frame-selected();
+                }
+            }
+            Text {
+                text: EditorBridge.viewport-context-label
+                    + (EditorBridge.viewport-context-detail == "" ? "" : " | " + EditorBridge.viewport-context-detail);
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                // The status owns the strip's free space; without this the
+                // text sits flush against the panel's right edge and clips.
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+        }
+    }
+}

@@ -1,0 +1,242 @@
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use acacia_import::ImporterRegistry;
+
+use super::runtime_manifest::validated_startup_world_path;
+use super::{fs::walk_files, BuildContext, CliError};
+
+pub(super) fn reset_build_data_dir(ctx: &BuildContext) -> Result<(), CliError> {
+    let data_dir = ctx.build_dir.join("data");
+    if data_dir.exists() {
+        std::fs::remove_dir_all(&data_dir)?;
+    }
+    std::fs::create_dir_all(&data_dir)?;
+    Ok(())
+}
+
+pub(super) fn step_generate_project_audio_buses(ctx: &BuildContext) -> Result<(), CliError> {
+    let config_path = ctx.project_dir.join("ProjectSettings/audio_mixer.toml");
+    if !config_path.exists() {
+        eprintln!("step 10/14: generating project audio buses... no audio_mixer.toml, skipping");
+        return Ok(());
+    }
+
+    eprintln!("step 10/14: generating project audio buses...");
+    let namespace = csharp_namespace_from_project_name(&ctx.manifest.project.name);
+    let output_path =
+        acacia_project::scaffold::generate_project_audio_buses(&ctx.project_dir, &namespace)
+            .map_err(|e| CliError::Other(e.to_string()))?;
+    eprintln!("  wrote {}", output_path.display());
+    Ok(())
+}
+
+fn csharp_namespace_from_project_name(name: &str) -> String {
+    name.split(['-', '_', ' '])
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                None => String::new(),
+                Some(first) => {
+                    let upper: String = first.to_uppercase().collect();
+                    upper + chars.as_str()
+                }
+            }
+        })
+        .collect()
+}
+
+pub(super) fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
+    eprintln!("step 2/14: importing assets...");
+
+    if !ctx.asset_dir.exists() {
+        eprintln!("  no assets/ directory, skipping import");
+        return Ok(());
+    }
+
+    let platform_profile = ctx.target.platform_profile();
+    let mut pipeline =
+        ImporterRegistry::with_profile_and_filter(platform_profile.clone(), |package| {
+            ctx.engine_packages.contains(package)
+        })
+        .into_pipeline_with_profile(&ctx.asset_dir, &ctx.cache_dir, platform_profile);
+    pipeline.load_state()?;
+    let imported = pipeline.import_all()?;
+    pipeline.save_state()?;
+    eprintln!("  imported {} assets", imported.len());
+    Ok(())
+}
+
+pub(super) fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {
+    eprintln!("step 3/14: merging package assets...");
+
+    if ctx.package_dirs.is_empty() {
+        eprintln!("  no packages, skipping");
+        return Ok(());
+    }
+
+    // Load the project's asset registry.
+    let registry_path = ctx.project_dir.join("assets.registry");
+    let mut project_registry = if registry_path.exists() {
+        let contents = std::fs::read_to_string(&registry_path)?;
+        acacia_asset::AssetRegistry::from_toml(&contents)
+            .map_err(|e| CliError::Other(format!("failed to load asset registry: {e}")))?
+    } else {
+        acacia_asset::AssetRegistry::new()
+    };
+
+    let mut total_merged = 0;
+
+    for (name, dir) in &ctx.package_dirs {
+        let manifest = acacia_pkg::manifest::PackageManifest::load(dir)
+            .map_err(|e| CliError::Other(e.to_string()))?;
+
+        // Load the package's asset registry.
+        let pkg_registry = acacia_pkg::asset_merge::load_package_registry(dir)
+            .map_err(|e| CliError::Other(e.to_string()))?;
+        if pkg_registry.all_entries().is_empty()
+            && (!manifest.exports.assets.is_empty() || !manifest.exports.worlds.is_empty())
+        {
+            return Err(CliError::Other(format!(
+                "package '{name}' declares asset or world exports but has no assets.registry entries"
+            )));
+        }
+
+        // Validate cross-boundary asset references in the package's node files.
+        let worlds_dir = dir.join("node_assets");
+        let mut all_refs = Vec::new();
+        if worlds_dir.exists() {
+            for entry in walk_files(&worlds_dir)? {
+                if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
+                    let content = std::fs::read_to_string(&entry)?;
+                    let tree_file = acacia_node::parse_node_file(&content).map_err(|e| {
+                        CliError::Other(format!("failed to parse {}: {e}", entry.display()))
+                    })?;
+                    for node in &tree_file.nodes {
+                        let refs = acacia_pkg::asset_merge::extract_asset_refs_from_node(
+                            &node.name,
+                            &node.components,
+                        );
+                        all_refs.extend(refs);
+
+                        // Also check instance references.
+                        if let Some(instance) = &node.instance {
+                            all_refs.push((node.name.clone(), instance.clone()));
+                        }
+                    }
+                }
+            }
+        }
+
+        let violations = acacia_pkg::asset_merge::validate_cross_boundary_refs(name, &all_refs);
+        if !violations.is_empty() {
+            let mut msg = format!(
+                "package '{}' has {} cross-boundary asset reference violation(s):\n",
+                name,
+                violations.len()
+            );
+            for v in &violations {
+                msg.push_str(&format!("  - {v}\n"));
+            }
+            return Err(CliError::Other(msg));
+        }
+
+        // Merge the package registry into the project registry.
+        let entry_count = pkg_registry.all_entries().len();
+        acacia_pkg::asset_merge::merge_package_assets(&mut project_registry, name, &pkg_registry);
+        total_merged += entry_count;
+
+        eprintln!("  merged {entry_count} assets from package '{name}'");
+    }
+
+    // Write the merged registry to the staging area for downstream steps.
+    if total_merged > 0 {
+        let staging_dir = ctx.build_dir.join("data");
+        std::fs::create_dir_all(&staging_dir)?;
+        let merged_toml = project_registry
+            .to_toml()
+            .map_err(|e| CliError::Other(format!("failed to serialize merged registry: {e}")))?;
+        std::fs::write(staging_dir.join("merged_assets.registry"), merged_toml)?;
+    }
+
+    eprintln!("  merged {total_merged} package assets total");
+    Ok(())
+}
+
+pub(super) fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
+    eprintln!("step 4/14: packing nodes...");
+
+    let mut packed_outputs: HashSet<PathBuf> = HashSet::new();
+    let mut count = 0;
+
+    let trees_dir = ctx.asset_dir.join("worlds");
+    if trees_dir.exists() {
+        for entry in walk_files(&trees_dir)? {
+            if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
+                let out_path = pack_node_file(ctx, &entry)?;
+                if packed_outputs.insert(out_path) {
+                    count += 1;
+                }
+            }
+        }
+    } else {
+        eprintln!("  no worlds/ directory, skipping");
+    }
+
+    if let Some(startup_world) = ctx.manifest.build.startup_world.as_deref() {
+        let startup_path = startup_world_source_path(ctx, startup_world)?;
+        let out_path = pack_node_file(ctx, &startup_path)?;
+        if packed_outputs.insert(out_path) {
+            count += 1;
+        }
+    }
+
+    eprintln!("  packed {count} nodes");
+    Ok(())
+}
+
+fn pack_node_file(ctx: &BuildContext, source_path: &Path) -> Result<PathBuf, CliError> {
+    let content = std::fs::read_to_string(source_path)?;
+    let tree_file = acacia_node::parse_node_file(&content)
+        .map_err(|e| CliError::Other(format!("failed to parse {}: {e}", source_path.display())))?;
+    let (tree_file, _) = acacia_node::expand_project_node_instances(tree_file, &ctx.project_dir)
+        .map_err(|e| CliError::Other(format!("failed to expand {}: {e}", source_path.display())))?;
+    let mut out_path = ctx
+        .build_dir
+        .join("data")
+        .join(asset_relative_path(ctx, source_path)?);
+    out_path.set_extension("bin");
+    if let Some(parent) = out_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let bin = acacia_node::binary::write_binary(&tree_file)
+        .map_err(|e| CliError::Other(format!("failed to pack {}: {e}", source_path.display())))?;
+    std::fs::write(&out_path, &bin)?;
+    Ok(out_path)
+}
+
+fn startup_world_source_path(ctx: &BuildContext, path: &str) -> Result<PathBuf, CliError> {
+    let project_relative = validated_startup_world_path(path)?;
+    let asset_relative = project_relative
+        .strip_prefix("assets")
+        .map_err(|_| CliError::Other("startup_world must be under assets/".to_string()))?;
+    if asset_relative.as_os_str().is_empty() {
+        return Err(CliError::Other(
+            "startup_world must point to a .acacia file under assets/".to_string(),
+        ));
+    }
+    Ok(ctx.project_dir.join(project_relative))
+}
+
+fn asset_relative_path(ctx: &BuildContext, source_path: &Path) -> Result<PathBuf, CliError> {
+    source_path
+        .strip_prefix(&ctx.asset_dir)
+        .map(Path::to_path_buf)
+        .map_err(|_| {
+            CliError::Other(format!(
+                "node file {} is outside assets/",
+                source_path.display()
+            ))
+        })
+}

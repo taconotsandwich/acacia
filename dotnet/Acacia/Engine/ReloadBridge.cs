@@ -17,7 +17,6 @@ public static class ReloadBridge
 {
     private static byte[]? _serializedSnapshot;
     private static System.Runtime.InteropServices.GCHandle _serializedSnapshotHandle;
-    private static bool _serializedSnapshotPinned;
 
     /// <summary>
     /// Cached structural fingerprint of the currently loaded gameplay assembly.
@@ -26,8 +25,51 @@ public static class ReloadBridge
     /// </summary>
     private static string? _lastTypeFingerprint;
 
+    /// <summary>Loads the gameplay assembly into the editor collectible ALC.</summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(InitializeGameplayAssembly))]
+    public static unsafe int InitializeGameplayAssembly(byte* assemblyPathPtr, int assemblyPathLen)
+    {
+        try
+        {
+            Environment.SetEnvironmentVariable("ACACIA_MANAGED_PLAY_LOAD_ERROR", null);
+            if (assemblyPathPtr == null || assemblyPathLen <= 0)
+                return -1;
+
+            var assemblyPath = System.Text.Encoding.UTF8.GetString(
+                assemblyPathPtr,
+                assemblyPathLen);
+            GameplayAssemblyLoader.Initialize(assemblyPath);
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            var message = ex.ToString();
+            Environment.SetEnvironmentVariable("ACACIA_MANAGED_PLAY_LOAD_ERROR", message);
+            Console.Error.WriteLine("Acacia gameplay assembly initialize failed: " + message);
+            return -2;
+        }
+    }
+
+    /// <summary>Unloads the editor gameplay assembly context after play mode stops.</summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownGameplayAssembly))]
+    public static int ShutdownGameplayAssembly()
+    {
+        try
+        {
+            ClearSerializedSnapshot();
+            GameplayAssemblyLoader.Shutdown();
+            _lastTypeFingerprint = null;
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("Acacia gameplay assembly shutdown failed: " + ex);
+            return -1;
+        }
+    }
+
     /// <summary>Serializes all tracked script instances into a pinned byte buffer for Rust to read.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "reload_serialize_all")]
+    [UnmanagedCallersOnly(EntryPoint = nameof(SerializeAll))]
     public static unsafe int SerializeAll(byte** bufferPtr, int* bufferLen)
     {
         try
@@ -40,7 +82,6 @@ public static class ReloadBridge
                 _serializedSnapshotHandle = System.Runtime.InteropServices.GCHandle.Alloc(
                     data,
                     GCHandleType.Pinned);
-                _serializedSnapshotPinned = true;
                 *bufferPtr = (byte*)_serializedSnapshotHandle.AddrOfPinnedObject();
                 *bufferLen = data.Length;
             }
@@ -54,6 +95,7 @@ public static class ReloadBridge
         catch (Exception ex)
         {
             Console.Error.WriteLine("Acacia reload serialize failed: " + ex);
+            ClearSerializedSnapshot();
             *bufferPtr = null;
             *bufferLen = 0;
             return -1;
@@ -61,7 +103,7 @@ public static class ReloadBridge
     }
 
     /// <summary>Deserializes script instance state from a Rust-provided byte buffer.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "reload_deserialize_all")]
+    [UnmanagedCallersOnly(EntryPoint = nameof(DeserializeAll))]
     public static unsafe int DeserializeAll(byte* bufferPtr, int bufferLen)
     {
         try
@@ -84,17 +126,12 @@ public static class ReloadBridge
 
     private static void ClearSerializedSnapshot()
     {
-        if (_serializedSnapshotPinned)
-        {
-            _serializedSnapshotHandle.Free();
-            _serializedSnapshotHandle = default;
-            _serializedSnapshotPinned = false;
-        }
         _serializedSnapshot = null;
+        FreeSerializedSnapshotHandle();
     }
 
     /// <summary>Applies a metadata/IL delta patch to a loaded assembly for EnC hot-reload.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "reload_apply_patch")]
+    [UnmanagedCallersOnly(EntryPoint = nameof(ApplyPatch))]
     public static unsafe int ApplyPatch(
         byte* assemblyNamePtr, int assemblyNameLen,
         byte* metadataDeltaPtr, int metadataDeltaLen,
@@ -125,7 +162,7 @@ public static class ReloadBridge
     }
 
     /// <summary>Returns the reload mode: 0 for patch, 1 for full reload.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "reload_get_mode")]
+    [UnmanagedCallersOnly(EntryPoint = nameof(GetReloadMode))]
     public static int GetReloadMode()
     {
         // 0 = Patch, 1 = Full
@@ -178,6 +215,15 @@ public static class ReloadBridge
         if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path)) return;
         try { _lastTypeFingerprint = ComputeTypeFingerprint(path); }
         catch { /* leave fingerprint as-is */ }
+    }
+
+    private static void FreeSerializedSnapshotHandle()
+    {
+        if (_serializedSnapshotHandle.IsAllocated)
+        {
+            _serializedSnapshotHandle.Free();
+            _serializedSnapshotHandle = default;
+        }
     }
 
     /// <summary>
@@ -250,7 +296,7 @@ public static class ReloadBridge
     }
 
     /// <summary>Prepares for a full reload by cleaning up dead tracking references.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "reload_prepare")]
+    [UnmanagedCallersOnly(EntryPoint = nameof(PrepareForReload))]
     public static int PrepareForReload()
     {
         try
@@ -265,7 +311,7 @@ public static class ReloadBridge
     }
 
     /// <summary>Completes a full reload by reloading gameplay assemblies and resetting serializer state.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "reload_complete")]
+    [UnmanagedCallersOnly(EntryPoint = nameof(CompleteReload))]
     public static int CompleteReload()
     {
         try

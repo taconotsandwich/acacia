@@ -77,10 +77,10 @@ rustls = { workspace = true, optional = true }
 # the no-config production fallback; users can override with their own
 # `rustls::ClientConfig` via `QuicConfig::with_custom_client_config` (or,
 # in tests, opt in to the `insecure-skip-verify` feature).
-webpki-roots = { version = "1", optional = true }
+webpki-roots = { version = "=1.0.8", optional = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = ["rt-multi-thread", "fs", "sync", "macros"] }
 tracing = { workspace = true }
 xxhash-rust = { workspace = true }
 

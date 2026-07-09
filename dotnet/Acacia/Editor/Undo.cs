@@ -1,19 +1,21 @@
 using Acacia.Editor.Assets;
 using Acacia.Editor.Inspection;
-using Acacia.Editor.Scene;
+using Acacia.Editor.World;
 using Acacia.Engine;
+using Acacia.UI;
 
 namespace Acacia.Editor.Undo;
 
 public enum EditorOperationKind
 {
-    CreateEntity,
-    DeleteEntity,
-    RenameEntity,
-    ReparentEntity,
-    ReorderEntity,
-    SetEntityActive,
-    SetTransform,
+    CreateNode,
+    DeleteNode,
+    RenameNode,
+    ReparentNode,
+    ReorderNode,
+    SetNodeEnabled,
+    SetTransform2D,
+    SetTransform3D,
     AttachComponent,
     RemoveComponent,
     SetProperty,
@@ -24,6 +26,13 @@ public enum EditorOperationKind
     DeleteAsset,
     CreateFolder,
     DeleteFolder,
+    SetAssetLabels,
+    SetUiText,
+    SetUiAttribute,
+    SetUiStyle,
+    AddUiClass,
+    RemoveUiClass,
+    Custom,
 }
 
 /// <summary>Base type for persistent editor mutations.</summary>
@@ -32,70 +41,79 @@ public abstract record EditorOperation(string Label)
     public abstract EditorOperationKind Kind { get; }
 }
 
-public sealed record CreateEntityOperation(
+public sealed record CreateNodeOperation(
     string Label,
-    EntityCreateOptions Options) : EditorOperation(Label)
+    NodeCreateOptions Options) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.CreateEntity;
+    public override EditorOperationKind Kind => EditorOperationKind.CreateNode;
 }
 
-public sealed record DeleteEntityOperation(
+public sealed record DeleteNodeOperation(
     string Label,
-    EntityRef Entity,
-    EntityDeleteOptions Options) : EditorOperation(Label)
+    NodeRef Node,
+    NodeDeleteOptions Options) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.DeleteEntity;
+    public override EditorOperationKind Kind => EditorOperationKind.DeleteNode;
 }
 
-public sealed record RenameEntityOperation(
+public sealed record RenameNodeOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
     string PreviousName,
     string NewName) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.RenameEntity;
+    public override EditorOperationKind Kind => EditorOperationKind.RenameNode;
 }
 
-public sealed record ReparentEntityOperation(
+public sealed record ReparentNodeOperation(
     string Label,
-    EntityRef Entity,
-    EntityRef? PreviousParent,
-    EntityRef? NewParent,
+    NodeRef Node,
+    NodeRef? PreviousParent,
+    NodeRef? NewParent,
     ReparentOptions Options) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.ReparentEntity;
+    public override EditorOperationKind Kind => EditorOperationKind.ReparentNode;
 }
 
-public sealed record ReorderEntityOperation(
+public sealed record ReorderNodeOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
     int PreviousSiblingIndex,
     int NewSiblingIndex) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.ReorderEntity;
+    public override EditorOperationKind Kind => EditorOperationKind.ReorderNode;
 }
 
-public sealed record SetEntityActiveOperation(
+public sealed record SetNodeEnabledOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
     bool PreviousValue,
     bool NewValue) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.SetEntityActive;
+    public override EditorOperationKind Kind => EditorOperationKind.SetNodeEnabled;
 }
 
-public sealed record SetTransformOperation(
+public sealed record SetTransform2DOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
+    EditorTransform2D PreviousValue,
+    EditorTransform2D NewValue) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.SetTransform2D;
+}
+
+public sealed record SetTransform3DOperation(
+    string Label,
+    NodeRef Node,
     EditorTransform PreviousValue,
     EditorTransform NewValue) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.SetTransform;
+    public override EditorOperationKind Kind => EditorOperationKind.SetTransform3D;
 }
 
 public sealed record AttachComponentOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
     ComponentTypeRef ComponentType) : EditorOperation(Label)
 {
     public override EditorOperationKind Kind => EditorOperationKind.AttachComponent;
@@ -103,7 +121,7 @@ public sealed record AttachComponentOperation(
 
 public sealed record RemoveComponentOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
     ComponentTypeRef ComponentType) : EditorOperation(Label)
 {
     public override EditorOperationKind Kind => EditorOperationKind.RemoveComponent;
@@ -111,7 +129,7 @@ public sealed record RemoveComponentOperation(
 
 public sealed record SetPropertyOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
     ComponentTypeRef ComponentType,
     PropertyPath Path,
     PropertyValue PreviousValue,
@@ -176,6 +194,69 @@ public sealed record DeleteFolderOperation(
     public override EditorOperationKind Kind => EditorOperationKind.DeleteFolder;
 }
 
+public sealed record SetAssetLabelsOperation(
+    string Label,
+    AssetId Asset,
+    IReadOnlyList<string> PreviousLabels,
+    IReadOnlyList<string> NewLabels) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.SetAssetLabels;
+}
+
+public sealed record SetUiTextOperation(
+    string Label,
+    VisualElement Element,
+    string PreviousText,
+    string NewText) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.SetUiText;
+}
+
+public sealed record SetUiAttributeOperation(
+    string Label,
+    VisualElement Element,
+    string Name,
+    string? PreviousValue,
+    string? NewValue) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.SetUiAttribute;
+}
+
+public sealed record SetUiStyleOperation(
+    string Label,
+    VisualElement Element,
+    string Property,
+    string? PreviousValue,
+    string? NewValue) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.SetUiStyle;
+}
+
+public sealed record AddUiClassOperation(
+    string Label,
+    VisualElement Element,
+    string ClassName) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.AddUiClass;
+}
+
+public sealed record RemoveUiClassOperation(
+    string Label,
+    VisualElement Element,
+    string ClassName) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.RemoveUiClass;
+}
+
+public sealed record CustomEditorOperation(
+    string Label,
+    string ApplyCommandId,
+    string RevertCommandId,
+    IReadOnlyDictionary<string, string> Arguments) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.Custom;
+}
+
 public sealed class OperationScope : IDisposable
 {
     internal OperationScope(string label)
@@ -191,21 +272,27 @@ public sealed class OperationScope : IDisposable
 /// <summary>Undo facade. Persistent editor changes should enter through this operation model.</summary>
 public static class EditorUndo
 {
+    public static event Action? Changed;
+
     public static bool CanUndo => EditorApi.NotReady<bool>();
 
     public static bool CanRedo => EditorApi.NotReady<bool>();
 
+    public static string? NextUndoLabel => EditorApi.NotReady<string?>();
+
+    public static string? NextRedoLabel => EditorApi.NotReady<string?>();
+
     public static OperationScope BeginOperationScope(string label) =>
-        EditorApi.NotReady<OperationScope>();
+        EditorApi.NotReady<OperationScope>(EditorApi.Arg("label", label));
 
     public static void EndOperationScope(OperationScope scope) =>
-        EditorApi.NotReady();
+        EditorApi.NotReady(EditorApi.Arg("scope", scope));
 
     public static void Execute(EditorOperation operation) =>
-        EditorApi.NotReady();
+        EditorApi.NotReady(EditorApi.Arg("operation", operation));
 
     public static void Record(EditorOperation operation) =>
-        EditorApi.NotReady();
+        EditorApi.NotReady(EditorApi.Arg("operation", operation));
 
     public static void Undo() =>
         EditorApi.NotReady();
@@ -215,4 +302,6 @@ public static class EditorUndo
 
     public static void Clear() =>
         EditorApi.NotReady();
+
+    internal static void RaiseChanged() => Changed?.Invoke();
 }

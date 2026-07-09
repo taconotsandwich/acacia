@@ -48,7 +48,6 @@ use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
     TextureHandle, TexturePool, TextureStore,
 };
-use acacia_light::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv};
 use acacia_material::{
     create_model_bind_group_layout, AdvancedRenderingConfig, AdvancedRenderingPlugin,
     CameraUniformBuffer, CameraUniforms, CompositeFeature, DeferredLightingFeature,
@@ -60,7 +59,10 @@ use acacia_render::camera::{Camera3D, CurrentRenderCameraOutput, Projection};
 use acacia_render::graph::RenderGraph;
 use acacia_render::shadow::ShadowUniformBuffer;
 use acacia_render::skybox::Skybox;
-use acacia_render::{RenderFeature, RenderPipeline, RenderTargetSettings};
+use acacia_render::{
+    IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, RenderFeature, RenderPipeline,
+    RenderTargetSettings,
+};
 use glam::{Mat4, Quat, Vec3};
 use image::{Rgb, RgbImage};
 use image_compare::Algorithm;
@@ -575,6 +577,7 @@ fn full_stack_pbr_scene_ssim_snapshot() {
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let mut bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -882,6 +885,7 @@ fn full_stack_pbr_scene_ssim_snapshot() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,

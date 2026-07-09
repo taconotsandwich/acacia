@@ -1,0 +1,88 @@
+---
+source: crates/acacia-editor/tests/ux_snapshots.rs
+expression: "normalize_snapshot(snapshot, None)"
+---
+{
+  "consoleEntries": {
+    "error": null,
+    "message": "",
+    "refreshHints": [],
+    "value": []
+  },
+  "jobs": {
+    "error": null,
+    "message": "",
+    "refreshHints": [],
+    "value": []
+  },
+  "selection": {
+    "active": {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": null
+    },
+    "nodes": {
+      "error": null,
+      "message": "",
+      "refreshHints": [],
+      "value": []
+    }
+  },
+  "session": {
+    "error": null,
+    "message": "",
+    "refreshHints": [],
+    "value": {
+      "engineVersion": "0.1.0",
+      "isDirty": false,
+      "playModeState": "Edit",
+      "projectName": "No Project",
+      "projectPath": ""
+    }
+  },
+  "snapshot": {
+    "error": null,
+    "message": "",
+    "refreshHints": [],
+    "value": {
+      "activeTool": "select",
+      "areScriptsDirty": false,
+      "assets": [],
+      "canRedo": false,
+      "canSaveWorld": false,
+      "canUndo": false,
+      "consoleEntries": [],
+      "diagnostics": [],
+      "inspectorDebug": false,
+      "inspectorFields": [],
+      "inspectorLocked": false,
+      "inspectorSelectionCount": 0,
+      "inspectorTargetId": "",
+      "inspectorTargetType": "none",
+      "isAssetRegistryDirty": false,
+      "isProjectDirty": false,
+      "isProjectSettingsDirty": false,
+      "isWorldDirty": false,
+      "nodeDiagnostics": [],
+      "nodes": [],
+      "projectName": "No Project",
+      "projectPath": "",
+      "redoLabel": "",
+      "selectedAssetId": "",
+      "selectedNodeId": "",
+      "selectedNodeName": "",
+      "selectedNodePosition": "",
+      "selectedNodeRotation": "",
+      "selectedNodeScale": "",
+      "undoLabel": "",
+      "viewportStatus": "No world loaded."
+    }
+  },
+  "worldDocument": {
+    "error": null,
+    "message": "",
+    "refreshHints": [],
+    "value": null
+  }
+}

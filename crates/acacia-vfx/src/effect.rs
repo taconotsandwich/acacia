@@ -22,7 +22,7 @@
 //! ## Asset references
 //!
 //! [`Handle<T>`](acacia_loader::Handle) is a runtime-only, ref-counted pointer
-//! and is deliberately not `serde`-friendly (mirroring `acacia-sprite` /
+//! and is deliberately not `serde`-friendly (mirroring `acacia-render2d` /
 //! `acacia-render`). On-disk asset references are therefore stored as the
 //! engine's serializable [`AssetRef<T>`] (a typed `AssetId` wrapper) or a plain
 //! [`AssetId`]:

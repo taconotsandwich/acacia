@@ -1,5 +1,5 @@
 use std::ffi::{c_char, c_void, CString};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::hostfxr::{Hostfxr, HostfxrError, LoadAssemblyAndGetFunctionPointerFn};
 
@@ -21,6 +21,8 @@ pub enum ScriptingError {
     },
     #[error("load_assembly_and_get_function_pointer failed with code {0:#010x}")]
     LoadFailed(i32),
+    #[error("managed gameplay assembly load failed: {0}")]
+    ManagedLoadFailed(String),
 }
 
 /// A loaded .NET runtime via CoreCLR hostfxr.
@@ -30,8 +32,19 @@ pub struct CoreClrRuntime {
 
 impl CoreClrRuntime {
     /// Initialize the CoreCLR runtime from a `runtimeconfig.json`.
+    ///
+    /// A framework-dependent config (the dev / editor layout) initializes through
+    /// the component path. A self-contained config — written by a desktop release
+    /// publish and marked by `includedFrameworks` — cannot use that path
+    /// (hostfxr rejects it), so it initializes the bundled runtime through the
+    /// command-line path keyed on the game's entry assembly instead.
     pub fn init(hostfxr: &Hostfxr, runtime_config: &Path) -> Result<Self, ScriptingError> {
-        let load_fn = hostfxr.init_runtime(runtime_config)?;
+        let load_fn = if is_self_contained_config(runtime_config) {
+            let app_assembly = self_contained_app_assembly(runtime_config)?;
+            hostfxr.init_runtime_self_contained(&app_assembly)?
+        } else {
+            hostfxr.init_runtime(runtime_config)?
+        };
         Ok(Self { load_fn })
     }
 
@@ -98,4 +111,29 @@ impl CoreClrRuntime {
 fn path_to_cstring(path: &Path) -> CString {
     CString::new(path.to_str().expect("path must be valid UTF-8"))
         .expect("path must not contain null bytes")
+}
+
+/// Whether a `runtimeconfig.json` describes a self-contained deployment.
+///
+/// A self-contained publish lists the bundled runtime under `includedFrameworks`;
+/// a framework-dependent build lists shared frameworks under `frameworks`. The
+/// distinction selects the hostfxr init path, so a missing/unreadable config is
+/// treated as framework-dependent (the historical default).
+fn is_self_contained_config(runtime_config: &Path) -> bool {
+    std::fs::read_to_string(runtime_config)
+        .map(|text| text.contains("includedFrameworks"))
+        .unwrap_or(false)
+}
+
+/// Derive the game's entry assembly (`<Stem>.dll`) from its
+/// `<Stem>.runtimeconfig.json`, for self-contained command-line initialization.
+fn self_contained_app_assembly(runtime_config: &Path) -> Result<PathBuf, ScriptingError> {
+    let not_found = || ScriptingError::AssemblyNotFound(runtime_config.display().to_string());
+    let stem = runtime_config
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_suffix(".runtimeconfig.json"))
+        .ok_or_else(not_found)?;
+    let dir = runtime_config.parent().ok_or_else(not_found)?;
+    Ok(dir.join(format!("{stem}.dll")))
 }

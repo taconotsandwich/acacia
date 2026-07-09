@@ -44,6 +44,13 @@ namespace Acacia.Engine
     public abstract class AcaciaScript : Component {}
     public readonly record struct AssetId(System.Guid Value);
     public abstract class Asset { public AssetId Id { get; init; } }
+    [System.AttributeUsage(System.AttributeTargets.Class, Inherited = false)]
+    public sealed class AssetCatalogTypeAttribute : System.Attribute
+    {
+        public AssetCatalogTypeAttribute(string key) { Key = key; }
+        public string Key { get; }
+    }
+    [AssetCatalogType(""Node"")]
     public sealed class NodeAsset : Asset {}
     public readonly record struct AssetRef<T>(AssetId Id) where T : Asset
     {
@@ -59,7 +66,7 @@ namespace Acacia.Engine
     public interface IOnDestroy { void OnDestroy(); }
     public interface IOnEnable { void OnEnable(); }
     public interface IOnDisable { void OnDisable(); }
-    public interface IHandle<TEvent> where TEvent : struct { void Handle(TEvent e); }
+    public interface IHandle<TEvent> { void Handle(TEvent e); }
 }
 ";
 
@@ -499,7 +506,7 @@ partial class DynamicScript : AcaciaScript
         string source = FieldStubs + @"
 partial class AssetSpawner : AcaciaScript
 {
-    [SerializeField] private AssetRef<NodeAsset> _prefab;
+    [SerializeField] private AssetRef<NodeAsset> _node_asset;
 }
 ";
         var diagnostics = RunGeneratorForAcacia002(source);
@@ -509,17 +516,17 @@ partial class AssetSpawner : AcaciaScript
         Assert.NotNull(generated);
         Assert.Contains("internal struct AssetSpawnerFields", generated);
         Assert.Contains("internal unsafe struct ScriptAssetRefBlob", generated);
-        Assert.Contains("public ScriptAssetRefBlob _prefab;", generated);
-        Assert.Contains("ScriptAssetRefBlob.FromGuid(b.__acacia_get__prefab().Id.Value)", generated);
-        Assert.Contains("b.__acacia_set__prefab(global::Acacia.Engine.AssetRef<global::Acacia.Engine.NodeAsset>.From(blob._prefab.ToGuid()));", generated);
+        Assert.Contains("public ScriptAssetRefBlob _node_asset;", generated);
+        Assert.Contains("ScriptAssetRefBlob.FromGuid(b.__acacia_get__node_asset().Id.Value)", generated);
+        Assert.Contains("b.__acacia_set__node_asset(global::Acacia.Engine.AssetRef<global::Acacia.Engine.NodeAsset>.From(blob._node_asset.ToGuid()));", generated);
         Assert.DoesNotContain("ScriptRuntime.SetDynamicField", generated);
         Assert.DoesNotContain("ScriptRuntime.TryGetDynamicField", generated);
 
         string? accessors = RunGeneratorAndGetSource(source, "ScriptFieldAccessors.g.cs");
         Assert.NotNull(accessors);
         Assert.Contains("partial class AssetSpawner", accessors);
-        Assert.Contains("internal global::Acacia.Engine.AssetRef<global::Acacia.Engine.NodeAsset> __acacia_get__prefab() => _prefab;", accessors);
-        Assert.Contains("internal void __acacia_set__prefab(global::Acacia.Engine.AssetRef<global::Acacia.Engine.NodeAsset> value) => _prefab = value;", accessors);
+        Assert.Contains("internal global::Acacia.Engine.AssetRef<global::Acacia.Engine.NodeAsset> __acacia_get__node_asset() => _node_asset;", accessors);
+        Assert.Contains("internal void __acacia_set__node_asset(global::Acacia.Engine.AssetRef<global::Acacia.Engine.NodeAsset> value) => _node_asset = value;", accessors);
     }
 
     [Fact]
@@ -528,13 +535,13 @@ partial class AssetSpawner : AcaciaScript
         string source = FieldStubs + @"
 partial class AssetSpawner : AcaciaScript
 {
-    [SerializeField] private AssetRef<NodeAsset> _prefab;
+    [SerializeField] private AssetRef<NodeAsset> _node_asset;
 }
 ";
         string? generated = RunGeneratorAndGetSource(source, "GeneratedDescriptorManifest.g.cs");
         Assert.NotNull(generated);
         Assert.Contains("AssetRef", generated);
-        Assert.Contains("NodeAsset", generated);
+        Assert.Contains("Node", generated);
         Assert.Contains("assetRef", generated);
     }
 

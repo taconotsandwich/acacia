@@ -1,23 +1,25 @@
+#![cfg(all(feature = "acacia-render2d", feature = "acacia-animation"))]
+
 //! Integration tests for the sprite-import pipeline added in Step 2.
 //!
 //! Covers each of the five slicing modes (single/grid/manual/polygon/automatic),
-//! the `.spriteatlas` packer, the `.spriteanim` resolver, stable-rename ids,
+//! the `.spriteatlas` packer, `.acaciadata` animation clips, stable-rename ids,
 //! and per-platform overrides.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use acacia_animation::AnimationClip3D;
 use acacia_asset::{ImportContext, Importer, PlatformProfile};
 use acacia_core::AssetId;
-use acacia_import::sprite_anim_importer::SpriteAnimImporter;
 use acacia_import::sprite_atlas_importer::SpriteAtlasImporter;
 use acacia_import::{ImageImporter, ImportPipeline, ImporterRegistry};
-use acacia_sprite::sprite_asset::{StoredAnimationClip2D, StoredSprite, StoredTextureAtlas};
+use acacia_render2d::sprite_asset::{StoredAnimationClip2D, StoredSprite, StoredTextureAtlas};
 use image::ImageEncoder;
 
 fn temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
-    let path = std::env::temp_dir().join(format!("acacia-sprite-int-{label}-{id}"));
+    let path = std::env::temp_dir().join(format!("acacia-render2d-int-{label}-{id}"));
     fs::create_dir_all(&path).expect("create temp dir");
     path
 }
@@ -508,9 +510,9 @@ path = "ui/*.png"
     fs::remove_dir_all(&cache).ok();
 }
 
-/// `.spriteanim` resolves frame URIs to AssetIds + records dependencies.
+/// `AnimationClip2D` `.acaciadata` resolves frame URIs to AssetIds + records dependencies.
 #[test]
-fn spriteanim_resolves_frames_and_records_deps() {
+fn animation_clip2d_acaciadata_resolves_frames_and_records_deps() {
     let project = temp_dir("anim-project");
     let cache = temp_dir("anim-cache");
     let asset_dir = project.join("assets");
@@ -537,20 +539,20 @@ rect = [16, 0, 16, 16]
     )
     .expect("hero sidecar");
 
-    let anim_path = asset_dir.join("anims/hero_walk.spriteanim");
+    let anim_path = asset_dir.join("anims/hero_walk.acaciadata");
     fs::write(
         &anim_path,
         r#"
-[animation]
-name = "hero_walk"
-fps = 8
-loop = true
+type = "AnimationClip2D"
+schema = "acacia.animation_clip_2d.v1"
+frame_duration = 0.125
+loop_mode = "Loop"
+direction = "forward"
 
-[[animation.frames]]
+[[frames]]
 sprite = "textures/hero.png#sprite/idle0"
-duration = 0.125
 
-[[animation.frames]]
+[[frames]]
 sprite = "textures/hero.png#sprite/idle1"
 "#,
     )
@@ -575,7 +577,7 @@ sprite = "textures/hero.png#sprite/idle1"
     // Animation should resolve to those ids and record them as dependencies.
     let anim_id = pipeline
         .registry()
-        .lookup_by_path("anims/hero_walk.spriteanim")
+        .lookup_by_path("anims/hero_walk.acaciadata")
         .expect("anim entry")
         .id;
     let manifest_entry = pipeline.manifest().get(anim_id).expect("anim manifest");
@@ -593,6 +595,104 @@ sprite = "textures/hero.png#sprite/idle1"
         fs::read_to_string(cache_entries.pop().expect("anim cache file")).expect("read anim toml");
     let stored: StoredAnimationClip2D = toml::from_str(&anim_toml).expect("parse anim");
     assert_eq!(stored.frames, vec![idle0_id, idle1_id]);
+
+    fs::remove_dir_all(&project).ok();
+    fs::remove_dir_all(&cache).ok();
+}
+
+/// `AnimationClip3D` `.acaciadata` bakes authored bone and morph curves into
+/// the runtime `.animclip` cache format.
+#[test]
+fn animation_clip3d_acaciadata_bakes_curve_tracks() {
+    let project = temp_dir("anim3d-project");
+    let cache = temp_dir("anim3d-cache");
+    let asset_dir = project.join("assets");
+    fs::create_dir_all(asset_dir.join("anims")).expect("anims dir");
+
+    fs::write(
+        asset_dir.join("anims/move.acaciadata"),
+        r#"
+type = "AnimationClip3D"
+schema = "acacia.animation_clip_3d.v1"
+duration = 1.0
+sample_rate = 30.0
+loop_mode = "Loop"
+
+[[tracks]]
+bone_index = 0
+
+[tracks.translations]
+interpolation = "Linear"
+
+[[tracks.translations.keyframes]]
+time = 0.0
+value = [0.0, 0.0, 0.0]
+
+[[tracks.translations.keyframes]]
+time = 1.0
+value = [2.0, 0.0, 0.0]
+
+[tracks.rotations]
+interpolation = "Linear"
+
+[[tracks.rotations.keyframes]]
+time = 0.0
+value = [0.0, 0.0, 0.0, 1.0]
+
+[[tracks.rotations.keyframes]]
+time = 1.0
+value = [0.0, 0.0, 0.7071068, 0.7071068]
+
+[tracks.scales]
+interpolation = "Step"
+
+[[tracks.scales.keyframes]]
+time = 0.0
+value = [1.0, 1.0, 1.0]
+
+[[tracks.scales.keyframes]]
+time = 1.0
+value = [1.25, 1.25, 1.25]
+
+[[morph_tracks]]
+target_name = "Smile"
+
+[morph_tracks.weights]
+interpolation = "Linear"
+
+[[morph_tracks.weights.keyframes]]
+time = 0.0
+value = 0.0
+
+[[morph_tracks.weights.keyframes]]
+time = 1.0
+value = 1.0
+"#,
+    )
+    .expect("anim3d file");
+
+    let registry = ImporterRegistry::with_defaults();
+    let mut pipeline = registry.into_pipeline(&asset_dir, &cache);
+    pipeline.import_all().expect("pipeline import");
+
+    let mut cache_entries: Vec<PathBuf> = fs::read_dir(cache.join("desktop"))
+        .expect("cache dir")
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.extension().and_then(|value| value.to_str()) == Some("animclip"))
+        .collect();
+    assert_eq!(cache_entries.len(), 1, "exactly one cached 3D animation");
+    let bytes = fs::read(cache_entries.pop().expect("animclip cache file")).expect("read animclip");
+    let clip: AnimationClip3D = bincode::deserialize(&bytes).expect("decode AnimationClip3D");
+
+    assert_eq!(clip.duration, 1.0);
+    assert_eq!(clip.sample_rate, 30.0);
+    assert_eq!(clip.tracks.len(), 1);
+    assert_eq!(clip.tracks[0].bone_index, 0);
+    assert_eq!(clip.tracks[0].translations.keyframes.len(), 2);
+    assert_eq!(clip.tracks[0].translations.sample(1.0).x, 2.0);
+    assert_eq!(clip.morph_tracks.len(), 1);
+    assert_eq!(clip.morph_tracks[0].target_name, "Smile");
+    assert_eq!(clip.morph_tracks[0].weights.sample(1.0), 1.0);
 
     fs::remove_dir_all(&project).ok();
     fs::remove_dir_all(&cache).ok();
@@ -791,12 +891,12 @@ fn editing_sidecar_triggers_reimport() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// Sanity check that `.spriteanim` is wired through the default registry.
+/// Sanity check that `.acaciadata` is wired through the typed data importer.
 #[test]
-fn registry_routes_spriteanim_to_anim_importer() {
+fn registry_routes_acaciadata_to_typed_data_importer() {
     let registry = ImporterRegistry::with_defaults();
-    let importer = registry.get_for_file(Path::new("walk.spriteanim"));
-    assert!(importer.extensions().contains(&"spriteanim"));
+    let importer = registry.get_for_file(Path::new("walk.acaciadata"));
+    assert_eq!(importer.id(), "acaciadata");
 }
 
 /// Sanity check that `.spriteatlas` is wired through the default registry.
@@ -805,13 +905,6 @@ fn registry_routes_spriteatlas_to_atlas_importer() {
     let registry = ImporterRegistry::with_defaults();
     let importer = registry.get_for_file(Path::new("buttons.spriteatlas"));
     assert!(importer.extensions().contains(&"spriteatlas"));
-}
-
-/// `.spriteanim` importer is itself usable (smoke test through registry).
-#[test]
-fn spriteanim_extension_string_matches_importer() {
-    let imp = SpriteAnimImporter;
-    assert!(imp.extensions().contains(&"spriteanim"));
 }
 
 /// Build an `ImportPipeline` from the registry helper and confirm it still

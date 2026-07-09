@@ -4,7 +4,7 @@ using System.Numerics;
 namespace Acacia.Engine;
 
 /// <summary>
-/// 2D kinematic-body character controller. Mirrors <see cref="CharacterController3D"/>
+/// 2D kinematic-body character controller. Mirrors <c>CharacterController3D</c>
 /// for the 2D physics world; the queued motion is resolved by the engine
 /// during the Update phase with slide, step, and ground detection logic.
 /// </summary>

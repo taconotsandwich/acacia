@@ -8,6 +8,10 @@ use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
 pub struct GltfImporter;
 
 impl Importer for GltfImporter {
+    fn id(&self) -> &'static str {
+        "gltf"
+    }
+
     fn extensions(&self) -> &[&str] {
         &["gltf", "glb"]
     }

@@ -14,6 +14,7 @@ internal sealed class AssetServerAssetState
     internal ulong Handle { get; }
 }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
 /// <summary>Pixel format for loaded texture assets.</summary>
 public enum TextureFormat
 {
@@ -26,6 +27,7 @@ public enum TextureFormat
     /// <summary>ETC2 block-compressed RGBA texture data.</summary>
     Etc2 = 3,
 }
+#endif
 
 internal delegate int AssetTextReader(ulong handle, IntPtr outPtr, int outLen);
 
@@ -96,6 +98,7 @@ internal static class AssetServerAssetInterop
 }
 
 /// <summary>Raw bytes for files loaded through the AssetServer without a more specific runtime type.</summary>
+[AssetCatalogType("BinaryAsset")]
 public sealed class BinaryAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -132,6 +135,7 @@ public sealed class BinaryAsset : Asset
 }
 
 /// <summary>UTF-8 text loaded through the AssetServer.</summary>
+[AssetCatalogType("TextAsset")]
 public sealed class TextAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -151,7 +155,9 @@ public sealed class TextAsset : Asset
         "TextAsset is not loaded.");
 }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
 /// <summary>Mesh data loaded through the AssetServer.</summary>
+[AssetCatalogType("Mesh")]
 public sealed class MeshAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -196,6 +202,7 @@ public sealed class MeshAsset : Asset
 }
 
 /// <summary>Texture image data loaded through the AssetServer.</summary>
+[AssetCatalogType("Texture")]
 public sealed class TextureAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -239,6 +246,7 @@ public sealed class TextureAsset : Asset
 }
 
 /// <summary>Compiled shader metadata loaded through the AssetServer.</summary>
+[AssetCatalogType("Shader")]
 public sealed class ShaderAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -264,6 +272,7 @@ public sealed class ShaderAsset : Asset
 }
 
 /// <summary>Material metadata loaded through the AssetServer.</summary>
+[AssetCatalogType("Material")]
 public sealed class MaterialAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -299,11 +308,18 @@ public sealed class MaterialAsset : Asset
         NativeMethods.acacia_material_asset_roughness(Handle),
         nameof(Roughness));
 }
+#endif
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 /// <summary>Base class for playable audio assets loaded through the AssetServer.</summary>
 public abstract class AudioAsset : Asset
 {
-    internal abstract ulong Handle { get; }
+    /// <summary>
+    /// Native handle for this audio asset. The handle is only valid while the
+    /// asset is loaded; holding a handle does not keep the asset alive, and a
+    /// handle obtained before an unload must not be passed back to the engine.
+    /// </summary>
+    public abstract ulong Handle { get; }
 
     public abstract double Duration { get; }
 
@@ -315,6 +331,7 @@ public abstract class AudioAsset : Asset
 }
 
 /// <summary>Audio clip metadata loaded through the AssetServer.</summary>
+[AssetCatalogType("AudioClip")]
 public sealed class AudioClipAsset : AudioAsset
 {
     private readonly AssetServerAssetState _state;
@@ -325,7 +342,8 @@ public sealed class AudioClipAsset : AudioAsset
         _state = new AssetServerAssetState(handle);
     }
 
-    internal override ulong Handle => _state.Handle;
+    /// <inheritdoc />
+    public override ulong Handle => _state.Handle;
 
     /// <summary>Clip duration in seconds.</summary>
     public override double Duration => AssetServerAssetInterop.RequireNonNegative(
@@ -349,8 +367,30 @@ public sealed class AudioClipAsset : AudioAsset
             "AudioClipAsset is not loaded."),
         "AudioClipAsset returned an unknown load type.");
 }
+#endif
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
+/// <summary>Decoded video clip loaded through the AssetServer, assignable to a
+/// <c>VideoPlayer</c> component. Clip metadata (duration, dimensions)
+/// is read from the player after the clip is assigned.</summary>
+[AssetCatalogType("VideoClip")]
+public sealed class VideoClipAsset : Asset
+{
+    private readonly AssetServerAssetState _state;
+
+    internal VideoClipAsset(AssetId id, ulong handle)
+    {
+        Id = id;
+        _state = new AssetServerAssetState(handle);
+    }
+
+    internal ulong Handle => _state.Handle;
+}
+#endif
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
 /// <summary>3D skeletal animation clip metadata loaded through the AssetServer.</summary>
+[AssetCatalogType("AnimationClip3D")]
 public sealed class AnimationClip3D : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -380,6 +420,7 @@ public sealed class AnimationClip3D : Asset
 }
 
 /// <summary>Animation montage asset loaded through the AssetServer.</summary>
+[AssetCatalogType("Montage")]
 public sealed class MontageAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -392,3 +433,4 @@ public sealed class MontageAsset : Asset
 
     internal ulong Handle => _state.Handle;
 }
+#endif

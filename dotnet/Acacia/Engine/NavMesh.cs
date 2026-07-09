@@ -7,7 +7,7 @@ namespace Acacia.Engine;
 
 /// <summary>
 /// Provides static navigation queries against the loaded navmeshes. Mirrors
-/// <c>UnityEngine.AI.NavMesh</c>. Use a <see cref="NavMeshAgent3D"/> on a
+/// <c>UnityEngine.AI.NavMesh</c>. Use a <c>NavMeshAgent3D</c> on a
 /// node for path-following; this class is for one-off queries.
 /// </summary>
 public static class NavMesh

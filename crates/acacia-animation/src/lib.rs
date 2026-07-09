@@ -1,39 +1,77 @@
-pub mod blend;
-pub mod clip;
-pub mod components;
-pub mod compression;
 pub mod curve;
-pub mod fbik;
-pub mod ik;
-pub mod inertialization;
 pub mod math;
+
+#[cfg(feature = "runtime")]
+pub mod blend;
+#[cfg(feature = "runtime")]
+pub mod clip;
+#[cfg(feature = "runtime")]
+pub mod components;
+#[cfg(feature = "runtime")]
+pub mod compression;
+#[cfg(feature = "runtime")]
+pub mod fbik;
+#[cfg(feature = "runtime")]
+pub mod ik;
+#[cfg(feature = "runtime")]
+pub mod inertialization;
+#[cfg(feature = "runtime")]
 pub mod montage;
+#[cfg(feature = "runtime")]
 pub mod morph;
+#[cfg(feature = "runtime-render")]
 pub mod plugin;
+#[cfg(feature = "runtime")]
 pub mod pose;
+#[cfg(feature = "runtime")]
 pub mod retarget;
+#[cfg(feature = "runtime")]
 pub mod root_motion;
+#[cfg(feature = "runtime")]
+pub mod runtime_plugin;
+#[cfg(feature = "runtime")]
 pub mod skeleton;
+#[cfg(feature = "runtime")]
 pub mod skinning;
+#[cfg(feature = "runtime-render")]
+pub mod socket;
+#[cfg(feature = "runtime")]
 pub mod sync;
+#[cfg(feature = "runtime-render")]
 pub mod systems;
+#[cfg(feature = "runtime")]
 pub mod tags;
 
+#[cfg(feature = "runtime")]
 pub mod graph;
+#[cfg(feature = "runtime")]
 pub mod motion_matching;
+#[cfg(feature = "runtime")]
 pub mod node_descriptors;
 
 // Re-exports (only types that exist so far; expanded as batches complete)
+#[cfg(feature = "runtime")]
 pub use clip::{AnimationClip3D, BoneTrack, LoopMode};
+#[cfg(feature = "runtime")]
 pub use components::{Animator3D, SkinRef};
 pub use curve::{AnimationCurve, InterpolationMode, Keyframe};
+#[cfg(feature = "runtime")]
 pub use graph::parameter::{AnimationParameters, ParameterLayout};
+#[cfg(feature = "runtime")]
 pub use montage::MontageHandle;
+#[cfg(feature = "runtime")]
 pub use morph::{
     MorphTarget, MorphTargetData, MorphTargetLoader, MorphTargetRef, MorphTrack, MorphWeights,
 };
+#[cfg(feature = "runtime-render")]
 pub use plugin::AnimationPlugin;
+#[cfg(feature = "runtime")]
 pub use pose::{BoneMask, PoseArena, PoseBuffer};
+#[cfg(feature = "runtime")]
+pub use runtime_plugin::AnimationRuntimePlugin;
+#[cfg(feature = "runtime")]
 pub use skeleton::{BoneLodLevel, BoneTransform, Skeleton};
+#[cfg(feature = "runtime")]
 pub use skinning::{Skin, SkinInfluence, SkinLoader, SkinningData};
+#[cfg(feature = "runtime")]
 pub use tags::{AnimationTag, AnimationTagEvent, TagEventType, TagPayload};

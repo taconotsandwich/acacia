@@ -1,15 +1,14 @@
 use std::collections::HashSet;
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{GlobalTransform3D, Layers};
+use acacia_ecs::{Active, GlobalTransform3D, Layers};
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, SamplerCache, Tex2DRegistry, TextureStore,
 };
-use acacia_loader::AssetServer;
 use acacia_render::camera::{
     Camera3D, CameraClearMode, CameraOverlayStack, CameraRenderType, CameraViewport,
-    CameraViewportPixels, CurrentRenderCameraOutput,
+    CameraViewportPixels, CurrentRenderCameraOutput, RenderViewSpace,
 };
 use acacia_render::components::{
     BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer, SkinnedMeshGpuStore,
@@ -29,11 +28,12 @@ use crate::draw::{
     MaterialPassBindGroups, ModelBindGroupStore,
 };
 use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind, MaterialStore};
-use crate::pbr::PbrMaterial;
 use crate::sort_key::SortKey;
-use crate::stylized::StylizedMaterial;
-use crate::unlit::UnlitMaterial;
 use crate::unlit::UnlitPipelineRes;
+
+mod material_assets;
+
+pub use material_assets::sync_referenced_material_assets;
 
 type CollectDrawGpuResources<'a> = (
     Option<Res<'a, GpuDevice>>,
@@ -282,7 +282,7 @@ fn camera_uniforms(camera: &Camera3D, transform: &GlobalTransform3D) -> CameraUn
 /// Runs in PreRender. Selects the highest-priority enabled camera and uploads
 /// its view/projection matrices to the GPU uniform buffer.
 pub fn prepare_camera_uniforms(
-    cameras: Query<'_, (&Camera3D, &GlobalTransform3D)>,
+    cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
     camera_buf: Option<ResMut<CameraUniformBuffer>>,
@@ -300,146 +300,6 @@ pub fn prepare_camera_uniforms(
     };
 
     camera_buf.upload(&gpu, &buffers, &camera_uniforms(camera, transform));
-}
-
-/// Loads referenced material assets into `MaterialStore` before draw collection.
-pub fn sync_referenced_material_assets(
-    renderers: Query<'_, &MeshRenderer>,
-    server: Option<Res<'_, AssetServer>>,
-    mut material_store: Option<ResMut<'_, MaterialStore>>,
-) {
-    let (Some(server), Some(material_store)) = (server, material_store.as_deref_mut()) else {
-        return;
-    };
-
-    for renderer in renderers.iter() {
-        if renderer.material.0 == acacia_core::AssetId::NIL
-            || material_store.contains(renderer.material)
-        {
-            continue;
-        }
-
-        let material_id = renderer.material.0;
-        if is_stylized_material_asset(&server, material_id) {
-            let handle = if let Some(handle) = server.get_handle::<StylizedMaterial>(material_id) {
-                handle
-            } else if server.has_catalog_entry(material_id) {
-                server.load::<StylizedMaterial>(material_id)
-            } else {
-                continue;
-            };
-
-            if let Some(material) = handle.get() {
-                let mut material = (*material).clone();
-                bind_stylized_material_dependencies(&server, &mut material);
-                material_store.insert(renderer.material, material);
-            }
-        } else if is_pbr_material_asset(&server, material_id) {
-            let handle = if let Some(handle) = server.get_handle::<PbrMaterial>(material_id) {
-                handle
-            } else if server.has_catalog_entry(material_id) {
-                server.load::<PbrMaterial>(material_id)
-            } else {
-                continue;
-            };
-
-            if let Some(material) = handle.get() {
-                let mut material = (*material).clone();
-                bind_pbr_material_dependencies(&server, &mut material);
-                material_store.insert(renderer.material, material);
-            }
-        } else {
-            let handle = if let Some(handle) = server.get_handle::<UnlitMaterial>(material_id) {
-                handle
-            } else if server.has_catalog_entry(material_id) {
-                server.load::<UnlitMaterial>(material_id)
-            } else {
-                continue;
-            };
-
-            if let Some(material) = handle.get() {
-                let mut material = (*material).clone();
-                bind_unlit_material_dependencies(&server, &mut material);
-                material_store.insert(renderer.material, material);
-            }
-        }
-    }
-}
-
-fn canonical_image_handle(
-    server: &AssetServer,
-    handle: &acacia_loader::Handle<acacia_image::Image>,
-) -> acacia_loader::Handle<acacia_image::Image> {
-    let id = handle.id();
-    server
-        .get_handle::<acacia_image::Image>(id)
-        .unwrap_or_else(|| server.load::<acacia_image::Image>(id))
-}
-
-fn bind_unlit_material_dependencies(server: &AssetServer, material: &mut UnlitMaterial) {
-    if let Some(handle) = material.albedo_texture.as_ref() {
-        material.albedo_texture = Some(canonical_image_handle(server, handle));
-    }
-}
-
-fn bind_stylized_material_dependencies(server: &AssetServer, material: &mut StylizedMaterial) {
-    if let Some(handle) = material.albedo_texture.as_ref() {
-        material.albedo_texture = Some(canonical_image_handle(server, handle));
-    }
-    if let Some(handle) = material.normal_texture.as_ref() {
-        material.normal_texture = Some(canonical_image_handle(server, handle));
-    }
-    if let Some(handle) = material.shade_texture.as_ref() {
-        material.shade_texture = Some(canonical_image_handle(server, handle));
-    }
-    if let Some(handle) = material.shade_mask_texture.as_ref() {
-        material.shade_mask_texture = Some(canonical_image_handle(server, handle));
-    }
-    if let Some(handle) = material.matcap_texture.as_ref() {
-        material.matcap_texture = Some(canonical_image_handle(server, handle));
-    }
-    if let Some(handle) = material.matcap_mask_texture.as_ref() {
-        material.matcap_mask_texture = Some(canonical_image_handle(server, handle));
-    }
-}
-
-fn bind_pbr_material_dependencies(server: &AssetServer, material: &mut PbrMaterial) {
-    if let Some(handle) = material.albedo_texture.as_ref() {
-        material.albedo_texture = Some(canonical_image_handle(server, handle));
-    }
-    if let Some(handle) = material.normal_texture.as_ref() {
-        material.normal_texture = Some(canonical_image_handle(server, handle));
-    }
-    if let Some(handle) = material.metallic_roughness_texture.as_ref() {
-        material.metallic_roughness_texture = Some(canonical_image_handle(server, handle));
-    }
-    if let Some(handle) = material.occlusion_texture.as_ref() {
-        material.occlusion_texture = Some(canonical_image_handle(server, handle));
-    }
-    if let Some(handle) = material.emissive_texture.as_ref() {
-        material.emissive_texture = Some(canonical_image_handle(server, handle));
-    }
-    if let Some(handle) = material.alpha_texture.as_ref() {
-        material.alpha_texture = Some(canonical_image_handle(server, handle));
-    }
-}
-
-fn is_stylized_material_asset(server: &AssetServer, id: AssetId) -> bool {
-    // Material variants are distinguished by their registered type name
-    // (set by the importer from the `.acaciadata` `type = "..."` header).
-    // Both the short Rust name (`StylizedMaterial`) and the namespaced
-    // alias (`acacia.material.stylized`) are recognized.
-    matches!(
-        server.type_name_for_id(id).as_deref(),
-        Some("StylizedMaterial" | "acacia.material.stylized")
-    )
-}
-
-fn is_pbr_material_asset(server: &AssetServer, id: AssetId) -> bool {
-    matches!(
-        server.type_name_for_id(id).as_deref(),
-        Some("PbrMaterial" | "acacia.material.pbr")
-    )
 }
 
 /// Runs in PreRender after frustum culling. Iterates visible entities, checks
@@ -460,6 +320,7 @@ pub fn collect_draw_lists(
             Option<&LodCrossfade>,
             Option<&LodIndex>,
         ),
+        Active,
     >,
     skinned_renderables: Query<
         '_,
@@ -471,6 +332,7 @@ pub fn collect_draw_lists(
             &SkinnedMeshRenderer,
             Option<&LodCrossfade>,
         ),
+        Active,
     >,
     visibility: Res<VisibilityBitset>,
     mut draw_lists: ResMut<DrawLists>,
@@ -544,7 +406,9 @@ pub fn collect_draw_lists(
         };
 
         let Some(material) = material_store.material(renderer.material) else {
-            tracing::debug!(
+            // Fires every frame while a referenced material has not finished
+            // loading; trace keeps it off the editor console.
+            tracing::trace!(
                 "collect_draw_lists: skipping entity {:?} with missing or unsupported material {:?}",
                 entity,
                 renderer.material
@@ -665,7 +529,8 @@ pub fn collect_draw_lists(
             };
 
             let Some(material) = material_store.material(renderer.material) else {
-                tracing::warn!(
+                // Per-frame while the skinned material is still loading.
+                tracing::debug!(
                     "collect_draw_lists: skipping skinned entity {:?} with missing or unsupported material {:?}",
                     entity,
                     renderer.material
@@ -691,7 +556,8 @@ pub fn collect_draw_lists(
                 default_materials.white_texture,
                 default_materials.material_sampler,
             ) else {
-                tracing::warn!(
+                // Per-frame until the skinned material acquires a GPU binding.
+                tracing::debug!(
                     "collect_draw_lists: skipping skinned entity {:?} because material {:?} has no GPU binding",
                     entity,
                     renderer.material
@@ -781,9 +647,15 @@ pub fn collect_draw_lists(
         draw_lists.rebuild_instance_buffer(&mut instance_buffer);
         let _ = instance_buffer.upload(&gpu, &mut buffers);
     }
+    // The indirect args buffer is allocated with INDIRECT usage, which requires
+    // the INDIRECT_EXECUTION downlevel flag. On devices that lack it (e.g. the
+    // iOS Simulator) skip building it; the draw features fall back to direct
+    // draws under the same capability check.
     if let Some(mut indirect_draws) = indirect_draws {
-        draw_lists.rebuild_indirect_draws(&mut indirect_draws);
-        let _ = indirect_draws.upload(&gpu, &mut buffers);
+        if gpu.supports_multi_draw_indirect() {
+            draw_lists.rebuild_indirect_draws(&mut indirect_draws);
+            let _ = indirect_draws.upload(&gpu, &mut buffers);
+        }
     }
 }
 
@@ -1099,7 +971,8 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
             }
 
             let Some(material) = material_store.material(renderer.material) else {
-                tracing::debug!(
+                // Per-frame while the referenced material is still loading.
+                tracing::trace!(
                     "collect_draw_lists: skipping entity {:?} with missing or unsupported material {:?}",
                     entity,
                     renderer.material
@@ -1455,8 +1328,10 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
         let _ = instances.upload(&gpu, &mut buffers);
     }
     if let Some(indirect) = indirect_draws.as_mut() {
-        draw_lists.rebuild_indirect_draws(indirect);
-        let _ = indirect.upload(&gpu, &mut buffers);
+        if gpu.supports_multi_draw_indirect() {
+            draw_lists.rebuild_indirect_draws(indirect);
+            let _ = indirect.upload(&gpu, &mut buffers);
+        }
     }
 
     world.insert_resource(gpu);
@@ -1506,8 +1381,9 @@ fn render_one_camera_output(
     target_settings: &acacia_render::RenderTargetSettings,
     camera_settings: ActiveCameraSettings,
     current_camera: acacia_render::CurrentRenderCamera,
+    current_view: Option<acacia_render::CurrentRenderView>,
 ) {
-    use acacia_gpu::{PipelineCache, SamplerCache, TexturePool};
+    use acacia_gpu::{BufferPool, PipelineCache, SamplerCache, TexturePool};
     use acacia_render::pipeline::RenderPipeline;
 
     let mut output_texture = frame_target.texture;
@@ -1523,6 +1399,17 @@ fn render_one_camera_output(
         output_height = target.height;
     }
     world.insert_resource(current_camera);
+    match current_view {
+        Some(view) => world.insert_resource(view),
+        None => {
+            if world
+                .get_resource::<acacia_render::CurrentRenderView>()
+                .is_some_and(|view| view.space == RenderViewSpace::World3D)
+            {
+                world.remove_resource::<acacia_render::CurrentRenderView>();
+            }
+        }
+    }
 
     graph.clear();
     let output = camera_settings.output_for_target(output_width, output_height);
@@ -1568,11 +1455,13 @@ fn render_one_camera_output(
 
     let has_textures = world.get_resource::<TextureStore>().is_some();
     let has_buffers = world.get_resource::<BufferStore>().is_some();
+    let has_buffer_pool = world.get_resource::<BufferPool>().is_some();
     let has_pool = world.get_resource::<TexturePool>().is_some();
 
-    if has_textures && has_buffers && has_pool {
+    if has_textures && has_buffers && has_buffer_pool && has_pool {
         let gpu = world.remove_resource::<GpuDevice>().unwrap();
         let mut pool = world.remove_resource::<TexturePool>().unwrap();
+        let mut buffer_pool = world.remove_resource::<BufferPool>().unwrap();
         let mut textures = world.remove_resource::<TextureStore>().unwrap();
         let mut buffers = world.remove_resource::<BufferStore>().unwrap();
         let pipelines = world.remove_resource::<PipelineCache>().unwrap_or_default();
@@ -1581,9 +1470,61 @@ fn render_one_camera_output(
             .unwrap_or_default();
         let samplers = world.remove_resource::<SamplerCache>().unwrap_or_default();
 
+        // With `profiler-gpu`, route through the profiled execute so the render
+        // graph stamps each pass with GPU timestamps. The previous frame's
+        // timestamps are read back first (1-frame latency) and deposited into
+        // PendingGpuPassTimings, which acacia-app's profiler_finalize drains into
+        // the next FrameRecord. Assumes a single profiled execute per frame (the
+        // editor viewport, the only build that enables this feature, is
+        // single-camera); a no-op when no GpuProfiler resource is present.
+        #[cfg(feature = "profiler-gpu")]
+        let result = {
+            if let Some(mut profiler) = world.remove_resource::<acacia_render::GpuProfiler>() {
+                let previous = profiler.resolve(&gpu);
+                if !previous.is_empty() {
+                    if let Some(pending) =
+                        world.get_resource_mut::<acacia_app::PendingGpuPassTimings>()
+                    {
+                        pending.0 = previous;
+                    }
+                }
+                profiler.begin_frame(0);
+                let mut pass_names = Vec::new();
+                let r = graph.execute_with_world_profiled(
+                    &gpu,
+                    &mut pool,
+                    &mut buffer_pool,
+                    &mut textures,
+                    &mut buffers,
+                    &pipelines,
+                    &bind_groups,
+                    &samplers,
+                    world,
+                    Some(profiler.pool()),
+                    Some(&mut pass_names),
+                );
+                profiler.record_passes(pass_names);
+                world.insert_resource(profiler);
+                r
+            } else {
+                graph.execute_with_world(
+                    &gpu,
+                    &mut pool,
+                    &mut buffer_pool,
+                    &mut textures,
+                    &mut buffers,
+                    &pipelines,
+                    &bind_groups,
+                    &samplers,
+                    world,
+                )
+            }
+        };
+        #[cfg(not(feature = "profiler-gpu"))]
         let result = graph.execute_with_world(
             &gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -1598,6 +1539,7 @@ fn render_one_camera_output(
 
         world.insert_resource(gpu);
         world.insert_resource(pool);
+        world.insert_resource(buffer_pool);
         world.insert_resource(textures);
         world.insert_resource(buffers);
         world.insert_resource(pipelines);
@@ -1659,10 +1601,16 @@ pub fn render_pipeline_system(world: &mut acacia_ecs::World) {
                 is_main: true,
                 target_texture: camera_settings.target_texture,
             },
+            None,
         );
     } else {
         for job in jobs {
             prepare_camera_render_job(world, &job);
+            let current_view = acacia_render::CurrentRenderView::from_camera3d(
+                job.entity,
+                &job.camera,
+                &job.transform,
+            );
             render_one_camera_output(
                 world,
                 &mut graph,
@@ -1674,6 +1622,7 @@ pub fn render_pipeline_system(world: &mut acacia_ecs::World) {
                     is_main: job.is_main,
                     target_texture: job.settings.target_texture,
                 },
+                Some(current_view),
             );
         }
     }
@@ -1682,644 +1631,6 @@ pub fn render_pipeline_system(world: &mut acacia_ecs::World) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use acacia_ecs::World;
-    use acacia_render::camera::{CameraViewport, Projection};
-    use acacia_render::graph::RenderGraph;
-    use acacia_render::pipeline::RenderPipeline;
-    use acacia_render::visibility::VisibilityBitset;
-    use glam::{Quat, Vec2, Vec3};
-
-    fn make_camera() -> Camera3D {
-        Camera3D {
-            projection: Projection::Perspective {
-                fov_y: std::f32::consts::FRAC_PI_2,
-                aspect: 1.0,
-                near: 0.1,
-                far: 100.0,
-            },
-            ..Default::default()
-        }
-    }
-
-    #[test]
-    fn collect_draw_lists_clears_each_frame() {
-        let mut draw_lists = DrawLists::new();
-        draw_lists.clear();
-        assert!(draw_lists.unlit.is_empty());
-        assert!(draw_lists.lit.is_empty());
-        assert!(draw_lists.gbuffer.is_empty());
-    }
-
-    #[test]
-    fn render_pipeline_system_noop_without_gpu() {
-        let mut world = World::new();
-        world.insert_resource(RenderGraph::new(64, 64));
-        world.insert_resource(RenderPipeline::new());
-
-        render_pipeline_system(&mut world);
-
-        let graph = world.resource::<RenderGraph>();
-        assert_eq!(graph.pass_count(), 0);
-    }
-
-    #[test]
-    fn active_camera_viewport_uses_highest_priority_camera() {
-        let mut world = World::new();
-        world.register_component::<Camera3D>("Camera3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-
-        let low = world.spawn();
-        world.add_component(
-            low,
-            Camera3D {
-                priority: 1,
-                viewport: CameraViewport {
-                    x: 0.0,
-                    y: 0.0,
-                    width: 0.5,
-                    height: 1.0,
-                },
-                ..make_camera()
-            },
-        );
-        world.add_component(low, GlobalTransform3D::identity());
-
-        let high = world.spawn();
-        world.add_component(
-            high,
-            Camera3D {
-                priority: 10,
-                viewport: CameraViewport {
-                    x: 0.5,
-                    y: 0.0,
-                    width: 0.5,
-                    height: 1.0,
-                },
-                ..make_camera()
-            },
-        );
-        world.add_component(high, GlobalTransform3D::identity());
-
-        let output = active_camera_settings(&world).output_for_target(1920, 1080);
-        assert_eq!(
-            output.viewport,
-            CameraViewportPixels {
-                x: 960,
-                y: 0,
-                width: 960,
-                height: 1080,
-            }
-        );
-    }
-
-    #[test]
-    fn active_camera_output_carries_render_texture_handle() {
-        let mut world = World::new();
-        world.register_component::<Camera3D>("Camera3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-
-        let camera = world.spawn();
-        world.add_component(
-            camera,
-            Camera3D {
-                target_texture: 42,
-                ..make_camera()
-            },
-        );
-        world.add_component(camera, GlobalTransform3D::identity());
-
-        let output = active_camera_settings(&world);
-        assert_eq!(output.target_texture, Some(42));
-    }
-
-    #[test]
-    fn camera_render_jobs_are_sorted_by_priority() {
-        let mut world = World::new();
-        world.register_component::<Camera3D>("Camera3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-
-        for priority in [5, -1, 10] {
-            let entity = world.spawn();
-            world.add_component(
-                entity,
-                Camera3D {
-                    priority,
-                    ..make_camera()
-                },
-            );
-            world.add_component(entity, GlobalTransform3D::identity());
-        }
-
-        let priorities = camera_render_jobs(&world)
-            .into_iter()
-            .map(|job| job.camera.priority)
-            .collect::<Vec<_>>();
-        assert_eq!(priorities, vec![-1, 5, 10]);
-    }
-
-    #[test]
-    fn camera_render_jobs_render_overlay_stack_after_base() {
-        let mut world = World::new();
-        world.register_component::<Camera3D>("Camera3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-
-        let base = world.spawn();
-        world.add_component(
-            base,
-            Camera3D {
-                priority: 5,
-                ..make_camera()
-            },
-        );
-        world.add_component(base, GlobalTransform3D::identity());
-
-        let overlay = world.spawn();
-        world.add_component(
-            overlay,
-            Camera3D {
-                priority: 100,
-                render_type: CameraRenderType::Overlay,
-                clear_mode: CameraClearMode::SolidColor,
-                ..make_camera()
-            },
-        );
-        world.add_component(overlay, GlobalTransform3D::identity());
-
-        let mut stack = CameraOverlayStack::default();
-        stack.add_overlay(base, overlay);
-        world.insert_resource(stack);
-
-        let jobs = camera_render_jobs(&world);
-
-        assert_eq!(
-            jobs.iter().map(|job| job.entity).collect::<Vec<_>>(),
-            vec![base, overlay]
-        );
-        assert!(jobs[0].is_main);
-        assert!(!jobs[1].is_main);
-        assert_eq!(jobs[1].settings.color_clear, None);
-        assert!(jobs[1].settings.clear_depth);
-        assert!(!jobs[1].settings.draws_skybox);
-    }
-
-    #[test]
-    fn camera_render_jobs_skip_unstacked_overlay_camera() {
-        let mut world = World::new();
-        world.register_component::<Camera3D>("Camera3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-
-        let overlay = world.spawn();
-        world.add_component(
-            overlay,
-            Camera3D {
-                priority: 100,
-                render_type: CameraRenderType::Overlay,
-                ..make_camera()
-            },
-        );
-        world.add_component(overlay, GlobalTransform3D::identity());
-        world.insert_resource(CameraOverlayStack::default());
-
-        assert!(camera_render_jobs(&world).is_empty());
-    }
-
-    #[test]
-    fn active_camera_output_uses_solid_clear_color() {
-        let mut world = World::new();
-        world.register_component::<Camera3D>("Camera3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-
-        let camera = world.spawn();
-        world.add_component(
-            camera,
-            Camera3D {
-                clear_mode: CameraClearMode::SolidColor,
-                clear_color: [0.2, 0.3, 0.4, 1.0],
-                ..make_camera()
-            },
-        );
-        world.add_component(camera, GlobalTransform3D::identity());
-
-        let output = active_camera_settings(&world).output_for_target(1920, 1080);
-        assert_eq!(
-            output.color_clear,
-            Some(wgpu::Color {
-                r: 0.2f32 as f64,
-                g: 0.3f32 as f64,
-                b: 0.4f32 as f64,
-                a: 1.0f32 as f64,
-            })
-        );
-        assert!(output.clear_depth);
-        assert!(!output.draws_skybox);
-    }
-
-    #[test]
-    fn active_camera_output_draws_skybox_only_for_skybox_clear() {
-        let mut world = World::new();
-        world.register_component::<Camera3D>("Camera3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-
-        let camera = world.spawn();
-        world.add_component(camera, make_camera());
-        world.add_component(camera, GlobalTransform3D::identity());
-
-        let output = active_camera_settings(&world).output_for_target(1920, 1080);
-        assert!(output.draws_skybox);
-
-        world.add_component(
-            camera,
-            Camera3D {
-                clear_mode: CameraClearMode::SolidColor,
-                ..make_camera()
-            },
-        );
-
-        let output = active_camera_settings(&world).output_for_target(1920, 1080);
-        assert!(!output.draws_skybox);
-    }
-
-    #[test]
-    fn active_camera_output_honors_depth_only_and_dont_clear() {
-        let mut world = World::new();
-        world.register_component::<Camera3D>("Camera3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-
-        let depth_only = world.spawn();
-        world.add_component(
-            depth_only,
-            Camera3D {
-                priority: 1,
-                clear_mode: CameraClearMode::DepthOnly,
-                ..make_camera()
-            },
-        );
-        world.add_component(depth_only, GlobalTransform3D::identity());
-
-        let output = active_camera_settings(&world).output_for_target(1920, 1080);
-        assert_eq!(output.color_clear, None);
-        assert!(output.clear_depth);
-
-        let dont_clear = world.spawn();
-        world.add_component(
-            dont_clear,
-            Camera3D {
-                priority: 2,
-                clear_mode: CameraClearMode::DontClear,
-                ..make_camera()
-            },
-        );
-        world.add_component(dont_clear, GlobalTransform3D::identity());
-
-        let output = active_camera_settings(&world).output_for_target(1920, 1080);
-        assert_eq!(output.color_clear, None);
-        assert!(!output.clear_depth);
-        assert!(!output.draws_skybox);
-    }
-
-    #[test]
-    fn camera_output_viewport_uses_physical_target_size() {
-        let settings = ActiveCameraSettings {
-            viewport: CameraViewport::FULL,
-            clear_mode: CameraClearMode::SolidColor,
-            color_clear: Some(wgpu::Color::BLACK),
-            clear_depth: true,
-            draws_skybox: false,
-            target_texture: None,
-        };
-
-        let output = settings.output_for_target(1920, 1080);
-        assert_eq!(
-            output.viewport,
-            CameraViewportPixels {
-                x: 0,
-                y: 0,
-                width: 1920,
-                height: 1080,
-            }
-        );
-    }
-
-    #[test]
-    fn partial_camera_viewport_does_not_cover_whole_target() {
-        let viewport = CameraViewport {
-            x: 0.25,
-            y: 0.0,
-            width: 0.5,
-            height: 1.0,
-        }
-        .pixel_rect(1920, 1080);
-
-        assert!(!viewport_covers_target(viewport, 1920, 1080));
-        assert!(viewport_covers_target(
-            CameraViewport::FULL.pixel_rect(1920, 1080),
-            1920,
-            1080
-        ));
-    }
-
-    #[test]
-    fn camera_uniforms_computation() {
-        let camera = make_camera();
-        let transform = GlobalTransform3D {
-            position: Vec3::new(0.0, 5.0, 10.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        };
-
-        let view = camera.view_matrix(&transform);
-        let proj = camera.projection_matrix();
-        let view_proj = proj * view;
-
-        let uniforms = CameraUniforms {
-            view: view.to_cols_array_2d(),
-            proj: proj.to_cols_array_2d(),
-            view_proj: view_proj.to_cols_array_2d(),
-            inv_view_proj: view_proj.inverse().to_cols_array_2d(),
-            camera_position: transform.position.to_array(),
-            near: camera.near(),
-            far: camera.far(),
-            _pad_before_vec3: [0.0; 3],
-            _padding: [0.0; 4],
-        };
-
-        assert_eq!(uniforms.camera_position, [0.0, 5.0, 10.0]);
-        assert_eq!(uniforms.near, 0.1);
-        assert_eq!(uniforms.far, 100.0);
-
-        let roundtrip = glam::Mat4::from_cols_array_2d(&uniforms.view_proj)
-            * glam::Mat4::from_cols_array_2d(&uniforms.inv_view_proj);
-        for i in 0..4 {
-            for j in 0..4 {
-                let expected = if i == j { 1.0 } else { 0.0 };
-                assert!(
-                    (roundtrip.col(i)[j] - expected).abs() < 1e-4,
-                    "view_proj * inv_view_proj should be identity at [{i}][{j}]: got {}",
-                    roundtrip.col(i)[j]
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn visibility_filter_skips_invisible_entities() {
-        let mut vis = VisibilityBitset::new();
-        vis.set(0, true);
-        vis.set(1, false);
-        vis.set(2, true);
-
-        assert!(vis.test(0));
-        assert!(!vis.test(1));
-        assert!(vis.test(2));
-    }
-
-    #[test]
-    fn billboard_model_matrix_faces_camera() {
-        let camera_transform = GlobalTransform3D {
-            position: Vec3::new(0.0, 0.0, 5.0),
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        };
-
-        let model =
-            billboard_model_matrix(Vec3::ZERO, Vec2::splat(2.0), Vec3::ONE, &camera_transform);
-
-        let right = model.transform_vector3(Vec3::X);
-        let up = model.transform_vector3(Vec3::Y);
-        let normal = model.transform_vector3(Vec3::Z);
-        assert!((right - Vec3::X * 2.0).length() < 1e-5);
-        assert!((up - Vec3::Y * 2.0).length() < 1e-5);
-        assert!((normal.normalize() - Vec3::Z).length() < 1e-5);
-    }
-
-    /// A loaded mesh handle whose `index_count` equals `index_count`, so the
-    /// resolved `GpuMesh` is identifiable by its index count.
-    #[cfg(test)]
-    fn loaded_mesh_handle(index_count: usize) -> acacia_loader::Handle<acacia_mesh::Mesh> {
-        use acacia_core::AssetId;
-        use acacia_loader::Handle;
-        use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
-
-        let mesh = Mesh {
-            positions: vec![[0.0, 0.0, 0.0]],
-            normals: Vec::new(),
-            uvs: Vec::new(),
-            uv_sets: Vec::new(),
-            colors: Vec::new(),
-            tangents: Vec::new(),
-            indices: vec![0; index_count],
-            bounds: BoundingBox {
-                min: [0.0, 0.0, 0.0],
-                max: [0.0, 0.0, 0.0],
-            },
-            vertex_format: VertexFormat::Position,
-            lods: Vec::new(),
-        };
-        let handle = Handle::new(AssetId::new());
-        handle.set_loading();
-        handle.set_loaded(mesh);
-        handle
-    }
-
-    /// The draw-build mesh resolution must return the GPU mesh for the selected
-    /// LOD level (distinct `index_count`), fall back to the primary mesh at
-    /// LOD 0 / when `lod_meshes` is empty, and fall back to the primary mesh
-    /// when the selected LOD asset is not yet loaded. Runs on a real adapter so
-    /// the upload path (and resulting `index_count`) is exercised end to end.
-    #[test]
-    fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
-        use acacia_core::AssetId;
-        use acacia_gpu::{BufferStore, GpuDevice};
-        use acacia_loader::Handle;
-        use acacia_mesh::Mesh;
-
-        let Ok(gpu) = GpuDevice::new(None) else {
-            eprintln!("skipping GPU test: no adapter");
-            return;
-        };
-        let mut buffers = BufferStore::new();
-        let mut store = MeshGpuStore::new();
-
-        let multi_lod = MeshFilter {
-            mesh: loaded_mesh_handle(3),
-            lod_meshes: vec![
-                loaded_mesh_handle(30),
-                loaded_mesh_handle(60),
-                loaded_mesh_handle(90),
-            ],
-        };
-
-        // Forced LOD index picks the matching LOD mesh's index_count.
-        let lod1 = resolve_lod_gpu_mesh(&multi_lod, 1, &mut store, &gpu, &mut buffers)
-            .expect("LOD 1 mesh resolves");
-        assert_eq!(lod1.index_count, 60, "LOD 1 mesh selected by index");
-        let lod2 = resolve_lod_gpu_mesh(&multi_lod, 2, &mut store, &gpu, &mut buffers)
-            .expect("LOD 2 mesh resolves");
-        assert_eq!(lod2.index_count, 90, "LOD 2 mesh selected by index");
-
-        // LOD 0 maps to the first LOD slot (highest detail), not the primary.
-        let lod0 = resolve_lod_gpu_mesh(&multi_lod, 0, &mut store, &gpu, &mut buffers)
-            .expect("LOD 0 mesh resolves");
-        assert_eq!(lod0.index_count, 30, "LOD 0 maps to lod_meshes[0]");
-
-        // Out-of-range index falls back to the primary mesh.
-        let oob = resolve_lod_gpu_mesh(&multi_lod, 7, &mut store, &gpu, &mut buffers)
-            .expect("out-of-range LOD falls back to primary");
-        assert_eq!(oob.index_count, 3, "out-of-range index uses primary mesh");
-
-        // Common case: no LOD meshes authored -> primary mesh at any level.
-        let no_lod = MeshFilter {
-            mesh: loaded_mesh_handle(12),
-            lod_meshes: Vec::new(),
-        };
-        let primary = resolve_lod_gpu_mesh(&no_lod, 3, &mut store, &gpu, &mut buffers)
-            .expect("no-LOD entity resolves primary mesh");
-        assert_eq!(
-            primary.index_count, 12,
-            "empty lod_meshes uses primary mesh"
-        );
-
-        // Selected LOD asset not yet loaded -> primary mesh fallback (no pop).
-        let loading: Handle<Mesh> = Handle::new(AssetId::new());
-        loading.set_loading();
-        let pending_lod = MeshFilter {
-            mesh: loaded_mesh_handle(7),
-            lod_meshes: vec![loading],
-        };
-        let fallback = resolve_lod_gpu_mesh(&pending_lod, 0, &mut store, &gpu, &mut buffers)
-            .expect("unloaded LOD mesh falls back to primary");
-        assert_eq!(
-            fallback.index_count, 7,
-            "not-yet-loaded LOD mesh must fall back to the primary mesh"
-        );
-    }
-}
-
+mod camera_job_tests;
 #[cfg(test)]
-mod camera_job_tests {
-    //! Coverage for `camera_render_jobs` guard branches not hit by the tests in
-    //! the module above: disabled cameras, an empty camera set, and overlay
-    //! cameras when no `CameraOverlayStack` resource exists.
-
-    use super::*;
-    use acacia_ecs::World;
-    use acacia_render::camera::Projection;
-
-    fn make_camera() -> Camera3D {
-        Camera3D {
-            projection: Projection::Perspective {
-                fov_y: std::f32::consts::FRAC_PI_2,
-                aspect: 1.0,
-                near: 0.1,
-                far: 100.0,
-            },
-            ..Default::default()
-        }
-    }
-
-    fn setup() -> World {
-        let mut world = World::new();
-        world.register_component::<Camera3D>("Camera3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        world
-    }
-
-    /// A disabled base camera is filtered out by the `enabled` guard.
-    #[test]
-    fn excludes_disabled_camera() {
-        let mut world = setup();
-
-        let enabled = world.spawn();
-        world.add_component(
-            enabled,
-            Camera3D {
-                priority: 1,
-                ..make_camera()
-            },
-        );
-        world.add_component(enabled, GlobalTransform3D::identity());
-
-        let disabled = world.spawn();
-        world.add_component(
-            disabled,
-            Camera3D {
-                priority: 2,
-                enabled: false,
-                ..make_camera()
-            },
-        );
-        world.add_component(disabled, GlobalTransform3D::identity());
-
-        let jobs = camera_render_jobs(&world);
-        assert_eq!(jobs.len(), 1);
-        assert_eq!(jobs[0].entity, enabled);
-    }
-
-    /// No cameras at all yields no render jobs.
-    #[test]
-    fn empty_without_cameras() {
-        let world = setup();
-        assert!(camera_render_jobs(&world).is_empty());
-    }
-
-    /// An overlay camera produces no job when no `CameraOverlayStack` resource
-    /// exists (distinct from the empty-stack case).
-    #[test]
-    fn excludes_overlay_without_stack_resource() {
-        let mut world = setup();
-
-        let overlay = world.spawn();
-        world.add_component(
-            overlay,
-            Camera3D {
-                priority: 100,
-                render_type: CameraRenderType::Overlay,
-                ..make_camera()
-            },
-        );
-        world.add_component(overlay, GlobalTransform3D::identity());
-
-        // Deliberately insert no CameraOverlayStack resource.
-        assert!(camera_render_jobs(&world).is_empty());
-    }
-
-    /// A disabled overlay is filtered out even when registered in the stack.
-    #[test]
-    fn excludes_disabled_overlay_in_stack() {
-        let mut world = setup();
-
-        let base = world.spawn();
-        world.add_component(
-            base,
-            Camera3D {
-                priority: 5,
-                ..make_camera()
-            },
-        );
-        world.add_component(base, GlobalTransform3D::identity());
-
-        let overlay = world.spawn();
-        world.add_component(
-            overlay,
-            Camera3D {
-                priority: 100,
-                enabled: false,
-                render_type: CameraRenderType::Overlay,
-                ..make_camera()
-            },
-        );
-        world.add_component(overlay, GlobalTransform3D::identity());
-
-        let mut stack = CameraOverlayStack::default();
-        stack.add_overlay(base, overlay);
-        world.insert_resource(stack);
-
-        let jobs = camera_render_jobs(&world);
-        assert_eq!(
-            jobs.iter().map(|job| job.entity).collect::<Vec<_>>(),
-            vec![base]
-        );
-    }
-}
+mod tests;

@@ -1,12 +1,14 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
 use acacia_core::AssetId;
-use acacia_ecs::{Phase, Query, Res, ResMut};
+use acacia_ecs::{Phase, Query, Res, ResMut, Resource};
 use acacia_gpu::BufferStore;
 use acacia_node::NodeComponentRegistry;
+use std::collections::HashSet;
 
-use crate::camera::{Camera3D, CameraOverlayStack, Projection};
+use crate::camera::{Camera3D, CameraOverlayStack, CameraViewportProviders, Projection};
 use crate::camera_serde::register_camera_descriptor;
+use crate::camera_source::CameraSourceProviders;
 use crate::components::{
     BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer, SkinnedMeshGpuStore,
     SkinnedMeshRenderer,
@@ -26,20 +28,50 @@ use crate::node_descriptors::{
     register_directional_light_descriptor, register_point_light_descriptor,
     register_skinned_mesh_renderer_descriptor, register_spot_light_descriptor,
 };
+use crate::settings::RenderPipelineSettings;
 use crate::systems::frustum_cull_system;
 use crate::systems::sync_referenced_mesh_assets;
 use crate::target_settings::RenderTargetSettings;
 
 /// Plugin that inserts a `RenderGraph` resource and registers render
 /// components with the World and serialization registry.
-pub struct RenderGraphPlugin;
+pub struct RenderCorePlugin;
 
-impl Plugin for RenderGraphPlugin {
+struct MeshGpuEvictionTick {
+    frame: u8,
+    cadence: u8,
+    live_ids_scratch: HashSet<AssetId>,
+}
+
+impl Resource for MeshGpuEvictionTick {}
+
+impl Default for MeshGpuEvictionTick {
+    fn default() -> Self {
+        Self {
+            frame: 0,
+            cadence: 30,
+            live_ids_scratch: HashSet::new(),
+        }
+    }
+}
+
+impl Plugin for RenderCorePlugin {
     fn build(&self, app: &mut App) {
+        app.register_settings::<RenderPipelineSettings>();
         app.add_resource(RenderGraph::new(0, 0));
         app.add_resource(ImmediateDrawQueue::new());
         if app.world.get_resource::<CameraOverlayStack>().is_none() {
             app.add_resource(CameraOverlayStack::default());
+        }
+        if app
+            .world
+            .get_resource::<CameraViewportProviders>()
+            .is_none()
+        {
+            app.add_resource(CameraViewportProviders::new());
+        }
+        if app.world.get_resource::<CameraSourceProviders>().is_none() {
+            app.add_resource(CameraSourceProviders::new());
         }
         if app.world.get_resource::<RenderTargetSettings>().is_none() {
             app.add_resource(RenderTargetSettings::default());
@@ -49,6 +81,9 @@ impl Plugin for RenderGraphPlugin {
         }
         if app.world.get_resource::<BillboardQuadGpuMesh>().is_none() {
             app.add_resource(BillboardQuadGpuMesh::new());
+        }
+        if app.world.get_resource::<MeshGpuEvictionTick>().is_none() {
+            app.add_resource(MeshGpuEvictionTick::default());
         }
         app.world.register_component::<Camera3D>("Camera3D");
         app.world
@@ -82,7 +117,16 @@ impl Plugin for RenderGraphPlugin {
             register_point_light_descriptor(registry);
             register_spot_light_descriptor(registry);
         }
+    }
+}
 
+/// Plugin that inserts render core resources/components and registers the 3D
+/// render graph PreRender systems.
+pub struct RenderGraphPlugin;
+
+impl Plugin for RenderGraphPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_plugin(RenderCorePlugin);
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "SyncMeshAssets",
@@ -154,28 +198,42 @@ fn update_camera_aspect_system(
 fn evict_unreferenced_meshes(
     store: Option<ResMut<MeshGpuStore>>,
     buffers: Option<ResMut<BufferStore>>,
+    tick: Option<ResMut<MeshGpuEvictionTick>>,
     meshes: Query<&MeshFilter>,
 ) {
+    let Some(mut tick) = tick else {
+        return;
+    };
+    tick.frame = tick.frame.wrapping_add(1);
+    if tick.frame % tick.cadence.max(1) != 0 {
+        return;
+    }
+
     let (Some(mut store), Some(mut buffers)) = (store, buffers) else {
         return;
     };
-    let mut live = std::collections::HashSet::<AssetId>::new();
+    tick.live_ids_scratch.clear();
     for filter in meshes.iter() {
-        live.insert(filter.mesh.id());
+        tick.live_ids_scratch.insert(filter.mesh.id());
         for lod_mesh in &filter.lod_meshes {
-            live.insert(lod_mesh.id());
+            tick.live_ids_scratch.insert(lod_mesh.id());
         }
     }
-    store.cleanup_stale_ids(&live, &mut buffers);
+    store.cleanup_stale_ids(&tick.live_ids_scratch, &mut buffers);
+    tick.live_ids_scratch.clear();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acacia_app::SettingsProvider;
     use acacia_core::AssetId;
+    use acacia_ecs::transform3d::LocalTransform3D;
     use acacia_loader::Handle;
     use acacia_mesh::Mesh;
-    use acacia_node::{load_node, save_node, to_toml_string, NodeComponentRegistry, NodePlugin};
+    use acacia_node::{
+        load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
+    };
     use glam::{Vec2, Vec3};
     use uuid::Uuid;
 
@@ -192,6 +250,62 @@ mod tests {
     }
 
     #[test]
+    fn render_core_plugin_registers_render_pipeline_settings() {
+        let mut app = App::new();
+        app.add_plugin(RenderCorePlugin);
+
+        app.world.resource::<RenderPipelineSettings>();
+        app.world.resource::<CameraSourceProviders>();
+        let registry = app.world.resource::<acacia_app::SettingsRegistry>();
+        assert!(registry.get(RenderPipelineSettings::KEY).is_some());
+    }
+
+    #[test]
+    fn mesh_gpu_eviction_reuses_live_id_scratch() {
+        let mut app = App::new();
+        app.add_resource(MeshGpuEvictionTick {
+            frame: 0,
+            cadence: 1,
+            live_ids_scratch: HashSet::new(),
+        });
+        app.add_resource(MeshGpuStore::new());
+        app.add_resource(BufferStore::new());
+        app.add_system(Phase::PreRender, evict_unreferenced_meshes);
+
+        for _ in 0..16 {
+            let entity = app.world.spawn();
+            app.world.insert(
+                entity,
+                MeshFilter {
+                    mesh: Handle::<Mesh>::new(AssetId::new()),
+                    lod_meshes: vec![
+                        Handle::<Mesh>::new(AssetId::new()),
+                        Handle::<Mesh>::new(AssetId::new()),
+                    ],
+                },
+            );
+        }
+
+        app.update();
+        let capacity = app
+            .world
+            .resource::<MeshGpuEvictionTick>()
+            .live_ids_scratch
+            .capacity();
+        assert!(capacity >= 48);
+        assert!(app
+            .world
+            .resource::<MeshGpuEvictionTick>()
+            .live_ids_scratch
+            .is_empty());
+
+        app.update();
+        let tick = app.world.resource::<MeshGpuEvictionTick>();
+        assert_eq!(tick.live_ids_scratch.capacity(), capacity);
+        assert!(tick.live_ids_scratch.is_empty());
+    }
+
+    #[test]
     fn plugin_node_components_save_and_load_with_stable_fields() {
         let mut app = App::new();
         app.add_plugin(NodePlugin);
@@ -201,6 +315,9 @@ mod tests {
         let material = AssetId::new();
         let entity = app.world.spawn();
         app.world.assign_id(entity);
+        app.world.add_component(entity, NodeDimension::D3);
+        app.world
+            .add_component(entity, LocalTransform3D::identity());
         app.world.add_component(entity, Camera3D::default());
         app.world.add_component(
             entity,

@@ -1,0 +1,72 @@
+[package]
+name    = "acacia-video"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+# `ui` wires video playback into the acacia-ui paint pipeline (the `<Video>`
+# element). Default on. Disable for a headless decode-only build.
+default = ["ui", "world", "audio"]
+ui = ["dep:acacia-ui", "dep:acacia-ui-paint", "dep:acacia-ui-layout", "dep:acacia-gpu"]
+# `world` drives video onto an in-world 3D surface: a `VideoPlayer` ECS
+# component uploads frames into a runtime texture and binds it to the entity's
+# material base color. Default on.
+world = [
+    "dep:acacia-render",
+    "dep:acacia-material",
+    "dep:acacia-gpu",
+    "dep:acacia-node",
+    "dep:acacia-api-desc",
+]
+# Route a video's decoded PCM to the acacia-audio mixer and sync video frame
+# selection to the audio sample clock.
+audio = ["dep:acacia-audio"]
+# Compressed delivery codecs (off by default: they link external system
+# libraries — libdav1d / libopenh264 — that a default/CI build should not
+# require). Each plugs into the same VideoDecoder seam.
+codec-av1 = ["dep:dav1d"]
+codec-h264 = ["dep:openh264"]
+# Workspace-wide `server` feature gate (see the design notes).
+server = []
+
+[dependencies]
+acacia-core   = { path = "../acacia-core" }
+acacia-ecs    = { path = "../acacia-ecs" }
+acacia-app    = { path = "../acacia-app" }
+acacia-loader = { path = "../acacia-loader" }
+
+# UI surface (optional, on by default).
+acacia-ui        = { path = "../acacia-ui", optional = true }
+acacia-ui-paint  = { path = "../acacia-ui-paint", optional = true }
+acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }
+acacia-gpu       = { path = "../acacia-gpu", optional = true }
+
+# In-world 3D surface (optional, on by default).
+acacia-render   = { path = "../acacia-render", optional = true }
+acacia-material = { path = "../acacia-material", optional = true }
+# Node serialization + descriptors for the `VideoPlayer` authoring surface
+# (the editor's "Add Component" menu and world round-trip). World-only.
+acacia-node     = { path = "../acacia-node", optional = true }
+acacia-api-desc = { path = "../acacia-api-desc", optional = true }
+
+# Audio routing + A/V sync (optional, on by default).
+acacia-audio     = { path = "../acacia-audio", optional = true }
+
+image.workspace     = true
+serde.workspace     = true
+thiserror.workspace = true
+tracing.workspace   = true
+uuid.workspace      = true
+
+# Compressed-codec backends (optional; enabled by the codec-* features).
+dav1d    = { version = "=0.10.4", optional = true }
+openh264 = { version = "=0.8.1", optional = true }
+
+[dev-dependencies]
+# Pure-Rust AV1 encoder, used only to produce test vectors for the AV1 decoder.
+rav1e = { version = "=0.8.1", default-features = false }
+# WindowId for the UI canvas builder (build_canvas_state_from_doc) in tests.
+acacia-window = { path = "../acacia-window" }
+# TOML (de)serialization for the VideoPlayer serde round-trip tests; mirrors the
+# node file format the editor saves/loads.
+toml.workspace = true

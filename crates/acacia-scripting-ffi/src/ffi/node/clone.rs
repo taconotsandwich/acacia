@@ -1,0 +1,120 @@
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+
+/// Clone a node and its entire subtree at runtime.
+///
+/// `source_entity`: the entity to clone.
+/// `parent_entity`: the parent for the cloned root (ignored if `has_parent == 0`).
+/// `has_parent`: non-zero if `parent_entity` should be used.
+/// `pos_x`, `pos_y`, `pos_z`: 3D position override (ignored if `has_transform_3d == 0`).
+/// `rot_x`, `rot_y`, `rot_z`, `rot_w`: 3D rotation override (ignored if `has_transform_3d == 0`).
+/// `has_transform_3d`: non-zero to apply the 3D position/rotation override.
+/// `out_entity`: receives the cloned root entity on success.
+///
+/// # Safety
+///
+/// `out_entity` must point to a valid `FfiEntity`-sized location.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_clone(
+    source_entity: acacia_scripting_core::FfiEntity,
+    parent_entity: acacia_scripting_core::FfiEntity,
+    has_parent: u8,
+    pos_x: f32,
+    pos_y: f32,
+    pos_z: f32,
+    rot_x: f32,
+    rot_y: f32,
+    rot_z: f32,
+    rot_w: f32,
+    has_transform_3d: u8,
+    out_entity: *mut acacia_scripting_core::FfiEntity,
+) -> acacia_scripting_core::StatusCode {
+    use acacia_core::Entity;
+    use acacia_scripting_core::{FfiEntity, StatusCode};
+
+    if out_entity.is_null() {
+        set_last_error("null out_entity pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    if has_transform_3d != 0 {
+        let values = [pos_x, pos_y, pos_z, rot_x, rot_y, rot_z, rot_w];
+        if values.iter().any(|value| !value.is_finite()) {
+            set_last_error("clone transform must contain only finite values");
+            return StatusCode::InvalidArgument;
+        }
+        let rotation_length_squared = rot_x * rot_x + rot_y * rot_y + rot_z * rot_z + rot_w * rot_w;
+        if !rotation_length_squared.is_finite() || rotation_length_squared <= 0.0 {
+            set_last_error("clone rotation must not be zero");
+            return StatusCode::InvalidArgument;
+        }
+    }
+
+    let source: Entity = source_entity.into();
+
+    let parent = if has_parent != 0 {
+        Some(Entity::from(parent_entity))
+    } else {
+        None
+    };
+
+    let transform = if has_transform_3d != 0 {
+        Some((
+            glam::Vec3::new(pos_x, pos_y, pos_z),
+            glam::Quat::from_xyzw(rot_x, rot_y, rot_z, rot_w),
+        ))
+    } else {
+        None
+    };
+
+    match with_world_mut(|world| {
+        if !acacia_node::is_node_entity(world, source) {
+            set_last_error("source entity is not a node");
+            return StatusCode::InvalidArgument;
+        }
+
+        if let Some(parent) = parent {
+            if !acacia_node::is_node_entity(world, parent) {
+                set_last_error("parent entity is not a node");
+                return StatusCode::InvalidArgument;
+            }
+
+            // The clone inherits the source root's dimension marker, so validate
+            // the (cloned-root, destination-parent) edge against the strict
+            // hierarchy rules before cloning -- no orphaned clone is ever left
+            // behind on a violation. Markers are authoritative.
+            if let (Some(child_d), Some(parent_d)) = (
+                acacia_node::node_dimension(world, source),
+                acacia_node::node_dimension(world, parent),
+            ) {
+                if acacia_node::validate_dimension_edge_kinds(child_d, parent_d).is_err() {
+                    set_last_error(&format!(
+                        "cannot attach a cloned {} node under a {} parent",
+                        child_d.as_serialized_key(),
+                        parent_d.as_serialized_key()
+                    ));
+                    return StatusCode::DimensionMismatch;
+                }
+            }
+        }
+
+        match world.clone_entity_recursive(source, parent, transform) {
+            Some(cloned) => {
+                acacia_node::mark_node_subtree(world, cloned);
+                acacia_node::remove_loaded_node_owner_subtree(world, cloned);
+                unsafe { *out_entity = FfiEntity::from(cloned) };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("source entity is not alive");
+                StatusCode::InvalidArgument
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}

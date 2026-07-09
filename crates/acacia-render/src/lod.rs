@@ -1,6 +1,6 @@
 use acacia_core::Resource;
 use acacia_ecs::system::param::{Query, Res};
-use acacia_ecs::{Commands, Component, GlobalTransform3D};
+use acacia_ecs::{Active, Commands, Component, GlobalTransform3D};
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 
@@ -172,7 +172,7 @@ fn camera_viewport_height(camera: &Camera3D, frame_target: &FrameTarget) -> f32 
 /// pick a level. The pass is idempotent: entities whose `lod_meshes` are
 /// already populated, whose base mesh has not loaded yet, or whose base mesh
 /// has no LOD references are left untouched.
-pub fn lod_bridge_system(mut mesh_filters: Query<'_, &mut MeshFilter>) {
+pub fn lod_bridge_system(mut mesh_filters: Query<'_, &mut MeshFilter, Active>) {
     for filter in mesh_filters.iter_mut() {
         // Idempotent: never overwrite handles that are already wired.
         if !filter.lod_meshes.is_empty() {
@@ -211,8 +211,8 @@ pub fn lod_bridge_system(mut mesh_filters: Query<'_, &mut MeshFilter>) {
 /// entirely for the frame -- no [`LodIndex`] or [`LodCrossfade`] writes are
 /// produced.
 pub fn lod_select_system(
-    cameras: Query<'_, (&Camera3D, &GlobalTransform3D)>,
-    entities: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter, Option<&LodIndex>)>,
+    cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
+    entities: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter, Option<&LodIndex>), Active>,
     visibility: Res<VisibilityBitset>,
     config: Res<LodConfig>,
     frame_target: Option<Res<'_, FrameTarget>>,

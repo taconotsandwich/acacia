@@ -10,4 +10,6 @@ acacia-app = { path = "../acacia-app" }
 bytemuck.workspace = true
 serde.workspace = true
 wgpu.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 meshopt.workspace = true

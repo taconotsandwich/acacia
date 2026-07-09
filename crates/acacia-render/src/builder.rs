@@ -300,6 +300,23 @@ impl<'g> PassBuilder<'g> {
         Ok(())
     }
 
+    /// Write to an existing resource and clear it instead of loading the previous
+    /// writer's contents.
+    ///
+    /// This still joins the resource's writer chain, so execution order remains
+    /// deterministic, but it intentionally does not register an implicit read.
+    pub fn write_to_cleared(&mut self, name: &str) {
+        let res_id = self.lookup_resource(name);
+        self.write_to_resource_without_read(res_id);
+    }
+
+    /// Fallible variant of `write_to_cleared`.
+    pub fn try_write_to_cleared(&mut self, name: &str) -> Result<(), RenderGraphError> {
+        let res_id = self.try_lookup_resource(name)?;
+        self.write_to_resource_without_read(res_id);
+        Ok(())
+    }
+
     fn write_to_resource(&mut self, res_id: VirtualResourceId) {
         // If there's a previous writer, add implicit read for ordering
         if self.graph.resources[res_id.0 as usize].writer.is_some() {
@@ -307,6 +324,16 @@ impl<'g> PassBuilder<'g> {
                 .reads
                 .push(res_id);
         }
+        self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
+        self.graph.resources[res_id.0 as usize]
+            .writers
+            .push(self.pass_id);
+        self.graph.passes[self.pass_id.0 as usize]
+            .color_outputs
+            .push(res_id);
+    }
+
+    fn write_to_resource_without_read(&mut self, res_id: VirtualResourceId) {
         self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
         self.graph.resources[res_id.0 as usize]
             .writers
@@ -637,6 +664,22 @@ mod tests {
         let gizmos_reads = &graph.passes[1].reads;
         assert_eq!(gizmos_reads.len(), 1);
         // ldr's writer should now be gizmos
+        assert_eq!(graph.resources[0].writer, Some(PassId(1)));
+    }
+
+    #[test]
+    fn write_to_cleared_preserves_writer_chain_without_reading() {
+        let mut graph = test_graph();
+        graph.import_texture("swapchain", acacia_gpu::TextureHandle::PLACEHOLDER);
+        graph.add_pass("composite", |builder| {
+            builder.write_to("swapchain");
+        });
+        graph.add_pass("clear_overlay_base", |builder| {
+            builder.write_to_cleared("swapchain");
+        });
+
+        assert_eq!(graph.resources[0].writers, vec![PassId(0), PassId(1)]);
+        assert!(graph.passes[1].reads.is_empty());
         assert_eq!(graph.resources[0].writer, Some(PassId(1)));
     }
 

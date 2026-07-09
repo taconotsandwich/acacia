@@ -3,6 +3,7 @@ namespace Acacia.Engine;
 /// <summary>
 /// Stylized toon material for anime and illustrative 3D assets.
 /// </summary>
+[AssetCatalogType("acacia.material.stylized")]
 public sealed class StylizedMaterial : Material
 {
     internal StylizedMaterial(ulong idLo, ulong idHi) : base(idLo, idHi) { }

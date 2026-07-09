@@ -1,10 +1,12 @@
 pub mod error;
+pub mod graph;
 pub mod preprocessor;
 pub mod source_map;
 pub mod source_provider;
 pub mod variant_cache;
 
 pub use error::ShaderError;
+pub use graph::{NodeId, ShaderGraph, ShaderGraphError, ShaderNode};
 pub use preprocessor::{preprocess, PreprocessOutput};
 pub use source_map::{SourceMap, SourceMapping};
 pub use source_provider::{InMemorySourceProvider, ShaderSourceProvider};

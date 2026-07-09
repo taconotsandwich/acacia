@@ -1,48 +1,73 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Acacia.UI;
 
 namespace Acacia.Engine;
 
 /// <summary>
-/// Static entry point for querying UI elements from scripts.
+/// Runtime UI host for scripts. The retained object model lives in Acacia.UI.
 /// </summary>
 public static class UI
 {
-    private static readonly Queue<UIEvent> s_pendingEvents = new();
+    private static readonly object EventGate = new();
+    private static readonly List<UiEvent> CurrentEvents = new();
+    private static readonly object SenderGate = new();
+    private static readonly Dictionary<Type, Action<UiEvent>> EventSenders = new();
+
+    public static UiPanel CurrentPanel
+    {
+        get
+        {
+            var script = AcaciaScript.Current;
+            if (script == null)
+                throw new InvalidOperationException("UI.CurrentPanel can only be used from within a script callback.");
+
+            return UiPanel.ForCanvas(script.Entity);
+        }
+    }
 
     /// <summary>
     /// Query the UICanvas on the current script's entity for an element matching
     /// the CSS-like selector. Returns null if the canvas or element is not found.
     /// Must be called from within a script callback (Update, Start, etc.).
     /// </summary>
-    public static Element? Query(string selector)
+    public static VisualElement? Query(string selector)
     {
-        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(selector, nameof(selector));
+        // Validate the selector eagerly so bad input throws before any script-context check.
+        RuntimeReferenceGuards.GetUtf8Bytes(selector, nameof(selector));
         var script = AcaciaScript.Current;
         if (script == null)
             throw new InvalidOperationException("UI.Query() can only be called from within a script callback.");
 
-        ulong handle;
-        StatusCode status;
-        unsafe
-        {
-            fixed (byte* ptr = bytes)
-            {
-                status = NativeMethods.acacia_ui_query(
-                    script.Entity.Inner, (nint)ptr, bytes.Length, (nint)(&handle));
-            }
-        }
-        if (status == StatusCode.ComponentNotFound) return null;
-        ThrowIfFailed(status, "Failed to query UI element");
-        return handle == 0 ? null : new Element(handle);
+        return Query(script.Entity, selector);
+    }
+
+    public static T? Query<T>(string selector)
+        where T : VisualElement
+    {
+        var script = AcaciaScript.Current;
+        if (script == null)
+            throw new InvalidOperationException("UI.Query() can only be called from within a script callback.");
+
+        return UiPanel.ForCanvas(script.Entity).Query<T>(selector);
+    }
+
+    public static T Q<T>(string name)
+        where T : VisualElement
+    {
+        var script = AcaciaScript.Current;
+        if (script == null)
+            throw new InvalidOperationException("UI.Q() can only be called from within a script callback.");
+
+        return UiPanel.ForCanvas(script.Entity).Q<T>(name);
     }
 
     /// <summary>
     /// Query a specific canvas entity for an element matching the CSS-like selector.
     /// Returns null if the canvas or element is not found.
     /// </summary>
-    public static Element? Query(EntityRef canvas, string selector)
+    public static VisualElement? Query(EntityRef canvas, string selector)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(selector, nameof(selector));
         EntityGuards.EnsureAlive(canvas.Inner);
@@ -58,109 +83,226 @@ public static class UI
         }
         if (status == StatusCode.ComponentNotFound) return null;
         ThrowIfFailed(status, "Failed to query UI element");
-        return handle == 0 ? null : new Element(handle);
+        return handle == 0 ? null : VisualElement.FromNativeHandle(handle);
     }
 
-    public static int ReadEvents(Span<UIEvent> buffer)
+    public static T? Query<T>(EntityRef canvas, string selector)
+        where T : VisualElement
     {
-        if (buffer.Length == 0)
-            return 0;
-
-        int count = 0;
-        while (count < buffer.Length && s_pendingEvents.Count > 0)
-        {
-            buffer[count] = s_pendingEvents.Dequeue();
-            count++;
-        }
-
-        if (count == buffer.Length)
-            return count;
-
-        count += ReadNativeEvents(buffer[count..]);
-        return count;
+        return UiPanel.ForCanvas(canvas).Query<T>(selector);
     }
 
-    private static int ReadNativeEvents(Span<UIEvent> buffer)
+    /// <summary>Hit-test a canvas using canvas layout coordinates.</summary>
+    public static VisualElement? HitTest(EntityRef canvas, Vector2 canvasPosition)
     {
-        if (buffer.Length == 0)
-            return 0;
-
-        Span<FfiUiEvent> nativeEvents = buffer.Length <= 128
-            ? stackalloc FfiUiEvent[buffer.Length]
-            : new FfiUiEvent[buffer.Length];
-
-        int count;
+        RuntimeReferenceGuards.RequireFinite(canvasPosition, nameof(canvasPosition));
+        EntityGuards.EnsureAlive(canvas.Inner);
+        ulong handle;
+        StatusCode status;
         unsafe
         {
-            fixed (FfiUiEvent* ptr = nativeEvents)
-            {
-                count = NativeMethods.acacia_ui_events_read((nint)ptr, nativeEvents.Length);
-            }
+            status = NativeMethods.acacia_ui_hit_test(
+                canvas.Inner,
+                canvasPosition.X,
+                canvasPosition.Y,
+                (nint)(&handle));
         }
 
-        if (count < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI events", StatusCode.InvalidArgument));
+        if (status == StatusCode.ComponentNotFound)
+        {
+            return null;
+        }
 
-        for (int i = 0; i < count; i++)
-            buffer[i] = FromNativeEvent(nativeEvents[i]);
-
-        return count;
+        ThrowIfFailed(status, "Failed to hit-test UI element");
+        return handle == 0 ? null : VisualElement.FromNativeHandle(handle);
     }
 
-    public static IReadOnlyList<UIEvent> ReadEvents()
+    /// <summary>Hit-test a canvas using window coordinates and the runtime UI input mapping.</summary>
+    public static VisualElement? HitTestWindow(EntityRef canvas, Vector2 windowPosition)
+    {
+        RuntimeReferenceGuards.RequireFinite(windowPosition, nameof(windowPosition));
+        EntityGuards.EnsureAlive(canvas.Inner);
+        ulong handle;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_ui_hit_test_window(
+                canvas.Inner,
+                windowPosition.X,
+                windowPosition.Y,
+                (nint)(&handle));
+        }
+
+        if (status == StatusCode.ComponentNotFound)
+        {
+            return null;
+        }
+
+        ThrowIfFailed(status, "Failed to window-hit-test UI element");
+        return handle == 0 ? null : VisualElement.FromNativeHandle(handle);
+    }
+
+    public static bool IsPointerOver(EntityRef canvas, Vector2 windowPosition) =>
+        HitTestWindow(canvas, windowPosition) is not null;
+
+    public static bool IsPointerOver(EntityRef canvas) =>
+        IsPointerOver(canvas, Mouse.Current.Position);
+
+    public static bool WasPointerConsumedThisFrame()
+    {
+        lock (EventGate)
+        {
+            return CurrentEvents.Any(IsPointerInputEvent);
+        }
+    }
+
+    public static int ReadEvents(Span<UiEvent> buffer)
+    {
+        if (buffer.Length == 0)
+            return 0;
+
+        lock (EventGate)
+        {
+            int count = Math.Min(buffer.Length, CurrentEvents.Count);
+            for (int i = 0; i < count; i++)
+                buffer[i] = CurrentEvents[i];
+            return count;
+        }
+    }
+
+    public static IReadOnlyList<UiEvent> ReadEvents()
+    {
+        lock (EventGate)
+        {
+            return CurrentEvents.ToArray();
+        }
+    }
+
+    internal static void DispatchEventsToEventBus()
+    {
+        var events = DrainNativeEvents();
+        lock (EventGate)
+        {
+            CurrentEvents.Clear();
+        }
+
+        foreach (var uiEvent in events)
+            PublishManagedEvent(uiEvent);
+    }
+
+    internal static void PublishManagedEvent(UiEvent uiEvent)
+    {
+        ArgumentNullException.ThrowIfNull(uiEvent);
+        lock (EventGate)
+        {
+            CurrentEvents.Add(uiEvent);
+        }
+
+        uiEvent.Target.DispatchEvent(uiEvent);
+        SendConcreteEvent(uiEvent);
+        if (uiEvent.Type == UiEventType.Unmounted)
+        {
+            VisualElement.ClearNativeState(uiEvent.Target.NativeHandle);
+        }
+    }
+
+    internal static void ClearEventsForTests()
+    {
+        lock (EventGate)
+        {
+            CurrentEvents.Clear();
+        }
+    }
+
+    private static IReadOnlyList<UiEvent> DrainNativeEvents()
     {
         const int ChunkSize = 64;
-        var result = new List<UIEvent>();
-        UIEvent[] buffer = new UIEvent[ChunkSize];
+        var result = new List<UiEvent>();
+        Span<FfiUiEvent> nativeEvents = stackalloc FfiUiEvent[ChunkSize];
 
         while (true)
         {
-            int count = ReadEvents(buffer);
+            int count;
+            unsafe
+            {
+                fixed (FfiUiEvent* ptr = nativeEvents)
+                {
+                    count = NativeMethods.acacia_ui_events_read((nint)ptr, nativeEvents.Length);
+                }
+            }
+
+            if (count < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI events", StatusCode.InvalidArgument));
+
             for (int i = 0; i < count; i++)
-                result.Add(buffer[i]);
+                result.Add(FromNativeEvent(nativeEvents[i]));
 
             if (count < ChunkSize)
                 return result;
         }
     }
 
-    internal static void DispatchEventsToEventBus()
+    private static void SendConcreteEvent(UiEvent uiEvent)
     {
-        const int ChunkSize = 64;
-        UIEvent[] buffer = new UIEvent[ChunkSize];
+        GetEventSender(uiEvent.GetType())(uiEvent);
+    }
 
-        while (true)
+    private static Action<UiEvent> GetEventSender(Type eventType)
+    {
+        lock (SenderGate)
         {
-            int count = ReadNativeEvents(buffer);
-            for (int i = 0; i < count; i++)
+            if (EventSenders.TryGetValue(eventType, out var sender))
             {
-                Events.Send(buffer[i]);
-                s_pendingEvents.Enqueue(buffer[i]);
+                return sender;
             }
 
-            if (count < ChunkSize)
-                return;
+            var method = typeof(UI)
+                .GetMethod(nameof(SendTypedEvent), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+                .MakeGenericMethod(eventType);
+            sender = (Action<UiEvent>)Delegate.CreateDelegate(typeof(Action<UiEvent>), method);
+            EventSenders[eventType] = sender;
+            return sender;
         }
     }
 
-    private static UIEvent FromNativeEvent(FfiUiEvent ev)
+    private static void SendTypedEvent<TEvent>(UiEvent uiEvent)
+        where TEvent : UiEvent
     {
-        var eventType = (UIEventType)ev.EventType;
-        EnumGuards.ThrowIfUndefined(eventType, nameof(ev.EventType));
-        RuntimeReferenceGuards.RequireFinite(new Vector2(ev.X, ev.Y), nameof(UIEvent.Position));
-        RuntimeReferenceGuards.RequireFinite(new Vector2(ev.Dx, ev.Dy), nameof(UIEvent.Delta));
+        Events.Send((TEvent)uiEvent);
+    }
+
+    private static bool IsPointerInputEvent(UiEvent uiEvent) =>
+        uiEvent.Type is UiEventType.PointerDown
+            or UiEventType.PointerUp
+            or UiEventType.Click
+            or UiEventType.Scroll;
+
+    private static UiEvent FromNativeEvent(FfiUiEvent ev)
+    {
+        var type = (UiEventType)ev.EventType;
+        EnumGuards.ThrowIfUndefined(type, nameof(ev.EventType));
+        RuntimeReferenceGuards.RequireFinite(new Vector2(ev.X, ev.Y), nameof(UiEvent.Position));
+        RuntimeReferenceGuards.RequireFinite(new Vector2(ev.Dx, ev.Dy), nameof(UiEvent.Delta));
         if (ev.ElementHandle == 0)
             throw new InvalidOperationException("UI event target handle must be non-zero.");
 
         var canvas = new EntityRef(new Entity { Bits = ev.CanvasEntity });
-        var target = new Element(ev.ElementHandle);
-        return new UIEvent(
-            eventType,
-            canvas,
-            target,
-            new Vector2(ev.X, ev.Y),
-            new Vector2(ev.Dx, ev.Dy),
-            ev.Button);
+        var panel = UiPanel.ForCanvas(canvas);
+        var target = VisualElement.FromNativeHandle(ev.ElementHandle);
+        var position = new Vector2(ev.X, ev.Y);
+        var delta = new Vector2(ev.Dx, ev.Dy);
+        if (type == UiEventType.Click)
+        {
+            return new ClickEvent(panel, target, position, ev.Button);
+        }
+
+        return type is UiEventType.PointerEnter
+            or UiEventType.PointerExit
+            or UiEventType.PointerDown
+            or UiEventType.PointerUp
+            or UiEventType.Scroll
+            ? new PointerEvent(type, panel, target, position, delta, ev.Button)
+            : new UiEvent(type, panel, target, position, delta, ev.Button);
     }
 
     private static void ThrowIfFailed(StatusCode status, string message)

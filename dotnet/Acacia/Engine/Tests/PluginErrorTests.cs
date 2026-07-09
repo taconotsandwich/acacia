@@ -14,22 +14,24 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public class PluginErrorTests
+public partial class PluginErrorTests
 {
     private const string PluginName = "error_plugin";
 
-    // The `[DllImport]` lives in this test assembly, NOT in Acacia.Engine.
+    // The import lives in this test assembly, NOT in Acacia.Engine.
     // `NativeLibrary.SetDllImportResolver` is per-assembly, so the engine's
     // own resolver does not cover this declaration -- the test must call
     // `EnsureInstalledFor(thisAssembly)` for it to resolve.
-    [DllImport(PluginName)]
-    private static extern int trigger_error();
+    [LibraryImport(PluginName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int trigger_error();
 
     [Fact]
     public void GetLastError_AfterFailedPluginCall_ReturnsPluginMessage()

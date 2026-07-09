@@ -14,7 +14,7 @@ pub use acacia_loader as loader;
 pub use acacia_physics as physics;
 pub use acacia_physics2d as physics2d;
 pub use acacia_render as render;
-pub use acacia_sprite as sprite;
+pub use acacia_render2d as render2d;
 pub use acacia_tilemap as tilemap;
 pub use acacia_vfx as vfx;
 pub use acacia_window as window;

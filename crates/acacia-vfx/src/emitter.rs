@@ -16,14 +16,16 @@
 //! The effect reference is stored as a serializable [`AssetRef<ParticleEffect>`]
 //! (a typed `AssetId` wrapper), *not* a [`Handle<ParticleEffect>`]: handles are
 //! runtime-only and not `serde`-friendly, matching how `acacia-render` /
-//! `acacia-sprite` store asset references in their serde components. The
+//! `acacia-render2d` store asset references in their serde components. The
 //! ergonomic [`new`](ParticleEmitter::new) constructor still accepts a
 //! `Handle<ParticleEffect>` and records its id; the asset system resolves the
 //! id back into a live handle when simulation needs the effect data.
 
 use acacia_core::{AssetRef, Resource};
 use acacia_loader::Handle;
-use glam::{Vec2, Vec3};
+#[cfg(feature = "particles2d")]
+use glam::Vec2;
+use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 use crate::buffer::ParticleBuffer;
@@ -525,7 +527,13 @@ macro_rules! define_emitter {
             /// [`EventWriter`](acacia_ecs::EventWriter); call it once per frame
             /// after simulation.
             pub fn take_death_events(&mut self) -> Vec<crate::events::ParticleDeathEvent> {
-                std::mem::take(&mut self.death_events)
+                self.death_events.drain(..).collect()
+            }
+
+            pub(crate) fn drain_death_events(
+                &mut self,
+            ) -> std::vec::Drain<'_, crate::events::ParticleDeathEvent> {
+                self.death_events.drain(..)
             }
 
             /// Read the collision events captured by the most recent simulate
@@ -538,7 +546,13 @@ macro_rules! define_emitter {
             /// Take (drain) the collision events captured by the most recent
             /// simulate step, leaving the internal buffer empty.
             pub fn take_collision_events(&mut self) -> Vec<crate::events::ParticleCollisionEvent> {
-                std::mem::take(&mut self.collision_events)
+                self.collision_events.drain(..).collect()
+            }
+
+            pub(crate) fn drain_collision_events(
+                &mut self,
+            ) -> std::vec::Drain<'_, crate::events::ParticleCollisionEvent> {
+                self.collision_events.drain(..)
             }
 
             /// Advance the **GPU** emitter's CPU-side bookkeeping by `dt` and
@@ -704,6 +718,7 @@ define_emitter! {
     sampler = crate::simulate::sample_shape_3d
 }
 
+#[cfg(feature = "particles2d")]
 define_emitter! {
     /// Owns a [`ParticleBuffer<Vec2>`] and runs in the 2D particle phases.
     ParticleEmitter2D, Vec2, "2D",
@@ -747,6 +762,76 @@ mod tests {
         assert!(!emitter.is_paused());
         assert!(emitter.auto_play);
         assert_eq!(emitter.particle_count(), 0);
+    }
+
+    #[test]
+    fn taking_event_buffers_preserves_internal_capacity() {
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+
+        emitter.death_events.reserve(4);
+        let death_capacity = emitter.death_events.capacity();
+        emitter
+            .death_events
+            .push(crate::events::ParticleDeathEvent {
+                position: Vec3::ONE,
+                velocity: Vec3::ZERO,
+                lifetime: 1.0,
+            });
+
+        let deaths = emitter.take_death_events();
+        assert_eq!(deaths.len(), 1);
+        assert!(emitter.death_events.is_empty());
+        assert_eq!(emitter.death_events.capacity(), death_capacity);
+
+        emitter.collision_events.reserve(4);
+        let collision_capacity = emitter.collision_events.capacity();
+        emitter
+            .collision_events
+            .push(crate::events::ParticleCollisionEvent {
+                position: Vec3::ZERO,
+                normal: Vec3::Y,
+                collided: None,
+            });
+
+        let collisions = emitter.take_collision_events();
+        assert_eq!(collisions.len(), 1);
+        assert!(emitter.collision_events.is_empty());
+        assert_eq!(emitter.collision_events.capacity(), collision_capacity);
+    }
+
+    #[test]
+    fn draining_event_buffers_preserves_internal_capacity() {
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+
+        emitter.death_events.reserve(4);
+        let death_capacity = emitter.death_events.capacity();
+        emitter
+            .death_events
+            .push(crate::events::ParticleDeathEvent {
+                position: Vec3::ONE,
+                velocity: Vec3::ZERO,
+                lifetime: 1.0,
+            });
+
+        let deaths = emitter.drain_death_events().count();
+        assert_eq!(deaths, 1);
+        assert!(emitter.death_events.is_empty());
+        assert_eq!(emitter.death_events.capacity(), death_capacity);
+
+        emitter.collision_events.reserve(4);
+        let collision_capacity = emitter.collision_events.capacity();
+        emitter
+            .collision_events
+            .push(crate::events::ParticleCollisionEvent {
+                position: Vec3::ZERO,
+                normal: Vec3::Y,
+                collided: None,
+            });
+
+        let collisions = emitter.drain_collision_events().count();
+        assert_eq!(collisions, 1);
+        assert!(emitter.collision_events.is_empty());
+        assert_eq!(emitter.collision_events.capacity(), collision_capacity);
     }
 
     #[test]

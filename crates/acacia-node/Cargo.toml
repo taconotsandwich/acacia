@@ -3,14 +3,26 @@ name = "acacia-node"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = ["console", "scripting"]
+# Registers the `node.load` console command. Off: the console crate stays out
+# of the dependency graph and no console commands are exported.
+console = ["dep:acacia-console"]
+# Managed-script integration: save/load of per-node `scripts` tables (via
+# PendingScriptFields staging and the script field map) and the scripting-core
+# dimension guard installed by `ensure_node_runtime`. Off: script tables in
+# node files are ignored on load (with a warning) and saves emit empty
+# `scripts` tables.
+scripting = ["dep:acacia-scripting-core"]
+
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
-acacia-console = { path = "../acacia-console" }
+acacia-console = { path = "../acacia-console", optional = true }
 acacia-loader = { path = "../acacia-loader" }
-acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true

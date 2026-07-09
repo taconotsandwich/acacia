@@ -192,6 +192,8 @@ mod tests {
         assert_eq!(adjusted.rects[0].color, [1.0, 0.0, 0.0, 0.5]);
         assert!((adjusted.shadows[0].color[3] - 0.4).abs() < 1e-6);
         assert_eq!(adjusted.images[0].instance.color, [1.0, 1.0, 1.0, 0.5]);
+        // The image's source key is carried through unchanged.
+        assert_eq!(adjusted.images[0].key, "textures/icon.png");
         assert!((adjusted.text[0].color[3] - 0.45).abs() < 1e-6);
 
         // Position/size/other fields unchanged

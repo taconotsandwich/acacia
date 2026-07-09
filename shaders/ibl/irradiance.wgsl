@@ -16,7 +16,7 @@
 
 const PI: f32 = 3.14159265358979323846;
 // Angular step counts for the hemisphere Riemann sum. 0.025 rad steps give
-// ~126 phi samples and ~63 theta samples (~7900 samples/texel) which is
+// ~126 phi samples and ~63 theta samples (~7900 samples per texel) which is
 // smooth enough for a 32x32 irradiance cube without visible banding.
 const DELTA: f32 = 0.025;
 

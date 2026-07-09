@@ -95,6 +95,10 @@ pub enum AudioCommand {
     SetMasterVolume {
         volume: f32,
     },
+    /// Speed of sound in m/s used by the doppler pitch calculation.
+    SetSpeedOfSound {
+        speed: f32,
+    },
     SetDspClockPause {
         paused: bool,
     },
@@ -199,6 +203,17 @@ mod tests {
         let cloned = cmd.clone();
         if let AudioCommand::SetMasterVolume { volume } = cloned {
             assert!((volume - 0.5).abs() < f32::EPSILON);
+        } else {
+            panic!("unexpected variant");
+        }
+    }
+
+    #[test]
+    fn audio_command_set_speed_of_sound_clone() {
+        let cmd = AudioCommand::SetSpeedOfSound { speed: 340.0 };
+        let cloned = cmd.clone();
+        if let AudioCommand::SetSpeedOfSound { speed } = cloned {
+            assert!((speed - 340.0).abs() < f32::EPSILON);
         } else {
             panic!("unexpected variant");
         }

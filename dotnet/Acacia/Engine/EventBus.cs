@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace Acacia.Engine;
 
 /// <summary>Double-buffered event storage for a single event type, enabling frame-delayed reads.</summary>
-internal static class EventBus<T> where T : struct
+internal static class EventBus<T>
 {
     private readonly struct TargetedEvent
     {

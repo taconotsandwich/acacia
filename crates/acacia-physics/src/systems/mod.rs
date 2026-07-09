@@ -11,5 +11,5 @@ pub use cleanup::physics_cleanup;
 pub use debug::physics_debug_draw;
 pub use joints::{joint_break_check, joint_sync};
 pub use step::physics_step;
-pub use sync::physics_sync;
+pub use sync::{apply_collision_matrix, physics_sync};
 pub use writeback::{cache_parent_transforms, physics_writeback};

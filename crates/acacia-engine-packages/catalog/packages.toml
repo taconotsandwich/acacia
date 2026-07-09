@@ -1,0 +1,551 @@
+schema = 1
+
+[[packages]]
+id = "acacia-core"
+display_name = "Acacia Core"
+description = "General nodes, assets, serialization, scripting lifecycle, time, and debug services."
+kind = "required"
+domain = "core"
+requires = []
+crates = ["acacia-core", "acacia-reflect", "acacia-derive", "acacia-ecs", "acacia-app", "acacia-node", "acacia-loader", "acacia-asset", "acacia-scripting", "acacia-scripting-core", "acacia-scripting-ffi", "acacia-console", "acacia-profiler", "acacia-api-desc", "acacia-dylib", "acacia-runtime"]
+bundle_artifacts = ["cli", "managed-engine"]
+runtime_features = ["acacia-core"]
+editor_features = []
+runtime_feature_entries = ["acacia-scripting/acacia-core"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-core"]
+
+[[packages]]
+id = "acacia-editor"
+display_name = "Acacia Editor"
+description = "Editor shell, inspector, hierarchy, viewport, asset browser, and editor plugin host."
+kind = "optional"
+domain = "editor"
+requires = ["acacia-core"]
+crates = ["acacia-editor", "acacia-editor-play", "acacia-editor-manifest", "acacia-editor-runtime", "acacia-editor-shell", "acacia-import"]
+bundle_artifacts = ["managed-editor", "editor-shell", "launcher"]
+runtime_features = []
+editor_features = ["editor-package-acacia-editor"]
+editor_runtime_features = ["editor-package-acacia-editor"]
+editor_shell_features = ["editor-package-acacia-editor"]
+editor_runtime_feature_entries = []
+editor_shell_feature_entries = ["dep:acacia-editor", "acacia-editor-manifest/editor-package-acacia-editor", "acacia-editor-runtime/editor-package-acacia-editor"]
+
+[[packages]]
+id = "acacia-input"
+display_name = "Input"
+description = "Keyboard, mouse, pointer, touch, and gamepad input."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-input"]
+runtime_features = ["acacia-input"]
+editor_features = ["editor-package-acacia-input"]
+runtime_feature_entries = ["dep:acacia-input", "acacia-scripting/acacia-input"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-input"]
+scripting_ffi_feature_entries = ["dep:acacia-input"]
+editor_feature_entries = ["acacia-import/acacia-input"]
+editor_runtime_feature_entries = ["dep:acacia-input", "acacia-runtime/acacia-input"]
+editor_shell_feature_entries = ["dep:acacia-input", "acacia-editor?/editor-package-acacia-input", "acacia-editor-manifest/editor-package-acacia-input", "acacia-editor-runtime/editor-package-acacia-input"]
+
+[[packages]]
+id = "acacia-render"
+display_name = "Rendering"
+description = "Shared renderer, viewport authoring view modes, render graph, GPU resources, meshes, materials, and images."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-render", "acacia-gpu", "acacia-image", "acacia-material", "acacia-mesh", "acacia-line", "acacia-post", "acacia-shader", "acacia-window", "acacia-gizmos", "acacia-winit"]
+runtime_features = ["acacia-render"]
+editor_features = ["editor-package-acacia-render"]
+runtime_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render", "acacia-scripting/acacia-render"]
+import_feature_entries = ["dep:acacia-image", "dep:ctt", "dep:image"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-render"]
+scripting_ffi_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-post", "dep:acacia-render", "dep:acacia-shader"]
+editor_feature_entries = ["dep:acacia-shader", "acacia-import/acacia-render"]
+editor_manifest_feature_entries = ["dep:acacia-render"]
+editor_runtime_feature_entries = ["dep:acacia-gpu", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render", "dep:acacia-window", "acacia-runtime/acacia-render", "acacia-runtime/internal-window"]
+editor_shell_feature_entries = ["dep:acacia-gizmos", "dep:acacia-gpu", "dep:acacia-image", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render", "dep:acacia-window", "dep:wgpu", "acacia-editor?/editor-package-acacia-render", "acacia-editor-manifest/editor-package-acacia-render", "acacia-editor-runtime/editor-package-acacia-render"]
+
+[[packages]]
+id = "acacia-render2d"
+display_name = "2D Rendering"
+description = "2D renderer, sprites, tilemaps, Camera2D, and 2D materials."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-render"]
+crates = ["acacia-render2d", "acacia-tilemap"]
+runtime_features = ["acacia-render2d"]
+editor_features = ["editor-package-acacia-render2d"]
+runtime_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "internal-core2d", "acacia-scripting/acacia-render2d"]
+import_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "dep:asefile", "dep:base64", "dep:crunch", "dep:earcutr", "dep:flate2", "dep:glob", "dep:quick-xml", "dep:zstd"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-render2d"]
+scripting_ffi_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "internal-core2d"]
+editor_feature_entries = ["acacia-import/acacia-render2d"]
+editor_manifest_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap"]
+editor_runtime_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "acacia-runtime/acacia-render2d"]
+editor_shell_feature_entries = ["dep:acacia-render2d", "dep:acacia-tilemap", "acacia-editor?/editor-package-acacia-render2d", "acacia-editor-manifest/editor-package-acacia-render2d", "acacia-editor-runtime/editor-package-acacia-render2d"]
+
+[[packages]]
+id = "acacia-light2d"
+display_name = "2D Lighting"
+description = "Opt-in 2D lights, shadow casters, normal-mapped sprites, and the Light2D fullscreen pass."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-render2d"]
+crates = ["acacia-light2d"]
+runtime_features = ["acacia-light2d"]
+editor_features = ["editor-package-acacia-light2d"]
+runtime_feature_entries = ["dep:acacia-light2d", "acacia-render2d/lighting-2d", "acacia-scripting/acacia-light2d"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-light2d"]
+scripting_ffi_feature_entries = ["dep:acacia-light2d", "acacia-render2d/lighting-2d"]
+editor_feature_entries = ["acacia-import/acacia-light2d"]
+editor_manifest_feature_entries = ["dep:acacia-light2d"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-light2d"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-light2d", "acacia-editor-manifest/editor-package-acacia-light2d", "acacia-editor-runtime/editor-package-acacia-light2d"]
+
+[[packages]]
+id = "acacia-render3d"
+display_name = "3D Rendering"
+description = "3D renderer, meshes, materials, lights, Camera3D, sky, and post effects."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-render"]
+crates = ["acacia-gltf", "acacia-light", "acacia-mesh", "acacia-skybox"]
+runtime_features = ["acacia-render3d"]
+editor_features = ["editor-package-acacia-render3d"]
+runtime_feature_entries = ["internal-core3d", "acacia-animation?/runtime-render", "acacia-scripting/acacia-render3d"]
+import_feature_entries = ["dep:acacia-gltf", "acacia-fbx?/mesh"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-render3d"]
+scripting_ffi_feature_entries = ["internal-core3d"]
+editor_feature_entries = ["dep:acacia-light", "dep:acacia-mesh", "acacia-import/acacia-render3d"]
+editor_runtime_feature_entries = ["acacia-animation?/runtime-render", "acacia-runtime/acacia-render3d"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-render3d", "acacia-editor-manifest/editor-package-acacia-render3d", "acacia-editor-runtime/editor-package-acacia-render3d"]
+
+[[packages]]
+id = "acacia-terrain"
+display_name = "Terrain"
+description = "3D terrain components, terrain data, terrain tile streaming, CPU sampling, and terrain render features."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-render3d"]
+crates = ["acacia-terrain", "acacia-terrain-import"]
+runtime_features = ["acacia-terrain"]
+editor_features = ["editor-package-acacia-terrain"]
+runtime_feature_entries = ["dep:acacia-terrain", "acacia-terrain/runtime-render", "acacia-scripting/acacia-terrain"]
+import_feature_entries = ["dep:acacia-terrain-import", "dep:acacia-terrain", "acacia-terrain/runtime"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-terrain"]
+scripting_ffi_feature_entries = ["dep:acacia-terrain", "acacia-terrain/runtime-render"]
+editor_feature_entries = ["acacia-import/acacia-terrain"]
+editor_manifest_feature_entries = ["dep:acacia-terrain", "acacia-terrain/runtime-render"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-terrain"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-terrain", "acacia-editor-manifest/editor-package-acacia-terrain", "acacia-editor-runtime/editor-package-acacia-terrain"]
+
+[[packages]]
+id = "acacia-ui"
+display_name = "UI"
+description = "General-node UI documents, HTML/CSS layout, painting, and UI input routing."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-input", "acacia-render"]
+crates = ["acacia-ui", "acacia-ui-layout", "acacia-ui-paint", "acacia-ui-core", "acacia-ui-style", "acacia-ui-text", "acacia-window", "acacia-winit"]
+runtime_features = ["acacia-ui"]
+editor_features = ["editor-package-acacia-ui"]
+runtime_feature_entries = ["dep:acacia-ui", "internal-window", "acacia-render2d?/ui-integration", "acacia-scripting/acacia-ui"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-ui"]
+scripting_ffi_feature_entries = ["dep:acacia-ui", "dep:acacia-ui-layout", "dep:acacia-ui-paint", "internal-window"]
+editor_feature_entries = ["acacia-import/acacia-ui"]
+editor_manifest_feature_entries = ["dep:acacia-ui"]
+editor_runtime_feature_entries = ["dep:acacia-ui", "acacia-render2d?/ui-integration", "acacia-runtime/acacia-ui"]
+editor_shell_feature_entries = ["dep:acacia-ui", "dep:acacia-ui-paint", "acacia-render2d?/ui-integration", "acacia-editor?/editor-package-acacia-ui", "acacia-editor-manifest/editor-package-acacia-ui", "acacia-editor-runtime/editor-package-acacia-ui"]
+
+[[packages]]
+id = "acacia-audio"
+display_name = "Audio"
+description = "Audio clips, sources, listeners, mixer routing, and 2D/3D spatial audio."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-audio"]
+runtime_features = ["acacia-audio"]
+editor_features = ["editor-package-acacia-audio"]
+runtime_feature_entries = ["dep:acacia-audio", "internal-core2d", "internal-core3d", "acacia-scripting/acacia-audio"]
+import_feature_entries = ["dep:acacia-audio", "dep:hound", "dep:lewton"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-audio"]
+scripting_ffi_feature_entries = ["dep:acacia-audio"]
+editor_feature_entries = ["acacia-import/acacia-audio"]
+editor_manifest_feature_entries = ["dep:acacia-audio"]
+editor_runtime_feature_entries = ["dep:acacia-audio", "acacia-runtime/acacia-audio"]
+editor_shell_feature_entries = ["dep:acacia-audio", "acacia-editor?/editor-package-acacia-audio", "acacia-editor-manifest/editor-package-acacia-audio", "acacia-editor-runtime/editor-package-acacia-audio"]
+
+[[packages]]
+id = "acacia-video"
+display_name = "Video"
+description = "Video assets, playback components, video textures, UI output, world output, and audio routing."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-ui", "acacia-audio"]
+crates = ["acacia-video"]
+runtime_features = ["acacia-video"]
+editor_features = ["editor-package-acacia-video"]
+runtime_feature_entries = ["dep:acacia-video", "acacia-render", "acacia-scripting/acacia-video"]
+import_feature_entries = ["dep:acacia-video"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-video"]
+scripting_ffi_feature_entries = ["dep:acacia-video"]
+editor_feature_entries = ["dep:acacia-video", "acacia-import/acacia-video"]
+editor_manifest_feature_entries = ["dep:acacia-video"]
+editor_runtime_feature_entries = ["dep:acacia-video", "acacia-runtime/acacia-video"]
+editor_shell_feature_entries = ["dep:acacia-video", "acacia-editor?/editor-package-acacia-video", "acacia-editor-manifest/editor-package-acacia-video", "acacia-editor-runtime/editor-package-acacia-video"]
+
+[[packages]]
+id = "acacia-physics2d"
+display_name = "2D Physics"
+description = "2D colliders, rigid bodies, triggers, raycasts, queries, contacts, and joints."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-physics2d", "acacia-physics"]
+runtime_features = ["acacia-physics2d"]
+editor_features = ["editor-package-acacia-physics2d"]
+runtime_feature_entries = ["dep:acacia-physics2d", "internal-physics", "internal-core2d", "acacia-scripting/acacia-physics2d", "acacia-tilemap?/physics-2d", "acacia-vfx?/physics-2d"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-physics2d"]
+scripting_ffi_feature_entries = ["dep:acacia-physics2d", "internal-physics", "internal-core2d", "acacia-tilemap?/physics-2d", "acacia-vfx?/physics-2d"]
+editor_feature_entries = ["acacia-import/acacia-physics2d"]
+editor_manifest_feature_entries = ["dep:acacia-physics2d", "acacia-tilemap?/physics-2d", "acacia-vfx?/physics-2d"]
+editor_runtime_feature_entries = ["dep:acacia-physics", "dep:acacia-physics2d", "acacia-animation?/physics", "acacia-runtime/acacia-physics2d", "acacia-tilemap?/physics-2d"]
+editor_shell_feature_entries = ["dep:acacia-physics2d", "acacia-editor?/editor-package-acacia-physics2d", "acacia-editor-manifest/editor-package-acacia-physics2d", "acacia-editor-runtime/editor-package-acacia-physics2d", "acacia-tilemap?/physics-2d"]
+
+[[packages]]
+id = "acacia-physics3d"
+display_name = "3D Physics"
+description = "3D colliders, rigid bodies, triggers, raycasts, queries, contacts, and joints."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-physics"]
+runtime_features = ["acacia-physics3d"]
+editor_features = ["editor-package-acacia-physics3d"]
+runtime_feature_entries = ["internal-physics", "internal-core3d", "acacia-scripting/acacia-physics3d", "acacia-vfx?/physics-3d", "acacia-terrain?/physics-3d"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-physics3d"]
+scripting_ffi_feature_entries = ["internal-physics", "internal-core3d", "acacia-vfx?/physics-3d", "acacia-terrain?/physics-3d"]
+editor_feature_entries = ["acacia-import/acacia-physics3d"]
+editor_manifest_feature_entries = ["dep:acacia-physics", "acacia-vfx?/physics-3d", "acacia-terrain?/physics-3d"]
+editor_runtime_feature_entries = ["dep:acacia-physics", "acacia-animation?/physics", "acacia-runtime/acacia-physics3d"]
+editor_shell_feature_entries = ["dep:acacia-physics", "acacia-editor?/editor-package-acacia-physics3d", "acacia-editor-manifest/editor-package-acacia-physics3d", "acacia-editor-runtime/editor-package-acacia-physics3d"]
+
+[[packages]]
+id = "acacia-cloth"
+display_name = "Cloth"
+description = "3D cloth simulation, cloth mesh output, and cloth FFI editing APIs."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-render3d", "acacia-physics3d"]
+crates = ["acacia-cloth"]
+runtime_features = ["acacia-cloth"]
+editor_features = ["editor-package-acacia-cloth"]
+runtime_feature_entries = ["dep:acacia-cloth", "acacia-cloth/runtime-render", "acacia-scripting/acacia-cloth"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-cloth"]
+scripting_ffi_feature_entries = ["dep:acacia-cloth", "acacia-cloth/runtime-render"]
+editor_feature_entries = ["acacia-import/acacia-cloth"]
+editor_manifest_feature_entries = ["dep:acacia-cloth", "acacia-cloth/runtime-render"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-cloth"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-cloth", "acacia-editor-manifest/editor-package-acacia-cloth", "acacia-editor-runtime/editor-package-acacia-cloth"]
+
+[[packages]]
+id = "acacia-animation"
+display_name = "Animation"
+description = "Animation clips, curves, animation playback, and animated property binding."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-animation", "acacia-fbx"]
+runtime_features = ["acacia-animation"]
+editor_features = ["editor-package-acacia-animation"]
+runtime_feature_entries = ["dep:acacia-animation", "acacia-animation/runtime", "acacia-scripting/acacia-animation"]
+import_feature_entries = ["dep:acacia-animation", "dep:acacia-fbx", "acacia-animation/runtime"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-animation"]
+scripting_ffi_feature_entries = ["dep:acacia-animation", "acacia-animation/runtime"]
+editor_feature_entries = ["dep:acacia-animation", "acacia-import/acacia-animation"]
+editor_manifest_feature_entries = ["dep:acacia-animation", "acacia-animation/runtime"]
+editor_runtime_feature_entries = ["dep:acacia-animation", "acacia-animation/runtime", "acacia-runtime/acacia-animation"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-animation", "acacia-editor-manifest/editor-package-acacia-animation", "acacia-editor-runtime/editor-package-acacia-animation"]
+
+[[packages]]
+id = "acacia-timeline"
+display_name = "Timeline"
+description = "Timeline assets, tracks, clips, director runtime sequencing, and timeline editor windows."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-animation", "acacia-audio"]
+crates = []
+runtime_features = ["acacia-timeline"]
+editor_features = ["editor-package-acacia-timeline"]
+runtime_feature_entries = ["acacia-scripting/acacia-timeline"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-timeline"]
+editor_feature_entries = ["acacia-import/acacia-timeline"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-timeline"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-timeline", "acacia-editor-manifest/editor-package-acacia-timeline", "acacia-editor-runtime/editor-package-acacia-timeline"]
+
+[[packages]]
+id = "acacia-camera"
+display_name = "Camera"
+description = "Virtual cameras, follow cameras, camera rigs, blends, priorities, and constraints."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-tween"]
+runtime_features = ["acacia-camera"]
+editor_features = ["editor-package-acacia-camera"]
+runtime_feature_entries = ["dep:acacia-tween", "acacia-scripting/acacia-camera"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-camera"]
+scripting_ffi_feature_entries = ["dep:acacia-tween"]
+editor_feature_entries = ["acacia-import/acacia-camera"]
+editor_runtime_feature_entries = ["dep:acacia-tween", "acacia-runtime/acacia-camera"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-camera", "acacia-editor-manifest/editor-package-acacia-camera", "acacia-editor-runtime/editor-package-acacia-camera"]
+
+[[packages]]
+id = "acacia-navigation2d"
+display_name = "2D Navigation"
+description = "2D navmesh/grid navigation, agents, obstacles, and path queries."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-navigation"]
+runtime_features = ["acacia-navigation2d"]
+editor_features = ["editor-package-acacia-navigation2d"]
+runtime_feature_entries = ["internal-navigation", "internal-core2d", "acacia-scripting/acacia-navigation2d"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-navigation2d"]
+scripting_ffi_feature_entries = ["internal-navigation", "internal-core2d"]
+editor_feature_entries = ["acacia-import/acacia-navigation2d"]
+editor_manifest_feature_entries = ["dep:acacia-navigation"]
+editor_runtime_feature_entries = ["dep:acacia-navigation", "acacia-runtime/acacia-navigation2d"]
+editor_shell_feature_entries = ["dep:acacia-navigation", "acacia-editor?/editor-package-acacia-navigation2d", "acacia-editor-manifest/editor-package-acacia-navigation2d", "acacia-editor-runtime/editor-package-acacia-navigation2d"]
+
+[[packages]]
+id = "acacia-navigation3d"
+display_name = "3D Navigation"
+description = "3D navmesh navigation, agents, obstacles, and path queries."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-navigation"]
+runtime_features = ["acacia-navigation3d"]
+editor_features = ["editor-package-acacia-navigation3d"]
+runtime_feature_entries = ["internal-navigation", "internal-core3d", "acacia-scripting/acacia-navigation3d"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-navigation3d"]
+scripting_ffi_feature_entries = ["internal-navigation", "internal-core3d"]
+editor_feature_entries = ["acacia-import/acacia-navigation3d"]
+editor_manifest_feature_entries = ["dep:acacia-navigation"]
+editor_runtime_feature_entries = ["dep:acacia-navigation", "acacia-runtime/acacia-navigation3d"]
+editor_shell_feature_entries = ["dep:acacia-navigation", "acacia-editor?/editor-package-acacia-navigation3d", "acacia-editor-manifest/editor-package-acacia-navigation3d", "acacia-editor-runtime/editor-package-acacia-navigation3d"]
+
+[[packages]]
+id = "acacia-net"
+display_name = "Networking"
+description = "Sessions, transports, replication-facing APIs, and network diagnostics."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-net", "acacia-net-derive"]
+runtime_features = ["acacia-net"]
+editor_features = ["editor-package-acacia-net"]
+runtime_feature_entries = ["dep:acacia-net", "acacia-net/ffi", "acacia-scripting/acacia-net"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-net"]
+editor_feature_entries = ["acacia-import/acacia-net"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-net"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-net", "acacia-editor-manifest/editor-package-acacia-net", "acacia-editor-runtime/editor-package-acacia-net"]
+
+[[packages]]
+id = "acacia-storage"
+display_name = "Storage"
+description = "Save/load, persistence policies, save slots, and project/user data paths."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-storage"]
+runtime_features = ["acacia-storage"]
+editor_features = ["editor-package-acacia-storage"]
+runtime_feature_entries = ["dep:acacia-storage", "acacia-scripting/acacia-storage"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-storage"]
+scripting_ffi_feature_entries = ["dep:acacia-storage"]
+editor_feature_entries = ["acacia-import/acacia-storage"]
+editor_runtime_feature_entries = ["dep:acacia-storage", "acacia-runtime/acacia-storage"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-storage", "acacia-editor-manifest/editor-package-acacia-storage", "acacia-editor-runtime/editor-package-acacia-storage"]
+
+[[packages]]
+id = "acacia-behavior"
+display_name = "Behavior"
+description = "Behavior graph assets, behavior runners, leaf binding, and behavior authoring metadata."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = []
+runtime_features = ["acacia-behavior"]
+editor_features = ["editor-package-acacia-behavior"]
+runtime_feature_entries = ["acacia-scripting/acacia-behavior"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-behavior"]
+editor_feature_entries = ["acacia-import/acacia-behavior"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-behavior"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-behavior", "acacia-editor-manifest/editor-package-acacia-behavior", "acacia-editor-runtime/editor-package-acacia-behavior"]
+
+[[packages]]
+id = "acacia-collections"
+display_name = "Collections"
+description = "Spatial collections, bounded containers, collection FFI handles, and native query helpers."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-collections"]
+runtime_features = ["acacia-collections"]
+editor_features = ["editor-package-acacia-collections"]
+runtime_feature_entries = ["acacia-scripting/acacia-collections"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-collections"]
+scripting_ffi_feature_entries = ["dep:acacia-collections"]
+editor_feature_entries = ["acacia-import/acacia-collections"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-collections"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-collections", "acacia-editor-manifest/editor-package-acacia-collections", "acacia-editor-runtime/editor-package-acacia-collections"]
+
+[[packages]]
+id = "acacia-particles2d"
+display_name = "2D Particles"
+description = "2D particle emitters, shapes, materials, and simulation."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-render2d"]
+crates = ["acacia-vfx"]
+runtime_features = ["acacia-particles2d"]
+editor_features = ["editor-package-acacia-particles2d"]
+runtime_feature_entries = ["internal-particles", "acacia-scripting/acacia-particles2d", "acacia-vfx/particles2d"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-particles2d"]
+scripting_ffi_feature_entries = ["internal-particles", "acacia-vfx/particles2d"]
+editor_feature_entries = ["acacia-import/acacia-particles2d"]
+editor_manifest_feature_entries = ["dep:acacia-vfx", "acacia-vfx/particles2d"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-particles2d"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-particles2d", "acacia-editor-manifest/editor-package-acacia-particles2d", "acacia-editor-runtime/editor-package-acacia-particles2d"]
+
+[[packages]]
+id = "acacia-particles3d"
+display_name = "3D Particles"
+description = "3D particle emitters, shapes, materials, and simulation."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-render3d"]
+crates = ["acacia-vfx"]
+runtime_features = ["acacia-particles3d"]
+editor_features = ["editor-package-acacia-particles3d"]
+runtime_feature_entries = ["internal-particles", "acacia-scripting/acacia-particles3d", "acacia-vfx/particles3d"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-particles3d"]
+scripting_ffi_feature_entries = ["internal-particles", "acacia-vfx/particles3d"]
+editor_feature_entries = ["acacia-import/acacia-particles3d"]
+editor_manifest_feature_entries = ["dep:acacia-vfx", "acacia-vfx/particles3d"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-particles3d"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-particles3d", "acacia-editor-manifest/editor-package-acacia-particles3d", "acacia-editor-runtime/editor-package-acacia-particles3d"]
+
+[[packages]]
+id = "acacia-platform-build"
+display_name = "Platform Build"
+description = "Shared build/export pipeline, artifact staging, diagnostics, and platform target registry."
+kind = "optional"
+domain = "build-foundation"
+requires = ["acacia-core"]
+crates = []
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-macos"
+display_name = "macOS Platform"
+description = "macOS app bundle export, runtime collection, plist/icon hooks, and local signing hooks."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+crates = []
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-steamos"
+display_name = "SteamOS Platform"
+description = "SteamOS export profile, Steam Deck/controller defaults, and Linux runtime dependency validation."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+crates = []
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-fedora"
+display_name = "Fedora Platform"
+description = "Fedora desktop export profile and runtime dependency validation."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+crates = []
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-ubuntu"
+display_name = "Ubuntu Platform"
+description = "Ubuntu desktop export profile and runtime dependency validation."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+crates = []
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-windows"
+display_name = "Windows Platform"
+description = "Windows desktop export profile and runtime dependency validation."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+crates = []
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-linux"
+display_name = "General Linux Platform"
+description = "Generic Linux desktop export profile and runtime dependency validation."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+crates = []
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-android"
+display_name = "Android Platform"
+description = "Android export profile, NDK toolchain probes, and APK/AAB staging."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+crates = []
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-ios"
+display_name = "iOS Platform"
+description = "iOS device export profile, Xcode toolchain probes, and app bundle staging."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+crates = []
+runtime_features = []
+editor_features = []
+
+[[packages]]
+id = "acacia-platform-ios-sim"
+display_name = "iOS Simulator Platform"
+description = "iOS Simulator export profile, Xcode toolchain probes, and simulator bundle staging."
+kind = "optional"
+domain = "platform"
+requires = ["acacia-platform-build"]
+crates = []
+runtime_features = []
+editor_features = []

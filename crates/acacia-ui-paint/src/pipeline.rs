@@ -13,6 +13,10 @@ pub struct UiPipelineRes {
     pub text_depth_pipeline: wgpu::RenderPipeline,
     pub shadow_depth_pipeline: wgpu::RenderPipeline,
     pub image_depth_pipeline: wgpu::RenderPipeline,
+    pub rect_depth_always_pipeline: wgpu::RenderPipeline,
+    pub text_depth_always_pipeline: wgpu::RenderPipeline,
+    pub shadow_depth_always_pipeline: wgpu::RenderPipeline,
+    pub image_depth_always_pipeline: wgpu::RenderPipeline,
     pub view_bg_layout: wgpu::BindGroupLayout,
     pub text_bg_layout: wgpu::BindGroupLayout,
     pub sampler: wgpu::Sampler,
@@ -28,11 +32,14 @@ fn align_to(value: u64, alignment: u64) -> u64 {
     }
 }
 
-fn depth_state(format: wgpu::TextureFormat) -> wgpu::DepthStencilState {
+fn depth_state(
+    format: wgpu::TextureFormat,
+    depth_compare: wgpu::CompareFunction,
+) -> wgpu::DepthStencilState {
     wgpu::DepthStencilState {
         format,
         depth_write_enabled: false,
-        depth_compare: wgpu::CompareFunction::LessEqual,
+        depth_compare,
         stencil: wgpu::StencilState::default(),
         bias: wgpu::DepthBiasState::default(),
     }
@@ -44,8 +51,9 @@ fn create_ui_pipeline(
     layout: &wgpu::PipelineLayout,
     module: &wgpu::ShaderModule,
     target_format: wgpu::TextureFormat,
-    depth_format: Option<wgpu::TextureFormat>,
+    depth_state: Option<wgpu::DepthStencilState>,
 ) -> wgpu::RenderPipeline {
+    let fragment_constants = target_color_constants(target_format);
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(label),
         layout: Some(layout),
@@ -63,17 +71,27 @@ fn create_ui_pipeline(
                 blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
-            compilation_options: Default::default(),
+            compilation_options: wgpu::PipelineCompilationOptions {
+                constants: &fragment_constants,
+                ..Default::default()
+            },
         }),
         primitive: wgpu::PrimitiveState {
             topology: wgpu::PrimitiveTopology::TriangleList,
             ..Default::default()
         },
-        depth_stencil: depth_format.map(depth_state),
+        depth_stencil: depth_state,
         multisample: wgpu::MultisampleState::default(),
         multiview_mask: None,
         cache: None,
     })
+}
+
+fn target_color_constants(color_format: wgpu::TextureFormat) -> [(&'static str, f64); 1] {
+    [(
+        "TARGET_NEEDS_SRGB_ENCODE",
+        if color_format.is_srgb() { 0.0 } else { 1.0 },
+    )]
 }
 
 impl UiPipelineRes {
@@ -205,7 +223,15 @@ impl UiPipelineRes {
             &rect_pipeline_layout,
             &rect_module,
             target_format,
-            Some(depth_format),
+            Some(depth_state(depth_format, wgpu::CompareFunction::LessEqual)),
+        );
+        let rect_depth_always_pipeline = create_ui_pipeline(
+            gpu.device(),
+            "ui_rect_depth_always",
+            &rect_pipeline_layout,
+            &rect_module,
+            target_format,
+            Some(depth_state(depth_format, wgpu::CompareFunction::Always)),
         );
         let text_pipeline = create_ui_pipeline(
             gpu.device(),
@@ -221,7 +247,15 @@ impl UiPipelineRes {
             &text_pipeline_layout,
             &text_module,
             target_format,
-            Some(depth_format),
+            Some(depth_state(depth_format, wgpu::CompareFunction::LessEqual)),
+        );
+        let text_depth_always_pipeline = create_ui_pipeline(
+            gpu.device(),
+            "ui_text_depth_always",
+            &text_pipeline_layout,
+            &text_module,
+            target_format,
+            Some(depth_state(depth_format, wgpu::CompareFunction::Always)),
         );
         let shadow_pipeline = create_ui_pipeline(
             gpu.device(),
@@ -237,7 +271,15 @@ impl UiPipelineRes {
             &shadow_pipeline_layout,
             &shadow_module,
             target_format,
-            Some(depth_format),
+            Some(depth_state(depth_format, wgpu::CompareFunction::LessEqual)),
+        );
+        let shadow_depth_always_pipeline = create_ui_pipeline(
+            gpu.device(),
+            "ui_shadow_depth_always",
+            &shadow_pipeline_layout,
+            &shadow_module,
+            target_format,
+            Some(depth_state(depth_format, wgpu::CompareFunction::Always)),
         );
 
         let image_pipeline_layout =
@@ -262,7 +304,15 @@ impl UiPipelineRes {
             &image_pipeline_layout,
             &image_module,
             target_format,
-            Some(depth_format),
+            Some(depth_state(depth_format, wgpu::CompareFunction::LessEqual)),
+        );
+        let image_depth_always_pipeline = create_ui_pipeline(
+            gpu.device(),
+            "ui_image_depth_always",
+            &image_pipeline_layout,
+            &image_module,
+            target_format,
+            Some(depth_state(depth_format, wgpu::CompareFunction::Always)),
         );
 
         let sampler = gpu.device().create_sampler(&wgpu::SamplerDescriptor {
@@ -284,6 +334,10 @@ impl UiPipelineRes {
             text_depth_pipeline,
             shadow_depth_pipeline,
             image_depth_pipeline,
+            rect_depth_always_pipeline,
+            text_depth_always_pipeline,
+            shadow_depth_always_pipeline,
+            image_depth_always_pipeline,
             view_bg_layout,
             text_bg_layout,
             sampler,

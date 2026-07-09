@@ -718,7 +718,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("using System;");
             sb.AppendLine("using System.Collections.Generic;");
             sb.AppendLine("using System.Runtime.CompilerServices;");
-            sb.AppendLine("using System.Runtime.InteropServices;");
             sb.AppendLine("using Acacia.Engine;");
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Engine.Generated");
@@ -771,31 +770,8 @@ namespace Acacia.SourceGenerator
 
         private static void EmitFfiDeclarations(StringBuilder sb)
         {
-            sb.AppendLine("        // -------- FFI signatures (mirror acacia-net/FFI_CONTRACT.md) --------");
-            // W7: net symbols live in `libacacia_net.so` (the cdylib produced by
-            // `acacia-net` when its `ffi` feature is on), not in the runtime
-            // aggregate `acacia_ffi`. The resolver falls back to the main-program
-            // handle so production-runtime hosts still resolve.
-            sb.AppendLine("        private const string NetLibName = \"acacia_net\";");
-            sb.AppendLine();
-            sb.AppendLine("        [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]");
-            sb.AppendLine("        private static extern uint acacia_net_register_send(ulong type_id, byte channel);");
-            sb.AppendLine();
-            sb.AppendLine("        [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]");
-            sb.AppendLine("        private static extern uint acacia_net_register_recv(ulong type_id, byte channel);");
-            sb.AppendLine();
-            sb.AppendLine("        [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]");
-            sb.AppendLine("        private static extern unsafe uint acacia_net_send_bytes(");
-            sb.AppendLine("            ulong conn, ulong type_id, byte channel, byte* bytes_ptr, int bytes_len);");
-            sb.AppendLine();
-            sb.AppendLine("        [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]");
-            sb.AppendLine("        private static extern unsafe uint acacia_net_broadcast_bytes(");
-            sb.AppendLine("            ulong type_id, byte channel, byte* bytes_ptr, int bytes_len);");
-            sb.AppendLine();
-            sb.AppendLine("        [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]");
-            sb.AppendLine("        private static extern unsafe uint acacia_net_rpc_send(");
-            sb.AppendLine("            ulong type_id, byte target_kind, ulong target_conn,");
-            sb.AppendLine("            byte* bytes_ptr, int bytes_len);");
+            sb.AppendLine("        // Generated send helpers route through Acacia.Engine.Network so");
+            sb.AppendLine("        // the active NetSession backend owns native/web transport choice.");
         }
 
         private static void EmitRegistrationTables(
@@ -984,26 +960,9 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine($"                encodeBufferHint: 1024);");
             }
             sb.AppendLine();
-            sb.AppendLine("            // The native side ignores the registration calls until the NetPlugin");
-            sb.AppendLine("            // is installed; the calls become a no-op there until then. Either");
-            sb.AppendLine("            // outcome (success or net_status::NetMissing) is acceptable at this");
-            sb.AppendLine("            // bootstrap point. Note: NetTypeRegistry.Register above already calls");
-            sb.AppendLine("            // acacia_net_register_send for each [NetMessage]; this loop ensures");
-            sb.AppendLine("            // the receive side is materialized for RPC marker types too.");
-            sb.AppendLine("            //");
-            sb.AppendLine("            // W8.5 A1: swallow the loader exceptions when the native cdylib");
-            sb.AppendLine("            // is not available (typical for `dotnet test` hosts; the engine");
-            sb.AppendLine("            // runtime loads it).");
-            sb.AppendLine("            try");
-            sb.AppendLine("            {");
-            sb.AppendLine("                foreach (MessageEntry m in Messages)");
-            sb.AppendLine("                {");
-            sb.AppendLine("                    _ = acacia_net_register_send(m.TypeId, m.DefaultChannel);");
-            sb.AppendLine("                    _ = acacia_net_register_recv(m.TypeId, m.DefaultChannel);");
-            sb.AppendLine("                }");
-            sb.AppendLine("            }");
-            sb.AppendLine("            catch (global::System.DllNotFoundException) { }");
-            sb.AppendLine("            catch (global::System.EntryPointNotFoundException) { }");
+            sb.AppendLine("            // Transport registration is session-owned. NetSession registers");
+            sb.AppendLine("            // send and receive type ids against whichever explicit backend");
+            sb.AppendLine("            // is active when Network.Send<T> or Network.OnMessage<T> runs.");
             sb.AppendLine("        }");
         }
 
@@ -1016,23 +975,17 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine($"        /// <summary>");
                 sb.AppendLine($"        /// Encode + transmit <see cref=\"{m.FullyQualifiedName}\"/> via the raw-bytes FFI path.");
                 sb.AppendLine($"        /// </summary>");
-                sb.AppendLine($"        public static unsafe uint Send(ulong connection, in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})");
+                sb.AppendLine($"        internal static uint Send(ulong connection, in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})");
                 sb.AppendLine("        {");
                 sb.AppendLine($"            byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in message);");
-                sb.AppendLine("            fixed (byte* p = bytes)");
-                sb.AppendLine("            {");
-                sb.AppendLine($"                return acacia_net_send_bytes(connection, global::Acacia.Engine.Generated.{helperName}.MessageTypeId, channel, p, bytes.Length);");
-                sb.AppendLine("            }");
+                sb.AppendLine($"            return global::Acacia.Engine.Network.SendRaw(new global::Acacia.Engine.ClientId(connection), global::Acacia.Engine.Generated.{helperName}.MessageTypeId, (global::Acacia.Engine.ChannelKind)channel, bytes);");
                 sb.AppendLine("        }");
                 sb.AppendLine();
                 sb.AppendLine($"        /// <summary>Broadcast <see cref=\"{m.FullyQualifiedName}\"/> to all peers.</summary>");
-                sb.AppendLine($"        public static unsafe uint Broadcast(in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})");
+                sb.AppendLine($"        internal static uint Broadcast(in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})");
                 sb.AppendLine("        {");
                 sb.AppendLine($"            byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in message);");
-                sb.AppendLine("            fixed (byte* p = bytes)");
-                sb.AppendLine("            {");
-                sb.AppendLine($"                return acacia_net_broadcast_bytes(global::Acacia.Engine.Generated.{helperName}.MessageTypeId, channel, p, bytes.Length);");
-                sb.AppendLine("            }");
+                sb.AppendLine($"            return global::Acacia.Engine.Network.BroadcastRaw(global::Acacia.Engine.Generated.{helperName}.MessageTypeId, (global::Acacia.Engine.ChannelKind)channel, bytes);");
                 sb.AppendLine("        }");
                 sb.AppendLine();
             }
@@ -1042,10 +995,8 @@ namespace Acacia.SourceGenerator
         {
             sb.AppendLine("        // -------- per-RPC dispatchers --------");
             sb.AppendLine("        // Each [ServerRpc] / [ClientRpc] method produces an internal helper that");
-            sb.AppendLine("        // bincode-encodes its parameters and forwards the bytes through the");
-            sb.AppendLine("        // acacia_net_rpc_send FFI stub. The public RpcTarget enum is not");
-            sb.AppendLine("        // the FFI discriminant: the ABI accepts Single=0, All=1 and");
-            sb.AppendLine("        // rejects Owner/Others unless the managed call site resolves them.");
+            sb.AppendLine("        // bincode-encodes its parameters and forwards the bytes through");
+            sb.AppendLine("        // Network.SendRpcRaw so the active session backend owns transport.");
             foreach (NetworkScriptInfo s in scripts)
             {
                 foreach (RpcMethodInfo r in s.RpcMethods)
@@ -1063,7 +1014,7 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine($"        /// Dispatch the {(r.Direction == RpcDirection.ServerRpc ? "ServerRpc" : "ClientRpc")} <c>{r.MethodName}</c>");
                     sb.AppendLine($"        /// declared on <see cref=\"{s.FullyQualifiedName}\"/> over the FFI.");
                     sb.AppendLine($"        /// </summary>");
-                    sb.AppendLine($"        public static unsafe uint {fnName}({paramSig}{commaIfArgs}{targetParam})");
+                    sb.AppendLine($"        internal static uint {fnName}({paramSig}{commaIfArgs}{targetParam})");
                     sb.AppendLine("        {");
                     sb.AppendLine("            BincodeWriter w = new BincodeWriter(64);");
                     foreach (RpcParameterInfo p in r.Parameters)
@@ -1075,17 +1026,14 @@ namespace Acacia.SourceGenerator
                     {
                         sb.AppendLine("            byte ffiTargetKind = ToFfiClientRpcTarget(targetKind, targetConn);");
                     }
-                    sb.AppendLine("            fixed (byte* p = bytes)");
-                    sb.AppendLine("            {");
                     if (r.Direction == RpcDirection.ClientRpc)
                     {
-                        sb.AppendLine($"                return acacia_net_rpc_send(0x{r.DispatchId:X16}UL, ffiTargetKind, targetConn, p, bytes.Length);");
+                        sb.AppendLine($"            return global::Acacia.Engine.Network.SendRpcRaw(0x{r.DispatchId:X16}UL, ffiTargetKind, targetConn, bytes);");
                     }
                     else
                     {
-                        sb.AppendLine($"                return acacia_net_rpc_send(0x{r.DispatchId:X16}UL, /*Server=*/0, serverConn, p, bytes.Length);");
+                        sb.AppendLine($"            return global::Acacia.Engine.Network.SendRpcRaw(0x{r.DispatchId:X16}UL, /*Server=*/0, serverConn, bytes);");
                     }
-                    sb.AppendLine("            }");
                     sb.AppendLine("        }");
                     sb.AppendLine();
                 }

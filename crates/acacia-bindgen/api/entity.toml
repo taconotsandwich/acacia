@@ -5,6 +5,15 @@ params = []
 doc = "Create a new entity and return its handle."
 
 [[functions]]
+name = "acacia_entity_create_batch"
+returns = "StatusCode"
+params = [
+    { name = "out_entities", type = "*mut Entity" },
+    { name = "count", type = "usize" },
+]
+doc = "Create a batch of new entities and write their handles into the caller-provided buffer."
+
+[[functions]]
 name = "acacia_entity_destroy"
 returns = "StatusCode"
 params = [
@@ -13,12 +22,32 @@ params = [
 doc = "Destroy an entity. Returns EntityDead if already dead."
 
 [[functions]]
+name = "acacia_entity_destroy_batch"
+returns = "StatusCode"
+params = [
+    { name = "entities", type = "*const Entity" },
+    { name = "statuses", type = "*mut StatusCode" },
+    { name = "count", type = "usize" },
+]
+doc = "Destroy a batch of entities, returning per-entity statuses when requested."
+
+[[functions]]
 name = "acacia_entity_is_alive"
 returns = "bool"
 params = [
     { name = "entity", type = "Entity" },
 ]
 doc = "Check whether an entity is still alive."
+
+[[functions]]
+name = "acacia_entity_is_alive_batch"
+returns = "StatusCode"
+params = [
+    { name = "entities", type = "*const Entity" },
+    { name = "out_values", type = "*mut bool" },
+    { name = "count", type = "usize" },
+]
+doc = "Check whether each entity in a batch is still alive."
 
 [[functions]]
 name = "acacia_entity_get_tag"

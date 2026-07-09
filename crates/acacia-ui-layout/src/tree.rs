@@ -48,6 +48,10 @@ impl LayoutTree {
         node
     }
 
+    pub fn set_root(&mut self, node: taffy::NodeId) {
+        self.root = Some(node);
+    }
+
     pub fn add_child(&mut self, parent: taffy::NodeId, child: taffy::NodeId) {
         self.inner
             .add_child(parent, child)
@@ -92,14 +96,37 @@ impl LayoutTree {
     }
 
     pub fn compute(&mut self, width: f32, height: f32) {
+        self.compute_with_measure(width, height, |_, _, _, _, _| taffy::Size::ZERO);
+    }
+
+    /// Compute layout, sizing leaf nodes via `measure_fn`. The closure receives
+    /// taffy's standard measure arguments (known dimensions, available space,
+    /// node id, node context, style) and returns the leaf's size. Text leaves
+    /// shape themselves at the candidate width through this hook; non-text
+    /// leaves return `Size::ZERO`.
+    ///
+    /// The text crate provides the closure (acacia-ui-layout must not depend on
+    /// it); the node context carried per leaf is [`UiNodeData`], so the closure
+    /// can map a measured node back to its DOM index.
+    pub fn compute_with_measure<F>(&mut self, width: f32, height: f32, measure_fn: F)
+    where
+        F: FnMut(
+            taffy::Size<Option<f32>>,
+            taffy::Size<taffy::AvailableSpace>,
+            taffy::NodeId,
+            Option<&mut UiNodeData>,
+            &taffy::Style,
+        ) -> taffy::Size<f32>,
+    {
         if let Some(root) = self.root {
             self.inner
-                .compute_layout(
+                .compute_layout_with_measure(
                     root,
                     taffy::Size {
                         width: taffy::AvailableSpace::Definite(width),
                         height: taffy::AvailableSpace::Definite(height),
                     },
+                    measure_fn,
                 )
                 .expect("compute_layout should not fail");
         }

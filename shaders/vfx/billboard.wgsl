@@ -1,6 +1,6 @@
 // CPU particle billboard shader.
 //
-// Mirrors the structure of acacia-sprite's `sprite.wgsl`:
+// Mirrors the structure of acacia-render2d's `sprite.wgsl`:
 //   Vertex slot 0 = shared unit quad (corner in [0, 1], uv in [0, 1]).
 //   Vertex slot 1 = per-instance ParticleInstance3D (see src/instance.rs).
 //   Group 0 binding 0 = view uniform (view-projection + camera basis).

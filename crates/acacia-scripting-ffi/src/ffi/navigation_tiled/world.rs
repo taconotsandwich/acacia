@@ -1,0 +1,62 @@
+use acacia_navigation::NavigationWorld;
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+
+use super::{ffi_bool, registry, FFI_ERROR, FFI_TRUE};
+
+/// Register the tiled navmesh identified by `handle` with the world's
+/// [`NavigationWorld`] so spawned [`acacia_navigation::NavMeshAgent`]s of
+/// `agent_type_id` pathfind against it. The handle registry and the
+/// navigation world share the same `Arc<TiledNavMesh>`, so tile load/unload
+/// events made through the FFI are visible to ECS agents on the next tick.
+///
+/// Returns `true` on success, `false` if the handle is invalid or no
+/// `NavigationWorld` resource is available in the world.
+#[no_mangle]
+pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_handle: u64) -> u8 {
+    if tiled_handle == 0 {
+        set_last_error("tiled_handle must not be zero");
+        return FFI_ERROR;
+    }
+    let Some(tiled) = registry::tiled(tiled_handle) else {
+        set_last_error("tiled navmesh handle not found in registry");
+        return FFI_ERROR;
+    };
+    match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld>() {
+        Some(nav) => {
+            nav.register_tiled_navmesh(agent_type_id, tiled);
+            FFI_TRUE
+        }
+        None => {
+            set_last_error("NavigationWorld resource not found");
+            FFI_ERROR
+        }
+    }) {
+        Some(ok) => ok,
+        None => {
+            set_last_error("no world pointer set");
+            FFI_ERROR
+        }
+    }
+}
+
+/// Unregister the tiled navmesh previously registered for `agent_type_id`
+/// via [`acacia_nav_world_register_tiled`]. Returns `true` if an entry was
+/// removed, `false` if no tiled navmesh was registered for that agent type
+/// or no `NavigationWorld` is available.
+#[no_mangle]
+pub extern "C" fn acacia_nav_world_unregister_tiled(agent_type_id: u32) -> u8 {
+    match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld>() {
+        Some(nav) => ffi_bool(nav.unregister_tiled_navmesh(agent_type_id).is_some()),
+        None => {
+            set_last_error("NavigationWorld resource not found");
+            FFI_ERROR
+        }
+    }) {
+        Some(removed) => removed,
+        None => {
+            set_last_error("no world pointer set");
+            FFI_ERROR
+        }
+    }
+}

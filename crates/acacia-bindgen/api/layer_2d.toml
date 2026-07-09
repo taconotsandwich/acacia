@@ -9,6 +9,7 @@ fields = [
 
 [[functions]]
 name = "acacia_entity_get_layers_2d"
+package = "acacia-physics2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -18,6 +19,7 @@ doc = "Read the entity's `Layers2D` component."
 
 [[functions]]
 name = "acacia_entity_set_layers_2d"
+package = "acacia-physics2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

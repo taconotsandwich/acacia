@@ -1,5 +1,3 @@
-use std::io::{Cursor, Read};
-
 use acacia_core::AssetId;
 use uuid::Uuid;
 
@@ -31,9 +29,14 @@ impl GroupCompression {
         match self {
             GroupCompression::None => Ok(data.to_vec()),
             GroupCompression::Lz4 => Ok(lz4_flex::compress_prepend_size(data)),
+            #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
             GroupCompression::Zstd => {
-                zstd::encode_all(Cursor::new(data), 3).map_err(AssetRegistryError::Io)
+                zstd::encode_all(std::io::Cursor::new(data), 3).map_err(AssetRegistryError::Io)
             }
+            #[cfg(not(all(not(target_arch = "wasm32"), feature = "zstd")))]
+            GroupCompression::Zstd => Err(AssetRegistryError::Import(
+                "zstd compression is not enabled for this build".to_string(),
+            )),
         }
     }
 
@@ -70,8 +73,11 @@ impl GroupCompression {
                 }
                 Ok(out)
             }
+            #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
             GroupCompression::Zstd => {
-                let mut decoder = zstd::stream::read::Decoder::new(Cursor::new(data))
+                use std::io::Read;
+
+                let mut decoder = zstd::stream::read::Decoder::new(std::io::Cursor::new(data))
                     .map_err(AssetRegistryError::Io)?;
                 let limit = expected_size.checked_add(1).ok_or_else(|| {
                     AssetRegistryError::Import("asset size limit overflow".to_string())
@@ -92,6 +98,10 @@ impl GroupCompression {
                 }
                 Ok(out)
             }
+            #[cfg(not(all(not(target_arch = "wasm32"), feature = "zstd")))]
+            GroupCompression::Zstd => Err(AssetRegistryError::Import(
+                "zstd-compressed asset groups are not enabled for this build".to_string(),
+            )),
         }
     }
 }
@@ -379,6 +389,7 @@ mod tests {
         assert_eq!(extracted, data);
     }
 
+    #[cfg(all(not(target_arch = "wasm32"), feature = "zstd"))]
     #[test]
     fn round_trip_zstd_compression() {
         let id = make_id();

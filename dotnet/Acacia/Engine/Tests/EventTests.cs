@@ -2,6 +2,7 @@ using Acacia.Engine;
 using static global::Acacia.Engine.Events;
 using EventBus_TestEvent = global::Acacia.Engine.EventBus<Acacia.Engine.Tests.TestEvent>;
 using EventBus_OtherEvent = global::Acacia.Engine.EventBus<Acacia.Engine.Tests.OtherEvent>;
+using EventBus_ReferenceEvent = global::Acacia.Engine.EventBus<Acacia.Engine.Tests.ReferenceEvent>;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -16,6 +17,11 @@ public struct OtherEvent
     public string Name;
 }
 
+public sealed class ReferenceEvent
+{
+    public string Name { get; init; } = string.Empty;
+}
+
 public sealed class TestEventHandler : AcaciaScript, IHandle<TestEvent>
 {
     public int Count { get; private set; }
@@ -28,6 +34,19 @@ public sealed class TestEventHandler : AcaciaScript, IHandle<TestEvent>
     }
 }
 
+public sealed class ReferenceEventHandler : AcaciaScript, IHandle<ReferenceEvent>
+{
+    public int Count { get; private set; }
+
+    public ReferenceEvent? LastEvent { get; private set; }
+
+    public void Handle(ReferenceEvent e)
+    {
+        Count++;
+        LastEvent = e;
+    }
+}
+
 public class EventTests
 {
     public EventTests()
@@ -36,6 +55,7 @@ public class EventTests
         Events.ClearForTests();
         EventBus_TestEvent.Clear();
         EventBus_OtherEvent.Clear();
+        EventBus_ReferenceEvent.Clear();
     }
 
     private static TestEventHandler AttachHandler(ulong entityBits)
@@ -301,6 +321,22 @@ public class EventTests
         Assert.Equal(new System.Numerics.Vector3(1f, 2f, 3f), events[0].Position);
         Assert.Equal(new System.Numerics.Vector3(0f, 1f, 0f), events[0].Normal);
         Assert.Null(events[0].CollidedNode);
+    }
+
+    [Fact]
+    public void ReferenceEvents_AreReadableAndDispatched()
+    {
+        var handler = new ReferenceEventHandler();
+        var sent = new ReferenceEvent { Name = "ui-click" };
+
+        Send(sent);
+        Swap();
+
+        var events = Read<ReferenceEvent>();
+        Assert.Equal(1, events.Count);
+        Assert.Same(sent, events[0]);
+        Assert.Equal(1, handler.Count);
+        Assert.Same(sent, handler.LastEvent);
     }
 
     [Fact]

@@ -1,0 +1,437 @@
+use std::{
+    collections::{HashMap, HashSet},
+    sync::OnceLock,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EnginePackageKind {
+    Required,
+    Optional,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EnginePackageDomain {
+    Core,
+    Editor,
+    Feature,
+    BuildFoundation,
+    Platform,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BundleArtifact {
+    Cli,
+    ManagedEngine,
+    ManagedEditor,
+    EditorShell,
+    Launcher,
+}
+
+impl BundleArtifact {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Cli => "cli",
+            Self::ManagedEngine => "managed-engine",
+            Self::ManagedEditor => "managed-editor",
+            Self::EditorShell => "editor-shell",
+            Self::Launcher => "launcher",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EnginePackageSpec {
+    pub id: &'static str,
+    pub display_name: &'static str,
+    pub description: &'static str,
+    pub kind: EnginePackageKind,
+    pub domain: EnginePackageDomain,
+    pub requires: &'static [&'static str],
+    pub crates: &'static [&'static str],
+    pub bundle_artifacts: &'static [BundleArtifact],
+    pub runtime_features: &'static [&'static str],
+    pub import_features: &'static [&'static str],
+    pub scripting_features: &'static [&'static str],
+    pub scripting_ffi_features: &'static [&'static str],
+    pub editor_features: &'static [&'static str],
+    pub editor_manifest_features: &'static [&'static str],
+    pub editor_runtime_features: &'static [&'static str],
+    pub editor_shell_features: &'static [&'static str],
+    pub runtime_feature_entries: &'static [&'static str],
+    pub import_feature_entries: &'static [&'static str],
+    pub scripting_feature_entries: &'static [&'static str],
+    pub scripting_ffi_feature_entries: &'static [&'static str],
+    pub editor_feature_entries: &'static [&'static str],
+    pub editor_manifest_feature_entries: &'static [&'static str],
+    pub editor_runtime_feature_entries: &'static [&'static str],
+    pub editor_shell_feature_entries: &'static [&'static str],
+}
+
+const CATALOG_TOML: &str = include_str!("../catalog/packages.toml");
+const ENGINE_PACKAGE_CATALOG_SCHEMA: u32 = 1;
+
+#[derive(Debug, serde::Deserialize)]
+struct EnginePackageCatalogFile {
+    schema: u32,
+    packages: Vec<RawEnginePackageSpec>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct RawEnginePackageSpec {
+    id: String,
+    display_name: String,
+    description: String,
+    kind: String,
+    domain: String,
+    #[serde(default)]
+    requires: Vec<String>,
+    #[serde(default)]
+    crates: Vec<String>,
+    #[serde(default)]
+    bundle_artifacts: Vec<String>,
+    #[serde(default)]
+    runtime_features: Vec<String>,
+    #[serde(default)]
+    import_features: Vec<String>,
+    #[serde(default)]
+    scripting_features: Vec<String>,
+    #[serde(default)]
+    scripting_ffi_features: Vec<String>,
+    #[serde(default)]
+    editor_features: Vec<String>,
+    #[serde(default)]
+    editor_manifest_features: Vec<String>,
+    #[serde(default)]
+    editor_runtime_features: Vec<String>,
+    #[serde(default)]
+    editor_shell_features: Vec<String>,
+    #[serde(default)]
+    runtime_feature_entries: Vec<String>,
+    #[serde(default)]
+    import_feature_entries: Vec<String>,
+    #[serde(default)]
+    scripting_feature_entries: Vec<String>,
+    #[serde(default)]
+    scripting_ffi_feature_entries: Vec<String>,
+    #[serde(default)]
+    editor_feature_entries: Vec<String>,
+    #[serde(default)]
+    editor_manifest_feature_entries: Vec<String>,
+    #[serde(default)]
+    editor_runtime_feature_entries: Vec<String>,
+    #[serde(default)]
+    editor_shell_feature_entries: Vec<String>,
+}
+
+fn parsed_catalog() -> &'static [EnginePackageSpec] {
+    static CATALOG: OnceLock<&'static [EnginePackageSpec]> = OnceLock::new();
+    CATALOG.get_or_init(|| {
+        let file = toml::from_str::<EnginePackageCatalogFile>(CATALOG_TOML)
+            .unwrap_or_else(|err| panic!("failed to parse engine package catalog: {err}"));
+        assert_eq!(
+            file.schema, ENGINE_PACKAGE_CATALOG_SCHEMA,
+            "engine package catalog schema mismatch"
+        );
+        validate_raw_catalog(&file.packages);
+        let specs = file
+            .packages
+            .into_iter()
+            .map(|raw| {
+                let runtime_features = raw.runtime_features;
+                let import_features = fallback_features(raw.import_features, &runtime_features);
+                let scripting_features =
+                    fallback_features(raw.scripting_features, &runtime_features);
+                let scripting_ffi_features =
+                    fallback_features(raw.scripting_ffi_features, &runtime_features);
+                let editor_features = raw.editor_features;
+                let editor_manifest_features =
+                    fallback_features(raw.editor_manifest_features, &editor_features);
+                let editor_runtime_features =
+                    fallback_features(raw.editor_runtime_features, &editor_features);
+                let editor_shell_features =
+                    fallback_features(raw.editor_shell_features, &editor_features);
+                EnginePackageSpec {
+                    id: leak_string(raw.id),
+                    display_name: leak_string(raw.display_name),
+                    description: leak_string(raw.description),
+                    kind: parse_package_kind(&raw.kind),
+                    domain: parse_package_domain(&raw.domain),
+                    requires: leak_string_slice(raw.requires),
+                    crates: leak_string_slice(raw.crates),
+                    bundle_artifacts: leak_bundle_artifact_slice(raw.bundle_artifacts),
+                    runtime_features: leak_string_slice(runtime_features),
+                    import_features: leak_string_slice(import_features),
+                    scripting_features: leak_string_slice(scripting_features),
+                    scripting_ffi_features: leak_string_slice(scripting_ffi_features),
+                    editor_features: leak_string_slice(editor_features),
+                    editor_manifest_features: leak_string_slice(editor_manifest_features),
+                    editor_runtime_features: leak_string_slice(editor_runtime_features),
+                    editor_shell_features: leak_string_slice(editor_shell_features),
+                    runtime_feature_entries: leak_string_slice(raw.runtime_feature_entries),
+                    import_feature_entries: leak_string_slice(raw.import_feature_entries),
+                    scripting_feature_entries: leak_string_slice(raw.scripting_feature_entries),
+                    scripting_ffi_feature_entries: leak_string_slice(
+                        raw.scripting_ffi_feature_entries,
+                    ),
+                    editor_feature_entries: leak_string_slice(raw.editor_feature_entries),
+                    editor_manifest_feature_entries: leak_string_slice(
+                        raw.editor_manifest_feature_entries,
+                    ),
+                    editor_runtime_feature_entries: leak_string_slice(
+                        raw.editor_runtime_feature_entries,
+                    ),
+                    editor_shell_feature_entries: leak_string_slice(
+                        raw.editor_shell_feature_entries,
+                    ),
+                }
+            })
+            .collect::<Vec<_>>();
+        Box::leak(specs.into_boxed_slice())
+    })
+}
+
+/// Crate names permitted to be listed in more than one engine package's
+/// `crates` ownership list. Kept to genuinely shared-domain crates (e.g. a
+/// mesh crate consumed by both the 2D and 3D render packages).
+pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &[
+    "acacia-mesh",
+    "acacia-physics",
+    "acacia-vfx",
+    "acacia-navigation",
+    "acacia-window",
+    "acacia-winit",
+];
+
+fn validate_raw_catalog(packages: &[RawEnginePackageSpec]) {
+    let mut ids = HashSet::new();
+    for package in packages {
+        assert!(
+            ids.insert(package.id.as_str()),
+            "duplicate engine package id {}",
+            package.id
+        );
+        assert!(
+            is_valid_package_id(&package.id),
+            "invalid engine package id {}",
+            package.id
+        );
+    }
+    for package in packages {
+        for dep in &package.requires {
+            assert!(
+                ids.contains(dep.as_str()),
+                "engine package {} requires unknown package {}",
+                package.id,
+                dep
+            );
+        }
+    }
+    let mut crate_owners: HashMap<&str, &str> = HashMap::new();
+    for package in packages {
+        let mut owned_in_package = HashSet::new();
+        for owned in &package.crates {
+            assert!(
+                owned_in_package.insert(owned.as_str()),
+                "engine package {} lists crate {} more than once",
+                package.id,
+                owned
+            );
+            match crate_owners.get(owned.as_str()) {
+                Some(existing_owner) => {
+                    assert!(
+                        ALLOWED_SHARED_CRATES.contains(&owned.as_str()),
+                        "crate {} is owned by both {} and {}, but is not in ALLOWED_SHARED_CRATES",
+                        owned,
+                        existing_owner,
+                        package.id
+                    );
+                }
+                None => {
+                    crate_owners.insert(owned.as_str(), package.id.as_str());
+                }
+            }
+        }
+    }
+}
+
+fn leak_string(value: String) -> &'static str {
+    Box::leak(value.into_boxed_str())
+}
+
+fn leak_string_slice(values: Vec<String>) -> &'static [&'static str] {
+    let values = values.into_iter().map(leak_string).collect::<Vec<_>>();
+    Box::leak(values.into_boxed_slice())
+}
+
+fn leak_bundle_artifact_slice(values: Vec<String>) -> &'static [BundleArtifact] {
+    let values = values
+        .into_iter()
+        .map(|value| parse_bundle_artifact(&value))
+        .collect::<Vec<_>>();
+    Box::leak(values.into_boxed_slice())
+}
+
+fn fallback_features(values: Vec<String>, fallback: &[String]) -> Vec<String> {
+    if values.is_empty() {
+        fallback.to_vec()
+    } else {
+        values
+    }
+}
+
+fn parse_package_kind(value: &str) -> EnginePackageKind {
+    match value {
+        "required" => EnginePackageKind::Required,
+        "optional" => EnginePackageKind::Optional,
+        other => panic!("unknown engine package kind {other}"),
+    }
+}
+
+fn parse_package_domain(value: &str) -> EnginePackageDomain {
+    match value {
+        "core" => EnginePackageDomain::Core,
+        "editor" => EnginePackageDomain::Editor,
+        "feature" => EnginePackageDomain::Feature,
+        "build-foundation" => EnginePackageDomain::BuildFoundation,
+        "platform" => EnginePackageDomain::Platform,
+        other => panic!("unknown engine package domain {other}"),
+    }
+}
+
+fn parse_bundle_artifact(value: &str) -> BundleArtifact {
+    match value {
+        "cli" => BundleArtifact::Cli,
+        "managed-engine" => BundleArtifact::ManagedEngine,
+        "managed-editor" => BundleArtifact::ManagedEditor,
+        "editor-shell" => BundleArtifact::EditorShell,
+        "launcher" => BundleArtifact::Launcher,
+        other => panic!("unknown bundle artifact {other}"),
+    }
+}
+
+fn is_valid_package_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .chars()
+            .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-')
+}
+
+pub fn catalog() -> &'static [EnginePackageSpec] {
+    parsed_catalog()
+}
+
+pub fn package_spec(id: &str) -> Option<&'static EnginePackageSpec> {
+    catalog().iter().find(|spec| spec.id == id)
+}
+
+pub fn catalog_hash() -> String {
+    let mut hash = 0xcbf29ce484222325_u64;
+    for spec in catalog() {
+        feed_hash(&mut hash, spec.id);
+        feed_hash(&mut hash, spec.display_name);
+        feed_hash(&mut hash, spec.description);
+        feed_hash(&mut hash, engine_package_kind_token(spec.kind));
+        feed_hash(&mut hash, engine_package_domain_token(spec.domain));
+        for required in spec.requires {
+            feed_hash(&mut hash, required);
+        }
+        feed_hash(&mut hash, "|");
+        for owned in spec.crates {
+            feed_hash(&mut hash, owned);
+        }
+        feed_hash(&mut hash, "|");
+        for artifact in spec.bundle_artifacts {
+            feed_hash(&mut hash, artifact.as_str());
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.runtime_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.import_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.scripting_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.scripting_ffi_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.editor_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.editor_manifest_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.editor_runtime_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.editor_shell_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.runtime_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.import_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.scripting_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.scripting_ffi_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.editor_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.editor_manifest_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.editor_runtime_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.editor_shell_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "\n");
+    }
+    format!("{hash:016x}")
+}
+
+fn feed_hash(hash: &mut u64, text: &str) {
+    for byte in text.bytes() {
+        *hash ^= u64::from(byte);
+        *hash = hash.wrapping_mul(0x100000001b3);
+    }
+}
+
+fn engine_package_kind_token(kind: EnginePackageKind) -> &'static str {
+    match kind {
+        EnginePackageKind::Required => "required",
+        EnginePackageKind::Optional => "optional",
+    }
+}
+
+fn engine_package_domain_token(domain: EnginePackageDomain) -> &'static str {
+    match domain {
+        EnginePackageDomain::Core => "core",
+        EnginePackageDomain::Editor => "editor",
+        EnginePackageDomain::Feature => "feature",
+        EnginePackageDomain::BuildFoundation => "build-foundation",
+        EnginePackageDomain::Platform => "platform",
+    }
+}

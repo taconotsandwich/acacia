@@ -3,10 +3,14 @@
 //! preserved; only the authored configuration fields must match.
 
 use acacia_app::App;
+use acacia_core::Entity;
+use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_navigation::{
     NavMeshAgent, NavMeshObstacle, NavMeshSurface, NavigationPlugin, ObstacleShape, OffMeshLink,
 };
-use acacia_node::{load_node, save_node, to_toml_string, NodeComponentRegistry, NodePlugin};
+use acacia_node::{
+    load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
+};
 use glam::Vec3;
 use smallvec::SmallVec;
 use uuid::Uuid;
@@ -18,12 +22,23 @@ fn make_app() -> App {
     app
 }
 
+/// Spawn a 3D node entity with a stable id, stamping the authoritative
+/// `NodeDimension::D3` marker and its matching `LocalTransform3D` so the entity
+/// satisfies `save_node`'s marker-driven serialization, mirroring `create_node`.
+fn spawn_3d_node(app: &mut App) -> Entity {
+    let entity = app.world.spawn();
+    app.world.assign_id(entity);
+    app.world.add_component(entity, NodeDimension::D3);
+    app.world
+        .add_component(entity, LocalTransform3D::identity());
+    entity
+}
+
 #[test]
 fn nav_mesh_surface_roundtrips_through_toml() {
     let mut app = make_app();
 
-    let entity = app.world.spawn();
-    app.world.assign_id(entity);
+    let entity = spawn_3d_node(&mut app);
     app.world.add_component(
         entity,
         NavMeshSurface {
@@ -68,8 +83,7 @@ fn nav_mesh_surface_roundtrips_through_toml() {
 fn nav_mesh_agent_roundtrips_through_toml() {
     let mut app = make_app();
 
-    let entity = app.world.spawn();
-    app.world.assign_id(entity);
+    let entity = spawn_3d_node(&mut app);
     let mut agent = NavMeshAgent::default();
     agent.agent_type_id = 7;
     agent.speed = 2.25;
@@ -124,8 +138,7 @@ fn nav_mesh_agent_roundtrips_through_toml() {
 fn nav_mesh_obstacle_roundtrips_through_toml() {
     let mut app = make_app();
 
-    let entity = app.world.spawn();
-    app.world.assign_id(entity);
+    let entity = spawn_3d_node(&mut app);
     app.world.add_component(
         entity,
         NavMeshObstacle {
@@ -179,8 +192,7 @@ fn nav_mesh_obstacle_roundtrips_through_toml() {
 fn off_mesh_link_roundtrips_through_toml() {
     let mut app = make_app();
 
-    let entity = app.world.spawn();
-    app.world.assign_id(entity);
+    let entity = spawn_3d_node(&mut app);
     app.world.add_component(
         entity,
         OffMeshLink {

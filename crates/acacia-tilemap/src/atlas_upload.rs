@@ -1,9 +1,9 @@
 //! Tileset-atlas GPU upload bridge.
 //!
-//! Mirrors `acacia_sprite::atlas_upload::upload_sprite_atlas_textures_system`
+//! Mirrors `acacia_render2d::atlas_upload::upload_sprite_atlas_textures_system`
 //! but walks `Tilemap` entities. Tileset atlases reference the same
 //! `TextureAtlas` type as sprite atlases and share the
-//! [`SpriteAtlasTextures`](acacia_sprite::SpriteAtlasTextures) side-table
+//! [`SpriteAtlasTextures`](acacia_render2d::SpriteAtlasTextures) side-table
 //! cache resource, so the tilemap render path can look up uploaded
 //! textures by atlas asset id without duplicating the cache.
 //!
@@ -18,7 +18,7 @@ use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_image::Image;
 use acacia_loader::{AssetServer, Handle};
-use acacia_sprite::{atlas_upload::upload_image, SpriteAtlasTextures, TextureAtlas};
+use acacia_render2d::{atlas_upload::upload_image, SpriteAtlasTextures, TextureAtlas};
 
 use crate::tilemap::Tilemap;
 use crate::tileset::Tileset;

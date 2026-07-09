@@ -80,12 +80,46 @@ impl InputProviderRegistry {
         self.devices.clear();
     }
 
-    fn refresh_devices(&mut self) {
+    fn refresh_devices(&mut self) -> bool {
+        if devices_match_providers(&self.devices, &self.providers) {
+            return false;
+        }
         self.devices.clear();
         for provider in &self.providers {
             self.devices.extend(provider.devices().iter().cloned());
         }
+        true
     }
+}
+
+fn devices_match_providers(cached: &[DeviceInfo], providers: &[Box<dyn InputProvider>]) -> bool {
+    let mut cached = cached.iter();
+    for provider in providers {
+        for device in provider.devices() {
+            let Some(actual) = cached.next() else {
+                return false;
+            };
+            if !device_info_matches(actual, device) {
+                return false;
+            }
+        }
+    }
+    cached.next().is_none()
+}
+
+fn device_info_matches(a: &DeviceInfo, b: &DeviceInfo) -> bool {
+    a.id == b.id
+        && a.device_type == b.device_type
+        && a.name == b.name
+        && a.controls.len() == b.controls.len()
+        && a.controls
+            .iter()
+            .zip(&b.controls)
+            .all(|(a, b)| control_info_matches(a, b))
+}
+
+fn control_info_matches(a: &ControlInfo, b: &ControlInfo) -> bool {
+    a.name == b.name && a.binding_kind == b.binding_kind && a.value_type == b.value_type
 }
 
 impl Default for InputProviderRegistry {
@@ -601,6 +635,82 @@ mod tests {
         let mut provider = MockProvider::new();
         provider.set_haptics(DeviceId(0), 0.5, 0.8, 1.0);
         provider.stop_haptics(DeviceId(0));
+    }
+
+    #[test]
+    fn registry_skips_device_refresh_when_descriptors_are_unchanged() {
+        let mut registry = InputProviderRegistry::new();
+        registry.add(Box::new(MockProvider::with_keyboard_and_mouse()));
+        let cached_ptr = registry.devices.as_ptr();
+        let cached_capacity = registry.devices.capacity();
+
+        assert!(!registry.refresh_devices());
+
+        assert_eq!(registry.devices.as_ptr(), cached_ptr);
+        assert_eq!(registry.devices.capacity(), cached_capacity);
+        assert_eq!(registry.devices.len(), 2);
+    }
+
+    struct ChangingDeviceProvider {
+        devices: Vec<DeviceInfo>,
+        changed: bool,
+    }
+
+    impl ChangingDeviceProvider {
+        fn new() -> Self {
+            Self {
+                devices: vec![DeviceInfo {
+                    id: DeviceId(10),
+                    device_type: "Keyboard",
+                    name: "Keyboard".to_string(),
+                    controls: vec![ControlInfo::new("Space", ControlBindingKind::Button)],
+                }],
+                changed: false,
+            }
+        }
+    }
+
+    impl InputProvider for ChangingDeviceProvider {
+        fn poll(&mut self, _events: &mut Vec<RawInputEvent>) {
+            if self.changed {
+                return;
+            }
+            self.changed = true;
+            self.devices.push(DeviceInfo {
+                id: DeviceId(11),
+                device_type: "Mouse",
+                name: "Mouse".to_string(),
+                controls: vec![ControlInfo::new("LeftButton", ControlBindingKind::Button)],
+            });
+        }
+
+        fn devices(&self) -> &[DeviceInfo] {
+            &self.devices
+        }
+
+        fn set_haptics(
+            &mut self,
+            _device_id: DeviceId,
+            _low: f32,
+            _high: f32,
+            _duration_secs: f32,
+        ) {
+        }
+
+        fn stop_haptics(&mut self, _device_id: DeviceId) {}
+    }
+
+    #[test]
+    fn registry_refreshes_when_provider_descriptors_change() {
+        let mut registry = InputProviderRegistry::new();
+        registry.add(Box::new(ChangingDeviceProvider::new()));
+        assert_eq!(registry.devices().len(), 1);
+
+        let mut events = Vec::new();
+        registry.poll(&mut events);
+
+        assert_eq!(registry.devices().len(), 2);
+        assert_eq!(registry.devices()[1].device_type, "Mouse");
     }
 
     #[test]

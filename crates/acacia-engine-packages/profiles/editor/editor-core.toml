@@ -1,0 +1,4 @@
+schema = 1
+id = "editor-core"
+name = "Editor UI + Core"
+packages = ["acacia-editor"]

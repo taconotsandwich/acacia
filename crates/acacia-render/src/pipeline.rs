@@ -75,6 +75,16 @@ impl RenderPipeline {
         self.features.push(FeatureEntry { feature, enabled });
     }
 
+    /// Consume the pipeline, yielding every feature with its enabled
+    /// state in registration order. Lets config application carry
+    /// plugin-registered features over into a freshly built pipeline.
+    pub fn into_features(self) -> Vec<(Box<dyn RenderFeature>, bool)> {
+        self.features
+            .into_iter()
+            .map(|entry| (entry.feature, entry.enabled))
+            .collect()
+    }
+
     /// Insert a feature at a specific position.
     pub fn insert_feature(&mut self, index: usize, feature: Box<dyn RenderFeature>) {
         self.features.insert(
@@ -178,6 +188,16 @@ impl RenderPipeline {
                 produces: entry.feature.produces(),
             })
             .collect()
+    }
+
+    pub fn has_feature(&self, id: &str) -> bool {
+        self.features.iter().any(|entry| entry.feature.id() == id)
+    }
+
+    pub fn feature_index(&self, id: &str) -> Option<usize> {
+        self.features
+            .iter()
+            .position(|entry| entry.feature.id() == id)
     }
 
     /// Number of features in the pipeline.
@@ -449,6 +469,18 @@ mod tests {
         assert_eq!(info.len(), 1);
         assert_eq!(info[0].id, "opaque");
         assert!(!info[0].enabled);
+    }
+
+    #[test]
+    fn feature_id_helpers_do_not_require_full_metadata() {
+        let mut pipeline = RenderPipeline::new();
+        pipeline.add_feature(test_feature("a", vec![], vec![]));
+        pipeline.add_feature(test_feature("b", vec![], vec![]));
+
+        assert!(pipeline.has_feature("a"));
+        assert_eq!(pipeline.feature_index("b"), Some(1));
+        assert!(!pipeline.has_feature("missing"));
+        assert_eq!(pipeline.feature_index("missing"), None);
     }
 
     #[test]

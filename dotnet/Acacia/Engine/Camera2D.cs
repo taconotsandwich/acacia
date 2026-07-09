@@ -5,7 +5,7 @@ namespace Acacia.Engine;
 
 /// <summary>
 /// 2D camera component. Wraps the native <c>Camera2D</c> backed by
-/// <c>acacia_sprite::Camera2D</c>. Mirrors <see cref="Camera3D"/> for the
+/// <c>acacia_render2d::Camera2D</c>. Mirrors <c>Camera3D</c> for the
 /// 2D render pipeline.
 /// </summary>
 public sealed partial class Camera2D : Component2D
@@ -80,6 +80,98 @@ public sealed partial class Camera2D : Component2D
                 data.BackgroundColorG = value.Y;
                 data.BackgroundColorB = value.Z;
                 data.BackgroundColorA = value.W;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>How this camera clears its target before rendering.</summary>
+    public CameraClearMode ClearMode
+    {
+        get
+        {
+            unsafe
+            {
+                var mode = (CameraClearMode)ReadNativeCamera().ClearMode;
+                EnumGuards.ThrowIfUndefined(mode, nameof(ClearMode));
+                return mode;
+            }
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                data.ClearMode = (byte)value;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>Normalized viewport rectangle (x, y, width, height).</summary>
+    public CameraViewport Viewport
+    {
+        get
+        {
+            unsafe
+            {
+                return CameraViewport.FromNative(ReadNativeCamera());
+            }
+        }
+        set
+        {
+            value.Validate(nameof(value));
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                value.WriteTo(ref data);
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>Bitmask controlling which layers this camera renders.</summary>
+    public uint CullingMask
+    {
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().CullingMask;
+            }
+        }
+        set
+        {
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                data.CullingMask = value;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>RenderTexture target for this camera. Null renders to the frame target.</summary>
+    public RenderTexture? TargetTexture
+    {
+        get
+        {
+            unsafe
+            {
+                ulong handle = ReadNativeCamera().TargetTexture;
+                return handle == 0 ? null : RenderTexture.WrapBorrowed(handle);
+            }
+        }
+        set
+        {
+            unsafe
+            {
+                if (value is { CanUseAsCameraTarget: false })
+                    throw new InvalidOperationException("R32Float RenderTexture cannot be used as a camera color target.");
+
+                FfiCamera2D data = ReadNativeCamera();
+                data.TargetTexture = value?.Handle ?? 0;
                 WriteNativeCamera(data);
             }
         }

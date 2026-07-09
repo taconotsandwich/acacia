@@ -87,11 +87,42 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<InvalidEntityException>(() => node.ChildCount);
         Assert.Throws<ArgumentException>(() => World.Spawn(AssetRef<NodeAsset>.Empty));
         Assert.Throws<ArgumentException>(() => World.SpawnAsync(AssetRef<NodeAsset>.Empty));
-        Assert.Throws<ArgumentException>(() => World.CreateNode(""));
+        Assert.Throws<ArgumentException>(() => World.CreateNode("", NodeDimension.D3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => World.CreateNode((NodeDimension)99));
+        var identityPose = new NodePose(Vector3.Zero, Quaternion.Identity, Vector3.One);
+        Assert.Throws<ArgumentException>(
+            () => World.CreateNode(NodeDimension.General, new SpawnOptions { WorldPose = identityPose }));
+        Assert.Throws<ArgumentException>(
+            () => World.CreateNode("General", NodeDimension.General, new SpawnOptions { WorldPose = identityPose }));
+        Assert.Throws<ArgumentException>(
+            () => World.CreateNode(NodeDimension.D2, new SpawnOptions { WorldPose = identityPose }));
         Assert.Throws<ArgumentException>(() => World.GetNode(default));
         Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.Self));
         Assert.False(World.TryGetNode(NodeId.Empty, out _));
         Assert.Throws<ArgumentException>(() => World.GetNodesInGroup(""));
+        Node.Destroy(ReadOnlySpan<Node>.Empty);
+        Assert.Throws<ArgumentException>(() => Node.Destroy(new Node[] { null! }));
+    }
+
+    [Fact]
+    public void EntityAndNodeBulkLifecycleHelpers_AreInternalAndValidateInputs()
+    {
+        Assert.Null(typeof(EntityRef).GetMethod(
+            nameof(EntityRef.GetAliveStates),
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
+            binder: null,
+            new[] { typeof(ReadOnlySpan<EntityRef>), typeof(Span<bool>) },
+            modifiers: null));
+        Assert.Null(typeof(Node).GetMethod(
+            nameof(Node.Destroy),
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
+            binder: null,
+            new[] { typeof(ReadOnlySpan<Node>) },
+            modifiers: null));
+
+        EntityRef.GetAliveStates(ReadOnlySpan<EntityRef>.Empty, Span<bool>.Empty);
+        Assert.Throws<ArgumentException>(() =>
+            EntityRef.GetAliveStates(new EntityRef[1], Span<bool>.Empty));
     }
 
     [Fact]

@@ -126,11 +126,28 @@ impl SettingsProvider for InputSettings {
             return;
         };
 
-        // Wrap the captured sub-table back into a `[input] = { ... }` shape
-        // expected by `InputConfig::from_toml`, so the parser sees the same
-        // structure as if loading the original file directly.
+        // Wrap the captured sub-table back into the `[input]` shape expected by
+        // `InputConfig::from_toml`. ProjectSettings keeps provider fields such as
+        // `default_scheme` and `log_capacity` at the top level, so fold them into
+        // the runtime input config when the action-map table does not override
+        // them.
+        let mut input_table = map_table.clone();
+        if !input_table.contains_key("default_scheme") {
+            if let Some(scheme) = &self.default_scheme {
+                input_table.insert(
+                    "default_scheme".to_string(),
+                    toml::Value::String(scheme.clone()),
+                );
+            }
+        }
+        if !input_table.contains_key("log_capacity") {
+            input_table.insert(
+                "log_capacity".to_string(),
+                toml::Value::Integer(self.log_capacity as i64),
+            );
+        }
         let mut wrapped = toml::Table::new();
-        wrapped.insert("input".to_string(), toml::Value::Table(map_table.clone()));
+        wrapped.insert("input".to_string(), toml::Value::Table(input_table));
         let toml_str = match toml::to_string(&wrapped) {
             Ok(s) => s,
             Err(e) => {
@@ -228,6 +245,44 @@ path = "Keyboard/W"
         assert_eq!(settings.log_capacity, 64);
         let map = settings.action_map.as_ref().expect("action_map captured");
         assert!(map.contains_key("maps"), "captured [input] block has maps");
+    }
+
+    #[test]
+    fn apply_to_world_merges_top_level_provider_fields_into_input_config() {
+        let toml_text = r#"
+type = "InputSettings"
+default_scheme = "KeyboardMouse"
+log_capacity = 64
+
+[input.schemes.KeyboardMouse]
+devices = ["Keyboard", "Mouse"]
+
+[input.maps.Player.actions.Click]
+type = "Button"
+
+[[input.maps.Player.actions.Click.bindings]]
+scheme = "KeyboardMouse"
+path = "Mouse/LeftButton"
+"#;
+        let table: toml::Table = toml::from_str(toml_text).unwrap();
+        let settings = InputSettings::from_toml_table(&table).unwrap();
+
+        let mut world = World::new();
+        world.insert_resource(plugin::InputResource::new());
+
+        settings.apply_to_world(&mut world);
+
+        let resource = world
+            .get_resource::<plugin::InputResource>()
+            .expect("InputResource present");
+        assert_eq!(
+            resource.action_maps.active_scheme.as_deref(),
+            Some("KeyboardMouse")
+        );
+        assert!(
+            resource.action_maps.maps.contains_key("Player"),
+            "Player action map loaded"
+        );
     }
 
     /// Mirror of the action-map block in

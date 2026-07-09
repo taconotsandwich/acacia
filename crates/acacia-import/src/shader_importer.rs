@@ -10,6 +10,10 @@ use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, I
 pub struct ShaderImporter;
 
 impl Importer for ShaderImporter {
+    fn id(&self) -> &'static str {
+        "shader"
+    }
+
     fn extensions(&self) -> &[&str] {
         &["wgsl"]
     }

@@ -1,0 +1,8 @@
+[package]
+name = "acacia-dev-bundle"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-engine-packages = { path = "../acacia-engine-packages" }
+serde_json.workspace = true

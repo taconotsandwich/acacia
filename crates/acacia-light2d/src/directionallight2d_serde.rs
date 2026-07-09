@@ -11,7 +11,7 @@ use crate::components::DirectionalLight2D;
 use crate::serde_helpers::{bool_field, float_field};
 
 const SCHEMA_NAME: &str = "DirectionalLight2D";
-const DESCRIPTOR_KEY: &str = "acacia.light2d.DirectionalLight2D";
+const DESCRIPTOR_KEY: &str = "acacia.render2d.DirectionalLight2D";
 
 pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {
@@ -84,9 +84,10 @@ pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegist
     let mut cd = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
         SCHEMA_NAME,
-        "Directional Light 2D",
+        SCHEMA_NAME,
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires2D,
     );
     cd.fields.push(desc::FieldDescriptor::new(
         "Enabled",

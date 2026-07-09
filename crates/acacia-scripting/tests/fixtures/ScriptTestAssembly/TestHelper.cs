@@ -11,6 +11,20 @@ public static class TestHelper
         GeneratedRuntimeBootstrap.Initialize();
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "initialize_test_serialization")]
+    public static int InitializeTestSerialization()
+    {
+        try
+        {
+            EnsureGeneratedRuntime();
+            return 0;
+        }
+        catch
+        {
+            return -1;
+        }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "create_player_mover")]
     public static ulong CreatePlayerMover(float speed)
     {
@@ -91,8 +105,9 @@ public static class TestHelper
 
             return 0;
         }
-        catch
+        catch (Exception ex)
         {
+            Console.Error.WriteLine(ex);
             return -99;
         }
     }
@@ -128,8 +143,9 @@ public static class TestHelper
             var node = asset.Spawn();
             return node.IsAlive ? 0 : -3;
         }
-        catch
+        catch (Exception ex)
         {
+            Console.Error.WriteLine(ex);
             return -99;
         }
         finally

@@ -1,0 +1,49 @@
+use acacia_navigation::bake::{NavMeshBakeSettings, TiledBakeOutput};
+use acacia_navigation::AgentType;
+use acacia_scripting_core::error_buffer::set_last_error;
+
+use crate::ffi::navigation::{insert_bake_tiled_output_for_builder, FfiNavMeshBakeSettings};
+
+use super::registry;
+
+/// Bake a tile-aware navmesh through the builder. Returns a non-zero
+/// iterator handle (poll with the existing `acacia_nav_bake_tiled_count` /
+/// `_get_tile` / `_copy_bytes` exports) on success; 0 on error
+/// (last-error is set).
+#[no_mangle]
+pub extern "C" fn acacia_nav_builder_bake_tiled(
+    handle: u64,
+    settings: FfiNavMeshBakeSettings,
+    tile_size: f32,
+    agent_type_id: u32,
+) -> u64 {
+    if handle == 0 {
+        set_last_error("bake_tiled requires a valid builder handle");
+        return 0;
+    }
+    if !tile_size.is_finite() || tile_size <= 0.0 {
+        set_last_error("bake_tiled tile_size must be positive and finite");
+        return 0;
+    }
+
+    // Clone the builder under the registry lock so we release it before the
+    // (potentially long) bake runs. The bake pipeline is pure and Send so
+    // the clone is fine -- it shares no mutable state.
+    let Some(builder) = registry::clone_builder(handle) else {
+        set_last_error("nav builder handle not found in registry");
+        return 0;
+    };
+
+    let mut agent = AgentType::default();
+    agent.id = agent_type_id;
+    let bake_settings: NavMeshBakeSettings = settings.into();
+    let output: TiledBakeOutput = match builder.bake_tiled(tile_size, &agent, &bake_settings) {
+        Ok(o) => o,
+        Err(err) => {
+            set_last_error(&format!("bake_tiled failed: {err}"));
+            return 0;
+        }
+    };
+
+    insert_bake_tiled_output_for_builder(output)
+}

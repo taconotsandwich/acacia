@@ -1,10 +1,10 @@
 use acacia_ecs::World;
-use acacia_light::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::skybox::Skybox;
 use acacia_render::RenderTargetSettings;
 use acacia_render::{dispatch_indirect_draws, IndirectDrawBuffer, WgpuPassDispatcher};
+use acacia_render::{IblBrdfLut, IblDiffuseIrradiance, IblPrefilteredEnv, PREFILTER_MIP_COUNT};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::DrawLists;
@@ -527,6 +527,13 @@ impl RenderFeature for DeferredLightingFeature {
                 };
 
                 let shadow_bg = shadow_atlas_view.and_then(|atlas_view| {
+                    let Some(shadow_bg_layout) = pipeline_res.shadow_bg_layout.as_ref() else {
+                        // Device lacks cube-array / comparison-sampler support
+                        // (e.g. iOS Simulator); the shadow lighting variants were
+                        // never built, so render without point-light shadows.
+                        return None;
+                    };
+
                     let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>()
                     else {
                         tracing::warn!(
@@ -572,7 +579,7 @@ impl RenderFeature for DeferredLightingFeature {
                             .device()
                             .create_bind_group(&wgpu::BindGroupDescriptor {
                                 label: Some("shadow_data"),
-                                layout: &pipeline_res.shadow_bg_layout,
+                                layout: shadow_bg_layout,
                                 entries: &[
                                     wgpu::BindGroupEntry {
                                         binding: 0,
@@ -682,9 +689,19 @@ impl RenderFeature for DeferredLightingFeature {
                     )
                 });
 
+                // `shadow_bg` is only `Some` when `shadow_bg_layout` exists,
+                // which is the same gate that builds the shadow pipelines, so
+                // the `unwrap_or` fallbacks are belt-and-suspenders for
+                // capability-limited devices and never taken on capable ones.
                 let pipeline = match (shadow_bg.is_some(), ibl_bg.is_some()) {
-                    (true, true) => &pipeline_res.shadow_ibl_pipeline,
-                    (true, false) => &pipeline_res.shadow_pipeline,
+                    (true, true) => pipeline_res
+                        .shadow_ibl_pipeline
+                        .as_ref()
+                        .unwrap_or(&pipeline_res.ibl_pipeline),
+                    (true, false) => pipeline_res
+                        .shadow_pipeline
+                        .as_ref()
+                        .unwrap_or(&pipeline_res.pipeline),
                     (false, true) => &pipeline_res.ibl_pipeline,
                     (false, false) => &pipeline_res.pipeline,
                 };

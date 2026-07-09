@@ -4,7 +4,28 @@ namespace Acacia.Engine;
 
 internal static class ParticleEventDispatcher
 {
+    private static bool s_nativeEventsAvailable = true;
+
     internal static void DrainAndDispatch()
+    {
+        if (!s_nativeEventsAvailable)
+            return;
+
+        try
+        {
+            DrainAndDispatchNative();
+        }
+        catch (EntryPointNotFoundException)
+        {
+            s_nativeEventsAvailable = false;
+        }
+        catch (DllNotFoundException)
+        {
+            s_nativeEventsAvailable = false;
+        }
+    }
+
+    private static void DrainAndDispatchNative()
     {
         const int ChunkSize = 64;
         Span<FfiParticleDeathEvent> deathBuffer = stackalloc FfiParticleDeathEvent[ChunkSize];

@@ -18,6 +18,12 @@ internal static class NavigationGuards
             throw new ArgumentOutOfRangeException(name, value, "Vector components must be finite.");
     }
 
+    internal static void RequireFinite(Vector2 value, string name)
+    {
+        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
+            throw new ArgumentOutOfRangeException(name, value, "Vector components must be finite.");
+    }
+
     internal static void RequireFinite(float value, string name)
     {
         if (!float.IsFinite(value))

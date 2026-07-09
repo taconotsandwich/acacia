@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{BoundingBox, Mesh};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::BoundingBox;
+use crate::Mesh;
 
 /// A single LOD level with its mesh and the screen coverage threshold
 /// at which to switch to a coarser level.
@@ -61,6 +63,7 @@ impl Default for LodGenConfig {
 /// A mesh that is non-indexed, empty, or too small to simplify yields an empty
 /// group. Any target ratio that fails to produce a strictly smaller, non-empty
 /// level is skipped.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> LodGroup {
     if !cfg.enabled {
         return LodGroup::new(Vec::new());
@@ -129,9 +132,18 @@ pub fn generate_lods(base: &Mesh, cfg: &LodGenConfig) -> LodGroup {
     LodGroup::new(levels)
 }
 
+#[cfg(target_arch = "wasm32")]
+pub fn generate_lods(_base: &Mesh, cfg: &LodGenConfig) -> LodGroup {
+    if cfg.enabled {
+        panic!("automatic mesh LOD generation is not supported by the web runtime");
+    }
+    LodGroup::new(Vec::new())
+}
+
 /// Pick a screen threshold for a generated level. Prefers the configured
 /// threshold at `config_index`, falling back to the value for the emitted
 /// position, then to a small positive default.
+#[cfg(not(target_arch = "wasm32"))]
 fn threshold_for_level(cfg: &LodGenConfig, config_index: usize, emitted_index: usize) -> f32 {
     cfg.screen_thresholds
         .get(config_index)
@@ -144,6 +156,7 @@ fn threshold_for_level(cfg: &LodGenConfig, config_index: usize, emitted_index: u
 /// Build a self-contained mesh from `base` that references only the vertices
 /// used by `indices`, remapping indices to a compact 0-based range and copying
 /// across every non-empty attribute array in vertex order.
+#[cfg(not(target_arch = "wasm32"))]
 fn compact_mesh(base: &Mesh, indices: &[u32]) -> Mesh {
     // Map each original vertex index to its position in the compacted arrays,
     // preserving first-use order so attribute correspondence is maintained.
@@ -213,6 +226,7 @@ fn compact_mesh(base: &Mesh, indices: &[u32]) -> Mesh {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn bounds_from_positions(positions: &[[f32; 3]]) -> BoundingBox {
     if positions.is_empty() {
         return BoundingBox {

@@ -7,15 +7,11 @@ edition = "2021"
 default = []
 profiler = ["dep:acacia-profiler"]
 profiler-gpu = ["profiler", "acacia-profiler/profiler-gpu", "acacia-app/profiler-gpu"]
-# W7: workspace-wide `server` feature gate. acacia-render is on the spec's
-# `ServerPlugins` exclusion list (the design notes Build and
-# Deployment) -- a real server build is expected to elide most of this
-# crate via `#[cfg(not(feature = "server"))]` gates. Today the feature
-# is declared but ungated; the gating work is tracked separately so this
-# W7 patch can land without a cross-cutting refactor of the render code.
-# TODO(spec/5h networking): wire `#[cfg(not(feature = "server"))]` over
-# the public surface of acacia-render.
-server = []
+# W7: workspace-wide `server` feature gate. acacia-render is normally omitted
+# from headless builds by acacia-build's runtime feature planner. When another
+# crate deliberately keeps acacia-render in a server build, forward the cfg to
+# GPU so downstream client-only setup can still be gated consistently.
+server = ["acacia-gpu/server"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -33,8 +29,10 @@ bytemuck.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 toml.workspace = true
+smallvec.workspace = true
 
 [dev-dependencies]
+half.workspace = true
 insta.workspace = true
 uuid.workspace = true
 proptest.workspace = true

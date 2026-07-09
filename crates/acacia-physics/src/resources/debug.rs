@@ -91,7 +91,9 @@ impl DebugDrawBuffer {
     }
 
     pub fn drain(&mut self) -> Vec<DebugDrawCommand> {
-        std::mem::take(&mut self.commands)
+        let mut drained = Vec::with_capacity(self.commands.len());
+        drained.extend(self.commands.drain(..));
+        drained
     }
 
     pub fn is_empty(&self) -> bool {
@@ -146,6 +148,8 @@ mod tests {
     #[test]
     fn buffer_push_and_drain() {
         let mut buffer = DebugDrawBuffer::new();
+        buffer.commands.reserve(4);
+        let capacity = buffer.commands.capacity();
         assert!(buffer.is_empty());
         assert_eq!(buffer.len(), 0);
 
@@ -167,6 +171,7 @@ mod tests {
         assert_eq!(commands.len(), 2);
         assert!(buffer.is_empty());
         assert_eq!(buffer.len(), 0);
+        assert_eq!(buffer.commands.capacity(), capacity);
     }
 
     #[test]

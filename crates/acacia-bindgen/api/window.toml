@@ -1,144 +1,251 @@
-[[functions]]
-name = "acacia_window_get_width"
-returns = "i32"
-params = []
-doc = "Get the main window width in physical pixels."
+[[types]]
+name = "WindowDescriptor"
+kind = "struct"
+csharp_name = "FfiWindowDescriptor"
+generate_ffi = true
+fields = [
+    { name = "title_ptr", type = "*const u8" },
+    { name = "title_len", type = "i32" },
+    { name = "width", type = "i32" },
+    { name = "height", type = "i32" },
+    { name = "resizable", type = "u8" },
+    { name = "mode", type = "u8" },
+    { name = "vsync", type = "u8" },
+    { name = "cursor_visible", type = "u8" },
+    { name = "cursor_lock_mode", type = "u8" },
+]
+doc = "Descriptor for creating a runtime window. Title is UTF-8 bytes; mode and cursor_lock_mode use the same encoding as the window getter/setter APIs."
 
 [[functions]]
-name = "acacia_window_get_height"
-returns = "i32"
+name = "acacia_window_primary_id"
+returns = "u64"
 params = []
-doc = "Get the main window height in physical pixels."
+doc = "Return the stable id of the primary runtime window."
 
 [[functions]]
-name = "acacia_window_set_size"
+name = "acacia_window_exists"
+returns = "u8"
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Return 1 when a runtime window id is known, 0 when absent, or 255 on FFI error."
+
+[[functions]]
+name = "acacia_windows_count"
+returns = "i32"
+params = []
+doc = "Return the number of known runtime windows, or i32::MIN on FFI error."
+
+[[functions]]
+name = "acacia_windows_get_ids"
+returns = "i32"
+params = [
+    { name = "out_ids", type = "*mut u64" },
+    { name = "out_len", type = "i32" },
+]
+doc = "Copy known runtime window ids. Returns ids written, or negative required count when the buffer is too small."
+
+[[functions]]
+name = "acacia_window_create"
 returns = "StatusCode"
 params = [
+    { name = "descriptor", type = "*const WindowDescriptor" },
+    { name = "out_window_id", type = "*mut u64" },
+]
+doc = "Create a runtime window from a descriptor and return its id."
+
+[[functions]]
+name = "acacia_window_get_width_by_id"
+returns = "i32"
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Get a runtime window width in physical pixels."
+
+[[functions]]
+name = "acacia_window_get_height_by_id"
+returns = "i32"
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Get a runtime window height in physical pixels."
+
+[[functions]]
+name = "acacia_window_set_size_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
     { name = "width", type = "i32" },
     { name = "height", type = "i32" },
 ]
-doc = "Request a main window size in physical pixels."
+doc = "Request a runtime window size in physical pixels."
 
 [[functions]]
-name = "acacia_window_get_title"
+name = "acacia_window_get_title_by_id"
 returns = "i32"
 params = [
+    { name = "window_id", type = "u64" },
     { name = "out_buf", type = "*mut u8" },
     { name = "buf_len", type = "i32" },
 ]
-doc = "Get the main window title. Returns bytes written, or negative required length when the buffer is too small."
+doc = "Get a runtime window title. Returns bytes written, or negative required length when the buffer is too small."
 
 [[functions]]
-name = "acacia_window_set_title"
+name = "acacia_window_set_title_by_id"
 returns = "StatusCode"
 params = [
+    { name = "window_id", type = "u64" },
     { name = "ptr", type = "*const u8" },
     { name = "len", type = "i32" },
 ]
-doc = "Set the main window title from UTF-8 bytes."
+doc = "Set a runtime window title from UTF-8 bytes."
 
 [[functions]]
-name = "acacia_window_get_scale_factor"
+name = "acacia_window_get_scale_factor_by_id"
 returns = "f64"
-params = []
-doc = "Get the main window scale factor."
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Get a runtime window scale factor."
 
 [[functions]]
-name = "acacia_window_is_focused"
+name = "acacia_window_is_focused_by_id"
 returns = "u8"
-params = []
-doc = "Return 1 when the main window is focused."
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Return 1 when a runtime window is focused."
 
 [[functions]]
-name = "acacia_window_is_minimized"
+name = "acacia_window_is_minimized_by_id"
 returns = "u8"
-params = []
-doc = "Return 1 when the main window is minimized."
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Return 1 when a runtime window is minimized."
 
 [[functions]]
-name = "acacia_window_is_close_requested"
+name = "acacia_window_is_close_requested_by_id"
 returns = "u8"
-params = []
-doc = "Return 1 after the main window has requested close."
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Return 1 after a runtime window has requested close."
 
 [[functions]]
-name = "acacia_window_is_resized_this_frame"
+name = "acacia_window_is_resized_this_frame_by_id"
 returns = "u8"
-params = []
-doc = "Return 1 when the main window was resized this frame."
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Return 1 when a runtime window was resized this frame."
 
 [[functions]]
-name = "acacia_window_get_mode"
+name = "acacia_window_get_mode_by_id"
 returns = "u8"
-params = []
-doc = "Get the main window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive."
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Get a runtime window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive."
 
 [[functions]]
-name = "acacia_window_set_mode"
+name = "acacia_window_set_mode_by_id"
 returns = "StatusCode"
 params = [
+    { name = "window_id", type = "u64" },
     { name = "mode", type = "u8" },
 ]
-doc = "Set the main window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive."
+doc = "Set a runtime window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive."
 
 [[functions]]
-name = "acacia_window_is_resizable"
+name = "acacia_window_is_resizable_by_id"
 returns = "u8"
-params = []
-doc = "Return 1 when the main window is resizable."
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Return 1 when a runtime window is resizable."
 
 [[functions]]
-name = "acacia_window_set_resizable"
+name = "acacia_window_set_resizable_by_id"
 returns = "StatusCode"
 params = [
+    { name = "window_id", type = "u64" },
     { name = "resizable", type = "u8" },
 ]
-doc = "Set whether the main window is resizable."
+doc = "Set whether a runtime window is resizable."
 
 [[functions]]
-name = "acacia_window_is_vsync_enabled"
+name = "acacia_window_is_vsync_enabled_by_id"
 returns = "u8"
-params = []
-doc = "Return 1 when vsync is enabled for the main window surface."
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Return 1 when vsync is enabled for a runtime window surface."
 
 [[functions]]
-name = "acacia_window_set_vsync"
+name = "acacia_window_set_vsync_by_id"
 returns = "StatusCode"
 params = [
+    { name = "window_id", type = "u64" },
     { name = "vsync", type = "u8" },
 ]
-doc = "Set vsync for the main window surface."
+doc = "Set vsync for a runtime window surface."
 
 [[functions]]
-name = "acacia_window_is_cursor_visible"
+name = "acacia_window_is_cursor_visible_by_id"
 returns = "u8"
-params = []
-doc = "Return 1 when the OS cursor is visible for the main window."
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Return 1 when the OS cursor is visible for a runtime window."
 
 [[functions]]
-name = "acacia_window_set_cursor_visible"
+name = "acacia_window_set_cursor_visible_by_id"
 returns = "StatusCode"
 params = [
+    { name = "window_id", type = "u64" },
     { name = "visible", type = "u8" },
 ]
-doc = "Set whether the OS cursor is visible for the main window."
+doc = "Set whether the OS cursor is visible for a runtime window."
 
 [[functions]]
-name = "acacia_window_get_cursor_lock_mode"
+name = "acacia_window_get_cursor_lock_mode_by_id"
 returns = "u8"
-params = []
-doc = "Get the cursor lock mode. 0 = None, 1 = Locked, 2 = Confined."
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Get a runtime window cursor lock mode. 0 = None, 1 = Locked, 2 = Confined."
 
 [[functions]]
-name = "acacia_window_set_cursor_lock_mode"
+name = "acacia_window_set_cursor_lock_mode_by_id"
 returns = "StatusCode"
 params = [
+    { name = "window_id", type = "u64" },
     { name = "mode", type = "u8" },
 ]
-doc = "Set the cursor lock mode. 0 = None, 1 = Locked, 2 = Confined."
+doc = "Set a runtime window cursor lock mode. 0 = None, 1 = Locked, 2 = Confined."
 
 [[functions]]
-name = "acacia_window_request_close"
+name = "acacia_window_is_text_input_enabled_by_id"
+returns = "u8"
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Return 1 when committed text input is enabled for a runtime window."
+
+[[functions]]
+name = "acacia_window_set_text_input_enabled_by_id"
 returns = "StatusCode"
-params = []
-doc = "Request that the main window closes."
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "enabled", type = "u8" },
+]
+doc = "Set whether committed text input is enabled for a runtime window."
+
+[[functions]]
+name = "acacia_window_request_close_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Request that a runtime window closes."

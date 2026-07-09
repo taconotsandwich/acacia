@@ -9,22 +9,27 @@ path = "src/main.rs"
 
 [dependencies]
 acacia-asset = { path = "../acacia-asset" }
-acacia-core = { path = "../acacia-core" }
-acacia-dylib = { path = "../acacia-dylib" }
-acacia-fbx = { path = "../acacia-fbx" }
+acacia-build = { path = "../acacia-build", optional = true }
+acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-project = { path = "../acacia-project" }
-acacia-import = { path = "../acacia-import" }
-acacia-loader = { path = "../acacia-loader" }
+acacia-import-cli = { path = "../acacia-import-cli", optional = true }
+acacia-editor-cli = { path = "../acacia-editor-cli", optional = true }
 acacia-node = { path = "../acacia-node" }
 acacia-pkg = { path = "../acacia-pkg" }
-acacia-scripting-build = { path = "../acacia-scripting-build" }
-clap = { version = "4", features = ["derive"] }
+acacia-run = { path = "../acacia-run", optional = true }
+clap = { version = "=4.6.1", features = ["derive"] }
 semver = { workspace = true }
 toml_edit.workspace = true
-serde = { workspace = true, features = ["derive"] }
 thiserror.workspace = true
 toml.workspace = true
-uuid = { workspace = true }
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[features]
+default = []
+full = ["build", "run", "import", "editor"]
+build = ["dep:acacia-build"]
+run = ["build", "dep:acacia-run"]
+import = ["dep:acacia-import-cli"]
+editor = ["dep:acacia-editor-cli"]

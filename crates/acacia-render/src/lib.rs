@@ -2,10 +2,12 @@ pub mod allocator;
 pub mod builder;
 pub mod camera;
 pub mod camera_serde;
+pub mod camera_source;
 pub mod compile;
 pub mod components;
 pub mod config;
 pub mod context;
+pub mod cutscene;
 pub mod debug;
 pub mod decal;
 pub mod error;
@@ -17,6 +19,9 @@ pub mod gpu_mesh;
 #[cfg(feature = "profiler-gpu")]
 pub mod gpu_profiler;
 pub mod graph;
+pub mod ibl_brdf_lut;
+pub mod ibl_irradiance;
+pub mod ibl_prefilter;
 pub mod immediate;
 pub mod indirect;
 pub mod instance_buffer;
@@ -29,6 +34,8 @@ pub mod pass;
 pub mod pipeline;
 pub mod plugin;
 pub mod resource;
+pub mod screen;
+pub mod settings;
 pub mod shadow;
 pub mod skybox;
 pub mod systems;
@@ -38,16 +45,23 @@ pub mod visibility;
 pub use allocator::{PhysicalResource, ResourceAllocations};
 pub use builder::PassBuilder;
 pub use camera::{
-    Camera3D, CameraClearMode, CameraOverlayStack, CameraRenderType, CameraViewport,
-    CameraViewportPixels, CurrentRenderCamera, Frustum, Projection,
+    collect_camera_viewports, is_camera_target, Camera3D, CameraClearMode, CameraOverlayStack,
+    CameraRenderType, CameraTargetValidator, CameraViewport, CameraViewportPixels,
+    CameraViewportProvider, CameraViewportProviders, CurrentRenderCamera, CurrentRenderView,
+    Frustum, Projection, RenderViewSpace,
 };
 pub use camera_serde::register_camera_descriptor;
+pub use camera_source::{
+    collect_camera_sources, CameraRenderSource, CameraSourceKind, CameraSourceProvider,
+    CameraSourceProviders,
+};
 pub use compile::{CompiledGraph, ResourceLifetime};
 pub use components::{
     BillboardRenderer, MaterialId, MeshFilter, MeshRenderer, SkinInfluence, SkinnedMeshRenderer,
 };
 pub use config::{FeatureConfig, FeatureRegistry, PipelineConfig, RenderTargetConfig};
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
+pub use cutscene::VideoCutscene;
 pub use decal::{Decal, DecalChannels};
 pub use error::RenderGraphError;
 pub use feature::{PipelineSlot, RenderFeature};
@@ -64,6 +78,9 @@ pub use gpu_mesh::{
 #[cfg(feature = "profiler-gpu")]
 pub use gpu_profiler::GpuProfiler;
 pub use graph::RenderGraph;
+pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
+pub use ibl_irradiance::{IblDiffuseIrradiance, IRRADIANCE_FACE_SIZE};
+pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
 pub use immediate::{ImmediateDrawQueue, ImmediateVertex};
 pub use indirect::{
     dispatch_indirect_draws, should_use_multi_draw, DrawIndexedIndirectArgs, IndirectDispatcher,
@@ -84,8 +101,10 @@ pub use node_descriptors::{
 };
 pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 pub use pipeline::RenderPipeline;
-pub use plugin::RenderGraphPlugin;
+pub use plugin::{RenderCorePlugin, RenderGraphPlugin};
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
+pub use screen::ScreenSize;
+pub use settings::RenderPipelineSettings;
 pub use shadow::{
     compute_cascade_splits, compute_cascade_view_proj, CascadeData, MultiviewSupport, ShadowAtlas,
     ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES,

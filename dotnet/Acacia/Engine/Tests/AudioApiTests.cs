@@ -252,7 +252,7 @@ public class AudioApiTests
             Id = AssetId.FromStableName("audio:test");
         }
 
-        internal override ulong Handle => 1;
+        public override ulong Handle => 1;
 
         public override double Duration => 1.0;
 

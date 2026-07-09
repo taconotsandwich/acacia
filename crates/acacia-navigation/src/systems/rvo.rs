@@ -5,17 +5,18 @@
 use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{FixedTimestep, LocalTransform3D};
+use acacia_ecs::{Active, FixedTimestep, LocalTransform2D, LocalTransform3D};
 use glam::{Quat, Vec3};
 
-use crate::components::NavMeshAgent;
+use crate::components::{NavMeshAgent, NavMeshAgent2D};
 use crate::rvo::RvoSimulation;
 
 /// Advance the RVO simulation, read avoidance-adjusted velocities back into
 /// each agent, integrate transforms, and rotate the agent to face its
 /// velocity (clamped by `angular_speed`).
 pub fn rvo_system(
-    mut agents: Query<(Entity, &mut NavMeshAgent, &mut LocalTransform3D)>,
+    mut agents: Query<(Entity, &mut NavMeshAgent, &mut LocalTransform3D), Active>,
+    mut agents_2d: Query<(Entity, &mut NavMeshAgent2D, &mut LocalTransform2D), Active>,
     mut rvo: ResMut<RvoSimulation>,
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,
@@ -83,12 +84,49 @@ pub fn rvo_system(
             transform.rotation = new_rotation;
         }
     }
+
+    for (entity, agent, transform) in agents_2d.iter_mut() {
+        if agent.has_reached {
+            agent.velocity = glam::Vec2::ZERO;
+            continue;
+        }
+
+        if agent.avoidance_enabled {
+            if let Some(v) = rvo.get_velocity(entity) {
+                agent.velocity = v;
+            }
+        }
+
+        transform.position += agent.velocity * dt;
+
+        if agent.velocity.length_squared() > 1e-6 {
+            let target = agent.velocity.y.atan2(agent.velocity.x);
+            let max_step = agent.angular_speed * dt;
+            let delta = shortest_angle_delta(transform.rotation, target);
+            if max_step <= 0.0 || delta.abs() <= max_step {
+                transform.rotation = target;
+            } else {
+                transform.rotation += delta.signum() * max_step;
+            }
+        }
+    }
 }
 
 /// Smallest angular distance (radians) between two unit quaternions.
 fn angle_between(a: Quat, b: Quat) -> f32 {
     let dot = a.dot(b).clamp(-1.0, 1.0).abs();
     2.0 * dot.acos()
+}
+
+fn shortest_angle_delta(current: f32, target: f32) -> f32 {
+    let mut delta = target - current;
+    while delta > std::f32::consts::PI {
+        delta -= std::f32::consts::TAU;
+    }
+    while delta < -std::f32::consts::PI {
+        delta += std::f32::consts::TAU;
+    }
+    delta
 }
 
 #[cfg(test)]

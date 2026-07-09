@@ -12,14 +12,6 @@ public enum ColliderShapeType : byte
     Heightfield = 7,
 }
 
-public enum CombineMode : byte
-{
-    Average = 0,
-    Minimum = 1,
-    Maximum = 2,
-    Multiply = 3,
-}
-
 public abstract partial class Collider3D : Component3D
 {
     internal Collider3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }

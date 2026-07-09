@@ -1,0 +1,278 @@
+use acacia_api_desc::DescriptorManifest;
+#[cfg(test)]
+pub(crate) use acacia_api_desc::FieldType;
+#[cfg(test)]
+use acacia_api_desc::{ComponentDescriptor, DescriptorValue};
+#[cfg(test)]
+use acacia_node::script_table_enabled;
+#[cfg(test)]
+use acacia_node::Transform2DData;
+#[cfg(test)]
+use acacia_node::SCRIPT_METADATA_TABLE;
+#[cfg(test)]
+use acacia_node::{NodeError, NodeInstanceResolver};
+use acacia_node::{NodeFile, NODE_FILE_FORMAT_V1};
+#[cfg(test)]
+use acacia_node::{NodeHeader, NodeSettings, Transform3DData};
+use std::collections::{HashMap, HashSet};
+
+const MAX_NODE_NAME_LEN: usize = 256;
+const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
+
+#[path = "state/asset_model.rs"]
+mod asset_model;
+#[path = "state/command_history.rs"]
+mod command_history;
+#[path = "state/command_snapshots.rs"]
+mod command_snapshots;
+#[path = "state/command_state.rs"]
+mod command_state;
+#[path = "state/component_field_commands.rs"]
+mod component_field_commands;
+#[path = "state/component_inspector_state.rs"]
+mod component_inspector_state;
+#[path = "state/component_tables.rs"]
+mod component_tables;
+#[path = "state/console.rs"]
+mod console;
+#[path = "state/diagnostics.rs"]
+mod diagnostics;
+#[path = "state/dimensions.rs"]
+mod dimensions;
+#[path = "state/document_state.rs"]
+mod document_state;
+#[path = "state/error.rs"]
+mod error;
+#[path = "state/field_display.rs"]
+mod field_display;
+#[path = "state/field_kinds.rs"]
+mod field_kinds;
+#[path = "state/field_path.rs"]
+mod field_path;
+#[path = "state/field_values.rs"]
+mod field_values;
+#[path = "state/inspector.rs"]
+mod inspector;
+#[path = "state/inspector_commands.rs"]
+mod inspector_commands;
+#[path = "state/inspector_rows.rs"]
+mod inspector_rows;
+#[path = "state/inspector_state.rs"]
+mod inspector_state;
+#[path = "state/instance_override_commands.rs"]
+mod instance_override_commands;
+#[path = "state/node_asset_commands.rs"]
+mod node_asset_commands;
+#[path = "state/node_commands.rs"]
+mod node_commands;
+#[path = "state/node_delete_commands.rs"]
+mod node_delete_commands;
+#[path = "state/node_graph_state.rs"]
+mod node_graph_state;
+#[path = "state/node_hierarchy_commands.rs"]
+mod node_hierarchy_commands;
+#[path = "state/node_inspector_commands.rs"]
+mod node_inspector_commands;
+#[path = "state/node_instance_overrides.rs"]
+mod node_instance_overrides;
+#[path = "state/node_instances.rs"]
+mod node_instances;
+#[path = "state/node_model.rs"]
+mod node_model;
+#[path = "state/node_placement.rs"]
+mod node_placement;
+#[path = "state/node_preset_commands.rs"]
+mod node_preset_commands;
+#[path = "state/node_transform_overrides.rs"]
+mod node_transform_overrides;
+#[path = "state/node_transforms.rs"]
+mod node_transforms;
+#[path = "state/node_validation.rs"]
+mod node_validation;
+#[path = "state/reference_field_commands.rs"]
+mod reference_field_commands;
+#[path = "state/script_commands.rs"]
+mod script_commands;
+#[path = "state/script_field_commands.rs"]
+mod script_field_commands;
+#[path = "state/script_inspector_state.rs"]
+mod script_inspector_state;
+#[path = "state/script_model.rs"]
+mod script_model;
+#[path = "state/selection.rs"]
+mod selection;
+#[path = "state/settings_inspector_state.rs"]
+mod settings_inspector_state;
+#[path = "state/snapshot.rs"]
+mod snapshot;
+#[path = "state/tool.rs"]
+mod tool;
+#[path = "state/value_format.rs"]
+mod value_format;
+#[path = "state/views.rs"]
+mod views;
+pub use asset_model::{AssetEntry, AssetLifecycleState};
+use command_state::{CommandHistory, EditorCommand, SelectionState, WorldDocumentMetadata};
+#[cfg(test)]
+use component_tables::node_components_active;
+pub use console::{
+    console_entries_with_diagnostics, ConsoleEntry, ConsoleLevel, EditorDiagnostic,
+    EditorDiagnosticCode, EditorDiagnosticScope, EditorDiagnosticSeverity,
+};
+pub use diagnostics::editor_diagnostics_for_nodes;
+pub use dimensions::{
+    component_attaches_to, component_dimension_label, dimension_label, transform_section_title,
+    NodeDimension,
+};
+pub use error::EditorStateError;
+pub use field_display::{format_component_field, format_component_toml};
+pub(crate) use field_kinds::editor_kind_for_field;
+#[cfg(test)]
+pub(crate) use field_kinds::LAYER_COUNT;
+pub use field_kinds::{
+    asset_type_for_field, editor_kind_for_descriptor_field, flags_attribute_names,
+    format_layer_mask_summary, resolve_layer_names,
+};
+pub(crate) use field_kinds::{reference_picker_display, reference_type_option_values};
+pub use field_path::ComponentArrayOp;
+#[cfg(test)]
+use field_path::{
+    array_at_path, default_toml_for_type, parse_field_path, resolve_leaf_type,
+    set_field_path_value, FieldPathSeg,
+};
+pub(crate) use field_values::parse_component_field_value;
+pub use inspector::{
+    is_transform_group, DropPosition, InspectorField, InspectorSection, SectionKind,
+};
+#[cfg(test)]
+use inspector_rows::editor_kind_for_script_value;
+use node_instances::ExpansionMeta;
+pub use node_model::Node;
+pub use node_placement::NewNodeParent;
+pub(crate) use reference_field_commands::SerializedReferenceFieldValue;
+pub use reference_field_commands::{
+    SerializedReferenceEditorMetadata, SerializedReferenceTypeDefaults,
+};
+pub use script_model::{
+    script_attaches_to, ScriptAttachRule, ScriptBehaviorEntry, ScriptDimension,
+};
+pub use snapshot::{EditorDirtyState, EditorPanelSnapshot};
+pub use tool::EditorTool;
+pub use views::{
+    AnimationKeyView, AnimationLaneView, AnimationPanelView, TimelineClipView, TimelinePanelView,
+    TimelineSampleEdit, TimelineSampleValue, TimelineTrackView,
+};
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct EditorState {
+    project_name: String,
+    project_path: String,
+    world_document: Option<WorldDocumentMetadata>,
+    /// Authored world nodes. NodeAsset instances are stored as a single node
+    /// carrying `instance` + `overrides`; their descendants live in the node_asset.
+    /// This is the list that is saved and snapshotted for undo.
+    nodes: Vec<Node>,
+    /// Derived view with node instances expanded (root + descendants merged
+    /// with overrides). Rebuilt from `nodes` on every mutation. The
+    /// inspector and hierarchy read this; identical to `nodes` when no
+    /// instances are present.
+    expanded_nodes: Vec<Node>,
+    /// Per-expanded-node override provenance, keyed by expanded node id.
+    expansion: HashMap<String, ExpansionMeta>,
+    /// Cache of resolved node_asset `NodeFile`s, keyed by their `instance` path.
+    node_asset_sources: HashMap<String, NodeFile>,
+    saved_nodes: Vec<Node>,
+    assets: Vec<AssetEntry>,
+    saved_assets: Vec<AssetEntry>,
+    script_behaviors: Vec<ScriptBehaviorEntry>,
+    script_behavior_discovery_error: Option<String>,
+    project_settings_dirty: bool,
+    scripts_dirty: bool,
+    console_entries: Vec<ConsoleEntry>,
+    selected_node_id: String,
+    /// The full multi-selection set (the active `selected_node_id` is its
+    /// primary). Collapses to the active on any single-selection change.
+    selected_node_ids: Vec<String>,
+    selected_asset_id: String,
+    inspector_locked_target: Option<SelectionState>,
+    /// When set, the Inspector targets the project's settings (schema-driven rows
+    /// from [`Self::settings_categories`]) instead of a node or asset. This is a
+    /// separate target *mode*: it survives a refresh (it is plain editor state,
+    /// not rebuilt from the world/asset set) and is cleared the moment a concrete
+    /// node or asset selection is applied, restoring the normal inspector.
+    project_settings_target: bool,
+    /// Settings schemas injected by the shell at construction, one per registered
+    /// settings provider. editor-core renders one inspector section per category
+    /// when the project-settings target is active. Empty by default.
+    settings_categories: Vec<crate::settings_fields::SettingsCategory>,
+    inspector_debug: bool,
+    asset_browser_folder: String,
+    active_tool: EditorTool,
+    viewport_status: String,
+    history: CommandHistory,
+    component_manifest: Option<DescriptorManifest>,
+    reference_type_defaults: HashMap<u64, SerializedReferenceTypeDefaults>,
+    reference_owner_layouts: HashMap<u64, acacia_scripting_core::field_map::FieldBlobEntry>,
+    reference_schema: Option<std::sync::Arc<acacia_scripting_core::ReferenceSchema>>,
+    /// Short names of the data-asset types harvested by the last script build, in
+    /// manifest order. Cached so the snapshot can expose the "New Data Asset" type
+    /// list without re-reading `data_manifest.json` on every snapshot; refreshed
+    /// alongside the asset registry (project open and after a script build).
+    data_asset_type_names: Vec<String>,
+    /// Collapsed inspector sections, keyed by section fold key (per
+    /// component-type, so the fold state is sticky across node selection). Pure
+    /// UI state: never part of the undo history or the saved world.
+    collapsed_sections: HashSet<String>,
+}
+
+impl Default for EditorState {
+    fn default() -> Self {
+        Self {
+            project_name: "No Project".to_string(),
+            project_path: String::new(),
+            world_document: None,
+            nodes: Vec::new(),
+            expanded_nodes: Vec::new(),
+            expansion: HashMap::new(),
+            node_asset_sources: HashMap::new(),
+            saved_nodes: Vec::new(),
+            assets: Vec::new(),
+            saved_assets: Vec::new(),
+            script_behaviors: Vec::new(),
+            script_behavior_discovery_error: None,
+            project_settings_dirty: false,
+            scripts_dirty: false,
+            console_entries: Vec::new(),
+            selected_node_id: String::new(),
+            selected_node_ids: Vec::new(),
+            selected_asset_id: String::new(),
+            inspector_locked_target: None,
+            project_settings_target: false,
+            settings_categories: Vec::new(),
+            inspector_debug: false,
+            asset_browser_folder: String::new(),
+            active_tool: EditorTool::Select,
+            viewport_status: "No world loaded.".to_string(),
+            history: CommandHistory::default(),
+            component_manifest: None,
+            reference_type_defaults: HashMap::new(),
+            reference_owner_layouts: HashMap::new(),
+            reference_schema: None,
+            data_asset_type_names: Vec::new(),
+            collapsed_sections: HashSet::new(),
+        }
+    }
+}
+
+impl EditorState {
+    pub fn mark_world_saved(&mut self) {
+        self.saved_nodes = self.nodes.clone();
+        self.console_entries
+            .push(ConsoleEntry::info("World saved.", "project"));
+        self.viewport_status = "World saved.".to_string();
+    }
+}
+
+#[cfg(test)]
+#[path = "state/tests.rs"]
+mod tests;

@@ -2,7 +2,7 @@
 //! the tilemap renderer, plus a shared sampler for atlas binding.
 //!
 //! Bootstrapped lazily by `prepare_tilemap_render_resources_system` during
-//! `EarlyUpdate`, mirroring `acacia-sprite::SpriteRenderResources`.
+//! `EarlyUpdate`, mirroring `acacia-render2d::SpriteRenderResources`.
 //! Re-creates the pipeline if the target color format or sample count
 //! changes (e.g. MSAA toggle, swapchain reconfigure).
 
@@ -11,8 +11,9 @@ use acacia_ecs::{Phase, Resource};
 use acacia_gpu::GpuDevice;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{FrameTarget, PipelineSlot, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
-use acacia_sprite::{atlas_bind_group_layout, view_bind_group_layout};
+use acacia_render2d::{atlas_bind_group_layout, view_bind_group_layout};
 
+use crate::render2d_feature::RENDER2D_FEATURE_ID;
 use crate::render_feature::TILEMAP_FEATURE_ID;
 
 use crate::pipeline::{
@@ -64,7 +65,7 @@ impl TilemapRenderResources {
             },
         );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("acacia.tilemap.sampler"),
+            label: Some("acacia.render2d.sampler"),
             mag_filter: wgpu::FilterMode::Nearest,
             min_filter: wgpu::FilterMode::Nearest,
             mipmap_filter: wgpu::MipmapFilterMode::Nearest,
@@ -127,7 +128,7 @@ fn tilemap_target_format(
         if let Some(feature) = pipeline
             .feature_info()
             .into_iter()
-            .find(|feature| feature.id == TILEMAP_FEATURE_ID)
+            .find(|feature| feature.id == RENDER2D_FEATURE_ID || feature.id == TILEMAP_FEATURE_ID)
         {
             if feature
                 .produces

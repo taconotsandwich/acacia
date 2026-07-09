@@ -1,0 +1,27 @@
+namespace Acacia.Engine.Timeline;
+
+/// <summary>
+/// Audio-track clip carrying an <see cref="AssetRef{AudioClipAsset}"/> reference plus an
+/// optional fade-out duration applied when the clip exits.
+/// </summary>
+/// <remarks>
+/// Spec: the design notes section 4.5. Volume/pitch curves can be layered as a follow-up
+/// via additional <see cref="TimelineCurveClip{T}"/> tracks bound to <c>AudioComponent.Volume</c>
+/// or <c>AudioComponent.Pitch</c>; keeping the audio clip itself minimal keeps the binder
+/// dispatch fast for the common case (fire-and-forget cue at clip start).
+/// </remarks>
+public sealed class TimelineAudioClip : TimelineClip
+{
+    /// <summary>The audio clip asset to play when this clip enters.</summary>
+    public AssetRef<AudioClipAsset> Sound { get; }
+
+    /// <summary>Optional fade duration in seconds applied to <c>StopAll</c> on clip exit.</summary>
+    public float FadeOutSeconds { get; set; }
+
+    /// <summary>Construct an audio clip with timing and a sound reference.</summary>
+    public TimelineAudioClip(TimelineClipId id, float startTime, float duration, AssetRef<AudioClipAsset> sound)
+        : base(id, startTime, duration)
+    {
+        Sound = sound;
+    }
+}

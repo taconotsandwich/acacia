@@ -5,14 +5,17 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use acacia_core::ComponentTypeId;
-use acacia_ecs::script_host::{CallbackMask, GCHandle, ScriptTypeId};
-use acacia_ecs::script_slot::ScriptSlot;
-use acacia_ecs::script_type_map::ScriptTypeMap;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_scripting::dispatch::ScriptDispatcher;
 use acacia_scripting::hosting::bridge::CoreClrHost;
+use acacia_scripting::hosting::runtime::CoreClrRuntime;
 use acacia_scripting::systems::script_update;
+use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
+use acacia_scripting_core::script_slot::ScriptSlot;
+use acacia_scripting_core::script_type_map::ScriptTypeMap;
+
+type TestSerializationInitFn = unsafe extern "C" fn() -> i32;
 
 fn fixture_dir() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -36,6 +39,7 @@ fn build_and_get_paths() -> (std::path::PathBuf, std::path::PathBuf) {
         .arg("build")
         .arg("-c")
         .arg("Release")
+        .arg("-p:AcaciaEditor=true")
         .current_dir(&dir)
         .status()
         .expect("failed to run dotnet build");
@@ -78,6 +82,23 @@ fn serial() -> MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// Bootstrap the generated managed test serializer via
+/// `TestHelper.InitializeTestSerialization` so reload/serialization tests can
+/// round-trip node assets through the managed `DataBridge`. The shared host runs
+/// one CoreCLR runtime for the whole binary, so this runs exactly once.
+fn initialize_test_serialization(runtime: &CoreClrRuntime, assembly_dll: &Path) {
+    static INIT: OnceLock<()> = OnceLock::new();
+    INIT.get_or_init(|| {
+        let bootstrap_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+        let init_ptr = runtime
+            .get_function_pointer(assembly_dll, bootstrap_type, "InitializeTestSerialization")
+            .expect("TestHelper.InitializeTestSerialization must be resolvable");
+        let init: TestSerializationInitFn = unsafe { std::mem::transmute(init_ptr) };
+        let rc = unsafe { init() };
+        assert_eq!(rc, 0, "generated test serializer initialization failed");
+    });
+}
+
 fn setup_world_with_managed_dispatcher() -> (MutexGuard<'static, ()>, World) {
     let serial = serial();
     let engine_dll = engine_dll_path();
@@ -110,12 +131,28 @@ fn retain_managed_pinvoke_exports() {
         acacia_scripting::acacia_ffi_main_program_marker as extern "C" fn() -> u32,
     );
     std::hint::black_box(
+        acacia_scripting::acacia_get_last_error as unsafe extern "C" fn(*mut u8, i32) -> i32,
+    );
+    std::hint::black_box(acacia_scripting::acacia_clear_error as extern "C" fn());
+    std::hint::black_box(
         acacia_scripting::ffi::entity::acacia_entity_is_alive
             as extern "C" fn(FfiEntity) -> FfiBool,
     );
     std::hint::black_box(
         acacia_scripting::ffi::component_probe::acacia_component_exists
             as extern "C" fn(FfiEntity, u32) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::node::acacia_node_get_dimension
+            as unsafe extern "C" fn(FfiEntity, *mut u8) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::transform3d::acacia_entity_get_transform_3d
+            as unsafe extern "C" fn(FfiEntity, *mut FfiTransform3D) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::transform3d::acacia_entity_set_transform_3d
+            as unsafe extern "C" fn(FfiEntity, *const FfiTransform3D) -> StatusCode,
     );
     std::hint::black_box(
         acacia_scripting::ffi::transform3d::acacia_entity_get_position_3d
@@ -138,8 +175,12 @@ fn retain_managed_pinvoke_exports() {
             as extern "C" fn(u64) -> StatusCode,
     );
     std::hint::black_box(
+        acacia_scripting::ffi::node_asset::acacia_node_asset_root_dimension
+            as extern "C" fn(u64, *mut u8) -> StatusCode,
+    );
+    std::hint::black_box(
         acacia_scripting::ffi::node_asset::acacia_node_asset_instantiate
-            as extern "C" fn(u64, FfiTransform3D) -> FfiEntity,
+            as extern "C" fn(u64, FfiTransform3D, u8) -> FfiEntity,
     );
     std::hint::black_box(
         acacia_scripting::ffi::asset::acacia_handle_state as extern "C" fn(u64) -> u8,
@@ -338,6 +379,7 @@ fn serialized_asset_ref_nodeasset_loads_and_instantiates() {
 
     let _serial = serial();
     let runtime = shared_host().runtime();
+    initialize_test_serialization(runtime, &assembly_dll);
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
     let load_asset_ptr = runtime
@@ -362,6 +404,7 @@ format_version = 1
 [[node]]
 id = "{node_id}"
 name = "Root"
+dimension = "general"
 "#
     );
 
@@ -684,7 +727,7 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
     world.insert_resource(ScriptTypeMap::new());
     world.register_component::<acacia_physics::Rigidbody3D>("Rigidbody3D");
 
-    let entity = world.spawn();
+    let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
     world.insert(entity, acacia_physics::Rigidbody3D::default());
 
     let target_handle = create_target_fn();
@@ -725,10 +768,16 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
     script_update(&mut world, 0.016);
 
     let flags = get_flags_fn();
+    let expected_component_flags = 0b0010_1111
+        | if cfg!(feature = "acacia-physics3d") {
+            0b0100_0000
+        } else {
+            0
+        };
     assert_eq!(
         flags & 0b0110_1111,
-        0b0110_1111,
-        "LookupProbe must resolve sibling scripts and native Rigidbody through the unified Get/TryGet/Require path; flags={flags:#010b}"
+        expected_component_flags,
+        "LookupProbe must resolve sibling scripts, and native Rigidbody only when acacia-physics3d is enabled; flags={flags:#010b}"
     );
     assert_eq!(
         flags & 0b0001_0000,
@@ -842,10 +891,12 @@ fn player_mover_60_frames() {
 fn hot_reload_alc() {
     use acacia_scripting::hosting::reload::{full_reload, re_resolve_callbacks, ReloadCallbacks};
 
+    let (assembly_dll, _) = build_and_get_paths();
     let engine_dll = engine_dll_path();
 
     let _serial = serial();
     let runtime = shared_host().runtime();
+    initialize_test_serialization(runtime, &assembly_dll);
 
     let callbacks = ReloadCallbacks::resolve(runtime, &engine_dll)
         .expect("ReloadCallbacks must resolve from engine DLL");

@@ -19,7 +19,12 @@ thiserror.workspace = true
 tracing.workspace = true
 toml.workspace = true
 flume.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "fs", "sync", "macros"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { workspace = true, default-features = false, features = ["rt-multi-thread", "fs", "sync", "macros"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+tokio = { workspace = true, default-features = false, features = ["rt", "sync", "macros", "time"] }
 
 [dev-dependencies]
 insta.workspace = true

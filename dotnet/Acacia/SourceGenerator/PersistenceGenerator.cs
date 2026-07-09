@@ -119,6 +119,9 @@ namespace Acacia.SourceGenerator
         private static bool IsSaveCodecMethod(string name)
         {
             return name == "Register"
+                || name == "Write"
+                || name == "Read"
+                || name == "ReadOrDefault"
                 || name == "WriteAsync"
                 || name == "ReadAsync"
                 || name == "ReadOrDefaultAsync"

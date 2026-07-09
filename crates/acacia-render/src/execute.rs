@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_gpu::{
-    BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
-    TimestampQueryPool,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool,
+    TextureStore, TimestampQueryPool,
 };
 
 use crate::allocator::ResourceAllocations;
@@ -9,6 +9,7 @@ use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
 use crate::pass::PassKind;
+use smallvec::SmallVec;
 
 struct ColorAttachmentPlan {
     view_index: usize,
@@ -29,6 +30,7 @@ impl RenderGraph {
         &mut self,
         gpu: &GpuDevice,
         pool: &mut TexturePool,
+        buffer_pool: &mut BufferPool,
         textures: &mut TextureStore,
         buffers: &mut BufferStore,
         pipelines: &PipelineCache,
@@ -39,12 +41,14 @@ impl RenderGraph {
         self.execute_inner(
             gpu,
             pool,
+            buffer_pool,
             textures,
             buffers,
             pipelines,
             bind_groups,
             samplers,
             &world,
+            None,
             None,
         )
     }
@@ -62,6 +66,7 @@ impl RenderGraph {
         &mut self,
         gpu: &GpuDevice,
         pool: &mut TexturePool,
+        buffer_pool: &mut BufferPool,
         textures: &mut TextureStore,
         buffers: &mut BufferStore,
         pipelines: &PipelineCache,
@@ -72,6 +77,7 @@ impl RenderGraph {
         self.execute_inner(
             gpu,
             pool,
+            buffer_pool,
             textures,
             buffers,
             pipelines,
@@ -79,19 +85,24 @@ impl RenderGraph {
             samplers,
             world,
             None,
+            None,
         )
     }
 
     /// Like `execute_with_world`, but additionally records GPU timestamps
     /// around each pass using the provided `TimestampQueryPool`.
     ///
-    /// Pass `None` to skip profiling. The number of passes that can be timed
-    /// is limited by the pool's capacity; excess passes are silently skipped.
+    /// Pass `None` for `timestamp_pool` to skip profiling. The number of passes
+    /// that can be timed is limited by the pool's capacity; excess passes are
+    /// silently skipped. When `timed_pass_names` is `Some`, the name of each
+    /// timed pass is pushed (in slot order) so the caller can map the resolved
+    /// timestamps back to pass labels.
     #[allow(clippy::too_many_arguments)]
     pub fn execute_with_world_profiled(
         &mut self,
         gpu: &GpuDevice,
         pool: &mut TexturePool,
+        buffer_pool: &mut BufferPool,
         textures: &mut TextureStore,
         buffers: &mut BufferStore,
         pipelines: &PipelineCache,
@@ -99,10 +110,12 @@ impl RenderGraph {
         samplers: &SamplerCache,
         world: &World,
         timestamp_pool: Option<&TimestampQueryPool>,
+        timed_pass_names: Option<&mut Vec<String>>,
     ) -> Result<(), RenderGraphError> {
         self.execute_inner(
             gpu,
             pool,
+            buffer_pool,
             textures,
             buffers,
             pipelines,
@@ -110,6 +123,7 @@ impl RenderGraph {
             samplers,
             world,
             timestamp_pool,
+            timed_pass_names,
         )
     }
 
@@ -118,6 +132,7 @@ impl RenderGraph {
         &mut self,
         gpu: &GpuDevice,
         pool: &mut TexturePool,
+        buffer_pool: &mut BufferPool,
         textures: &mut TextureStore,
         buffers: &mut BufferStore,
         pipelines: &PipelineCache,
@@ -125,6 +140,7 @@ impl RenderGraph {
         samplers: &SamplerCache,
         world: &World,
         timestamp_pool: Option<&TimestampQueryPool>,
+        mut timed_pass_names: Option<&mut Vec<String>>,
     ) -> Result<(), RenderGraphError> {
         // Skip rendering entirely if the GPU device has been lost. Attempting to
         // record or submit commands on a lost device produces undefined results.
@@ -132,12 +148,20 @@ impl RenderGraph {
             return Ok(());
         }
 
-        // 1. Compile the graph
-        let compiled = self.compile()?;
+        // 1. Compile the graph, reusing the structural plan when the rebuilt
+        // graph matches the previous frame.
+        let compiled = self.compile_cached()?;
 
         // 2. Allocate physical resources
-        let mut allocations =
-            ResourceAllocations::allocate(&compiled, self, pool, textures, buffers, gpu)?;
+        let mut allocations = ResourceAllocations::allocate(
+            &compiled,
+            self,
+            pool,
+            buffer_pool,
+            textures,
+            buffers,
+            gpu,
+        )?;
 
         // 3. Create a single command encoder for the frame
         let mut encoder = gpu
@@ -165,10 +189,18 @@ impl RenderGraph {
                 }
             });
 
+            // Record the pass name in slot order so the caller can pair the
+            // resolved (begin, end) timestamp pairs with their pass labels.
+            if ts_slot.is_some() {
+                if let Some(names) = timed_pass_names.as_mut() {
+                    names.push(pass_desc.name.clone());
+                }
+            }
+
             match pass_desc.kind {
                 PassKind::Render => {
-                    let mut attachment_views = Vec::new();
-                    let mut color_plans = Vec::new();
+                    let mut attachment_views: SmallVec<[wgpu::TextureView; 4]> = SmallVec::new();
+                    let mut color_plans: SmallVec<[ColorAttachmentPlan; 4]> = SmallVec::new();
 
                     // Build color attachments. Camera3D color resources may have
                     // a persistent MSAA attachment plus a single-sample graph
@@ -236,36 +268,37 @@ impl RenderGraph {
                         });
                     }
 
-                    let color_attachments: Vec<Option<wgpu::RenderPassColorAttachment>> =
-                        color_plans
-                            .iter()
-                            .map(|plan| {
-                                // When a resolve target is present the attachment
-                                // is a multisampled (and TRANSIENT) intermediate
-                                // whose samples are fully captured by the resolve;
-                                // discard them afterward. wgpu 28 *requires*
-                                // StoreOp::Discard for TRANSIENT color attachments,
-                                // and the resolve target retains the result for
-                                // later sampling. Non-resolved attachments are the
-                                // real, potentially-sampled targets and must Store.
-                                let store = if plan.resolve_index.is_some() {
-                                    wgpu::StoreOp::Discard
-                                } else {
-                                    wgpu::StoreOp::Store
-                                };
-                                Some(wgpu::RenderPassColorAttachment {
-                                    view: &attachment_views[plan.view_index],
-                                    depth_slice: None,
-                                    resolve_target: plan
-                                        .resolve_index
-                                        .map(|index| &attachment_views[index]),
-                                    ops: wgpu::Operations {
-                                        load: plan.load,
-                                        store,
-                                    },
-                                })
+                    let color_attachments: SmallVec<
+                        [Option<wgpu::RenderPassColorAttachment<'_>>; 4],
+                    > = color_plans
+                        .iter()
+                        .map(|plan| {
+                            // When a resolve target is present the attachment
+                            // is a multisampled (and TRANSIENT) intermediate
+                            // whose samples are fully captured by the resolve;
+                            // discard them afterward. wgpu 28 *requires*
+                            // StoreOp::Discard for TRANSIENT color attachments,
+                            // and the resolve target retains the result for
+                            // later sampling. Non-resolved attachments are the
+                            // real, potentially-sampled targets and must Store.
+                            let store = if plan.resolve_index.is_some() {
+                                wgpu::StoreOp::Discard
+                            } else {
+                                wgpu::StoreOp::Store
+                            };
+                            Some(wgpu::RenderPassColorAttachment {
+                                view: &attachment_views[plan.view_index],
+                                depth_slice: None,
+                                resolve_target: plan
+                                    .resolve_index
+                                    .map(|index| &attachment_views[index]),
+                                ops: wgpu::Operations {
+                                    load: plan.load,
+                                    store,
+                                },
                             })
-                            .collect();
+                        })
+                        .collect();
 
                     // For a multiview pass, every draw is broadcast across the
                     // contiguous layer window `[base_layer, base_layer +
@@ -292,7 +325,7 @@ impl RenderGraph {
                         gpu.max_multiview_view_count(),
                     );
 
-                    let mut depth_views = Vec::new();
+                    let mut depth_views: SmallVec<[wgpu::TextureView; 1]> = SmallVec::new();
                     let depth_plan = pass_desc.depth_output.and_then(|res_id| {
                         let handle = allocations.attachment_handle(res_id)?;
                         let texture = textures.texture(handle).ok()?;
@@ -410,14 +443,12 @@ impl RenderGraph {
             }
 
             // Release resources whose last use was this pass.
-            let to_release: Vec<_> = compiled
+            for (&res_id, _) in compiled
                 .resource_lifetimes
                 .iter()
                 .filter(|(_, lt)| lt.last_use == pass_index)
-                .map(|(&res_id, _)| res_id)
-                .collect();
-            for res_id in to_release {
-                allocations.release(res_id, pool, buffers);
+            {
+                allocations.release(res_id, pool, buffer_pool);
             }
         }
 
@@ -430,7 +461,7 @@ impl RenderGraph {
         gpu.submit(encoder.finish());
 
         // 7. Release any remaining resources (imports and resources not yet freed).
-        allocations.release_all(pool, buffers);
+        allocations.release_all(pool, buffer_pool);
 
         Ok(())
     }
@@ -460,6 +491,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
         let pipelines = PipelineCache::new();
         let bind_groups = BindGroupStore::new();
         let samplers = SamplerCache::new();
@@ -494,6 +526,7 @@ mod tests {
         let result = graph.execute(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -509,6 +542,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
         let pipelines = PipelineCache::new();
         let bind_groups = BindGroupStore::new();
         let samplers = SamplerCache::new();
@@ -551,6 +585,7 @@ mod tests {
         let result = graph.execute(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -566,6 +601,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
         let pipelines = PipelineCache::new();
         let bind_groups = BindGroupStore::new();
         let samplers = SamplerCache::new();
@@ -607,6 +643,7 @@ mod tests {
         let result = graph.execute(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -622,6 +659,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
         let pipelines = PipelineCache::new();
         let bind_groups = BindGroupStore::new();
         let samplers = SamplerCache::new();
@@ -683,6 +721,7 @@ mod tests {
             .execute(
                 gpu,
                 &mut pool,
+                &mut buffer_pool,
                 &mut textures,
                 &mut buffers,
                 &pipelines,
@@ -699,6 +738,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
         let pipelines = PipelineCache::new();
         let bind_groups = BindGroupStore::new();
         let samplers = SamplerCache::new();
@@ -760,6 +800,7 @@ mod tests {
             .execute(
                 gpu,
                 &mut pool,
+                &mut buffer_pool,
                 &mut textures,
                 &mut buffers,
                 &pipelines,
@@ -829,6 +870,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
         let pipelines = PipelineCache::new();
         let bind_groups = BindGroupStore::new();
         let samplers = SamplerCache::new();
@@ -878,6 +920,7 @@ mod tests {
             .execute(
                 gpu,
                 &mut pool,
+                &mut buffer_pool,
                 &mut textures,
                 &mut buffers,
                 &pipelines,

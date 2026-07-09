@@ -42,6 +42,9 @@ public sealed class NetSession : IDisposable
     private bool _isServer;
     private bool _isClient;
     private bool _isHost;
+    private INetBackend _backend;
+    private bool _backendActive;
+    private ClientId _serverConnection = ClientId.None;
 
     // W8.5 fix A2: when non-zero, this is the handle returned by
     // `acacia_net_standalone_create`; Dispose calls
@@ -65,7 +68,7 @@ public sealed class NetSession : IDisposable
     // entries via `OnMessage<T>` at startup; subscribers fire in registration
     // order each tick.
     private readonly Dictionary<ulong, RawInbox> _inboxes = new();
-    private readonly HashSet<ulong> _registeredSendTypes = new();
+    private readonly Dictionary<ulong, ChannelKind> _registeredSendTypes = new();
 
     /// <summary>Raised once per accepted remote peer.</summary>
     public event Action<ClientId>? ClientConnected;
@@ -79,6 +82,7 @@ public sealed class NetSession : IDisposable
     private NetSession()
     {
         _id = Interlocked.Increment(ref _sessionCounter);
+        _backend = new NativeNetBackend();
     }
 
     /// <summary>Construct a new session. Use this for multi-session scenarios.</summary>
@@ -112,7 +116,7 @@ public sealed class NetSession : IDisposable
     /// frame (the FFI is single-threaded same-thread). <see cref="Dispose"/>
     /// tears down the standalone App and clears the world pointer.</para>
     /// <para>Pass <paramref name="listenAddress"/> to start a server; pass
-    /// <c>null</c> for a client-only build (call <see cref="StartClient"/>
+    /// <c>null</c> for a client-only build (call <see cref="StartClient(NetworkClientOptions)"/>
     /// to dial after construction).</para>
     /// </remarks>
     public static NetSession CreateStandalone(string? listenAddress = null)
@@ -165,6 +169,7 @@ public sealed class NetSession : IDisposable
             uint status = NativeMethods.acacia_net_standalone_tick(_standaloneHandle);
             if (status != 0) NetStatus.ConsumeAndIgnoreLastError();
         }
+        _backend.Tick();
         // After the App update, drain the C# managed pumps (events + inboxes).
         DrainEvents();
         DrainInboxes();
@@ -174,14 +179,20 @@ public sealed class NetSession : IDisposable
     // Lifecycle.
     // -----------------------------------------------------------------------
 
-    /// <summary>Start a listening server on the given port.</summary>
-    public void StartServer(ushort port)
+    /// <summary>Start a listening server using an explicit transport.</summary>
+    public void StartServer(NetworkServerOptions options)
     {
         ThrowIfDisposed();
-        string addr = $"[::]:{port}";
-        CallListen(addr);
+        ArgumentNullException.ThrowIfNull(options);
+#if ACACIA_BROWSER
+        throw new PlatformNotSupportedException("Browser builds cannot start a network server.");
+#endif
+        UseBackend(options.Transport);
+        RebindBackendRegistrations();
+        _backend.Listen(options);
         lock (_stateLock)
         {
+            _backendActive = true;
             _isServer = true;
             _isHost = _isHost || _isClient;
         }
@@ -191,27 +202,41 @@ public sealed class NetSession : IDisposable
         SetCachedLocalClientId(0);
     }
 
-    /// <summary>Connect to a server at the given address ("host:port" or "[::1]:port").</summary>
-    public void StartClient(string address)
+    /// <summary>Connect to a server using an explicit transport endpoint.</summary>
+    public void StartClient(NetworkClientOptions options)
     {
         ThrowIfDisposed();
-        ArgumentNullException.ThrowIfNull(address);
+        ArgumentNullException.ThrowIfNull(options);
+        UseBackend(options.Endpoint.Transport);
+        RebindBackendRegistrations();
         // W10 fix #10: clear the cache before the connect handshake; the
         // Connected event will populate the real id once it lands.
         SetCachedLocalClientId(-1);
-        CallConnect(address, out _);
+        ClientId upstream = _backend.Connect(options);
         lock (_stateLock)
         {
+            _backendActive = true;
+            _serverConnection = upstream;
             _isClient = true;
             _isHost = _isHost || _isServer;
         }
     }
 
-    /// <summary>Start as host (server on a port + local client on the loopback).</summary>
-    public void StartHost(ushort port = 7777)
+    /// <summary>Start as host using an explicit server transport.</summary>
+    public void StartHost(NetworkServerOptions options)
     {
-        StartServer(port);
-        StartClient($"127.0.0.1:{port}");
+        ArgumentNullException.ThrowIfNull(options);
+#if ACACIA_BROWSER
+        throw new PlatformNotSupportedException("Browser builds cannot start a network host.");
+#endif
+        StartServer(options);
+        NetworkEndpoint endpoint = options.Transport switch
+        {
+            NetworkTransportKind.Quic => NetworkEndpoint.Quic("127.0.0.1", options.Port),
+            NetworkTransportKind.WebSocket => NetworkEndpoint.WebSocket("127.0.0.1", options.Port, options.Path, options.Secure),
+            _ => throw new NotSupportedException($"Network transport {options.Transport} does not support host mode."),
+        };
+        StartClient(new NetworkClientOptions { Endpoint = endpoint });
         lock (_stateLock)
         {
             _isHost = true;
@@ -229,6 +254,8 @@ public sealed class NetSession : IDisposable
             _connections.CopyTo(toClose);
             _connections.Clear();
             _connectionsView = null;
+            _serverConnection = ClientId.None;
+            _backendActive = false;
             _isServer = false;
             _isClient = false;
             _isHost = false;
@@ -238,11 +265,9 @@ public sealed class NetSession : IDisposable
         SetCachedLocalClientId(-1);
         foreach (var c in toClose)
         {
-            uint status = NativeMethods.acacia_net_disconnect(c.Raw);
-            // Swallow status — best-effort teardown. The drain pump will
-            // surface a `Disconnected` event for each closed peer.
-            _ = status;
+            _backend.Disconnect(c);
         }
+        _backend.Stop();
     }
 
     // -----------------------------------------------------------------------
@@ -320,14 +345,9 @@ public sealed class NetSession : IDisposable
                 snapshot = Interlocked.Read(ref _cachedLocalClientId);
                 if (snapshot >= 0) return new ClientId((ulong)snapshot);
 
-                ulong raw = 0;
-                unsafe
-                {
-                    uint status = NativeMethods.acacia_net_local_client_id((IntPtr)(&raw));
-                    NetStatus.ThrowIfError(status, "acacia_net_local_client_id");
-                }
-                Interlocked.Exchange(ref _cachedLocalClientId, (long)raw);
-                return new ClientId(raw);
+                ClientId local = _backend.LocalClientId;
+                Interlocked.Exchange(ref _cachedLocalClientId, (long)local.Raw);
+                return local;
             }
         }
     }
@@ -462,12 +482,10 @@ public sealed class NetSession : IDisposable
         {
             if (!_inboxes.TryGetValue(typeId, out var existing))
             {
-                inbox = new RawInbox(typeId, channel);
+                inbox = new RawInbox(this, typeId, channel);
                 _inboxes[typeId] = inbox;
-                // Inform the FFI side that we want this id's frames pushed
-                // into the raw inbox. Idempotent on the Rust side.
-                uint status = NativeMethods.acacia_net_register_recv(typeId, (byte)channel);
-                NetStatus.ThrowIfError(status, "acacia_net_register_recv");
+                if (_backendActive)
+                    _backend.RegisterRecv(typeId, channel);
             }
             else
             {
@@ -486,31 +504,17 @@ public sealed class NetSession : IDisposable
 
     internal void DrainEvents()
     {
-        // Probe with capacity=0 so the FFI tells us how many it has.
+        if (!_backendActive && _standaloneHandle == 0)
+            return;
         Span<FfiNetEvent> small = stackalloc FfiNetEvent[16];
-
-        // First attempt: pull up to 16 events into the stack buffer.
-        unsafe
-        {
-            int written = 0;
-            fixed (FfiNetEvent* dst = small)
-            {
-                uint status = NativeMethods.acacia_net_drain_events(
-                    (IntPtr)dst, small.Length, (IntPtr)(&written));
-                if (status != 0)
-                {
-                    // World may be unavailable when the engine is between
-                    // ticks. Silently bail.
-                    NetStatus.ConsumeAndIgnoreLastError();
-                    return;
-                }
-            }
-            DispatchEvents(small[..written]);
-        }
+        int written = _backend.DrainEvents(small);
+        DispatchEvents(small[..written]);
     }
 
     internal void DrainInboxes()
     {
+        if (!_backendActive && _standaloneHandle == 0)
+            return;
         // The inbox dispatch list can change while we iterate (e.g. a
         // handler subscribing another type), so snapshot first.
         RawInbox[] snapshot;
@@ -558,6 +562,7 @@ public sealed class NetSession : IDisposable
                         // FFI is authoritative.
                         if (isClientRole)
                         {
+                            _serverConnection = client;
                             SetCachedLocalClientId((long)ev.Conn);
                         }
                         ClientConnected?.Invoke(client);
@@ -572,6 +577,8 @@ public sealed class NetSession : IDisposable
                             _connections.Remove(client);
                             _connectionsView = null;
                             clearLocal = _isClient && !_isServer;
+                            if (_serverConnection == client)
+                                _serverConnection = ClientId.None;
                         }
                         // W10 fix #10: client-side disconnect means the
                         // local-loopback link dropped; clear the cache
@@ -606,54 +613,15 @@ public sealed class NetSession : IDisposable
         _ => DisconnectReason.Error,
     };
 
-    private void CallListen(string address)
-    {
-        byte[] utf8 = RuntimeReferenceGuards.GetUtf8Bytes(address, nameof(address));
-        unsafe
-        {
-            fixed (byte* ptr = utf8)
-            {
-                uint status = NativeMethods.acacia_net_listen((IntPtr)ptr, utf8.Length);
-                NetStatus.ThrowIfError(status, "acacia_net_listen");
-            }
-        }
-    }
-
-    private void CallConnect(string address, out ClientId conn)
-    {
-        byte[] utf8 = RuntimeReferenceGuards.GetUtf8Bytes(address, nameof(address));
-        unsafe
-        {
-            ulong outConn = 0;
-            fixed (byte* ptr = utf8)
-            {
-                uint status = NativeMethods.acacia_net_connect((IntPtr)ptr, utf8.Length, (IntPtr)(&outConn));
-                NetStatus.ThrowIfError(status, "acacia_net_connect");
-            }
-            conn = new ClientId(outConn);
-        }
-    }
-
     private void SendBytesToServer(ulong typeId, ChannelKind channel, byte[] payload, int len)
     {
-        // "Server" target on the client side maps to the single upstream
-        // connection. Use the first known connection as the server until
-        // host-discovery wiring lands in W5.
         ClientId target;
         lock (_stateLock)
         {
-            target = ClientId.None;
-            foreach (var c in _connections)
-            {
-                target = c;
-                break;
-            }
+            target = _serverConnection;
         }
         if (!target.IsValid)
         {
-            // No upstream link yet — let the source generator's calling
-            // code decide whether to drop or retry. Surface as
-            // NotConnected through the standard error path.
             throw new InvalidOperationException(
                 $"Network.Send(SendTarget.Server) failed: no active server connection.");
         }
@@ -662,55 +630,113 @@ public sealed class NetSession : IDisposable
 
     private void SendBytesUnit(ClientId target, ulong typeId, ChannelKind channel, byte[] payload, int len)
     {
-        unsafe
-        {
-            fixed (byte* ptr = payload)
-            {
-                uint status = NativeMethods.acacia_net_send_bytes(
-                    target.Raw,
-                    typeId,
-                    (byte)channel,
-                    (IntPtr)ptr,
-                    len);
-                NetStatus.ThrowIfError(status, "acacia_net_send_bytes");
-            }
-        }
+        _backend.SendBytes(target, typeId, channel, payload.AsSpan(0, len));
     }
 
     private void BroadcastBytes(ulong typeId, ChannelKind channel, byte[] payload, int len)
     {
-        unsafe
-        {
-            fixed (byte* ptr = payload)
-            {
-                uint status = NativeMethods.acacia_net_broadcast_bytes(
-                    typeId,
-                    (byte)channel,
-                    (IntPtr)ptr,
-                    len);
-                NetStatus.ThrowIfError(status, "acacia_net_broadcast_bytes");
-            }
-        }
+        _backend.BroadcastBytes(typeId, channel, payload.AsSpan(0, len));
     }
 
     private void EnsureSendRegistered(ulong typeId, ChannelKind channel)
     {
         lock (_registeredSendTypes)
         {
-            if (_registeredSendTypes.Contains(typeId))
-                return;
-
-            uint status = NativeMethods.acacia_net_register_send(typeId, (byte)channel);
-            if (status == (uint)NetError.Conflict)
+            if (_registeredSendTypes.TryGetValue(typeId, out ChannelKind existing))
             {
-                NetStatus.ConsumeAndIgnoreLastError();
-                _registeredSendTypes.Add(typeId);
+                if (existing != channel)
+                    throw new NetException("Network message type is already registered with a different channel.", NetError.Conflict);
                 return;
             }
 
-            NetStatus.ThrowIfError(status, "acacia_net_register_send");
-            _registeredSendTypes.Add(typeId);
+            _backend.RegisterSend(typeId, channel);
+            _registeredSendTypes[typeId] = channel;
         }
+    }
+
+    private void UseBackend(NetworkTransportKind transport)
+    {
+        if (transport == NetworkTransportKind.Unspecified)
+            throw new ArgumentException("Network transport must be explicit.", nameof(transport));
+#if ACACIA_BROWSER
+        if (transport is NetworkTransportKind.Quic or NetworkTransportKind.Loopback)
+            throw new PlatformNotSupportedException($"Browser builds do not support {transport} networking.");
+#endif
+        if (transport == NetworkTransportKind.HttpPolling)
+            throw new NotSupportedException("HttpPolling transport is explicit but not implemented yet.");
+        if (transport == NetworkTransportKind.Loopback)
+            throw new NotSupportedException("Loopback transport is not exposed through the managed Network API yet.");
+
+        if (_backend.Kind == transport)
+            return;
+
+        lock (_stateLock)
+        {
+            if (_isServer || _isClient || _connections.Count != 0)
+                throw new InvalidOperationException("Cannot change network transport while a session is active.");
+        }
+        if (_standaloneHandle != 0)
+            throw new InvalidOperationException("Standalone native network sessions cannot change transport.");
+
+        _backend.Dispose();
+        _backend = transport switch
+        {
+            NetworkTransportKind.Quic => new NativeNetBackend(),
+            NetworkTransportKind.WebSocket => new ManagedWebSocketNetBackend(),
+            _ => throw new NotSupportedException($"Network transport {transport} is not supported."),
+        };
+        RebindBackendRegistrations();
+    }
+
+    private void RebindBackendRegistrations()
+    {
+        lock (_registeredSendTypes)
+        {
+            foreach (KeyValuePair<ulong, ChannelKind> entry in _registeredSendTypes)
+                _backend.RegisterSend(entry.Key, entry.Value);
+        }
+
+        lock (_inboxes)
+        {
+            foreach (RawInbox inbox in _inboxes.Values)
+                _backend.RegisterRecv(inbox.TypeId, inbox.Channel);
+        }
+    }
+
+    public uint SendRaw(ClientId targetClient, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
+    {
+        ThrowIfDisposed();
+        try
+        {
+            EnsureSendRegistered(typeId, channel);
+            _backend.SendBytes(targetClient, typeId, channel, payload);
+            return (uint)NetError.None;
+        }
+        catch (NetException ex)
+        {
+            return (uint)ex.Error;
+        }
+    }
+
+    public uint BroadcastRaw(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
+    {
+        ThrowIfDisposed();
+        try
+        {
+            EnsureSendRegistered(typeId, channel);
+            _backend.BroadcastBytes(typeId, channel, payload);
+            return (uint)NetError.None;
+        }
+        catch (NetException ex)
+        {
+            return (uint)ex.Error;
+        }
+    }
+
+    public uint SendRpcRaw(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload)
+    {
+        ThrowIfDisposed();
+        return _backend.RpcSend(typeId, targetKind, targetConn, payload);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -726,7 +752,6 @@ public sealed class NetSession : IDisposable
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true;
         try
         {
             // W8.5 fix A10: drive a graceful close on every known connection
@@ -740,6 +765,7 @@ public sealed class NetSession : IDisposable
         {
             // Best-effort.
         }
+        _disposed = true;
         // W8.5 fix A2: tear down the standalone runtime if we installed one.
         if (_standaloneHandle != 0)
         {
@@ -764,6 +790,7 @@ public sealed class NetSession : IDisposable
             }
             _standaloneHandle = 0;
         }
+        _backend.Dispose();
         NetPump.Unregister(this);
         ClientConnected = null;
         ClientDisconnected = null;
@@ -881,13 +908,15 @@ public sealed class NetSession : IDisposable
     /// </summary>
     internal sealed class RawInbox
     {
+        private readonly NetSession _session;
         private readonly ulong _typeId;
         private readonly ChannelKind _channel;
         private readonly List<IRawDispatcher> _dispatchers = new();
         private readonly object _lock = new();
 
-        public RawInbox(ulong typeId, ChannelKind channel)
+        public RawInbox(NetSession session, ulong typeId, ChannelKind channel)
         {
+            _session = session;
             _typeId = typeId;
             _channel = channel;
         }
@@ -917,15 +946,7 @@ public sealed class NetSession : IDisposable
         {
             // Probe length first so we don't allocate when idle.
             int len = 0;
-            unsafe
-            {
-                uint status = NativeMethods.acacia_net_inbox_len(_typeId, (IntPtr)(&len));
-                if (status != 0)
-                {
-                    NetStatus.ConsumeAndIgnoreLastError();
-                    return;
-                }
-            }
+            len = _session._backend.InboxLen(_typeId);
             if (len <= 0) return;
 
             // Pull up to `len` records. Use a managed buffer; the payload
@@ -937,28 +958,14 @@ public sealed class NetSession : IDisposable
             var payload = ArrayPool<byte>.Shared.Rent(payloadCap);
             try
             {
-                int written = 0;
                 int payloadUsed = 0;
-                unsafe
-                {
-                    fixed (FfiRawIncoming* rp = records)
-                    fixed (byte* pp = payload)
-                    {
-                        uint status = NativeMethods.acacia_net_inbox_drain(
-                            _typeId,
-                            (IntPtr)rp,
-                            recordCap,
-                            (IntPtr)pp,
-                            payload.Length,
-                            (IntPtr)(&written),
-                            (IntPtr)(&payloadUsed));
-                        if (status != 0)
-                        {
-                            NetStatus.ConsumeAndIgnoreLastError();
-                            return;
-                        }
-                    }
-                }
+                int written = _session._backend.DrainInbox(
+                    _typeId,
+                    records,
+                    recordCap,
+                    payload,
+                    payload.Length,
+                    out payloadUsed);
                 if (written <= 0) return;
 
                 // Snapshot dispatchers under lock; the handlers can mutate

@@ -513,6 +513,11 @@ pub struct GpuParticleState {
     dummy_mesh: Option<Arc<wgpu::Buffer>>,
 }
 
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for GpuParticleState {}
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for GpuParticleState {}
+
 impl Resource for GpuParticleState {}
 
 impl Default for GpuParticleState {
@@ -656,7 +661,7 @@ impl GpuParticleState {
                 use wgpu::util::DeviceExt;
                 Arc::new(
                     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("acacia.vfx.gpu.mesh_triangles.dummy"),
+                        label: Some("acacia.particles.gpu.mesh_triangles.dummy"),
                         contents: bytemuck::bytes_of(&crate::shape::MeshTriangleGpu::default()),
                         usage: wgpu::BufferUsages::STORAGE,
                     }),
@@ -691,7 +696,7 @@ impl GpuParticleState {
         let triangles = data.gpu_triangles();
         let buffer = Arc::new(
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("acacia.vfx.gpu.mesh_triangles"),
+                label: Some("acacia.particles.gpu.mesh_triangles"),
                 contents: bytemuck::cast_slice(&triangles),
                 usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
             }),

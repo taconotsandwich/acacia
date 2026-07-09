@@ -15,10 +15,13 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu" }
 acacia-image = { path = "../acacia-image" }
 acacia-render = { path = "../acacia-render" }
-acacia-sprite = { path = "../acacia-sprite" }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-window = { path = "../acacia-window" }
 wgpu = { workspace = true }
 bytemuck = { workspace = true }
 glam = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+acacia-render2d = { path = "../acacia-render2d" }

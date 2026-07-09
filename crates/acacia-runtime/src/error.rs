@@ -1,0 +1,23 @@
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum RuntimeError {
+    #[error("{0}")]
+    Io(#[from] std::io::Error),
+    #[error("{0}")]
+    Toml(#[from] toml::de::Error),
+    #[error("{0}")]
+    Asset(#[from] acacia_loader::AssetError),
+    #[error("{0}")]
+    Node(#[from] acacia_node::NodeError),
+    #[cfg(target_arch = "wasm32")]
+    #[error("{0}")]
+    Web(String),
+    #[cfg(target_arch = "wasm32")]
+    #[error("{0}")]
+    Utf8(#[from] std::string::FromUtf8Error),
+    #[cfg(all(target_arch = "wasm32", feature = "acacia-render"))]
+    #[error("{0}")]
+    Gpu(#[from] acacia_gpu::GpuError),
+    #[cfg(all(target_arch = "wasm32", feature = "internal-window"))]
+    #[error("{0}")]
+    Winit(#[from] acacia_winit::WinitError),
+}
