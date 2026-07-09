@@ -4,13 +4,15 @@ use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{DynamicFieldEncoding, DynamicScriptFields, PendingScriptFields};
 
 use super::*;
+use crate::ffi::node::acacia_node_destroy;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
-use acacia_scripting_core::ffi::entity::acacia_entity_create;
+use acacia_scripting_core::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::field_map::{
     dynamic_binary_to_toml, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
     FieldMapResource, DYNAMIC_TAG_STRING, VERSION,
 };
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
 use std::fs::File;
 use std::io::Write;
@@ -884,6 +886,145 @@ fn detach_disabled_only_fires_on_destroy() {
         1,
         "on_destroy must fire on detach regardless of enabled state"
     );
+
+    clear_world_ptr();
+}
+
+// --- Despawn teardown tests ---
+
+#[test]
+fn immediate_despawn_fires_script_teardown() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    reset_lifecycle_counts();
+
+    let status = acacia_entity_destroy(entity);
+    assert_eq!(status, StatusCode::Ok);
+
+    assert_eq!(
+        DISABLE_COUNT.with(|c| c.get()),
+        1,
+        "on_disable must fire on immediate despawn of an enabled script"
+    );
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        1,
+        "on_destroy must fire on immediate despawn"
+    );
+    assert!(!world.is_alive(acacia_core::Entity::from(entity)));
+
+    clear_world_ptr();
+}
+
+#[test]
+fn deferred_despawn_fires_script_teardown_at_flush() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    reset_lifecycle_counts();
+
+    script_commands::enter_deferred();
+    let status = acacia_entity_destroy(entity);
+    script_commands::exit_deferred();
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        0,
+        "teardown must not fire until the command buffer is flushed"
+    );
+
+    // The flush runs post-dispatch with the world pointer cleared; teardown must
+    // still fire because it operates on `&mut World` directly.
+    clear_world_ptr();
+    script_commands::flush_core_commands(&mut world);
+
+    assert_eq!(
+        DISABLE_COUNT.with(|c| c.get()),
+        1,
+        "on_disable must fire at flush for an enabled script"
+    );
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        1,
+        "on_destroy must fire at flush for a deferred despawn"
+    );
+    assert!(!world.is_alive(acacia_core::Entity::from(entity)));
+}
+
+#[test]
+fn node_destroy_fires_teardown_for_whole_subtree() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let parent = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    let child = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    world.set_parent(child, parent);
+
+    assert_eq!(
+        acacia_script_attach(FfiEntity::from(parent), TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_script_attach(FfiEntity::from(child), TYPE_ID, FfiGCHandle(0xBEEF)),
+        StatusCode::Ok
+    );
+    reset_lifecycle_counts();
+
+    let status = acacia_node_destroy(FfiEntity::from(parent));
+    assert_eq!(status, StatusCode::Ok);
+
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        2,
+        "on_destroy must fire for every script in the despawned subtree"
+    );
+    assert_eq!(
+        DISABLE_COUNT.with(|c| c.get()),
+        2,
+        "on_disable must fire for every enabled script in the subtree"
+    );
+    assert!(!world.is_alive(parent), "parent must be despawned");
+    assert!(!world.is_alive(child), "child must be despawned");
+
+    clear_world_ptr();
+}
+
+#[test]
+fn despawn_after_detach_does_not_double_fire_teardown() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    reset_lifecycle_counts();
+
+    // Detach fires teardown once and removes the ScriptSlot.
+    assert_eq!(acacia_script_detach(entity, TYPE_ID), StatusCode::Ok);
+    assert_eq!(DESTROY_COUNT.with(|c| c.get()), 1);
+    assert!(world.is_alive(acacia_core::Entity::from(entity)));
+
+    // Despawning the now-scriptless (but still alive) entity must NOT fire
+    // teardown a second time.
+    assert_eq!(acacia_entity_destroy(entity), StatusCode::Ok);
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        1,
+        "despawn after detach must not double-fire on_destroy"
+    );
+    assert!(!world.is_alive(acacia_core::Entity::from(entity)));
 
     clear_world_ptr();
 }

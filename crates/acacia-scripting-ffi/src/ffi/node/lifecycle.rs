@@ -34,6 +34,8 @@ pub extern "C" fn acacia_node_destroy(entity: FfiEntity) -> StatusCode {
             return status;
         }
 
+        // Fire managed script teardown for the whole subtree before removal.
+        acacia_scripting_core::script_teardown::fire_subtree_script_teardown(world, entity);
         world.despawn_recursive(entity);
         StatusCode::Ok
     }) {
@@ -89,6 +91,8 @@ pub unsafe extern "C" fn acacia_node_destroy_batch(
             let entity = acacia_core::Entity::from(entity);
             let status = validate_runtime_destroy_node(world, entity);
             if status == StatusCode::Ok {
+                // Fire managed script teardown for the whole subtree before removal.
+                acacia_scripting_core::script_teardown::fire_subtree_script_teardown(world, entity);
                 world.despawn_recursive(entity);
             }
 
@@ -127,6 +131,8 @@ pub extern "C" fn acacia_node_destroy_deferred(
         }
 
         if delay_seconds <= 0.0 {
+            // Fire managed script teardown for the whole subtree before removal.
+            acacia_scripting_core::script_teardown::fire_subtree_script_teardown(world, entity);
             world.despawn_recursive(entity);
             return StatusCode::Ok;
         }

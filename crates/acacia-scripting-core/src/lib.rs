@@ -13,6 +13,7 @@ pub mod pending_script_fields;
 pub mod script_commands;
 pub mod script_host;
 pub mod script_slot;
+pub mod script_teardown;
 pub mod script_type_map;
 pub mod status;
 pub mod time;
