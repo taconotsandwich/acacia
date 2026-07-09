@@ -34,7 +34,13 @@ pub(in crate::project) fn write_directory_build_props_if_available(
     };
     let manifest = ProjectManifest::load(project_dir)?;
     let package_defines = managed_package_defines_for_manifest(&manifest)?;
-    scaffold::generate_directory_build_props(project_dir, &paths, &package_defines)?;
+    let entry_csproj = resolve_entry_game_csproj(project_dir, &manifest);
+    scaffold::generate_directory_build_props(
+        project_dir,
+        &paths,
+        &package_defines,
+        entry_csproj.as_deref(),
+    )?;
     Ok(())
 }
 
@@ -42,12 +48,14 @@ pub(super) fn refresh_directory_build_props(
     project_dir: &Path,
     tools: Option<&EditorDotnetTools>,
     package_defines: &str,
+    entry_csproj: Option<&Path>,
 ) -> Result<(), EditorProjectError> {
     if let Some(tools) = tools {
         scaffold::generate_directory_build_props(
             project_dir,
             &tools.engine_paths,
             package_defines,
+            entry_csproj,
         )?;
         return Ok(());
     }
@@ -55,6 +63,22 @@ pub(super) fn refresh_directory_build_props(
         return Ok(());
     }
     Err(EditorProjectError::EnginePathsUnavailable)
+}
+
+/// Best-effort resolution of the entry game csproj for props generation. Returns
+/// `None` when scripts are absent or the entry is ambiguous; in the ambiguous
+/// case the build step itself surfaces the loud error, so props generation stays
+/// non-fatal here (it only omits the entry-assembly gating).
+pub(in crate::project) fn resolve_entry_game_csproj(
+    project_dir: &Path,
+    manifest: &ProjectManifest,
+) -> Option<PathBuf> {
+    scaffold::resolve_entry_csproj(
+        &project_dir.join("assets/scripts"),
+        manifest.scripting.entry_assembly.as_deref(),
+    )
+    .ok()
+    .map(|path| path.canonicalize().unwrap_or(path))
 }
 
 pub(in crate::project) fn resolve_engine_paths() -> Option<scaffold::EnginePaths> {

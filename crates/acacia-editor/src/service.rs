@@ -243,6 +243,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::InvalidUiStylesheetHref { .. }
         | EditorProjectError::UiStylesheetNotFound { .. }
         | EditorProjectError::EnginePackageDisabled(_)
+        | EditorProjectError::EntryProject(_)
         | EditorProjectError::InvalidAssetName(_) => EditorCommandErrorKind::Validation,
         EditorProjectError::EnginePathsUnavailable
         | EditorProjectError::DotnetBuildFailed(_)

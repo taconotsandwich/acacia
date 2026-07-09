@@ -77,6 +77,19 @@ namespace Acacia.SourceGenerator
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
+        // Reported on the entry assembly when it references an assembly that ships
+        // AcaciaScript subclasses but was never woven by Acacia (no generated
+        // registration facade). Such an assembly is outside the build root / was
+        // not built as an Acacia game assembly, so its scripts would silently fail
+        // to register at runtime. Loud error instead of a silent partial game.
+        private static readonly DiagnosticDescriptor OutsideRootGameAssemblyRule = new DiagnosticDescriptor(
+            id: "ACACIA006",
+            title: "Referenced game assembly was not woven by Acacia",
+            messageFormat: "Referenced assembly '{0}' contains AcaciaScript subclasses but was not built as an Acacia game assembly, so its scripts cannot register. Build it through a ProjectReference inside the project's assets/scripts so it is woven (it needs AcaciaGameAssembly), or remove the reference.",
+            category: "Acacia.Usage",
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
         // FullyQualifiedFormat includes UseSpecialTypes, which returns "float"
         // instead of "global::System.Single". We need the CLR name for lookup.
         private static readonly SymbolDisplayFormat ClrTypeFormat = new SymbolDisplayFormat(
@@ -132,9 +145,10 @@ namespace Acacia.SourceGenerator
 
             // MSBuild surfaces <CompilerVisibleProperty Include="AcaciaGameAssembly" />
             // as the analyzer config key build_property.AcaciaGameAssembly. The acacia
-            // CLI injects <AcaciaGameAssembly>true</AcaciaGameAssembly> into the user
-            // game csproj only; Acacia.Engine.csproj and Acacia.Engine.Tests.csproj
-            // don't set it, so they don't get the FFI bootstrap class.
+            // CLI injects <AcaciaGameAssembly>true</AcaciaGameAssembly> into EVERY game
+            // csproj (the entry plus any referenced library projects); Acacia.Engine.csproj
+            // and Acacia.Engine.Tests.csproj don't set it. Game assemblies expose a
+            // public registration facade the entry can drive.
             IncrementalValueProvider<bool> isGameAssemblyProvider =
                 context.AnalyzerConfigOptionsProvider.Select(static (provider, _) =>
                 {
@@ -142,26 +156,30 @@ namespace Acacia.SourceGenerator
                     return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
                 });
 
-            IncrementalValueProvider<(ImmutableArray<BehaviourInfo?> Behaviours, bool IsGameAssembly)> combined =
-                collected.Combine(isGameAssemblyProvider)
-                    .Select(static (tuple, _) => (tuple.Left, tuple.Right));
-
-            context.RegisterSourceOutput(combined, static (spc, input) =>
-            {
-                // A `partial class` declared across multiple files reaches the
-                // syntax provider once per declaration but resolves to a single
-                // symbol — keep the first hit per fully qualified name so we
-                // don't emit duplicate Deserialize/Sync/Factory members.
-                List<BehaviourInfo> behaviours = new List<BehaviourInfo>();
-                HashSet<string> seenFqn = new HashSet<string>(StringComparer.Ordinal);
-                foreach (BehaviourInfo? item in input.Behaviours)
+            // AcaciaEntryAssembly marks the SINGLE leaf assembly that owns the FFI
+            // surface. Only the entry emits GeneratedRuntimeBootstrap, so its
+            // [UnmanagedCallersOnly] exports are defined exactly once for the whole
+            // game — a second bootstrap in a library assembly would produce duplicate
+            // native exports that break the NativeAOT link.
+            IncrementalValueProvider<bool> isEntryAssemblyProvider =
+                context.AnalyzerConfigOptionsProvider.Select(static (provider, _) =>
                 {
-                    if (item == null)
-                        continue;
-                    if (!seenFqn.Add(item.FullyQualifiedName))
-                        continue;
-                    behaviours.Add(item);
-                }
+                    provider.GlobalOptions.TryGetValue("build_property.AcaciaEntryAssembly", out string? value);
+                    return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+                });
+
+            IncrementalValueProvider<string?> assemblyNameProvider =
+                context.CompilationProvider.Select(static (compilation, _) => compilation.AssemblyName);
+
+            // Walk referenced assemblies once to discover woven game-module facades
+            // (to drive their registration from the entry bootstrap) and to flag any
+            // referenced assembly that ships scripts but was never woven (ACACIA006).
+            IncrementalValueProvider<ReferencedModuleScan> referencedModuleProvider =
+                context.CompilationProvider.Select(static (compilation, _) => ScanReferencedModules(compilation));
+
+            context.RegisterSourceOutput(collected, static (spc, behavioursArray) =>
+            {
+                List<BehaviourInfo> behaviours = DedupBehaviours(behavioursArray);
 
                 spc.AddSource("ScriptRegistration.g.cs", SourceText.From(BuildRegistration(behaviours), Encoding.UTF8));
                 spc.AddSource("ScriptFactory.g.cs", SourceText.From(BuildFactory(behaviours), Encoding.UTF8));
@@ -171,14 +189,44 @@ namespace Acacia.SourceGenerator
                 spc.AddSource("FieldMetadata.g.cs", SourceText.From(BuildFieldMetadata(behaviours), Encoding.UTF8));
                 spc.AddSource("GeneratedDescriptorManifest.g.cs", SourceText.From(BuildGeneratedDescriptorManifest(behaviours), Encoding.UTF8));
                 spc.AddSource("GeneratedBehaviorManifest.g.cs", SourceText.From(BuildBehaviorManifest(behaviours), Encoding.UTF8));
-                if (input.IsGameAssembly)
-                {
-                    spc.AddSource("GeneratedRuntimeBootstrap.g.cs", SourceText.From(BuildRuntimeBootstrap(), Encoding.UTF8));
-                }
                 spc.AddSource("GeneratedEcsFieldManifest.g.cs", SourceText.From(BuildEcsFieldManifest(behaviours), Encoding.UTF8));
 
                 // ACACIA003 is no longer reported for [Serializable] fields —
                 // the generated serializer now handles them with recursive Write/Read helpers.
+            });
+
+            // Every game assembly exposes a public registration facade in a
+            // per-assembly-unique namespace so the entry can register its scripts
+            // across the assembly boundary without `internal` access and without
+            // any reflection scan.
+            IncrementalValueProvider<(bool IsGameAssembly, string? AssemblyName)> facadeInput =
+                isGameAssemblyProvider.Combine(assemblyNameProvider);
+            context.RegisterSourceOutput(facadeInput, static (spc, input) =>
+            {
+                if (!input.IsGameAssembly)
+                    return;
+                spc.AddSource(
+                    "AcaciaGeneratedModule.g.cs",
+                    SourceText.From(BuildGeneratedModuleFacade(input.AssemblyName), Encoding.UTF8));
+            });
+
+            // The entry assembly emits the FFI bootstrap. It registers its own
+            // scripts plus every referenced game module facade, and reports ACACIA006
+            // for any referenced assembly that ships AcaciaScript subclasses yet was
+            // never woven (missing facade == outside the build root).
+            IncrementalValueProvider<(bool IsEntry, ReferencedModuleScan Scan)> bootstrapInput =
+                isEntryAssemblyProvider.Combine(referencedModuleProvider);
+            context.RegisterSourceOutput(bootstrapInput, static (spc, input) =>
+            {
+                if (!input.IsEntry)
+                    return;
+                spc.AddSource(
+                    "GeneratedRuntimeBootstrap.g.cs",
+                    SourceText.From(BuildRuntimeBootstrap(input.Scan.ModuleFacades), Encoding.UTF8));
+                foreach (string unwoven in input.Scan.UnwovenAssemblies)
+                {
+                    spc.ReportDiagnostic(Diagnostic.Create(OutsideRootGameAssemblyRule, Location.None, unwoven));
+                }
             });
 
             IncrementalValuesProvider<InterfaceViolation?> violationProvider =
@@ -1590,6 +1638,247 @@ namespace Acacia.SourceGenerator
                 classDecl.Identifier.GetLocation());
         }
 
+        // A `partial class` declared across multiple files reaches the syntax
+        // provider once per declaration but resolves to a single symbol — keep the
+        // first hit per fully qualified name so we don't emit duplicate
+        // Deserialize/Sync/Factory members.
+        private static List<BehaviourInfo> DedupBehaviours(ImmutableArray<BehaviourInfo?> behavioursArray)
+        {
+            List<BehaviourInfo> behaviours = new List<BehaviourInfo>();
+            HashSet<string> seenFqn = new HashSet<string>(StringComparer.Ordinal);
+            foreach (BehaviourInfo? item in behavioursArray)
+            {
+                if (item == null)
+                    continue;
+                if (!seenFqn.Add(item.FullyQualifiedName))
+                    continue;
+                behaviours.Add(item);
+            }
+            return behaviours;
+        }
+
+        // Namespace all module facades live under; each game assembly gets one
+        // child namespace keyed by a sanitized + hashed assembly name so two
+        // referenced libraries never collide on the same facade type (CS0433).
+        private const string ModuleFacadeRootNamespace = "Acacia.Generated.Modules";
+        private const string ModuleFacadeTypeName = "AcaciaGeneratedModule";
+
+        // Emits the per-assembly public registration facade. The entry assembly's
+        // bootstrap calls these public methods to register library scripts without
+        // needing cross-assembly `internal` access or any reflection scan. Every
+        // method forwards to the assembly-local generated registration classes.
+        private static string BuildGeneratedModuleFacade(string? assemblyName)
+        {
+            string ns = ModuleFacadeNamespace(assemblyName);
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("// <auto-generated/>");
+            sb.AppendLine("#nullable enable");
+            sb.AppendLine();
+            sb.AppendLine($"namespace {ns}");
+            sb.AppendLine("{");
+            sb.AppendLine("    /// <summary>");
+            sb.AppendLine("    /// Public registration entry points for this game assembly. Invoked by");
+            sb.AppendLine("    /// the entry assembly's GeneratedRuntimeBootstrap; not intended for");
+            sb.AppendLine("    /// direct use by game code.");
+            sb.AppendLine("    /// </summary>");
+            sb.AppendLine("    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]");
+            sb.AppendLine($"    public static class {ModuleFacadeTypeName}");
+            sb.AppendLine("    {");
+            sb.AppendLine("        public static void RegisterScriptsForNativeHost()");
+            sb.AppendLine("        {");
+            sb.AppendLine("            global::Acacia.Engine.ScriptRegistration.RegisterAll();");
+            sb.AppendLine("        }");
+            sb.AppendLine();
+            sb.AppendLine("        public static void RegisterScriptFactoriesManagedOnly()");
+            sb.AppendLine("        {");
+            sb.AppendLine("            global::Acacia.Engine.ScriptRegistration.RegisterManagedFactories();");
+            sb.AppendLine("        }");
+            sb.AppendLine();
+            sb.AppendLine("        public static void RegisterData()");
+            sb.AppendLine("        {");
+            sb.AppendLine("            global::Acacia.Engine.DataRegistration.RegisterAll();");
+            sb.AppendLine("        }");
+            sb.AppendLine();
+            sb.AppendLine("        public static void RegisterSyncAndSerializers()");
+            sb.AppendLine("        {");
+            sb.AppendLine("            global::Acacia.Engine.ScriptSync.RegisterAll();");
+            sb.AppendLine("            global::Acacia.Engine.GeneratedScriptSerializer.Register();");
+            sb.AppendLine("        }");
+            sb.AppendLine("    }");
+            sb.AppendLine("}");
+            return sb.ToString();
+        }
+
+        private static string ModuleFacadeNamespace(string? assemblyName)
+        {
+            string name = string.IsNullOrEmpty(assemblyName) ? "GameAssembly" : assemblyName!;
+            ulong hash = XxHash64.Hash(Encoding.UTF8.GetBytes(name));
+            string suffix = ((uint)hash).ToString("x8", CultureInfo.InvariantCulture);
+            return $"{ModuleFacadeRootNamespace}.{SanitizeNamespaceSegment(name)}_{suffix}";
+        }
+
+        private static string SanitizeNamespaceSegment(string value)
+        {
+            StringBuilder sb = new StringBuilder(value.Length);
+            foreach (char c in value)
+            {
+                sb.Append(char.IsLetterOrDigit(c) || c == '_' ? c : '_');
+            }
+            if (sb.Length == 0 || char.IsDigit(sb[0]))
+            {
+                sb.Insert(0, '_');
+            }
+            return sb.ToString();
+        }
+
+        // Walks the referenced assemblies of the entry compilation once, returning
+        // the fully-qualified facade calls to drive plus the names of assemblies
+        // that ship scripts but were never woven (for ACACIA006).
+        private static ReferencedModuleScan ScanReferencedModules(Compilation compilation)
+        {
+            INamedTypeSymbol? acaciaScript = compilation.GetTypeByMetadataName("Acacia.Engine.AcaciaScript");
+            List<string> facades = new List<string>();
+            List<string> unwoven = new List<string>();
+
+            foreach (IAssemblySymbol asm in compilation.SourceModule.ReferencedAssemblySymbols)
+            {
+                // Only assemblies that reference Acacia.Engine can contain scripts or
+                // our generated facade; skip the BCL/third-party libraries entirely.
+                if (!AssemblyReferencesEngine(asm))
+                    continue;
+
+                INamedTypeSymbol? facade = FindGeneratedModuleFacade(asm);
+                if (facade != null)
+                {
+                    facades.Add(facade.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
+                    continue;
+                }
+
+                if (acaciaScript != null && ContainsAcaciaScript(asm.GlobalNamespace, acaciaScript))
+                {
+                    unwoven.Add(asm.Name);
+                }
+            }
+
+            facades.Sort(StringComparer.Ordinal);
+            unwoven.Sort(StringComparer.Ordinal);
+            return new ReferencedModuleScan(
+                ImmutableArray.CreateRange(facades),
+                ImmutableArray.CreateRange(unwoven));
+        }
+
+        private static bool AssemblyReferencesEngine(IAssemblySymbol asm)
+        {
+            foreach (IModuleSymbol module in asm.Modules)
+            {
+                foreach (AssemblyIdentity identity in module.ReferencedAssemblies)
+                {
+                    if (string.Equals(identity.Name, "Acacia.Engine", StringComparison.Ordinal))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        private static INamedTypeSymbol? FindGeneratedModuleFacade(IAssemblySymbol asm)
+        {
+            INamespaceSymbol? modulesNs = GetChildNamespace(
+                GetChildNamespace(
+                    GetChildNamespace(asm.GlobalNamespace, "Acacia"),
+                    "Generated"),
+                "Modules");
+            if (modulesNs == null)
+                return null;
+
+            foreach (INamespaceSymbol child in modulesNs.GetNamespaceMembers())
+            {
+                foreach (INamedTypeSymbol type in child.GetTypeMembers(ModuleFacadeTypeName))
+                {
+                    if (type.DeclaredAccessibility == Accessibility.Public)
+                        return type;
+                }
+            }
+            return null;
+        }
+
+        private static INamespaceSymbol? GetChildNamespace(INamespaceSymbol? parent, string name)
+        {
+            if (parent == null)
+                return null;
+            foreach (INamespaceSymbol child in parent.GetNamespaceMembers())
+            {
+                if (string.Equals(child.Name, name, StringComparison.Ordinal))
+                    return child;
+            }
+            return null;
+        }
+
+        private static bool ContainsAcaciaScript(INamespaceSymbol ns, INamedTypeSymbol acaciaScript)
+        {
+            foreach (INamedTypeSymbol type in ns.GetTypeMembers())
+            {
+                if (TypeOrNestedInheritsAcaciaScript(type, acaciaScript))
+                    return true;
+            }
+            foreach (INamespaceSymbol child in ns.GetNamespaceMembers())
+            {
+                if (ContainsAcaciaScript(child, acaciaScript))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool TypeOrNestedInheritsAcaciaScript(INamedTypeSymbol type, INamedTypeSymbol acaciaScript)
+        {
+            if (type.TypeKind == TypeKind.Class && !type.IsAbstract)
+            {
+                for (INamedTypeSymbol? current = type.BaseType; current != null; current = current.BaseType)
+                {
+                    if (SymbolEqualityComparer.Default.Equals(current, acaciaScript))
+                        return true;
+                }
+            }
+            foreach (INamedTypeSymbol nested in type.GetTypeMembers())
+            {
+                if (TypeOrNestedInheritsAcaciaScript(nested, acaciaScript))
+                    return true;
+            }
+            return false;
+        }
+
+        private sealed class ReferencedModuleScan : IEquatable<ReferencedModuleScan>
+        {
+            public ReferencedModuleScan(ImmutableArray<string> moduleFacades, ImmutableArray<string> unwovenAssemblies)
+            {
+                ModuleFacades = moduleFacades;
+                UnwovenAssemblies = unwovenAssemblies;
+            }
+
+            public ImmutableArray<string> ModuleFacades { get; }
+
+            public ImmutableArray<string> UnwovenAssemblies { get; }
+
+            public bool Equals(ReferencedModuleScan? other)
+            {
+                if (other is null)
+                    return false;
+                return ModuleFacades.SequenceEqual(other.ModuleFacades, StringComparer.Ordinal)
+                    && UnwovenAssemblies.SequenceEqual(other.UnwovenAssemblies, StringComparer.Ordinal);
+            }
+
+            public override bool Equals(object? obj) => Equals(obj as ReferencedModuleScan);
+
+            public override int GetHashCode()
+            {
+                int hash = 17;
+                foreach (string facade in ModuleFacades)
+                    hash = (hash * 31) + StringComparer.Ordinal.GetHashCode(facade);
+                foreach (string name in UnwovenAssemblies)
+                    hash = (hash * 31) + StringComparer.Ordinal.GetHashCode(name);
+                return hash;
+            }
+        }
+
         private static string BuildRegistration(List<BehaviourInfo> behaviours)
         {
             StringBuilder sb = new StringBuilder();
@@ -1642,9 +1931,20 @@ namespace Acacia.SourceGenerator
             return sb.ToString();
         }
 
-        private static string BuildRuntimeBootstrap()
+        private static string BuildRuntimeBootstrap(ImmutableArray<string> moduleFacades)
         {
             StringBuilder sb = new StringBuilder();
+
+            // Emits `<facade>.<method>();` for every referenced game module so the
+            // entry bootstrap drives registration for library assemblies too.
+            void AppendModuleCalls(string indent, string method)
+            {
+                foreach (string facade in moduleFacades)
+                {
+                    sb.AppendLine($"{indent}{facade}.{method}();");
+                }
+            }
+
             sb.AppendLine("// <auto-generated/>");
             sb.AppendLine("#nullable enable");
             sb.AppendLine("using System.Runtime.InteropServices;");
@@ -1777,15 +2077,19 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("                if (ScriptRuntime.HasNativeRegistrationHost)");
             sb.AppendLine("                {");
             sb.AppendLine("                    ScriptRegistration.RegisterAll();");
+            AppendModuleCalls("                    ", "RegisterScriptsForNativeHost");
             sb.AppendLine("                    ScriptRuntime.LoadFieldMapForRegisteredScripts();");
             sb.AppendLine("                    DataRegistration.RegisterAll();");
+            AppendModuleCalls("                    ", "RegisterData");
             sb.AppendLine("                }");
             sb.AppendLine("                else");
             sb.AppendLine("                {");
             sb.AppendLine("                    ScriptRegistration.RegisterManagedFactories();");
+            AppendModuleCalls("                    ", "RegisterScriptFactoriesManagedOnly");
             sb.AppendLine("                }");
             sb.AppendLine("                ScriptSync.RegisterAll();");
             sb.AppendLine("                GeneratedScriptSerializer.Register();");
+            AppendModuleCalls("                ", "RegisterSyncAndSerializers");
             sb.AppendLine("                return 0;");
             sb.AppendLine("            }");
             sb.AppendLine("            catch (System.Exception ex)");
@@ -1803,9 +2107,12 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            try");
             sb.AppendLine("            {");
             sb.AppendLine("                ScriptRegistration.RegisterAll();");
+            AppendModuleCalls("                ", "RegisterScriptsForNativeHost");
             sb.AppendLine("                DataRegistration.RegisterAll();");
+            AppendModuleCalls("                ", "RegisterData");
             sb.AppendLine("                ScriptSync.RegisterAll();");
             sb.AppendLine("                GeneratedScriptSerializer.Register();");
+            AppendModuleCalls("                ", "RegisterSyncAndSerializers");
             sb.AppendLine("                return 0;");
             sb.AppendLine("            }");
             sb.AppendLine("            catch (System.Exception ex)");
@@ -1820,8 +2127,10 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        private static void InitializeManagedOnly()");
             sb.AppendLine("        {");
             sb.AppendLine("            ScriptRegistration.RegisterManagedFactories();");
+            AppendModuleCalls("            ", "RegisterScriptFactoriesManagedOnly");
             sb.AppendLine("            ScriptSync.RegisterAll();");
             sb.AppendLine("            GeneratedScriptSerializer.Register();");
+            AppendModuleCalls("            ", "RegisterSyncAndSerializers");
             sb.AppendLine("        }");
             sb.AppendLine("    }");
             sb.AppendLine("}");

@@ -320,7 +320,7 @@ value = "HandJoint"
     }
 
     [Fact]
-    public void BehaviourRegistrationGenerator_GameAssemblyBootstrap_InstallsPluginResolver()
+    public void BehaviourRegistrationGenerator_EntryAssemblyBootstrap_InstallsPluginResolver()
     {
         const string userCode = """
             namespace Acacia.Engine
@@ -342,14 +342,16 @@ value = "HandJoint"
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-        // The acacia CLI injects <AcaciaGameAssembly>true</AcaciaGameAssembly>
-        // into the user game csproj, which surfaces to the generator as the
-        // analyzer config key build_property.AcaciaGameAssembly. Only then is
-        // GeneratedRuntimeBootstrap emitted.
+        // The acacia CLI marks the leaf game csproj with
+        // <AcaciaEntryAssembly>true</AcaciaEntryAssembly>, which surfaces to the
+        // generator as build_property.AcaciaEntryAssembly. Only the entry assembly
+        // emits GeneratedRuntimeBootstrap (the FFI surface); library assemblies get
+        // a public registration facade instead.
         var optionsProvider = new TestAnalyzerConfigOptionsProvider(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["build_property.AcaciaGameAssembly"] = "true",
+                ["build_property.AcaciaEntryAssembly"] = "true",
             });
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
@@ -371,6 +373,180 @@ value = "HandJoint"
         Assert.Contains(
             "ScriptBridge.InstallPluginResolver(typeof(GeneratedRuntimeBootstrap).Assembly);",
             source);
+    }
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_LibraryAssembly_EmitsFacadeNotBootstrap()
+    {
+        const string userCode = """
+            namespace Acacia.Engine
+            {
+                public abstract class AcaciaScript { }
+            }
+
+            namespace MyLib
+            {
+                public class Enemy : Acacia.Engine.AcaciaScript { }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "MyLib",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        // A referenced library game csproj sets AcaciaGameAssembly but NOT
+        // AcaciaEntryAssembly: it must NOT emit the FFI bootstrap (that would be a
+        // duplicate native export in the final link), only the public facade the
+        // entry drives.
+        var optionsProvider = new TestAnalyzerConfigOptionsProvider(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["build_property.AcaciaGameAssembly"] = "true",
+            });
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
+            optionsProvider: optionsProvider);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        Assert.DoesNotContain(
+            result.GeneratedSources,
+            s => s.HintName == "GeneratedRuntimeBootstrap.g.cs");
+
+        GeneratedSourceResult facade = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "AcaciaGeneratedModule.g.cs");
+        string source = facade.SourceText.ToString();
+        Assert.Contains("namespace Acacia.Generated.Modules.", source);
+        Assert.Contains("public static class AcaciaGeneratedModule", source);
+        Assert.Contains("public static void RegisterScriptsForNativeHost()", source);
+        Assert.Contains("global::Acacia.Engine.ScriptRegistration.RegisterAll();", source);
+    }
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_EntryBootstrap_DrivesReferencedModuleFacade()
+    {
+        MetadataReference engine = FakeEngineReference();
+        MetadataReference library = CompileReference(
+            "MyLib",
+            """
+            namespace MyLib
+            {
+                public class Enemy : Acacia.Engine.AcaciaScript { }
+            }
+
+            namespace Acacia.Generated.Modules.MyLib_abcdef01
+            {
+                public static class AcaciaGeneratedModule
+                {
+                    public static void RegisterScriptsForNativeHost() { }
+                    public static void RegisterScriptFactoriesManagedOnly() { }
+                    public static void RegisterData() { }
+                    public static void RegisterSyncAndSerializers() { }
+                }
+            }
+            """,
+            engine);
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText("""
+            namespace MyGame
+            {
+                public class Player : Acacia.Engine.AcaciaScript { }
+            }
+            """);
+        List<MetadataReference> references = CoreReferencesWithoutEngine();
+        references.Add(engine);
+        references.Add(library);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "MyGame",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        var optionsProvider = new TestAnalyzerConfigOptionsProvider(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["build_property.AcaciaGameAssembly"] = "true",
+                ["build_property.AcaciaEntryAssembly"] = "true",
+            });
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
+            optionsProvider: optionsProvider);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Id == "ACACIA006");
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        GeneratedSourceResult bootstrap = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "GeneratedRuntimeBootstrap.g.cs");
+        string source = bootstrap.SourceText.ToString();
+
+        Assert.Contains(
+            "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterScriptsForNativeHost();",
+            source);
+        Assert.Contains(
+            "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterData();",
+            source);
+        Assert.Contains(
+            "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterSyncAndSerializers();",
+            source);
+        Assert.Contains(
+            "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterScriptFactoriesManagedOnly();",
+            source);
+    }
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_EntryBootstrap_ReportsUnwovenReferencedGameAssembly()
+    {
+        MetadataReference engine = FakeEngineReference();
+        MetadataReference library = CompileReference(
+            "OutsideLib",
+            """
+            namespace OutsideLib
+            {
+                public class Ghost : Acacia.Engine.AcaciaScript { }
+            }
+            """,
+            engine);
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText("""
+            namespace MyGame
+            {
+                public class Player : Acacia.Engine.AcaciaScript { }
+            }
+            """);
+        List<MetadataReference> references = CoreReferencesWithoutEngine();
+        references.Add(engine);
+        references.Add(library);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "MyGame",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        var optionsProvider = new TestAnalyzerConfigOptionsProvider(
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["build_property.AcaciaGameAssembly"] = "true",
+                ["build_property.AcaciaEntryAssembly"] = "true",
+            });
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
+            optionsProvider: optionsProvider);
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+
+        Diagnostic outsideRoot = Assert.Single(diagnostics, d => d.Id == "ACACIA006");
+        Assert.Contains("OutsideLib", outsideRoot.GetMessage());
     }
 
     [Fact]
@@ -1001,5 +1177,56 @@ value = "HandJoint"
             .ToList<MetadataReference>();
         references.Add(MetadataReference.CreateFromFile(typeof(InputAction).Assembly.Location));
         return references.ToArray();
+    }
+
+    // BCL references only, with every real Acacia.* assembly filtered out so a
+    // test can supply its OWN minimal "Acacia.Engine" (with a single unambiguous
+    // AcaciaScript) as an emitted image reference. Ambiguous AcaciaScript
+    // definitions would make Compilation.GetTypeByMetadataName return null.
+    private static List<MetadataReference> CoreReferencesWithoutEngine()
+    {
+        string? trustedPlatformAssemblies = (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES");
+        Assert.False(string.IsNullOrWhiteSpace(trustedPlatformAssemblies));
+
+        return trustedPlatformAssemblies!
+            .Split(Path.PathSeparator)
+            .Where(path => !Path.GetFileName(path).StartsWith("Acacia.", StringComparison.Ordinal))
+            .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
+            .ToList();
+    }
+
+    // A minimal stand-in for Acacia.Engine that defines exactly one public
+    // AcaciaScript base. Assembly name is "Acacia.Engine" so the generator's
+    // referenced-assembly scan recognizes game/script assemblies that reference it.
+    private static MetadataReference FakeEngineReference() => CompileReference(
+        "Acacia.Engine",
+        """
+        namespace Acacia.Engine
+        {
+            public abstract class AcaciaScript { }
+        }
+        """);
+
+    private static MetadataReference CompileReference(
+        string assemblyName,
+        string source,
+        params MetadataReference[] extraReferences)
+    {
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
+        List<MetadataReference> references = CoreReferencesWithoutEngine();
+        references.AddRange(extraReferences);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            assemblyName,
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        using MemoryStream stream = new MemoryStream();
+        Microsoft.CodeAnalysis.Emit.EmitResult emit = compilation.Emit(stream);
+        Assert.True(
+            emit.Success,
+            string.Join(Environment.NewLine, emit.Diagnostics.Select(d => d.ToString())));
+        stream.Seek(0, SeekOrigin.Begin);
+        return MetadataReference.CreateFromStream(stream);
     }
 }

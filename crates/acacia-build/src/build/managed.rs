@@ -9,8 +9,9 @@ use super::managed_source_generator::{
 use super::managed_weaver::ensure_weaver_dll;
 use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::build_web_csharp_project;
-use super::{fs::find_csproj, resolve_engine_paths, workspace_root, BuildContext, CliError};
+use super::{resolve_engine_paths, workspace_root, BuildContext, CliError};
 use crate::platform::{BuildProfile, TargetPlatform};
+use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 
 pub(super) fn managed_engine_package_defines(ctx: &BuildContext) -> String {
     acacia_engine_packages::managed_engine_package_defines(&ctx.engine_packages)
@@ -26,7 +27,19 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
     };
 
     let scripts_dir = ctx.asset_dir.join("scripts");
-    let csproj = find_csproj(&scripts_dir);
+    // Resolve the single ENTRY game csproj. Multiple csprojs (entry + library
+    // ProjectReferences) require `[scripting].entry_assembly` in acacia.toml; a
+    // loud error is raised rather than a silent first-match. Canonicalize the
+    // result so it matches `$(MSBuildProjectFullPath)` in the generated
+    // Directory.Build.props AcaciaEntryAssembly condition.
+    let csproj = match resolve_entry_csproj(
+        &scripts_dir,
+        ctx.manifest.scripting.entry_assembly.as_deref(),
+    ) {
+        Ok(path) => Some(path.canonicalize().unwrap_or(path)),
+        Err(EntryProjectError::NoCsproj(_)) => None,
+        Err(err) => return Err(CliError::Other(err.to_string())),
+    };
 
     // Build the IL weaver before regenerating Directory.Build.props so
     // `resolve_engine_paths` (inside `refresh_project_directory_build_props`) finds
@@ -38,7 +51,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
 
     if ctx.target == TargetPlatform::Web {
         if let Some(csproj) = csproj {
-            refresh_project_directory_build_props(&ctx)?;
+            refresh_project_directory_build_props(&ctx, Some(&csproj))?;
             build_web_csharp_project(ctx, &csproj, &output_dir)?;
             eprintln!("  browser-wasm script build complete");
         } else {
@@ -55,7 +68,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
         return Ok(output_dir);
     };
 
-    refresh_project_directory_build_props(&ctx)?;
+    refresh_project_directory_build_props(&ctx, Some(&csproj))?;
     let package_defines = managed_engine_package_defines(ctx);
 
     // The managed runtime hosting mode is chosen by the TARGET, not the profile.
@@ -135,7 +148,10 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
     Ok(output_dir)
 }
 
-fn refresh_project_directory_build_props(ctx: &BuildContext) -> Result<(), CliError> {
+fn refresh_project_directory_build_props(
+    ctx: &BuildContext,
+    entry_csproj: Option<&std::path::Path>,
+) -> Result<(), CliError> {
     let paths = match resolve_engine_paths() {
         Some(paths) => paths,
         None => {
@@ -157,6 +173,7 @@ fn refresh_project_directory_build_props(ctx: &BuildContext) -> Result<(), CliEr
         &props_project_dir,
         &paths,
         &package_defines,
+        entry_csproj,
     )
     .map_err(|err| CliError::Other(err.to_string()))
 }

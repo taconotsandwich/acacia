@@ -16,7 +16,9 @@ use asset_registry::acaciadata_type;
 use asset_registry::asset_registry_toml;
 pub use asset_registry::ensure_default_material;
 pub use dotnet_project::{
-    ensure_csproj, ensure_sln, generate_directory_build_props, generate_project_audio_buses,
+    collect_csprojs, csproj_assembly_name, ensure_csproj, ensure_sln,
+    generate_directory_build_props, generate_project_audio_buses, resolve_entry_csproj,
+    EntryProjectError,
 };
 use render_assets::{write_rendering_assets, RenderAssetIds};
 pub use sample_templates::{bundled_template_presets, default_template_id, TemplatePreset};
@@ -274,7 +276,17 @@ fn finalize_sample_project(
                     .resolve_engine_packages()
                     .map_err(|err| ProjectError::Other(err.to_string()))?;
                 let package_defines = managed_engine_package_defines(&resolved_packages);
-                generate_directory_build_props(project_dir, paths, &package_defines)?;
+                let entry_csproj = resolve_entry_csproj(
+                    &project_dir.join("assets/scripts"),
+                    manifest.scripting.entry_assembly.as_deref(),
+                )
+                .ok();
+                generate_directory_build_props(
+                    project_dir,
+                    paths,
+                    &package_defines,
+                    entry_csproj.as_deref(),
+                )?;
             }
             None => {
                 tracing::warn!(
@@ -505,8 +517,14 @@ fn create_project_package_driven(
         let sln_name = format!("{}.sln", namespace);
         std::fs::write(project_dir.join(&sln_name), sln_content)?;
 
+        let entry_csproj = project_dir.join(format!("assets/scripts/{}.csproj", namespace));
         match engine_paths {
-            Some(paths) => generate_directory_build_props(project_dir, paths, &package_defines)?,
+            Some(paths) => generate_directory_build_props(
+                project_dir,
+                paths,
+                &package_defines,
+                Some(&entry_csproj),
+            )?,
             None => {
                 tracing::warn!(
                     "Engine DLLs not found — Directory.Build.props not generated. \

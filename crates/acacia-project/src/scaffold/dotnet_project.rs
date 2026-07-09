@@ -4,11 +4,151 @@ use super::templates::*;
 use super::EnginePaths;
 use super::ProjectError;
 
+/// Failure resolving which `.csproj` under a project is the *entry* game
+/// assembly (the one the engine loads and that emits the runtime bootstrap).
+///
+/// A game project may be a single entry `.csproj` or an entry plus one or more
+/// library `.csproj` files wired via `ProjectReference`. When more than one is
+/// present the entry must be named explicitly via `[scripting].entry_assembly`
+/// in `acacia.toml`; there is no silent first-match guess.
+#[derive(Debug, thiserror::Error)]
+pub enum EntryProjectError {
+    /// No `.csproj` was found under the scripts directory at all.
+    #[error("no C# script project (.csproj) found under {0}")]
+    NoCsproj(String),
+
+    /// Multiple `.csproj` files exist but `[scripting].entry_assembly` is unset,
+    /// so the entry assembly is ambiguous.
+    #[error(
+        "multiple C# script projects were found under {dir}, so the entry game \
+         assembly is ambiguous. Set `entry_assembly` under [scripting] in acacia.toml \
+         to the assembly name of the entry project (the one the engine loads at \
+         startup).\ncandidates:\n{list}"
+    )]
+    Ambiguous { dir: String, list: String },
+
+    /// `[scripting].entry_assembly` is set but no `.csproj` produces that
+    /// assembly name.
+    #[error(
+        "[scripting].entry_assembly = \"{name}\" in acacia.toml does not match the \
+         assembly name of any C# script project under {dir}.\ncandidates (assembly \
+         name = project):\n{list}"
+    )]
+    EntryNotFound {
+        name: String,
+        dir: String,
+        list: String,
+    },
+}
+
 fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
+}
+
+/// Derive the produced assembly name of a `.csproj`: the `<AssemblyName>` value
+/// when present, otherwise the file stem. Mirrors the derivation used by the
+/// field scanner and the runtime host so the same name resolves the entry
+/// everywhere.
+pub fn csproj_assembly_name(csproj: &Path) -> String {
+    let stem = csproj
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .unwrap_or("GameAssembly");
+    let Ok(text) = std::fs::read_to_string(csproj) else {
+        return stem.to_string();
+    };
+    let Some(start) = text.find("<AssemblyName>") else {
+        return stem.to_string();
+    };
+    let value_start = start + "<AssemblyName>".len();
+    let Some(relative_end) = text[value_start..].find("</AssemblyName>") else {
+        return stem.to_string();
+    };
+    let value = text[value_start..value_start + relative_end].trim();
+    if value.is_empty() {
+        stem.to_string()
+    } else {
+        value.to_string()
+    }
+}
+
+/// Recursively collect every `.csproj` under `dir`, skipping build-output and
+/// hidden directories (`bin`, `obj`, and any starting with `.`). Deterministic:
+/// the result is sorted by path.
+pub fn collect_csprojs(dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    collect_csprojs_inner(dir, &mut out);
+    out.sort();
+    out
+}
+
+fn collect_csprojs_inner(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            let skip = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n == "bin" || n == "obj" || n.starts_with('.'))
+                .unwrap_or(false);
+            if !skip {
+                collect_csprojs_inner(&path, out);
+            }
+        } else if path.extension().and_then(|e| e.to_str()) == Some("csproj") {
+            out.push(path);
+        }
+    }
+}
+
+/// Resolve the single *entry* game `.csproj` under `scripts_dir`.
+///
+/// Resolution rules (no silent guessing):
+/// - exactly one `.csproj` -> that is the entry, regardless of `entry_assembly`;
+/// - multiple `.csproj` + `entry_assembly` set -> the one whose assembly name
+///   matches (`EntryNotFound` if none match);
+/// - multiple `.csproj` + `entry_assembly` unset -> `Ambiguous` (loud error);
+/// - zero `.csproj` -> `NoCsproj` (callers treat this as "no scripts to build").
+pub fn resolve_entry_csproj(
+    scripts_dir: &Path,
+    entry_assembly: Option<&str>,
+) -> Result<PathBuf, EntryProjectError> {
+    let candidates = collect_csprojs(scripts_dir);
+    match candidates.len() {
+        0 => Err(EntryProjectError::NoCsproj(
+            scripts_dir.display().to_string(),
+        )),
+        1 => Ok(candidates.into_iter().next().expect("len checked")),
+        _ => {
+            let format_list = || {
+                candidates
+                    .iter()
+                    .map(|c| format!("  - {} = {}", csproj_assembly_name(c), c.display()))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            match entry_assembly {
+                Some(name) => candidates
+                    .iter()
+                    .find(|c| csproj_assembly_name(c) == name)
+                    .cloned()
+                    .ok_or_else(|| EntryProjectError::EntryNotFound {
+                        name: name.to_string(),
+                        dir: scripts_dir.display().to_string(),
+                        list: format_list(),
+                    }),
+                None => Err(EntryProjectError::Ambiguous {
+                    dir: scripts_dir.display().to_string(),
+                    list: format_list(),
+                }),
+            }
+        }
+    }
 }
 
 /// Generate `Directory.Build.props` at project root with absolute paths to engine DLLs.
@@ -20,6 +160,7 @@ pub fn generate_directory_build_props(
     project_dir: &Path,
     paths: &EnginePaths,
     package_defines: &str,
+    entry_csproj: Option<&Path>,
 ) -> Result<(), ProjectError> {
     let engine_path = xml_escape(&paths.engine_dll.to_string_lossy());
     let package_define_property = if package_defines.is_empty() {
@@ -87,30 +228,58 @@ pub fn generate_directory_build_props(
         None => String::new(),
     };
 
+    // Every game csproj under the project root imports this props, so
+    // `AcaciaGameAssembly` marks all of them (entry + libraries) for weaving and
+    // per-assembly script registration. But only the ENTRY assembly may emit the
+    // runtime bootstrap (the FFI exports + module bootstrap); duplicating it in a
+    // library assembly breaks NativeAOT linking (duplicate exports) and is wrong
+    // regardless. `AcaciaEntryAssembly` is therefore gated to the one project
+    // whose full path matches the resolved entry `.csproj`. The exact-path
+    // condition is evaluated per-project during the transitive ProjectReference
+    // build, so a global `-p:` property (which would propagate to references)
+    // is deliberately avoided.
+    let entry_assembly_property = match entry_csproj {
+        Some(csproj) => {
+            let canonical = csproj
+                .canonicalize()
+                .unwrap_or_else(|_| csproj.to_path_buf());
+            format!(
+                "\n  <PropertyGroup Condition=\"'$(MSBuildProjectFullPath)' == '{}'\">\n    \
+                 <AcaciaEntryAssembly>true</AcaciaEntryAssembly>\n  </PropertyGroup>",
+                xml_escape(&canonical.to_string_lossy())
+            )
+        }
+        None => String::new(),
+    };
+
     let content = format!(
         r#"<!-- Auto-generated by Acacia. Do not check into version control. -->
 <Project>
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Mark the user project as the game's leaf assembly so the Acacia source
-         generator emits GeneratedRuntimeBootstrap (the managed FFI surface the
-         CoreCLR host resolves to run scripts in play mode). The bootstrap's
-         module initializer only registers managed factories, so the field
-         scanner / reload build that also consumes this assembly is unaffected. -->
+    <!-- Mark every game script assembly (entry + ProjectReference libraries) so
+         each is IL-woven and emits its per-assembly script registration. The
+         entry-only runtime bootstrap is gated separately by AcaciaEntryAssembly
+         below. -->
     <AcaciaGameAssembly>true</AcaciaGameAssembly>
     {package_define_property}
-  </PropertyGroup>
+  </PropertyGroup>{entry_assembly_property}
   <PropertyGroup Condition="'$(AcaciaEnginePackageDefines)' != ''">
     <DefineConstants>$(DefineConstants);$(AcaciaEnginePackageDefines)</DefineConstants>
   </PropertyGroup>
   <!-- Redirect IL build outputs into .acacia-cache so the project tree stays
-       clean for normal C# tooling (IDE, `dotnet build`, FieldScanner reload). -->
+       clean for normal C# tooling (IDE, `dotnet build`, FieldScanner reload).
+       The `$(MSBuildProjectName)` subfolder keeps the entry and every library
+       ProjectReference in separate obj/bin trees: they all import this one props,
+       so a shared intermediate path would race on project.assets.json and other
+       per-project restore artifacts. -->
   <PropertyGroup>
-    <BaseOutputPath>{script_bin_path}</BaseOutputPath>
-    <BaseIntermediateOutputPath>{script_obj_path}</BaseIntermediateOutputPath>
+    <BaseOutputPath>{script_bin_path}/$(MSBuildProjectName)</BaseOutputPath>
+    <BaseIntermediateOutputPath>{script_obj_path}/$(MSBuildProjectName)</BaseIntermediateOutputPath>
   </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="AcaciaGameAssembly" />
+    <CompilerVisibleProperty Include="AcaciaEntryAssembly" />
     <Reference Include="Acacia.Engine">
       <HintPath>{engine_path}</HintPath>
     </Reference>{analyzer_section}
@@ -201,4 +370,107 @@ pub fn ensure_sln(project_dir: &Path, name: &str) -> Result<PathBuf, ProjectErro
     std::fs::write(&sln_path, sln_content)?;
 
     Ok(sln_path)
+}
+
+#[cfg(test)]
+mod entry_resolution_tests {
+    use super::*;
+
+    fn write_csproj(dir: &Path, rel: &str, assembly_name: Option<&str>) -> PathBuf {
+        let path = dir.join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let body = match assembly_name {
+            Some(name) => format!(
+                "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    \
+                 <AssemblyName>{name}</AssemblyName>\n  </PropertyGroup>\n</Project>\n"
+            ),
+            None => "<Project Sdk=\"Microsoft.NET.Sdk\"></Project>\n".to_string(),
+        };
+        std::fs::write(&path, body).unwrap();
+        path
+    }
+
+    #[test]
+    fn single_csproj_is_the_entry_without_setting() {
+        let dir = tempfile::tempdir().unwrap();
+        let entry = write_csproj(dir.path(), "Game.csproj", Some("GameAssembly"));
+        let resolved = resolve_entry_csproj(dir.path(), None).unwrap();
+        assert_eq!(resolved, entry);
+    }
+
+    #[test]
+    fn single_csproj_ignores_mismatched_setting() {
+        // With no ambiguity, the sole project is the entry regardless of the
+        // (possibly stale) setting.
+        let dir = tempfile::tempdir().unwrap();
+        let entry = write_csproj(dir.path(), "Game.csproj", Some("GameAssembly"));
+        let resolved = resolve_entry_csproj(dir.path(), Some("SomethingElse")).unwrap();
+        assert_eq!(resolved, entry);
+    }
+
+    #[test]
+    fn assembly_name_falls_back_to_file_stem() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_csproj(dir.path(), "MyGame.csproj", None);
+        assert_eq!(csproj_assembly_name(&path), "MyGame");
+    }
+
+    #[test]
+    fn multiple_csprojs_with_matching_setting_resolves_entry() {
+        let dir = tempfile::tempdir().unwrap();
+        let entry = write_csproj(dir.path(), "Game.csproj", Some("GameAssembly"));
+        let _lib = write_csproj(dir.path(), "GameLib/GameLib.csproj", Some("GameLib"));
+        let resolved = resolve_entry_csproj(dir.path(), Some("GameAssembly")).unwrap();
+        assert_eq!(resolved, entry);
+    }
+
+    #[test]
+    fn multiple_csprojs_without_setting_is_ambiguous_and_lists_candidates() {
+        let dir = tempfile::tempdir().unwrap();
+        write_csproj(dir.path(), "Game.csproj", Some("GameAssembly"));
+        write_csproj(dir.path(), "GameLib/GameLib.csproj", Some("GameLib"));
+        let err = resolve_entry_csproj(dir.path(), None).unwrap_err();
+        match &err {
+            EntryProjectError::Ambiguous { list, .. } => {
+                assert!(list.contains("GameAssembly"), "list was: {list}");
+                assert!(list.contains("GameLib"), "list was: {list}");
+            }
+            other => panic!("expected Ambiguous, got {other:?}"),
+        }
+        // The rendered message must name the setting to fix it.
+        assert!(err.to_string().contains("entry_assembly"));
+    }
+
+    #[test]
+    fn multiple_csprojs_with_unmatched_setting_errors_with_candidates() {
+        let dir = tempfile::tempdir().unwrap();
+        write_csproj(dir.path(), "Game.csproj", Some("GameAssembly"));
+        write_csproj(dir.path(), "GameLib/GameLib.csproj", Some("GameLib"));
+        let err = resolve_entry_csproj(dir.path(), Some("DoesNotExist")).unwrap_err();
+        match &err {
+            EntryProjectError::EntryNotFound { name, list, .. } => {
+                assert_eq!(name, "DoesNotExist");
+                assert!(list.contains("GameAssembly") && list.contains("GameLib"));
+            }
+            other => panic!("expected EntryNotFound, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn no_csproj_reports_nocsproj() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = resolve_entry_csproj(dir.path(), None).unwrap_err();
+        assert!(matches!(err, EntryProjectError::NoCsproj(_)));
+    }
+
+    #[test]
+    fn collect_skips_bin_and_obj_dirs() {
+        let dir = tempfile::tempdir().unwrap();
+        write_csproj(dir.path(), "Game.csproj", Some("GameAssembly"));
+        // A stray csproj under bin/obj must never be treated as a candidate.
+        write_csproj(dir.path(), "obj/Debug/Game.csproj", Some("GameAssembly"));
+        write_csproj(dir.path(), "bin/Game.csproj", Some("GameAssembly"));
+        let found = collect_csprojs(dir.path());
+        assert_eq!(found.len(), 1, "found: {found:?}");
+    }
 }

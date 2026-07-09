@@ -203,8 +203,28 @@ pub fn run_build_scripts_blocking(
         ensure_weaver_dll(cancel, project_dir)?;
         editor_dotnet_tools = resolve_editor_dotnet_tools();
     }
-    refresh_directory_build_props(project_dir, editor_dotnet_tools.as_ref(), &package_defines)?;
-    let csproj = scaffold::ensure_csproj(project_dir, &manifest.project.name)?;
+    // Resolve the entry game csproj honoring `[scripting].entry_assembly`. A
+    // brand-new project has no csproj yet, so `NoCsproj` falls back to scaffolding
+    // the default project-named entry. An ambiguous multi-project layout without
+    // the setting is a loud, distinct error (not a silent first-match).
+    let scripts_dir = project_dir.join("assets/scripts");
+    let csproj = match scaffold::resolve_entry_csproj(
+        &scripts_dir,
+        manifest.scripting.entry_assembly.as_deref(),
+    ) {
+        Ok(path) => path.canonicalize().unwrap_or(path),
+        Err(scaffold::EntryProjectError::NoCsproj(_)) => {
+            let created = scaffold::ensure_csproj(project_dir, &manifest.project.name)?;
+            created.canonicalize().unwrap_or(created)
+        }
+        Err(err) => return Err(EditorProjectError::from(err)),
+    };
+    refresh_directory_build_props(
+        project_dir,
+        editor_dotnet_tools.as_ref(),
+        &package_defines,
+        Some(&csproj),
+    )?;
     let output_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
     std::fs::create_dir_all(&output_dir)?;
 

@@ -13,6 +13,9 @@ pub enum EditorProjectError {
     Project(#[from] acacia_project::scaffold::ProjectError),
 
     #[error(transparent)]
+    EntryProject(#[from] acacia_project::scaffold::EntryProjectError),
+
+    #[error(transparent)]
     Node(#[from] acacia_node::NodeError),
 
     #[error(transparent)]
