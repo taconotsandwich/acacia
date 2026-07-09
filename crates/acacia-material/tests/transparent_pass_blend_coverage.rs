@@ -372,6 +372,7 @@ fn render_blend_over_opaque(gpu: &'static GpuDevice, blend_alpha: f32) -> [u8; 4
         indirect_args_offset: None,
         sort_key: SortKey::default(),
         crossfade: false,
+        double_sided: false,
     });
     draw_lists.transparent.push(DrawCommand {
         entity_index: 1,
@@ -393,6 +394,7 @@ fn render_blend_over_opaque(gpu: &'static GpuDevice, blend_alpha: f32) -> [u8; 4
         indirect_args_offset: None,
         sort_key: SortKey::encode_transparent(0, 0, 0.0, 1),
         crossfade: false,
+        double_sided: false,
     });
 
     let color_target = textures.create(

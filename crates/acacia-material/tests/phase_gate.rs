@@ -1233,6 +1233,7 @@ fn gpu_full_pipeline_renders_nonblack() {
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
         crossfade: false,
+        double_sided: false,
     });
     let transparent_passes = acacia_material::MaterialPassMask::FORWARD
         .union(acacia_material::MaterialPassMask::TRANSPARENT);
@@ -1256,6 +1257,7 @@ fn gpu_full_pipeline_renders_nonblack() {
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::encode_transparent(0, 1, 0.0, 1),
         crossfade: false,
+        double_sided: false,
     });
 
     // 8. Insert resources into ECS World
@@ -1777,6 +1779,7 @@ fn run_deferred_directional_shadow(multiview: bool) {
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
         crossfade: false,
+        double_sided: false,
     });
     draw_lists.gbuffer.push(acacia_material::DrawCommand {
         entity_index: 1,
@@ -1798,6 +1801,7 @@ fn run_deferred_directional_shadow(multiview: bool) {
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
         crossfade: false,
+        double_sided: false,
     });
 
     // ---- Light: directional, traveling (+1,-1,0); shadow enabled ----
@@ -2262,6 +2266,7 @@ fn run_deferred_point_shadow(cube_array: bool) {
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
         crossfade: false,
+        double_sided: false,
     });
     draw_lists.gbuffer.push(acacia_material::DrawCommand {
         entity_index: 1,
@@ -2283,6 +2288,7 @@ fn run_deferred_point_shadow(cube_array: bool) {
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
         crossfade: false,
+        double_sided: false,
     });
 
     // ---- Light: a point light above and to +X; shadow enabled (6 faces) ----
@@ -2744,6 +2750,7 @@ fn run_deferred_spot_shadow(spot_array: bool) {
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
         crossfade: false,
+        double_sided: false,
     });
     draw_lists.gbuffer.push(acacia_material::DrawCommand {
         entity_index: 1,
@@ -2765,6 +2772,7 @@ fn run_deferred_spot_shadow(spot_array: bool) {
         indirect_args_offset: None,
         sort_key: acacia_material::SortKey::default(),
         crossfade: false,
+        double_sided: false,
     });
 
     // ---- Light: a spot at (2, 6, 0) aimed at the origin, wide cone ----

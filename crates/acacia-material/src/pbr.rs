@@ -38,6 +38,7 @@ pub struct PbrMaterial {
     pub alpha_mode: AlphaMode,
     pub tiling: [f32; 2],
     pub offset: [f32; 2],
+    pub double_sided: bool,
 }
 
 impl acacia_core::Resource for PbrMaterial {}
@@ -55,6 +56,9 @@ impl Material for PbrMaterial {
     }
     fn alpha_mode(&self) -> AlphaMode {
         self.alpha_mode
+    }
+    fn double_sided(&self) -> bool {
+        self.double_sided
     }
     fn base_texture(&self) -> Option<&Handle<Image>> {
         self.albedo_texture.as_ref()
@@ -243,6 +247,7 @@ impl Default for PbrMaterial {
             alpha_mode: AlphaMode::Opaque,
             tiling: [1.0, 1.0],
             offset: [0.0, 0.0],
+            double_sided: false,
         }
     }
 }
@@ -279,6 +284,12 @@ impl PbrMaterial {
             AlphaMode::Cutoff(c) => c,
             _ => 0.0,
         };
+        // texture_flags.y is the material_flags word; bit 0 = double-sided.
+        let material_flags = if self.double_sided {
+            crate::material::MATERIAL_FLAG_DOUBLE_SIDED
+        } else {
+            0
+        };
         PbrMaterialUniforms {
             base_color: self.base_color,
             metallic: self.metallic,
@@ -293,7 +304,7 @@ impl PbrMaterial {
             occlusion_strength: self.occlusion_strength,
             emissive_strength: self.emissive_strength,
             _padding2: 0.0,
-            texture_flags: [texture_flags, 0, 0, 0],
+            texture_flags: [texture_flags, material_flags, 0, 0],
         }
     }
 
@@ -711,12 +722,12 @@ impl PbrMaterial {
 
 /// ECS resource holding the PBR gbuffer render pipeline and its bind group layouts.
 ///
-/// Each pipeline kind is compiled in two variants today: a baseline variant and
-/// an `LOD_CROSSFADE`-enabled variant. The per-draw selection happens later
-/// (commit 2.6 wires the consumer); for now both pipelines are built so the
-/// shader-variant compile path is exercised and ready. The crossfade variants
-/// reuse the same pipeline layout (bind group layouts are identical between
-/// variants).
+/// Each pipeline is compiled across two orthogonal axes: an `LOD_CROSSFADE`
+/// axis (baseline vs. crossfade shader variant) and a cull axis (back-face
+/// culling for single-sided materials vs. no culling for double-sided ones).
+/// The per-draw selection reads `DrawCommand::crossfade` and
+/// `DrawCommand::double_sided`. All variants reuse the same pipeline layout
+/// (bind group layouts are identical between variants).
 pub struct PbrPipelineRes {
     pub opaque_pipeline: wgpu::RenderPipeline,
     pub transparent_pipeline: wgpu::RenderPipeline,
@@ -724,6 +735,14 @@ pub struct PbrPipelineRes {
     pub opaque_pipeline_crossfade: wgpu::RenderPipeline,
     /// Crossfade-enabled variant of [`Self::transparent_pipeline`].
     pub transparent_pipeline_crossfade: wgpu::RenderPipeline,
+    /// Double-sided (cull-disabled) variant of [`Self::opaque_pipeline`].
+    pub opaque_pipeline_double_sided: wgpu::RenderPipeline,
+    /// Double-sided variant of [`Self::opaque_pipeline_crossfade`].
+    pub opaque_pipeline_crossfade_double_sided: wgpu::RenderPipeline,
+    /// Double-sided variant of [`Self::transparent_pipeline`].
+    pub transparent_pipeline_double_sided: wgpu::RenderPipeline,
+    /// Double-sided variant of [`Self::transparent_pipeline_crossfade`].
+    pub transparent_pipeline_crossfade_double_sided: wgpu::RenderPipeline,
     pub camera_bg_layout: BindGroupLayoutHandle,
     pub light_bg_layout: BindGroupLayoutHandle,
     pub model_bg_layout: BindGroupLayoutHandle,
@@ -841,117 +860,139 @@ impl PbrPipelineRes {
             ],
         };
 
-        let make_opaque = |label: &'static str, module: &wgpu::ShaderModule| {
-            gpu.device()
-                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&pipeline_layout),
-                    vertex: wgpu::VertexState {
-                        module,
-                        entry_point: Some("vs_main"),
-                        buffers: std::slice::from_ref(&vertex_layout),
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(wgpu::FragmentState {
-                        module,
-                        entry_point: Some("fs_main"),
-                        targets: &[
-                            Some(wgpu::ColorTargetState {
-                                format: wgpu::TextureFormat::Rgba8Unorm,
-                                blend: None,
-                                write_mask: wgpu::ColorWrites::ALL,
-                            }),
-                            Some(wgpu::ColorTargetState {
-                                format: wgpu::TextureFormat::Rgba16Float,
-                                blend: None,
-                                write_mask: wgpu::ColorWrites::ALL,
-                            }),
-                            Some(wgpu::ColorTargetState {
-                                format: wgpu::TextureFormat::Rg8Unorm,
-                                blend: None,
-                                write_mask: wgpu::ColorWrites::ALL,
-                            }),
-                            // emissive (alpha packs NDC depth for world pos reconstruction)
-                            Some(wgpu::ColorTargetState {
-                                format: wgpu::TextureFormat::Rgba16Float,
-                                blend: None,
-                                write_mask: wgpu::ColorWrites::ALL,
-                            }),
-                        ],
-                        compilation_options: Default::default(),
-                    }),
-                    primitive: wgpu::PrimitiveState {
-                        topology: wgpu::PrimitiveTopology::TriangleList,
-                        front_face: wgpu::FrontFace::Ccw,
-                        cull_mode: Some(wgpu::Face::Back),
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(wgpu::DepthStencilState {
-                        format: depth_format,
-                        depth_write_enabled: true,
-                        depth_compare: wgpu::CompareFunction::Less,
-                        stencil: wgpu::StencilState::default(),
-                        bias: wgpu::DepthBiasState::default(),
-                    }),
-                    multisample: wgpu::MultisampleState {
-                        count: sample_count,
-                        ..Default::default()
-                    },
-                    multiview_mask: None,
-                    cache: None,
-                })
-        };
+        let make_opaque =
+            |label: &'static str, module: &wgpu::ShaderModule, cull_mode: Option<wgpu::Face>| {
+                gpu.device()
+                    .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                        label: Some(label),
+                        layout: Some(&pipeline_layout),
+                        vertex: wgpu::VertexState {
+                            module,
+                            entry_point: Some("vs_main"),
+                            buffers: std::slice::from_ref(&vertex_layout),
+                            compilation_options: Default::default(),
+                        },
+                        fragment: Some(wgpu::FragmentState {
+                            module,
+                            entry_point: Some("fs_main"),
+                            targets: &[
+                                Some(wgpu::ColorTargetState {
+                                    format: wgpu::TextureFormat::Rgba8Unorm,
+                                    blend: None,
+                                    write_mask: wgpu::ColorWrites::ALL,
+                                }),
+                                Some(wgpu::ColorTargetState {
+                                    format: wgpu::TextureFormat::Rgba16Float,
+                                    blend: None,
+                                    write_mask: wgpu::ColorWrites::ALL,
+                                }),
+                                Some(wgpu::ColorTargetState {
+                                    format: wgpu::TextureFormat::Rg8Unorm,
+                                    blend: None,
+                                    write_mask: wgpu::ColorWrites::ALL,
+                                }),
+                                // emissive (alpha packs NDC depth for world pos reconstruction)
+                                Some(wgpu::ColorTargetState {
+                                    format: wgpu::TextureFormat::Rgba16Float,
+                                    blend: None,
+                                    write_mask: wgpu::ColorWrites::ALL,
+                                }),
+                            ],
+                            compilation_options: Default::default(),
+                        }),
+                        primitive: wgpu::PrimitiveState {
+                            topology: wgpu::PrimitiveTopology::TriangleList,
+                            front_face: wgpu::FrontFace::Ccw,
+                            cull_mode,
+                            ..Default::default()
+                        },
+                        depth_stencil: Some(wgpu::DepthStencilState {
+                            format: depth_format,
+                            depth_write_enabled: true,
+                            depth_compare: wgpu::CompareFunction::Less,
+                            stencil: wgpu::StencilState::default(),
+                            bias: wgpu::DepthBiasState::default(),
+                        }),
+                        multisample: wgpu::MultisampleState {
+                            count: sample_count,
+                            ..Default::default()
+                        },
+                        multiview_mask: None,
+                        cache: None,
+                    })
+            };
 
-        let make_transparent = |label: &'static str, module: &wgpu::ShaderModule| {
-            gpu.device()
-                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&transparent_pipeline_layout),
-                    vertex: wgpu::VertexState {
-                        module,
-                        entry_point: Some("vs_main"),
-                        buffers: std::slice::from_ref(&vertex_layout),
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(wgpu::FragmentState {
-                        module,
-                        entry_point: Some("fs_forward_main"),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format: hdr_format,
-                            blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
-                        compilation_options: Default::default(),
-                    }),
-                    primitive: wgpu::PrimitiveState {
-                        topology: wgpu::PrimitiveTopology::TriangleList,
-                        front_face: wgpu::FrontFace::Ccw,
-                        cull_mode: Some(wgpu::Face::Back),
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(wgpu::DepthStencilState {
-                        format: depth_format,
-                        depth_write_enabled: false,
-                        depth_compare: wgpu::CompareFunction::Less,
-                        stencil: wgpu::StencilState::default(),
-                        bias: wgpu::DepthBiasState::default(),
-                    }),
-                    multisample: wgpu::MultisampleState {
-                        count: sample_count,
-                        ..Default::default()
-                    },
-                    multiview_mask: None,
-                    cache: None,
-                })
-        };
+        let make_transparent =
+            |label: &'static str, module: &wgpu::ShaderModule, cull_mode: Option<wgpu::Face>| {
+                gpu.device()
+                    .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                        label: Some(label),
+                        layout: Some(&transparent_pipeline_layout),
+                        vertex: wgpu::VertexState {
+                            module,
+                            entry_point: Some("vs_main"),
+                            buffers: std::slice::from_ref(&vertex_layout),
+                            compilation_options: Default::default(),
+                        },
+                        fragment: Some(wgpu::FragmentState {
+                            module,
+                            entry_point: Some("fs_forward_main"),
+                            targets: &[Some(wgpu::ColorTargetState {
+                                format: hdr_format,
+                                blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+                                write_mask: wgpu::ColorWrites::ALL,
+                            })],
+                            compilation_options: Default::default(),
+                        }),
+                        primitive: wgpu::PrimitiveState {
+                            topology: wgpu::PrimitiveTopology::TriangleList,
+                            front_face: wgpu::FrontFace::Ccw,
+                            cull_mode,
+                            ..Default::default()
+                        },
+                        depth_stencil: Some(wgpu::DepthStencilState {
+                            format: depth_format,
+                            depth_write_enabled: false,
+                            depth_compare: wgpu::CompareFunction::Less,
+                            stencil: wgpu::StencilState::default(),
+                            bias: wgpu::DepthBiasState::default(),
+                        }),
+                        multisample: wgpu::MultisampleState {
+                            count: sample_count,
+                            ..Default::default()
+                        },
+                        multiview_mask: None,
+                        cache: None,
+                    })
+            };
 
-        let opaque_pipeline = make_opaque("pbr_gbuffer_opaque", &shader_module);
-        let opaque_pipeline_crossfade =
-            make_opaque("pbr_gbuffer_opaque_crossfade", &crossfade_shader_module);
-        let transparent_pipeline = make_transparent("pbr_forward_transparent", &shader_module);
+        let cull_back = Some(wgpu::Face::Back);
+        let opaque_pipeline = make_opaque("pbr_gbuffer_opaque", &shader_module, cull_back);
+        let opaque_pipeline_crossfade = make_opaque(
+            "pbr_gbuffer_opaque_crossfade",
+            &crossfade_shader_module,
+            cull_back,
+        );
+        let opaque_pipeline_double_sided =
+            make_opaque("pbr_gbuffer_opaque_double_sided", &shader_module, None);
+        let opaque_pipeline_crossfade_double_sided = make_opaque(
+            "pbr_gbuffer_opaque_crossfade_double_sided",
+            &crossfade_shader_module,
+            None,
+        );
+        let transparent_pipeline =
+            make_transparent("pbr_forward_transparent", &shader_module, cull_back);
         let transparent_pipeline_crossfade = make_transparent(
             "pbr_forward_transparent_crossfade",
             &crossfade_shader_module,
+            cull_back,
+        );
+        let transparent_pipeline_double_sided =
+            make_transparent("pbr_forward_transparent_double_sided", &shader_module, None);
+        let transparent_pipeline_crossfade_double_sided = make_transparent(
+            "pbr_forward_transparent_crossfade_double_sided",
+            &crossfade_shader_module,
+            None,
         );
 
         Self {
@@ -959,6 +1000,10 @@ impl PbrPipelineRes {
             transparent_pipeline,
             opaque_pipeline_crossfade,
             transparent_pipeline_crossfade,
+            opaque_pipeline_double_sided,
+            opaque_pipeline_crossfade_double_sided,
+            transparent_pipeline_double_sided,
+            transparent_pipeline_crossfade_double_sided,
             camera_bg_layout,
             light_bg_layout,
             model_bg_layout,
@@ -968,24 +1013,30 @@ impl PbrPipelineRes {
         }
     }
 
-    /// Return the opaque pipeline for a draw. Pass `crossfade = true` to use the
-    /// `LOD_CROSSFADE`-enabled variant; the per-draw selection wiring lands in
-    /// commit 2.6, so today callers should pass `false` (the existing default).
-    pub fn opaque_pipeline(&self, crossfade: bool) -> &wgpu::RenderPipeline {
-        if crossfade {
-            &self.opaque_pipeline_crossfade
-        } else {
-            &self.opaque_pipeline
+    /// Return the opaque (gbuffer) pipeline for a draw. `crossfade` selects the
+    /// `LOD_CROSSFADE` shader variant; `double_sided` selects the cull-disabled
+    /// variant so back faces of double-sided materials are rasterized.
+    pub fn opaque_pipeline(&self, crossfade: bool, double_sided: bool) -> &wgpu::RenderPipeline {
+        match (crossfade, double_sided) {
+            (false, false) => &self.opaque_pipeline,
+            (true, false) => &self.opaque_pipeline_crossfade,
+            (false, true) => &self.opaque_pipeline_double_sided,
+            (true, true) => &self.opaque_pipeline_crossfade_double_sided,
         }
     }
 
     /// Return the transparent (forward) pipeline. See [`Self::opaque_pipeline`]
-    /// for the `crossfade` flag semantics.
-    pub fn transparent_pipeline(&self, crossfade: bool) -> &wgpu::RenderPipeline {
-        if crossfade {
-            &self.transparent_pipeline_crossfade
-        } else {
-            &self.transparent_pipeline
+    /// for the `crossfade` / `double_sided` flag semantics.
+    pub fn transparent_pipeline(
+        &self,
+        crossfade: bool,
+        double_sided: bool,
+    ) -> &wgpu::RenderPipeline {
+        match (crossfade, double_sided) {
+            (false, false) => &self.transparent_pipeline,
+            (true, false) => &self.transparent_pipeline_crossfade,
+            (false, true) => &self.transparent_pipeline_double_sided,
+            (true, true) => &self.transparent_pipeline_crossfade_double_sided,
         }
     }
 }

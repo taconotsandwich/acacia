@@ -36,6 +36,11 @@ pub const PBR_TEXTURE_EMISSIVE: u32 = 1 << 4;
 pub const PBR_TEXTURE_ALPHA: u32 = 1 << 5;
 pub const PBR_TEXTURE_SLOT_COUNT: usize = 6;
 
+/// Material flag bits packed into the `texture_flags.y` word (the shader's
+/// material_flags slot). Bit 0 marks a double-sided material so the geometry
+/// shader flips the shading normal on back faces.
+pub const MATERIAL_FLAG_DOUBLE_SIDED: u32 = 1 << 0;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MaterialTextureBindings {
     pub base: TextureHandle,
@@ -219,6 +224,11 @@ pub trait Material: Send + Sync + 'static {
     fn as_any_mut(&mut self) -> &mut dyn Any;
     fn pipeline_kind(&self) -> MaterialPipelineKind;
     fn alpha_mode(&self) -> AlphaMode;
+    /// Whether the material renders both faces (disables back-face culling and
+    /// flips the shading normal on back faces). Single-sided by default.
+    fn double_sided(&self) -> bool {
+        false
+    }
     fn base_texture(&self) -> Option<&Handle<Image>> {
         None
     }

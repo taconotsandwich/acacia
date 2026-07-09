@@ -15,6 +15,10 @@ const PBR_TEXTURE_OCCLUSION: u32 = 8u;
 const PBR_TEXTURE_EMISSIVE: u32 = 16u;
 const PBR_TEXTURE_ALPHA: u32 = 32u;
 
+// Material flag bits live in texture_flags.y (the material_flags word),
+// distinct from the texture-ready bits in texture_flags.x.
+const MATERIAL_DOUBLE_SIDED: u32 = 1u;
+
 struct GBufferOutput {
     @location(0) albedo: vec4<f32>,
     @location(1) normal: vec4<f32>,
@@ -67,6 +71,10 @@ struct PbrSurface {
 
 fn has_texture(flag: u32) -> bool {
     return (material.texture_flags.x & flag) != 0u;
+}
+
+fn material_double_sided() -> bool {
+    return (material.texture_flags.y & MATERIAL_DOUBLE_SIDED) != 0u;
 }
 
 fn surface_uv(in: VertexOutput) -> vec2<f32> {
@@ -209,7 +217,7 @@ fn pbr_light(surface: PbrSurface, light: GpuLight, view_dir: vec3<f32>, world_po
 }
 
 @fragment
-fn fs_main(in: VertexOutput) -> GBufferOutput {
+fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBufferOutput {
     var out: GBufferOutput;
 
     // Crossfade factor is delivered via the instance storage buffer
@@ -223,7 +231,13 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
     }
 #endif
 
-    let surface = sample_pbr_surface(in);
+    var surface = sample_pbr_surface(in);
+    // A double-sided material's back faces receive the geometric normal
+    // reversed so lighting treats them as facing the viewer. Single-sided
+    // materials leave the flag off, so this branch never runs for them.
+    if (material_double_sided() && !front_facing) {
+        surface.normal = -surface.normal;
+    }
     alpha_discard(surface);
 
     out.albedo = surface.base_color;
@@ -246,14 +260,20 @@ fn fs_main(in: VertexOutput) -> GBufferOutput {
 }
 
 @fragment
-fn fs_forward_main(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
     let crossfade_factor: f32 = in.crossfade_factor;
 #ifdef LOD_CROSSFADE
     if (lod_dither_discard(in.clip_position.xy, crossfade_factor)) {
         discard;
     }
 #endif
-    let surface = sample_pbr_surface(in);
+    var surface = sample_pbr_surface(in);
+    // A double-sided material's back faces receive the geometric normal
+    // reversed so lighting treats them as facing the viewer. Single-sided
+    // materials leave the flag off, so this branch never runs for them.
+    if (material_double_sided() && !front_facing) {
+        surface.normal = -surface.normal;
+    }
     alpha_discard(surface);
 
     let view_dir = normalize(camera.camera_position - in.world_position);

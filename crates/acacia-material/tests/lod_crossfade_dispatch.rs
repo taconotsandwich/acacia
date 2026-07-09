@@ -349,15 +349,15 @@ fn gpu_pbr_pipeline_variants_are_distinct_and_compile() {
     // pipeline, `opaque_pipeline(true)` returns the LOD_CROSSFADE variant.
     // They must be distinct RenderPipeline objects so a `set_pipeline`
     // boundary actually swaps the bound program.
-    let base = pbr.opaque_pipeline(false) as *const wgpu::RenderPipeline;
-    let cross = pbr.opaque_pipeline(true) as *const wgpu::RenderPipeline;
+    let base = pbr.opaque_pipeline(false, false) as *const wgpu::RenderPipeline;
+    let cross = pbr.opaque_pipeline(true, false) as *const wgpu::RenderPipeline;
     assert_ne!(
         base, cross,
         "base and crossfade pipeline variants must be distinct objects",
     );
 
-    let trans_base = pbr.transparent_pipeline(false) as *const wgpu::RenderPipeline;
-    let trans_cross = pbr.transparent_pipeline(true) as *const wgpu::RenderPipeline;
+    let trans_base = pbr.transparent_pipeline(false, false) as *const wgpu::RenderPipeline;
+    let trans_cross = pbr.transparent_pipeline(true, false) as *const wgpu::RenderPipeline;
     assert_ne!(
         trans_base, trans_cross,
         "transparent base and crossfade variants must be distinct objects",

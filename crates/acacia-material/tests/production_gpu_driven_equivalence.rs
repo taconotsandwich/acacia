@@ -457,6 +457,7 @@ fn render_scene(gpu: &'static GpuDevice, items: &[SceneItem], gpu_driven: bool) 
             indirect_args_offset: None,
             sort_key: SortKey::default(),
             crossfade: false,
+            double_sided: false,
         });
 
         // GPU-driven: one batch input per entity. mesh_key dedups the unified

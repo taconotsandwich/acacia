@@ -47,6 +47,10 @@ pub struct DrawCommand {
     /// selects the `LOD_CROSSFADE`-enabled pipeline variant so the shader can
     /// apply the dither pattern.
     pub crossfade: bool,
+    /// True when the material is double-sided (`Material::double_sided`). When
+    /// set, the draw loop selects the cull-disabled pipeline variant so back
+    /// faces are rasterized and the shader flips their shading normal.
+    pub double_sided: bool,
 }
 
 impl DrawCommand {
@@ -912,6 +916,7 @@ mod tests {
             indirect_args_offset: None,
             sort_key: SortKey::default(),
             crossfade: false,
+            double_sided: false,
         };
 
         assert_eq!(cmd.vertex_buffer(), override_buffer);
@@ -953,6 +958,7 @@ mod tests {
             indirect_args_offset: None,
             sort_key: SortKey::encode(0, 10, 0, 7),
             crossfade: false,
+            double_sided: false,
         });
         lists.gbuffer.push(DrawCommand {
             entity_index: 3,
@@ -974,6 +980,7 @@ mod tests {
             indirect_args_offset: None,
             sort_key: SortKey::encode(0, 0, 0, 3),
             crossfade: false,
+            double_sided: false,
         });
 
         let mut instances = InstanceBuffer::new();

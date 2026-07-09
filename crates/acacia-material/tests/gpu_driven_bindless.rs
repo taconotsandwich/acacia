@@ -513,6 +513,7 @@ fn gpu_driven_bindless_samples_per_instance_textures() {
         indirect_args_offset: None,
         sort_key: SortKey::default(),
         crossfade: false,
+        double_sided: false,
     });
 
     world.insert_resource(target_settings);

@@ -24,6 +24,7 @@ pub struct UnlitMaterial {
     pub alpha_mode: AlphaMode,
     pub tiling: [f32; 2],
     pub offset: [f32; 2],
+    pub double_sided: bool,
 }
 
 impl acacia_core::Resource for UnlitMaterial {}
@@ -41,6 +42,9 @@ impl Material for UnlitMaterial {
     }
     fn alpha_mode(&self) -> AlphaMode {
         self.alpha_mode
+    }
+    fn double_sided(&self) -> bool {
+        self.double_sided
     }
     fn base_texture(&self) -> Option<&Handle<Image>> {
         self.albedo_texture.as_ref()
@@ -108,6 +112,7 @@ impl Default for UnlitMaterial {
             alpha_mode: AlphaMode::Opaque,
             tiling: [1.0, 1.0],
             offset: [0.0, 0.0],
+            double_sided: false,
         }
     }
 }
@@ -342,6 +347,12 @@ pub struct UnlitPipelineRes {
     pub opaque_pipeline: wgpu::RenderPipeline,
     pub cutoff_pipeline: wgpu::RenderPipeline,
     pub blend_pipeline: wgpu::RenderPipeline,
+    /// Double-sided (cull-disabled) variant of [`Self::opaque_pipeline`].
+    pub opaque_pipeline_double_sided: wgpu::RenderPipeline,
+    /// Double-sided variant of [`Self::cutoff_pipeline`].
+    pub cutoff_pipeline_double_sided: wgpu::RenderPipeline,
+    /// Double-sided variant of [`Self::blend_pipeline`].
+    pub blend_pipeline_double_sided: wgpu::RenderPipeline,
     pub camera_bg_layout: BindGroupLayoutHandle,
     pub model_bg_layout: BindGroupLayoutHandle,
     pub material_bg_layout: BindGroupLayoutHandle,
@@ -457,7 +468,8 @@ impl UnlitPipelineRes {
 
         let make_pipeline = |label: &str,
                              blend: Option<wgpu::BlendState>,
-                             depth_write: bool|
+                             depth_write: bool,
+                             cull_mode: Option<wgpu::Face>|
          -> wgpu::RenderPipeline {
             gpu.device()
                 .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -482,7 +494,7 @@ impl UnlitPipelineRes {
                     primitive: wgpu::PrimitiveState {
                         topology: wgpu::PrimitiveTopology::TriangleList,
                         front_face: wgpu::FrontFace::Ccw,
-                        cull_mode: Some(wgpu::Face::Back),
+                        cull_mode,
                         ..Default::default()
                     },
                     depth_stencil: Some(wgpu::DepthStencilState {
@@ -501,10 +513,25 @@ impl UnlitPipelineRes {
                 })
         };
 
-        let opaque_pipeline = make_pipeline("unlit_opaque", None, true);
-        let cutoff_pipeline = make_pipeline("unlit_cutoff", None, true);
-        let blend_pipeline =
-            make_pipeline("unlit_blend", Some(wgpu::BlendState::ALPHA_BLENDING), false);
+        let cull_back = Some(wgpu::Face::Back);
+        let opaque_pipeline = make_pipeline("unlit_opaque", None, true, cull_back);
+        let cutoff_pipeline = make_pipeline("unlit_cutoff", None, true, cull_back);
+        let blend_pipeline = make_pipeline(
+            "unlit_blend",
+            Some(wgpu::BlendState::ALPHA_BLENDING),
+            false,
+            cull_back,
+        );
+        let opaque_pipeline_double_sided =
+            make_pipeline("unlit_opaque_double_sided", None, true, None);
+        let cutoff_pipeline_double_sided =
+            make_pipeline("unlit_cutoff_double_sided", None, true, None);
+        let blend_pipeline_double_sided = make_pipeline(
+            "unlit_blend_double_sided",
+            Some(wgpu::BlendState::ALPHA_BLENDING),
+            false,
+            None,
+        );
 
         // GPU-driven instanced variant. Compiled from the same shader with the
         // GPU_DRIVEN_INSTANCING define, using a two-binding group-4 layout
@@ -756,6 +783,9 @@ impl UnlitPipelineRes {
             opaque_pipeline,
             cutoff_pipeline,
             blend_pipeline,
+            opaque_pipeline_double_sided,
+            cutoff_pipeline_double_sided,
+            blend_pipeline_double_sided,
             camera_bg_layout,
             model_bg_layout,
             material_bg_layout,
@@ -768,12 +798,16 @@ impl UnlitPipelineRes {
         }
     }
 
-    /// Select the pipeline matching the given alpha mode.
-    pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> &wgpu::RenderPipeline {
-        match alpha_mode {
-            AlphaMode::Opaque => &self.opaque_pipeline,
-            AlphaMode::Cutoff(_) => &self.cutoff_pipeline,
-            AlphaMode::Blend => &self.blend_pipeline,
+    /// Select the pipeline matching the given alpha mode. `double_sided`
+    /// selects the cull-disabled variant so back faces are rasterized.
+    pub fn pipeline_for(&self, alpha_mode: AlphaMode, double_sided: bool) -> &wgpu::RenderPipeline {
+        match (alpha_mode, double_sided) {
+            (AlphaMode::Opaque, false) => &self.opaque_pipeline,
+            (AlphaMode::Cutoff(_), false) => &self.cutoff_pipeline,
+            (AlphaMode::Blend, false) => &self.blend_pipeline,
+            (AlphaMode::Opaque, true) => &self.opaque_pipeline_double_sided,
+            (AlphaMode::Cutoff(_), true) => &self.cutoff_pipeline_double_sided,
+            (AlphaMode::Blend, true) => &self.blend_pipeline_double_sided,
         }
     }
 }

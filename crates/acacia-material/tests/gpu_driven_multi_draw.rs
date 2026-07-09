@@ -597,6 +597,7 @@ fn gpu_driven_multi_draw_uses_per_batch_gpu_culled_counts() {
         indirect_args_offset: None,
         sort_key: SortKey::default(),
         crossfade: false,
+        double_sided: false,
     });
 
     world.insert_resource(target_settings);

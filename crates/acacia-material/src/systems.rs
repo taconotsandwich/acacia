@@ -90,6 +90,7 @@ struct PreparedMaterialDraw {
     material_passes: MaterialPassMask,
     list: DrawListKind,
     is_transparent: bool,
+    double_sided: bool,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -153,6 +154,7 @@ fn prepare_material_draw(
         material_passes: material_info.passes,
         list,
         is_transparent,
+        double_sided: material.double_sided(),
     })
 }
 
@@ -505,6 +507,7 @@ pub fn collect_draw_lists(
                 SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
             },
             crossfade: crossfade.map(|c| c.0 != 0.0).unwrap_or(false),
+            double_sided: material.double_sided(),
         };
 
         push_draw_command(&mut draw_lists, command, list);
@@ -634,6 +637,7 @@ pub fn collect_draw_lists(
                     SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
                 },
                 crossfade: crossfade.map(|c| c.0 != 0.0).unwrap_or(false),
+                double_sided: material.double_sided(),
             };
 
             push_draw_command(&mut draw_lists, command, list);
@@ -1076,6 +1080,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                     SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
                 },
                 crossfade,
+                double_sided: material.double_sided(),
             };
 
             push_draw_command(&mut draw_lists, command, list);
@@ -1210,6 +1215,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                         SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
                     },
                     crossfade,
+                    double_sided: material.double_sided(),
                 };
 
                 push_draw_command(&mut draw_lists, command, list);
@@ -1308,6 +1314,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                     SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
                 },
                 crossfade,
+                double_sided: prepared.double_sided,
             };
             push_draw_command(&mut draw_lists, command, prepared.list);
         }

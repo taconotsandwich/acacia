@@ -397,7 +397,8 @@ impl RenderFeature for OpaqueUnlitFeature {
                         if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                             continue;
                         }
-                        let target_pipeline = pipeline_res.pipeline_for(cmd.alpha_mode);
+                        let target_pipeline =
+                            pipeline_res.pipeline_for(cmd.alpha_mode, cmd.double_sided);
                         let target_ptr = target_pipeline as *const wgpu::RenderPipeline;
                         let need_switch = current_pipeline
                             .map(|p| !std::ptr::eq(p, target_ptr))
@@ -822,7 +823,8 @@ impl RenderFeature for TransparentFeature {
                     match cmd.pipeline_kind {
                         MaterialPipelineKind::Unlit => {
                             // Unlit has no crossfade variant.
-                            let target = unlit_pipeline.pipeline_for(AlphaMode::Blend);
+                            let target =
+                                unlit_pipeline.pipeline_for(AlphaMode::Blend, cmd.double_sided);
                             let target_ptr = target as *const wgpu::RenderPipeline;
                             if current_pipeline_ptr != Some(target_ptr) {
                                 pass.set_pipeline(target);
@@ -865,7 +867,8 @@ impl RenderFeature for TransparentFeature {
                             else {
                                 continue;
                             };
-                            let target = pbr_pipeline.transparent_pipeline(cmd.crossfade);
+                            let target =
+                                pbr_pipeline.transparent_pipeline(cmd.crossfade, cmd.double_sided);
                             let target_ptr = target as *const wgpu::RenderPipeline;
                             if current_pipeline_ptr != Some(target_ptr) {
                                 pass.set_pipeline(target);

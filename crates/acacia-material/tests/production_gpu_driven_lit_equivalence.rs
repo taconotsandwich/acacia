@@ -395,6 +395,7 @@ fn render_scene(
                         alpha_mode: spec.alpha_mode,
                         tiling: spec.tiling,
                         offset: spec.offset,
+                        double_sided: false,
                     },
                 ),
             }

@@ -320,6 +320,7 @@ fn unlit_draw_loop_covers_center_with_base_color() {
         indirect_args_offset: None,
         sort_key: SortKey::default(),
         crossfade: false,
+        double_sided: false,
     });
 
     // Output attachment the forward pass renders into (and we read back).

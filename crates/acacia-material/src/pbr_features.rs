@@ -118,7 +118,8 @@ impl RenderFeature for GBufferFeature {
                         continue;
                     }
 
-                    let target_pipeline = pipeline_res.opaque_pipeline(cmd.crossfade);
+                    let target_pipeline =
+                        pipeline_res.opaque_pipeline(cmd.crossfade, cmd.double_sided);
                     let target_ptr = target_pipeline as *const wgpu::RenderPipeline;
                     if current_pipeline != Some(target_ptr) {
                         pass.set_pipeline(target_pipeline);

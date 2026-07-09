@@ -33,6 +33,8 @@ struct MaterialDef {
     tiling: [f32; 2],
     #[serde(default = "default_offset")]
     offset: [f32; 2],
+    #[serde(default)]
+    double_sided: bool,
 }
 
 #[derive(Deserialize)]
@@ -63,6 +65,8 @@ struct PbrMaterialDef {
     tiling: [f32; 2],
     #[serde(default = "default_offset")]
     offset: [f32; 2],
+    #[serde(default)]
+    double_sided: bool,
 }
 
 #[derive(Deserialize)]
@@ -214,6 +218,7 @@ impl AssetLoader for MaterialLoader {
             alpha_mode,
             tiling: def.tiling,
             offset: def.offset,
+            double_sided: def.double_sided,
         })
     }
 
@@ -257,6 +262,7 @@ impl AssetLoader for PbrMaterialLoader {
             alpha_mode: parse_alpha_mode(&def.alpha_mode)?,
             tiling: def.tiling,
             offset: def.offset,
+            double_sided: def.double_sided,
         })
     }
 
@@ -408,6 +414,31 @@ emissive_strength = 2.0
         assert!(mat.normal_texture.is_some());
         assert!(mat.emissive_texture.is_some());
         assert!(mat.alpha_texture.is_some());
+    }
+
+    #[test]
+    fn double_sided_defaults_false_and_round_trips() {
+        // Old .acaciadata files never wrote `double_sided`; they must keep
+        // loading with the field defaulting to false.
+        let mut ctx = LoadContext::new(AssetId::new());
+        let unlit_default = MaterialLoader.load(b"", &mut ctx).unwrap();
+        assert!(!unlit_default.double_sided);
+
+        let mut ctx = LoadContext::new(AssetId::new());
+        let unlit_on = MaterialLoader
+            .load(b"double_sided = true", &mut ctx)
+            .unwrap();
+        assert!(unlit_on.double_sided);
+
+        let mut ctx = LoadContext::new(AssetId::new());
+        let pbr_default = PbrMaterialLoader.load(b"", &mut ctx).unwrap();
+        assert!(!pbr_default.double_sided);
+
+        let mut ctx = LoadContext::new(AssetId::new());
+        let pbr_on = PbrMaterialLoader
+            .load(b"double_sided = true", &mut ctx)
+            .unwrap();
+        assert!(pbr_on.double_sided);
     }
 
     #[test]

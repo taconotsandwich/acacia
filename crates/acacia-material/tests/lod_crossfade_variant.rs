@@ -154,14 +154,14 @@ fn pbr_pipeline_compiles_both_variants() {
     );
 
     // Both variant accessors must hand back distinct pipeline references.
-    let opaque_base = pbr.opaque_pipeline(false) as *const wgpu::RenderPipeline;
-    let opaque_cross = pbr.opaque_pipeline(true) as *const wgpu::RenderPipeline;
+    let opaque_base = pbr.opaque_pipeline(false, false) as *const wgpu::RenderPipeline;
+    let opaque_cross = pbr.opaque_pipeline(true, false) as *const wgpu::RenderPipeline;
     assert_ne!(
         opaque_base, opaque_cross,
         "opaque and opaque_crossfade should be distinct RenderPipeline objects",
     );
-    let transparent_base = pbr.transparent_pipeline(false) as *const wgpu::RenderPipeline;
-    let transparent_cross = pbr.transparent_pipeline(true) as *const wgpu::RenderPipeline;
+    let transparent_base = pbr.transparent_pipeline(false, false) as *const wgpu::RenderPipeline;
+    let transparent_cross = pbr.transparent_pipeline(true, false) as *const wgpu::RenderPipeline;
     assert_ne!(
         transparent_base, transparent_cross,
         "transparent and transparent_crossfade should be distinct RenderPipeline objects",
