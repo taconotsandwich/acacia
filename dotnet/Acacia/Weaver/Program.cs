@@ -1,0 +1,147 @@
+// Acacia IL weaver command-line entry point.
+//
+// Rewrites one compiled game assembly so the native ECS blob becomes the
+// authoritative field store. This skeleton injects the [AcaciaWeaved] marker
+// (idempotent) and preserves the portable PDB; later stages add field-access
+// rewriting passes behind the same driver.
+//
+// Usage:
+//   Acacia.Weaver --assembly <path> [--references-file <path>] [--reference <path>]...
+//   Acacia.Weaver --inspect --assembly <path>
+//
+// The build must fail loudly rather than ship an unwoven assembly, so any
+// failure prints a single-line diagnostic to stderr and exits non-zero.
+
+using System.Collections.Generic;
+using System.IO;
+using Acacia.Weaver;
+
+return WeaverCli.Run(args);
+
+static class WeaverCli
+{
+    public static int Run(string[] args)
+    {
+        string? assemblyPath = null;
+        string? referencesFile = null;
+        var references = new List<string>();
+        var inspect = false;
+
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--assembly":
+                    if (!TryTakeValue(args, ref i, out assemblyPath))
+                    {
+                        return Fail("--assembly requires a path argument");
+                    }
+                    break;
+                case "--references-file":
+                    if (!TryTakeValue(args, ref i, out referencesFile))
+                    {
+                        return Fail("--references-file requires a path argument");
+                    }
+                    break;
+                case "--reference":
+                    if (!TryTakeValue(args, ref i, out var reference))
+                    {
+                        return Fail("--reference requires a path argument");
+                    }
+                    references.Add(reference);
+                    break;
+                case "--inspect":
+                    inspect = true;
+                    break;
+                default:
+                    return Fail($"unknown argument: {args[i]}");
+            }
+        }
+
+        if (string.IsNullOrEmpty(assemblyPath))
+        {
+            return Fail(
+                "usage: Acacia.Weaver --assembly <path> " +
+                "[--references-file <path>] [--reference <path>]... [--inspect]");
+        }
+
+        try
+        {
+            if (inspect)
+            {
+                var version = Weaver.Inspect(assemblyPath);
+                Console.WriteLine(version is int woven
+                    ? $"weaved: version {woven} ({assemblyPath})"
+                    : $"not weaved ({assemblyPath})");
+                return 0;
+            }
+
+            if (referencesFile is not null)
+            {
+                references.AddRange(ReadReferencesFile(referencesFile));
+            }
+
+            var result = Weaver.Run(new WeaveOptions(assemblyPath, references));
+            switch (result.Outcome)
+            {
+                case WeaveOutcome.AlreadyWoven:
+                    Console.WriteLine(
+                        $"acacia-weaver: already weaved (version {result.Version}), skipping {assemblyPath}");
+                    break;
+                default:
+                    Console.WriteLine(
+                        $"acacia-weaver: weaved {assemblyPath} " +
+                        $"(version {result.Version}, passes: {string.Join(", ", result.AppliedPasses)})");
+                    break;
+            }
+
+            return 0;
+        }
+        catch (WeaverException ex)
+        {
+            return Fail(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            // Anything else is unexpected; surface the type so the build log is
+            // actionable rather than a bare message.
+            return Fail($"{ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    private static IEnumerable<string> ReadReferencesFile(string path)
+    {
+        if (!File.Exists(path))
+        {
+            throw new WeaverException($"references file not found: {path}");
+        }
+
+        foreach (var line in File.ReadAllLines(path))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length > 0)
+            {
+                yield return trimmed;
+            }
+        }
+    }
+
+    private static bool TryTakeValue(string[] args, ref int index, out string value)
+    {
+        if (index + 1 >= args.Length)
+        {
+            value = string.Empty;
+            return false;
+        }
+
+        index++;
+        value = args[index];
+        return true;
+    }
+
+    private static int Fail(string message)
+    {
+        Console.Error.WriteLine($"acacia-weaver: {message}");
+        return 1;
+    }
+}

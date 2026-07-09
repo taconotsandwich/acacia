@@ -17,8 +17,8 @@ mod platform;
 #[path = "build/process.rs"]
 mod process;
 use managed::{
-    ensure_editor_engine_dll, refresh_directory_build_props, resolve_editor_dotnet_tools,
-    run_field_scanner, EditorDotnetTools,
+    ensure_editor_engine_dll, ensure_weaver_dll, refresh_directory_build_props,
+    resolve_editor_dotnet_tools, run_field_scanner, EditorDotnetTools,
 };
 pub(super) use managed::{
     ensure_source_generator_dll, managed_package_defines_for_manifest, msbuild_property_arg,
@@ -198,6 +198,9 @@ pub fn run_build_scripts_blocking(
     {
         ensure_source_generator_dll(cancel, project_dir)?;
         ensure_editor_engine_dll(cancel, project_dir)?;
+        // Build the IL weaver before re-resolving tools so the refreshed
+        // Directory.Build.props picks up its path and wires the weave target.
+        ensure_weaver_dll(cancel, project_dir)?;
         editor_dotnet_tools = resolve_editor_dotnet_tools();
     }
     refresh_directory_build_props(project_dir, editor_dotnet_tools.as_ref(), &package_defines)?;

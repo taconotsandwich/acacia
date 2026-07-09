@@ -334,6 +334,7 @@ fn project_build_managed_dotnet_helpers_are_split_from_script_workflow() {
         "pub(super) fn refresh_directory_build_props(",
         "pub(super) fn resolve_editor_dotnet_tools(",
         "pub(in crate::project) fn ensure_source_generator_dll(",
+        "pub(in crate::project) fn ensure_weaver_dll(",
         "pub(super) fn ensure_editor_engine_dll(",
         "pub(super) fn run_field_scanner(",
         "fn managed_assembly_name(",

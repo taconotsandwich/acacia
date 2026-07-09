@@ -6,6 +6,7 @@ use super::managed_packages::{compile_package_scripts, ensure_web_has_no_package
 use super::managed_source_generator::{
     ensure_source_generator_dll, inject_source_generator_targets,
 };
+use super::managed_weaver::ensure_weaver_dll;
 use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::build_web_csharp_project;
 use super::{fs::find_csproj, resolve_engine_paths, workspace_root, BuildContext, CliError};
@@ -26,6 +27,14 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliErro
 
     let scripts_dir = ctx.asset_dir.join("scripts");
     let csproj = find_csproj(&scripts_dir);
+
+    // Build the IL weaver before regenerating Directory.Build.props so
+    // `resolve_engine_paths` (inside `refresh_project_directory_build_props`) finds
+    // the built `Acacia.Weaver.dll` and wires the weave target into the props. Only
+    // needed when there are scripts to weave.
+    if csproj.is_some() {
+        ensure_weaver_dll()?;
+    }
 
     if ctx.target == TargetPlatform::Web {
         if let Some(csproj) = csproj {

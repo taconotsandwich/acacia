@@ -20,6 +20,8 @@ pub(super) fn resolve_engine_paths() -> Option<acacia_project::scaffold::EngineP
     let workspace_root = workspace_root();
     candidates.push(workspace_root.join("dotnet/Acacia/Engine/bin/Debug/net10.0"));
     candidates.push(workspace_root.join("dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0"));
+    candidates.push(workspace_root.join("dotnet/Acacia/Weaver/bin/Release/net10.0"));
+    candidates.push(workspace_root.join("dotnet/Acacia/Weaver/bin/Debug/net10.0"));
 
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe
@@ -63,8 +65,22 @@ pub(super) fn resolve_engine_paths() -> Option<acacia_project::scaffold::EngineP
         eprintln!("warning: Acacia.SourceGenerator.dll not found; source generator will not be available.");
     }
 
+    let mut weaver_dll: Option<PathBuf> = None;
+    for candidate in &candidates {
+        let path = candidate.join("Acacia.Weaver.dll");
+        if path.exists() {
+            weaver_dll = Some(path);
+            break;
+        }
+    }
+
+    if weaver_dll.is_none() {
+        eprintln!("warning: Acacia.Weaver.dll not found; the IL weave step will be skipped.");
+    }
+
     Some(EnginePaths {
         engine_dll,
         source_generator_dll,
+        weaver_dll,
     })
 }

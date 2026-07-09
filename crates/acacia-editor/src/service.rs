@@ -248,6 +248,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::DotnetBuildFailed(_)
         | EditorProjectError::SourceGeneratorBuildFailed(_)
         | EditorProjectError::EngineBuildFailed(_)
+        | EditorProjectError::WeaverBuildFailed(_)
         | EditorProjectError::BuildCancelled
         | EditorProjectError::FieldScannerFailed(_)
         | EditorProjectError::FieldScannerUnavailable(_)

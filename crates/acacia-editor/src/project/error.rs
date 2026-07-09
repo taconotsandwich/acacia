@@ -167,6 +167,9 @@ pub enum EditorProjectError {
     #[error("Acacia.Engine editor build failed: {0}")]
     EngineBuildFailed(String),
 
+    #[error("Acacia.Weaver build failed: {0}")]
+    WeaverBuildFailed(String),
+
     #[error("script build was cancelled")]
     BuildCancelled,
 

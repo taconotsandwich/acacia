@@ -113,6 +113,10 @@ pub(crate) fn resolve_engine_paths() -> Option<acacia_project::scaffold::EngineP
     Some(EnginePaths {
         engine_dll,
         source_generator_dll,
+        // Scaffolding runs before anything is built, and `acacia build` /
+        // editor-open regenerate Directory.Build.props with the weave target
+        // wired in, so the initial scaffold omits it.
+        weaver_dll: None,
     })
 }
 

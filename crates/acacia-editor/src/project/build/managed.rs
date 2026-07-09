@@ -129,6 +129,8 @@ fn workspace_dotnet_tool_candidates() -> Vec<PathBuf> {
         workspace.join("dotnet/Acacia/Engine/bin/Debug/net10.0"),
         workspace.join("dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0"),
         workspace.join("dotnet/Acacia/FieldScanner/bin/Debug/net10.0"),
+        workspace.join("dotnet/Acacia/Weaver/bin/Release/net10.0"),
+        workspace.join("dotnet/Acacia/Weaver/bin/Debug/net10.0"),
     ]
 }
 
@@ -155,10 +157,16 @@ pub(in crate::project) fn resolve_editor_dotnet_tools_from_candidates(
         .map(|candidate| candidate.join("FieldScanner.dll"))
         .find(|path| path.exists());
 
+    let weaver_dll = candidates
+        .iter()
+        .map(|candidate| candidate.join("Acacia.Weaver.dll"))
+        .find(|path| path.exists());
+
     Some(EditorDotnetTools {
         engine_paths: scaffold::EnginePaths {
             engine_dll,
             source_generator_dll,
+            weaver_dll,
         },
         field_scanner_dll,
         source,
@@ -204,6 +212,52 @@ pub(in crate::project) fn ensure_source_generator_dll(
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     Err(EditorProjectError::SourceGeneratorBuildFailed(format!(
+        "stdout: {}; stderr: {}",
+        stdout.trim(),
+        stderr.trim()
+    )))
+}
+
+/// Build the Acacia IL weaver from source so the weave target injected into the
+/// project's `Directory.Build.props` has a binary to invoke. Mirrors
+/// [`ensure_source_generator_dll`]; installed app bundles consume their bundled
+/// `Acacia.Weaver.dll` instead of rebuilding. Built in `Release` to match the
+/// path [`resolve_editor_dotnet_tools_from_candidates`] probes first.
+pub(in crate::project) fn ensure_weaver_dll(
+    cancel: &BuildCancelHandle,
+    working_dir: &Path,
+) -> Result<(), EditorProjectError> {
+    if cancel.is_cancelled() {
+        return Err(EditorProjectError::BuildCancelled);
+    }
+    let workspace = workspace_root();
+    let weaver_project = workspace.join("dotnet/Acacia/Weaver/Acacia.Weaver.csproj");
+    if !weaver_project.exists() {
+        return Ok(());
+    }
+
+    let mut command = Command::new("dotnet");
+    command
+        .arg("build")
+        .arg(&weaver_project)
+        .arg("-c")
+        .arg("Release")
+        .arg("--nologo")
+        .arg("-v")
+        .arg("quiet")
+        .current_dir(working_dir)
+        .env("PWD", working_dir);
+    let output = run_cancellable_command(command, cancel, |err| {
+        EditorProjectError::DotnetUnavailable(err.to_string())
+    })?;
+
+    if output.status.success() {
+        return Ok(());
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    Err(EditorProjectError::WeaverBuildFailed(format!(
         "stdout: {}; stderr: {}",
         stdout.trim(),
         stderr.trim()
