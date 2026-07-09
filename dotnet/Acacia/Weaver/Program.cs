@@ -5,9 +5,16 @@
 // (idempotent) and preserves the portable PDB; later stages add field-access
 // rewriting passes behind the same driver.
 //
-// Usage:
+// Compile-time weave (an assembly the source generator already processed):
 //   Acacia.Weaver --assembly <path> [--references-file <path>] [--reference <path>]...
 //   Acacia.Weaver --inspect --assembly <path>
+//
+// Import weave of a single prebuilt game library (adds the synthesized facade):
+//   Acacia.Weaver --import --assembly <path> [--references-file <path>]
+//
+// Batch import weave of referenced prebuilt game libraries (the MSBuild path):
+//   Acacia.Weaver --import-references --candidates-file <path> --cache-dir <dir>
+//                 --originals-out <path> --wovens-out <path> [--references-file <path>]
 //
 // The build must fail loudly rather than ship an unwoven assembly, so any
 // failure prints a single-line diagnostic to stderr and exits non-zero.
@@ -24,8 +31,14 @@ static class WeaverCli
     {
         string? assemblyPath = null;
         string? referencesFile = null;
+        string? candidatesFile = null;
+        string? cacheDir = null;
+        string? originalsOut = null;
+        string? wovensOut = null;
         var references = new List<string>();
         var inspect = false;
+        var import = false;
+        var importReferences = false;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -50,23 +63,63 @@ static class WeaverCli
                     }
                     references.Add(reference);
                     break;
+                case "--candidates-file":
+                    if (!TryTakeValue(args, ref i, out candidatesFile))
+                    {
+                        return Fail("--candidates-file requires a path argument");
+                    }
+                    break;
+                case "--cache-dir":
+                    if (!TryTakeValue(args, ref i, out cacheDir))
+                    {
+                        return Fail("--cache-dir requires a path argument");
+                    }
+                    break;
+                case "--originals-out":
+                    if (!TryTakeValue(args, ref i, out originalsOut))
+                    {
+                        return Fail("--originals-out requires a path argument");
+                    }
+                    break;
+                case "--wovens-out":
+                    if (!TryTakeValue(args, ref i, out wovensOut))
+                    {
+                        return Fail("--wovens-out requires a path argument");
+                    }
+                    break;
                 case "--inspect":
                     inspect = true;
+                    break;
+                case "--import":
+                    import = true;
+                    break;
+                case "--import-references":
+                    importReferences = true;
                     break;
                 default:
                     return Fail($"unknown argument: {args[i]}");
             }
         }
 
-        if (string.IsNullOrEmpty(assemblyPath))
-        {
-            return Fail(
-                "usage: Acacia.Weaver --assembly <path> " +
-                "[--references-file <path>] [--reference <path>]... [--inspect]");
-        }
-
         try
         {
+            if (referencesFile is not null)
+            {
+                references.AddRange(ReadReferencesFile(referencesFile));
+            }
+
+            if (importReferences)
+            {
+                return RunImportBatch(candidatesFile, cacheDir, originalsOut, wovensOut, references);
+            }
+
+            if (string.IsNullOrEmpty(assemblyPath))
+            {
+                return Fail(
+                    "usage: Acacia.Weaver --assembly <path> " +
+                    "[--references-file <path>] [--reference <path>]... [--inspect] [--import]");
+            }
+
             if (inspect)
             {
                 var version = Weaver.Inspect(assemblyPath);
@@ -76,12 +129,7 @@ static class WeaverCli
                 return 0;
             }
 
-            if (referencesFile is not null)
-            {
-                references.AddRange(ReadReferencesFile(referencesFile));
-            }
-
-            var result = Weaver.Run(new WeaveOptions(assemblyPath, references));
+            var result = Weaver.Run(new WeaveOptions(assemblyPath, references, import));
             switch (result.Outcome)
             {
                 case WeaveOutcome.AlreadyWoven:
@@ -93,6 +141,11 @@ static class WeaverCli
                         $"acacia-weaver: weaved {assemblyPath} " +
                         $"(version {result.Version}, passes: {string.Join(", ", result.AppliedPasses)})");
                     break;
+            }
+
+            foreach (var diagnostic in result.Diagnostics)
+            {
+                Console.WriteLine(diagnostic);
             }
 
             return 0;
@@ -107,6 +160,23 @@ static class WeaverCli
             // actionable rather than a bare message.
             return Fail($"{ex.GetType().Name}: {ex.Message}");
         }
+    }
+
+    private static int RunImportBatch(
+        string? candidatesFile, string? cacheDir, string? originalsOut, string? wovensOut,
+        List<string> references)
+    {
+        if (string.IsNullOrEmpty(candidatesFile) || string.IsNullOrEmpty(cacheDir) ||
+            string.IsNullOrEmpty(originalsOut) || string.IsNullOrEmpty(wovensOut))
+        {
+            return Fail(
+                "usage: Acacia.Weaver --import-references --candidates-file <path> --cache-dir <dir> " +
+                "--originals-out <path> --wovens-out <path> [--references-file <path>]");
+        }
+
+        var candidates = ImportBatch.ReadListFile(candidatesFile);
+        ImportBatch.Run(new ImportBatchOptions(candidates, references, cacheDir, originalsOut, wovensOut));
+        return 0;
     }
 
     private static IEnumerable<string> ReadReferencesFile(string path)

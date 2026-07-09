@@ -228,6 +228,79 @@ pub fn generate_directory_build_props(
         None => String::new(),
     };
 
+    // Import-weave target for prebuilt third-party game libraries. A vendor may
+    // ship a compiled DLL (referenced via `<Reference><HintPath>`) that was built
+    // elsewhere against Acacia.Engine and contains AcaciaScript subclasses. The
+    // source generator never ran over it, so it has no `AcaciaGeneratedModule`
+    // facade and no script registration, and it never passed the compile-time
+    // weave hook above. This target weaves such a reference AT IMPORT.
+    //
+    // Timing: it hooks `AfterTargets="ResolveAssemblyReferences"`, so it runs once
+    // RAR has populated `@(ReferencePath)` but before `FindReferenceAssembliesForReferences`
+    // derives the compiler's `/reference` set from it and before copy-local
+    // staging -- so the woven copy is what the entry assembly's source generator
+    // sees (facade discovery + the ACACIA006 check) and what is bundled and run.
+    //
+    // The original is never mutated: each qualifying reference is weaved into a
+    // content-addressed copy under `obj/.../acacia-imported/<hash>/` (the weaver's
+    // own idempotency marker makes cache hits reweave-free), and only
+    // `@(ReferencePath)` and `@(ReferenceCopyLocalPaths)` are retargeted to that
+    // copy. The authoritative "is this a prebuilt game library" test lives in the
+    // weaver (references the engine, not the engine, no facade yet, has scripts,
+    // not already woven); the item filter here is only a coarse pre-pass that
+    // hands loose `HintPath` DLL references (minus the engine itself) to the batch.
+    //
+    // NativeAOT/trimming: the woven copy is rooted by assembly name through
+    // `@(TrimmerRootAssembly)`, so ILC preserves and AOT-compiles it exactly like
+    // the game assemblies (the item is harmlessly ignored on non-trimmed builds).
+    //
+    // Strong naming: IL rewriting invalidates a strong-name signature, so a signed
+    // vendor DLL loses its signature in the woven copy. This is accepted -- strong
+    // names are rare in game packages -- and the original on disk is left intact.
+    //
+    // The target is skipped during design-time builds (the IDE/OmniSharp run RAR
+    // but must not spawn the weaver) and the weaver exits non-zero rather than let
+    // an unwoven library through, failing the build loudly.
+    let import_target = match &paths.weaver_dll {
+        Some(weaver_dll) => format!(
+            r#"
+  <Target Name="AcaciaImportWeaveReferences"
+          Condition="'$(AcaciaGameAssembly)' == 'true' And '$(DesignTimeBuild)' != 'true'"
+          AfterTargets="ResolveAssemblyReferences">
+    <Delete Files="$(IntermediateOutputPath)acacia-import-originals.txt;$(IntermediateOutputPath)acacia-import-wovens.txt" />
+    <ItemGroup>
+      <_AcaciaImportCandidate Include="@(ReferencePath)"
+          Condition="'%(ReferencePath.HintPath)' != '' And '%(ReferencePath.Extension)' == '.dll' And '%(ReferencePath.Filename)' != 'Acacia.Engine'" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)acacia-import-candidates.txt"
+                      Lines="@(_AcaciaImportCandidate)"
+                      Overwrite="true"
+                      Condition="'@(_AcaciaImportCandidate)' != ''" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)acacia-import-refs.txt"
+                      Lines="@(ReferencePath)"
+                      Overwrite="true"
+                      Condition="'@(_AcaciaImportCandidate)' != ''" />
+    <Exec Condition="'@(_AcaciaImportCandidate)' != ''"
+          Command="dotnet &quot;{weaver_dll}&quot; --import-references --candidates-file &quot;$(IntermediateOutputPath)acacia-import-candidates.txt&quot; --cache-dir &quot;$(IntermediateOutputPath)acacia-imported&quot; --originals-out &quot;$(IntermediateOutputPath)acacia-import-originals.txt&quot; --wovens-out &quot;$(IntermediateOutputPath)acacia-import-wovens.txt&quot; --references-file &quot;$(IntermediateOutputPath)acacia-import-refs.txt&quot;" />
+    <ReadLinesFromFile File="$(IntermediateOutputPath)acacia-import-originals.txt">
+      <Output TaskParameter="Lines" ItemName="_AcaciaImportOriginal" />
+    </ReadLinesFromFile>
+    <ReadLinesFromFile File="$(IntermediateOutputPath)acacia-import-wovens.txt">
+      <Output TaskParameter="Lines" ItemName="_AcaciaImportWoven" />
+    </ReadLinesFromFile>
+    <ItemGroup Condition="'@(_AcaciaImportWoven)' != ''">
+      <ReferencePath Remove="@(_AcaciaImportOriginal)" />
+      <ReferencePath Include="@(_AcaciaImportWoven)" />
+      <ReferenceCopyLocalPaths Remove="@(_AcaciaImportOriginal)" />
+      <ReferenceCopyLocalPaths Include="@(_AcaciaImportWoven)" />
+      <TrimmerRootAssembly Include="@(_AcaciaImportWoven-&gt;'%(Filename)')" />
+    </ItemGroup>
+  </Target>"#,
+            weaver_dll = xml_escape(&weaver_dll.to_string_lossy()),
+        ),
+        None => String::new(),
+    };
+
     // Every game csproj under the project root imports this props, so
     // `AcaciaGameAssembly` marks all of them (entry + libraries) for weaving and
     // per-assembly script registration. But only the ENTRY assembly may emit the
@@ -284,7 +357,7 @@ pub fn generate_directory_build_props(
       <HintPath>{engine_path}</HintPath>
     </Reference>{analyzer_section}
     <Using Include="System.Numerics" />
-  </ItemGroup>{weave_target}
+  </ItemGroup>{weave_target}{import_target}
 </Project>
 "#
     );

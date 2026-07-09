@@ -20,11 +20,24 @@ public static class Weaver
     public const int Version = 1;
 
     /// <summary>
-    /// The ordered pass list. This skeleton runs only the marker pass; later
-    /// stages append field-access rewriting passes here.
+    /// The ordered pass list for a compile-time weave of an assembly the source
+    /// generator already processed. This skeleton runs only the marker pass;
+    /// later stages append field-access rewriting passes here.
     /// </summary>
     private static IReadOnlyList<IWeaverPass> Passes { get; } = new IWeaverPass[]
     {
+        new MarkerPass(),
+    };
+
+    /// <summary>
+    /// The ordered pass list for an import weave (see <see cref="WeaveOptions.Import"/>):
+    /// a prebuilt game library the source generator never touched. The facade
+    /// pass runs first so it synthesizes the registration surface before the
+    /// marker is stamped.
+    /// </summary>
+    private static IReadOnlyList<IWeaverPass> ImportPasses { get; } = new IWeaverPass[]
+    {
+        new ImportFacadePass(),
         new MarkerPass(),
     };
 
@@ -71,13 +84,16 @@ public static class Weaver
         // target over an unchanged intermediate assembly.
         if (MarkerPass.TryGetVersion(assembly, out var existingVersion))
         {
-            return new WeaveResult(WeaveOutcome.AlreadyWoven, existingVersion, System.Array.Empty<string>());
+            return new WeaveResult(
+                WeaveOutcome.AlreadyWoven, existingVersion,
+                System.Array.Empty<string>(), System.Array.Empty<string>());
         }
 
         var context = new WeaveContext(module, Version);
+        var passes = options.Import ? ImportPasses : Passes;
         var applied = new List<string>();
         var changed = false;
-        foreach (var pass in Passes)
+        foreach (var pass in passes)
         {
             if (pass.Apply(context))
             {
@@ -95,7 +111,8 @@ public static class Weaver
             module.Write(assemblyPath, writerParameters);
         }
 
-        return new WeaveResult(WeaveOutcome.Woven, Version, applied);
+        return new WeaveResult(
+            WeaveOutcome.Woven, Version, applied, new List<string>(context.Diagnostics));
     }
 
     /// <summary>

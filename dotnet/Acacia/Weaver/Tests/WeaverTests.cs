@@ -442,4 +442,314 @@ public sealed class WeaverTests
             SymbolWriterProvider = new PortablePdbWriterProvider(),
         });
     }
+
+    // ------------------------------------------------------------------
+    // Import weave: synthesized facade + registration
+    // ------------------------------------------------------------------
+    //
+    // The compiled TestFixtures.dll is the exact shape of a prebuilt vendor game
+    // library: it references Acacia.Engine and contains concrete AcaciaScript
+    // subclasses (ImportScriptFixtures.cs), but the source generator never ran
+    // over it, so it has no AcaciaGeneratedModule facade and no registration. The
+    // import weave must synthesize both.
+
+    private const string PlayerFqn = "Acacia.Weaver.TestFixtures.ImportedPlayerController";
+    private const string SpinnerFqn = "Acacia.Weaver.TestFixtures.ImportedSpinner";
+    private const string RequiredComponentFqn = "Acacia.Weaver.TestFixtures.SampleRequiredComponent";
+
+    private static ulong TypeIdOf(string fqn) =>
+        XxHash64.Hash(System.Text.Encoding.UTF8.GetBytes(fqn));
+
+    [Fact]
+    public void XxHash64_matches_reference_vectors()
+    {
+        // Pin the weaver's duplicated xxHash against the source generator's known
+        // vectors; the facade namespace and typeIds depend on byte-for-byte parity.
+        Assert.Equal(0xEF46DB3751D8E999UL, XxHash64.Hash(Array.Empty<byte>()));
+        Assert.Equal(0xD24EC4F1A98C6E5BUL, XxHash64.Hash(System.Text.Encoding.UTF8.GetBytes("a")));
+    }
+
+    [Theory]
+    [InlineData("TestFixtures")]
+    [InlineData("GameAssembly")]
+    [InlineData("Vendor.Physics")]
+    [InlineData("123-weird.name")]
+    [InlineData("")]
+    public void Import_facade_namespace_matches_generator_formula(string name)
+    {
+        // Independent reproduction of BehaviourRegistrationGenerator.ModuleFacadeNamespace
+        // / SanitizeNamespaceSegment. The weaver's helper must land in the exact
+        // namespace the entry generator scans for.
+        string effective = string.IsNullOrEmpty(name) ? "GameAssembly" : name;
+        var sanitized = new System.Text.StringBuilder(effective.Length);
+        foreach (char c in effective)
+        {
+            sanitized.Append(char.IsLetterOrDigit(c) || c == '_' ? c : '_');
+        }
+        if (sanitized.Length == 0 || char.IsDigit(sanitized[0]))
+        {
+            sanitized.Insert(0, '_');
+        }
+        ulong hash = XxHash64.Hash(System.Text.Encoding.UTF8.GetBytes(effective));
+        string suffix = ((uint)hash).ToString("x8", System.Globalization.CultureInfo.InvariantCulture);
+        string expected = $"Acacia.Generated.Modules.{sanitized}_{suffix}";
+
+        Assert.Equal(expected, ImportFacadeNaming.Namespace(name));
+    }
+
+    [Fact]
+    public void Import_synthesizes_public_facade_in_generator_namespace()
+    {
+        var dll = StageFixture();
+
+        var result = Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true));
+
+        Assert.Equal(WeaveOutcome.Woven, result.Outcome);
+        Assert.Contains("import-facade", result.AppliedPasses);
+        Assert.Contains("marker", result.AppliedPasses);
+
+        using var assembly = AssemblyDefinition.ReadAssembly(dll);
+        var expectedNs = ImportFacadeNaming.Namespace("TestFixtures");
+        var facade = assembly.MainModule.Types.SingleOrDefault(
+            t => t.Name == ImportFacadeNaming.TypeName && t.Namespace == expectedNs);
+        Assert.NotNull(facade);
+        Assert.True(facade!.IsPublic, "facade must be public for the entry generator to see it");
+        Assert.True(facade.IsAbstract && facade.IsSealed, "facade must be a static class");
+
+        foreach (var method in new[]
+        {
+            "RegisterScriptsForNativeHost", "RegisterScriptFactoriesManagedOnly",
+            "RegisterData", "RegisterSyncAndSerializers",
+        })
+        {
+            var m = facade.Methods.SingleOrDefault(x => x.Name == method);
+            Assert.True(m is { IsPublic: true, IsStatic: true }, $"missing public static {method}");
+        }
+    }
+
+    [Fact]
+    public void Import_registers_scripts_with_expected_scriptruntime_calls()
+    {
+        var dll = StageFixture();
+        Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true));
+
+        using var assembly = AssemblyDefinition.ReadAssembly(dll);
+        var expectedNs = ImportFacadeNaming.Namespace("TestFixtures");
+        var facade = assembly.MainModule.Types.Single(
+            t => t.Name == ImportFacadeNaming.TypeName && t.Namespace == expectedNs);
+
+        var nativeHost = facade.Methods.Single(m => m.Name == "RegisterScriptsForNativeHost").Body.Instructions;
+        var managedOnly = facade.Methods.Single(m => m.Name == "RegisterScriptFactoriesManagedOnly").Body.Instructions;
+
+        // Two concrete scripts (ImportedPlayerController, ImportedSpinner); the
+        // abstract ImportedScriptBase is excluded, and SampleFixture is not a script.
+        Assert.Equal(2, CountCalls(nativeHost, "RegisterScript"));
+        Assert.Equal(2, CountCalls(nativeHost, "RegisterManagedScriptFactory"));
+        // RegisterScriptsForNativeHost == RegisterAll: it runs the factory loop too.
+        Assert.Equal(2, CountCalls(managedOnly, "RegisterManagedScriptFactory"));
+        Assert.Equal(0, CountCalls(managedOnly, "RegisterScript"));
+
+        // Attribute-derived registration for ImportedPlayerController:
+        // [ExecutionOrder(42)], [DisallowMultipleComponent], [RequireComponent(...)].
+        Assert.Equal(1, CountCalls(nativeHost, "SetScriptExecutionOrder"));
+        Assert.Equal(1, CountCalls(nativeHost, "SetScriptDisallowMultiple"));
+        Assert.Equal(1, CountCalls(nativeHost, "SetScriptRequiredComponents"));
+
+        Assert.True(HasLdcI8(nativeHost, unchecked((long)TypeIdOf(PlayerFqn))), "player typeId literal missing");
+        Assert.True(HasLdcI8(nativeHost, unchecked((long)TypeIdOf(SpinnerFqn))), "spinner typeId literal missing");
+        Assert.True(HasLdcI8(nativeHost, unchecked((long)TypeIdOf(RequiredComponentFqn))), "required-component typeId literal missing");
+        Assert.True(HasLdcI4(nativeHost, 42), "execution-order literal 42 missing");
+
+        // The runtime name argument is the fully-qualified type name.
+        Assert.Contains(nativeHost, i => i.OpCode == OpCodes.Ldstr && (string)i.Operand == PlayerFqn);
+    }
+
+    [Fact]
+    public void Import_data_and_sync_facade_methods_are_documented_noops()
+    {
+        var dll = StageFixture();
+        Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true));
+
+        using var assembly = AssemblyDefinition.ReadAssembly(dll);
+        var expectedNs = ImportFacadeNaming.Namespace("TestFixtures");
+        var facade = assembly.MainModule.Types.Single(
+            t => t.Name == ImportFacadeNaming.TypeName && t.Namespace == expectedNs);
+
+        foreach (var name in new[] { "RegisterData", "RegisterSyncAndSerializers" })
+        {
+            var body = facade.Methods.Single(m => m.Name == name).Body.Instructions;
+            Assert.Single(body);
+            Assert.Equal(OpCodes.Ret, body[0].OpCode);
+        }
+    }
+
+    [Fact]
+    public void Import_emits_loud_gap_diagnostics_as_canonical_warnings()
+    {
+        var dll = StageFixture();
+        var result = Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true));
+
+        // ImportedPlayerController ships serialized fields (_health, Speed).
+        Assert.Contains(result.Diagnostics, d => d.Contains("ACACIAIMPORT001"));
+        // No AcaciaData subclasses, and every script is constructable.
+        Assert.DoesNotContain(result.Diagnostics, d => d.Contains("ACACIAIMPORT002"));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Contains("ACACIAIMPORT003"));
+        // Canonical MSBuild warning shape so the Exec task surfaces them.
+        Assert.All(result.Diagnostics, d => Assert.Contains(" : warning ", d));
+    }
+
+    [Fact]
+    public void Import_is_idempotent_no_duplicate_facade()
+    {
+        var dll = StageFixture();
+
+        var first = Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true));
+        Assert.Equal(WeaveOutcome.Woven, first.Outcome);
+
+        var second = Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true));
+        Assert.Equal(WeaveOutcome.AlreadyWoven, second.Outcome);
+
+        using var assembly = AssemblyDefinition.ReadAssembly(dll);
+        Assert.Equal(1, assembly.MainModule.Types.Count(t => t.Name == ImportFacadeNaming.TypeName));
+    }
+
+    [Fact]
+    public void Import_facade_pass_declines_when_facade_already_present()
+    {
+        var dll = StageFixture();
+        Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true));
+
+        // Re-open the woven module and apply the pass directly, bypassing the
+        // marker idempotency guard: it must decline because a facade exists.
+        var directory = Path.GetDirectoryName(dll)!;
+        using var resolver = new WeaverAssemblyResolver(directory, ReferencePaths);
+        var readerParameters = new ReaderParameters { InMemory = true, AssemblyResolver = resolver };
+        using var assembly = AssemblyDefinition.ReadAssembly(dll, readerParameters);
+        var context = new WeaveContext(assembly.MainModule, Weaver.Version);
+
+        Assert.False(new ImportFacadePass().Apply(context));
+    }
+
+    [Fact]
+    public void Import_weave_is_deterministic_across_runs()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-import-det-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var dll = Path.Combine(dir, "TestFixtures.dll");
+        var pdb = Path.Combine(dir, "TestFixtures.pdb");
+
+        var first = ImportWeaveFreshCopyAt(dll, pdb);
+        var second = ImportWeaveFreshCopyAt(dll, pdb);
+
+        Assert.Equal(first.Dll, second.Dll);
+        Assert.Equal(first.Pdb, second.Pdb);
+    }
+
+    private static (byte[] Dll, byte[]? Pdb) ImportWeaveFreshCopyAt(string dll, string pdb)
+    {
+        File.Delete(dll);
+        File.Delete(pdb);
+        File.Copy(FixtureDll, dll);
+        if (File.Exists(FixturePdb))
+        {
+            File.Copy(FixturePdb, pdb);
+        }
+
+        Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true));
+        var dllBytes = File.ReadAllBytes(dll);
+        var pdbBytes = File.Exists(pdb) ? File.ReadAllBytes(pdb) : null;
+        return (dllBytes, pdbBytes);
+    }
+
+    [Fact]
+    public void Import_woven_assembly_introduces_no_new_ilverify_errors()
+    {
+        var ilverify = FindIlVerify();
+        if (ilverify is null)
+        {
+            Console.WriteLine("ilverify not found on PATH or ~/.dotnet/tools; skipping import ILVerify gate.");
+            return;
+        }
+
+        var unwoven = StageFixture();
+        var woven = StageFixture();
+        Weaver.Run(new WeaveOptions(woven, ReferencePaths, Import: true));
+
+        var baseline = RunIlVerify(ilverify, unwoven);
+        var wovenErrors = RunIlVerify(ilverify, woven);
+
+        var introduced = wovenErrors.Except(baseline).ToList();
+        Assert.True(
+            introduced.Count == 0,
+            "import weave introduced new ILVerify error kinds: " + string.Join(", ", introduced));
+    }
+
+    // ------------------------------------------------------------------
+    // Import batch: content-addressed cache + retarget plan
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public void Import_batch_weaves_copy_and_writes_plan_leaving_original_untouched()
+    {
+        var staged = StageFixture();
+        Assert.Null(Weaver.Inspect(staged));
+
+        var cacheDir = Path.Combine(Path.GetTempPath(), "acacia-import-cache-" + Guid.NewGuid().ToString("N"));
+        var originalsOut = Path.Combine(cacheDir, "originals.txt");
+        var wovensOut = Path.Combine(cacheDir, "wovens.txt");
+
+        ImportBatch.Run(new ImportBatchOptions(new[] { staged }, ReferencePaths, cacheDir, originalsOut, wovensOut));
+
+        var originals = NonEmptyLines(originalsOut);
+        var wovens = NonEmptyLines(wovensOut);
+        Assert.Single(originals);
+        Assert.Single(wovens);
+        Assert.Equal(Path.GetFullPath(staged), originals[0]);
+
+        // The woven copy lives under the cache, is woven, and carries the facade.
+        Assert.StartsWith(Path.GetFullPath(cacheDir), wovens[0]);
+        Assert.NotNull(Weaver.Inspect(wovens[0]));
+        using (var asm = AssemblyDefinition.ReadAssembly(wovens[0]))
+        {
+            Assert.Contains(asm.MainModule.Types, t => t.Name == ImportFacadeNaming.TypeName);
+        }
+
+        // The original is never mutated.
+        Assert.Null(Weaver.Inspect(staged));
+
+        // A second run is a cache hit and writes the identical plan.
+        ImportBatch.Run(new ImportBatchOptions(new[] { staged }, ReferencePaths, cacheDir, originalsOut, wovensOut));
+        Assert.Equal(wovens, NonEmptyLines(wovensOut));
+    }
+
+    [Fact]
+    public void Import_batch_skips_the_engine_and_non_game_references()
+    {
+        var engineDll = Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll");
+        var coreLib = Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "System.Private.CoreLib.dll");
+
+        var cacheDir = Path.Combine(Path.GetTempPath(), "acacia-import-skip-" + Guid.NewGuid().ToString("N"));
+        var originalsOut = Path.Combine(cacheDir, "originals.txt");
+        var wovensOut = Path.Combine(cacheDir, "wovens.txt");
+
+        ImportBatch.Run(new ImportBatchOptions(
+            new[] { engineDll, coreLib }, ReferencePaths, cacheDir, originalsOut, wovensOut));
+
+        Assert.Empty(NonEmptyLines(originalsOut));
+        Assert.Empty(NonEmptyLines(wovensOut));
+    }
+
+    private static List<string> NonEmptyLines(string path) =>
+        File.ReadAllLines(path).Where(l => l.Trim().Length > 0).ToList();
+
+    private static int CountCalls(IEnumerable<Instruction> body, string methodName) =>
+        body.Count(i =>
+            (i.OpCode == OpCodes.Call || i.OpCode == OpCodes.Callvirt) &&
+            i.Operand is MethodReference reference && reference.Name == methodName);
+
+    private static bool HasLdcI8(IEnumerable<Instruction> body, long value) =>
+        body.Any(i => i.OpCode == OpCodes.Ldc_I8 && i.Operand is long operand && operand == value);
+
+    private static bool HasLdcI4(IEnumerable<Instruction> body, int value) =>
+        body.Any(i => i.OpCode == OpCodes.Ldc_I4 && i.Operand is int operand && operand == value);
 }

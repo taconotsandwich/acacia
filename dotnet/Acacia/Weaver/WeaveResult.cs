@@ -21,7 +21,13 @@ public enum WeaveOutcome
 /// <see cref="WeaveOutcome.AlreadyWoven"/>).
 /// </param>
 /// <param name="AppliedPasses">Names of the passes that reported a modification.</param>
+/// <param name="Diagnostics">
+/// Non-fatal diagnostics a pass surfaced (e.g. registration surface the import
+/// facade pass could not synthesize yet). Empty for the common weave. The CLI
+/// prints these as canonical MSBuild warnings.
+/// </param>
 public sealed record WeaveResult(
     WeaveOutcome Outcome,
     int Version,
-    IReadOnlyList<string> AppliedPasses);
+    IReadOnlyList<string> AppliedPasses,
+    IReadOnlyList<string> Diagnostics);

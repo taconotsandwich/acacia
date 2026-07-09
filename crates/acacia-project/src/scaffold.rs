@@ -1002,6 +1002,15 @@ mod tests {
         );
         assert!(content.contains("AfterTargets=\"Compile\""));
         assert!(content.contains(&weaver_dll.to_string_lossy().to_string()));
+        // The import-weave target is emitted alongside it: it retargets referenced
+        // prebuilt game-library DLLs to weaved copies before the compiler and
+        // copy-local staging consume them.
+        assert!(
+            content.contains("Name=\"AcaciaImportWeaveReferences\""),
+            "Directory.Build.props must emit the import-weave target when a weaver is provided"
+        );
+        assert!(content.contains("AfterTargets=\"ResolveAssemblyReferences\""));
+        assert!(content.contains("--import-references"));
         // The build-output redirect is emitted unconditionally now that the
         // engine is native-only.
         assert!(
