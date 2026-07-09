@@ -499,9 +499,11 @@ fn file_new_world_menu_items_are_package_gated_in_every_menu_bar() {
 /// with nobody left to clear it, wedging until a later single-selection
 /// unexpectedly auto-opened the picker. Both `enabled` and the `activated`
 /// body must carry the same `inspector-selection-count <= 1` check, since a
-/// keyboard activation can fire even when `enabled` has drifted stale.
+/// keyboard activation can fire even when `enabled` has drifted stale. This
+/// covers both native menu bars AND the hierarchy row context menu, whose
+/// preserve-on-right-click rule now lets it sit on a 2+ node target.
 #[test]
-fn add_component_menu_item_is_single_selection_gated_in_every_menu_bar() {
+fn add_component_menu_item_is_single_selection_gated_in_every_menu() {
     let single_selection_gate =
         "EditorBridge.has-selection && EditorBridge.inspector-selection-count <= 1";
     for (label, source) in [
@@ -509,6 +511,10 @@ fn add_component_menu_item_is_single_selection_gated_in_every_menu_bar() {
         (
             "dock/region.slint",
             include_str!("../../ui/dock/region.slint"),
+        ),
+        (
+            "panels/hierarchy.slint",
+            include_str!("../../ui/panels/hierarchy.slint"),
         ),
     ] {
         let title_pos = source
@@ -1709,6 +1715,71 @@ fn plain_select_of_multi_selection_member_collapses_snapshot_selection() {
     assert_eq!(snapshot.selected_node_id, b);
     assert_eq!(snapshot.selected_node_ids, vec![b.clone()]);
     // Rename / Save as Node Asset gate on this being 1 again.
+    assert_eq!(snapshot.inspector_selection_count, 1);
+}
+
+/// `on_select_node_for_context` preserves a multi-selection when the clicked row
+/// is already a member: the set is kept (as a set) and only the active node moves
+/// onto the clicked row. This is the Unity-parity rule that keeps count>1 -- so
+/// Rename / Save as Node Asset stay disabled and Duplicate/Delete keep acting on
+/// the whole set -- while single-target menu actions point at the clicked row.
+#[test]
+fn context_click_on_selected_member_preserves_set_and_moves_active() {
+    use std::collections::HashSet;
+
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (mut service, a, b, c) =
+        service_with_three_top_level_nodes(&temp.path().join("context-preserve-project"));
+
+    service.select_nodes(&[a.clone(), b.clone(), c.clone()]);
+
+    // The precise sequence on_select_node_for_context runs when the clicked id
+    // (b) is a member of the current selection: rebuild the set clicked-first and
+    // re-select.
+    let selected = service.snapshot().selected_node_ids;
+    assert!(selected.iter().any(|id| id == &b));
+    let mut ordered = vec![b.clone()];
+    ordered.extend(selected.into_iter().filter(|id| id != &b));
+    service.select_nodes(&ordered);
+
+    let snapshot = service.snapshot();
+    // The active node moved onto the clicked row (single-target menu actions and
+    // the inspector follow the active id)...
+    assert_eq!(snapshot.selected_node_id, b);
+    assert_eq!(snapshot.selected_node_ids.first(), Some(&b));
+    // ...but the full selection is preserved as a set: count stays 3, so Rename /
+    // Save as Node Asset stay disabled and Duplicate/Delete act on all three.
+    assert_eq!(
+        snapshot
+            .selected_node_ids
+            .iter()
+            .cloned()
+            .collect::<HashSet<_>>(),
+        HashSet::from([a, b.clone(), c])
+    );
+    assert_eq!(snapshot.inspector_selection_count, 3);
+}
+
+/// `on_select_node_for_context` replaces the selection when the clicked row is
+/// NOT part of it -- exactly today's plain-select behavior -- so right-clicking
+/// outside the current selection targets just that row.
+#[test]
+fn context_click_outside_selection_replaces_with_clicked_row() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (mut service, a, b, c) =
+        service_with_three_top_level_nodes(&temp.path().join("context-replace-project"));
+
+    service.select_nodes(&[a.clone(), b.clone()]);
+
+    // The clicked id (c) is not a member, so the handler falls to the plain
+    // replace branch (`service.select_node`).
+    let selected = service.snapshot().selected_node_ids;
+    assert!(!selected.iter().any(|id| id == &c));
+    service.select_node(&c);
+
+    let snapshot = service.snapshot();
+    assert_eq!(snapshot.selected_node_id, c);
+    assert_eq!(snapshot.selected_node_ids, vec![c]);
     assert_eq!(snapshot.inspector_selection_count, 1);
 }
 
@@ -4078,8 +4149,9 @@ fn hierarchy_row_actions_use_native_context_menu() {
     // The Create Child Node submenu iterates managed declarations and gates
     // them to the dimensions a child may legally hang off the selected parent:
     // general always, dimensional entries only under a same-dimension parent.
-    // The right-click selects the row first, so `create-target-dimension`
-    // reflects the clicked parent.
+    // The right-click resolves the selection for the clicked row first (via
+    // `select-node-for-context`, which makes the clicked row the active target),
+    // so `create-target-dimension` reflects the clicked parent.
     assert!(
         hierarchy_src.contains("for entry in EditorBridge.node-create-menu-entries: MenuItem"),
         "the Create Child Node submenu must be driven by managed node declarations"
@@ -4127,22 +4199,23 @@ fn hierarchy_row_actions_use_native_context_menu() {
         );
     }
 
-    // The row's right-button branch selects the node BEFORE showing the menu
-    // (Unity-style: items act on the selection), and `show()` is the last act.
+    // The row's right-button branch resolves the selection BEFORE showing the
+    // menu (Unity-parity: preserve the set when the row is already selected, else
+    // replace it with this row), and `show()` is the last act.
     let down_pos = hierarchy_src
         .find("event.button == PointerEventButton.right")
         .expect("the row TouchArea must add a right-button branch");
     let branch = &hierarchy_src[down_pos..];
     let select_pos = branch
-        .find("EditorBridge.select-node(row.id);")
-        .expect("the right-click branch must select the row's node");
+        .find("EditorBridge.select-node-for-context(row.id);")
+        .expect("the right-click branch must resolve the row's selection for the context menu");
     let show_pos = branch
         .find("node-ctx.show(")
         .expect("the right-click branch must show the context menu");
     assert!(
         select_pos < show_pos,
-        "the right-click branch must select the node BEFORE node-ctx.show() so the \
-             synchronously-blocking native menu's items act on the freshly-selected node"
+        "the right-click branch must resolve the selection BEFORE node-ctx.show() so the \
+             synchronously-blocking native menu's items act on the settled selection"
     );
     // The overlay tooltip is cleared so it does not linger over the native menu.
     assert!(

@@ -29,6 +29,36 @@ pub(super) fn wire_world_hierarchy_actions(window: &MainWindow, host: &Rc<RefCel
         }
     });
 
+    // Right-click selection for the row context menu (Unity-parity). If the
+    // clicked row is already part of the multi-selection, preserve the set and
+    // only move the active node onto the clicked row (clicked id first, remaining
+    // members after): the count stays >1 so Rename / Save as Node Asset stay
+    // correctly disabled, Duplicate/Delete keep acting on the whole set, and every
+    // single-target menu action (Create Child Node dimension gating, Mark for
+    // Reparent, the inspector) points at the row actually clicked. If it is not a
+    // member, replace the selection with that one row (today's plain select).
+    bridge.on_select_node_for_context({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |id| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            set_viewport_context_kind_surfaces(&window, "world");
+            let id = id.to_string();
+            let selected = host.borrow().service().snapshot().selected_node_ids;
+            if selected.iter().any(|node_id| node_id == &id) {
+                let mut ordered = vec![id.clone()];
+                ordered.extend(selected.into_iter().filter(|node_id| node_id != &id));
+                run_command(&host, &window, move |service| {
+                    service.select_nodes(&ordered)
+                });
+            } else {
+                run_command(&host, &window, move |service| service.select_node(&id));
+            }
+        }
+    });
+
     bridge.on_select_node_at({
         let host = Rc::clone(host);
         let weak = window.as_weak();

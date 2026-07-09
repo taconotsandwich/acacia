@@ -152,6 +152,11 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     forward0!(on_viewport_frame_selected, invoke_viewport_frame_selected);
     forward1!(on_set_viewport_context, invoke_set_viewport_context, kind);
     forward1!(on_select_node, invoke_select_node, id);
+    forward1!(
+        on_select_node_for_context,
+        invoke_select_node_for_context,
+        id
+    );
     forward3!(
         on_select_node_at,
         invoke_select_node_at,

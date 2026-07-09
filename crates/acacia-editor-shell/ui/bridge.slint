@@ -1,51 +1,5 @@
-import { HierarchyRow, AssetRow, FolderRow, ConsoleRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, FrameSummaryRow, PhaseRow, SystemRow, SpanRow, GpuPassRow } from "theme.slint";
-
-// One tab within a dock leaf's header strip.
-export struct TabSlot {
-    panel-id: string,
-    title: string,
-    active: bool,
-}
-
-// A solved dock leaf: absolute geometry (dock-area coords) + its tab stack.
-export struct LeafSlot {
-    x: length,
-    y: length,
-    w: length,
-    h: length,
-    tabs: [TabSlot],
-    // The panel id currently shown (the selected tab); empty when the leaf holds
-    // no panels.
-    selected-panel: string,
-    empty: bool,
-}
-
-// One entry in the Window menu: a registered panel and whether it is open.
-export struct WindowMenuEntry {
-    id: string,
-    title: string,
-    open: bool,
-    closable: bool,
-}
-
-// One recent-project entry shown in the File menu's Recent Projects section.
-// `name` is the project's manifest name; `path` is its absolute directory,
-// rendered dimmed beside the name and passed back verbatim to
-// `file-open-recent-project`.
-export struct RecentProjectRow {
-    name: string,
-    path: string,
-}
-
-// A solved splitter gutter: absolute geometry + drag axis.
-export struct SplitterSlot {
-    x: length,
-    y: length,
-    w: length,
-    h: length,
-    // True for a vertical bar that resizes left/right (a Horizontal split).
-    vertical: bool,
-}
+import { HierarchyRow, AssetRow, FolderRow, LogRow, DebuggerRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, FrameSummaryRow, PhaseRow, SystemRow, SpanRow, GpuPassRow, TimelineTrackRow, TimelineClipRow, AnimationLaneRow, AnimationKeyRow } from "theme.slint";
+import { LeafSlot, ManagedMenuEntry, NodeCreateMenuEntry, RecentProjectRow, SplitterSlot, TabSlot, TemplatePresetRow, ToastEntry, WindowMenuEntry } from "bridge/models.slint";
 
 // The single bridge between the Rust editor and every panel/dock widget. Panel
 // data flows in (set by dock::sinks from the snapshot); actions flow out (wired
@@ -54,7 +8,13 @@ export struct SplitterSlot {
 // moving or re-tabbing a panel needs no per-instance re-sync.
 export global EditorBridge {
     // --- Panel data (snapshot-driven) ---
-    in property <[HierarchyRow]> hierarchy-rows;
+    in property <[HierarchyRow]> world-hierarchy-rows;
+    // Asset Structure renders the selected asset's local structure without
+    // mixing it into the live world-node hierarchy.
+    in property <[HierarchyRow]> asset-structure-rows;
+    in property <string> asset-structure-target-name;
+    in property <string> asset-structure-status;
+    in property <string> asset-structure-kind;
     // Assets in the currently selected browser folder (already folder-scoped and
     // thumbnail-populated by the sink layer); rendered as a wrapping icon grid.
     in property <[AssetRow]> asset-rows;
@@ -64,13 +24,27 @@ export global EditorBridge {
     in property <[FolderRow]> asset-child-folder-rows;
     // The folder the browser is scoped to ("" = root); drives the breadcrumb.
     in property <string> asset-browser-folder;
-    in property <[ConsoleRow]> console-rows;
+    in property <[LogRow]> log-rows;
+    in property <[DebuggerRow]> debugger-rows;
+    in-out property <int> selected-log-index: -1;
+    in property <string> selected-log-level;
+    in property <string> selected-log-summary;
+    in property <string> selected-log-detail;
+    in property <string> selected-log-source;
+    in-out property <bool> log-show-info: true;
+    in-out property <bool> log-show-warn: true;
+    in-out property <bool> log-show-error: true;
+    in-out property <bool> log-collapse-duplicates: false;
     // Background editor jobs (imports / builds / saves) shown in the Tasks panel,
     // fed from the snapshot's job queue by the sink layer's Jobs hint arm.
     in property <[TaskRow]> task-rows;
     in property <[InspectorRow]> inspector-rows;
     in property <[ComponentOptionRow]> component-options;
     in property <string> component-picker-message;
+    // True when `component-picker-message` is the real script-discovery error
+    // (no compiled scripts yet) rather than the generic "no components"
+    // fallback; drives the Add Component empty state's Build Scripts CTA.
+    in property <bool> component-picker-needs-build;
     // Searchable asset/node reference picker. `reference-kind` is "asset" or
     // "node"; an open picker writes it from the row's editor-kind. The filter is
     // applied Rust-side (Slint strings have no substring search), so the option
@@ -104,19 +78,134 @@ export global EditorBridge {
     in property <bool> profiler-enabled: true;
     in property <bool> profiler-follow-live: true;
 
+    // --- Timeline panel data (snapshot-driven) ---
+    // Populated by dock::sinks::set_timeline from a selected Timeline asset.
+    // Animation clips are routed to the Animation panel, never shown as fake
+    // empty Timeline sequences.
+    in property <bool> timeline-has-selection;
+    in property <string> timeline-asset-name;
+    in property <string> timeline-context-label;
+    in property <string> timeline-status-label;
+    in property <bool> timeline-editable;
+    in property <bool> timeline-playback-enabled;
+    in property <float> timeline-duration-s;
+    in property <[TimelineTrackRow]> timeline-track-rows;
+    in property <[TimelineClipRow]> timeline-clip-rows;
+    // "Nice" ruler tick positions in seconds, computed in dock::sinks::set_timeline
+    // from the duration. The panel positions a tick + label at each.
+    in property <[float]> timeline-ruler-ticks;
+    // Edit-time playhead position in seconds. The panel writes it on scrub; M4
+    // wires `timeline-scrub` to drive the viewport preview.
+    in-out property <float> timeline-playhead-s;
+    // Clip selection within the panel (drives Add Clip's target track and the
+    // Remove Clip action). Empty when nothing is selected.
+    in-out property <string> timeline-selected-track-id;
+    in-out property <string> timeline-selected-clip-id;
+    // Live drag preview for the clip-lane canvas. While `timeline-drag-active`,
+    // the dragged clip renders at the preview start/duration instead of its
+    // committed values; the edit is committed (move/trim callback) on release.
+    // Mode: 0 = move, 1 = trim-left edge, 2 = trim-right edge.
+    in-out property <bool> timeline-drag-active;
+    in-out property <int> timeline-drag-mode;
+    in-out property <string> timeline-drag-track-id;
+    in-out property <string> timeline-drag-clip-id;
+    in-out property <float> timeline-drag-start-s;
+    in-out property <float> timeline-drag-duration-s;
+    // Frame-independent drag origin captured at grab: the pointer's window-space x
+    // and the clip's committed start/duration. The live position is derived from
+    // these (origin + window-delta) so re-positioning the clip mid-drag — which
+    // shifts every local coordinate frame — does not feed back into the math.
+    in-out property <length> timeline-drag-anchor-x;
+    in-out property <float> timeline-drag-origin-start-s;
+    in-out property <float> timeline-drag-origin-duration-s;
+
+    // --- Animation panel data (snapshot-driven) ---
+    // Populated by dock::sinks::set_animation from AnimationClip2D/3D assets.
+    in property <bool> animation-has-selection;
+    in property <string> animation-asset-name;
+    in property <string> animation-context-label;
+    in property <string> animation-status-label;
+    in property <string> animation-clip-kind;
+    in property <bool> animation-editable;
+    in property <float> animation-duration-s;
+    in property <float> animation-frame-duration-s;
+    in property <float> animation-sample-rate;
+    in property <string> animation-loop-mode;
+    in property <string> animation-direction;
+    in property <int> animation-key-count;
+    in property <[AnimationLaneRow]> animation-lane-rows;
+    in property <[AnimationKeyRow]> animation-key-rows;
+    in-out property <float> animation-playhead-s;
+    in-out property <int> animation-selected-key-index: -1;
+    in-out property <string> animation-selected-key-label;
+    in-out property <string> animation-selected-key-value;
+    in-out property <string> animation-selected-key-source;
+    in-out property <float> animation-selected-key-time-s;
+    in-out property <float> animation-selected-key-duration-s;
+
     in property <image> viewport-frame;
-    in property <image> play-view-frame;
+    in property <image> viewport-overlay-frame;
+    in property <image> asset-preview-frame;
+    in property <image> asset-preview-overlay-frame;
+    in property <image> game-view-frame;
     in property <string> project-name: "No Project";
     in property <string> viewport-status;
-    // Play View is a runtime-focused surface. It currently consumes the same
-    // rendered frame feed as World View, but owns separate size/input/chrome
+    // Toast overlay (see ui/toast.slint + app/toast.rs). MainWindow-scoped for
+    // v1: only MainWindow mounts a ToastLayer, so a toast fired while its
+    // triggering panel is floated is not shown there.
+    in property <[ToastEntry]> toast-rows;
+    callback dismiss-toast(int);
+    // Viewport authoring context. The main Viewport is the live world render;
+    // Asset Structure previews use the dedicated Asset Preview panel below.
+    in-out property <string> viewport-context-kind: "world";
+    in property <string> viewport-context-label: "World";
+    in property <string> viewport-context-detail;
+    in property <string> viewport-context-message;
+    in property <bool> viewport-context-has-preview: true;
+    callback set-viewport-context(string);
+    // Asset Preview is the asset-local authoring surface for Asset Structure.
+    // It has its own frame/size/status so it never steals the world Viewport.
+    in-out property <length> asset-preview-px-width;
+    in-out property <length> asset-preview-px-height;
+    in property <string> asset-preview-label: "Asset Preview";
+    in property <string> asset-preview-detail: "Select a structured asset to preview.";
+    in property <string> asset-preview-message;
+    in property <bool> asset-preview-has-preview: false;
+    in property <bool> asset-preview-ui-document: false;
+    // CSS (and other plain-text) source preview: a read-only monospace text view
+    // fed straight from the asset file. `asset-preview-source` selects the text
+    // variant over the GPU frame; it never goes through the ViewportRenderer.
+    in property <bool> asset-preview-source: false;
+    in property <string> asset-preview-source-text;
+    // UIDocument Asset Preview mode: 0=document isolation, 1=screen overlay,
+    // 2=screen camera with synthetic Camera2D, 3=world space with synthetic
+    // placement. The mode is intentionally explicit so an asset preview never
+    // pretends to know the live runtime binding.
+    in-out property <int> asset-preview-ui-mode: 0;
+    callback set-asset-preview-ui-mode(int);
+    // Natural pixel size of the most recent rendered preview texture. The panel
+    // needs it to undo the Image's `contain` letterbox when mapping a click back
+    // to a normalized texture coordinate; set whenever a frame is pushed.
+    in-out property <length> asset-preview-render-width;
+    in-out property <length> asset-preview-render-height;
+    // Click-to-select in the rendered UIDocument preview. The panel converts a
+    // click through the letterbox/zoom/pan into a normalized texture coordinate
+    // [0,1]; the shell runs the runtime hit-test and drives the same selection
+    // path the Asset Structure outline uses.
+    callback preview-pick-element(float, float);
+    // Game View is a runtime-focused surface. It owns separate size/input/chrome
     // state so it does not drive editor selection, gizmos, or camera controls.
-    in-out property <length> play-view-px-width;
-    in-out property <length> play-view-px-height;
-    // 0 = Free, 1 = 16:9, 2 = 4:3.
-    in-out property <int> play-view-aspect: 1;
-    in-out property <bool> play-view-stats;
-    in property <string> play-view-camera-status;
+    in-out property <length> game-view-px-width;
+    in-out property <length> game-view-px-height;
+    // Game View preview profile. The shell owns the labels and aspect ratio for
+    // each profile; the panel only sizes the visible frame from
+    // `game-view-profile-aspect`.
+    in property <[string]> game-view-profiles: [];
+    in-out property <int> game-view-profile-index: 0;
+    in property <float> game-view-profile-aspect: 0.0;
+    callback set-game-view-profile(int);
+    in-out property <bool> game-view-stats;
+    in property <string> game-view-camera-status;
 
     // --- Live viewport: input + on-screen geometry ---
     // The viewport cell's pixel size, written by the panel's init/changed handlers
@@ -137,15 +226,28 @@ export global EditorBridge {
     // Key pressed (true) or released (false) while the viewport has focus; `text`
     // is the key's text (e.g. "w").
     callback viewport-key(string, bool);
-    // Frame the selected world node in World View, or the world origin when no
+    // Frame the selected world node in the Viewport, or the world origin when no
     // selected node can be resolved.
     callback viewport-frame-selected();
-    // Runtime-only Play View input. These callbacks are wired to the play backend
+    // Active Viewport authoring view. 0 = 3D with Z, 1 = 2D flat/no Z.
+    in-out property <int> viewport-view-mode: 0;
+    callback set-viewport-view-mode(int);
+    in property <bool> can-use-navigation-overlay;
+    in-out property <bool> navigation-overlay-visible;
+    callback set-navigation-overlay-visible(bool);
+    // Runtime-only Game View input. These callbacks are wired to the play backend
     // and ignored when play mode is not active.
-    callback play-view-pointer(string, string, length, length);
-    callback play-view-moved(length, length);
-    callback play-view-key(string, bool);
+    callback game-view-pointer(string, string, length, length);
+    callback game-view-moved(length, length);
+    callback game-view-key(string, bool);
     in property <string> selected-node-id;
+    // The dimension a newly created node would be parented under: the selected
+    // node's kind (`"general"`/`"2d"`/`"3d"`), or `""` when no node is selected
+    // (creation lands at top level, which accepts any kind). The hierarchy Create
+    // menu reads this to offer only the entries that can legally hang off that
+    // parent: a general parent offers only General; a dimensional parent offers
+    // its own dimension plus General.
+    in property <string> create-target-dimension;
     in property <string> selected-node-name;
     in property <string> selected-asset-name;
     in property <string> selected-asset-kind;
@@ -165,8 +267,6 @@ export global EditorBridge {
     in property <string> inspector-target-icon;
     in property <string> inspector-target-source;
     in property <string> inspector-target-id;
-    in property <int> inspector-target-component-count;
-    in property <int> inspector-target-script-count;
     in property <int> inspector-selection-count;
     // "node", "asset", or "none"; drives Unity-style type-specific inspector
     // chrome and actions without guessing from display labels.
@@ -177,7 +277,22 @@ export global EditorBridge {
     in property <bool> inspector-target-enabled;
     in property <bool> inspector-locked;
     in property <bool> inspector-debug;
+    // Row-stamp (see FieldEditorRow's `row-stamp`) of the inspector field whose
+    // last commit failed validation; "" when no field is in an error state. Set
+    // directly by inspector_actions::fields (not part of the snapshot) after a
+    // failed edit-transform/component/script/asset-field commit, and cleared the
+    // same way on the next successful commit. A field widget compares its own
+    // commit-stamp against this to decide whether to show the error border.
+    in property <string> inspector-field-error-stamp;
+    // Human-readable message for `inspector-field-error-stamp`'s field, shown in
+    // its error tooltip. Always "" when the stamp is "".
+    in property <string> inspector-field-error-message;
     in property <string> reparent-mark-status;
+    // The marked node's id, or "" when nothing is marked. Lets the hierarchy
+    // tree badge the specific marked row (finding N14: "Move Marked Here" gave
+    // no indication of which node was marked) without re-deriving it from
+    // `reparent-mark-status`'s display text.
+    in property <string> reparent-marked-node-id;
     in property <bool> has-selection;
     // True while any TextInput (FlatField/ChannelField) holds keyboard focus;
     // gates the undo/redo/delete/escape shortcuts so text editing keeps its keys
@@ -194,35 +309,72 @@ export global EditorBridge {
     callback set-text-focus(bool);
 
     // --- Inspector view-state (snapshot-driven) ---
-    // Whether the selected node is a prefab instance, and the prefab name shown
-    // in the instance banner with its "Revert All" affordance. Section fold state
+    // Whether the selected node is a node instance, and the node-asset name shown
+    // in the Inspector header's Overrides menu. Section fold state
     // is owned by the editor core (toggle-section-fold), so it lives in the rows,
     // not here.
-    in property <bool> is-prefab-instance;
-    in property <string> prefab-name;
+    in property <bool> is-node-instance;
+    in property <string> node-asset-name;
     in-out property <string> component-filter;
+    // Inspector-local UI document hierarchy state. UI elements stay out of the
+    // world hierarchy; these ids select a row inside the Inspector's UIDocument
+    // section for either a selected UIDocument asset or a node with UICanvas.
+    in-out property <string> ui-document-selected-asset-id;
+    in-out property <string> ui-document-selected-element-id;
+    in-out property <bool> ui-document-section-collapsed;
 
-    // --- Hierarchy view-state (owned by the UI, read back by the sink layer) ---
+    // --- World Hierarchy view-state (owned by the UI, read back by the sink layer) ---
     // Lives on the bridge (not a panel instance) so it survives every command
-    // refresh and a re-tabbed/moved Hierarchy panel keeps its expand/selection
-    // state. The sink's set_hierarchy reads these back when rebuilding the rows.
-    in-out property <string> hierarchy-filter;
-    in-out property <[string]> hierarchy-collapsed;
-    in-out property <[string]> hierarchy-selected-ids;
-    // Fixed anchor for shift-range selection (survives plain/ctrl clicks).
-    in-out property <string> hierarchy-anchor-id;
+    // refresh and a re-tabbed/moved World Hierarchy panel keeps its filter/collapse
+    // state. The sink's set_world_hierarchy reads these back when rebuilding the
+    // rows. The multi-selection set itself is NOT here: it is service-authoritative
+    // (snapshot.selected-node-ids), so a Selection command's undo/redo shows through.
+    in-out property <string> world-hierarchy-filter;
+    in-out property <[string]> world-hierarchy-collapsed;
+    // Fixed anchor for shift-range selection (survives plain/ctrl clicks). Pure
+    // view state: the range origin is not part of what a selection command records.
+    in-out property <string> world-hierarchy-anchor-id;
     // The hierarchy node whose row is currently in inline-rename mode (F2 or the
     // row menu's Rename entry), or "" when no row is being renamed. The row
     // delegate swaps its name Text for a focused FlatField while its id matches.
     // Lives on the bridge (not the row struct) so only one row edits at a time and
     // the mode survives the row-model rebuilds that selection/expand trigger.
     in-out property <string> renaming-node-id;
+    // Cross-panel request to open the Inspector's Add Component popup for the
+    // current selection, set by the hierarchy row context menu's "Add
+    // Component..." item (the popup itself lives in inspector.slint, and Slint
+    // cannot factor/recurse a shared popup component across files). The
+    // Inspector watches this and clears it back to false once handled.
+    in-out property <bool> request-open-component-picker;
     // Live drag-and-drop reorder state.
-    in-out property <bool> hierarchy-drag-active;
-    in-out property <string> hierarchy-drag-source-id;
-    in-out property <int> hierarchy-drag-source-index;
-    in-out property <int> hierarchy-drag-target-index;
-    in-out property <int> hierarchy-drag-zone;
+    in-out property <bool> world-hierarchy-drag-active;
+    in-out property <string> world-hierarchy-drag-source-id;
+    in-out property <int> world-hierarchy-drag-source-index;
+    in-out property <int> world-hierarchy-drag-target-index;
+    in-out property <int> world-hierarchy-drag-zone;
+
+    // Asset Structure view-state. This is deliberately separate from the world
+    // hierarchy: a row selected here is an asset-local authoring target, not the
+    // live world selection.
+    in-out property <string> asset-structure-filter;
+    in-out property <[string]> asset-structure-collapsed;
+    in-out property <string> asset-structure-selected-asset-id;
+    in-out property <string> asset-structure-selected-id;
+    in-out property <bool> asset-structure-authorable;
+    // The selected element's current HTML `id` attribute value, recomputed by
+    // the asset-structure sink; seeds the outline's inline id-rename field.
+    in-out property <string> asset-structure-selected-html-id;
+    // The element-outline row currently in inline-rename mode (editing its HTML
+    // `id`), or "" when none. Sibling of `renaming-node-id` for the world tree.
+    in-out property <string> renaming-ui-element-id;
+    // Element-outline drag reorder/reparent state, mirroring the world
+    // hierarchy's drag model (`world-hierarchy-drag-*`) but targeting UIDocument
+    // elements. The zone is 0/1/2 for before/inside/after.
+    in-out property <bool> ui-element-drag-active;
+    in-out property <string> ui-element-drag-source-id;
+    in-out property <int> ui-element-drag-source-index;
+    in-out property <int> ui-element-drag-target-index;
+    in-out property <int> ui-element-drag-zone;
     // --- Assets view-state ---
     // False = Unity-style thumbnail grid; true = dense list.
     in-out property <bool> assets-list-view;
@@ -231,10 +383,25 @@ export global EditorBridge {
     // sink's set_assets reads it back when rebuilding the rows: empty keeps the
     // folder-scoped grid; non-empty searches the folder subtree recursively.
     in-out property <string> asset-filter;
+    // Path of a just-created asset that should land with its rename field
+    // focused (e.g. New Script), or "" when nothing is pending. Set by the
+    // creation command right after it reveals/selects the new asset; the
+    // selection strip's name field watches selected-asset-path against this
+    // and self-clears once it takes focus, so it only fires once.
+    in-out property <string> pending-asset-rename-path;
     in property <bool> has-asset-selection;
     in property <bool> can-save;
     in property <bool> can-undo;
     in property <bool> can-redo;
+    in property <bool> can-create-world-2d: false;
+    in property <bool> can-create-world-3d: false;
+    in property <bool> can-use-render-view-mode: false;
+    in property <bool> can-open-build-window: false;
+    in property <bool> can-create-material: false;
+    in property <bool> can-create-animation-clip: false;
+    in property <bool> can-create-timeline: false;
+    in property <bool> can-create-ui-document: false;
+    in property <bool> can-create-primitive-mesh: false;
     // True while play mode owns the viewport; toggles the Play/Stop button and
     // gates editing affordances.
     in property <bool> is-playing;
@@ -242,6 +409,14 @@ export global EditorBridge {
     // timer holds the simulation (it stops stepping the ECS). Drives the Pause
     // button's active state and gates the Step button. Always false in edit mode.
     in property <bool> is-paused: false;
+    // Exact play-session state and button capabilities exported from Rust's
+    // PlaySessionState. Menus and transport buttons read these instead of
+    // deriving backend commands from coarse booleans.
+    in property <string> play-state-label: "Stopped";
+    in property <bool> can-enter-play: true;
+    in property <bool> can-stop-play: false;
+    in property <bool> can-pause-play: false;
+    in property <bool> can-step-frame: false;
     // True while a background Build Scripts job is queued or running; gates the
     // Build Scripts entry points and the Play button so a second build can't start
     // and play mode can't begin mid-build.
@@ -283,296 +458,36 @@ export global EditorBridge {
     in property <length> panel-drag-leaf-y;
     in property <length> panel-drag-leaf-w;
     in property <length> panel-drag-leaf-h;
-    // --- Window-root tooltip overlay ---
-    // Inline TooltipBubble rectangles get clipped by `clip: true` ancestors and
-    // out-stacked by declaration-order z-order, so each TooltipBubble now reports
-    // through these globals and a single TooltipLayer instantiated LAST in every
-    // window root paints the bubble in window coordinates, above all chrome.
-    // `tooltip-x`/`tooltip-y` are the reporter's `absolute-position` (window-
-    // relative logical pixels). `tooltip-claim` is a monotonic counter: each
-    // reporter stamps its claim on show, and only the current claimant may clear
-    // the text on hide — change-handler drain order is LIFO, so a hover moving
-    // A->B runs B's show before A's hide, and a text-equality guard would let A's
-    // stale hide wipe B's fresh tooltip. These are DELIBERATELY NOT mirrored by
-    // copy_bridge_view_state: every window owns its EditorBridge instance and its
-    // own overlay, so each window's reporters drive that window's own bubble.
-    in-out property <string> tooltip-text;
-    in-out property <length> tooltip-x;
-    in-out property <length> tooltip-y;
-    in-out property <int> tooltip-claim;
     // The Window menu: one entry per registered panel, with live open state.
     in property <[WindowMenuEntry]> window-menu;
+    // The macOS menu bar is per-OS-window, so FloatingPanelWindow carries a verbatim
+    // copy of MainWindow's MenuBar for that platform only. Set once per floating
+    // window at creation time (dock_floating.rs) from `cfg!(target_os = "macos")`;
+    // every other platform's floats stop carrying a full, mostly-irrelevant menu
+    // (finding E26).
+    in property <bool> floating-menu-bar-enabled;
     // The File menu's Recent Projects section, most-recent first. Refreshed by
     // the shell after every launcher mutation (open / open-recent / clear).
     in property <[RecentProjectRow]> recent-project-rows;
     // Short names of the harvested data-asset types, driving the "New Data Asset"
     // submenu. Empty until a script build harvests a schema; the menu gates on it.
     in property <[string]> data-asset-types;
+    // Managed editor declarations loaded through CoreCLR at app startup. These
+    // drive Node > Create in every shell window.
+    in property <[NodeCreateMenuEntry]> node-create-menu-entries;
+    in property <[ManagedMenuEntry]> managed-menu-items;
 
-    // --- Panel actions ---
-    callback select-node(string);
-    // Modifier-aware selection: (id, additive/ctrl, range/shift). Maintains the
-    // multi-selection set alongside the active node.
-    callback select-node-at(string, bool, bool);
-    // Toggle a node's expand/collapse view-state (no editor command).
-    callback toggle-expand(string);
-    // Per-row active/visibility toggle: (id, active).
-    callback set-node-active(string, bool);
-    // Commit a drag reorder: (source-id, target visible-row index, zone 0/1/2).
-    callback drop-node(string, int, int);
-    // An asset (carried by its id) was dropped onto a hierarchy node row. The
-    // shell resolves the asset's kind: node assets instantiate under the target
-    // node as one undoable command; any other kind is rejected with a console
-    // note and no scene mutation. Args: (asset-id, target node-id).
-    callback drop-asset-onto-node(string, string);
-    // The hierarchy filter text changed.
-    callback hierarchy-filter-changed(string);
-    callback create-node();
-    // Create a node pre-fitted with a preset component set (Camera, lights, Mesh
-    // Object, Sprite, ...) as one undoable action. The string is the preset key
-    // resolved by the shell against `node_presets::NODE_PRESETS`.
-    callback create-node-preset(string);
-    callback duplicate-node();
-    // Clear the current node selection (the Escape shortcut), dropping both the
-    // active node and the hierarchy multi-selection set.
-    callback clear-selection();
-    // Fired on text-field blur so the main window can return keyboard focus to
-    // the root FocusScope: Slint's clear-focus() leaves window focus on nothing,
-    // which would route every subsequent key press into the void.
-    callback restore-root-focus();
-    // Focus the EMITTING window's own root FocusScope. Unlike restore-root-focus
-    // (which floating windows forward to the main window's fan-out), this is wired
-    // LOCALLY per window so each window re-arms its OWN root. Popup search fields
-    // (the reference and component pickers) call this before show() so Slint
-    // captures the root scope as the popup's focus-item-in-parent: every close
-    // path — row chosen, Escape, click-outside — then restores focus to the root,
-    // whose `changed has-focus` clears `text-input-focused` and unwedges the
-    // window. Without it a popup destroyed mid-focus latches the flag true and
-    // leaves window focus on nothing (no TextInput can be focused afterward).
-    callback focus-window-root();
-    // Snapshot the selected node's subtree into a reusable node asset under
-    // assets/node-assets/, then reveal it in the asset browser.
-    callback save-node-asset();
-    callback delete-node();
-    callback rename-node(string);
-    callback edit-transform-field(string, string);
-    callback edit-component-field(string, string, string);
-    callback edit-script-field(string, string, string);
-    // Commit an inline edit of an editable asset field (currently material
-    // `.acaciadata` sources) from the inspector: (field-key, value). The asset
-    // is the current inspector target, resolved in the Rust handler from
-    // `inspector-target-id`. `field-key` is the row's raw TOML key with no
-    // section prefix. Routed only when `inspector-target-type == "asset"`; node
-    // targets keep using the transform/component/script callbacks above.
-    callback edit-asset-field(string, string);
-    // Commit an inline edit of a project-settings field from the inspector:
-    // (field-key, value). The inspector target is the project-settings target
-    // (empty `inspector-target-id`), so the field-key is already category-
-    // qualified by editor-core (`"physics/gravity"`, indexed
-    // `"layers/layer_names[3]"`) and is forwarded verbatim. Routed only when
-    // `inspector-target-type == "project-settings"`; node/asset targets keep
-    // using their own edit callbacks above.
-    callback edit-project-setting(string, string);
-    // Structure-edit an expanded component array field from the inspector:
-    // (node-id, component, field-key, op, index). `op` is one of "insert" /
-    // "remove" / "move-up" / "move-down". `field-key` always names the ARRAY
-    // field WITHOUT the `[i]` suffix (the dispatcher strips it from element rows,
-    // and the header row already carries the bare name), so the Rust wire maps it
-    // straight onto `mutate_node_component_array`'s `path`. `index` is the element
-    // row's `array-index` (ignored for "insert", which always appends; the wire
-    // no-op-guards "move-up" at index 0). Move-down on the last element is left to
-    // the service, which rejects out-of-range moves and reports the error to the
-    // console (the row count is not available here to guard against).
-    callback edit-array(string, string, string, string, int);
-    callback set-inspector-locked(bool);
-    callback set-inspector-debug(bool);
-    callback component-filter-changed(string);
-    // A reference picker opened: (kind, asset-kind). The handler sets MAIN's
-    // `reference-kind` / `reference-asset-kind` so the picker-open state is
-    // main-owned and distributed back to every window through
-    // `copy_bridge_view_state`, mirroring how folder collapse already flows
-    // through the main set. Without this, a picker opened in a FLOATING window
-    // wrote the kind to that window's own bridge, but the subsequent view-state
-    // mirror copied MAIN's (stale) kind back over it before the sink ran — so the
-    // floating picker computed options from clobbered state. Forwarded
-    // floating-to-main like every other panel action.
-    callback reference-picker-opened(string, string);
-    // The asset/node reference picker's search text changed; the handler re-pushes
-    // `reference-options` filtered against `reference-kind`/`reference-filter`.
-    callback reference-filter-changed(string);
-    // Toggle a folder's expanded state in the asset reference picker, by stored
-    // folder path. The handler flips membership in `reference-collapsed-folders`
-    // and re-pushes `reference-options`.
-    callback reference-toggle-folder(string);
-    callback attach-component(string, string);
-    callback remove-component(string);
-    callback reset-component(string);
-    callback detach-script(string);
-    callback set-script-enabled(string, bool);
-    // Toggle / set the collapsed state of inspector sections (routes through the
-    // editor core, which owns the fold state).
-    callback toggle-section-fold(string);
-    callback set-all-sections-folded(bool);
-    // Revert one overridden prefab-instance property: (component, field-key). The
-    // entity is the current selection, resolved in the Rust handler.
-    callback revert-field(string, string);
-    // Revert every override on the selected node's prefab instance.
-    callback revert-all();
-    callback mark-reparent-source();
-    callback move-into-selected();
-    callback undo();
-    callback redo();
-    callback save-world();
-    // --- File menu: world-document lifecycle ---
-    // Each prompts to save unsaved changes (native dialog, Rust-side) before
-    // swapping the active world, then runs the matching service command whose
-    // World refresh hint rebuilds the viewport like undo/redo. Save reuses
-    // `save-world` above; `can-save` doubles as "a document is open" (it derives
-    // from `can_save_world`), so the File menu gates Save / Save As / Close on it.
-    callback file-new-world();
-    callback file-open-world();
-    callback file-save-world-as();
-    callback file-close-world();
-    // --- File menu: project switching (open-in-new-window) ---
-    // The shell is single-project, so switching projects spawns a fresh editor
-    // process (a new window) rather than reloading this one. Open Project picks a
-    // directory; Open Recent Project re-opens a recents entry by its absolute
-    // path; Clear Recent Projects empties the list. Each refreshes
-    // `recent-project-rows` after the launcher mutation.
-    callback file-open-project();
-    callback file-open-recent-project(string /* abs project path */);
-    callback file-clear-recent-projects();
-    // --- File menu: New Project dialog (in-editor overlay) ---
-    // New Project opens a modal overlay (a dimmed scrim + centered panel at the
-    // MainWindow root, not a PopupWindow — a PopupWindow auto-closes when the
-    // native Browse folder picker steals focus). The shell drives the overlay
-    // through these properties: the open flag, the name/location fields, the
-    // template key (0 = Default 3D, 1 = 2D), and inline error text. Rust resets
-    // them when the dialog opens, writes the picked location on Browse, sets the
-    // error and bails on a failed Confirm, and clears the open flag on success or
-    // Cancel.
     in-out property <bool> new-project-dialog-open: false;
     in-out property <string> new-project-name;
     in-out property <string> new-project-location;
-    // 0 = Default 3D, 1 = 2D. See `ProjectTemplateChoice` in the shell.
-    in-out property <int> new-project-template: 0;
+    in property <[TemplatePresetRow]> new-project-template-presets;
+    in-out property <string> new-project-template;
     in property <string> new-project-error;
-    // Open the dialog (Rust seeds the default location + resets fields/error).
-    callback file-new-project();
-    // Native folder picker for the parent location; writes `new-project-location`.
-    callback new-project-browse-location();
-    // Validate + scaffold + open in a new window. On a validation/scaffold
-    // failure Rust sets `new-project-error` and leaves the dialog open; on
-    // success it closes the dialog and spawns the new editor process.
-    callback new-project-confirm();
-    // Dismiss the dialog without scaffolding.
-    callback new-project-cancel();
-    callback enter-play();
-    callback exit-play();
-    // Toggle pause while play mode owns the viewport. A no-op outside play mode.
-    // Pausing stops the render timer from stepping the runtime; resuming lets it
-    // step again. The last rendered frame stays on screen while paused.
-    callback pause-play();
-    // Advance the paused runtime by exactly one fixed simulation frame, then
-    // present it. A no-op unless play mode is both active and paused.
-    callback step-frame();
-    // Build the project's C# scripts on a background thread, surfacing progress in
-    // the Tasks panel. The handler guards against a second concurrent build.
-    callback build-scripts();
-    // Cancel a running task by id (kills the in-flight build process).
-    callback cancel-job(int);
-    // Drop every terminal (done/failed/cancelled) row from the Tasks panel.
-    callback clear-finished-jobs();
-    // Select the active viewport transform tool (0=Select,1=Move,2=Rotate,3=Scale).
-    // Mirrors the W/E/R/Q hotkeys; the Rust handler maps it onto the renderer's
-    // gizmo tool + visibility.
-    callback set-tool(int);
-    callback select-asset(string);
-    // Scope the browser to a folder (left-pane click). "" selects the root.
-    callback select-folder(string);
-    // The asset search text changed; the handler stores it on `asset-filter`
-    // and rebuilds the grid (empty = folder-scoped, non-empty = recursive
-    // case-insensitive name search of the folder subtree).
-    callback asset-filter-changed(string);
-    callback import-asset();
-    callback reimport-asset();
-    callback reimport-stale-assets();
-    callback refresh-assets();
-    // Asset-browser "Create" menu. Each creates a new asset under a fixed folder
-    // with a uniquified default name, then scopes the browser to that folder and
-    // selects the new asset so the user can rename it inline. create-primitive-mesh
-    // takes the shape ("cube"|"sphere"|"plane"|"capsule").
-    callback create-folder();
-    callback create-material();
-    // Create a data asset of the harvested type named by the string (its short or
-    // full name) under assets/data with a uniquified default name, then reveal it.
-    callback create-data-asset(string);
-    callback create-animation-clip();
-    callback create-ui-document();
-    callback create-script();
-    callback create-primitive-mesh(string);
-    callback rename-asset(string);
-    // Set the selected asset's labels from a comma-separated string.
-    callback set-asset-labels(string);
-    callback move-asset();
-    callback delete-asset();
-    callback open-asset();
-    // Reveal the selected asset in the OS file manager (Finder on macOS) with
-    // the file selected.
-    callback reveal-asset();
-    // Instantiate the selected node-asset into the scene, parented under the
-    // single selected node when there is one, otherwise as a root.
-    callback instantiate-node-asset();
-    callback clear-console();
-    callback submit-command(string);
-    // Profiler panel actions wired in main.rs. These bypass the editor command
-    // path — profiler data is live engine telemetry, not an undoable edit.
-    // select-frame pins the detail view to a frame number (and drops Live).
-    callback select-frame(int);
-    callback toggle-profiling(bool);
-    callback toggle-follow-live(bool);
-    callback export-trace();
 
-    // --- Dock actions ---
-    // Select tab `tab-index` in the leaf at solve-order `leaf-index`.
-    callback select-tab(int, int);
-    // Drag splitter `splitter-index` so its boundary follows `cursor` (the
-    // pointer position along the split's axis, in dock-area coordinates).
-    callback drag-splitter(int, length);
-    // The dock area was resized; re-solve against the new (width, height).
-    callback dock-area-resized(length, length);
-    // The dock area's window-relative origin (logical px). Panel-tab drags report
-    // window coordinates; the shell subtracts this origin to reach dock-area space.
-    callback dock-area-origin(length, length);
-    // Toggle a panel open/closed from the Window menu (by panel id).
-    callback toggle-panel(string);
-    // Drop a panel onto a leaf: (leaf-index, panel-id, normalized x, y within the
-    // leaf body). Center adds a tab; an edge splits the leaf on that side. Still
-    // used by the dropped handler's internal routing in Rust (drag-dropped resolves
-    // a leaf + zone, then calls the same drop_panel path).
-    callback drop-panel(int, string, float, float);
-    // --- Panel-tab drag docking ---
-    // A tab drag crossed the start threshold: (panel-id). The handler seeds the
-    // panel-drag-* globals (active = true, id, title) so the avatar/preview render.
-    callback panel-drag-started(string);
-    // The dragged tab moved: (window-relative x, y) in logical pixels. The handler
-    // hit-tests the leaf under the cursor, computes the drop zone from the cursor's
-    // normalized position within it, and writes panel-drag-x/y, hovered-leaf/zone,
-    // and the hovered leaf's window-relative rect back to the bridge.
-    callback panel-drag-moved(length, length);
-    // The dragged tab was released at (window-relative x, y). Over a leaf, docks the
-    // panel (center = add tab, edge = split); outside every leaf, floats it into a
-    // native window. Either way clears the drag state and saves the layout.
-    callback panel-drag-dropped(length, length);
-    // Return a native floating panel to the main dock tree (the Window-menu /
-    // floating-window-header fallback for re-docking).
-    callback dock-floating-panel(string);
-    // Switch the inspector to the project-settings target (the engine's
-    // per-provider `ProjectSettings/<key>.acaciadata` files become inspectable
-    // and editable). A node/asset selection later restores the normal inspector.
-    callback select-project-settings();
-    // Reset to the factory dock layout.
-    callback reset-layout();
-    // Persist the current layout (e.g. at the end of a splitter drag).
-    callback save-layout();
+    in property <[string]> build-targets: [];
+    in-out property <int> build-target-index: 0;
+    in-out property <bool> build-release-mode: false;
+    in-out property <bool> build-run-supported: false;
+    in property <string> build-window-error;
+
 }
