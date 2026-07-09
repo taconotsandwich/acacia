@@ -57,10 +57,11 @@ fn reshell_cloned_scripts(world: &mut World, _source: Entity, cloned: Entity) {
         return;
     }
 
-    // An entity that carries live `ScriptSlot`s never simultaneously carries
-    // `PendingScriptFields` (the loader consumes the latter when it attaches the
-    // former), so the clone starts without one and this fresh value is added via
-    // the structural-move path -- no aliased map is overwritten.
+    // Slot-derived entries are staged here, then merged into the clone's
+    // `PendingScriptFields` below. The source *may* carry both live
+    // `ScriptSlot`s and a `PendingScriptFields` (the raw FFI attach path does
+    // not consume pending fields), in which case the clone already holds a
+    // deep-cloned map -- see the merge at the tail.
     let mut pending = PendingScriptFields::default();
 
     for (comp_id, tid) in script_components {
@@ -145,7 +146,21 @@ fn reshell_cloned_scripts(world: &mut World, _source: Entity, cloned: Entity) {
     }
 
     if !pending.scripts.is_empty() {
-        world.register_component::<PendingScriptFields>("PendingScriptFields");
-        world.add_component(cloned, pending);
+        PendingScriptFields::register(world);
+        // The clone already carries a deep-cloned `PendingScriptFields` when the
+        // source held authored-but-unattached fields alongside its live slots
+        // (the raw FFI attach path does not consume pending). Merge the
+        // slot-derived entries INTO that map rather than overwriting it, so
+        // authored fields for *other* script types survive the clone. On a
+        // per-script-type collision the slot-derived entry wins: it reflects the
+        // live script's current field-blob state, and keeping both would make
+        // the attach pass build two managed shells for one script.
+        if let Some(existing) = world.get_component_mut::<PendingScriptFields>(cloned) {
+            for (type_name, blob) in pending.scripts {
+                existing.scripts.insert(type_name, blob);
+            }
+        } else {
+            world.add_component(cloned, pending);
+        }
     }
 }

@@ -124,7 +124,7 @@ fn stage_reload_pending_script_fields(
         if pending.scripts.is_empty() {
             continue;
         }
-        world.register_component::<PendingScriptFields>("PendingScriptFields");
+        PendingScriptFields::register(world);
         if let Some(existing) = world.get_component_mut::<PendingScriptFields>(entity) {
             for (script_name, bytes) in pending.scripts {
                 existing.scripts.insert(script_name, bytes);

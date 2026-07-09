@@ -780,7 +780,7 @@ fn load_parsed(
                 }
             }
             if !pending.scripts.is_empty() {
-                world.register_component::<PendingScriptFields>("PendingScriptFields");
+                PendingScriptFields::register(world);
                 world.add_component(entity, pending);
             }
         }
@@ -1206,7 +1206,7 @@ fn instantiate_node_file_internal(
                 }
             }
             if !pending.scripts.is_empty() {
-                world.register_component::<PendingScriptFields>("PendingScriptFields");
+                PendingScriptFields::register(world);
                 world.add_component(entity, pending);
             }
         }

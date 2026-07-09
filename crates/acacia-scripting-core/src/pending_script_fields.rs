@@ -1,5 +1,8 @@
 use std::collections::HashMap;
 
+use acacia_core::ComponentTypeId;
+use acacia_ecs::world::World;
+
 /// Pending script field data from node file load.
 ///
 /// Maps script type name -> serialized byte blob of that script's field values.
@@ -10,6 +13,26 @@ use std::collections::HashMap;
 pub struct PendingScriptFields {
     /// Script type name -> byte blob (e.g. "EnemyAI" -> serialized field data)
     pub scripts: HashMap<String, Vec<u8>>,
+}
+
+impl PendingScriptFields {
+    /// Register `PendingScriptFields` on `world` with deep-clone glue.
+    ///
+    /// This component owns a `HashMap<String, Vec<u8>>`, so it must be
+    /// registered with a real clone function. Cloning an entity that still
+    /// carries `PendingScriptFields` -- the window between spawn/instantiate and
+    /// the first attach pass -- would otherwise raw-memcpy the map and alias its
+    /// owning pointers: a double-free when both entities drop, or shared
+    /// mutation. Registering the clone glue makes the clone deep-copy the map
+    /// into independent storage instead.
+    ///
+    /// Registration is idempotent, but the *first* registration for a type id
+    /// fixes its clone glue and a later plain registration does not upgrade it.
+    /// Every site that may register this component therefore routes through here
+    /// so the glue is guaranteed regardless of which site runs first.
+    pub fn register(world: &mut World) -> ComponentTypeId {
+        world.register_clonable_component::<PendingScriptFields>("PendingScriptFields")
+    }
 }
 
 #[cfg(test)]

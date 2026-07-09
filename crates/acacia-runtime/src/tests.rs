@@ -569,6 +569,92 @@ fn attach_pending_managed_scripts_consumes_pending_fields() {
 }
 
 #[test]
+fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
+    use std::sync::Mutex;
+
+    // Records (entity_bits, field toml) requested from managed instantiation.
+    static ENTER_REQUESTS: Mutex<Vec<(u64, Vec<u8>)>> = Mutex::new(Vec::new());
+
+    unsafe extern "C" fn recording_enter(
+        buf_ptr: *const u8,
+        buf_len: i32,
+        _out_buf_ptr: *mut *mut u8,
+        _out_buf_len: *mut i32,
+    ) -> i32 {
+        // Decode the request buffer: repeated
+        // entity_bits(8) | name_len(2) | name | toml_len(4) | toml.
+        let buf = unsafe { std::slice::from_raw_parts(buf_ptr, buf_len as usize) };
+        let mut off = 0usize;
+        let mut out = ENTER_REQUESTS.lock().unwrap();
+        while off + 10 <= buf.len() {
+            let entity_bits = u64::from_le_bytes(buf[off..off + 8].try_into().unwrap());
+            off += 8;
+            let name_len = u16::from_le_bytes(buf[off..off + 2].try_into().unwrap()) as usize;
+            off += 2 + name_len;
+            let toml_len = u32::from_le_bytes(buf[off..off + 4].try_into().unwrap()) as usize;
+            off += 4;
+            let toml = buf[off..off + toml_len].to_vec();
+            off += toml_len;
+            out.push((entity_bits, toml));
+        }
+        // Return no shells: the attach pass still consumes pending, and this test
+        // asserts on the instantiation *request*, not on managed shell creation
+        // (which requires the real managed runtime).
+        0
+    }
+    unsafe extern "C" fn noop_free(_ptr: *mut u8) {}
+
+    ENTER_REQUESTS.lock().unwrap().clear();
+
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+        enter: recording_enter,
+        exit: None,
+        free: noop_free,
+        apply_project_renderer: None,
+    });
+
+    // Register WITH clone glue, then stage authored fields on the source.
+    acacia_scripting_core::PendingScriptFields::register(&mut world);
+    let source = world.spawn();
+    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    pending.scripts.insert(
+        "Game.Scripts.Spawned".to_string(),
+        b"speed = 7.5\n".to_vec(),
+    );
+    world.add_component(source, pending);
+
+    // Clone during the pending window -- before the attach pass runs.
+    let clone = world
+        .clone_entity_recursive(source, None, None)
+        .expect("clone succeeds");
+
+    attach_pending_managed_scripts(&mut world);
+
+    let requests = ENTER_REQUESTS.lock().unwrap().clone();
+    let entity_bits = |e: acacia_core::Entity| (e.generation() as u64) << 32 | e.index() as u64;
+    let src_bits = entity_bits(source);
+    let clone_bits = entity_bits(clone);
+    let src_reqs: Vec<_> = requests.iter().filter(|(b, _)| *b == src_bits).collect();
+    let clone_reqs: Vec<_> = requests.iter().filter(|(b, _)| *b == clone_bits).collect();
+    assert_eq!(src_reqs.len(), 1, "source instantiated exactly once");
+    assert_eq!(clone_reqs.len(), 1, "clone instantiated exactly once");
+    assert_eq!(
+        src_reqs[0].1, clone_reqs[0].1,
+        "clone's deep-copied fields round-trip to the attach pass identical to the source"
+    );
+    assert_eq!(src_reqs[0].1, b"speed = 7.5\n".to_vec());
+
+    // The attach pass consumed pending on BOTH entities.
+    assert!(world
+        .get_component::<acacia_scripting_core::PendingScriptFields>(source)
+        .is_none());
+    assert!(world
+        .get_component::<acacia_scripting_core::PendingScriptFields>(clone)
+        .is_none());
+}
+
+#[test]
 fn attach_pending_managed_scripts_syncs_authored_field_blob() {
     use std::alloc::Layout;
     use std::sync::Mutex;
