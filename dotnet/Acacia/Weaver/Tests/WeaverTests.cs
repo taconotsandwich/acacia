@@ -257,4 +257,189 @@ public sealed class WeaverTests
 
         return kinds;
     }
+
+    // ------------------------------------------------------------------
+    // Self-defined marker (engine weaving itself)
+    // ------------------------------------------------------------------
+    //
+    // The engine assembly is woven at engine-build time. Unlike a game assembly,
+    // the marker type lives IN the module being rewritten (Acacia.Engine defines
+    // AcaciaWeavedAttribute), and there is no external Acacia.Engine reference to
+    // resolve because the engine does not reference itself. These tests synthesize
+    // an assembly named "Acacia.Engine" that defines the marker type itself — no
+    // engine reference on the input path — and assert the self-defined weave path.
+
+    /// Reference paths WITHOUT Acacia.Engine: the self-defined weave must resolve
+    /// the marker from the module itself, proving no external engine reference is
+    /// consulted. Only the framework directory is seeded (for incidental reads).
+    private static IReadOnlyList<string> FrameworkOnlyReferencePaths => new[]
+    {
+        Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "System.Private.CoreLib.dll"),
+    };
+
+    [Fact]
+    public void Weave_self_defined_marker_injects_once_and_is_idempotent()
+    {
+        var dll = BuildSelfDefinedAssembly();
+
+        Assert.Null(Weaver.Inspect(dll));
+
+        var first = Weaver.Run(new WeaveOptions(dll, FrameworkOnlyReferencePaths));
+        Assert.Equal(WeaveOutcome.Woven, first.Outcome);
+        Assert.Equal(Weaver.Version, first.Version);
+        Assert.Contains("marker", first.AppliedPasses);
+        Assert.Equal(Weaver.Version, Weaver.Inspect(dll));
+
+        // Re-weaving an already-woven self-defining assembly is a no-op.
+        var second = Weaver.Run(new WeaveOptions(dll, FrameworkOnlyReferencePaths));
+        Assert.Equal(WeaveOutcome.AlreadyWoven, second.Outcome);
+        Assert.Equal(Weaver.Version, second.Version);
+
+        using var assembly = AssemblyDefinition.ReadAssembly(dll);
+
+        // Exactly one marker, and its constructor's declaring type is defined in
+        // THIS module (the self-defined path) — never imported from an external
+        // Acacia.Engine reference, of which there is none.
+        var markers = assembly.CustomAttributes
+            .Where(a => a.AttributeType.FullName == MarkerPass.MarkerFullName)
+            .ToList();
+        Assert.Single(markers);
+        var declaring = markers[0].Constructor.DeclaringType.Resolve();
+        Assert.NotNull(declaring);
+        Assert.Same(assembly.MainModule, declaring!.Module);
+        Assert.DoesNotContain(
+            assembly.MainModule.AssemblyReferences,
+            reference => reference.Name == "Acacia.Engine");
+    }
+
+    [Fact]
+    public void Weave_self_defined_marker_preserves_sequence_points()
+    {
+        var dll = BuildSelfDefinedAssembly();
+
+        var before = ReadSymbolShape(dll);
+        Assert.True(before.SequencePoints > 0, "self-defined fixture should ship sequence points");
+        Assert.True(before.Documents > 0, "self-defined fixture should ship a source document");
+
+        Weaver.Run(new WeaveOptions(dll, FrameworkOnlyReferencePaths));
+
+        var after = ReadSymbolShape(dll);
+        Assert.Equal(before.SequencePoints, after.SequencePoints);
+        Assert.Equal(before.Documents, after.Documents);
+    }
+
+    [Fact]
+    public void Weave_self_defined_marker_is_deterministic_across_runs()
+    {
+        // Weave a fresh copy of the same synthesized assembly at one fixed path
+        // twice; the byte images must match (MVID preserved, no wall-clock stamp).
+        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-self-det-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var dll = Path.Combine(dir, "Acacia.Engine.dll");
+
+        var first = WeaveFreshSelfDefinedAt(dll);
+        var second = WeaveFreshSelfDefinedAt(dll);
+
+        Assert.Equal(first.Dll, second.Dll);
+        Assert.Equal(first.Pdb, second.Pdb);
+    }
+
+    private static (byte[] Dll, byte[]? Pdb) WeaveFreshSelfDefinedAt(string dll)
+    {
+        var pdb = Path.ChangeExtension(dll, ".pdb");
+        File.Delete(dll);
+        File.Delete(pdb);
+        WriteSelfDefinedAssembly(dll);
+        Weaver.Run(new WeaveOptions(dll, FrameworkOnlyReferencePaths));
+        var dllBytes = File.ReadAllBytes(dll);
+        var pdbBytes = File.Exists(pdb) ? File.ReadAllBytes(pdb) : null;
+        return (dllBytes, pdbBytes);
+    }
+
+    private static string BuildSelfDefinedAssembly()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-self-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var dll = Path.Combine(dir, "Acacia.Engine.dll");
+        WriteSelfDefinedAssembly(dll);
+        return dll;
+    }
+
+    /// Synthesize an assembly named "Acacia.Engine" that DEFINES
+    /// Acacia.Engine.AcaciaWeavedAttribute itself (a single-int-arg attribute) and
+    /// a method carrying sequence points, then write it with a portable PDB. This
+    /// mirrors the real engine assembly's self-defined marker: the type lives in
+    /// the module, and the module carries no Acacia.Engine reference. A fixed MVID
+    /// and document path keep the write reproducible for the determinism test.
+    private static void WriteSelfDefinedAssembly(string dll)
+    {
+        var name = new AssemblyNameDefinition("Acacia.Engine", new Version(1, 0, 0, 0));
+        using var assembly = AssemblyDefinition.CreateAssembly(name, "Acacia.Engine", ModuleKind.Dll);
+        var module = assembly.MainModule;
+        module.Mvid = new Guid("1a2b3c4d-5e6f-7081-92a3-b4c5d6e7f809");
+
+        var attributeBase = module.ImportReference(typeof(Attribute));
+        var attributeType = new TypeDefinition(
+            "Acacia.Engine",
+            "AcaciaWeavedAttribute",
+            TypeAttributes.Public | TypeAttributes.Sealed,
+            attributeBase);
+        module.Types.Add(attributeType);
+
+        var baseCtor = module.ImportReference(
+            typeof(Attribute).GetConstructor(
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
+                binder: null,
+                Type.EmptyTypes,
+                modifiers: null));
+        var ctor = new MethodDefinition(
+            ".ctor",
+            MethodAttributes.Public | MethodAttributes.HideBySig |
+            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void);
+        ctor.Parameters.Add(new ParameterDefinition(
+            "version", ParameterAttributes.None, module.TypeSystem.Int32));
+        var ctorIl = ctor.Body.GetILProcessor();
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Call, baseCtor);
+        ctorIl.Emit(OpCodes.Ret);
+        attributeType.Methods.Add(ctor);
+
+        // A type with a multi-statement method so the portable PDB has real
+        // sequence points to compare before and after the weave.
+        var workerType = new TypeDefinition(
+            "Acacia.Engine.SelfWeave",
+            "Worker",
+            TypeAttributes.Public | TypeAttributes.Class,
+            module.TypeSystem.Object);
+        module.Types.Add(workerType);
+        var method = new MethodDefinition("Add", MethodAttributes.Public, module.TypeSystem.Int32);
+        method.Parameters.Add(new ParameterDefinition("a", ParameterAttributes.None, module.TypeSystem.Int32));
+        method.Parameters.Add(new ParameterDefinition("b", ParameterAttributes.None, module.TypeSystem.Int32));
+        var il = method.Body.GetILProcessor();
+        var loadA = il.Create(OpCodes.Ldarg_1);
+        var ret = il.Create(OpCodes.Ret);
+        il.Append(loadA);
+        il.Emit(OpCodes.Ldarg_2);
+        il.Emit(OpCodes.Add);
+        il.Append(ret);
+        workerType.Methods.Add(method);
+
+        var document = new Document("SelfWeave.cs")
+        {
+            Language = DocumentLanguage.CSharp,
+            LanguageVendor = DocumentLanguageVendor.Microsoft,
+            Type = DocumentType.Text,
+        };
+        method.DebugInformation.SequencePoints.Add(
+            new SequencePoint(loadA, document) { StartLine = 10, StartColumn = 9, EndLine = 10, EndColumn = 25 });
+        method.DebugInformation.SequencePoints.Add(
+            new SequencePoint(ret, document) { StartLine = 11, StartColumn = 9, EndLine = 11, EndColumn = 18 });
+
+        assembly.Write(dll, new WriterParameters
+        {
+            WriteSymbols = true,
+            SymbolWriterProvider = new PortablePdbWriterProvider(),
+        });
+    }
 }

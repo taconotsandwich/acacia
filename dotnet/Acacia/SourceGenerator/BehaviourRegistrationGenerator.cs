@@ -1744,6 +1744,22 @@ namespace Acacia.SourceGenerator
             {
                 // Only assemblies that reference Acacia.Engine can contain scripts or
                 // our generated facade; skip the BCL/third-party libraries entirely.
+                //
+                // This is also what (correctly) exempts Acacia.Engine ITSELF from
+                // ACACIA006. The engine defines AcaciaScript and ships engine-side
+                // subclasses (Cinemachine, Timeline, AgentBrain), but it is the one
+                // AcaciaScript-bearing assembly that does not reference "Acacia.Engine"
+                // (it *is* Acacia.Engine), so AssemblyReferencesEngine returns false and
+                // it never reaches the facade/unwoven checks below. The exemption is
+                // therefore keyed on assembly identity, not a brittle name match against
+                // the engine's own DLL name. Engine components register through a
+                // DIFFERENT mechanism than game facades: the engine's own generated
+                // Acacia.Engine.ScriptRegistration.RegisterAll() is called by name from
+                // the runtime bootstrap (see BuildGeneratedModuleFacade), so no
+                // per-assembly facade is expected or required for it. The engine being
+                // IL-woven at engine build (it now carries [AcaciaWeaved]) does not
+                // affect this scan, which keys on the facade type and AcaciaScript
+                // subclasses, never on the weave marker.
                 if (!AssemblyReferencesEngine(asm))
                     continue;
 

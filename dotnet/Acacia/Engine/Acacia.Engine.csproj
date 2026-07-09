@@ -249,4 +249,50 @@
   <ItemGroup Condition="'$(AcaciaNativeAot)' == 'true' or '$(AcaciaUsePrebuiltSourceGenerator)' == 'true'">
     <Analyzer Include="../SourceGenerator/bin/Release/netstandard2.0/Acacia.SourceGenerator.dll" />
   </ItemGroup>
+  <!-- Build-order + restore dependency on the Acacia IL weaver host tool. The
+       weaver rewrites compiled assemblies; it is NOT a code reference, so
+       ReferenceOutputAssembly=false keeps Acacia.Weaver/Mono.Cecil out of the
+       engine's own reference set and output. It guarantees the weaver (and its
+       restore) is built before the engine's Compile completes, so the weave step
+       below always has a tool to run — for a plain `dotnet build` by engine
+       developers as well as every Rust-driven engine build. OutputItemType
+       captures the exact built weaver path, which stays correct even when a build
+       redirects output with `-o` (the browser engine build). The weaver targets
+       net10.0 like the engine, so there is no framework mismatch; the weaver does
+       not reference Acacia.Engine, so there is no reference cycle. -->
+  <ItemGroup>
+    <ProjectReference Include="../Weaver/Acacia.Weaver.csproj"
+                      ReferenceOutputAssembly="false"
+                      OutputItemType="AcaciaWeaverTool"
+                      Private="false" />
+  </ItemGroup>
+  <!-- The engine assembly is an AcaciaScript-family assembly like any game
+       assembly: its Cinemachine/Timeline/AgentBrain components subclass
+       AcaciaScript. Locked charter ruling: the engine weaves ITSELF at engine
+       build, so pure-C# engine components are first-class and later
+       field-rewriting passes apply to the engine with zero extra plumbing.
+
+       Unlike a game assembly (whose weave target lives in an acacia-generated
+       Directory.Build.props), the engine is an in-repo project, so its weave hook
+       lives here and mirrors the game target's discipline: it hooks
+       AfterTargets="Compile" (so it rewrites the intermediate assembly before it
+       is copied to bin/scanned), stamps Inputs/Outputs for incrementality, and
+       relies on the weaver's own idempotency marker as the belt-and-suspenders
+       guard when the target re-runs. The @(ReferencePath) response file feeds the
+       Cecil resolver the same implementation references the compiler saw (needed
+       by later passes). Self-weave edge: MarkerPass resolves the marker type from
+       THIS module (defined in AcaciaWeavedAttribute.cs), not from an external
+       Acacia.Engine reference — the engine does not reference itself. -->
+  <Target Name="AcaciaWeaveEngineAssembly"
+          AfterTargets="Compile"
+          Inputs="@(IntermediateAssembly)"
+          Outputs="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')">
+    <Error Condition="'@(AcaciaWeaverTool)' == ''"
+           Text="Acacia IL weaver tool path was not resolved from the Weaver ProjectReference; the engine assembly cannot be woven." />
+    <WriteLinesToFile File="$(IntermediateOutputPath)acacia-weaver-refs.txt"
+                      Lines="@(ReferencePath)"
+                      Overwrite="true" />
+    <Exec Command="dotnet &quot;@(AcaciaWeaverTool)&quot; --assembly &quot;@(IntermediateAssembly-&gt;'%(FullPath)')&quot; --references-file &quot;$(IntermediateOutputPath)acacia-weaver-refs.txt&quot;" />
+    <Touch Files="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')" AlwaysCreate="true" />
+  </Target>
 </Project>
