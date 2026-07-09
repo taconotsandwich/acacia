@@ -38,6 +38,10 @@ pub struct PbrMaterial {
     pub alpha_mode: AlphaMode,
     pub tiling: [f32; 2],
     pub offset: [f32; 2],
+    /// UV rotation in radians about the UV-space origin (0,0). Matches glTF
+    /// `KHR_texture_transform` rotation; composed in KHR order (scale, then
+    /// rotate, then translate) with `tiling`/`offset`. Default 0.0 is identity.
+    pub uv_rotation: f32,
     pub double_sided: bool,
     /// Authored per-slot GPU samplers, indexed by PBR texture slot
     /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
@@ -130,6 +134,7 @@ impl Material for PbrMaterial {
                 self.tiling[1],
                 self.offset[0],
                 self.offset[1],
+                self.uv_rotation,
             ],
         )
     }
@@ -168,6 +173,7 @@ impl Material for PbrMaterial {
                 self.tiling[1],
                 self.offset[0],
                 self.offset[1],
+                self.uv_rotation,
             ],
         )
     }
@@ -254,6 +260,7 @@ impl Default for PbrMaterial {
             alpha_mode: AlphaMode::Opaque,
             tiling: [1.0, 1.0],
             offset: [0.0, 0.0],
+            uv_rotation: 0.0,
             double_sided: false,
             samplers: [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT],
         }
@@ -277,7 +284,9 @@ pub struct PbrMaterialUniforms {
     pub normal_scale: f32,
     pub occlusion_strength: f32,
     pub emissive_strength: f32,
-    pub _padding2: f32,
+    /// UV rotation in radians (glTF `KHR_texture_transform` convention). Occupies
+    /// the former `_padding2` slot, so a default 0.0 keeps the bytes identical.
+    pub uv_rotation: f32,
     pub texture_flags: [u32; 4],
 }
 
@@ -311,7 +320,7 @@ impl PbrMaterial {
             normal_scale: self.normal_scale,
             occlusion_strength: self.occlusion_strength,
             emissive_strength: self.emissive_strength,
-            _padding2: 0.0,
+            uv_rotation: self.uv_rotation,
             texture_flags: [texture_flags, material_flags, 0, 0],
         }
     }
@@ -336,7 +345,7 @@ impl PbrMaterial {
             normal_scale: 1.0,
             occlusion_strength: 1.0,
             emissive_strength: 1.0,
-            _padding2: 0.0,
+            uv_rotation: 0.0,
             texture_flags: [0, 0, 0, 0],
         }
     }

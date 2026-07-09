@@ -34,6 +34,8 @@ struct MaterialDef {
     #[serde(default = "default_offset")]
     offset: [f32; 2],
     #[serde(default)]
+    uv_rotation: f32,
+    #[serde(default)]
     double_sided: bool,
     #[serde(default)]
     base_color_sampler: TextureSampler,
@@ -67,6 +69,8 @@ struct PbrMaterialDef {
     tiling: [f32; 2],
     #[serde(default = "default_offset")]
     offset: [f32; 2],
+    #[serde(default)]
+    uv_rotation: f32,
     #[serde(default)]
     double_sided: bool,
     #[serde(default)]
@@ -232,6 +236,7 @@ impl AssetLoader for MaterialLoader {
             alpha_mode,
             tiling: def.tiling,
             offset: def.offset,
+            uv_rotation: def.uv_rotation,
             double_sided: def.double_sided,
             base_color_sampler: def.base_color_sampler,
         })
@@ -277,6 +282,7 @@ impl AssetLoader for PbrMaterialLoader {
             alpha_mode: parse_alpha_mode(&def.alpha_mode)?,
             tiling: def.tiling,
             offset: def.offset,
+            uv_rotation: def.uv_rotation,
             double_sided: def.double_sided,
             samplers: [
                 def.base_color_sampler,
@@ -516,6 +522,31 @@ emissive_strength = 2.0
             .load(b"double_sided = true", &mut ctx)
             .unwrap();
         assert!(pbr_on.double_sided);
+    }
+
+    #[test]
+    fn uv_rotation_defaults_zero_and_round_trips() {
+        // Old .acaciadata files never wrote `uv_rotation`; they must keep
+        // loading with the field defaulting to 0.0 (identity).
+        let mut ctx = LoadContext::new(AssetId::new());
+        let unlit_default = MaterialLoader.load(b"", &mut ctx).unwrap();
+        assert_eq!(unlit_default.uv_rotation, 0.0);
+
+        let mut ctx = LoadContext::new(AssetId::new());
+        let unlit_rot = MaterialLoader
+            .load(b"uv_rotation = 1.5708", &mut ctx)
+            .unwrap();
+        assert_eq!(unlit_rot.uv_rotation, 1.5708);
+
+        let mut ctx = LoadContext::new(AssetId::new());
+        let pbr_default = PbrMaterialLoader.load(b"", &mut ctx).unwrap();
+        assert_eq!(pbr_default.uv_rotation, 0.0);
+
+        let mut ctx = LoadContext::new(AssetId::new());
+        let pbr_rot = PbrMaterialLoader
+            .load(b"uv_rotation = 1.5708", &mut ctx)
+            .unwrap();
+        assert_eq!(pbr_rot.uv_rotation, 1.5708);
     }
 
     #[test]

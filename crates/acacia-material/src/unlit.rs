@@ -27,6 +27,10 @@ pub struct UnlitMaterial {
     pub alpha_mode: AlphaMode,
     pub tiling: [f32; 2],
     pub offset: [f32; 2],
+    /// UV rotation in radians about the UV-space origin (0,0). Matches glTF
+    /// `KHR_texture_transform` rotation; composed in KHR order (scale, then
+    /// rotate, then translate) with `tiling`/`offset`. Default 0.0 is identity.
+    pub uv_rotation: f32,
     pub double_sided: bool,
     /// Authored GPU sampler for the base-color texture.
     pub base_color_sampler: TextureSampler,
@@ -82,6 +86,7 @@ impl Material for UnlitMaterial {
                 self.tiling[1],
                 self.offset[0],
                 self.offset[1],
+                self.uv_rotation,
             ],
         )
     }
@@ -122,6 +127,7 @@ impl Default for UnlitMaterial {
             alpha_mode: AlphaMode::Opaque,
             tiling: [1.0, 1.0],
             offset: [0.0, 0.0],
+            uv_rotation: 0.0,
             double_sided: false,
             base_color_sampler: TextureSampler::default(),
         }
@@ -138,7 +144,11 @@ pub struct UnlitMaterialUniforms {
     pub offset: [f32; 2],
     pub alpha_cutoff: f32,
     pub has_texture: u32,
-    pub _padding: [f32; 2],
+    /// UV rotation in radians (glTF `KHR_texture_transform` convention). Occupies
+    /// the first former `_padding` slot, so a default 0.0 keeps the bytes
+    /// identical and the struct stays 48 bytes.
+    pub uv_rotation: f32,
+    pub _padding: f32,
 }
 
 impl UnlitMaterial {
@@ -158,7 +168,8 @@ impl UnlitMaterial {
             } else {
                 0
             },
-            _padding: [0.0; 2],
+            uv_rotation: self.uv_rotation,
+            _padding: 0.0,
         }
     }
 
@@ -170,7 +181,8 @@ impl UnlitMaterial {
             offset: [0.0, 0.0],
             alpha_cutoff: 0.0,
             has_texture: 0,
-            _padding: [0.0; 2],
+            uv_rotation: 0.0,
+            _padding: 0.0,
         }
     }
 

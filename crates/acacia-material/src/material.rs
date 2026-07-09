@@ -40,7 +40,17 @@ pub const PBR_TEXTURE_SLOT_COUNT: usize = 6;
 /// Material flag bits packed into the `texture_flags.y` word (the shader's
 /// material_flags slot). Bit 0 marks a double-sided material so the geometry
 /// shader flips the shading normal on back faces.
+///
+/// The lobe bits below are reserved for upcoming forward material extension
+/// passes and are not set by any material yet. This list MUST stay in lockstep
+/// with the mirrored `MATERIAL_*` constants in `shaders/pbr/gbuffer.wgsl`
+/// (identical bit values).
 pub const MATERIAL_FLAG_DOUBLE_SIDED: u32 = 1 << 0;
+pub const MATERIAL_FLAG_CLEARCOAT: u32 = 1 << 1;
+pub const MATERIAL_FLAG_SHEEN: u32 = 1 << 2;
+pub const MATERIAL_FLAG_TRANSMISSION: u32 = 1 << 3;
+pub const MATERIAL_FLAG_SPECULAR: u32 = 1 << 4;
+pub const MATERIAL_FLAG_ANISOTROPY: u32 = 1 << 5;
 
 /// Per-texture GPU sampler wrap mode for a 3D material texture slot.
 ///
@@ -226,7 +236,11 @@ pub struct MaterialGpuSignature {
     pub texture_version: u64,
     pub texture_ready_mask: u32,
     pub texture_versions: [u64; PBR_TEXTURE_SLOT_COUNT],
-    pub values: [u32; 16],
+    // Change-detection payload of the material's scalar parameters. PBR fills
+    // all 16 texture/color/tiling/offset scalars plus `uv_rotation` (17 total),
+    // so this must stay >= that count or an edit to the last value would not
+    // rebuild the bind group.
+    pub values: [u32; 17],
 }
 
 impl MaterialGpuSignature {
@@ -286,7 +300,7 @@ impl MaterialGpuSignature {
             AlphaMode::Cutoff(cutoff) => (1, cutoff.to_bits()),
             AlphaMode::Blend => (2, 0),
         };
-        let mut packed = [0; 16];
+        let mut packed = [0; 17];
         for (index, value) in values.iter().take(packed.len()).enumerate() {
             packed[index] = value.to_bits();
         }

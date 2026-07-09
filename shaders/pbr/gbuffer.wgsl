@@ -16,8 +16,16 @@ const PBR_TEXTURE_EMISSIVE: u32 = 16u;
 const PBR_TEXTURE_ALPHA: u32 = 32u;
 
 // Material flag bits live in texture_flags.y (the material_flags word),
-// distinct from the texture-ready bits in texture_flags.x.
+// distinct from the texture-ready bits in texture_flags.x. The lobe bits below
+// are reserved for upcoming forward material extensions and are not read yet.
+// This list MUST stay in lockstep with the MATERIAL_FLAG_* constants in
+// crates/acacia-material/src/material.rs (identical bit values).
 const MATERIAL_DOUBLE_SIDED: u32 = 1u;
+const MATERIAL_CLEARCOAT: u32 = 2u;
+const MATERIAL_SHEEN: u32 = 4u;
+const MATERIAL_TRANSMISSION: u32 = 8u;
+const MATERIAL_SPECULAR: u32 = 16u;
+const MATERIAL_ANISOTROPY: u32 = 32u;
 
 struct GBufferOutput {
     @location(0) albedo: vec4<f32>,
@@ -42,7 +50,7 @@ struct PbrMaterialUniforms {
     normal_scale:    f32,
     occlusion_strength: f32,
     emissive_strength:  f32,
-    _padding2:       f32,
+    uv_rotation:     f32,
     texture_flags:   vec4<u32>,
 };
 
@@ -78,7 +86,17 @@ fn material_double_sided() -> bool {
 }
 
 fn surface_uv(in: VertexOutput) -> vec2<f32> {
-    return in.uv * material.tiling + material.offset;
+    // glTF KHR_texture_transform composition (matrix = translation * rotation *
+    // scale, applied to the uv coordinate): scale by tiling first, then rotate
+    // about the uv-space origin (0,0), then translate by offset. Rotation uses
+    // the KHR matrix R = [[c, -s], [s, c]] (u' = c*u - s*v, v' = s*u + c*v), i.e.
+    // WGSL mat2x2(c, s, -s, c) * uv. At uv_rotation 0.0 this is exact identity
+    // (c = 1, s = 0), so the default path stays byte-identical.
+    let scaled = in.uv * material.tiling;
+    let c = cos(material.uv_rotation);
+    let s = sin(material.uv_rotation);
+    let rotated = vec2<f32>(c * scaled.x - s * scaled.y, s * scaled.x + c * scaled.y);
+    return rotated + material.offset;
 }
 
 fn normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {

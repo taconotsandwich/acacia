@@ -379,7 +379,8 @@ fn render_scene(gpu: &'static GpuDevice, items: &[SceneItem], gpu_driven: bool) 
             offset: [0.0, 0.0],
             alpha_cutoff: 0.0,
             has_texture: 1,
-            _padding: [0.0; 2],
+            uv_rotation: 0.0,
+            _padding: 0.0,
         };
         let (_buf, bg) = UnlitMaterial::create_bind_group_raw(
             gpu,

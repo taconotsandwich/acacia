@@ -8,8 +8,23 @@ struct MaterialUniforms {
     offset:       vec2<f32>,
     alpha_cutoff: f32,
     has_texture:  u32,
-    _padding:     vec2<f32>,
+    uv_rotation:  f32,
+    _padding:     f32,
 };
+
+// glTF KHR_texture_transform composition (matrix = translation * rotation *
+// scale, applied to the uv coordinate): scale by tiling first, then rotate about
+// the uv-space origin (0,0), then translate by offset. Rotation uses the KHR
+// matrix R = [[c, -s], [s, c]] (u' = c*u - s*v, v' = s*u + c*v), i.e. WGSL
+// mat2x2(c, s, -s, c) * uv. At uv_rotation 0.0 this is exact identity (c = 1,
+// s = 0), so the default path stays byte-identical.
+fn transform_uv(uv: vec2<f32>, tiling: vec2<f32>, offset: vec2<f32>, rotation: f32) -> vec2<f32> {
+    let scaled = uv * tiling;
+    let c = cos(rotation);
+    let s = sin(rotation);
+    let rotated = vec2<f32>(c * scaled.x - s * scaled.y, s * scaled.x + c * scaled.y);
+    return rotated + offset;
+}
 
 @group(3) @binding(0) var<uniform> material: MaterialUniforms;
 @group(3) @binding(1) var albedo_texture: texture_2d<f32>;
@@ -69,7 +84,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var color = material.base_color;
     if (material.has_texture != 0u) {
-        let uv = in.uv * material.tiling + material.offset;
+        let uv = transform_uv(in.uv, material.tiling, material.offset, material.uv_rotation);
         color = color * textureSample(albedo_texture, albedo_sampler, uv);
     }
     color = color * in.color;
