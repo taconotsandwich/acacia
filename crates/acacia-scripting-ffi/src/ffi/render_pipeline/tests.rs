@@ -1,4 +1,5 @@
 use acacia_material::SkyboxCubemapConfig;
+use acacia_render::feature::PipelineSlot;
 use acacia_render::shadow::{ShadowConfig, ShadowQuality};
 use acacia_render::RenderTargetSettings;
 use acacia_render::{RenderFeature, RenderGraph, RenderPipeline};
@@ -209,7 +210,7 @@ fn apply_config_replaces_pipeline_order_and_enabled_state() {
     let mut world = setup_populated();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -252,12 +253,11 @@ enabled = true
 
 #[cfg(feature = "acacia-render2d")]
 #[test]
-fn apply_config_accepts_forward2d_render_pipeline() {
+fn apply_config_accepts_2d_render_pipeline() {
     let mut world = setup_empty();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
-rendering_path = 3
+    let config = br#"type = "AcaciaRenderer2DAsset"
 
 [[features]]
 id = "acacia::render2d"
@@ -305,7 +305,7 @@ fn apply_config_preserves_plugin_features_with_enabled_state() {
     world.insert_resource(pipeline);
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -347,7 +347,7 @@ fn apply_config_accepts_feature_settings() {
     let mut world = setup_empty();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::shadow_csm"
@@ -392,7 +392,7 @@ fn apply_config_accepts_native_post_feature_settings() {
     let mut world = setup_empty();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -442,7 +442,7 @@ fn apply_config_accepts_native_decal_feature() {
     let mut world = setup_empty();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::gbuffer"
@@ -487,7 +487,7 @@ fn apply_config_accepts_native_indirect_draw_feature() {
     let mut world = setup_empty();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::indirect_draw"
@@ -523,7 +523,7 @@ fn apply_config_accepts_forward_plus_feature_order() {
     let mut world = setup_empty();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::forward_plus_lighting"
@@ -554,7 +554,7 @@ fn apply_config_rejects_forward_plus_after_opaque() {
     let mut world = setup_populated();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -583,7 +583,7 @@ fn apply_config_rejects_target_only_post_modes() {
     let mut world = setup_populated();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -604,7 +604,7 @@ enabled = true
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(feature_id(0), "acacia::opaque");
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -633,7 +633,7 @@ fn apply_config_applies_render_target_settings() {
     let mut world = setup_empty();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [render_target]
 render_scale = 0.75
@@ -679,7 +679,7 @@ fn apply_config_invalid_render_target_setting_returns_invalid_argument() {
     let mut world = setup_populated();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [render_target]
 render_scale = 0.0
@@ -704,7 +704,7 @@ fn apply_config_accepts_supported_msaa_sample_count() {
     let mut world = setup_empty();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [render_target]
 sample_count = 4
@@ -733,7 +733,7 @@ fn apply_config_rejects_invalid_msaa_sample_count() {
     let mut world = setup_populated();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [render_target]
 sample_count = 3
@@ -758,7 +758,7 @@ fn apply_config_applies_shadow_and_tonemap_settings() {
     let mut world = setup_empty();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::shadow_csm"
@@ -803,7 +803,7 @@ fn apply_config_invalid_shadow_setting_returns_invalid_argument() {
     let mut world = setup_populated();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::shadow_csm"
@@ -827,7 +827,7 @@ fn apply_config_disabled_shadow_removes_shadow_config() {
     world.insert_resource(ShadowConfig::default());
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::shadow_csm"
@@ -852,7 +852,7 @@ fn apply_config_skybox_faces_insert_cubemap_config() {
     let mut world = setup_empty();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -889,7 +889,7 @@ fn apply_config_skybox_without_faces_removes_cubemap_config() {
     });
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -919,7 +919,7 @@ fn apply_config_partial_skybox_faces_returns_invalid_argument() {
     let mut world = setup_populated();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -950,7 +950,7 @@ fn apply_config_invalid_feature_setting_returns_invalid_argument() {
     let mut world = setup_populated();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::ssao"
@@ -973,7 +973,7 @@ fn apply_config_unknown_feature_returns_invalid_argument_without_replacing_pipel
     let mut world = setup_populated();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::not_registered"
@@ -995,7 +995,7 @@ fn apply_config_invalid_feature_dependencies_return_invalid_argument_without_rep
     let mut world = setup_populated();
     set_world_ptr(&mut world as *mut World);
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::tonemap"
@@ -1027,10 +1027,39 @@ fn apply_config_invalid_toml_returns_invalid_argument() {
 }
 
 #[test]
+fn apply_config_rejects_abstract_renderer_asset_type() {
+    let mut world = setup_populated();
+    set_world_ptr(&mut world as *mut World);
+
+    let config = br#"type = "AcaciaRendererAsset"
+
+[[features]]
+id = "acacia::opaque_unlit"
+enabled = true
+
+[[features]]
+id = "acacia::tonemap"
+enabled = true
+
+[[features]]
+id = "acacia::composite"
+enabled = true
+"#;
+
+    let status =
+        unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
+
+    clear_world_ptr();
+}
+
+#[test]
 fn apply_config_no_world_returns_internal_error() {
     clear_world_ptr();
 
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -1098,7 +1127,7 @@ fn additive_no_features_is_noop() {
     let before = pipeline_ids(&mut world);
 
     set_world_ptr(&mut world as *mut World);
-    let config = br#"type = "AcaciaRendererAsset""#;
+    let config = br#"type = "AcaciaRenderer3DAsset""#;
     let status = unsafe {
         acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
     };
@@ -1113,7 +1142,7 @@ fn additive_inserts_absent_bloom_before_tonemap() {
     let mut world = world_with_baseline();
 
     set_world_ptr(&mut world as *mut World);
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]
@@ -1147,7 +1176,7 @@ fn additive_preserves_plugin_features_and_order() {
     let before = pipeline_ids(&mut world);
 
     set_world_ptr(&mut world as *mut World);
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]
@@ -1194,7 +1223,7 @@ fn additive_replaces_present_feature_in_place_with_authored_config() {
     // Re-author the already-present shadow_csm feature with explicit settings
     // and disable it. shadow_csm produces no slot another feature requires, so
     // the authored disable is valid; the merge must replace it in place.
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]
@@ -1223,12 +1252,45 @@ settings = { atlas_size = 4096, cascade_count = 3, quality = 2 }
 }
 
 #[test]
+fn additive_replacement_does_not_cross_plugin_only_feature() {
+    let mut world = world_with_baseline();
+
+    set_world_ptr(&mut world as *mut World);
+    let config = br#"type = "AcaciaRenderer3DAsset"
+rendering_path = 2
+
+[[features]]
+id = "acacia::deferred_lighting"
+enabled = true
+"#;
+    let status = unsafe {
+        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
+    };
+    clear_world_ptr();
+    assert_eq!(status, StatusCode::Ok);
+
+    let after = pipeline_ids(&mut world);
+    let deferred = after
+        .iter()
+        .position(|id| id == "acacia::deferred_lighting")
+        .unwrap();
+    let cull = after
+        .iter()
+        .position(|id| id == "acacia::lit_gpu_cull")
+        .unwrap();
+    assert!(
+        deferred < cull,
+        "replacement must not cross plugin-only features: {after:?}"
+    );
+}
+
+#[test]
 fn additive_unknown_feature_id_is_loud_error() {
     let mut world = world_with_baseline();
     let before = pipeline_ids(&mut world);
 
     set_world_ptr(&mut world as *mut World);
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]
@@ -1252,7 +1314,7 @@ fn additive_rendering_path_mismatch_is_loud_error() {
 
     set_world_ptr(&mut world as *mut World);
     // Baseline is deferred; authoring Forward (0) is a loud mismatch.
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 rendering_path = 0
 
 [[features]]
@@ -1273,7 +1335,7 @@ fn additive_matching_deferred_path_is_accepted() {
     let mut world = world_with_baseline();
 
     set_world_ptr(&mut world as *mut World);
-    let config = br#"type = "AcaciaRendererAsset"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 "#;
     let status = unsafe {
@@ -1284,10 +1346,118 @@ rendering_path = 2
     assert_eq!(status, StatusCode::Ok);
 }
 
+#[cfg(all(feature = "acacia-render2d", feature = "acacia-ui"))]
+#[test]
+fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
+    clear_world_ptr();
+    let mut world = World::new();
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(acacia_tilemap::Render2DFeature::with_target(
+        "ldr",
+    )));
+    pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
+        acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
+    )));
+    world.insert_resource(pipeline);
+
+    set_world_ptr(&mut world as *mut World);
+    let config = br#"type = "AcaciaRenderer2DAsset"
+
+[[features]]
+id = "acacia::render2d"
+enabled = true
+
+[[features]]
+id = "acacia::ui_overlay"
+enabled = true
+
+[[features]]
+id = "acacia::composite"
+enabled = true
+"#;
+    let status = unsafe {
+        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
+    };
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::Ok);
+    let info = world
+        .get_resource::<RenderPipeline>()
+        .unwrap()
+        .feature_info();
+    let ids = info.iter().map(|feature| feature.id).collect::<Vec<_>>();
+    assert_eq!(
+        ids,
+        vec![
+            "acacia::render2d",
+            "acacia::composite",
+            "acacia::ui_overlay"
+        ]
+    );
+    let overlay = info
+        .iter()
+        .find(|feature| feature.id == "acacia::ui_overlay")
+        .unwrap();
+    assert!(overlay
+        .requires
+        .contains(&PipelineSlot::Color("swapchain".into())));
+}
+
+#[cfg(all(feature = "acacia-render2d", feature = "acacia-ui"))]
+#[test]
+fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
+    clear_world_ptr();
+    let mut world = World::new();
+    let mut pipeline = RenderPipeline::new();
+    pipeline.add_feature(Box::new(acacia_tilemap::Render2DFeature::with_target(
+        "ldr",
+    )));
+    pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
+        acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
+    )));
+    pipeline.add_feature(Box::new(acacia_material::CompositeFeature));
+    world.insert_resource(pipeline);
+
+    set_world_ptr(&mut world as *mut World);
+    let config = br#"type = "AcaciaRenderer2DAsset"
+
+[[features]]
+id = "acacia::render2d"
+enabled = true
+
+[[features]]
+id = "acacia::composite"
+enabled = true
+
+[[features]]
+id = "acacia::ui_overlay"
+enabled = true
+"#;
+    let status = unsafe {
+        acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
+    };
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::Ok);
+    let info = world
+        .get_resource::<RenderPipeline>()
+        .unwrap()
+        .feature_info();
+    let ids = info.iter().map(|feature| feature.id).collect::<Vec<_>>();
+    assert_eq!(
+        ids,
+        vec![
+            "acacia::render2d",
+            "acacia::composite",
+            "acacia::ui_overlay"
+        ]
+    );
+}
+
 #[test]
 fn additive_no_world_returns_internal_error() {
     clear_world_ptr();
-    let config = br#"type = "AcaciaRendererAsset""#;
+    let config = br#"type = "AcaciaRenderer3DAsset""#;
     let status = unsafe {
         acacia_render_pipeline_apply_config_additive(config.as_ptr(), config.len() as i32)
     };

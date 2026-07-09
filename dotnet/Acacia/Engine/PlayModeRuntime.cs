@@ -236,17 +236,17 @@ public static class PlayModeRuntime
     /// so the native caller can surface it as a hard, visible startup failure.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_apply_project_renderer")]
-    public static int ApplyProjectRenderer()
+    public static int ApplyProjectRenderer(int sourceKind)
     {
-        return InvokeApplyProjectRenderer();
+        return InvokeApplyProjectRenderer(sourceKind);
     }
 
-    public static int InvokeApplyProjectRenderer()
+    public static int InvokeApplyProjectRenderer(int sourceKind)
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
         try
         {
-            AcaciaRenderPipeline.ApplyProjectSettings();
+            AcaciaRenderPipeline.ApplyProjectSettings((AcaciaRenderSourceKind)sourceKind);
             return 0;
         }
         catch (Exception ex)

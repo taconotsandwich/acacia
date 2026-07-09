@@ -11,9 +11,10 @@
 
 use acacia_core::{Entity, Resource};
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::Component;
-use acacia_render::camera::{Camera3D, CameraClearMode, Projection};
+use acacia_ecs::{Component, World};
+use acacia_render::camera::{Camera3D, CameraClearMode, CameraRenderType, Projection};
 pub use acacia_render::ScreenSize;
+use acacia_render::{CameraRenderSource, CameraSourceKind};
 use glam::Vec2;
 
 use crate::rect2::Rect2;
@@ -104,6 +105,26 @@ impl Camera2D {
             _ => CameraClearMode::SolidColor,
         }
     }
+}
+
+pub fn camera2d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource>) {
+    world.query_each::<(Entity, &Camera2D), ()>(|(entity, camera)| {
+        sources.retain(|source| source.entity != entity);
+        if !camera.enabled {
+            return;
+        }
+        sources.push(CameraRenderSource {
+            entity,
+            kind: CameraSourceKind::Camera2D,
+            priority: camera.priority,
+            enabled: camera.enabled,
+            render_type: CameraRenderType::Base,
+            clear_mode: camera.clear_mode(),
+            viewport: camera.viewport().sanitized(),
+            culling_mask: camera.culling_mask,
+            target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
+        });
+    });
 }
 
 /// Project-wide pixels-per-unit. Default `100.0` (matches Unity's convention
@@ -418,6 +439,121 @@ mod tests {
         let scratch = world.resource::<Camera2DSyncScratch>();
         assert_eq!(scratch.entities.capacity(), capacity);
         assert!(scratch.entities.is_empty());
+    }
+
+    #[test]
+    fn camera2d_sources_into_collects_enabled_camera_sources() {
+        let mut world = acacia_ecs::World::new();
+        world.register_component::<Camera2D>("Camera2D");
+        let disabled = world.spawn();
+        let enabled = world.spawn();
+        world.add_component(
+            disabled,
+            Camera2D {
+                enabled: false,
+                ..Default::default()
+            },
+        );
+        world.add_component(
+            enabled,
+            Camera2D {
+                priority: 12,
+                culling_mask: 7,
+                target_texture: 99,
+                viewport: [0.25, 0.0, 0.5, 1.0],
+                clear_mode: CameraClearMode::DepthOnly as u8,
+                ..Default::default()
+            },
+        );
+
+        let mut sources = Vec::new();
+        camera2d_sources_into(&world, &mut sources);
+
+        assert_eq!(sources.len(), 1);
+        assert_eq!(sources[0].entity, enabled);
+        assert_eq!(sources[0].kind, CameraSourceKind::Camera2D);
+        assert_eq!(sources[0].priority, 12);
+        assert_eq!(sources[0].clear_mode, CameraClearMode::DepthOnly);
+        assert_eq!(sources[0].culling_mask, 7);
+        assert_eq!(sources[0].target_texture, Some(99));
+    }
+
+    #[test]
+    fn camera2d_sources_into_replaces_synced_camera3d_source() {
+        let mut world = acacia_ecs::World::new();
+        world.register_component::<Camera2D>("Camera2D");
+        world.register_component::<Camera3D>("Camera3D");
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Camera2D {
+                priority: 3,
+                ..Default::default()
+            },
+        );
+        world.add_component(entity, Camera3D::default());
+
+        let mut sources = vec![CameraRenderSource::from_camera3d(
+            entity,
+            world.get_component::<Camera3D>(entity).unwrap(),
+        )];
+        camera2d_sources_into(&world, &mut sources);
+
+        assert_eq!(sources.len(), 1);
+        assert_eq!(sources[0].entity, entity);
+        assert_eq!(sources[0].kind, CameraSourceKind::Camera2D);
+        assert_eq!(sources[0].priority, 3);
+    }
+
+    #[test]
+    fn camera2d_sources_into_removes_disabled_synced_camera3d_source() {
+        let mut world = acacia_ecs::World::new();
+        world.register_component::<Camera2D>("Camera2D");
+        world.register_component::<Camera3D>("Camera3D");
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Camera2D {
+                enabled: false,
+                ..Default::default()
+            },
+        );
+        world.add_component(entity, Camera3D::default());
+
+        let mut sources = vec![CameraRenderSource::from_camera3d(
+            entity,
+            world.get_component::<Camera3D>(entity).unwrap(),
+        )];
+        camera2d_sources_into(&world, &mut sources);
+
+        assert!(sources.is_empty());
+    }
+
+    #[test]
+    fn collect_camera_sources_uses_registered_camera2d_provider() {
+        let mut world = acacia_ecs::World::new();
+        world.register_component::<Camera2D>("Camera2D");
+        world.register_component::<Camera3D>("Camera3D");
+        world.insert_resource(acacia_render::CameraSourceProviders::new());
+        world
+            .resource_mut::<acacia_render::CameraSourceProviders>()
+            .register(camera2d_sources_into);
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            Camera2D {
+                priority: 4,
+                ..Default::default()
+            },
+        );
+        world.add_component(entity, Camera3D::default());
+
+        let sources = acacia_render::collect_camera_sources(&world);
+
+        assert_eq!(sources.len(), 1);
+        assert_eq!(sources[0].entity, entity);
+        assert_eq!(sources[0].kind, CameraSourceKind::Camera2D);
+        assert_eq!(sources[0].priority, 4);
     }
 
     #[test]

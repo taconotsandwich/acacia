@@ -1,4 +1,4 @@
-type = "AcaciaRendererAsset"
+type = "AcaciaRenderer3DAsset"
 # The runtime pipeline is the plugin-assembled deferred shape, so rendering_path
 # MUST be 2 (Deferred): any other value is a loud startup error until path
 # selection is wired to reshape the pipeline. The feature_assets below merge onto

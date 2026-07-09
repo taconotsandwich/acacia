@@ -2123,10 +2123,10 @@ fn acaciadata_type_name_from_registry_or_header() {
     // (the source of truth) rather than failing the build.
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("renderer.acaciadata");
-    std::fs::write(&file, "type = \"AcaciaRendererAsset\"\nx = 1\n").unwrap();
+    std::fs::write(&file, "type = \"AcaciaRenderer3DAsset\"\nx = 1\n").unwrap();
     assert_eq!(
         type_name_for_registry_entry("assets/renderer.acaciadata", None, &file).unwrap(),
-        "AcaciaRendererAsset"
+        "AcaciaRenderer3DAsset"
     );
 }
 

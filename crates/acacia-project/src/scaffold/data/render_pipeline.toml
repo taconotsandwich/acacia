@@ -1,2 +1,2 @@
 type = "AcaciaRenderPipelineAsset"
-default_renderer = "{renderer_id}"
+default_camera3d_renderer = "{renderer_id}"

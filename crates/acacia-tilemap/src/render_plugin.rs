@@ -101,11 +101,8 @@ fn register_tilemap_render_prep(app: &mut App) {
 
 fn insert_tilemap_feature(pipeline: &mut RenderPipeline) {
     if let Some(composite_index) = pipeline.feature_index("acacia::composite") {
-        let insert_index = pipeline
-            .feature_index("acacia::ui_overlay")
-            .unwrap_or(composite_index);
         pipeline.insert_feature(
-            insert_index,
+            composite_index,
             Box::new(TilemapRenderFeature::with_target("ldr")),
         );
     } else {
@@ -127,10 +124,10 @@ fn insert_render2d_feature(pipeline: &mut RenderPipeline) {
         return;
     }
     if let Some(composite_index) = pipeline.feature_index("acacia::composite") {
-        let insert_index = pipeline
-            .feature_index("acacia::ui_overlay")
-            .unwrap_or(composite_index);
-        pipeline.insert_feature(insert_index, Box::new(Render2DFeature::with_target("ldr")));
+        pipeline.insert_feature(
+            composite_index,
+            Box::new(Render2DFeature::with_target("ldr")),
+        );
     } else {
         pipeline.add_feature(Box::new(Render2DFeature::default()));
     }
@@ -191,16 +188,16 @@ mod tests {
     }
 
     #[test]
-    fn plugin_targets_ldr_before_ui_when_composite_pipeline_present() {
+    fn plugin_targets_ldr_before_composite_when_composite_pipeline_present() {
         let mut pipeline = RenderPipeline::new();
         pipeline.add_feature(Box::new(TestFeature {
             id: "acacia::tonemap",
         }));
         pipeline.add_feature(Box::new(TestFeature {
-            id: "acacia::ui_overlay",
+            id: "acacia::composite",
         }));
         pipeline.add_feature(Box::new(TestFeature {
-            id: "acacia::composite",
+            id: "acacia::ui_overlay",
         }));
 
         insert_tilemap_feature(&mut pipeline);
@@ -212,8 +209,8 @@ mod tests {
             vec![
                 "acacia::tonemap",
                 "acacia::tilemap",
-                "acacia::ui_overlay",
-                "acacia::composite"
+                "acacia::composite",
+                "acacia::ui_overlay"
             ]
         );
         let tilemap = info
@@ -245,16 +242,16 @@ mod tests {
     }
 
     #[test]
-    fn render2d_plugin_targets_ldr_before_ui_when_composite_pipeline_present() {
+    fn render2d_plugin_targets_ldr_before_composite_when_composite_pipeline_present() {
         let mut pipeline = RenderPipeline::new();
         pipeline.add_feature(Box::new(TestFeature {
             id: "acacia::tonemap",
         }));
         pipeline.add_feature(Box::new(TestFeature {
-            id: "acacia::ui_overlay",
+            id: "acacia::composite",
         }));
         pipeline.add_feature(Box::new(TestFeature {
-            id: "acacia::composite",
+            id: "acacia::ui_overlay",
         }));
 
         insert_render2d_feature(&mut pipeline);
@@ -266,8 +263,8 @@ mod tests {
             vec![
                 "acacia::tonemap",
                 "acacia::render2d",
-                "acacia::ui_overlay",
-                "acacia::composite"
+                "acacia::composite",
+                "acacia::ui_overlay"
             ]
         );
         let render2d = info

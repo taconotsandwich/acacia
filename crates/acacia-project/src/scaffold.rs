@@ -716,7 +716,7 @@ mod tests {
         )
         .unwrap();
         let pipeline: toml::Table = toml::from_str(&pipeline).unwrap();
-        let renderer_id = pipeline["default_renderer"].as_str().unwrap();
+        let renderer_id = pipeline["default_camera3d_renderer"].as_str().unwrap();
         assert!(assets.iter().any(|asset| {
             asset["path"].as_str() == Some("rendering/default_renderer.acaciadata")
                 && asset["id"].as_str() == Some(renderer_id)
@@ -900,13 +900,13 @@ mod tests {
         )
         .unwrap();
         assert!(render_pipeline.starts_with("type = \"AcaciaRenderPipelineAsset\""));
-        assert!(render_pipeline.contains("default_renderer = \""));
+        assert!(render_pipeline.contains("default_camera3d_renderer = \""));
 
         let renderer = std::fs::read_to_string(
             project_path.join("assets/rendering/default_renderer.acaciadata"),
         )
         .unwrap();
-        assert!(renderer.starts_with("type = \"AcaciaRendererAsset\""));
+        assert!(renderer.starts_with("type = \"AcaciaRenderer3DAsset\""));
         assert!(renderer.contains("feature_assets = ["));
     }
 

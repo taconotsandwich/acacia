@@ -6,6 +6,7 @@ mod settings;
 
 #[path = "render_pipeline/builtin.rs"]
 mod builtin;
+#[cfg(test)]
 use builtin::builtin_feature;
 
 #[path = "render_pipeline/builder.rs"]

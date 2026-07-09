@@ -350,10 +350,11 @@ fn legacy_ffi_export_retention_is_split_from_runtime_entrypoint() {
 
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
-fn runtime_2d_only_skips_project_renderer_merge() {
+fn runtime_2d_only_applies_camera2d_project_renderer_merge() {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     static APPLY_CALLS: AtomicUsize = AtomicUsize::new(0);
+    static SOURCE_KIND: AtomicUsize = AtomicUsize::new(usize::MAX);
 
     unsafe extern "C" fn fake_enter(
         _buf_ptr: *const u8,
@@ -363,13 +364,15 @@ fn runtime_2d_only_skips_project_renderer_merge() {
     ) -> i32 {
         0
     }
-    unsafe extern "C" fn fake_apply() -> i32 {
+    unsafe extern "C" fn fake_apply(source_kind: i32) -> i32 {
         APPLY_CALLS.fetch_add(1, Ordering::SeqCst);
+        SOURCE_KIND.store(source_kind as usize, Ordering::SeqCst);
         0
     }
     unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
 
     APPLY_CALLS.store(0, Ordering::SeqCst);
+    SOURCE_KIND.store(usize::MAX, Ordering::SeqCst);
     let config = runtime_2d_config();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
@@ -383,8 +386,13 @@ fn runtime_2d_only_skips_project_renderer_merge() {
 
     assert_eq!(
         APPLY_CALLS.load(Ordering::SeqCst),
-        0,
-        "2D-only runtimes must not merge 3D renderer assets into the 2D pipeline"
+        1,
+        "2D-only runtimes must merge the authored Camera2D renderer into the 2D pipeline"
+    );
+    assert_eq!(
+        SOURCE_KIND.load(Ordering::SeqCst),
+        1,
+        "2D-only runtimes must request the Camera2D renderer"
     );
 }
 
@@ -394,6 +402,7 @@ fn runtime_3d_applies_project_renderer_merge() {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     static APPLY_CALLS: AtomicUsize = AtomicUsize::new(0);
+    static SOURCE_KIND: AtomicUsize = AtomicUsize::new(usize::MAX);
 
     unsafe extern "C" fn fake_enter(
         _buf_ptr: *const u8,
@@ -403,13 +412,15 @@ fn runtime_3d_applies_project_renderer_merge() {
     ) -> i32 {
         0
     }
-    unsafe extern "C" fn fake_apply() -> i32 {
+    unsafe extern "C" fn fake_apply(source_kind: i32) -> i32 {
         APPLY_CALLS.fetch_add(1, Ordering::SeqCst);
+        SOURCE_KIND.store(source_kind as usize, Ordering::SeqCst);
         0
     }
     unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
 
     APPLY_CALLS.store(0, Ordering::SeqCst);
+    SOURCE_KIND.store(usize::MAX, Ordering::SeqCst);
     let config = runtime_3d_config();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
@@ -425,6 +436,11 @@ fn runtime_3d_applies_project_renderer_merge() {
         APPLY_CALLS.load(Ordering::SeqCst),
         1,
         "3D runtimes must still merge the authored renderer asset"
+    );
+    assert_eq!(
+        SOURCE_KIND.load(Ordering::SeqCst),
+        0,
+        "3D runtimes must request the Camera3D renderer"
     );
 }
 

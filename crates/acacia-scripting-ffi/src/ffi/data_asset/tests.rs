@@ -399,7 +399,7 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
     std::fs::create_dir_all(&settings_dir).unwrap();
     std::fs::write(
             settings_dir.join("render_pipeline.acaciadata"),
-            "type = \"AcaciaRenderPipelineAsset\"\ndefault_renderer = \"c21532d2-6a12-49a7-9ce7-aa4cbe8c071c\"\n",
+            "type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"c21532d2-6a12-49a7-9ce7-aa4cbe8c071c\"\n",
         )
         .unwrap();
     // A non-.acaciadata sibling must be ignored.
@@ -424,5 +424,5 @@ fn pre_cache_project_settings_caches_under_stable_settings_id() {
         acacia_core::AssetId::from_stable_name("settings://render_pipeline").to_string()
     );
     assert!(calls[0].1.contains("AcaciaRenderPipelineAsset"));
-    assert!(calls[0].1.contains("default_renderer"));
+    assert!(calls[0].1.contains("default_camera3d_renderer"));
 }

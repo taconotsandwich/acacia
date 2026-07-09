@@ -5,7 +5,7 @@ use acacia_render::{
     IndirectDrawConfig, PipelineConfig, RenderPipeline, RenderTargetConfig, RenderTargetSettings,
 };
 
-use super::builtin_feature;
+use super::builtin::{builtin_feature_with_context, BuiltinFeatureContext};
 use super::settings::{
     indirect_draw_config_from_settings, setting_f32_in_range, setting_non_negative_f32,
     setting_positive_f32, setting_string, setting_u32, setting_u32_at_least, setting_u32_in_range,
@@ -59,6 +59,35 @@ pub(super) struct BuiltPipeline {
 const SKYBOX_FACE_KEYS: [&str; 6] = [
     "face_px", "face_nx", "face_py", "face_ny", "face_pz", "face_nz",
 ];
+const RENDERER_3D_ASSET_TYPE: &str = "AcaciaRenderer3DAsset";
+const RENDERER_2D_ASSET_TYPE: &str = "AcaciaRenderer2DAsset";
+const ABSTRACT_RENDERER_ASSET_TYPE: &str = "AcaciaRendererAsset";
+
+fn short_asset_type(asset_type: &str) -> &str {
+    asset_type
+        .strip_prefix("Acacia.Engine.")
+        .unwrap_or(asset_type)
+}
+
+pub(super) fn validate_renderer_asset_type(config: &PipelineConfig) -> Result<(), String> {
+    let Some(asset_type) = config.asset_type.as_deref() else {
+        return Ok(());
+    };
+    match short_asset_type(asset_type) {
+        RENDERER_3D_ASSET_TYPE | RENDERER_2D_ASSET_TYPE => Ok(()),
+        ABSTRACT_RENDERER_ASSET_TYPE => Err(
+            "AcaciaRendererAsset is abstract; use AcaciaRenderer3DAsset or AcaciaRenderer2DAsset"
+                .to_string(),
+        ),
+        other => Err(format!(
+            "unsupported renderer asset type \"{other}\"; expected AcaciaRenderer3DAsset or AcaciaRenderer2DAsset"
+        )),
+    }
+}
+
+pub(super) fn is_2d_renderer_config(config: &PipelineConfig) -> bool {
+    config.asset_type.as_deref().map(short_asset_type) == Some(RENDERER_2D_ASSET_TYPE)
+}
 
 fn skybox_config_from_settings(
     settings: &toml::Table,
@@ -156,7 +185,13 @@ pub(super) fn build_pipeline_from_config(config: &PipelineConfig) -> Result<Buil
     let mut indirect_draw_config = None;
     let mut skybox_config = None;
     let target_settings = render_target_settings_from_config(&config.render_target)?;
+    validate_renderer_asset_type(config)?;
     validate_initial_arp_order(config)?;
+    let builtin_context = if is_2d_renderer_config(config) {
+        BuiltinFeatureContext::Renderer2D
+    } else {
+        BuiltinFeatureContext::Standard
+    };
     for feature_config in &config.features {
         if !is_initial_native_feature(&feature_config.id) {
             if is_unsupported_feature(&feature_config.id) {
@@ -189,7 +224,11 @@ pub(super) fn build_pipeline_from_config(config: &PipelineConfig) -> Result<Buil
             skybox_config = skybox_config_from_settings(&feature_config.settings)?;
         }
 
-        let feature = builtin_feature(&feature_config.id, &feature_config.settings)?;
+        let feature = builtin_feature_with_context(
+            &feature_config.id,
+            &feature_config.settings,
+            builtin_context,
+        )?;
         pipeline.add_feature_enabled(feature, feature_config.enabled);
     }
     if let Err(errors) = pipeline.validate() {
@@ -211,6 +250,8 @@ pub(super) fn build_pipeline_from_config(config: &PipelineConfig) -> Result<Buil
 }
 
 fn validate_initial_arp_order(config: &PipelineConfig) -> Result<(), String> {
+    let is_2d_renderer = is_2d_renderer_config(config);
+
     require_feature_before(config, "acacia::shadow_csm", "acacia::opaque_unlit")?;
     require_feature_before(
         config,
@@ -223,7 +264,7 @@ fn validate_initial_arp_order(config: &PipelineConfig) -> Result<(), String> {
     require_feature_before(config, "acacia::opaque_unlit", "acacia::transparent")?;
     require_feature_before(config, "acacia::skybox", "acacia::transparent")?;
     require_feature_before(config, "acacia::transparent", "acacia::tonemap")?;
-    if config.rendering_path != Some(3) {
+    if !is_2d_renderer {
         require_feature_before(config, "acacia::tonemap", "acacia::render2d")?;
     }
     require_feature_before(config, "acacia::render2d", "acacia::ui_world_space")?;
@@ -231,9 +272,15 @@ fn validate_initial_arp_order(config: &PipelineConfig) -> Result<(), String> {
     require_feature_before(config, "acacia::render2d", "acacia::ui_overlay")?;
     require_feature_before(config, "acacia::render2d", "acacia::composite")?;
     require_feature_before(config, "acacia::tonemap", "acacia::ui_screen_camera")?;
-    require_feature_before(config, "acacia::tonemap", "acacia::ui_overlay")?;
+    if !is_2d_renderer {
+        require_feature_before(config, "acacia::tonemap", "acacia::ui_overlay")?;
+    }
     require_feature_before(config, "acacia::ui_screen_camera", "acacia::composite")?;
-    require_feature_before(config, "acacia::ui_overlay", "acacia::composite")?;
+    if is_2d_renderer {
+        require_feature_before(config, "acacia::composite", "acacia::ui_overlay")?;
+    } else {
+        require_feature_before(config, "acacia::ui_overlay", "acacia::composite")?;
+    }
     require_feature_before(config, "acacia::tonemap", "acacia::composite")?;
     Ok(())
 }

@@ -31,3 +31,25 @@ pub(crate) fn add_2d_render_pipeline(app: &mut App) {
         acacia_material::render_pipeline_system,
     );
 }
+
+/// Install the fullscreen pass GPU resource needed by authored 2D renderers
+/// that include composite/cutscene features, without pulling in the 3D material
+/// plugin stack.
+#[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
+pub(crate) fn add_2d_fullscreen_pipeline_resources(app: &mut App) {
+    if app
+        .world
+        .get_resource::<acacia_material::FullscreenPipelineRes>()
+        .is_some()
+    {
+        return;
+    }
+
+    let fullscreen_pipeline = {
+        let Some(gpu) = app.world.get_resource::<acacia_gpu::GpuDevice>() else {
+            return;
+        };
+        acacia_material::FullscreenPipelineRes::new(gpu)
+    };
+    app.world.insert_resource(fullscreen_pipeline);
+}

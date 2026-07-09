@@ -543,6 +543,7 @@ fn resolve_lp(lp: &LengthPercentage, reference: f32) -> f32 {
 struct DrawListBuilder {
     draw_list: UiDrawList,
     current_scissor: Option<[u32; 4]>,
+    current_batch_kind: Option<BatchKind>,
     shadow_batch_start: u32,
     rect_batch_start: u32,
     text_batch_start: u32,
@@ -555,6 +556,7 @@ impl DrawListBuilder {
         Self {
             draw_list: UiDrawList::new(),
             current_scissor: None,
+            current_batch_kind: None,
             shadow_batch_start: 0,
             rect_batch_start: 0,
             text_batch_start: 0,
@@ -565,7 +567,7 @@ impl DrawListBuilder {
 
     fn set_scissor(&mut self, scissor: Option<[u32; 4]>) {
         if scissor != self.current_scissor {
-            self.flush();
+            self.flush_active();
             self.current_scissor = scissor;
         }
     }
@@ -575,90 +577,100 @@ impl DrawListBuilder {
     }
 
     fn push_shadow(&mut self, shadow: UiShadowInstance) {
+        self.ensure_batch(BatchKind::Shadow);
         self.draw_list.shadow_instances.push(shadow);
     }
 
     fn push_rect(&mut self, rect: UiRectInstance) {
+        self.ensure_batch(BatchKind::Rect);
         self.draw_list.rect_instances.push(rect);
     }
 
     fn push_text(&mut self, text: UiTextInstance) {
+        self.ensure_batch(BatchKind::Text);
         self.draw_list.text_instances.push(text);
     }
 
     fn push_image(&mut self, image: UiImageInstance) {
-        // Each image batch binds a single texture, so a key change flushes the
-        // pending batches (mirroring the scissor-change flush). This also
-        // splits distinct `<Video>` surfaces, which carry `video:<n>` keys.
-        let pending_image_count =
-            self.draw_list.image_instances.len() as u32 - self.image_batch_start;
-        if pending_image_count == 0 {
-            self.current_image_key = Some(image.key.clone());
-        } else if self.current_image_key.as_deref() != Some(image.key.as_str()) {
-            self.flush();
-            self.current_image_key = Some(image.key.clone());
-        }
+        self.ensure_image_batch(&image.key);
         self.draw_list.image_instances.push(image.instance);
     }
 
     fn flush(&mut self) {
-        // Shadows first so outset shadows render behind elements
-        let shadow_end = self.draw_list.shadow_instances.len() as u32;
-        let shadow_count = shadow_end - self.shadow_batch_start;
-        if shadow_count > 0 {
-            self.draw_list.batches.push(UiBatch {
-                kind: BatchKind::Shadow,
-                instance_start: self.shadow_batch_start,
-                instance_count: shadow_count,
-                scissor: self.current_scissor,
-                image_key: None,
-            });
-            self.shadow_batch_start = shadow_end;
-        }
+        self.flush_active();
+    }
 
-        let rect_end = self.draw_list.rect_instances.len() as u32;
-        let rect_count = rect_end - self.rect_batch_start;
-        if rect_count > 0 {
-            self.draw_list.batches.push(UiBatch {
-                kind: BatchKind::Rect,
-                instance_start: self.rect_batch_start,
-                instance_count: rect_count,
-                scissor: self.current_scissor,
-                image_key: None,
-            });
-            self.rect_batch_start = rect_end;
+    fn ensure_batch(&mut self, kind: BatchKind) {
+        if self.current_batch_kind == Some(kind) {
+            return;
         }
-
-        let text_end = self.draw_list.text_instances.len() as u32;
-        let text_count = text_end - self.text_batch_start;
-        if text_count > 0 {
-            self.draw_list.batches.push(UiBatch {
-                kind: BatchKind::Text,
-                instance_start: self.text_batch_start,
-                instance_count: text_count,
-                scissor: self.current_scissor,
-                image_key: None,
-            });
-            self.text_batch_start = text_end;
-        }
-
-        let image_end = self.draw_list.image_instances.len() as u32;
-        let image_count = image_end - self.image_batch_start;
-        if image_count > 0 {
-            self.draw_list.batches.push(UiBatch {
-                kind: BatchKind::Image,
-                instance_start: self.image_batch_start,
-                instance_count: image_count,
-                scissor: self.current_scissor,
-                image_key: self.current_image_key.clone(),
-            });
-            self.image_batch_start = image_end;
+        self.flush_active();
+        self.current_batch_kind = Some(kind);
+        if kind != BatchKind::Image {
             self.current_image_key = None;
         }
     }
 
+    fn ensure_image_batch(&mut self, image_key: &str) {
+        if self.current_batch_kind == Some(BatchKind::Image)
+            && self.current_image_key.as_deref() == Some(image_key)
+        {
+            return;
+        }
+        self.flush_active();
+        self.current_batch_kind = Some(BatchKind::Image);
+        self.current_image_key = Some(image_key.to_owned());
+    }
+
+    fn flush_active(&mut self) {
+        let Some(kind) = self.current_batch_kind.take() else {
+            return;
+        };
+
+        let (instance_start, instance_count, image_key) = match kind {
+            BatchKind::Shadow => {
+                let end = self.draw_list.shadow_instances.len() as u32;
+                let count = end - self.shadow_batch_start;
+                let start = self.shadow_batch_start;
+                self.shadow_batch_start = end;
+                (start, count, None)
+            }
+            BatchKind::Rect => {
+                let end = self.draw_list.rect_instances.len() as u32;
+                let count = end - self.rect_batch_start;
+                let start = self.rect_batch_start;
+                self.rect_batch_start = end;
+                (start, count, None)
+            }
+            BatchKind::Text => {
+                let end = self.draw_list.text_instances.len() as u32;
+                let count = end - self.text_batch_start;
+                let start = self.text_batch_start;
+                self.text_batch_start = end;
+                (start, count, None)
+            }
+            BatchKind::Image => {
+                let end = self.draw_list.image_instances.len() as u32;
+                let count = end - self.image_batch_start;
+                let start = self.image_batch_start;
+                self.image_batch_start = end;
+                (start, count, self.current_image_key.take())
+            }
+        };
+
+        if instance_count > 0 {
+            self.draw_list.batches.push(UiBatch {
+                kind,
+                instance_start,
+                instance_count,
+                scissor: self.current_scissor,
+                image_key,
+            });
+        }
+    }
+
     fn finish(mut self) -> UiDrawList {
-        self.flush();
+        self.flush_active();
         self.draw_list
     }
 }

@@ -2,19 +2,19 @@
 id = "cd9fe8c0-4eac-445f-87e5-ec366065ae9a"
 path = "rendering/default_renderer.acaciadata"
 key = "project://assets/rendering/default_renderer.acaciadata"
-type_name = "AcaciaRendererAsset"
+type_name = "AcaciaRenderer3DAsset"
 
 [[assets]]
 id = "8a87bb31-b4d6-44f1-bdb2-92d2b76e35ff"
 path = "rendering/presets/forward_plus_renderer.acaciadata"
 key = "project://assets/rendering/presets/forward_plus_renderer.acaciadata"
-type_name = "AcaciaRendererAsset"
+type_name = "AcaciaRenderer3DAsset"
 
 [[assets]]
 id = "4c169543-2102-4664-b686-af724e01af4d"
 path = "rendering/presets/deferred_renderer.acaciadata"
 key = "project://assets/rendering/presets/deferred_renderer.acaciadata"
-type_name = "AcaciaRendererAsset"
+type_name = "AcaciaRenderer3DAsset"
 
 [[assets]]
 id = "a0b7a935-39e3-4284-80b9-c2650e4fcbe9"

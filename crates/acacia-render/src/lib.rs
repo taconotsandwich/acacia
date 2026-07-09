@@ -2,6 +2,7 @@ pub mod allocator;
 pub mod builder;
 pub mod camera;
 pub mod camera_serde;
+pub mod camera_source;
 pub mod compile;
 pub mod components;
 pub mod config;
@@ -34,6 +35,7 @@ pub mod pipeline;
 pub mod plugin;
 pub mod resource;
 pub mod screen;
+pub mod settings;
 pub mod shadow;
 pub mod skybox;
 pub mod systems;
@@ -49,6 +51,10 @@ pub use camera::{
     Frustum, Projection, RenderViewSpace,
 };
 pub use camera_serde::register_camera_descriptor;
+pub use camera_source::{
+    collect_camera_sources, CameraRenderSource, CameraSourceKind, CameraSourceProvider,
+    CameraSourceProviders,
+};
 pub use compile::{CompiledGraph, ResourceLifetime};
 pub use components::{
     BillboardRenderer, MaterialId, MeshFilter, MeshRenderer, SkinInfluence, SkinnedMeshRenderer,
@@ -98,6 +104,7 @@ pub use pipeline::RenderPipeline;
 pub use plugin::{RenderCorePlugin, RenderGraphPlugin};
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;
+pub use settings::RenderPipelineSettings;
 pub use shadow::{
     compute_cascade_splits, compute_cascade_view_proj, CascadeData, MultiviewSupport, ShadowAtlas,
     ShadowBuffer, ShadowConfig, ShadowState, MAX_CASCADES,

@@ -76,7 +76,7 @@ pub(crate) fn load_startup_node_bytes(
 }
 
 /// Run the additive startup merge once: invoke the managed
-/// `ApplyProjectRenderer` entry, which loads the project's authored renderer
+/// `ApplyProjectRenderer` entry, which loads the project's authored camera renderer
 /// asset and merges its features onto the plugin-assembled `RenderPipeline`.
 ///
 /// Called once during boot, after `pre_cache_acaciadata` (so the renderer and
@@ -88,11 +88,6 @@ pub(crate) fn load_startup_node_bytes(
 /// stderr, and this surfaces it loudly at `error` level.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn apply_project_renderer_merge(world: &mut acacia_ecs::World, config: &RuntimeConfig) {
-    if config.is_2d_only() {
-        tracing::info!("skipping project renderer asset merge for 2D-only runtime");
-        return;
-    }
-
     let Some(apply) = world
         .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
         .and_then(|play| play.apply_project_renderer)
@@ -107,11 +102,18 @@ pub(crate) fn apply_project_renderer_merge(world: &mut acacia_ecs::World, config
         return;
     };
 
+    let source_kind = if config.is_2d_only() { 1 } else { 0 };
+
     // Safety: `apply` was resolved from an `[UnmanagedCallersOnly]` method with
-    // the `() -> i32` signature.
-    let rc = unsafe { apply() };
+    // the `(i32) -> i32` signature.
+    let rc = unsafe { apply(source_kind) };
     if rc == 0 {
-        tracing::info!("applied project renderer asset (additive startup merge)");
+        let source_label = if source_kind == 1 {
+            "Camera2D"
+        } else {
+            "Camera3D"
+        };
+        tracing::info!("applied project {source_label} renderer asset (additive startup merge)");
     } else {
         tracing::error!(
             "project renderer additive merge failed (code {rc}); the authored renderer asset \

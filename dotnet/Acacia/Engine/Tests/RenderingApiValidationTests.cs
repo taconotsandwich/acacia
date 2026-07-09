@@ -198,10 +198,10 @@ public class RenderingApiValidationTests
     [Fact]
     public void AcaciaRendererAsset_RejectsInvalidTypedValues()
     {
-        var renderer = new AcaciaRendererAsset();
+        var renderer = new AcaciaRenderer3DAsset();
 
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.RenderingPath = (AcaciaRenderingPath)255);
+            () => renderer.RenderingPath = (AcaciaRenderer3DPath)255);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => renderer.HdrFormat = (AcaciaHdrRenderTargetFormat)255);
         Assert.Throws<ArgumentOutOfRangeException>(

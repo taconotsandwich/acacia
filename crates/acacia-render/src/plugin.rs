@@ -8,6 +8,7 @@ use std::collections::HashSet;
 
 use crate::camera::{Camera3D, CameraOverlayStack, CameraViewportProviders, Projection};
 use crate::camera_serde::register_camera_descriptor;
+use crate::camera_source::CameraSourceProviders;
 use crate::components::{
     BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer, SkinnedMeshGpuStore,
     SkinnedMeshRenderer,
@@ -27,6 +28,7 @@ use crate::node_descriptors::{
     register_directional_light_descriptor, register_point_light_descriptor,
     register_skinned_mesh_renderer_descriptor, register_spot_light_descriptor,
 };
+use crate::settings::RenderPipelineSettings;
 use crate::systems::frustum_cull_system;
 use crate::systems::sync_referenced_mesh_assets;
 use crate::target_settings::RenderTargetSettings;
@@ -55,6 +57,7 @@ impl Default for MeshGpuEvictionTick {
 
 impl Plugin for RenderCorePlugin {
     fn build(&self, app: &mut App) {
+        app.register_settings::<RenderPipelineSettings>();
         app.add_resource(RenderGraph::new(0, 0));
         app.add_resource(ImmediateDrawQueue::new());
         if app.world.get_resource::<CameraOverlayStack>().is_none() {
@@ -66,6 +69,9 @@ impl Plugin for RenderCorePlugin {
             .is_none()
         {
             app.add_resource(CameraViewportProviders::new());
+        }
+        if app.world.get_resource::<CameraSourceProviders>().is_none() {
+            app.add_resource(CameraSourceProviders::new());
         }
         if app.world.get_resource::<RenderTargetSettings>().is_none() {
             app.add_resource(RenderTargetSettings::default());
@@ -220,6 +226,7 @@ fn evict_unreferenced_meshes(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acacia_app::SettingsProvider;
     use acacia_core::AssetId;
     use acacia_ecs::transform3d::LocalTransform3D;
     use acacia_loader::Handle;
@@ -240,6 +247,17 @@ mod tests {
         assert_eq!(graph.pass_count(), 0);
         assert_eq!(graph.resource_count(), 0);
         app.world.resource::<BillboardQuadGpuMesh>();
+    }
+
+    #[test]
+    fn render_core_plugin_registers_render_pipeline_settings() {
+        let mut app = App::new();
+        app.add_plugin(RenderCorePlugin);
+
+        app.world.resource::<RenderPipelineSettings>();
+        app.world.resource::<CameraSourceProviders>();
+        let registry = app.world.resource::<acacia_app::SettingsRegistry>();
+        assert!(registry.get(RenderPipelineSettings::KEY).is_some());
     }
 
     #[test]

@@ -19,6 +19,7 @@ fn add_2d_only_platform_plugins(app: &mut App, config: &RuntimeConfig) {
     base::add_platform_plugins_before_render_core(app, config);
     app.add_plugin(acacia_render::RenderCorePlugin);
     add_gpu_plugin(app);
+    render::add_2d_fullscreen_pipeline_resources(app);
     render::add_2d_render_pipeline(app);
     packages::apply_runtime_config(app, config);
     super::tail::add_2d_tail_plugins(app, config);

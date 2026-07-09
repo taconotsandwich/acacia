@@ -95,14 +95,13 @@ fn is_acaciadata_entry(entry: &acacia_loader::CatalogEntry) -> bool {
 /// Cache the staged `<data_dir>/ProjectSettings/*.acaciadata` files into the
 /// managed `DataBridge` under their stable `settings://<stem>` asset ids.
 ///
-/// Native settings (input, physics, ...) are applied as world resources by
-/// `acacia_app::load_all_settings`, but C#-consumed settings (e.g. the render
-/// pipeline asset, read via `ProjectSettings.Get<AcaciaRenderPipelineAsset>()`)
-/// otherwise never reach `DataBridge`: they have no native `SettingsProvider`
-/// and the CLI does not place them in the asset catalog, so `pre_cache_acaciadata`
-/// skips them. Without this step `ProjectSettings.Get<T>()` always returns a
-/// default, and the additive renderer merge silently no-ops because the project's
-/// configured renderer cannot be resolved.
+/// Native settings (input, physics, rendering, ...) are applied as world
+/// resources by `acacia_app::load_all_settings`; this pass mirrors the same
+/// stable settings files into `DataBridge` for C# `ProjectSettings.Get<T>()`.
+/// The CLI does not place `ProjectSettings/` files in the asset catalog, so
+/// `pre_cache_acaciadata` skips them. Without this step managed settings reads
+/// return defaults, and the additive renderer merge cannot resolve the project's
+/// configured renderer.
 ///
 /// Each file is cached under `AssetId::from_stable_name("settings://<stem>")`,
 /// the exact id the managed `ProjectSettings.Get<T>()` looks up. Idempotent and

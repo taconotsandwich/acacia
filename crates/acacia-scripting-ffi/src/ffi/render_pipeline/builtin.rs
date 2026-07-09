@@ -10,7 +10,9 @@ use acacia_post::{
 };
 use acacia_render::RenderFeature;
 #[cfg(feature = "acacia-ui")]
-use acacia_ui_paint::{UiOverlayFeature, UiScreenCameraFeature, UiWorldSpaceFeature};
+use acacia_ui_paint::{
+    UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraFeature, UiWorldSpaceFeature,
+};
 
 use super::settings::{
     anti_aliasing_mode_from_settings, color_grading_mode_from_settings,
@@ -18,9 +20,24 @@ use super::settings::{
     setting_non_negative_f32, setting_u32, setting_u32_at_least,
 };
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum BuiltinFeatureContext {
+    Standard,
+    Renderer2D,
+}
+
+#[cfg(test)]
 pub(super) fn builtin_feature(
     id: &str,
     settings: &toml::Table,
+) -> Result<Box<dyn RenderFeature>, String> {
+    builtin_feature_with_context(id, settings, BuiltinFeatureContext::Standard)
+}
+
+pub(super) fn builtin_feature_with_context(
+    id: &str,
+    settings: &toml::Table,
+    context: BuiltinFeatureContext,
 ) -> Result<Box<dyn RenderFeature>, String> {
     match id {
         "acacia::shadow_csm" => Ok(Box::new(ShadowFeature)),
@@ -156,7 +173,12 @@ pub(super) fn builtin_feature(
             "ldr",
         ))),
         #[cfg(feature = "acacia-ui")]
-        "acacia::ui_overlay" => Ok(Box::new(UiOverlayFeature)),
+        "acacia::ui_overlay" => match context {
+            BuiltinFeatureContext::Standard => Ok(Box::new(UiOverlayFeature)),
+            BuiltinFeatureContext::Renderer2D => Ok(Box::new(UiOverlayTargetFeature::new(
+                acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
+            ))),
+        },
         #[cfg(feature = "acacia-ui")]
         "acacia::ui_screen_camera" => Ok(Box::new(UiScreenCameraFeature)),
         #[cfg(feature = "acacia-ui")]

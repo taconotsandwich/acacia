@@ -77,11 +77,8 @@ fn insert_sprite_feature(pipeline: &mut RenderPipeline, light2d_active: bool) {
         return;
     }
     if let Some(composite_index) = pipeline.feature_index("acacia::composite") {
-        let insert_index = pipeline
-            .feature_index("acacia::ui_overlay")
-            .unwrap_or(composite_index);
         pipeline.insert_feature(
-            insert_index,
+            composite_index,
             Box::new(SpriteRenderFeature::with_target(
                 lit_target.unwrap_or("ldr"),
             )),
@@ -148,16 +145,16 @@ mod tests {
     }
 
     #[test]
-    fn plugin_targets_ldr_before_ui_when_composite_pipeline_present() {
+    fn plugin_targets_ldr_before_composite_when_composite_pipeline_present() {
         let mut pipeline = RenderPipeline::new();
         pipeline.add_feature(Box::new(TestFeature {
             id: "acacia::tonemap",
         }));
         pipeline.add_feature(Box::new(TestFeature {
-            id: "acacia::ui_overlay",
+            id: "acacia::composite",
         }));
         pipeline.add_feature(Box::new(TestFeature {
-            id: "acacia::composite",
+            id: "acacia::ui_overlay",
         }));
 
         insert_sprite_feature(&mut pipeline, false);
@@ -169,8 +166,8 @@ mod tests {
             vec![
                 "acacia::tonemap",
                 "acacia::render2d",
-                "acacia::ui_overlay",
-                "acacia::composite"
+                "acacia::composite",
+                "acacia::ui_overlay"
             ]
         );
         let sprite = info

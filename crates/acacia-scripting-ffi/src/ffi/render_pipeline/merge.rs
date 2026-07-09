@@ -3,14 +3,14 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::StatusCode;
 
-use super::builtin_feature;
+use super::builder::{is_2d_renderer_config, validate_renderer_asset_type};
+use super::builtin::{builtin_feature_with_context, BuiltinFeatureContext};
 
-/// Authored rendering paths that the additive merge understands. Mirrors the
-/// managed `AcaciaRenderingPath` enum.
+/// Authored 3D rendering paths that the additive merge understands. Mirrors the
+/// managed `AcaciaRenderer3DPath` enum.
 const RENDERING_PATH_FORWARD: i64 = 0;
 const RENDERING_PATH_FORWARD_PLUS: i64 = 1;
 const RENDERING_PATH_DEFERRED: i64 = 2;
-const RENDERING_PATH_FORWARD_2D: i64 = 3;
 
 /// Canonical pipeline ordering rank for a builtin feature id. Lower ranks sort
 /// earlier. Derived from the same ordering knowledge `validate_initial_arp_order`
@@ -50,6 +50,27 @@ pub(super) fn canonical_feature_rank(id: &str) -> Option<u32> {
     Some(rank)
 }
 
+fn canonical_2d_feature_rank(id: &str) -> Option<u32> {
+    let rank = match id {
+        "acacia::render2d" => 100,
+        "acacia::ui_world_space" => 120,
+        "acacia::ui_screen_camera" => 130,
+        "acacia::composite" => 150,
+        "acacia::ui_overlay" => 160,
+        _ => return None,
+    };
+    Some(rank)
+}
+
+fn canonical_feature_rank_in_context(id: &str, context: BuiltinFeatureContext) -> Option<u32> {
+    match context {
+        BuiltinFeatureContext::Standard => canonical_feature_rank(id),
+        BuiltinFeatureContext::Renderer2D => {
+            canonical_2d_feature_rank(id).or_else(|| canonical_feature_rank(id))
+        }
+    }
+}
+
 /// Compute the insertion index for an absent authored feature so that it lands
 /// at its canonical position relative to the features already in the pipeline.
 ///
@@ -60,15 +81,42 @@ pub(super) fn canonical_feature_rank(id: &str) -> Option<u32> {
 /// they never pull the insertion point earlier, so plugin features keep their
 /// relative order. When every existing feature ranks lower (or is unknown and
 /// thus skipped), the feature appends at the end.
+#[cfg(test)]
 pub(super) fn canonical_insert_index(existing_ids: &[&str], new_rank: u32) -> usize {
+    canonical_insert_index_in_context(existing_ids, new_rank, BuiltinFeatureContext::Standard)
+}
+
+fn canonical_insert_index_in_context(
+    existing_ids: &[&str],
+    new_rank: u32,
+    context: BuiltinFeatureContext,
+) -> usize {
     for (index, id) in existing_ids.iter().enumerate() {
-        if let Some(rank) = canonical_feature_rank(id) {
+        if let Some(rank) = canonical_feature_rank_in_context(id, context) {
             if rank > new_rank {
                 return index;
             }
         }
     }
     existing_ids.len()
+}
+
+fn canonical_replacement_index_in_context(
+    existing_ids: &[&str],
+    previous_index: usize,
+    new_rank: u32,
+    context: BuiltinFeatureContext,
+) -> usize {
+    let anchor = previous_index.min(existing_ids.len());
+    let start = existing_ids[..anchor]
+        .iter()
+        .rposition(|id| canonical_feature_rank_in_context(id, context).is_none())
+        .map_or(0, |index| index + 1);
+    let end = existing_ids[anchor..]
+        .iter()
+        .position(|id| canonical_feature_rank_in_context(id, context).is_none())
+        .map_or(existing_ids.len(), |offset| anchor + offset);
+    start + canonical_insert_index_in_context(&existing_ids[start..end], new_rank, context)
 }
 
 /// Validate the authored `rendering_path` against the plugin-assembled baseline.
@@ -78,9 +126,26 @@ pub(super) fn canonical_insert_index(existing_ids: &[&str], new_rank: u32) -> us
 /// authored path other than Deferred is a loud, visible mismatch rather than a
 /// silent ignore.
 fn validate_rendering_path(
-    rendering_path: Option<i64>,
+    config: &PipelineConfig,
     pipeline: &RenderPipeline,
 ) -> Result<(), String> {
+    if is_2d_renderer_config(config) {
+        let info = pipeline.feature_info();
+        let baseline_is_2d = info.iter().any(|f| f.id == "acacia::render2d")
+            && !info.iter().any(|f| f.id == "acacia::opaque_unlit")
+            && !info.iter().any(|f| f.id == "acacia::gbuffer");
+        return if baseline_is_2d {
+            Ok(())
+        } else {
+            Err(
+                "authored AcaciaRenderer2DAsset does not match the plugin-assembled baseline; \
+                 the live pipeline is not a 2D renderer"
+                    .to_string(),
+            )
+        };
+    }
+
+    let rendering_path = config.rendering_path;
     let Some(path) = rendering_path else {
         return Ok(());
     };
@@ -104,7 +169,6 @@ fn validate_rendering_path(
         RENDERING_PATH_FORWARD | RENDERING_PATH_FORWARD_PLUS => {
             !baseline_is_deferred && !baseline_is_2d
         }
-        RENDERING_PATH_FORWARD_2D => baseline_is_2d,
         _ => false,
     };
 
@@ -115,7 +179,6 @@ fn validate_rendering_path(
             RENDERING_PATH_FORWARD => "Forward".to_string(),
             RENDERING_PATH_FORWARD_PLUS => "ForwardPlus".to_string(),
             RENDERING_PATH_DEFERRED => "Deferred".to_string(),
-            RENDERING_PATH_FORWARD_2D => "Forward2D".to_string(),
             other => format!("rendering_path={other}"),
         };
         Err(format!(
@@ -134,6 +197,8 @@ enum MergeOp {
         id: String,
         feature: Box<dyn RenderFeature>,
         enabled: bool,
+        rank: Option<u32>,
+        context: BuiltinFeatureContext,
     },
     /// Insert an absent feature; its index is recomputed at apply time against
     /// the by-then-current pipeline so earlier inserts shift it correctly.
@@ -142,6 +207,7 @@ enum MergeOp {
         feature: Box<dyn RenderFeature>,
         enabled: bool,
         rank: u32,
+        context: BuiltinFeatureContext,
     },
 }
 
@@ -153,7 +219,8 @@ enum MergeOp {
 ///   * Plugin-registered features are preserved untouched -- never removed,
 ///     never reordered relative to each other.
 ///   * An authored feature already present: rebuilt from the authored settings
-///     via the builtin factory and replaced in place (same index).
+///     via the builtin factory and reinserted at its canonical position when
+///     the feature has one.
 ///   * An authored feature absent but known to the factory and with a canonical
 ///     position: constructed and inserted there.
 ///   * An authored feature id the factory does not know, or with no canonical
@@ -163,7 +230,8 @@ fn plan_authored_merge(
     config: &PipelineConfig,
     pipeline: &RenderPipeline,
 ) -> Result<Vec<MergeOp>, String> {
-    validate_rendering_path(config.rendering_path, pipeline)?;
+    validate_renderer_asset_type(config)?;
+    validate_rendering_path(config, pipeline)?;
 
     let present_ids: Vec<String> = pipeline
         .feature_info()
@@ -172,20 +240,29 @@ fn plan_authored_merge(
         .collect();
 
     let mut ops = Vec::with_capacity(config.features.len());
+    let builtin_context = if is_2d_renderer_config(config) {
+        BuiltinFeatureContext::Renderer2D
+    } else {
+        BuiltinFeatureContext::Standard
+    };
     for feature_config in &config.features {
         let id = feature_config.id.as_str();
-        let feature = builtin_feature(id, &feature_config.settings).map_err(|err| {
+        let feature = builtin_feature_with_context(id, &feature_config.settings, builtin_context)
+            .map_err(|err| {
             format!("authored renderer references {err}; it cannot be merged into the pipeline")
         })?;
+        let rank = canonical_feature_rank_in_context(id, builtin_context);
 
         if present_ids.iter().any(|existing| existing == id) {
             ops.push(MergeOp::Replace {
                 id: id.to_string(),
                 feature,
                 enabled: feature_config.enabled,
+                rank,
+                context: builtin_context,
             });
         } else {
-            let Some(rank) = canonical_feature_rank(id) else {
+            let Some(rank) = rank else {
                 return Err(format!(
                     "authored render feature \"{id}\" has no canonical pipeline position and \
                      cannot be inserted by the startup merge"
@@ -196,6 +273,7 @@ fn plan_authored_merge(
                 feature,
                 enabled: feature_config.enabled,
                 rank,
+                context: builtin_context,
             });
         }
     }
@@ -212,6 +290,8 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut RenderPipeline) {
                 id,
                 feature,
                 enabled,
+                rank,
+                context,
             } => {
                 let index = pipeline
                     .feature_info()
@@ -219,6 +299,13 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut RenderPipeline) {
                     .position(|f| f.id == id)
                     .expect("planned Replace target must still be present");
                 pipeline.remove_feature(&id);
+                let index = if let Some(rank) = rank {
+                    let existing_ids: Vec<&str> =
+                        pipeline.feature_info().iter().map(|f| f.id).collect();
+                    canonical_replacement_index_in_context(&existing_ids, index, rank, context)
+                } else {
+                    index.min(pipeline.feature_count())
+                };
                 pipeline.insert_feature(index, feature);
                 pipeline.set_feature_enabled(&id, enabled);
             }
@@ -227,10 +314,11 @@ fn apply_authored_merge(ops: Vec<MergeOp>, pipeline: &mut RenderPipeline) {
                 feature,
                 enabled,
                 rank,
+                context,
             } => {
                 let existing_ids: Vec<&str> =
                     pipeline.feature_info().iter().map(|f| f.id).collect();
-                let index = canonical_insert_index(&existing_ids, rank);
+                let index = canonical_insert_index_in_context(&existing_ids, rank, context);
                 pipeline.insert_feature(index, feature);
                 pipeline.set_feature_enabled(&id, enabled);
             }

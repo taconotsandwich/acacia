@@ -10,9 +10,10 @@ use crate::pipeline::RenderPipeline;
 pub struct PipelineConfig {
     #[serde(rename = "type", default)]
     pub asset_type: Option<String>,
-    /// Authored rendering path (0=Forward, 1=ForwardPlus, 2=Deferred). Only
-    /// consumed by the additive startup merge, which validates it against the
-    /// plugin-assembled baseline shape. The full-replace path ignores it.
+    /// Authored 3D rendering path (0=Forward, 1=ForwardPlus, 2=Deferred). Only
+    /// consumed for `AcaciaRenderer3DAsset` by the additive startup merge, which
+    /// validates it against the plugin-assembled baseline shape. The 2D renderer
+    /// is identified by `type = "AcaciaRenderer2DAsset"` instead of a path value.
     #[serde(default)]
     pub rendering_path: Option<i64>,
     #[serde(default)]

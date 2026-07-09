@@ -1,17 +1,22 @@
 [[assets]]
 id = "5bcf2407-0b96-4645-a772-41bda47a668d"
 path = "rendering/default_renderer.acaciadata"
-type_name = "AcaciaRendererAsset"
+type_name = "AcaciaRenderer2DAsset"
 
 [[assets]]
 id = "2262b585-d848-438a-9520-8772c2ce3600"
 path = "rendering/presets/forward_plus_renderer.acaciadata"
-type_name = "AcaciaRendererAsset"
+type_name = "AcaciaRenderer3DAsset"
 
 [[assets]]
 id = "7fc4857d-871e-494c-ae09-199901a1d1a2"
 path = "rendering/presets/deferred_renderer.acaciadata"
-type_name = "AcaciaRendererAsset"
+type_name = "AcaciaRenderer3DAsset"
+
+[[assets]]
+id = "ae126b60-c7d1-49ce-ab22-b28c91638ad8"
+path = "rendering/features/render2d.acaciadata"
+type_name = "AcaciaRender2DFeature"
 
 [[assets]]
 id = "bf8f93dc-b017-4d0f-9803-0419ee378132"

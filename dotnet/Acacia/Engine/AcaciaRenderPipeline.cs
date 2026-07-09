@@ -4,13 +4,18 @@ using System.Text;
 
 namespace Acacia.Engine;
 
-/// <summary>Rendering path used by an <see cref="AcaciaRendererAsset"/>.</summary>
-public enum AcaciaRenderingPath
+/// <summary>Rendering path used by an <see cref="AcaciaRenderer3DAsset"/>.</summary>
+public enum AcaciaRenderer3DPath
 {
     Forward = 0,
     ForwardPlus = 1,
     Deferred = 2,
-    Forward2D = 3,
+}
+
+public enum AcaciaRenderSourceKind
+{
+    Camera3D = 0,
+    Camera2D = 1,
 }
 
 public enum AcaciaMsaaSampleCount
@@ -180,53 +185,107 @@ public readonly record struct AcaciaRenderPipelineFeatureInfo(
     bool Enabled);
 
 /// <summary>Project-level Acacia render pipeline asset.</summary>
+[ProjectSettings("render_pipeline")]
 public class AcaciaRenderPipelineAsset : AcaciaData
 {
-    /// <summary>Asset ID string for the default renderer asset.</summary>
     [SerializeField]
-    [InspectorName("Default Renderer")]
+    [InspectorName("Default Camera3D Renderer")]
     [InspectorOrder(0)]
-    [Tooltip("Renderer asset used when the project applies its render pipeline.")]
-    internal string default_renderer = "";
+    [Tooltip("Renderer asset used by Camera3D sources at project startup.")]
+    internal string default_camera3d_renderer = "";
 
-    public AssetRef<AcaciaRendererAsset> DefaultRenderer
+    [SerializeField]
+    [InspectorName("Default Camera2D Renderer")]
+    [InspectorOrder(1)]
+    [Tooltip("Renderer asset used by Camera2D sources when the 2D compositor is active.")]
+    internal string default_camera2d_renderer = "";
+
+    public AssetRef<AcaciaRenderer3DAsset> DefaultCamera3DRenderer
     {
-        get => string.IsNullOrWhiteSpace(default_renderer)
-            ? AssetRef<AcaciaRendererAsset>.Empty
-            : AssetRef<AcaciaRendererAsset>.Parse(default_renderer);
-        set => default_renderer = value.IsEmpty ? "" : value.Id.ToString();
+        get => string.IsNullOrWhiteSpace(default_camera3d_renderer)
+            ? AssetRef<AcaciaRenderer3DAsset>.Empty
+            : AssetRef<AcaciaRenderer3DAsset>.Parse(default_camera3d_renderer);
+        set => default_camera3d_renderer = value.IsEmpty ? "" : value.Id.ToString();
+    }
+
+    public AssetRef<AcaciaRenderer2DAsset> DefaultCamera2DRenderer
+    {
+        get => string.IsNullOrWhiteSpace(default_camera2d_renderer)
+            ? AssetRef<AcaciaRenderer2DAsset>.Empty
+            : AssetRef<AcaciaRenderer2DAsset>.Parse(default_camera2d_renderer);
+        set => default_camera2d_renderer = value.IsEmpty ? "" : value.Id.ToString();
+    }
+
+    public AssetRef<AcaciaRendererAsset> DefaultRendererFor(AcaciaRenderSourceKind sourceKind)
+    {
+        return sourceKind switch
+        {
+            AcaciaRenderSourceKind.Camera3D => string.IsNullOrWhiteSpace(default_camera3d_renderer)
+                ? AssetRef<AcaciaRendererAsset>.Empty
+                : AssetRef<AcaciaRendererAsset>.Parse(default_camera3d_renderer),
+            AcaciaRenderSourceKind.Camera2D => string.IsNullOrWhiteSpace(default_camera2d_renderer)
+                ? AssetRef<AcaciaRendererAsset>.Empty
+                : AssetRef<AcaciaRendererAsset>.Parse(default_camera2d_renderer),
+            _ => throw new ArgumentOutOfRangeException(nameof(sourceKind), sourceKind, null),
+        };
     }
 
     public IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
     {
         var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
-        if (string.IsNullOrWhiteSpace(default_renderer))
+        var rendererRefs = new[]
+        {
+            (
+                Label: "Camera3D",
+                Value: default_camera3d_renderer,
+                IsEmpty: DefaultCamera3DRenderer.IsEmpty),
+            (
+                Label: "Camera2D",
+                Value: default_camera2d_renderer,
+                IsEmpty: DefaultCamera2DRenderer.IsEmpty),
+        };
+
+        if (rendererRefs.All(renderer => renderer.IsEmpty))
         {
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
                 AcaciaRenderPipelineDiagnosticSeverity.Error,
                 "ACRP001",
-                "Render pipeline asset must assign a default renderer asset."));
+                "Render pipeline asset must assign at least one default camera renderer asset."));
             return diagnostics;
         }
 
-        using var handle = Assets.Load(DefaultRenderer);
+        ValidateDefaultRenderer(DefaultCamera3DRenderer, "Camera3D", default_camera3d_renderer, diagnostics);
+        ValidateDefaultRenderer(DefaultCamera2DRenderer, "Camera2D", default_camera2d_renderer, diagnostics);
+
+        return diagnostics;
+    }
+
+    private static void ValidateDefaultRenderer<T>(
+        AssetRef<T> rendererRef,
+        string label,
+        string serializedValue,
+        List<AcaciaRenderPipelineDiagnostic> diagnostics) where T : AcaciaRendererAsset
+    {
+        if (rendererRef.IsEmpty)
+            return;
+
+        using var handle = Assets.Load(rendererRef);
         if (!handle.IsLoaded)
         {
             var error = handle.Error ?? "Unknown asset load failure.";
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
                 AcaciaRenderPipelineDiagnosticSeverity.Error,
                 "ACRP002",
-                $"Default renderer asset '{default_renderer}' failed to load: {error}"));
-            return diagnostics;
+                $"Default {label} renderer asset '{serializedValue}' failed to load: {error}"));
+            return;
         }
 
         diagnostics.AddRange(handle.Asset.Validate());
-        return diagnostics;
     }
 }
 
 /// <summary>Renderer asset containing native-backed target settings and the ordered render-feature list.</summary>
-public class AcaciaRendererAsset : AcaciaData
+public abstract class AcaciaRendererAsset : AcaciaData
 {
     private enum PipelineSlotKind
     {
@@ -237,11 +296,6 @@ public class AcaciaRendererAsset : AcaciaData
 
     private readonly record struct PipelineSlot(PipelineSlotKind Kind, string Name);
 
-    [SerializeField]
-    [Group("Renderer")]
-    [InspectorName("Rendering Path")]
-    [InspectorOrder(0)]
-    internal AcaciaRenderingPath rendering_path = AcaciaRenderingPath.Forward;
     [SerializeField]
     [Group("Target")]
     [InspectorName("Render Scale")]
@@ -273,15 +327,10 @@ public class AcaciaRendererAsset : AcaciaData
     [EndGroup]
     internal string[] feature_assets = Array.Empty<string>();
 
-    public AcaciaRenderingPath RenderingPath
-    {
-        get => rendering_path;
-        set
-        {
-            EnumGuards.ThrowIfUndefined(value, nameof(value));
-            rendering_path = value;
-        }
-    }
+    protected abstract string RendererAssetTypeName { get; }
+    protected abstract string RequirementLabel { get; }
+    protected abstract IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds { get; }
+    protected virtual bool Is2DRenderer => false;
 
     public float RenderScale
     {
@@ -371,18 +420,6 @@ public class AcaciaRendererAsset : AcaciaData
     internal IReadOnlyList<AcaciaRenderFeatureDescriptor> GetFeatureDescriptors() =>
         LoadFeatureAssetDescriptors();
 
-    internal static string CreateForwardDefaultConfigToml(bool includeUi = true) =>
-        CreateDefaultConfigToml(AcaciaRenderingPath.Forward, includeUi);
-
-    internal static string CreateForwardPlusDefaultConfigToml(bool includeUi = true) =>
-        CreateDefaultConfigToml(AcaciaRenderingPath.ForwardPlus, includeUi);
-
-    internal static string CreateDeferredDefaultConfigToml(bool includeUi = true) =>
-        CreateDefaultConfigToml(AcaciaRenderingPath.Deferred, includeUi);
-
-    internal static string CreateForward2DDefaultConfigToml(bool includeUi = true) =>
-        CreateDefaultConfigToml(AcaciaRenderingPath.Forward2D, includeUi);
-
     public IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
     {
         var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
@@ -402,10 +439,11 @@ public class AcaciaRendererAsset : AcaciaData
         }
 
         var loadedFeatures = LoadFeatureAssetsForValidation(diagnostics);
-        ValidatePathAvailability(diagnostics);
+        ValidateRendererSettings(diagnostics);
         ValidateFeatureSettings(loadedFeatures, diagnostics);
         ValidateFeatureIds(loadedFeatures, diagnostics);
-        ValidatePathRequirements(loadedFeatures, diagnostics);
+        ValidateFeatureDomain(loadedFeatures, diagnostics);
+        ValidateRequiredFeatures(loadedFeatures, diagnostics);
         ValidatePathFeatureOrder(loadedFeatures, diagnostics);
         ValidateFeatureDependencies(loadedFeatures, diagnostics);
         return diagnostics;
@@ -446,9 +484,10 @@ public class AcaciaRendererAsset : AcaciaData
         }
 
         var loadedFeatures = LoadFeatureAssetsForValidation(diagnostics);
-        ValidatePathAvailability(diagnostics);
+        ValidateRendererSettings(diagnostics);
         ValidateFeatureSettings(loadedFeatures, diagnostics);
         ValidateFeatureIds(loadedFeatures, diagnostics);
+        ValidateFeatureDomain(loadedFeatures, diagnostics);
         return diagnostics;
     }
 
@@ -552,7 +591,13 @@ public class AcaciaRendererAsset : AcaciaData
             .ToList();
     }
 
-    private void ValidatePathAvailability(List<AcaciaRenderPipelineDiagnostic> diagnostics)
+    protected virtual void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
+    {
+    }
+
+    protected virtual void ValidateFeatureDomain(
+        IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
+        List<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
     }
 
@@ -606,7 +651,7 @@ public class AcaciaRendererAsset : AcaciaData
         }
     }
 
-    private void ValidatePathRequirements(
+    private void ValidateRequiredFeatures(
         IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
         List<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
@@ -615,7 +660,7 @@ public class AcaciaRendererAsset : AcaciaData
                 .Where(item => item.Feature.enabled)
                 .Select(item => item.Feature.FeatureId));
 
-        foreach (var requiredFeatureId in GetRequiredFeatureIds(rendering_path))
+        foreach (var requiredFeatureId in RequiredFeatureIds)
         {
             if (enabledFeatureIds.Contains(requiredFeatureId))
                 continue;
@@ -623,7 +668,7 @@ public class AcaciaRendererAsset : AcaciaData
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
                 AcaciaRenderPipelineDiagnosticSeverity.Error,
                 "ACRP108",
-                $"Renderer path '{rendering_path}' requires enabled feature '{requiredFeatureId}'."));
+                $"Renderer '{RequirementLabel}' requires enabled feature '{requiredFeatureId}'."));
         }
     }
 
@@ -644,18 +689,24 @@ public class AcaciaRendererAsset : AcaciaData
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Skybox, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Skybox, AcaciaRenderFeatureIds.Tonemap, diagnostics);
-        if (rendering_path != AcaciaRenderingPath.Forward2D)
+        if (!Is2DRenderer)
             RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.Render2D, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.UiWorldSpace, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.UiScreenCamera, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.UiOverlay, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.Composite, diagnostics);
-        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.UiWorldSpace, diagnostics);
-        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.UiScreenCamera, diagnostics);
-        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.UiOverlay, diagnostics);
+        if (!Is2DRenderer)
+        {
+            RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.UiWorldSpace, diagnostics);
+            RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.UiScreenCamera, diagnostics);
+            RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.UiOverlay, diagnostics);
+        }
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.UiWorldSpace, AcaciaRenderFeatureIds.Composite, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.UiScreenCamera, AcaciaRenderFeatureIds.Composite, diagnostics);
-        RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.UiOverlay, AcaciaRenderFeatureIds.Composite, diagnostics);
+        if (Is2DRenderer)
+            RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Composite, AcaciaRenderFeatureIds.UiOverlay, diagnostics);
+        else
+            RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.UiOverlay, AcaciaRenderFeatureIds.Composite, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.Composite, diagnostics);
     }
 
@@ -688,7 +739,7 @@ public class AcaciaRendererAsset : AcaciaData
         return -1;
     }
 
-    private static void ValidateFeatureDependencies(
+    private void ValidateFeatureDependencies(
         IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
         List<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
@@ -776,39 +827,17 @@ public class AcaciaRendererAsset : AcaciaData
             _ => false,
         };
 
-    private static IReadOnlyList<AcaciaRenderFeatureId> GetRequiredFeatureIds(AcaciaRenderingPath renderingPath) =>
-        renderingPath switch
+    private IReadOnlyList<PipelineSlot> GetRequiredSlots(AcaciaRenderFeatureId featureId)
+    {
+        if (Is2DRenderer && featureId.Value == AcaciaRenderFeatureIdValues.UiOverlay)
         {
-            AcaciaRenderingPath.Forward => new[]
+            return new[]
             {
-                AcaciaRenderFeatureIds.OpaqueUnlit,
-                AcaciaRenderFeatureIds.Tonemap,
-                AcaciaRenderFeatureIds.Composite,
-            },
-            AcaciaRenderingPath.ForwardPlus => new[]
-            {
-                AcaciaRenderFeatureIds.ForwardPlusLighting,
-                AcaciaRenderFeatureIds.OpaqueUnlit,
-                AcaciaRenderFeatureIds.Tonemap,
-                AcaciaRenderFeatureIds.Composite,
-            },
-            AcaciaRenderingPath.Deferred => new[]
-            {
-                AcaciaRenderFeatureIds.GBuffer,
-                AcaciaRenderFeatureIds.DeferredLighting,
-                AcaciaRenderFeatureIds.Tonemap,
-                AcaciaRenderFeatureIds.Composite,
-            },
-            AcaciaRenderingPath.Forward2D => new[]
-            {
-                AcaciaRenderFeatureIds.Render2D,
-                AcaciaRenderFeatureIds.Composite,
-            },
-            _ => Array.Empty<AcaciaRenderFeatureId>(),
-        };
+                new PipelineSlot(PipelineSlotKind.Color, "swapchain"),
+            };
+        }
 
-    private static IReadOnlyList<PipelineSlot> GetRequiredSlots(AcaciaRenderFeatureId featureId) =>
-        featureId.Value switch
+        return featureId.Value switch
         {
             AcaciaRenderFeatureIdValues.DepthCopy => new[]
             {
@@ -898,9 +927,19 @@ public class AcaciaRendererAsset : AcaciaData
             },
             _ => Array.Empty<PipelineSlot>(),
         };
+    }
 
-    private static IReadOnlyList<PipelineSlot> GetProducedSlots(AcaciaRenderFeatureId featureId) =>
-        featureId.Value switch
+    private IReadOnlyList<PipelineSlot> GetProducedSlots(AcaciaRenderFeatureId featureId)
+    {
+        if (Is2DRenderer && featureId.Value == AcaciaRenderFeatureIdValues.UiOverlay)
+        {
+            return new[]
+            {
+                new PipelineSlot(PipelineSlotKind.Color, "swapchain"),
+            };
+        }
+
+        return featureId.Value switch
         {
             AcaciaRenderFeatureIdValues.ShadowCsm => new[]
             {
@@ -996,7 +1035,10 @@ public class AcaciaRendererAsset : AcaciaData
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
             },
-            AcaciaRenderFeatureIdValues.Composite => Array.Empty<PipelineSlot>(),
+            AcaciaRenderFeatureIdValues.Composite => new[]
+            {
+                new PipelineSlot(PipelineSlotKind.Color, "swapchain"),
+            },
             AcaciaRenderFeatureIdValues.GpuCull => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Buffer, "instance_data"),
@@ -1009,6 +1051,7 @@ public class AcaciaRendererAsset : AcaciaData
             },
             _ => Array.Empty<PipelineSlot>(),
         };
+    }
 
     private static string FormatSlot(PipelineSlot slot) =>
         slot.Kind switch
@@ -1022,12 +1065,10 @@ public class AcaciaRendererAsset : AcaciaData
     internal string ToPipelineConfigToml()
     {
         var sb = new StringBuilder();
-        sb.AppendLine("type = \"AcaciaRendererAsset\"");
-        // Emit the authored rendering path so the additive startup merge can
-        // validate it against the plugin-assembled baseline. The full-replace
-        // path ignores this field (it has no canonical-baseline to compare to).
-        sb.Append("rendering_path = ");
-        sb.AppendLine(((int)rendering_path).ToString(CultureInfo.InvariantCulture));
+        sb.Append("type = \"");
+        sb.Append(RendererAssetTypeName);
+        sb.AppendLine("\"");
+        AppendRendererSpecificConfig(sb);
         AppendRenderTargetSettings(sb);
         foreach (var feature in GetFeatureDescriptors())
         {
@@ -1051,49 +1092,11 @@ public class AcaciaRendererAsset : AcaciaData
         return sb.ToString();
     }
 
-    private static string CreateDefaultConfigToml(AcaciaRenderingPath renderingPath, bool includeUi)
+    protected virtual void AppendRendererSpecificConfig(StringBuilder sb)
     {
-        var renderer = new AcaciaRendererAsset { rendering_path = renderingPath };
-        var sb = new StringBuilder();
-        sb.AppendLine("type = \"AcaciaRendererAsset\"");
-        renderer.AppendRenderTargetSettings(sb);
-
-        if (renderingPath == AcaciaRenderingPath.Forward2D)
-        {
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Render2D);
-            if (includeUi)
-                AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.UiOverlay);
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Composite);
-            return sb.ToString();
-        }
-
-        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.ShadowCsm, "atlas_size = 2048, cascade_count = 4, max_distance = 100.0, depth_bias = 0.005, slope_bias = 1.5, normal_bias = 0.02, filter_radius = 1, cascade_split_lambda = 0.5, quality = 1");
-        if (renderingPath == AcaciaRenderingPath.ForwardPlus)
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.ForwardPlusLighting, "tile_size = 16, cluster_count_z = 24, max_lights_per_cluster = 64");
-        if (renderingPath == AcaciaRenderingPath.Deferred)
-        {
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.GBuffer);
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.DeferredLighting);
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.OpaqueUnlit);
-        }
-        else
-        {
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.OpaqueUnlit);
-        }
-        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Skybox);
-        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Transparent);
-        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Tonemap, "exposure = 1.0, contrast = 1.0");
-        if (includeUi)
-        {
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.UiWorldSpace);
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.UiScreenCamera);
-            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.UiOverlay);
-        }
-        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Composite);
-        return sb.ToString();
     }
 
-    private static void AppendDefaultFeature(StringBuilder sb, string id, string? settings = null)
+    protected static void AppendDefaultFeature(StringBuilder sb, string id, string? settings = null)
     {
         sb.AppendLine();
         sb.AppendLine("[[features]]");
@@ -1112,11 +1115,11 @@ public class AcaciaRendererAsset : AcaciaData
     public void ApplyToNative() =>
         AcaciaRenderPipeline.ApplyRenderer(this);
 
-    private static string EscapeTomlString(string value) =>
+    protected static string EscapeTomlString(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal)
             .Replace("\"", "\\\"", StringComparison.Ordinal);
 
-    private void AppendRenderTargetSettings(StringBuilder sb)
+    protected void AppendRenderTargetSettings(StringBuilder sb)
     {
         sb.AppendLine();
         sb.AppendLine("[render_target]");
@@ -1181,6 +1184,170 @@ public class AcaciaRendererAsset : AcaciaData
             sb.Append(settings[i].TomlValue);
         }
         sb.AppendLine(" }");
+    }
+}
+
+public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
+{
+    [SerializeField]
+    [Group("Renderer")]
+    [InspectorName("Rendering Path")]
+    [InspectorOrder(0)]
+    internal AcaciaRenderer3DPath rendering_path = AcaciaRenderer3DPath.Forward;
+
+    public AcaciaRenderer3DPath RenderingPath
+    {
+        get => rendering_path;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            rendering_path = value;
+        }
+    }
+
+    protected override string RendererAssetTypeName => nameof(AcaciaRenderer3DAsset);
+    protected override string RequirementLabel => rendering_path.ToString();
+    protected override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds =>
+        rendering_path switch
+        {
+            AcaciaRenderer3DPath.Forward => new[]
+            {
+                AcaciaRenderFeatureIds.OpaqueUnlit,
+                AcaciaRenderFeatureIds.Tonemap,
+                AcaciaRenderFeatureIds.Composite,
+            },
+            AcaciaRenderer3DPath.ForwardPlus => new[]
+            {
+                AcaciaRenderFeatureIds.ForwardPlusLighting,
+                AcaciaRenderFeatureIds.OpaqueUnlit,
+                AcaciaRenderFeatureIds.Tonemap,
+                AcaciaRenderFeatureIds.Composite,
+            },
+            AcaciaRenderer3DPath.Deferred => new[]
+            {
+                AcaciaRenderFeatureIds.GBuffer,
+                AcaciaRenderFeatureIds.DeferredLighting,
+                AcaciaRenderFeatureIds.Tonemap,
+                AcaciaRenderFeatureIds.Composite,
+            },
+            _ => Array.Empty<AcaciaRenderFeatureId>(),
+        };
+
+    internal static string CreateForwardDefaultConfigToml(bool includeUi = true) =>
+        CreateDefaultConfigToml(AcaciaRenderer3DPath.Forward, includeUi);
+
+    internal static string CreateForwardPlusDefaultConfigToml(bool includeUi = true) =>
+        CreateDefaultConfigToml(AcaciaRenderer3DPath.ForwardPlus, includeUi);
+
+    internal static string CreateDeferredDefaultConfigToml(bool includeUi = true) =>
+        CreateDefaultConfigToml(AcaciaRenderer3DPath.Deferred, includeUi);
+
+    protected override void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
+    {
+        if (!Enum.IsDefined(typeof(AcaciaRenderer3DPath), rendering_path))
+        {
+            diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
+                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                "ACRP100",
+                $"Renderer rendering_path must be Forward, ForwardPlus, or Deferred; got {(int)rendering_path}."));
+        }
+    }
+
+    protected override void ValidateFeatureDomain(
+        IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
+        List<AcaciaRenderPipelineDiagnostic> diagnostics)
+    {
+        foreach (var item in features)
+        {
+            if (item.Feature is not AcaciaRenderer2DFeatureAsset)
+                continue;
+
+            diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
+                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                "ACRP113",
+                $"Renderer feature asset '{item.AssetId}' is 2D-only and cannot be used by AcaciaRenderer3DAsset."));
+        }
+    }
+
+    protected override void AppendRendererSpecificConfig(StringBuilder sb)
+    {
+        sb.Append("rendering_path = ");
+        sb.AppendLine(((int)rendering_path).ToString(CultureInfo.InvariantCulture));
+    }
+
+    private static string CreateDefaultConfigToml(AcaciaRenderer3DPath renderingPath, bool includeUi)
+    {
+        var renderer = new AcaciaRenderer3DAsset { rendering_path = renderingPath };
+        var sb = new StringBuilder();
+        sb.AppendLine("type = \"AcaciaRenderer3DAsset\"");
+        renderer.AppendRendererSpecificConfig(sb);
+        renderer.AppendRenderTargetSettings(sb);
+
+        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.ShadowCsm, "atlas_size = 2048, cascade_count = 4, max_distance = 100.0, depth_bias = 0.005, slope_bias = 1.5, normal_bias = 0.02, filter_radius = 1, cascade_split_lambda = 0.5, quality = 1");
+        if (renderingPath == AcaciaRenderer3DPath.ForwardPlus)
+            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.ForwardPlusLighting, "tile_size = 16, cluster_count_z = 24, max_lights_per_cluster = 64");
+        if (renderingPath == AcaciaRenderer3DPath.Deferred)
+        {
+            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.GBuffer);
+            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.DeferredLighting);
+            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.OpaqueUnlit);
+        }
+        else
+        {
+            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.OpaqueUnlit);
+        }
+        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Skybox);
+        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Transparent);
+        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Tonemap, "exposure = 1.0, contrast = 1.0");
+        if (includeUi)
+        {
+            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.UiWorldSpace);
+            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.UiScreenCamera);
+            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.UiOverlay);
+        }
+        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Composite);
+        return sb.ToString();
+    }
+}
+
+public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
+{
+    protected override string RendererAssetTypeName => nameof(AcaciaRenderer2DAsset);
+    protected override string RequirementLabel => "2D";
+    protected override bool Is2DRenderer => true;
+    protected override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds => new[]
+    {
+        AcaciaRenderFeatureIds.Render2D,
+        AcaciaRenderFeatureIds.Composite,
+    };
+
+    internal static string CreateDefaultConfigToml(bool includeUi = true)
+    {
+        var renderer = new AcaciaRenderer2DAsset();
+        var sb = new StringBuilder();
+        sb.AppendLine("type = \"AcaciaRenderer2DAsset\"");
+        renderer.AppendRenderTargetSettings(sb);
+        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Render2D);
+        AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.Composite);
+        if (includeUi)
+            AppendDefaultFeature(sb, AcaciaRenderFeatureIdValues.UiOverlay);
+        return sb.ToString();
+    }
+
+    protected override void ValidateFeatureDomain(
+        IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
+        List<AcaciaRenderPipelineDiagnostic> diagnostics)
+    {
+        foreach (var item in features)
+        {
+            if (item.Feature is not AcaciaRenderer3DFeatureAsset)
+                continue;
+
+            diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
+                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                "ACRP113",
+                $"Renderer feature asset '{item.AssetId}' is 3D-only and cannot be used by AcaciaRenderer2DAsset."));
+        }
     }
 }
 
@@ -1268,7 +1435,15 @@ public abstract class AcaciaRendererFeatureAsset : AcaciaData
         float.IsFinite(value);
 }
 
-public sealed class AcaciaShadowFeature : AcaciaRendererFeatureAsset
+public abstract class AcaciaRenderer3DFeatureAsset : AcaciaRendererFeatureAsset
+{
+}
+
+public abstract class AcaciaRenderer2DFeatureAsset : AcaciaRendererFeatureAsset
+{
+}
+
+public sealed class AcaciaShadowFeature : AcaciaRenderer3DFeatureAsset
 {
     [SerializeField]
     [Group("Shadow Cascades")]
@@ -1374,19 +1549,19 @@ public sealed class AcaciaShadowFeature : AcaciaRendererFeatureAsset
     }
 }
 
-public sealed class AcaciaOpaqueFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaOpaqueFeature : AcaciaRenderer3DFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.OpaqueUnlit;
     public override string DisplayName => "Opaque";
 }
 
-public sealed class AcaciaTransparentFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaTransparentFeature : AcaciaRenderer3DFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Transparent;
     public override string DisplayName => "Transparent";
 }
 
-public sealed class AcaciaForwardPlusLightingFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaForwardPlusLightingFeature : AcaciaRenderer3DFeatureAsset
 {
     [SerializeField]
     [Group("Clustering")]
@@ -1431,31 +1606,31 @@ public sealed class AcaciaForwardPlusLightingFeature : AcaciaRendererFeatureAsse
     }
 }
 
-public sealed class AcaciaGBufferFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaGBufferFeature : AcaciaRenderer3DFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.GBuffer;
     public override string DisplayName => "GBuffer";
 }
 
-public sealed class AcaciaDepthCopyFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaDepthCopyFeature : AcaciaRenderer3DFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DepthCopy;
     public override string DisplayName => "Depth Copy";
 }
 
-public sealed class AcaciaDeferredLightingFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaDeferredLightingFeature : AcaciaRenderer3DFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DeferredLighting;
     public override string DisplayName => "Deferred Lighting";
 }
 
-public sealed class AcaciaDecalFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaDecalFeature : AcaciaRenderer3DFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Decals;
     public override string DisplayName => "Decals";
 }
 
-public sealed class AcaciaSsaoFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaSsaoFeature : AcaciaRenderer3DFeatureAsset
 {
     [SerializeField]
     [Group("SSAO")]
@@ -1500,7 +1675,7 @@ public sealed class AcaciaSsaoFeature : AcaciaRendererFeatureAsset
     }
 }
 
-internal sealed class AcaciaSsrFeature : AcaciaRendererFeatureAsset
+internal sealed class AcaciaSsrFeature : AcaciaRenderer3DFeatureAsset
 {
     [SerializeField]
     [Group("SSR")]
@@ -1545,7 +1720,7 @@ internal sealed class AcaciaSsrFeature : AcaciaRendererFeatureAsset
     }
 }
 
-internal sealed class AcaciaVolumetricFeature : AcaciaRendererFeatureAsset
+internal sealed class AcaciaVolumetricFeature : AcaciaRenderer3DFeatureAsset
 {
     [SerializeField]
     [Group("Volume Grid")]
@@ -1819,7 +1994,7 @@ public sealed class AcaciaAntiAliasingFeature : AcaciaRendererFeatureAsset
     }
 }
 
-public sealed class AcaciaSkyboxFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaSkyboxFeature : AcaciaRenderer3DFeatureAsset
 {
     [SerializeField]
     [Group("Cubemap Faces")]
@@ -1909,7 +2084,7 @@ public sealed class AcaciaSkyboxFeature : AcaciaRendererFeatureAsset
     }
 }
 
-internal sealed class AcaciaHizFeature : AcaciaRendererFeatureAsset
+internal sealed class AcaciaHizFeature : AcaciaRenderer3DFeatureAsset
 {
     [SerializeField]
     [Group("Hi-Z")]
@@ -1975,7 +2150,7 @@ public sealed class AcaciaTonemapFeature : AcaciaRendererFeatureAsset
     }
 }
 
-public sealed class AcaciaRender2DFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaRender2DFeature : AcaciaRenderer2DFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Render2D;
     public override string DisplayName => "2D Renderer";
@@ -2005,7 +2180,7 @@ public sealed class AcaciaCompositeFeature : AcaciaRendererFeatureAsset
     public override string DisplayName => "Composite";
 }
 
-internal sealed class AcaciaGpuCullFeature : AcaciaRendererFeatureAsset
+internal sealed class AcaciaGpuCullFeature : AcaciaRenderer3DFeatureAsset
 {
     [SerializeField]
     [Group("GPU Culling")]
@@ -2040,7 +2215,7 @@ internal sealed class AcaciaGpuCullFeature : AcaciaRendererFeatureAsset
     }
 }
 
-public sealed class AcaciaIndirectDrawFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaIndirectDrawFeature : AcaciaRenderer3DFeatureAsset
 {
     [SerializeField]
     [Group("Indirect Draw")]
@@ -2076,7 +2251,7 @@ public sealed class AcaciaIndirectDrawFeature : AcaciaRendererFeatureAsset
 }
 
 /// <summary>Skinned mesh draw path control. Disabled by default because skinned meshes render through the normal mesh passes.</summary>
-internal sealed class AcaciaSkinnedMeshFeature : AcaciaRendererFeatureAsset
+internal sealed class AcaciaSkinnedMeshFeature : AcaciaRenderer3DFeatureAsset
 {
     public AcaciaSkinnedMeshFeature()
     {
@@ -2119,7 +2294,6 @@ internal sealed class AcaciaSkinnedMeshFeature : AcaciaRendererFeatureAsset
 /// <summary>Runtime access to the native Acacia render pipeline feature list.</summary>
 public static class AcaciaRenderPipeline
 {
-    private const string ProjectSettingsStableName = "settings://render_pipeline";
     private delegate int FeatureStringReader(int index, IntPtr outBuffer, int bufferLength);
 
     public static int FeatureCount => NativeMethods.acacia_render_pipeline_get_feature_count();
@@ -2164,52 +2338,65 @@ public static class AcaciaRenderPipeline
     }
 
     /// <summary>
-    /// Apply the project's configured renderer asset additively on top of the
-    /// plugin-built pipeline. A clean no-op when the project has no renderer
-    /// configured (the baseline stands); a loud failure when one is configured
-    /// but cannot be loaded or merged. Invoked once at startup by the runtime.
+    /// Apply the project's configured camera renderer asset additively on top
+    /// of the plugin-built pipeline. A clean no-op when the project has no
+    /// renderer configured for the requested source; a loud failure when one is
+    /// configured but cannot be loaded or merged. Invoked once at startup by the runtime.
     /// </summary>
-    public static void ApplyProjectSettings()
+    public static void ApplyProjectSettings(AcaciaRenderSourceKind sourceKind)
     {
-        var renderer = TryLoadProjectRenderer();
+        var renderer = TryLoadProjectCameraRenderer(sourceKind);
         if (renderer is null)
             return;
         ApplyRendererAdditive(renderer);
     }
 
     public static void ApplyDefaultForward(bool includeUi = true) =>
-        ApplyConfigToml(AcaciaRendererAsset.CreateForwardDefaultConfigToml(includeUi));
+        ApplyConfigToml(AcaciaRenderer3DAsset.CreateForwardDefaultConfigToml(includeUi));
 
     public static void ApplyDefaultForwardPlus(bool includeUi = true) =>
-        ApplyConfigToml(AcaciaRendererAsset.CreateForwardPlusDefaultConfigToml(includeUi));
+        ApplyConfigToml(AcaciaRenderer3DAsset.CreateForwardPlusDefaultConfigToml(includeUi));
 
     public static void ApplyDefaultDeferred(bool includeUi = true) =>
-        ApplyConfigToml(AcaciaRendererAsset.CreateDeferredDefaultConfigToml(includeUi));
+        ApplyConfigToml(AcaciaRenderer3DAsset.CreateDeferredDefaultConfigToml(includeUi));
 
-    public static void ApplyDefaultForward2D(bool includeUi = true) =>
-        ApplyConfigToml(AcaciaRendererAsset.CreateForward2DDefaultConfigToml(includeUi));
+    public static void ApplyDefault2D(bool includeUi = true) =>
+        ApplyConfigToml(AcaciaRenderer2DAsset.CreateDefaultConfigToml(includeUi));
 
-    public static AcaciaRendererAsset LoadProjectRenderer()
+    public static AcaciaRendererAsset LoadProjectCameraRenderer(AcaciaRenderSourceKind sourceKind)
     {
-        var renderer = TryLoadProjectRenderer();
+        var renderer = TryLoadProjectCameraRenderer(sourceKind);
         if (renderer is null)
             throw new InvalidOperationException(
-                "Project render pipeline has no default renderer assigned.");
+                $"Project render pipeline has no default {sourceKind} renderer assigned.");
         return renderer;
     }
 
     /// <summary>
     /// Load the project's configured renderer asset, or <c>null</c> when the
-    /// project has no default renderer assigned. Throws when a renderer IS
+    /// project has no default renderer assigned. Throws when a renderer is
     /// configured but cannot be loaded -- the startup merge surfaces that as a
     /// hard failure rather than a silent skip.
     /// </summary>
-    public static AcaciaRendererAsset? TryLoadProjectRenderer()
+    public static AcaciaRendererAsset? TryLoadProjectCameraRenderer(AcaciaRenderSourceKind sourceKind)
     {
-        var settingsId = AssetId.FromStableName(ProjectSettingsStableName);
-        var settings = DataBridge.GetCached(settingsId) as AcaciaRenderPipelineAsset
-            ?? new AcaciaRenderPipelineAsset { Id = settingsId };
-        var rendererRef = settings.DefaultRenderer;
+        var settings = ProjectSettings.Get<AcaciaRenderPipelineAsset>();
+        return sourceKind switch
+        {
+            AcaciaRenderSourceKind.Camera3D => LoadProjectCameraRenderer(
+                settings.DefaultCamera3DRenderer,
+                sourceKind),
+            AcaciaRenderSourceKind.Camera2D => LoadProjectCameraRenderer(
+                settings.DefaultCamera2DRenderer,
+                sourceKind),
+            _ => throw new ArgumentOutOfRangeException(nameof(sourceKind), sourceKind, null),
+        };
+    }
+
+    private static AcaciaRendererAsset? LoadProjectCameraRenderer<T>(
+        AssetRef<T> rendererRef,
+        AcaciaRenderSourceKind sourceKind) where T : AcaciaRendererAsset
+    {
         if (rendererRef.IsEmpty)
             return null;
 
@@ -2218,7 +2405,7 @@ public static class AcaciaRenderPipeline
         {
             var error = handle.Error ?? "Unknown asset load failure.";
             throw new InvalidOperationException(
-                $"Project render pipeline renderer '{rendererRef}' failed to load: {error}");
+                $"Project render pipeline {sourceKind} renderer '{rendererRef}' failed to load: {error}");
         }
 
         return handle.Asset;

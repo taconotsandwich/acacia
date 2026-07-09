@@ -17,7 +17,8 @@ use acacia_node::NodeComponentRegistry;
 use crate::animation::{animator2d_tick_system, Animator2D};
 use crate::animator2d_serde::register_animator2d_descriptor;
 use crate::camera2d::{
-    sync_camera2d_projection_system, Camera2D, Camera2DSyncScratch, PixelsPerUnit, ScreenSize,
+    camera2d_sources_into, sync_camera2d_projection_system, Camera2D, Camera2DSyncScratch,
+    PixelsPerUnit, ScreenSize,
 };
 use crate::camera2d_serde::register_camera2d_descriptor;
 #[cfg(feature = "lighting-2d")]
@@ -87,6 +88,16 @@ impl Plugin for SpritePlugin {
         if app.world.get_resource::<Camera2DSyncScratch>().is_none() {
             app.add_resource(Camera2DSyncScratch::default());
         }
+        if app
+            .world
+            .get_resource::<acacia_render::CameraSourceProviders>()
+            .is_none()
+        {
+            app.add_resource(acacia_render::CameraSourceProviders::new());
+        }
+        app.world
+            .resource_mut::<acacia_render::CameraSourceProviders>()
+            .register(camera2d_sources_into);
         if app.world.get_resource::<ParallaxOffsetScratch>().is_none() {
             app.add_resource(ParallaxOffsetScratch::default());
         }
