@@ -2402,6 +2402,7 @@ component ComponentPickerButton inherits Rectangle {
         height: 100%;
         text: "Add Component";
         icon: Icons.plus;
+        prominent: true;
         tooltip: EditorBridge.component-options.length > 0 || EditorBridge.component-picker-needs-build
             ? "Add a component or script to the selected node"
             : "No attachable components";

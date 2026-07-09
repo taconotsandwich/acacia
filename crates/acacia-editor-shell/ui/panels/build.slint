@@ -140,6 +140,7 @@ export component BuildPanel inherits Rectangle {
             FlatButton {
                 text: "Build & Run";
                 icon: Icons.rocket-launch;
+                prominent: true;
                 enabled: EditorBridge.build-run-supported
                     && EditorBridge.build-targets.length > 0
                     && !EditorBridge.is-building

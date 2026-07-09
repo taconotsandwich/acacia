@@ -185,6 +185,7 @@ export component TasksPanel inherits Rectangle {
             if root.rows.length > 0: FlatButton {
                 icon: Icons.trash;
                 tooltip: "Remove completed, failed, and cancelled tasks";
+                destructive: true;
                 control-height: Theme.field-height;
                 clicked => {
                     root.clear-finished-jobs();

@@ -386,7 +386,6 @@ export component AppWindow inherits Window {
             FlatButton {
                 icon: Icons.refresh;
                 tooltip: "Refresh project list";
-                prominent: true;
                 clicked => {
                     root.refresh();
                 }
@@ -545,7 +544,6 @@ export component AppWindow inherits Window {
                     }
                     if root.create-mode: FlatButtonChrome {
                         text: "Cancel";
-                        prominent: true;
                         clicked => {
                             root.cancel-create-project();
                         }
@@ -571,7 +569,6 @@ export component AppWindow inherits Window {
                         icon: Icons.folder;
                         tooltip: "Reveal in Finder";
                         enabled: root.has-selection;
-                        prominent: true;
                         clicked => {
                             root.reveal-selected(root.selected-index);
                         }
@@ -581,7 +578,6 @@ export component AppWindow inherits Window {
                         tooltip: "Delete project";
                         enabled: root.has-selection;
                         destructive: true;
-                        prominent: true;
                         clicked => {
                             root.request-delete-selected(root.selected-index);
                         }
@@ -628,7 +624,6 @@ export component AppWindow inherits Window {
                     }
                     FlatButtonChrome {
                         text: "Cancel";
-                        prominent: true;
                         clicked => {
                             root.cancel-delete();
                         }
@@ -644,7 +639,6 @@ export component AppWindow inherits Window {
                         text: "Move to Trash";
                         icon: Icons.trash;
                         destructive: true;
-                        prominent: true;
                         clicked => {
                             root.confirm-delete-selected(root.selected-index);
                         }
@@ -687,7 +681,6 @@ export component AppWindow inherits Window {
                         icon: Icons.folder-open;
                         tooltip: "Browse for folder";
                         y: Theme.font-caption + Theme.spacing-loose;
-                        prominent: true;
                         clicked => {
                             root.browse-project-root();
                         }
@@ -876,7 +869,6 @@ export component AppWindow inherits Window {
                         icon: Icons.folder-open;
                         tooltip: "Browse for folder";
                         y: Theme.font-caption + Theme.spacing-loose;
-                        prominent: true;
                         clicked => {
                             root.browse-project-root();
                         }
@@ -907,7 +899,6 @@ export component AppWindow inherits Window {
                         icon: Icons.folder-open;
                         tooltip: "Browse for folder";
                         y: Theme.font-caption + Theme.spacing-loose;
-                        prominent: true;
                         clicked => {
                             root.browse-external-project();
                         }
@@ -916,7 +907,6 @@ export component AppWindow inherits Window {
                         text: "Add Existing";
                         icon: Icons.import;
                         y: Theme.font-caption + Theme.spacing-loose;
-                        prominent: true;
                         clicked => {
                             root.add-external-project(root.external-project-path);
                         }

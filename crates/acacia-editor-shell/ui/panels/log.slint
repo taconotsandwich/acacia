@@ -68,6 +68,7 @@ export component LogPanel inherits Rectangle {
                     FlatButton {
                         icon: Icons.trash;
                         tooltip: "Clear log";
+                        destructive: true;
                         control-height: Theme.field-height;
                         clicked => {
                             root.clear-log();

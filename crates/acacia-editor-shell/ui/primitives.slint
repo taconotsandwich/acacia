@@ -126,15 +126,17 @@ export component FlatButtonChrome inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> active: false;
     in property <length> control-height: Theme.icon-button-size;
-    // Opt-in resting affordance for standalone text-action buttons (e.g. the
-    // launcher's "New Project"/"Delete"/etc.), which otherwise read as static
-    // labels until hovered (N8). Default false keeps every existing
-    // icon-toolbar consumer byte-for-byte unchanged.
+    // Marks the container's single primary action (at most one per
+    // dialog/toolbar/footer, e.g. "Build & Run", "Create"), giving it a resting
+    // border + field-bg chip so it never reads as a static label until hovered
+    // (N8). Default false keeps every existing icon-toolbar consumer
+    // byte-for-byte unchanged.
     in property <bool> prominent: false;
-    // Opt-in danger styling for irreversible actions (e.g. the launcher's
-    // "Delete Project"). Tints the glyph and any visible border to the error
-    // color while enabled; disabled still reads as disabled, so it never fights
-    // the shared hover/active/pressed background logic below.
+    // Marks an action that discards user data (typically paired with the trash
+    // glyph, e.g. "Delete Project", "Clear log"). Tints the glyph and any
+    // visible border to the error color while enabled; disabled still reads as
+    // disabled, so it never fights the shared hover/active/pressed background
+    // logic below.
     in property <bool> destructive: false;
     // Icon glyph size. Defaults to the toolbar 16px; inheritors (e.g. the
     // inspector's RowStructureButton) shrink it for denser icon buttons.
