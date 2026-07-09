@@ -18,7 +18,6 @@ export global Icons {
     out property <image> step: @image-url("icons-png/forward.png");
     out property <image> save: @image-url("icons-png/arrow-down-tray.png");
     out property <image> undo: @image-url("icons-png/arrow-uturn-left.png");
-    out property <image> redo: @image-url("icons-png/arrow-uturn-right.png");
 
     // Tree / list disclosure + inspector fold.
     out property <image> chevron-right: @image-url("icons-png/chevron-right.png");
@@ -31,7 +30,6 @@ export global Icons {
     out property <image> rename: @image-url("icons-png/pencil-square.png");
     out property <image> trash: @image-url("icons-png/trash.png");
     out property <image> flag: @image-url("icons-png/flag.png");
-    out property <image> move-into: @image-url("icons-png/arrow-right-circle.png");
     out property <image> folder: @image-url("icons-png/folder.png");
     out property <image> import: @image-url("icons-png/folder-plus.png");
     out property <image> reimport: @image-url("icons-png/arrow-down-on-square.png");
@@ -69,6 +67,39 @@ export global Icons {
     // PointLight3D / SpotLight3D nodes, shared with the Node > Create > Light
     // menu entries.
     out property <image> light: @image-url("icons-png/light-bulb.png");
+
+    // Launcher project manager: add / remove a package row.
+    out property <image> plus-circle: @image-url("icons-png/plus-circle.png");
+    out property <image> minus-circle: @image-url("icons-png/minus-circle.png");
+    // Reload the launcher's project list. Same vendored Heroicon as the `rotate`
+    // tool glyph (arrow-path), registered under a refresh name so the launcher's
+    // Refresh button reads clearly.
+    out property <image> refresh: @image-url("icons-png/arrow-path.png");
+
+    // Viewport zoom-out control.
+    out property <image> minus: @image-url("icons-png/minus.png");
+
+    // Browse-for-folder buttons (project / asset path pickers).
+    out property <image> folder-open: @image-url("icons-png/folder-open.png");
+
+    // Asset preview modes: single-frame camera capture vs. layered stack.
+    out property <image> camera: @image-url("icons-png/camera.png");
+    out property <image> square-2-stack: @image-url("icons-png/square-2-stack.png");
+
+    // Viewport HUD / profiler toggles.
+    out property <image> chart-bar: @image-url("icons-png/chart-bar.png"); // game-view stats readout
+    out property <image> video-camera: @image-url("icons-png/video-camera.png"); // profiler recording toggle + VideoClip asset kind
+    out property <image> signal: @image-url("icons-png/signal.png"); // profiler follow-live toggle
+
+    // Build menu: compile the project, or compile and run it.
+    out property <image> wrench-screwdriver: @image-url("icons-png/wrench-screwdriver.png"); // Build
+    out property <image> rocket-launch: @image-url("icons-png/rocket-launch.png"); // Build & Run
+
+    // UI document authoring: assign stable element ids.
+    out property <image> identification: @image-url("icons-png/identification.png");
+
+    // Timeline track mute readout.
+    out property <image> speaker-x-mark: @image-url("icons-png/speaker-x-mark.png");
 
     // Resolve an `asset_kind_icon` (or hierarchy `icon_token`) to its vendored
     // image. Kept as a pure function so the token classification stays
