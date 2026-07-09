@@ -1,5 +1,5 @@
-use acacia_physics::queries::QueryShape;
-use acacia_physics::PhysicsWorld;
+use acacia_physics3d::queries::QueryShape3D;
+use acacia_physics3d::PhysicsWorld3D;
 use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3};
 use glam::Quat;
 
@@ -50,13 +50,13 @@ pub unsafe extern "C" fn acacia_physics_spherecast(
         return FfiBool::FALSE;
     }
 
-    let shape = QueryShape::Sphere { radius };
+    let shape = QueryShape3D::Sphere { radius };
     let result = super::with_world(|world| {
         let query = match physics_query_filter(world, query) {
             Ok(value) => value,
             Err(_) => return None,
         };
-        world.get_resource::<PhysicsWorld>()?.shapecast_query(
+        world.get_resource::<PhysicsWorld3D>()?.shapecast_query(
             &shape,
             origin,
             Quat::IDENTITY,
@@ -120,14 +120,14 @@ pub unsafe extern "C" fn acacia_physics_boxcast(
         return FfiBool::FALSE;
     }
 
-    let shape = QueryShape::Box { half_extents };
+    let shape = QueryShape3D::Box { half_extents };
     let result = super::with_world(|world| {
         let query = match physics_query_filter(world, query) {
             Ok(value) => value,
             Err(_) => return None,
         };
         world
-            .get_resource::<PhysicsWorld>()?
+            .get_resource::<PhysicsWorld3D>()?
             .shapecast_query(&shape, center, rotation, direction, max_dist, query)
     });
 
@@ -183,7 +183,7 @@ pub unsafe extern "C" fn acacia_physics_capsulecast(
     }
 
     let (center, half_height, rotation) = capsule_pose(point_a, point_b);
-    let shape = QueryShape::Capsule {
+    let shape = QueryShape3D::Capsule {
         half_height,
         radius,
     };
@@ -193,7 +193,7 @@ pub unsafe extern "C" fn acacia_physics_capsulecast(
             Err(_) => return None,
         };
         world
-            .get_resource::<PhysicsWorld>()?
+            .get_resource::<PhysicsWorld3D>()?
             .shapecast_query(&shape, center, rotation, direction, max_dist, query)
     });
 

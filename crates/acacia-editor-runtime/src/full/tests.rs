@@ -8,7 +8,7 @@ use acacia_loader::Handle;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_material::MaterialStore;
 use acacia_node::create_node;
-use acacia_physics::{Collider, Rigidbody3D};
+use acacia_physics3d::{Collider3D, Rigidbody3D};
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 use uuid::Uuid;
@@ -23,7 +23,7 @@ fn falling_body_world(start_y: f32) -> NodeFile {
     let entity = create_node(&mut app.world, acacia_node::NodeDimension::D3);
     app.world.assign_id(entity);
     app.world.add_component(entity, Rigidbody3D::default());
-    app.world.add_component(entity, Collider::sphere(0.5));
+    app.world.add_component(entity, Collider3D::sphere(0.5));
     if let Some(transform) = app.world.get_component_mut::<LocalTransform3D>(entity) {
         transform.position.y = start_y;
     }

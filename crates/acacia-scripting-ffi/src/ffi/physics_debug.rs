@@ -1,4 +1,4 @@
-use acacia_physics::{PhysicsDebugConfig, PhysicsDebugFlags};
+use acacia_physics3d::{PhysicsDebugConfig3D, PhysicsDebugFlags3D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::StatusCode;
@@ -6,7 +6,7 @@ use acacia_scripting_core::StatusCode;
 #[no_mangle]
 pub extern "C" fn acacia_physics_debug_set_enabled(enabled: u8) -> StatusCode {
     match with_world_mut(
-        |world| match world.get_resource_mut::<PhysicsDebugConfig>() {
+        |world| match world.get_resource_mut::<PhysicsDebugConfig3D>() {
             Some(config) => {
                 config.enabled = enabled != 0;
                 StatusCode::Ok
@@ -28,9 +28,9 @@ pub extern "C" fn acacia_physics_debug_set_enabled(enabled: u8) -> StatusCode {
 #[no_mangle]
 pub extern "C" fn acacia_physics_debug_set_flags(flags: u32) -> StatusCode {
     match with_world_mut(
-        |world| match world.get_resource_mut::<PhysicsDebugConfig>() {
+        |world| match world.get_resource_mut::<PhysicsDebugConfig3D>() {
             Some(config) => {
-                config.flags = PhysicsDebugFlags::from_bits_truncate(flags);
+                config.flags = PhysicsDebugFlags3D::from_bits_truncate(flags);
                 StatusCode::Ok
             }
             None => {
@@ -72,18 +72,18 @@ mod tests {
     #[test]
     fn set_enabled_with_resource() {
         let mut world = World::new();
-        world.insert_resource(PhysicsDebugConfig::default());
+        world.insert_resource(PhysicsDebugConfig3D::default());
         set_world_ptr(&mut world as *mut World);
 
-        assert!(!world.resource::<PhysicsDebugConfig>().enabled);
+        assert!(!world.resource::<PhysicsDebugConfig3D>().enabled);
 
         let status = acacia_physics_debug_set_enabled(1);
         assert_eq!(status, StatusCode::Ok);
-        assert!(world.resource::<PhysicsDebugConfig>().enabled);
+        assert!(world.resource::<PhysicsDebugConfig3D>().enabled);
 
         let status = acacia_physics_debug_set_enabled(0);
         assert_eq!(status, StatusCode::Ok);
-        assert!(!world.resource::<PhysicsDebugConfig>().enabled);
+        assert!(!world.resource::<PhysicsDebugConfig3D>().enabled);
 
         clear_world_ptr();
     }
@@ -91,18 +91,18 @@ mod tests {
     #[test]
     fn set_flags_with_resource() {
         let mut world = World::new();
-        world.insert_resource(PhysicsDebugConfig::default());
+        world.insert_resource(PhysicsDebugConfig3D::default());
         set_world_ptr(&mut world as *mut World);
 
         let flags_bits =
-            (PhysicsDebugFlags::COLLIDER_SHAPES | PhysicsDebugFlags::CONTACT_POINTS).bits();
+            (PhysicsDebugFlags3D::COLLIDER_SHAPES | PhysicsDebugFlags3D::CONTACT_POINTS).bits();
         let status = acacia_physics_debug_set_flags(flags_bits);
         assert_eq!(status, StatusCode::Ok);
 
-        let config = world.resource::<PhysicsDebugConfig>();
-        assert!(config.flags.contains(PhysicsDebugFlags::COLLIDER_SHAPES));
-        assert!(config.flags.contains(PhysicsDebugFlags::CONTACT_POINTS));
-        assert!(!config.flags.contains(PhysicsDebugFlags::JOINT_ANCHORS));
+        let config = world.resource::<PhysicsDebugConfig3D>();
+        assert!(config.flags.contains(PhysicsDebugFlags3D::COLLIDER_SHAPES));
+        assert!(config.flags.contains(PhysicsDebugFlags3D::CONTACT_POINTS));
+        assert!(!config.flags.contains(PhysicsDebugFlags3D::JOINT_ANCHORS));
 
         clear_world_ptr();
     }

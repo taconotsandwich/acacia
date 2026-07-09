@@ -31,12 +31,12 @@ runtime-render = [
 # 3D physics collider + rigidbody wiring (heightfield collider sync from
 # streamed tiles). Off by default so enabling only the `acacia-render3d`
 # engine package (3D rendering, which terrain requires) does not drag in
-# `acacia-physics`; the `acacia-physics3d` engine package weakly re-enables
+# `acacia-physics3d`; the `acacia-physics3d` engine package weakly re-enables
 # this feature when both 3D rendering and 3D physics are selected. Mirrors
 # the `acacia-tilemap` crate's own `physics-2d = ["dep:acacia-physics2d"]`
 # gate. Implies `runtime`: `physics.rs` sits on `crate::data` /
 # `crate::components` (the CPU core), not on anything render-only.
-physics-3d = ["dep:acacia-physics", "runtime"]
+physics-3d = ["dep:acacia-physics3d", "runtime"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
@@ -47,7 +47,7 @@ acacia-gpu = { path = "../acacia-gpu", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-node = { path = "../acacia-node", optional = true }
-acacia-physics = { path = "../acacia-physics", optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 bytemuck = { workspace = true, optional = true }
 lz4_flex.workspace = true

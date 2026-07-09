@@ -9,7 +9,7 @@ use acacia_scripting_core::{FfiJoint, FfiJointType, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<acacia_physics::Joint>("Joint");
+    world.register_component::<acacia_physics3d::Joint3D>("Joint");
     world
 }
 
@@ -72,9 +72,9 @@ fn deferred_joint_reads_through_and_flushes() {
     );
     assert_eq!(out.max_limit, 5.0);
 
-    match world.get_component::<acacia_physics::Joint>(e) {
-        Some(acacia_physics::Joint {
-            joint_type: acacia_physics::JointType::Rope { max_distance, .. },
+    match world.get_component::<acacia_physics3d::Joint3D>(e) {
+        Some(acacia_physics3d::Joint3D {
+            joint_type: acacia_physics3d::JointType3D::Rope { max_distance, .. },
             ..
         }) => assert_eq!(*max_distance, 1.0),
         other => panic!("expected live rope joint before flush, got {other:?}"),
@@ -84,9 +84,9 @@ fn deferred_joint_reads_through_and_flushes() {
     exit_deferred();
     crate::domain_commands::flush_domain_commands(&mut world);
 
-    match world.get_component::<acacia_physics::Joint>(e) {
-        Some(acacia_physics::Joint {
-            joint_type: acacia_physics::JointType::Rope { max_distance, .. },
+    match world.get_component::<acacia_physics3d::Joint3D>(e) {
+        Some(acacia_physics3d::Joint3D {
+            joint_type: acacia_physics3d::JointType3D::Rope { max_distance, .. },
             ..
         }) => assert_eq!(*max_distance, 5.0),
         other => panic!("expected flushed rope joint, got {other:?}"),

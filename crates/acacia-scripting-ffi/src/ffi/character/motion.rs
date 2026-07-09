@@ -1,4 +1,4 @@
-use acacia_physics::CharacterMotionBuffer;
+use acacia_physics3d::CharacterMotionBuffer3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -18,7 +18,7 @@ pub extern "C" fn acacia_character_controller3d_move(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource_mut::<CharacterMotionBuffer>() {
+        match world.get_resource_mut::<CharacterMotionBuffer3D>() {
             Some(buffer) => {
                 buffer.add_motion(e, glam::Vec3::new(x, y, z));
                 StatusCode::Ok

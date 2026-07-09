@@ -1,4 +1,4 @@
-use acacia_physics::{OverlapHit, PhysicsWorld};
+use acacia_physics3d::{OverlapHit3D, PhysicsWorld3D};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3};
 
 use super::{
@@ -6,7 +6,7 @@ use super::{
     require_positive_vec3, validate_query, vec3_from_ffi_checked, FfiPhysicsQuery,
 };
 
-fn copy_overlaps_to_buf(hits: Vec<OverlapHit>, out_buf: *mut FfiEntity, buf_len: i32) -> i32 {
+fn copy_overlaps_to_buf(hits: Vec<OverlapHit3D>, out_buf: *mut FfiEntity, buf_len: i32) -> i32 {
     let count = hits.len().min(buf_len as usize);
     for (i, hit) in hits.into_iter().take(count).enumerate() {
         unsafe {
@@ -55,7 +55,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_sphere(
             Err(_) => return None,
         };
         world
-            .get_resource::<PhysicsWorld>()
+            .get_resource::<PhysicsWorld3D>()
             .map(|pw| pw.overlap_sphere_query(center, radius, query))
     });
 
@@ -109,7 +109,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_box(
             Err(_) => return None,
         };
         world
-            .get_resource::<PhysicsWorld>()
+            .get_resource::<PhysicsWorld3D>()
             .map(|pw| pw.overlap_box_query(center, half_extents, rotation, query))
     });
 
@@ -162,7 +162,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_capsule(
             Err(_) => return None,
         };
         world
-            .get_resource::<PhysicsWorld>()
+            .get_resource::<PhysicsWorld3D>()
             .map(|pw| pw.overlap_capsule_query(center, half_height, radius, rotation, query))
     });
 
@@ -206,7 +206,7 @@ pub unsafe extern "C" fn acacia_physics_point_inside(
             Err(_) => return None,
         };
         world
-            .get_resource::<PhysicsWorld>()
+            .get_resource::<PhysicsWorld3D>()
             .map(|pw| pw.point_inside(point, query.layer_mask))
     });
 

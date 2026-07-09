@@ -6,7 +6,7 @@ use acacia_editor_play::PlayError;
     feature = "editor-package-acacia-physics2d",
     feature = "editor-package-acacia-physics3d"
 ))]
-use acacia_physics::PhysicsPlugin;
+use acacia_physics3d::Physics3DPlugin;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 
 /// Load a project manifest for editor play, treating missing manifests as empty
@@ -40,7 +40,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
         feature = "editor-package-acacia-physics3d"
     ))]
     if packages.contains("acacia-physics2d") || packages.contains("acacia-physics3d") {
-        _app.add_plugin(PhysicsPlugin);
+        _app.add_plugin(Physics3DPlugin);
     }
     #[cfg(all(
         feature = "editor-package-acacia-animation",

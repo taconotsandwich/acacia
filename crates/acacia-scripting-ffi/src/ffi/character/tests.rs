@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ecs::world::World;
-use acacia_physics::{CharacterController3D, CharacterMotionBuffer};
+use acacia_physics3d::{CharacterController3D, CharacterMotionBuffer3D};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
@@ -8,7 +8,7 @@ use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<CharacterController3D>("CharacterController3D");
-    world.insert_resource(CharacterMotionBuffer::new());
+    world.insert_resource(CharacterMotionBuffer3D::new());
     world
 }
 
@@ -24,7 +24,7 @@ fn character_move_queues_motion() {
     let status = acacia_character_controller3d_move(entity, 1.0, 2.0, 3.0);
     assert_eq!(status, StatusCode::Ok);
 
-    let buffer = world.get_resource::<CharacterMotionBuffer>().unwrap();
+    let buffer = world.get_resource::<CharacterMotionBuffer3D>().unwrap();
     assert_eq!(buffer.len(), 1);
 
     clear_world_ptr();

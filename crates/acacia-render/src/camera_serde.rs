@@ -469,7 +469,7 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
 /// Mark a `U32` field as a 32-bit layer bitmask so the inspector renders the
 /// layer-mask checklist (decoding authored layer names, and "All"/"None"
 /// summaries) instead of a raw integer -- mirrors
-/// `acacia_physics::node_descriptors::layer_mask_field`.
+/// `acacia_physics3d::node_descriptors::layer_mask_field`.
 fn culling_mask_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
     let mut descriptor = desc::FieldDescriptor::new(name, display_name, desc::FieldType::U32);
     descriptor

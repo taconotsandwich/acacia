@@ -24,7 +24,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get_velocity(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource::<acacia_physics::PhysicsWorld>() {
+        match world.get_resource::<acacia_physics3d::PhysicsWorld3D>() {
             Some(pw) => match pw.get_velocity(e) {
                 Some(v) => {
                     unsafe { *out = FfiVec3::from(v) };
@@ -83,7 +83,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set_velocity(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
+        match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
             Some(pw) => {
                 pw.set_velocity(e, v);
                 StatusCode::Ok
@@ -122,7 +122,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get_angular_velocity(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource::<acacia_physics::PhysicsWorld>() {
+        match world.get_resource::<acacia_physics3d::PhysicsWorld3D>() {
             Some(pw) => match pw.get_angular_velocity(e) {
                 Some(v) => {
                     unsafe { *out = FfiVec3::from(v) };
@@ -181,7 +181,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set_angular_velocity(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
+        match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
             Some(pw) => {
                 pw.set_angular_velocity(e, v);
                 StatusCode::Ok
@@ -234,7 +234,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_move_position(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
+        match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
             Some(pw) => {
                 if pw.lookup_body(e).is_none() {
                     set_last_error("entity has no physics body");
@@ -291,7 +291,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_move_rotation(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
+        match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
             Some(pw) => {
                 if pw.lookup_body(e).is_none() {
                     set_last_error("entity has no physics body");

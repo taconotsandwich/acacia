@@ -36,14 +36,14 @@ use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::{Active, EventWriter, GlobalTransform3D, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
-#[cfg(feature = "physics-3d")]
-use acacia_physics::queries::{PhysicsQueryFilter, QueryTriggerMode};
-#[cfg(feature = "physics-3d")]
-use acacia_physics::PhysicsWorld;
 #[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 use acacia_physics2d::{
     PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, World2DId,
 };
+#[cfg(feature = "physics-3d")]
+use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
+#[cfg(feature = "physics-3d")]
+use acacia_physics3d::PhysicsWorld3D;
 use glam::{Vec2, Vec3};
 
 use crate::budget::{should_simulate_while_culled, VfxBudget};
@@ -151,7 +151,7 @@ where
 
 #[cfg(feature = "physics-3d")]
 struct PhysicsCollisionProvider3D<'a> {
-    world: &'a PhysicsWorld,
+    world: &'a PhysicsWorld3D,
 }
 
 #[cfg(feature = "physics-3d")]
@@ -166,9 +166,9 @@ impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
             prev,
             delta,
             max_distance,
-            PhysicsQueryFilter {
+            PhysicsQueryFilter3D {
                 layer_mask: layers,
-                trigger_mode: QueryTriggerMode::Collide,
+                trigger_mode: QueryTriggerMode3D::Collide,
                 hit_backfaces: false,
                 ignore_entity: None,
             },
@@ -646,7 +646,7 @@ pub fn particle_simulate_3d(
     mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform3D), Active>,
     time: Option<Res<'_, Time>>,
     server: Option<Res<'_, AssetServer>>,
-    #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld>>,
+    #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld3D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
     mut mesh_cache: ResMut<'_, crate::shape::MeshSampleDataCache>,
     mut death_writer: EventWriter<'_, ParticleDeathEvent>,

@@ -4,14 +4,16 @@ use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 
-#[cfg(feature = "acacia-physics3d")]
-use acacia_physics::events::{CollisionEvent, CollisionEventKind, TriggerEvent, TriggerEventKind};
-#[cfg(feature = "acacia-physics3d")]
-use acacia_physics::PhysicsWorld;
 #[cfg(feature = "acacia-physics2d")]
 use acacia_physics2d::{
     CollisionEvent2D, CollisionEventKind2D, PhysicsWorlds2D, TriggerEvent2D, TriggerEventKind2D,
 };
+#[cfg(feature = "acacia-physics3d")]
+use acacia_physics3d::events::{
+    CollisionEvent3D, CollisionEventKind3D, TriggerEvent3D, TriggerEventKind3D,
+};
+#[cfg(feature = "acacia-physics3d")]
+use acacia_physics3d::PhysicsWorld3D;
 
 #[cfg(feature = "acacia-physics2d")]
 use super::FfiContactPoint2D;
@@ -19,11 +21,11 @@ use super::FfiContactPoint2D;
 use super::FfiContactPoint3D;
 
 #[cfg(feature = "acacia-physics3d")]
-pub(super) fn collision_event_kind_3d_to_u8(kind: CollisionEventKind) -> u8 {
+pub(super) fn collision_event_kind_3d_to_u8(kind: CollisionEventKind3D) -> u8 {
     match kind {
-        CollisionEventKind::Enter => 0,
-        CollisionEventKind::Stay => 1,
-        CollisionEventKind::Exit => 2,
+        CollisionEventKind3D::Enter => 0,
+        CollisionEventKind3D::Stay => 1,
+        CollisionEventKind3D::Exit => 2,
     }
 }
 
@@ -37,11 +39,11 @@ pub(super) fn collision_event_kind_2d_to_u8(kind: CollisionEventKind2D) -> u8 {
 }
 
 #[cfg(feature = "acacia-physics3d")]
-pub(super) fn trigger_event_kind_3d_to_u8(kind: TriggerEventKind) -> u8 {
+pub(super) fn trigger_event_kind_3d_to_u8(kind: TriggerEventKind3D) -> u8 {
     match kind {
-        TriggerEventKind::Enter => 0,
-        TriggerEventKind::Stay => 1,
-        TriggerEventKind::Exit => 2,
+        TriggerEventKind3D::Enter => 0,
+        TriggerEventKind3D::Stay => 1,
+        TriggerEventKind3D::Exit => 2,
     }
 }
 
@@ -92,7 +94,7 @@ pub fn dispatch_collision_events_3d(world: &mut World) {
         return;
     };
 
-    let events: Vec<CollisionEvent> = match world.get_resource_mut::<PhysicsWorld>() {
+    let events: Vec<CollisionEvent3D> = match world.get_resource_mut::<PhysicsWorld3D>() {
         Some(pw) => pw.drain_collision_events(),
         None => return,
     };
@@ -295,7 +297,7 @@ pub fn dispatch_trigger_events_3d(world: &mut World) {
         return;
     };
 
-    let events: Vec<TriggerEvent> = match world.get_resource_mut::<PhysicsWorld>() {
+    let events: Vec<TriggerEvent3D> = match world.get_resource_mut::<PhysicsWorld3D>() {
         Some(pw) => pw.drain_trigger_events(),
         None => return,
     };

@@ -12,7 +12,7 @@
 //!
 //! - **Physics-only** ([`RuntimePlayBackend::build_app`]): the node runtime plus
 //!   physics, no window/render and no C#. Physics steps at a fixed internal
-//!   timestep (`PhysicsConfig::fixed_timestep`), and with no `FixedTimestep`
+//!   timestep (`Physics3DConfig::fixed_timestep`), and with no `FixedTimestep`
 //!   resource installed the scheduler runs the `FixedUpdate` phase exactly once
 //!   per frame (see `acacia_ecs::schedule::Schedule::run_fixed_update`). One
 //!   [`step`](PlayModeBackend::step) therefore advances the simulation by one

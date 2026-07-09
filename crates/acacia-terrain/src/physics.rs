@@ -11,28 +11,28 @@
 //! - [`TerrainCollider`]: marker component placed on a [`TerrainTile`]
 //!   entity once its collider is in the physics world. Replaces the
 //!   spec's `rapier3d::ColliderHandle` field with a typed marker —
-//!   the actual `Collider` is the existing
-//!   [`acacia_physics::Collider`] component on the same entity, so
+//!   the actual `Collider3D` is the existing
+//!   [`acacia_physics3d::Collider3D`] component on the same entity, so
 //!   the standard `acacia-physics` insert/remove plumbing handles
 //!   collider lifecycle.
 //! - [`create_terrain_collider`]: pure function turning a
 //!   [`TerrainTileData`] + parent terrain geometry into a
-//!   [`Collider::Heightfield`]. Decodes the tile's heightmap blob
+//!   [`Collider3D::Heightfield`]. Decodes the tile's heightmap blob
 //!   (R16Unorm or R32Float), reshapes into Rapier's row-major
 //!   `Vec<Vec<f32>>`, and substitutes [`HOLE_SENTINEL_HEIGHT`] for
 //!   any vertex flagged in the hole mask.
 //! - [`sync_terrain_colliders_system`]: ECS system. For every
 //!   `TerrainTile` whose state is `Active`, ensures it carries a
-//!   [`acacia_physics::Collider::Heightfield`] + [`TerrainCollider`]
-//!   marker, plus a [`acacia_physics::ColliderProps`] (carrying the
+//!   [`acacia_physics3d::Collider3D::Heightfield`] + [`TerrainCollider`]
+//!   marker, plus a [`acacia_physics3d::ColliderProps3D`] (carrying the
 //!   per-terrain friction + restitution) and a
-//!   [`acacia_physics::Layers`] (carrying the per-terrain
+//!   [`acacia_physics3d::Layers3D`] (carrying the per-terrain
 //!   collision-group membership). For tiles whose state transitions
 //!   away from `Active`, removes all four. When an authoring stroke
 //!   ends (the upload system clears a non-empty `dirty_region` and
 //!   latches [`TerrainTile::pending_collider_rebuild`]), the system
 //!   re-decodes the heightmap and atomically replaces the existing
-//!   `Collider` so the physics surface tracks the visible mesh —
+//!   `Collider3D` so the physics surface tracks the visible mesh —
 //!   per spec §7 line ~717 ("rebuilt from the modified heightmap on
 //!   mouse-up").
 //!
@@ -44,7 +44,7 @@ use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_ecs::Component;
 use acacia_ecs::LocalTransform3D;
-use acacia_physics::{Collider, ColliderProps, Layers, PhysicsMaterial};
+use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D, PhysicsMaterial3D};
 use glam::{Quat, UVec2, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -76,7 +76,7 @@ pub fn resolve_collision_resolution(requested: u32, source_resolution: u32) -> u
         // Defensive: every legal `TerrainTileData` carries a `HoleMask`
         // bounded to `1..=MAX_RESOLUTION`, so this branch is unreachable
         // in practice. Returning `0` here would propagate into the
-        // `Collider::heightfield` allocation; returning `1` keeps the
+        // `Collider3D::heightfield` allocation; returning `1` keeps the
         // shape non-degenerate.
         return 1;
     }
@@ -91,7 +91,7 @@ pub fn resolve_collision_resolution(requested: u32, source_resolution: u32) -> u
 ///
 /// The spec models this as carrying a `rapier3d::ColliderHandle`
 /// directly; we delegate handle storage to the existing
-/// [`acacia_physics::Collider`] component on the same entity, so this
+/// [`acacia_physics3d::Collider3D`] component on the same entity, so this
 /// type is a zero-sized marker. Presence of the marker means "this
 /// tile's collider has been registered in the physics world"; the
 /// streaming/physics sync system uses it to detect first-time
@@ -99,7 +99,7 @@ pub fn resolve_collision_resolution(requested: u32, source_resolution: u32) -> u
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component, Serialize, Deserialize)]
 pub struct TerrainCollider;
 
-/// Build a [`Collider::Heightfield`] from a tile's heightmap + hole
+/// Build a [`Collider3D::Heightfield`] from a tile's heightmap + hole
 /// mask. The resulting collider sits at the tile's world-XZ origin
 /// and extends `tile_world_size` metres on each side; Y heights are
 /// world units (already remapped from R16Unorm via `height_range`).
@@ -135,7 +135,7 @@ pub fn create_terrain_collider(
     height_range: (f32, f32),
     format: HeightmapFormat,
     collision_resolution: u32,
-) -> Collider {
+) -> Collider3D {
     let heights = decode_height_grid(tile, format, height_range, collision_resolution);
     // Rapier scales the heightfield by `scale.x / (cols - 1)` on X and
     // `scale.z / (rows - 1)` on Z; supplying `tile_world_size` for
@@ -145,42 +145,42 @@ pub fn create_terrain_collider(
     // still covers the same `tile_world_size x tile_world_size` patch
     // of world, just with fewer vertices, so Rapier's per-cell math
     // widens to match.
-    Collider::heightfield(heights, Vec3::new(tile_world_size, 1.0, tile_world_size))
+    Collider3D::heightfield(heights, Vec3::new(tile_world_size, 1.0, tile_world_size))
 }
 
-/// Build the [`ColliderProps`] + [`Layers`] components the
+/// Build the [`ColliderProps3D`] + [`Layers3D`] components the
 /// physics-sync system reads when it inserts a tile collider into
 /// Rapier. Spec §7 `[physics]` block: the per-terrain `friction`,
 /// `restitution`, and `collision_groups_membership` values land on
 /// these components so the existing
-/// [`acacia_physics::systems::physics_sync`] path picks them up via
+/// [`acacia_physics3d::systems::physics_sync`] path picks them up via
 /// the same `build_rapier_collider` pipeline used by every other
 /// collider in the engine.
 ///
 /// `TerrainData::collision_groups_filter` is intentionally NOT
 /// forwarded to a per-collider override here — the existing
 /// physics filter pipeline is project-wide
-/// [`acacia_physics::CollisionMatrix`]; the per-terrain `filter`
+/// [`acacia_physics3d::CollisionMatrix3D`]; the per-terrain `filter`
 /// field is preserved on [`TerrainData`] for asset round-tripping
 /// (and for the C# mirror) but the project-wide matrix is what
 /// actually filters at runtime. Wiring a per-collider filter
-/// override would require extending `Layers`, which is out of scope
+/// override would require extending `Layers3D`, which is out of scope
 /// for this slice.
-pub fn create_terrain_physics_props(data: &TerrainData) -> (ColliderProps, Layers) {
-    let props = ColliderProps {
-        material: PhysicsMaterial {
+pub fn create_terrain_physics_props(data: &TerrainData) -> (ColliderProps3D, Layers3D) {
+    let props = ColliderProps3D {
+        material: PhysicsMaterial3D {
             friction: data.friction,
             restitution: data.restitution,
-            ..PhysicsMaterial::default()
+            ..PhysicsMaterial3D::default()
         },
-        ..ColliderProps::default()
+        ..ColliderProps3D::default()
     };
-    let layers = Layers::from_bits(data.collision_groups_membership);
+    let layers = Layers3D::from_bits(data.collision_groups_membership);
     (props, layers)
 }
 
 /// Decode the tile's heightmap blob into a row-major `Vec<Vec<f32>>`
-/// the `Collider::Heightfield` shape expects. Hole vertices become
+/// the `Collider3D::Heightfield` shape expects. Hole vertices become
 /// [`HOLE_SENTINEL_HEIGHT`].
 ///
 /// When `collision_resolution` resolves to a value smaller than the
@@ -233,7 +233,7 @@ fn decode_height_grid(
 }
 
 /// ECS sync system: for each `TerrainTile` whose state is `Active`,
-/// ensure a `Collider::Heightfield` + `TerrainCollider` marker are
+/// ensure a `Collider3D::Heightfield` + `TerrainCollider` marker are
 /// present. For tiles whose state is anything else, remove both.
 ///
 /// The system needs the parent [`Terrain`] component to pick up the
@@ -262,22 +262,22 @@ enum ColliderActionKind {
     /// would sit at world origin — fine for a 1-tile terrain, broken
     /// for anything else.
     ///
-    /// The [`ColliderProps`] + [`Layers`] are populated from the
+    /// The [`ColliderProps3D`] + [`Layers3D`] are populated from the
     /// parent terrain's [`TerrainData::friction`],
     /// [`TerrainData::restitution`], and
     /// [`TerrainData::collision_groups_membership`] — the
     /// `physics_sync` system reads them when it inserts the Rapier
     /// collider so the per-terrain physics material lands on the
     /// actual collision shape.
-    Insert(Collider, Vec3, ColliderProps, Layers),
+    Insert(Collider3D, Vec3, ColliderProps3D, Layers3D),
     /// Re-decode the heightmap and overwrite the existing
-    /// [`Collider`] in place. Emitted when the upload system has
+    /// [`Collider3D`] in place. Emitted when the upload system has
     /// just cleared a `dirty_region` on an `Active` tile (i.e. an
     /// authoring stroke ended). The `LocalTransform3D`,
-    /// [`ColliderProps`], [`Layers`], and [`TerrainCollider`]
+    /// [`ColliderProps3D`], [`Layers3D`], and [`TerrainCollider`]
     /// marker are left untouched so other systems observing the
     /// tile do not see a transient teardown.
-    Rebuild(Collider),
+    Rebuild(Collider3D),
     /// Stroke-end latch is set but the rebuild inputs are no longer
     /// resolvable (handle evicted, parent missing, terrain data
     /// dropped). Clear the latch anyway so the persistence side
@@ -370,7 +370,7 @@ fn build_collider_for_tile(
     world: &World,
     tile_entity: Entity,
     tile: &TerrainTile,
-) -> Option<(Collider, Vec3, ColliderProps, Layers)> {
+) -> Option<(Collider3D, Vec3, ColliderProps3D, Layers3D)> {
     // Walk up to the parent Terrain to get tile_world_size + format.
     let parent_entity = world
         .get_component::<acacia_ecs::hierarchy::Parent>(tile_entity)
@@ -407,7 +407,7 @@ fn create_terrain_collider_from_arcs(
     tile_data: &TerrainTileData,
     terrain_data: &TerrainData,
     collision_resolution: u32,
-) -> Collider {
+) -> Collider3D {
     create_terrain_collider(
         tile_data,
         terrain_data.tile_world_size,
@@ -447,7 +447,7 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
             // existing component of the same type, so in-flight
             // physics queries observe either the pre-edit or the
             // post-edit collider — never a partially-initialised
-            // shape. ColliderProps / Layers / LocalTransform3D /
+            // shape. ColliderProps3D / Layers3D / LocalTransform3D /
             // TerrainCollider marker are reused as-is (none of
             // them change on an edit).
             world.add_component(action.entity, collider);
@@ -468,9 +468,9 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
             }
         }
         ColliderActionKind::Remove => {
-            let _ = world.remove_component::<Collider>(action.entity);
-            let _ = world.remove_component::<ColliderProps>(action.entity);
-            let _ = world.remove_component::<Layers>(action.entity);
+            let _ = world.remove_component::<Collider3D>(action.entity);
+            let _ = world.remove_component::<ColliderProps3D>(action.entity);
+            let _ = world.remove_component::<Layers3D>(action.entity);
             let _ = world.remove_component::<TerrainCollider>(action.entity);
             // LocalTransform3D stays — it's a generic position
             // component the scene system may have wired elsewhere.
@@ -551,7 +551,7 @@ mod tests {
         let collider =
             create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 5);
         match collider {
-            Collider::Heightfield { heights, scale } => {
+            Collider3D::Heightfield { heights, scale } => {
                 assert_eq!(heights.len(), 5);
                 for row in &heights {
                     assert_eq!(row.len(), 5);
@@ -570,7 +570,7 @@ mod tests {
         let tile = ramp_tile_r16(5);
         let collider =
             create_terrain_collider(&tile, 100.0, (0.0, 100.0), HeightmapFormat::R16Unorm, 5);
-        let Collider::Heightfield { heights, .. } = collider else {
+        let Collider3D::Heightfield { heights, .. } = collider else {
             panic!("expected Heightfield");
         };
         // Each row should be strictly increasing in X.
@@ -592,7 +592,7 @@ mod tests {
         tile.hole_mask.set_hole(2, 1, true).unwrap();
         let collider =
             create_terrain_collider(&tile, 100.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 4);
-        let Collider::Heightfield { heights, .. } = collider else {
+        let Collider3D::Heightfield { heights, .. } = collider else {
             panic!("expected Heightfield");
         };
         assert_eq!(heights[1][2], HOLE_SENTINEL_HEIGHT);
@@ -603,7 +603,7 @@ mod tests {
 
     /// Phase Gate failure-mode test (spec §15 line 1909): a tile with
     /// every vertex a hole produces an all-sentinel HeightField and
-    /// Collider::heightfield does not panic.
+    /// Collider3D::heightfield does not panic.
     #[test]
     fn all_holes_produces_all_sentinel_heights_without_panic() {
         let mut tile = build_tile(8, HeightmapFormat::R16Unorm);
@@ -614,7 +614,7 @@ mod tests {
         }
         let collider =
             create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 8);
-        let Collider::Heightfield { heights, scale } = collider else {
+        let Collider3D::Heightfield { heights, scale } = collider else {
             panic!("expected Heightfield");
         };
         assert_eq!(heights.len(), 8);
@@ -649,7 +649,7 @@ mod tests {
             HeightmapFormat::R32Float,
             resolution,
         );
-        let Collider::Heightfield { heights, .. } = collider else {
+        let Collider3D::Heightfield { heights, .. } = collider else {
             panic!("expected Heightfield");
         };
         // R32Float values pass through sample_height_nearest unmodified
@@ -675,7 +675,7 @@ mod tests {
         };
         let collider =
             create_terrain_collider(&tile, 64.0, (-10.0, 10.0), HeightmapFormat::R16Unorm, 1);
-        let Collider::Heightfield { heights, .. } = collider else {
+        let Collider3D::Heightfield { heights, .. } = collider else {
             panic!("expected Heightfield");
         };
         assert_eq!(heights.len(), 1);
@@ -713,7 +713,7 @@ mod tests {
     // for the per-terrain `collision_resolution` field: `0` -> auto
     // half-res, explicit value passes through, oversized clamps down
     // to the source, and the world extent is independent of the grid
-    // resolution. `Collider::Heightfield::heights` in this codebase
+    // resolution. `Collider3D::Heightfield::heights` in this codebase
     // stores VERTICES (not cells); a source resolution of 64 with
     // stride 2 produces a 32-vertex coarse grid. See the
     // `flat_tile_produces_flat_heightfield` test above for the same
@@ -731,7 +731,7 @@ mod tests {
         let tile = build_tile(64, HeightmapFormat::R16Unorm);
         let collider =
             create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 0);
-        let Collider::Heightfield { heights, .. } = collider else {
+        let Collider3D::Heightfield { heights, .. } = collider else {
             panic!("expected Heightfield");
         };
         // 64 / 2 = 32 vertices per side.
@@ -746,7 +746,7 @@ mod tests {
         let tile = build_tile(64, HeightmapFormat::R16Unorm);
         let collider =
             create_terrain_collider(&tile, 256.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 16);
-        let Collider::Heightfield { heights, .. } = collider else {
+        let Collider3D::Heightfield { heights, .. } = collider else {
             panic!("expected Heightfield");
         };
         assert_eq!(heights.len(), 16);
@@ -766,7 +766,7 @@ mod tests {
             HeightmapFormat::R16Unorm,
             1024,
         );
-        let Collider::Heightfield { heights, .. } = collider else {
+        let Collider3D::Heightfield { heights, .. } = collider else {
             panic!("expected Heightfield");
         };
         // Falls back to the source resolution (64), not the requested
@@ -784,7 +784,7 @@ mod tests {
         let tile = build_tile(64, HeightmapFormat::R16Unorm);
         let collider =
             create_terrain_collider(&tile, 64.0, (-50.0, 500.0), HeightmapFormat::R16Unorm, 16);
-        let Collider::Heightfield { heights, scale } = collider else {
+        let Collider3D::Heightfield { heights, scale } = collider else {
             panic!("expected Heightfield");
         };
         // Grid is coarser…
@@ -823,7 +823,7 @@ mod tests {
         let tile = ramp_tile_r16(64);
         let collider =
             create_terrain_collider(&tile, 256.0, (0.0, 100.0), HeightmapFormat::R16Unorm, 16);
-        let Collider::Heightfield { heights, .. } = collider else {
+        let Collider3D::Heightfield { heights, .. } = collider else {
             panic!("expected Heightfield");
         };
         // ramp_tile_r16 sets v[(x, _)] = x / (resolution - 1) * u16::MAX
@@ -838,7 +838,7 @@ mod tests {
     // -----------------------------------------------------------------
     //
     // `create_terrain_physics_props` is the bridge between the
-    // `TerrainData` asset and the [`ColliderProps`] + [`Layers`]
+    // `TerrainData` asset and the [`ColliderProps3D`] + [`Layers3D`]
     // components the `physics_sync` system reads. The tests below
     // pin: (1) the default values match the spec defaults
     // (`friction = 1.0`, `restitution = 0.0`, groups = `0xFFFFFFFF`),
@@ -916,7 +916,7 @@ mod tests {
         assert_eq!(layers.bits, u32::MAX);
         // Filter is preserved on the asset for round-tripping even
         // though the runtime currently routes filtering through the
-        // project-wide CollisionMatrix.
+        // project-wide CollisionMatrix3D.
         assert_eq!(data.collision_groups_filter, u32::MAX);
     }
 
@@ -932,7 +932,7 @@ mod tests {
     /// (so the spec's `[physics] collision_groups_filter = ...` value
     /// round-trips) but is not wired through to a per-collider
     /// `InteractionGroups` override in this slice — the project-wide
-    /// `CollisionMatrix` is the spec-mandated mechanism for the
+    /// `CollisionMatrix3D` is the spec-mandated mechanism for the
     /// filter side. This test asserts the value is preserved on the
     /// asset, not on the components.
     #[test]
@@ -973,9 +973,9 @@ mod tests {
         world.register_component::<Terrain>("Terrain");
         world.register_component::<TerrainTile>("TerrainTile");
         world.register_component::<TerrainCollider>("TerrainCollider");
-        world.register_component::<Collider>("Collider");
-        world.register_component::<ColliderProps>("ColliderProps");
-        world.register_component::<Layers>("Layers");
+        world.register_component::<Collider3D>("Collider");
+        world.register_component::<ColliderProps3D>("ColliderProps");
+        world.register_component::<Layers3D>("Layers");
         world.register_component::<LocalTransform3D>("LocalTransform3D");
         world.register_component::<Parent>("Parent");
     }

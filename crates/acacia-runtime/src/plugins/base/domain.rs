@@ -11,7 +11,7 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     #[cfg(feature = "internal-physics")]
     if config.has_physics() {
-        app.add_plugin(acacia_physics::PhysicsPlugin);
+        app.add_plugin(acacia_physics3d::Physics3DPlugin);
     }
     #[cfg(feature = "acacia-terrain")]
     if config.has_package("acacia-terrain") {

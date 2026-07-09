@@ -1,5 +1,5 @@
 //! `PhysicsMaterial2D` — per-collider friction, restitution, and combine-rule
-//! data. Mirrors the 3D analogue `acacia_physics::components::material` (see
+//! data. Mirrors the 3D analogue `acacia_physics3d::components::material` (see
 //! `crates/acacia-physics/src/components/material.rs`) modulo the `2D` suffix.
 //!
 //! The 2D `CombineMode2D` enum is duplicated from the 3D `CombineMode` rather

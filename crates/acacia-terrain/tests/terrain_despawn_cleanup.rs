@@ -13,7 +13,7 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_ecs::LocalTransform3D;
 use acacia_loader::Handle;
-use acacia_physics::{Collider, ColliderProps, Layers};
+use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D};
 use acacia_terrain::upload::{allocate_terrain_textures, TerrainGpuAllocation};
 use acacia_terrain::{
     despawn_orphaned_terrain_tiles_system, drain_terrain_gpu_release_queue_system,
@@ -58,9 +58,9 @@ fn register_components(world: &mut World) {
     world.register_component::<Terrain>("Terrain");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
-    world.register_component::<Collider>("Collider");
-    world.register_component::<ColliderProps>("ColliderProps");
-    world.register_component::<Layers>("Layers");
+    world.register_component::<Collider3D>("Collider");
+    world.register_component::<ColliderProps3D>("ColliderProps");
+    world.register_component::<Layers3D>("Layers");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<Children>("Children");
@@ -205,7 +205,7 @@ fn despawning_terrain_removes_orphaned_tile_entities() {
 
 /// Despawning a terrain that has live colliders attached to its
 /// tiles must clean those up too (the tile entity carrying the
-/// `Collider` + `TerrainCollider` is despawned, which drops both
+/// `Collider3D` + `TerrainCollider` is despawned, which drops both
 /// components in one step).
 #[test]
 fn despawning_terrain_drops_tile_colliders() {
@@ -216,11 +216,11 @@ fn despawning_terrain_drops_tile_colliders() {
     let tile_entities = force_all_active(&mut world, terrain_entity, camera);
     let tile_entity = tile_entities[0];
 
-    // Run the collider sync so the tile carries a Collider +
+    // Run the collider sync so the tile carries a Collider3D +
     // TerrainCollider marker.
     sync_terrain_colliders_system(&mut world);
     assert!(
-        world.get_component::<Collider>(tile_entity).is_some(),
+        world.get_component::<Collider3D>(tile_entity).is_some(),
         "active tile should carry a Collider after the sync",
     );
     assert!(
@@ -234,11 +234,11 @@ fn despawning_terrain_drops_tile_colliders() {
     world.despawn(terrain_entity);
 
     // Cleanup pass: tile must be despawned (and therefore the
-    // Collider + TerrainCollider components vanish with it).
+    // Collider3D + TerrainCollider components vanish with it).
     despawn_orphaned_terrain_tiles_system(&mut world);
     assert!(!world.is_alive(tile_entity), "tile should be despawned");
     assert!(
-        world.get_component::<Collider>(tile_entity).is_none(),
+        world.get_component::<Collider3D>(tile_entity).is_none(),
         "Collider must not survive on a dead entity",
     );
     assert!(

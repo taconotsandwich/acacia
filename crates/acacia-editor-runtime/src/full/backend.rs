@@ -70,7 +70,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         // `ProjectSettings/*.acaciadata` picks the edits up at play start. This
         // publishes layer names and the per-dimension collision matrices (via
         // `LayerSettings`), input action maps (via `InputSettings` in scripted
-        // PlayMode), plus `PhysicsConfig`; the physics plugins consume the
+        // PlayMode), plus `Physics3DConfig`; the physics plugins consume the
         // matrices on the next fixed tick.
         load_all_settings(&mut app.world, project_root);
         #[cfg(feature = "editor-package-acacia-audio")]

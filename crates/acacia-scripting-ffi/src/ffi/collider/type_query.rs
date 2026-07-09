@@ -1,4 +1,4 @@
-use acacia_physics::Collider;
+use acacia_physics3d::Collider3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -9,7 +9,7 @@ use super::types::{
     COLLIDER_TYPE_CYLINDER, COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_SPHERE, COLLIDER_TYPE_TRIMESH,
 };
 
-/// Write the discriminant of the entity's `Collider` enum variant to `out`.
+/// Write the discriminant of the entity's `Collider3D` enum variant to `out`.
 ///
 /// # Safety
 ///
@@ -31,17 +31,17 @@ pub unsafe extern "C" fn acacia_collider_get_type(entity: FfiEntity, out: *mut u
             unsafe { *out = kind };
             return StatusCode::Ok;
         }
-        match world.get_component::<Collider>(e) {
+        match world.get_component::<Collider3D>(e) {
             Some(collider) => {
                 let disc = match collider {
-                    Collider::Sphere { .. } => COLLIDER_TYPE_SPHERE,
-                    Collider::Box { .. } => COLLIDER_TYPE_BOX,
-                    Collider::Capsule { .. } => COLLIDER_TYPE_CAPSULE,
-                    Collider::Cylinder { .. } => COLLIDER_TYPE_CYLINDER,
-                    Collider::Cone { .. } => COLLIDER_TYPE_CONE,
-                    Collider::ConvexHull { .. } => COLLIDER_TYPE_CONVEX_HULL,
-                    Collider::TriMesh { .. } => COLLIDER_TYPE_TRIMESH,
-                    Collider::Heightfield { .. } => COLLIDER_TYPE_HEIGHTFIELD,
+                    Collider3D::Sphere { .. } => COLLIDER_TYPE_SPHERE,
+                    Collider3D::Box { .. } => COLLIDER_TYPE_BOX,
+                    Collider3D::Capsule { .. } => COLLIDER_TYPE_CAPSULE,
+                    Collider3D::Cylinder { .. } => COLLIDER_TYPE_CYLINDER,
+                    Collider3D::Cone { .. } => COLLIDER_TYPE_CONE,
+                    Collider3D::ConvexHull { .. } => COLLIDER_TYPE_CONVEX_HULL,
+                    Collider3D::TriMesh { .. } => COLLIDER_TYPE_TRIMESH,
+                    Collider3D::Heightfield { .. } => COLLIDER_TYPE_HEIGHTFIELD,
                 };
                 unsafe { *out = disc };
                 StatusCode::Ok

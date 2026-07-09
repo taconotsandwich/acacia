@@ -12,7 +12,7 @@ acacia-input = { path = "../acacia-input" }
 acacia-light = { path = "../acacia-light" }
 acacia-light2d = { path = "../acacia-light2d" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["zstd"] }
-acacia-physics = { path = "../acacia-physics" }
+acacia-physics3d = { path = "../acacia-physics3d" }
 acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render" }
 acacia-render2d = { path = "../acacia-render2d" }

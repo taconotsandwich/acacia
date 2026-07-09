@@ -114,7 +114,7 @@ pub struct StoredTerrainHeader {
 #[serde(deny_unknown_fields)]
 pub struct StoredPhysicsSection {
     /// Friction coefficient applied to terrain colliders via
-    /// [`acacia_physics::ColliderProps`]. Default `1.0`.
+    /// [`acacia_physics3d::ColliderProps3D`]. Default `1.0`.
     #[serde(default = "default_friction")]
     pub friction: f32,
     /// Restitution (bounciness) applied to terrain colliders. Default

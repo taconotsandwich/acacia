@@ -19,7 +19,7 @@ members = [
     "crates/acacia-gpu",
     "crates/acacia-render",
     "crates/acacia-material",
-    "crates/acacia-physics",
+    "crates/acacia-physics3d",
     "crates/acacia-input",
     "crates/acacia-audio",
     "crates/acacia-scripting",
@@ -174,7 +174,7 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.acacia-gpu]
 opt-level = 3
-[profile.dev.package.acacia-physics]
+[profile.dev.package.acacia-physics3d]
 opt-level = 3
 [profile.dev.package.acacia-material]
 opt-level = 3

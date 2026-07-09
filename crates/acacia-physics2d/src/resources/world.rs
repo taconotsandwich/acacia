@@ -857,7 +857,7 @@ impl PhysicsWorld2D {
 
     /// Compute the minimal translation that pushes a query shape out of any
     /// colliders it currently overlaps. 2D mirror of
-    /// `acacia_physics::resources::PhysicsWorld::depenetration`.
+    /// `acacia_physics3d::resources::PhysicsWorld3D::depenetration`.
     ///
     /// For each overlapping collider a contact query yields the penetration
     /// depth and the world-space separation normal (pointing from the obstacle

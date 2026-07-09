@@ -6,10 +6,10 @@
 //! integration. It is responsible for:
 //!
 //! - registering the [`Terrain`], [`TerrainTile`],
-//!   [`TerrainCollider`], and [`Collider`] components so scene-loaded
+//!   [`TerrainCollider`], and [`Collider3D`] components so scene-loaded
 //!   entities can carry them and the collider-sync system can attach a
-//!   Rapier heightfield even when `PhysicsPlugin` is omitted (spec §4
-//!   table makes `PhysicsPlugin` a soft dep);
+//!   Rapier heightfield even when `Physics3DPlugin` is omitted (spec §4
+//!   table makes `Physics3DPlugin` a soft dep);
 //! - registering [`TerrainDataLoader`] and [`TerrainTileDataLoader`]
 //!   with the shared [`AssetServer`] so the asset pipeline can resolve
 //!   `*.terrain` and `*.terrain-tile` imports;
@@ -40,7 +40,7 @@
 //! back to the world origin if no active camera is registered (e.g. a
 //! headless smoke test).
 //!
-//! [`Collider`]: acacia_physics::Collider
+//! [`Collider3D`]: acacia_physics3d::Collider3D
 
 use acacia_app::{App, Plugin};
 #[cfg(feature = "runtime-render")]
@@ -49,7 +49,7 @@ use acacia_ecs::{Phase, World};
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 #[cfg(feature = "physics-3d")]
-use acacia_physics::{Collider, ColliderProps, Layers};
+use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D};
 #[cfg(feature = "runtime-render")]
 use acacia_render::camera::{Camera3D, CameraRenderType};
 use glam::Vec3;
@@ -70,11 +70,11 @@ use crate::tile_loader::TerrainTileDataLoader;
 ///
 /// Depends on [`acacia_loader::AssetLoaderPlugin`] for the
 /// [`AssetServer`] resource. Should be added after `AssetLoaderPlugin`
-/// and `PhysicsPlugin` (so the [`Collider`] component type is already
+/// and `Physics3DPlugin` (so the [`Collider3D`] component type is already
 /// registered) but before any system that consumes loaded
 /// [`TerrainData`].
 ///
-/// [`Collider`]: acacia_physics::Collider
+/// [`Collider3D`]: acacia_physics3d::Collider3D
 /// [`TerrainData`]: crate::data::TerrainData
 pub struct TerrainPlugin;
 
@@ -86,29 +86,29 @@ impl Plugin for TerrainPlugin {
         // site. `register_component` is idempotent
         // (`World::register_component` calls
         // `ComponentRegistry::get_or_register`), so re-registering
-        // `Collider` here is safe even when `PhysicsPlugin` already
+        // `Collider3D` here is safe even when `Physics3DPlugin` already
         // owns it — and required when it does not, otherwise
         // `sync_terrain_colliders_system` panics the first time any
         // tile reaches `Active`.
         app.world.register_component::<Terrain>("Terrain");
         app.world.register_component::<TerrainTile>("TerrainTile");
-        // Collider component registration + the collider-sync system
+        // Collider3D component registration + the collider-sync system
         // itself only exist when the `physics-3d` feature links
         // `acacia-physics` into the build.
         #[cfg(feature = "physics-3d")]
         {
             app.world
                 .register_component::<TerrainCollider>("TerrainCollider");
-            app.world.register_component::<Collider>("Collider");
-            // `ColliderProps` and `Layers` are owned by `PhysicsPlugin`
+            app.world.register_component::<Collider3D>("Collider");
+            // `ColliderProps3D` and `Layers3D` are owned by `Physics3DPlugin`
             // but `register_component` is idempotent, and the terrain
             // collider sync system writes both onto each tile entity
             // when its state becomes `Active` (per spec §7 `[physics]`).
             // Registering here keeps tests + plugin-less embeddings
-            // working when `PhysicsPlugin` is absent.
+            // working when `Physics3DPlugin` is absent.
             app.world
-                .register_component::<ColliderProps>("ColliderProps");
-            app.world.register_component::<Layers>("Layers");
+                .register_component::<ColliderProps3D>("ColliderProps");
+            app.world.register_component::<Layers3D>("Layers");
         }
 
         // Node-file descriptor registration. Silently no-op when the

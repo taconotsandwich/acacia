@@ -23,18 +23,18 @@ fn ffi_contact_point_2d_size() {
 #[test]
 #[cfg(feature = "acacia-physics3d")]
 fn collision_event_kind_3d_encoding() {
-    use acacia_physics::events::CollisionEventKind;
+    use acacia_physics3d::events::CollisionEventKind3D;
 
     assert_eq!(
-        super::dispatch::collision_event_kind_3d_to_u8(CollisionEventKind::Enter),
+        super::dispatch::collision_event_kind_3d_to_u8(CollisionEventKind3D::Enter),
         0
     );
     assert_eq!(
-        super::dispatch::collision_event_kind_3d_to_u8(CollisionEventKind::Stay),
+        super::dispatch::collision_event_kind_3d_to_u8(CollisionEventKind3D::Stay),
         1
     );
     assert_eq!(
-        super::dispatch::collision_event_kind_3d_to_u8(CollisionEventKind::Exit),
+        super::dispatch::collision_event_kind_3d_to_u8(CollisionEventKind3D::Exit),
         2
     );
 }
@@ -61,18 +61,18 @@ fn collision_event_kind_2d_encoding() {
 #[test]
 #[cfg(feature = "acacia-physics3d")]
 fn trigger_event_kind_3d_encoding() {
-    use acacia_physics::events::TriggerEventKind;
+    use acacia_physics3d::events::TriggerEventKind3D;
 
     assert_eq!(
-        super::dispatch::trigger_event_kind_3d_to_u8(TriggerEventKind::Enter),
+        super::dispatch::trigger_event_kind_3d_to_u8(TriggerEventKind3D::Enter),
         0
     );
     assert_eq!(
-        super::dispatch::trigger_event_kind_3d_to_u8(TriggerEventKind::Stay),
+        super::dispatch::trigger_event_kind_3d_to_u8(TriggerEventKind3D::Stay),
         1
     );
     assert_eq!(
-        super::dispatch::trigger_event_kind_3d_to_u8(TriggerEventKind::Exit),
+        super::dispatch::trigger_event_kind_3d_to_u8(TriggerEventKind3D::Exit),
         2
     );
 }

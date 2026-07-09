@@ -4,7 +4,7 @@
 //! agent paths, off-mesh-link arcs, and obstacle footprints.
 //!
 //! Runs in `Phase::PreRender` in set `"NavDebugDraw"`, mirroring the
-//! placement of `acacia_physics::systems::debug::physics_debug_draw`.
+//! placement of `acacia_physics3d::systems::debug::physics_debug_draw`.
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};

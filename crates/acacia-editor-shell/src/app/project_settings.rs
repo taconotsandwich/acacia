@@ -48,9 +48,9 @@ pub(super) fn project_settings_categories() -> Vec<SettingsCategory> {
     ];
     #[cfg(feature = "editor-package-acacia-physics3d")]
     categories.push(SettingsCategory::new(
-        acacia_physics::PhysicsConfig::KEY,
-        acacia_physics::PhysicsConfig::DISPLAY_NAME,
-        acacia_physics::PhysicsConfig::schema(),
+        acacia_physics3d::Physics3DConfig::KEY,
+        acacia_physics3d::Physics3DConfig::DISPLAY_NAME,
+        acacia_physics3d::Physics3DConfig::schema(),
     ));
     #[cfg(feature = "editor-package-acacia-physics2d")]
     categories.push(SettingsCategory::new(

@@ -1,4 +1,4 @@
-use acacia_physics::CharacterController3D;
+use acacia_physics3d::CharacterController3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};

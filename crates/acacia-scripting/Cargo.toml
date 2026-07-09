@@ -128,7 +128,7 @@ tracing.workspace = true
 acacia-core = { path = "../acacia-core" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-node = { path = "../acacia-node" }
-acacia-physics = { path = "../acacia-physics" }
+acacia-physics3d = { path = "../acacia-physics3d" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 crossbeam-channel.workspace = true
 xxhash-rust.workspace = true

@@ -3,7 +3,7 @@ use acacia::core::AssetId;
 use acacia::ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia::input::{InputPlugin, InputResource};
 use acacia::loader::{AssetLoaderPlugin, AssetServer, Handle};
-use acacia::physics::{Collider, ColliderProps, PhysicsPlugin, PhysicsWorld, Rigidbody3D};
+use acacia::physics::{Collider3D, ColliderProps3D, Physics3DPlugin, PhysicsWorld3D, Rigidbody3D};
 use acacia::render::{
     Camera3D, DirectionalLight, MaterialId, MeshFilter, MeshRenderer, RenderGraph,
     RenderGraphPlugin, RenderPipeline,
@@ -25,7 +25,7 @@ fn install_core_plugins(app: &mut App) {
     app.add_plugin(UnlitPlugin);
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);
-    app.add_plugin(PhysicsPlugin);
+    app.add_plugin(Physics3DPlugin);
     app.add_plugin(InputPlugin);
     app.add_plugin(AudioPlugin::without_output());
 }
@@ -54,8 +54,8 @@ fn spawn_vertical_entity(
             casts_shadows: true,
         },
     );
-    app.world.add_component(entity, Collider::sphere(0.5));
-    app.world.add_component(entity, ColliderProps::default());
+    app.world.add_component(entity, Collider3D::sphere(0.5));
+    app.world.add_component(entity, ColliderProps3D::default());
     app.world.add_component(entity, Rigidbody3D::default());
     app.world.add_component(
         entity,
@@ -98,7 +98,7 @@ fn core_plugins_bootstrap_headless_scene_and_run_frame() {
     assert!(app.world.get_resource::<RenderGraph>().is_some());
     assert!(app.world.get_resource::<RenderPipeline>().is_some());
     assert!(app.world.get_resource::<DrawLists>().is_some());
-    assert!(app.world.get_resource::<PhysicsWorld>().is_some());
+    assert!(app.world.get_resource::<PhysicsWorld3D>().is_some());
     assert!(app.world.get_resource::<InputResource>().is_some());
     assert!(app.world.get_resource::<AudioState>().is_some());
 
@@ -172,10 +172,13 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
     assert_eq!(loaded_renderer.material.0, material_id);
     assert_eq!(loaded_renderer.sort_layer, 1);
     assert_eq!(loaded_renderer.sort_order, 2);
-    assert!(loaded_app.world.get_component::<Collider>(loaded).is_some());
     assert!(loaded_app
         .world
-        .get_component::<ColliderProps>(loaded)
+        .get_component::<Collider3D>(loaded)
+        .is_some());
+    assert!(loaded_app
+        .world
+        .get_component::<ColliderProps3D>(loaded)
         .is_some());
     assert!(loaded_app
         .world

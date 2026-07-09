@@ -1,4 +1,4 @@
-use acacia_physics::{ColliderProps, CombineMode, PhysicsMaterial};
+use acacia_physics3d::{ColliderProps3D, CombineMode3D, PhysicsMaterial3D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::StatusCode;
@@ -13,12 +13,12 @@ pub(super) const COLLIDER_CAPSULE_KEY: &str = "acacia.collider3d.capsule";
 pub(super) const COLLIDER_CYLINDER_KEY: &str = "acacia.collider3d.cylinder";
 pub(super) const COLLIDER_CONE_KEY: &str = "acacia.collider3d.cone";
 
-fn combine_mode_to_u8(mode: CombineMode) -> u8 {
+fn combine_mode_to_u8(mode: CombineMode3D) -> u8 {
     match mode {
-        CombineMode::Average => 0,
-        CombineMode::Minimum => 1,
-        CombineMode::Maximum => 2,
-        CombineMode::Multiply => 3,
+        CombineMode3D::Average => 0,
+        CombineMode3D::Minimum => 1,
+        CombineMode3D::Maximum => 2,
+        CombineMode3D::Multiply => 3,
     }
 }
 
@@ -48,18 +48,18 @@ fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
     Ok(value)
 }
 
-fn u8_to_combine_mode(v: u8) -> Result<CombineMode, StatusCode> {
+fn u8_to_combine_mode(v: u8) -> Result<CombineMode3D, StatusCode> {
     match v {
-        0 => Ok(CombineMode::Average),
-        1 => Ok(CombineMode::Minimum),
-        2 => Ok(CombineMode::Maximum),
-        3 => Ok(CombineMode::Multiply),
+        0 => Ok(CombineMode3D::Average),
+        1 => Ok(CombineMode3D::Minimum),
+        2 => Ok(CombineMode3D::Maximum),
+        3 => Ok(CombineMode3D::Multiply),
         _ => invalid_collider("invalid collider material combine mode"),
     }
 }
 
-impl From<ColliderProps> for FfiColliderProps {
-    fn from(props: ColliderProps) -> Self {
+impl From<ColliderProps3D> for FfiColliderProps {
+    fn from(props: ColliderProps3D) -> Self {
         FfiColliderProps {
             offset: acacia_scripting_core::FfiVec3 {
                 x: props.offset.x,
@@ -77,15 +77,17 @@ impl From<ColliderProps> for FfiColliderProps {
     }
 }
 
-pub(super) fn collider_props_from_ffi(ffi: FfiColliderProps) -> Result<ColliderProps, StatusCode> {
-    Ok(ColliderProps {
+pub(super) fn collider_props_from_ffi(
+    ffi: FfiColliderProps,
+) -> Result<ColliderProps3D, StatusCode> {
+    Ok(ColliderProps3D {
         offset: glam::Vec3::new(
             require_finite(ffi.offset.x, "collider offset x")?,
             require_finite(ffi.offset.y, "collider offset y")?,
             require_finite(ffi.offset.z, "collider offset z")?,
         ),
         is_trigger: ffi.is_trigger != 0,
-        material: PhysicsMaterial {
+        material: PhysicsMaterial3D {
             friction: require_non_negative(ffi.friction, "collider friction")?,
             restitution: require_non_negative(ffi.restitution, "collider restitution")?,
             friction_combine: u8_to_combine_mode(ffi.friction_combine)?,

@@ -13,7 +13,7 @@ use acacia_node::NodePlugin;
     feature = "editor-package-acacia-physics2d",
     feature = "editor-package-acacia-physics3d"
 ))]
-use acacia_physics::PhysicsPlugin;
+use acacia_physics3d::Physics3DPlugin;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::RenderGraphPlugin;
 use acacia_scripting::ScriptingPlugin;
@@ -30,7 +30,7 @@ pub(super) fn build_physics_app() -> App {
         feature = "editor-package-acacia-physics2d",
         feature = "editor-package-acacia-physics3d"
     ))]
-    app.add_plugin(PhysicsPlugin);
+    app.add_plugin(Physics3DPlugin);
     #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(acacia_ui::UiPlugin);
     // Register the VideoPlayer component/descriptor so a non-scripted world

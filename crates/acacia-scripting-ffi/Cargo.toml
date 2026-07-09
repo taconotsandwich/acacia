@@ -42,7 +42,7 @@ acacia-ui = [
     "dep:acacia-ui-paint",
     "internal-window",
 ]
-internal-physics = ["dep:acacia-physics"]
+internal-physics = ["dep:acacia-physics3d"]
 acacia-physics2d = [
     "acacia-core",
     "dep:acacia-physics2d",
@@ -145,7 +145,7 @@ acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }
 acacia-collections = { path = "../acacia-collections", optional = true }
 acacia-input = { path = "../acacia-input", optional = true }
-acacia-physics = { path = "../acacia-physics", optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }

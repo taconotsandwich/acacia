@@ -9,7 +9,7 @@ pub const COLLIDER_TYPE_CONVEX_HULL: u8 = 5;
 pub const COLLIDER_TYPE_TRIMESH: u8 = 6;
 pub const COLLIDER_TYPE_HEIGHTFIELD: u8 = 7;
 
-/// FFI-safe collider properties (flattened PhysicsMaterial into top-level fields).
+/// FFI-safe collider properties (flattened PhysicsMaterial3D into top-level fields).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiColliderProps {

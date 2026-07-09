@@ -34,10 +34,10 @@ use acacia_light2d::Light2DPlugin;
 ))]
 use acacia_navigation::NavigationPlugin;
 use acacia_node::{NodeComponentRegistry, NodePlugin};
-#[cfg(feature = "editor-package-acacia-physics3d")]
-use acacia_physics::PhysicsPlugin;
 #[cfg(feature = "editor-package-acacia-physics2d")]
 use acacia_physics2d::Physics2DPlugin;
+#[cfg(feature = "editor-package-acacia-physics3d")]
+use acacia_physics3d::Physics3DPlugin;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::RenderGraphPlugin;
 #[cfg(feature = "editor-package-acacia-render2d")]
@@ -70,7 +70,7 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     #[cfg(feature = "editor-package-acacia-render")]
     app.add_plugin(RenderGraphPlugin);
     #[cfg(feature = "editor-package-acacia-physics3d")]
-    app.add_plugin(PhysicsPlugin);
+    app.add_plugin(Physics3DPlugin);
     #[cfg(feature = "editor-package-acacia-cloth")]
     app.add_plugin(ClothPlugin);
     #[cfg(feature = "editor-package-acacia-animation")]
