@@ -4227,7 +4227,7 @@ fn game_view_input_surface_covers_rendered_frame() {
 /// reading as a boxed-off widget ("the top right play pause button should be
 /// directly on the top panel"); the fix drops the enclosing Rectangle and
 /// lays the `cluster` HorizontalLayout straight onto the strip, each
-/// TransportButton drawing its own hover/active chrome. The cluster's
+/// ToolButton drawing its own hover/active chrome. The cluster's
 /// trailing edge is anchored to `Theme.content-inset` so it respects the same
 /// edge distance as every other panel.
 ///
@@ -4273,8 +4273,8 @@ fn transport_cluster_has_no_enclosing_box() {
     // own) and is pinned to the shared trailing inset.
     let cluster_block = &main_src[cluster_start..];
     let cluster_body_end = cluster_block
-        .find("TransportButton {")
-        .expect("cluster must contain a TransportButton");
+        .find("ToolButton {")
+        .expect("cluster must contain a ToolButton");
     let cluster_header = &cluster_block[..cluster_body_end];
     assert!(
         cluster_header.contains("parent.width - self.width - Theme.content-inset"),

@@ -160,6 +160,7 @@ export component FlatButtonChrome inherits Rectangle {
             : (touch.pressed
             ? Theme.selection-bg
             : (touch.has-hover ? Theme.hover-bg : root.idle-bg)));
+    animate background { duration: 70ms; }
 
     HorizontalLayout {
         alignment: center;
@@ -202,6 +203,59 @@ export component FlatButton inherits FlatButtonChrome {
         y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
         text: root.effective-tooltip;
         shown: root.has-hover;
+    }
+}
+
+// One compact 24x24 icon segment button, shared by the toolbar's transport
+// cluster (Play/Pause/Step) and the World View tool + view-mode overlays.
+// Transparent when idle, a hover wash, and an active/pressed fill when toggled
+// on — the fill alone is the affordance (no border ring). Disabled drops the
+// fill, dims the glyph, and swallows the click. Icon / active / enabled are
+// explicit so one box serves every segment.
+export component ToolButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> tooltip;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    property <color> glyph: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
+
+    width: Theme.icon-button-size - 4px;
+    height: Theme.icon-button-size - 4px;
+    border-radius: Theme.control-radius;
+    background: !root.enabled
+        ? transparent
+        : (root.active
+            ? Theme.selection-bg
+            : (touch.pressed
+                ? Theme.selection-bg
+                : (touch.has-hover ? Theme.hover-bg : transparent)));
+    animate background { duration: 70ms; }
+
+    AlignedIcon {
+        source: root.icon;
+        tint: root.glyph;
+        width: Theme.icon-size;
+        height: Theme.icon-size;
+        icon-size: Theme.icon-size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+    }
+    TooltipBubble {
+        x: (root.width - self.width) / 2;
+        y: root.height + 5px;
+        text: root.tooltip;
+        shown: touch.has-hover;
     }
 }
 

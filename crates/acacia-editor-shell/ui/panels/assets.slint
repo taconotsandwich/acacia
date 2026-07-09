@@ -197,36 +197,26 @@ export component AssetsPanel inherits Rectangle {
                     overflow: elide;
                 }
             }
-            Rectangle {
-                width: view-mode-buttons.preferred-width;
-                height: Theme.field-height;
-                border-radius: Theme.control-radius;
-                border-width: 1px;
-                border-color: Theme.soft-border;
-                background: Theme.field-bg;
-                clip: true;
-
-                view-mode-buttons := HorizontalLayout {
-                    padding: 2px;
-                    spacing: 1px;
-                    FlatButton {
-                        icon: Icons.grid;
-                        tooltip: "Thumbnail Grid";
-                        active: !EditorBridge.assets-list-view;
-                        control-height: Theme.field-height - 4px;
-                        clicked => {
-                            EditorBridge.assets-list-view = false;
-                        }
-                    }
-                    FlatButton {
-                        icon: Icons.list;
-                        tooltip: "Dense List";
-                        active: EditorBridge.assets-list-view;
-                        control-height: Theme.field-height - 4px;
-                        clicked => {
-                            EditorBridge.assets-list-view = true;
-                        }
-                    }
+            // View-mode toggles: plain flat segments on the strip (no bordered
+            // pill), matching the Log panel's filter toggles. Each draws its own
+            // hover/active chrome, so the pair reads as a group against the
+            // header background without a wrapping box.
+            FlatButton {
+                icon: Icons.grid;
+                tooltip: "Thumbnail Grid";
+                active: !EditorBridge.assets-list-view;
+                control-height: Theme.field-height;
+                clicked => {
+                    EditorBridge.assets-list-view = false;
+                }
+            }
+            FlatButton {
+                icon: Icons.list;
+                tooltip: "Dense List";
+                active: EditorBridge.assets-list-view;
+                control-height: Theme.field-height;
+                clicked => {
+                    EditorBridge.assets-list-view = true;
                 }
             }
         }

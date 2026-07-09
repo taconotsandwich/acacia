@@ -1,60 +1,7 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
-import { AlignedIcon, FlatButton } from "../widgets.slint";
-import { TooltipBubble } from "../tooltip.slint";
-
-// One transform-tool segment in the world-view overlay. Mirrors the chrome the
-// toolbar's tool group used: transparent when idle, a hover wash, and the
-// active fill + accent border when selected. Disabled (during play) drops the
-// fill, dims the glyph, and swallows the click — matching the old toolbar
-// `usable: !is-playing` gating.
-component ToolSegment inherits Rectangle {
-    in property <image> icon;
-    in property <string> tooltip;
-    in property <bool> active;
-    in property <bool> usable: true;
-    callback clicked;
-
-    property <color> glyph: root.usable
-        ? (root.active ? #ffffff : Theme.text)
-        : Theme.dim-text.darker(0.2);
-
-    width: Theme.icon-button-size - 4px;
-    height: Theme.icon-button-size - 4px;
-    border-radius: Theme.control-radius;
-    background: root.active && root.usable
-        ? Theme.selection-bg
-        : (touch.has-hover && root.usable ? Theme.hover-bg : transparent);
-    border-width: root.active && root.usable ? 1px : 0px;
-    border-color: root.active && root.usable ? Theme.loud-border : transparent;
-    animate background { duration: 70ms; }
-
-    AlignedIcon {
-        source: root.icon;
-        tint: root.glyph;
-        width: Theme.icon-size;
-        height: Theme.icon-size;
-        icon-size: Theme.icon-size;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-    }
-
-    touch := TouchArea {
-        mouse-cursor: root.usable ? MouseCursor.pointer : MouseCursor.default;
-        clicked => {
-            if (root.usable) {
-                root.clicked();
-            }
-        }
-    }
-    TooltipBubble {
-        x: (root.width - self.width) / 2;
-        y: root.height + 5px;
-        text: root.tooltip;
-        shown: touch.has-hover;
-    }
-}
+import { FlatButton, ToolButton } from "../widgets.slint";
 
 // Live engine viewport panel: the readback frame scaled to fit, with a thin
 // status line beneath it. The black background shows through letterboxing.
@@ -203,37 +150,37 @@ export component ViewportPanel inherits Rectangle {
                 group := HorizontalLayout {
                     padding: 2px;
                     spacing: 1px;
-                    ToolSegment {
+                    ToolButton {
                         icon: Icons.select;
                         tooltip: "Select tool";
-                        usable: !EditorBridge.is-playing;
+                        enabled: !EditorBridge.is-playing;
                         active: EditorBridge.active-tool == 0;
                         clicked => {
                             EditorBridge.set-tool(0);
                         }
                     }
-                    ToolSegment {
+                    ToolButton {
                         icon: Icons.move;
                         tooltip: "Move tool";
-                        usable: !EditorBridge.is-playing;
+                        enabled: !EditorBridge.is-playing;
                         active: EditorBridge.active-tool == 1;
                         clicked => {
                             EditorBridge.set-tool(1);
                         }
                     }
-                    ToolSegment {
+                    ToolButton {
                         icon: Icons.rotate;
                         tooltip: "Rotate tool";
-                        usable: !EditorBridge.is-playing;
+                        enabled: !EditorBridge.is-playing;
                         active: EditorBridge.active-tool == 2;
                         clicked => {
                             EditorBridge.set-tool(2);
                         }
                     }
-                    ToolSegment {
+                    ToolButton {
                         icon: Icons.scale;
                         tooltip: "Scale tool";
-                        usable: !EditorBridge.is-playing;
+                        enabled: !EditorBridge.is-playing;
                         active: EditorBridge.active-tool == 3;
                         clicked => {
                             EditorBridge.set-tool(3);
@@ -254,19 +201,19 @@ export component ViewportPanel inherits Rectangle {
                 view-group := HorizontalLayout {
                     padding: 2px;
                     spacing: 1px;
-                    ToolSegment {
+                    ToolButton {
                         icon: Icons.cube;
                         tooltip: "3D view";
-                        usable: !EditorBridge.is-playing;
+                        enabled: !EditorBridge.is-playing;
                         active: EditorBridge.viewport-view-mode == 0;
                         clicked => {
                             EditorBridge.set-viewport-view-mode(0);
                         }
                     }
-                    ToolSegment {
+                    ToolButton {
                         icon: Icons.grid;
                         tooltip: "2D view";
-                        usable: !EditorBridge.is-playing;
+                        enabled: !EditorBridge.is-playing;
                         active: EditorBridge.viewport-view-mode == 1;
                         clicked => {
                             EditorBridge.set-viewport-view-mode(1);
