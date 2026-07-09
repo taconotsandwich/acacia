@@ -388,7 +388,7 @@ export component ComboField inherits Rectangle {
         AlignedIcon {
             source: Icons.chevron-down;
             tint: root.enabled ? Theme.text : Theme.dim-text;
-            icon-size: 12px;
+            icon-size: Theme.icon-size-sm;
             y-nudge: root.icon-y-nudge;
         }
     }
@@ -502,7 +502,7 @@ export component RowIconButton inherits Rectangle {
     AlignedIcon {
         source: root.icon;
         tint: root.glyph;
-        icon-size: 14px;
+        icon-size: Theme.icon-size-sm;
         x: (parent.width - self.width) / 2;
     }
 

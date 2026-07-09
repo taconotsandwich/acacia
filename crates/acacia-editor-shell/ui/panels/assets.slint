@@ -63,7 +63,7 @@ export component AssetsPanel inherits Rectangle {
                             icon: Icons.folder;
                             text: row.name;
                             content-color: Theme.text;
-                            icon-size: 14px;
+                            icon-size: Theme.icon-size;
                             label-font-size: Theme.font-label;
                             gap: 5px;
                             horizontal-stretch: 1;
@@ -134,8 +134,8 @@ export component AssetsPanel inherits Rectangle {
                 Icon {
                     source: Icons.search;
                     tint: Theme.dim-text;
-                    width: 14px;
-                    height: 14px;
+                    width: Theme.icon-size-sm;
+                    height: Theme.icon-size-sm;
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2 + Theme.baseline-nudge;
                 }
@@ -574,7 +574,7 @@ export component AssetsPanel inherits Rectangle {
                                         icon: Icons.folder;
                                         text: folder.name;
                                         content-color: Theme.text;
-                                        icon-size: 14px;
+                                        icon-size: Theme.icon-size;
                                         label-font-size: Theme.font-label;
                                         gap: 8px;
                                         horizontal-stretch: 1;
@@ -667,8 +667,8 @@ export component AssetsPanel inherits Rectangle {
                                         if !tile.has-thumbnail: Icon {
                                             source: Icons.kind-icon(tile.icon);
                                             tint: Theme.dim-text;
-                                            width: 16px;
-                                            height: 16px;
+                                            width: Theme.icon-size;
+                                            height: Theme.icon-size;
                                             x: (parent.width - self.width) / 2;
                                             y: (parent.height - self.height) / 2;
                                         }
@@ -781,6 +781,8 @@ export component AssetsPanel inherits Rectangle {
                                     AlignedIcon {
                                         source: Icons.folder;
                                         tint: Theme.text;
+                                        // Large grid-tile display glyph (60px tile): a hero size
+                                        // outside the two icon-size tokens by design.
                                         icon-size: 32px;
                                         width: 100%;
                                         height: 60px;
@@ -869,6 +871,8 @@ export component AssetsPanel inherits Rectangle {
                                         if !tile.has-thumbnail: Icon {
                                             source: Icons.kind-icon(tile.icon);
                                             tint: Theme.dim-text;
+                                            // Large grid-tile display glyph (60px tile): a hero size
+                                            // outside the two icon-size tokens by design.
                                             width: 32px;
                                             height: 32px;
                                             x: (parent.width - self.width) / 2;

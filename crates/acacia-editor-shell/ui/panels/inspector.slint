@@ -269,7 +269,7 @@ component ReferenceOptionItem inherits Rectangle {
             AlignedIcon {
                 source: root.option.expanded ? Icons.chevron-down : Icons.chevron-right;
                 tint: Theme.dim-text;
-                icon-size: 12px;
+                icon-size: Theme.icon-size-sm;
                 width: 14px;
                 height: 100%;
             }
@@ -279,7 +279,7 @@ component ReferenceOptionItem inherits Rectangle {
             AlignedIcon {
                 source: Icons.folder;
                 tint: Theme.dim-text;
-                icon-size: 14px;
+                icon-size: Theme.icon-size-sm;
                 width: 16px;
                 height: 100%;
             }
@@ -308,7 +308,7 @@ component ReferenceOptionItem inherits Rectangle {
                 // nodes use the info glyph. No hand-drawn icons.
                 source: root.option.path != "" || root.option.kind != "" ? Icons.document : Icons.info;
                 tint: Theme.dim-text;
-                icon-size: 13px;
+                icon-size: Theme.icon-size-sm;
                 width: 16px;
                 height: 100%;
             }
@@ -394,7 +394,7 @@ component LayerMaskField inherits Rectangle {
         AlignedIcon {
             source: Icons.chevron-down;
             tint: root.enabled ? Theme.text : Theme.dim-text;
-            icon-size: 12px;
+            icon-size: Theme.icon-size-sm;
             y-nudge: 0px;
         }
     }
@@ -521,7 +521,7 @@ component ObjectReferenceField inherits Rectangle {
             AlignedIcon {
                 source: root.icon;
                 tint: root.enabled ? Theme.text : Theme.dim-text;
-                icon-size: 14px;
+                icon-size: Theme.icon-size-sm;
                 width: 16px;
                 height: 100%;
             }
@@ -541,7 +541,7 @@ component ObjectReferenceField inherits Rectangle {
             AlignedIcon {
                 source: Icons.open-external;
                 tint: root.enabled ? Theme.dim-text : Theme.dim-text.darker(0.2);
-                icon-size: 12px;
+                icon-size: Theme.icon-size-sm;
                 width: 18px;
                 height: 100%;
             }
@@ -553,7 +553,7 @@ component ObjectReferenceField inherits Rectangle {
             AlignedIcon {
                 source: Icons.chevron-down;
                 tint: root.enabled ? Theme.dim-text : Theme.dim-text.darker(0.2);
-                icon-size: 12px;
+                icon-size: Theme.icon-size-sm;
                 width: 16px;
                 height: 100%;
             }
@@ -810,7 +810,7 @@ component InspectorHeader inherits Rectangle {
             tint: Theme.text;
             width: parent.width;
             height: parent.height;
-            icon-size: 14px;
+            icon-size: Theme.icon-size;
         }
     }
 
@@ -830,7 +830,7 @@ component InspectorHeader inherits Rectangle {
             tint: Theme.text;
             width: parent.width;
             height: parent.height;
-            icon-size: 16px;
+            icon-size: Theme.icon-size;
         }
     }
 
@@ -841,7 +841,7 @@ component InspectorHeader inherits Rectangle {
         tint: Theme.dim-text;
         width: 18px;
         height: Theme.field-height;
-        icon-size: 15px;
+        icon-size: Theme.icon-size;
     }
 
     if root.has-target: FlatField {
@@ -995,7 +995,7 @@ component SectionHeader inherits Rectangle {
         tint: Theme.dim-text;
         width: 16px;
         height: 100%;
-        icon-size: 14px;
+        icon-size: Theme.icon-size;
     }
 
     chevron-touch := TouchArea {
@@ -1179,7 +1179,7 @@ component UiDocumentSectionHeader inherits Rectangle {
         tint: Theme.dim-text;
         width: 16px;
         height: 100%;
-        icon-size: 14px;
+        icon-size: Theme.icon-size;
     }
 
     AlignedIcon {
@@ -1189,7 +1189,7 @@ component UiDocumentSectionHeader inherits Rectangle {
         tint: Theme.text;
         width: 16px;
         height: 100%;
-        icon-size: 14px;
+        icon-size: Theme.icon-size;
     }
 
     InspectorText {
@@ -1245,7 +1245,7 @@ component UiElementRow inherits Rectangle {
         tint: root.item.fixed-size ? Theme.dim-text : transparent;
         width: 14px;
         height: 100%;
-        icon-size: 12px;
+        icon-size: Theme.icon-size-sm;
     }
 
     AlignedIcon {
@@ -1255,7 +1255,7 @@ component UiElementRow inherits Rectangle {
         tint: root.selected ? Theme.text : Theme.dim-text;
         width: 16px;
         height: 100%;
-        icon-size: 13px;
+        icon-size: Theme.icon-size-sm;
     }
 
     AlignedText {
@@ -1385,7 +1385,7 @@ component RowStructureButton inherits Rectangle {
         tint: root.glyph;
         width: parent.width;
         height: parent.height;
-        icon-size: 13px;
+        icon-size: Theme.icon-size-sm;
     }
 
     touch := TouchArea {
@@ -2280,7 +2280,7 @@ component FieldEditorRow inherits Rectangle {
             tint: Theme.text;
             width: 14px;
             height: 100%;
-            icon-size: 13px;
+            icon-size: Theme.icon-size-sm;
             x: (parent.width - self.width) / 2;
         }
 
@@ -2364,7 +2364,7 @@ component ComponentOptionItem inherits Rectangle {
         // to live in the right-side badge's text (dogfood finding E13).
         source: root.option.kind == "Script" ? Icons.script : Icons.document;
         tint: Theme.dim-text;
-        icon-size: 14px;
+        icon-size: Theme.icon-size-sm;
     }
 
     AlignedText {
@@ -2473,7 +2473,7 @@ component ComponentPickerButton inherits Rectangle {
                 tint: Theme.text;
                 width: 18px;
                 height: 24px;
-                icon-size: 16px;
+                icon-size: Theme.icon-size;
             }
 
             AlignedText {

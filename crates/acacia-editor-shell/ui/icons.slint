@@ -129,8 +129,8 @@ export component Icon inherits Rectangle {
     in property <image> source;
     in property <color> tint: Theme.text;
     opacity: root.tint.alpha > 0 ? 1 : 0;
-    width: 16px;
-    height: 16px;
+    width: Theme.icon-size;
+    height: Theme.icon-size;
 
     Image {
         source: root.source;
