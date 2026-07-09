@@ -208,18 +208,17 @@ impl MaterialBindGroupStore {
         bind_groups: &mut BindGroupStore,
         textures: &mut TextureStore,
         runtime_textures: &mut Tex2DRegistry,
-        samplers: &SamplerCache,
+        samplers: &mut SamplerCache,
         layout: BindGroupLayoutHandle,
         white_texture: TextureHandle,
-        material_sampler: SamplerHandle,
     ) -> Option<BindGroupHandle> {
         let texture_bindings = self.resolve_material_textures(
             material,
             gpu,
             textures,
             runtime_textures,
+            samplers,
             white_texture,
-            material_sampler,
         );
         let signature = material.gpu_signature_for_textures(&texture_bindings);
 
@@ -261,8 +260,8 @@ impl MaterialBindGroupStore {
         gpu: &GpuDevice,
         textures: &mut TextureStore,
         runtime_textures: &mut Tex2DRegistry,
+        samplers: &mut SamplerCache,
         white_texture: TextureHandle,
-        material_sampler: SamplerHandle,
     ) -> MaterialTextureBindings {
         let mut ready_mask = 0;
         let mut versions = [0; PBR_TEXTURE_SLOT_COUNT];
@@ -336,6 +335,11 @@ impl MaterialBindGroupStore {
             versions[5] = alpha_version;
         }
 
+        let sampler_defs = material.texture_samplers();
+        let resolved_samplers = std::array::from_fn(|slot| {
+            samplers.get_or_create(gpu, &sampler_defs[slot].descriptor())
+        });
+
         MaterialTextureBindings {
             base,
             normal,
@@ -343,7 +347,7 @@ impl MaterialBindGroupStore {
             occlusion,
             emissive,
             alpha,
-            sampler: material_sampler,
+            samplers: resolved_samplers,
             ready_mask,
             versions,
         }

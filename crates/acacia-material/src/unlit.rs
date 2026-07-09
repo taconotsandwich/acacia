@@ -13,7 +13,10 @@ use acacia_loader::Handle;
 use acacia_render::RenderTargetSettings;
 use acacia_shader::{preprocess, InMemorySourceProvider};
 
-use crate::material::{AlphaMode, Material, MaterialGpuSignature, MaterialPipelineKind};
+use crate::material::{
+    AlphaMode, Material, MaterialGpuSignature, MaterialPipelineKind, TextureSampler,
+    PBR_TEXTURE_SLOT_COUNT,
+};
 
 /// Flat-color or textured material with no lighting response.
 #[derive(Debug, Clone)]
@@ -25,6 +28,8 @@ pub struct UnlitMaterial {
     pub tiling: [f32; 2],
     pub offset: [f32; 2],
     pub double_sided: bool,
+    /// Authored GPU sampler for the base-color texture.
+    pub base_color_sampler: TextureSampler,
 }
 
 impl acacia_core::Resource for UnlitMaterial {}
@@ -54,6 +59,11 @@ impl Material for UnlitMaterial {
     }
     fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
         self.albedo_runtime_texture = texture;
+    }
+    fn texture_samplers(&self) -> [TextureSampler; PBR_TEXTURE_SLOT_COUNT] {
+        let mut samplers = [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT];
+        samplers[0] = self.base_color_sampler;
+        samplers
     }
     fn gpu_signature(&self, texture_ready: bool, texture_version: u64) -> MaterialGpuSignature {
         MaterialGpuSignature::new(
@@ -113,6 +123,7 @@ impl Default for UnlitMaterial {
             tiling: [1.0, 1.0],
             offset: [0.0, 0.0],
             double_sided: false,
+            base_color_sampler: TextureSampler::default(),
         }
     }
 }

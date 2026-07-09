@@ -15,7 +15,7 @@ use acacia_shader::{preprocess, InMemorySourceProvider};
 
 use crate::material::{
     AlphaMode, Material, MaterialGpuSignature, MaterialPipelineKind, MaterialTextureBindings,
-    PBR_TEXTURE_BASE_COLOR,
+    TextureSampler, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT,
 };
 
 /// Physically based rendering material using metallic-roughness workflow.
@@ -39,6 +39,10 @@ pub struct PbrMaterial {
     pub tiling: [f32; 2],
     pub offset: [f32; 2],
     pub double_sided: bool,
+    /// Authored per-slot GPU samplers, indexed by PBR texture slot
+    /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
+    /// 5=alpha).
+    pub samplers: [TextureSampler; PBR_TEXTURE_SLOT_COUNT],
 }
 
 impl acacia_core::Resource for PbrMaterial {}
@@ -83,6 +87,9 @@ impl Material for PbrMaterial {
     }
     fn alpha_texture(&self) -> Option<&Handle<Image>> {
         self.alpha_texture.as_ref()
+    }
+    fn texture_samplers(&self) -> [TextureSampler; PBR_TEXTURE_SLOT_COUNT] {
+        self.samplers
     }
     fn gpu_signature(&self, texture_ready: bool, texture_version: u64) -> MaterialGpuSignature {
         let mut texture_versions = [0; crate::material::PBR_TEXTURE_SLOT_COUNT];
@@ -189,7 +196,7 @@ impl Material for PbrMaterial {
             layout,
             &uniforms,
             texture,
-            sampler,
+            [sampler; PBR_TEXTURE_SLOT_COUNT],
             None,
             None,
             None,
@@ -217,7 +224,7 @@ impl Material for PbrMaterial {
             layout,
             &uniforms,
             texture_bindings.base,
-            texture_bindings.sampler,
+            texture_bindings.samplers,
             Some(texture_bindings.normal),
             Some(texture_bindings.emissive),
             Some(texture_bindings.metallic_roughness),
@@ -248,6 +255,7 @@ impl Default for PbrMaterial {
             tiling: [1.0, 1.0],
             offset: [0.0, 0.0],
             double_sided: false,
+            samplers: [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT],
         }
     }
 }
@@ -534,7 +542,7 @@ impl PbrMaterial {
             layout,
             uniforms,
             texture_handle,
-            sampler_handle,
+            [sampler_handle; PBR_TEXTURE_SLOT_COUNT],
             None, // normal
             None, // emissive
             None, // metallic-roughness
@@ -556,7 +564,7 @@ impl PbrMaterial {
         layout: BindGroupLayoutHandle,
         uniforms: &PbrMaterialUniforms,
         albedo_texture: TextureHandle,
-        sampler_handle: SamplerHandle,
+        samplers_per_slot: [SamplerHandle; PBR_TEXTURE_SLOT_COUNT],
         normal_texture: Option<TextureHandle>,
         emissive_texture: Option<TextureHandle>,
         mr_texture: Option<TextureHandle>,
@@ -587,7 +595,7 @@ impl PbrMaterial {
                     },
                     BindGroupEntry::Sampler {
                         binding: 2,
-                        handle: sampler_handle,
+                        handle: samplers_per_slot[0],
                     },
                     BindGroupEntry::TextureView {
                         binding: 3,
@@ -595,7 +603,7 @@ impl PbrMaterial {
                     },
                     BindGroupEntry::Sampler {
                         binding: 4,
-                        handle: sampler_handle,
+                        handle: samplers_per_slot[1],
                     },
                     BindGroupEntry::TextureView {
                         binding: 5,
@@ -603,7 +611,7 @@ impl PbrMaterial {
                     },
                     BindGroupEntry::Sampler {
                         binding: 6,
-                        handle: sampler_handle,
+                        handle: samplers_per_slot[4],
                     },
                     BindGroupEntry::TextureView {
                         binding: 7,
@@ -611,7 +619,7 @@ impl PbrMaterial {
                     },
                     BindGroupEntry::Sampler {
                         binding: 8,
-                        handle: sampler_handle,
+                        handle: samplers_per_slot[2],
                     },
                     BindGroupEntry::TextureView {
                         binding: 9,
@@ -619,7 +627,7 @@ impl PbrMaterial {
                     },
                     BindGroupEntry::Sampler {
                         binding: 10,
-                        handle: sampler_handle,
+                        handle: samplers_per_slot[3],
                     },
                     BindGroupEntry::TextureView {
                         binding: 11,
@@ -627,7 +635,7 @@ impl PbrMaterial {
                     },
                     BindGroupEntry::Sampler {
                         binding: 12,
-                        handle: sampler_handle,
+                        handle: samplers_per_slot[5],
                     },
                 ],
                 buffers,

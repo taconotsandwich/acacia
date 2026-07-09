@@ -5,7 +5,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::Handle;
 use serde::Deserialize;
 
-use crate::material::AlphaMode;
+use crate::material::{AlphaMode, TextureSampler};
 use crate::pbr::PbrMaterial;
 use crate::stylized::StylizedMaterial;
 use crate::unlit::UnlitMaterial;
@@ -35,6 +35,8 @@ struct MaterialDef {
     offset: [f32; 2],
     #[serde(default)]
     double_sided: bool,
+    #[serde(default)]
+    base_color_sampler: TextureSampler,
 }
 
 #[derive(Deserialize)]
@@ -67,6 +69,18 @@ struct PbrMaterialDef {
     offset: [f32; 2],
     #[serde(default)]
     double_sided: bool,
+    #[serde(default)]
+    base_color_sampler: TextureSampler,
+    #[serde(default)]
+    normal_sampler: TextureSampler,
+    #[serde(default)]
+    metallic_roughness_sampler: TextureSampler,
+    #[serde(default)]
+    occlusion_sampler: TextureSampler,
+    #[serde(default)]
+    emissive_sampler: TextureSampler,
+    #[serde(default)]
+    alpha_sampler: TextureSampler,
 }
 
 #[derive(Deserialize)]
@@ -219,6 +233,7 @@ impl AssetLoader for MaterialLoader {
             tiling: def.tiling,
             offset: def.offset,
             double_sided: def.double_sided,
+            base_color_sampler: def.base_color_sampler,
         })
     }
 
@@ -263,6 +278,14 @@ impl AssetLoader for PbrMaterialLoader {
             tiling: def.tiling,
             offset: def.offset,
             double_sided: def.double_sided,
+            samplers: [
+                def.base_color_sampler,
+                def.normal_sampler,
+                def.metallic_roughness_sampler,
+                def.occlusion_sampler,
+                def.emissive_sampler,
+                def.alpha_sampler,
+            ],
         })
     }
 
@@ -319,6 +342,60 @@ impl AssetLoader for StylizedMaterialLoader {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::material::{SamplerFilter, SamplerWrap};
+
+    #[test]
+    fn unlit_sampler_defaults_when_absent() {
+        // Old .acaciadata files never wrote a sampler key; they must keep
+        // loading with the repeat+linear default.
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = MaterialLoader.load(b"", &mut ctx).unwrap();
+        assert_eq!(mat.base_color_sampler, TextureSampler::default());
+        assert_eq!(mat.base_color_sampler.wrap_u, SamplerWrap::Repeat);
+        assert_eq!(mat.base_color_sampler.wrap_v, SamplerWrap::Repeat);
+        assert_eq!(mat.base_color_sampler.mag, SamplerFilter::Linear);
+        assert_eq!(mat.base_color_sampler.min, SamplerFilter::Linear);
+        assert_eq!(mat.base_color_sampler.mip, SamplerFilter::Linear);
+    }
+
+    #[test]
+    fn unlit_sampler_parsed_from_inline_table() {
+        let toml = br#"
+base_color_sampler = { wrap_u = "repeat", wrap_v = "clamp", mag = "linear", min = "linear", mip = "nearest" }
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = MaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.base_color_sampler.wrap_u, SamplerWrap::Repeat);
+        assert_eq!(mat.base_color_sampler.wrap_v, SamplerWrap::Clamp);
+        assert_eq!(mat.base_color_sampler.mag, SamplerFilter::Linear);
+        assert_eq!(mat.base_color_sampler.min, SamplerFilter::Linear);
+        assert_eq!(mat.base_color_sampler.mip, SamplerFilter::Nearest);
+    }
+
+    #[test]
+    fn pbr_samplers_default_when_absent() {
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(b"", &mut ctx).unwrap();
+        assert_eq!(mat.samplers, [TextureSampler::default(); 6]);
+    }
+
+    #[test]
+    fn pbr_samplers_parsed_per_slot() {
+        let toml = br#"
+base_color_sampler = { wrap_u = "repeat", wrap_v = "clamp", mag = "linear", min = "linear", mip = "nearest" }
+normal_sampler = { wrap_u = "mirror", wrap_v = "mirror", mag = "nearest", min = "nearest", mip = "linear" }
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.samplers[0].wrap_v, SamplerWrap::Clamp);
+        assert_eq!(mat.samplers[0].mip, SamplerFilter::Nearest);
+        assert_eq!(mat.samplers[1].wrap_u, SamplerWrap::Mirror);
+        assert_eq!(mat.samplers[1].mag, SamplerFilter::Nearest);
+        assert_eq!(mat.samplers[1].mip, SamplerFilter::Linear);
+        // Slots without an explicit sampler key keep the default.
+        assert_eq!(mat.samplers[2], TextureSampler::default());
+        assert_eq!(mat.samplers[5], TextureSampler::default());
+    }
 
     #[test]
     fn load_basic_material() {

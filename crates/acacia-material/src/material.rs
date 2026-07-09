@@ -10,6 +10,7 @@ use acacia_gpu::{
 use acacia_image::Image;
 use acacia_loader::Handle;
 use acacia_render::MaterialId;
+use serde::{Deserialize, Serialize};
 
 /// Alpha blending/cutoff mode.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,6 +42,95 @@ pub const PBR_TEXTURE_SLOT_COUNT: usize = 6;
 /// shader flips the shading normal on back faces.
 pub const MATERIAL_FLAG_DOUBLE_SIDED: u32 = 1 << 0;
 
+/// Per-texture GPU sampler wrap mode for a 3D material texture slot.
+///
+/// Mirrors the sprite pipeline's `SpriteWrap` serde style but defaults to the
+/// 3D convention (`Repeat`) so authored meshes with UVs outside `[0, 1]` tile
+/// as expected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SamplerWrap {
+    /// Tile the texture: UV outside `[0, 1]` wraps around.
+    #[default]
+    Repeat,
+    /// Clamp UV outside `[0, 1]` to the edge texel.
+    Clamp,
+    /// Mirror at each unit boundary.
+    Mirror,
+}
+
+impl SamplerWrap {
+    fn address_mode(self) -> wgpu::AddressMode {
+        match self {
+            SamplerWrap::Repeat => wgpu::AddressMode::Repeat,
+            SamplerWrap::Clamp => wgpu::AddressMode::ClampToEdge,
+            SamplerWrap::Mirror => wgpu::AddressMode::MirrorRepeat,
+        }
+    }
+}
+
+/// Per-texture GPU sampler filter mode for a 3D material texture slot.
+///
+/// Mirrors the sprite pipeline's `SpriteFilter` serde style but defaults to the
+/// 3D convention (`Linear`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SamplerFilter {
+    /// Bilinear sampling.
+    #[default]
+    Linear,
+    /// Nearest-neighbour sampling.
+    Nearest,
+}
+
+impl SamplerFilter {
+    fn filter_mode(self) -> wgpu::FilterMode {
+        match self {
+            SamplerFilter::Linear => wgpu::FilterMode::Linear,
+            SamplerFilter::Nearest => wgpu::FilterMode::Nearest,
+        }
+    }
+
+    fn mipmap_filter_mode(self) -> wgpu::MipmapFilterMode {
+        match self {
+            SamplerFilter::Linear => wgpu::MipmapFilterMode::Linear,
+            SamplerFilter::Nearest => wgpu::MipmapFilterMode::Nearest,
+        }
+    }
+}
+
+/// Authored per-texture GPU sampler settings for a single 3D material texture
+/// slot. Defaults to repeat wrap on both axes with linear mag/min/mip filtering.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct TextureSampler {
+    #[serde(default)]
+    pub wrap_u: SamplerWrap,
+    #[serde(default)]
+    pub wrap_v: SamplerWrap,
+    #[serde(default)]
+    pub mag: SamplerFilter,
+    #[serde(default)]
+    pub min: SamplerFilter,
+    #[serde(default)]
+    pub mip: SamplerFilter,
+}
+
+impl TextureSampler {
+    /// The wgpu sampler descriptor for these settings. Deduplicated by
+    /// [`SamplerCache`] on the descriptor contents (the label is not hashed).
+    pub fn descriptor(&self) -> wgpu::SamplerDescriptor<'static> {
+        wgpu::SamplerDescriptor {
+            label: Some("material_texture_sampler"),
+            address_mode_u: self.wrap_u.address_mode(),
+            address_mode_v: self.wrap_v.address_mode(),
+            mag_filter: self.mag.filter_mode(),
+            min_filter: self.min.filter_mode(),
+            mipmap_filter: self.mip.mipmap_filter_mode(),
+            ..Default::default()
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MaterialTextureBindings {
     pub base: TextureHandle,
@@ -49,7 +139,10 @@ pub struct MaterialTextureBindings {
     pub occlusion: TextureHandle,
     pub emissive: TextureHandle,
     pub alpha: TextureHandle,
-    pub sampler: SamplerHandle,
+    /// Resolved GPU sampler per texture slot, indexed by PBR slot order
+    /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
+    /// 5=alpha).
+    pub samplers: [SamplerHandle; PBR_TEXTURE_SLOT_COUNT],
     pub ready_mask: u32,
     pub versions: [u64; PBR_TEXTURE_SLOT_COUNT],
 }
@@ -257,6 +350,14 @@ pub trait Material: Send + Sync + 'static {
         None
     }
 
+    /// Authored per-slot GPU samplers, indexed by PBR texture slot
+    /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
+    /// 5=alpha). Defaults to the repeat+linear sampler for every slot; concrete
+    /// materials override to expose per-slot authored samplers.
+    fn texture_samplers(&self) -> [TextureSampler; PBR_TEXTURE_SLOT_COUNT] {
+        [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT]
+    }
+
     fn pass_info(&self) -> MaterialPassInfo {
         MaterialPassInfo::for_builtin(self.pipeline_kind(), self.alpha_mode())
     }
@@ -315,7 +416,7 @@ pub trait Material: Send + Sync + 'static {
             samplers,
             layout,
             texture_bindings.base,
-            texture_bindings.sampler,
+            texture_bindings.samplers[0],
             texture_bindings.base_ready(),
         )
     }

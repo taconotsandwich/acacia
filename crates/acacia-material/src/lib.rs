@@ -63,7 +63,7 @@ pub use lit_plugin::{prepare_lights, LitPlugin};
 pub use loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 pub use material::{
     AlphaMode, Material, MaterialGpuSignature, MaterialPassInfo, MaterialPassMask,
-    MaterialPipelineKind, MaterialStore,
+    MaterialPipelineKind, MaterialStore, SamplerFilter, SamplerWrap, TextureSampler,
 };
 pub use pbr::{DeferredLightingPipelineRes, PbrMaterial, PbrMaterialUniforms, PbrPipelineRes};
 pub use pbr_features::{DeferredLightingFeature, GBufferFeature};

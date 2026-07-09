@@ -396,6 +396,7 @@ fn render_scene(
                         tiling: spec.tiling,
                         offset: spec.offset,
                         double_sided: false,
+                        ..Default::default()
                     },
                 ),
             }

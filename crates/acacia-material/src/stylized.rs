@@ -156,7 +156,7 @@ impl Material for StylizedMaterial {
             layout,
             &uniforms,
             texture_bindings.base,
-            texture_bindings.sampler,
+            texture_bindings.samplers[0],
             Some(texture_bindings.normal),
             Some(texture_bindings.emissive),
             Some(texture_bindings.metallic_roughness),

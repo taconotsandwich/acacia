@@ -41,7 +41,7 @@ type CollectDrawGpuResources<'a> = (
     Option<ResMut<'a, BindGroupStore>>,
     Option<ResMut<'a, TextureStore>>,
     Option<ResMut<'a, Tex2DRegistry>>,
-    Option<Res<'a, SamplerCache>>,
+    Option<ResMut<'a, SamplerCache>>,
     Option<ResMut<'a, MeshGpuStore>>,
     Option<ResMut<'a, ModelBindGroupStore>>,
     Option<ResMut<'a, MaterialBindGroupStore>>,
@@ -105,7 +105,7 @@ fn prepare_material_draw(
     bind_groups: &mut BindGroupStore,
     textures: &mut TextureStore,
     runtime_textures: &mut Tex2DRegistry,
-    samplers: &SamplerCache,
+    samplers: &mut SamplerCache,
     default_materials: &DefaultMaterialBindGroups,
 ) -> Option<PreparedMaterialDraw> {
     let Some(material) = material_store.material(material_id) else {
@@ -134,7 +134,6 @@ fn prepare_material_draw(
         samplers,
         default_materials.layout_for_pipeline(material_info.pipeline),
         default_materials.white_texture,
-        default_materials.material_sampler,
     ) else {
         tracing::debug!(
             "collect_draw_lists: skipping {label} entity {:?} because material {:?} has no GPU binding",
@@ -362,7 +361,7 @@ pub fn collect_draw_lists(
         Some(mut bind_groups),
         Some(mut textures),
         Some(mut runtime_textures),
-        Some(samplers),
+        Some(mut samplers),
         Some(mut mesh_gpu_store),
         Some(mut model_bind_groups),
         Some(mut material_bind_groups),
@@ -431,10 +430,9 @@ pub fn collect_draw_lists(
             &mut bind_groups,
             &mut textures,
             &mut runtime_textures,
-            &samplers,
+            &mut samplers,
             default_materials.layout_for_pipeline(material_info.pipeline),
             default_materials.white_texture,
-            default_materials.material_sampler,
         ) else {
             tracing::debug!(
                 "collect_draw_lists: skipping entity {:?} because material {:?} has no GPU binding",
@@ -554,10 +552,9 @@ pub fn collect_draw_lists(
                 &mut bind_groups,
                 &mut textures,
                 &mut runtime_textures,
-                &samplers,
+                &mut samplers,
                 default_materials.layout_for_pipeline(material_info.pipeline),
                 default_materials.white_texture,
-                default_materials.material_sampler,
             ) else {
                 // Per-frame until the skinned material acquires a GPU binding.
                 tracing::debug!(
@@ -931,7 +928,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
     let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
     let mut runtime_textures = world.remove_resource::<Tex2DRegistry>().unwrap();
-    let samplers = world.remove_resource::<SamplerCache>().unwrap();
+    let mut samplers = world.remove_resource::<SamplerCache>().unwrap();
     let mut mesh_gpu_store = world.remove_resource::<MeshGpuStore>().unwrap();
     let mut model_bind_groups = world.remove_resource::<ModelBindGroupStore>().unwrap();
     let mut material_bind_groups = world.remove_resource::<MaterialBindGroupStore>().unwrap();
@@ -997,10 +994,9 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                 &mut bind_groups,
                 &mut textures,
                 &mut runtime_textures,
-                &samplers,
+                &mut samplers,
                 default_materials.layout_for_pipeline(material_info.pipeline),
                 default_materials.white_texture,
-                default_materials.material_sampler,
             ) else {
                 tracing::debug!(
                     "collect_draw_lists: skipping entity {:?} because material {:?} has no GPU binding",
@@ -1128,10 +1124,9 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                     &mut bind_groups,
                     &mut textures,
                     &mut runtime_textures,
-                    &samplers,
+                    &mut samplers,
                     default_materials.layout_for_pipeline(material_info.pipeline),
                     default_materials.white_texture,
-                    default_materials.material_sampler,
                 ) else {
                     tracing::debug!(
                         "collect_draw_lists: skipping skinned entity {:?} because material {:?} has no GPU binding",
@@ -1258,7 +1253,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                 &mut bind_groups,
                 &mut textures,
                 &mut runtime_textures,
-                &samplers,
+                &mut samplers,
                 default_materials,
             ) else {
                 continue;

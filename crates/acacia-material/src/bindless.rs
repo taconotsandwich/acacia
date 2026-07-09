@@ -133,13 +133,18 @@ impl BindlessTextures {
     /// Create a registry whose array can hold up to `capacity` textures.
     pub fn with_capacity(gpu: &GpuDevice, capacity: u32) -> Self {
         let capacity = capacity.max(1);
-        // Match the production `material_sampler` (see `gpu_init`) EXACTLY --
-        // Linear mag/min/mipmap, default (ClampToEdge) address modes -- so a
-        // GPU-driven instance samples its albedo byte-identically to the legacy
-        // group-3 path. (For 1x1 albedos the mipmap filter is moot, but a
-        // multi-texel albedo under minification would diverge if these differed.)
+        // Match the per-material default sampler (`TextureSampler::default()` in
+        // acacia-material) EXACTLY -- Repeat wrap on U/V + Linear mag/min/mipmap
+        // -- so a GPU-driven instance samples its albedo byte-identically to the
+        // legacy group-3 path, whose bind group now binds per-slot samplers that
+        // default to Repeat. The bindless array shares ONE sampler across every
+        // texture, so authored non-default per-material samplers are not honored
+        // on the GPU-driven path; default-sampler content (the common case)
+        // stays byte-identical between the two paths.
         let sampler = gpu.device().create_sampler(&wgpu::SamplerDescriptor {
             label: Some("bindless_sampler"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
