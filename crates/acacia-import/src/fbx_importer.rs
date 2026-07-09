@@ -37,122 +37,51 @@ mod tests {
         dir
     }
 
-    fn node_start(buf: &mut Vec<u8>, name: &[u8], props: &[u8], num_props: u32) -> usize {
-        let off = buf.len();
-        buf.extend_from_slice(&[0u8; 4]);
-        buf.extend_from_slice(&num_props.to_le_bytes());
-        buf.extend_from_slice(&(props.len() as u32).to_le_bytes());
-        buf.push(name.len() as u8);
-        buf.extend_from_slice(name);
-        buf.extend_from_slice(props);
-        off
-    }
+    // A single-triangle ASCII FBX 7.4 source. ufbx surfaces this as one mesh
+    // node (Geometry 100 attached to the "Triangle" Model 200), which the shared
+    // model IR emits to the canonical mesh cache. The three control points carry
+    // distinct positions, so the emitter's per-corner dedup keeps three vertices
+    // with indices 0,1,2. `AdjustTransforms` leaves geometry in object space, so
+    // the vertex positions round-trip unchanged. Replaces the older hand-rolled
+    // binary fixture, which ufbx parsed to an empty document.
+    const TRIANGLE_FBX: &str = r#"; FBX 7.4.0 project file
+; Hand-authored ASCII fixture: a single-triangle mesh.
+FBXHeaderExtension:  {
+	FBXHeaderVersion: 1003
+	FBXVersion: 7400
+}
+GlobalSettings:  {
+	Version: 1000
+	Properties70:  {
+		P: "UpAxis", "int", "Integer", "",1
+		P: "UpAxisSign", "int", "Integer", "",1
+		P: "FrontAxis", "int", "Integer", "",2
+		P: "FrontAxisSign", "int", "Integer", "",1
+		P: "CoordAxis", "int", "Integer", "",0
+		P: "CoordAxisSign", "int", "Integer", "",1
+		P: "UnitScaleFactor", "double", "Number", "",1
+	}
+}
 
-    fn node_end_parent(buf: &mut Vec<u8>, off: usize) {
-        buf.extend_from_slice(&[0u8; 13]);
-        let end = buf.len() as u32;
-        buf[off..off + 4].copy_from_slice(&end.to_le_bytes());
-    }
+Objects:  {
+	Geometry: 100, "Geometry::Triangle", "Mesh" {
+		Vertices: *9 {
+			a: 0,0,0, 1,0,0, 0,1,0
+		}
+		PolygonVertexIndex: *3 {
+			a: 0,1,-3
+		}
+	}
+	Model: 200, "Model::Triangle", "Mesh" {
+		Version: 232
+	}
+}
 
-    fn node_end_leaf(buf: &mut [u8], off: usize) {
-        let end = buf.len() as u32;
-        buf[off..off + 4].copy_from_slice(&end.to_le_bytes());
-    }
-
-    fn prop_i32(val: i32) -> Vec<u8> {
-        let mut p = vec![b'I'];
-        p.extend_from_slice(&val.to_le_bytes());
-        p
-    }
-
-    fn prop_i64(val: i64) -> Vec<u8> {
-        let mut p = vec![b'L'];
-        p.extend_from_slice(&val.to_le_bytes());
-        p
-    }
-
-    fn prop_string(s: &[u8]) -> Vec<u8> {
-        let mut p = vec![b'S'];
-        p.extend_from_slice(&(s.len() as u32).to_le_bytes());
-        p.extend_from_slice(s);
-        p
-    }
-
-    fn prop_f64_array(data: &[f64]) -> Vec<u8> {
-        let mut p = vec![b'd'];
-        p.extend_from_slice(&(data.len() as u32).to_le_bytes());
-        p.extend_from_slice(&0u32.to_le_bytes());
-        p.extend_from_slice(&((data.len() * 8) as u32).to_le_bytes());
-        for &v in data {
-            p.extend_from_slice(&v.to_le_bytes());
-        }
-        p
-    }
-
-    fn prop_i32_array(data: &[i32]) -> Vec<u8> {
-        let mut p = vec![b'i'];
-        p.extend_from_slice(&(data.len() as u32).to_le_bytes());
-        p.extend_from_slice(&0u32.to_le_bytes());
-        p.extend_from_slice(&((data.len() * 4) as u32).to_le_bytes());
-        for &v in data {
-            p.extend_from_slice(&v.to_le_bytes());
-        }
-        p
-    }
-
-    fn concat_props(props: &[Vec<u8>]) -> Vec<u8> {
-        props.iter().flat_map(|p| p.iter().copied()).collect()
-    }
-
-    fn build_triangle_fbx() -> Vec<u8> {
-        let mut buf = Vec::new();
-        buf.extend_from_slice(b"Kaydara FBX Binary  \0");
-        buf.extend_from_slice(&[0x1a, 0x00]);
-        buf.extend_from_slice(&7400u32.to_le_bytes());
-
-        let docs_off = node_start(&mut buf, b"Documents", &[], 0);
-        let count_off = node_start(&mut buf, b"Count", &prop_i32(1), 1);
-        node_end_leaf(&mut buf, count_off);
-        let doc_props = concat_props(&[prop_i64(1000), prop_string(b""), prop_string(b"Scene")]);
-        let doc_off = node_start(&mut buf, b"Document", &doc_props, 3);
-        let root_off = node_start(&mut buf, b"RootNode", &prop_i64(0), 1);
-        node_end_leaf(&mut buf, root_off);
-        node_end_parent(&mut buf, doc_off);
-        node_end_parent(&mut buf, docs_off);
-
-        let conn_off = node_start(&mut buf, b"Connections", &[], 0);
-        node_end_leaf(&mut buf, conn_off);
-
-        let objects_off = node_start(&mut buf, b"Objects", &[], 0);
-        let geo_props = concat_props(&[
-            prop_i64(1),
-            prop_string(b"Triangle\x00\x01Geometry"),
-            prop_string(b"Mesh"),
-        ]);
-        let geo_off = node_start(&mut buf, b"Geometry", &geo_props, 3);
-        let vertices = prop_f64_array(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
-        let vertices_off = node_start(&mut buf, b"Vertices", &vertices, 1);
-        node_end_leaf(&mut buf, vertices_off);
-        let indices = prop_i32_array(&[0, 1, -3]);
-        let indices_off = node_start(&mut buf, b"PolygonVertexIndex", &indices, 1);
-        node_end_leaf(&mut buf, indices_off);
-        node_end_parent(&mut buf, geo_off);
-        node_end_parent(&mut buf, objects_off);
-
-        buf.extend_from_slice(&[0u8; 13]);
-
-        let content_len = buf.len() - 27;
-        let pad = (16 - (content_len % 16)) % 16;
-        buf.extend_from_slice(&vec![0u8; pad]);
-        buf.extend_from_slice(&[0u8; 4]);
-        buf.extend_from_slice(&[0u8; 4]);
-        buf.extend_from_slice(&[0u8; 120]);
-        buf.extend_from_slice(&[
-            0xfa, 0xbc, 0xab, 0x09, 0xd0, 0xc8, 0xd4, 0x66, 0xb1, 0x76, 0xfb, 0x83, 0x1c, 0xf7,
-            0x26, 0x7e,
-        ]);
-        buf
-    }
+Connections:  {
+	C: "OO",100,200
+	C: "OO",200,0
+}
+"#;
 
     #[test]
     fn import_pipeline_imports_fbx_to_canonical_mesh_cache() {
@@ -161,7 +90,7 @@ mod tests {
         let models_dir = asset_dir.join("models");
         fs::create_dir_all(&models_dir).expect("create models dir");
         let source = models_dir.join("triangle.fbx");
-        fs::write(&source, build_triangle_fbx()).expect("write fbx");
+        fs::write(&source, TRIANGLE_FBX).expect("write fbx");
 
         let registry = ImporterRegistry::with_defaults();
         let mut pipeline = registry.into_pipeline(&asset_dir, &cache_dir);
@@ -210,7 +139,7 @@ mod tests {
         let asset_dir = make_temp_dir("direct-assets");
         let cache_dir = make_temp_dir("direct-cache");
         let source = asset_dir.join("triangle.fbx");
-        fs::write(&source, build_triangle_fbx()).expect("write fbx");
+        fs::write(&source, TRIANGLE_FBX).expect("write fbx");
 
         let mut ctx = ImportContext::new(
             AssetId::new(),
