@@ -2329,7 +2329,7 @@ fn asset_actions_use_native_context_menus() {
     );
     // The overlay tooltip is cleared so it does not linger over the native menu.
     assert!(
-        branch[..show_pos].contains("EditorBridge.tooltip-text = \"\";"),
+        branch[..show_pos].contains("Tooltips.tooltip-text = \"\";"),
         "the right-click branch must clear the overlay tooltip before item-ctx.show()"
     );
 }
@@ -2469,7 +2469,7 @@ fn component_actions_use_native_context_menu() {
         .find("comp-ctx.show(")
         .expect("the right-click branch must show comp-ctx");
     assert!(
-        branch[..show_pos].contains("EditorBridge.tooltip-text = \"\";"),
+        branch[..show_pos].contains("Tooltips.tooltip-text = \"\";"),
         "the right-click branch must clear the overlay tooltip before comp-ctx.show()"
     );
 }
@@ -3893,7 +3893,7 @@ fn asset_structure_ui_templates_live_on_native_context_menu() {
         "row right-click must select the element before showing template actions"
     );
     assert!(
-        row_branch[..row_show_pos].contains("EditorBridge.tooltip-text = \"\";"),
+        row_branch[..row_show_pos].contains("Tooltips.tooltip-text = \"\";"),
         "row right-click must clear the overlay tooltip before showing the menu"
     );
     assert!(
@@ -4056,7 +4056,7 @@ fn hierarchy_row_actions_use_native_context_menu() {
     );
     // The overlay tooltip is cleared so it does not linger over the native menu.
     assert!(
-        branch[..show_pos].contains("EditorBridge.tooltip-text = \"\";"),
+        branch[..show_pos].contains("Tooltips.tooltip-text = \"\";"),
         "the right-click branch must clear the overlay tooltip before show()"
     );
 }
@@ -4626,10 +4626,10 @@ fn panel_drag_callbacks_are_forwarded() {
 fn panel_drag_overlay_is_gated_and_declared_last() {
     let main_src = include_str!("../../ui/main.slint");
 
-    // Root-level overlays are gated by a 4-space-indented `if EditorBridge.…`
-    // (deeper-nested `if`s, like the preview's own zone gate, carry more
-    // indentation). The drag overlay must be the LAST such root overlay save
-    // for the tooltip painter.
+    // Root-level overlays are gated by a 4-space-indented `if` (on EditorBridge
+    // or, for the tooltip painter, the Tooltips global); deeper-nested `if`s,
+    // like the preview's own zone gate, carry more indentation. The drag overlay
+    // must be the LAST such root overlay save for the tooltip painter.
     let root_gate = "\n    if EditorBridge.panel-drag-active: Rectangle {";
     let gate_pos = main_src
         .find(root_gate)
@@ -4649,7 +4649,7 @@ fn panel_drag_overlay_is_gated_and_declared_last() {
     // toast and the drag avatar.
     let tail = &main_src[gate_pos + root_gate.len()..];
     let after_overlay: Vec<&str> = tail
-        .match_indices("\n    if EditorBridge.")
+        .match_indices("\n    if ")
         .map(|(i, _)| tail[i + 1..].lines().next().unwrap_or("").trim())
         .collect();
     assert!(
@@ -4739,32 +4739,32 @@ fn tooltip_layer_present_in_both_windows_after_drag_overlay() {
         "the TooltipLayer must be declared after the panel-drag overlay so it draws on top"
     );
     assert!(
-        main_src.contains("if EditorBridge.tooltip-text != \"\": TooltipLayer {"),
+        main_src.contains("if Tooltips.tooltip-text != \"\": TooltipLayer {"),
         "main.slint must gate the TooltipLayer on non-empty tooltip text"
     );
 
     // FloatingPanelWindow carries its own verbatim-duplicate TooltipLayer.
     assert!(
-        region_src.contains("if EditorBridge.tooltip-text != \"\": TooltipLayer {"),
+        region_src.contains("if Tooltips.tooltip-text != \"\": TooltipLayer {"),
         "region.slint's FloatingPanelWindow must instantiate a gated TooltipLayer"
     );
 }
 
 /// INVARIANT: TooltipBubble is now an invisible reporter — no fill/border, just
 /// a `changed shown` handler that publishes its text + absolute position to the
-/// EditorBridge tooltip globals. The painting moved to TooltipLayer.
+/// Tooltips globals. The painting moved to TooltipLayer.
 #[test]
 fn tooltip_bubble_is_invisible_reporter() {
-    let widgets_src = include_str!("../../ui/widgets.slint");
-    let start = widgets_src
+    let tooltip_src = include_str!("../../ui/tooltip.slint");
+    let start = tooltip_src
         .find("export component TooltipBubble")
-        .expect("TooltipBubble must exist in widgets.slint");
-    let rest = &widgets_src[start..];
+        .expect("TooltipBubble must exist in tooltip.slint");
+    let rest = &tooltip_src[start..];
     let end = rest
         .find("\nexport component")
         .map(|n| start + n)
         .expect("TooltipBubble must be followed by another export");
-    let bubble = &widgets_src[start..end];
+    let bubble = &tooltip_src[start..end];
 
     assert!(
         !bubble.contains("background:"),
@@ -4783,28 +4783,28 @@ fn tooltip_bubble_is_invisible_reporter() {
         "the TooltipBubble reporter must republish when dynamic tooltip text changes while hovered"
     );
     assert!(
-        bubble.contains("EditorBridge.tooltip-text = root.text")
+        bubble.contains("Tooltips.tooltip-text = root.text")
             && bubble.contains("self.absolute-position.x")
-            && bubble.contains("EditorBridge.tooltip-claim == root.my-claim"),
+            && bubble.contains("Tooltips.tooltip-claim == root.my-claim"),
         "the reporter must publish text + absolute position and guard the hide by claim"
     );
 
     // The painter (TooltipLayer) keeps the bubble fill the inline bubble had.
     assert!(
-        widgets_src.contains("export component TooltipLayer"),
-        "widgets.slint must export the TooltipLayer painter"
+        tooltip_src.contains("export component TooltipLayer"),
+        "tooltip.slint must export the TooltipLayer painter"
     );
-    let layer_start = widgets_src
+    let layer_start = tooltip_src
         .find("export component TooltipLayer")
         .expect("TooltipLayer must exist");
     assert!(
-        widgets_src[layer_start..].contains("background: #050505ee"),
+        tooltip_src[layer_start..].contains("background: #050505ee"),
         "the TooltipLayer must paint the dark bubble fill (moved off TooltipBubble)"
     );
 }
 
 /// INVARIANT: the tooltip globals are DELIBERATELY NOT mirrored by
-/// `copy_bridge_view_state`. Every Slint window owns its own EditorBridge
+/// `copy_bridge_view_state`. Every Slint window owns its own Tooltips global
 /// instance and its own TooltipLayer, so each window's reporters drive that
 /// window's own bubble — mirroring would cross-publish a hover in one window to
 /// every other window's overlay.
@@ -5394,8 +5394,8 @@ fn clear_panel_drag_clears_stale_tooltip_claim() {
     let body = &surface_sync_src[start..end];
 
     assert!(
-        body.contains("let reset = |bridge: &EditorBridge<'_>| {"),
-        "clear_panel_drag must reset through one closure applied to every window"
+        body.contains("let reset_tooltip = |tooltips: &Tooltips<'_>| {"),
+        "clear_panel_drag must clear the tooltip state through one closure applied to every window"
     );
     for setter in [
         "set_tooltip_text(SharedString::new())",
@@ -5414,7 +5414,7 @@ fn clear_panel_drag_clears_stale_tooltip_claim() {
     // Invalidating the claim stops that timer -- its `running` condition
     // requires holding the current claim -- so the re-publish never fires.
     assert!(
-        body.contains("set_tooltip_claim(bridge.get_tooltip_claim() + 1)"),
+        body.contains("set_tooltip_claim(tooltips.get_tooltip_claim() + 1)"),
         "clear_panel_drag must invalidate the tooltip claim, not just clear the text"
     );
     assert!(
@@ -5607,22 +5607,24 @@ fn play_controls_are_not_render_package_gated_in_every_surface() {
 /// interval, guarded so only the current claim holder can still be running.
 #[test]
 fn tooltip_bubble_self_heals_via_refresh_timer() {
-    let widgets_src = include_str!("../../ui/widgets.slint");
-    let start = widgets_src
+    let tooltip_src = include_str!("../../ui/tooltip.slint");
+    let start = tooltip_src
         .find("export component TooltipBubble")
         .expect("TooltipBubble must exist");
-    let end = widgets_src[start..]
+    let end = tooltip_src[start..]
         .find("\nexport component")
         .map(|n| start + n)
         .expect("TooltipBubble must be followed by another export");
-    let bubble = &widgets_src[start..end];
+    let bubble = &tooltip_src[start..end];
 
     let timer_start = bubble
         .find("Timer {")
         .expect("TooltipBubble must host a refresh Timer");
     let timer = &bubble[timer_start..];
     assert!(
-        timer.contains("running: root.shown && root.text != \"\" && EditorBridge.tooltip-claim == root.my-claim"),
+        timer.contains(
+            "running: root.shown && root.text != \"\" && Tooltips.tooltip-claim == root.my-claim"
+        ),
         "the refresh timer must only run while THIS reporter still holds the live claim"
     );
     assert!(
@@ -5647,25 +5649,24 @@ fn tooltip_bubble_self_heals_via_refresh_timer() {
 /// an edge-clamped bubble still gets a caret pointing back toward the anchor.
 #[test]
 fn tooltip_layer_draws_an_anchor_caret() {
-    let bridge_src = include_str!("../../ui/bridge.slint");
-    let widgets_src = include_str!("../../ui/widgets.slint");
+    let tooltip_src = include_str!("../../ui/tooltip.slint");
 
     assert!(
-        bridge_src.contains("in-out property <length> tooltip-anchor-x;")
-            && bridge_src.contains("in-out property <bool> tooltip-below"),
-        "bridge.slint must carry the reporter's anchor center + side alongside tooltip-x/y"
+        tooltip_src.contains("in-out property <length> tooltip-anchor-x;")
+            && tooltip_src.contains("in-out property <bool> tooltip-below"),
+        "the Tooltips global must carry the reporter's anchor center + side alongside tooltip-x/y"
     );
 
-    let layer_start = widgets_src
+    let layer_start = tooltip_src
         .find("export component TooltipLayer")
         .expect("TooltipLayer must exist");
-    let layer = &widgets_src[layer_start..];
+    let layer = &tooltip_src[layer_start..];
     assert!(
-        layer.contains("commands: EditorBridge.tooltip-below"),
+        layer.contains("commands: Tooltips.tooltip-below"),
         "the caret's path commands must switch on tooltip-below"
     );
     assert!(
-        layer.contains("clamp(EditorBridge.tooltip-anchor-x - root.x, 6px, root.width - 6px)"),
+        layer.contains("clamp(Tooltips.tooltip-anchor-x - root.x, 6px, root.width - 6px)"),
         "the caret must clamp into the bubble's own local bounds so it never draws outside it"
     );
 }
@@ -5682,22 +5683,21 @@ fn tooltip_layer_draws_an_anchor_caret() {
 /// beats so a healthy publisher can never look dead.
 #[test]
 fn tooltip_layer_watchdog_clears_dead_publishers() {
-    let bridge_src = include_str!("../../ui/bridge.slint");
-    let widgets_src = include_str!("../../ui/widgets.slint");
+    let tooltip_src = include_str!("../../ui/tooltip.slint");
 
     assert!(
-        bridge_src.contains("in-out property <int> tooltip-heartbeat;"),
-        "bridge.slint must carry the publisher liveness beacon"
+        tooltip_src.contains("in-out property <int> tooltip-heartbeat;"),
+        "the Tooltips global must carry the publisher liveness beacon"
     );
 
-    let bubble_start = widgets_src
+    let bubble_start = tooltip_src
         .find("export component TooltipBubble")
         .expect("TooltipBubble must exist");
-    let bubble_end = widgets_src[bubble_start..]
+    let bubble_end = tooltip_src[bubble_start..]
         .find("\nexport component")
         .map(|n| bubble_start + n)
         .expect("TooltipBubble must be followed by another export");
-    let bubble = &widgets_src[bubble_start..bubble_end];
+    let bubble = &tooltip_src[bubble_start..bubble_end];
     let publish_start = bubble
         .find("function publish()")
         .expect("TooltipBubble must define publish()");
@@ -5706,17 +5706,17 @@ fn tooltip_layer_watchdog_clears_dead_publishers() {
             .find("\n    }")
             .expect("publish() body must close");
     assert!(
-        bubble[publish_start..publish_end].contains("EditorBridge.tooltip-heartbeat += 1;"),
+        bubble[publish_start..publish_end].contains("Tooltips.tooltip-heartbeat += 1;"),
         "every publish (show, text change, AND each refresh-timer tick) must beat \
          the heartbeat -- the watchdog treats a silent publisher as dead"
     );
 
-    let layer_start = widgets_src
+    let layer_start = tooltip_src
         .find("export component TooltipLayer")
         .expect("TooltipLayer must exist");
-    let layer = &widgets_src[layer_start..];
+    let layer = &tooltip_src[layer_start..];
     assert!(
-        layer.contains("root.last-heartbeat = EditorBridge.tooltip-heartbeat;")
+        layer.contains("root.last-heartbeat = Tooltips.tooltip-heartbeat;")
             && layer.contains("init => {"),
         "the layer must baseline the show-time beat at init, or the first tick \
          would clear a tooltip younger than one interval"
@@ -5726,14 +5726,14 @@ fn tooltip_layer_watchdog_clears_dead_publishers() {
         .expect("TooltipLayer must host the watchdog Timer");
     let watchdog = &layer[watchdog_start..];
     assert!(
-        watchdog.contains("if (EditorBridge.tooltip-heartbeat == root.last-heartbeat)"),
+        watchdog.contains("if (Tooltips.tooltip-heartbeat == root.last-heartbeat)"),
         "the watchdog must compare against the recorded baseline, not clear unconditionally"
     );
     let clear_pos = watchdog
-        .find("EditorBridge.tooltip-text = \"\";")
+        .find("Tooltips.tooltip-text = \"\";")
         .expect("the watchdog must clear the orphaned paint");
     let bump_pos = watchdog
-        .find("EditorBridge.tooltip-claim += 1;")
+        .find("Tooltips.tooltip-claim += 1;")
         .expect("the watchdog must invalidate the dead reporter's claim");
     assert!(
         bump_pos < clear_pos,
@@ -5757,7 +5757,7 @@ fn tooltip_layer_watchdog_clears_dead_publishers() {
 /// delegate destroyed mid-hover never fires its own `changed shown` hide
 /// transition, so the claim (and the bubble it painted) would otherwise stick.
 ///
-/// A bare count of the `EditorBridge.tooltip-text = "";` substring cannot
+/// A bare count of the `Tooltips.tooltip-text = "";` substring cannot
 /// prove this: the exact same substring appears, unrelated, inside every
 /// right-click context-menu handler in these panels (clearing the tooltip so
 /// it does not linger over the native menu) -- deleting every real guard
@@ -5785,7 +5785,7 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
                     .nth(window_lines)
                     .map(|(i, _)| i)
                     .unwrap_or(after.len());
-                after[..window_end].contains("EditorBridge.tooltip-text = \"\";")
+                after[..window_end].contains("Tooltips.tooltip-text = \"\";")
             })
             .count()
     }
@@ -5825,7 +5825,7 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
             guarded_lists,
             "{name}: expected exactly {guarded_lists} tooltip-claim scroll/content-change \
              guard(s) (a `changed viewport-y`/`changed item-count`/`changed rows` handler \
-             that clears EditorBridge.tooltip-text within {window_lines} lines), found \
+             that clears Tooltips.tooltip-text within {window_lines} lines), found \
              {guard_sites}",
             window_lines = 10,
         );
@@ -5844,11 +5844,11 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
         .expect("tasks.slint must guard its rows-model swaps (finding X4's job-finish path)");
     let rows_guard = &tasks_src[rows_guard_pos..(rows_guard_pos + 400).min(tasks_src.len())];
     assert!(
-        rows_guard.contains("EditorBridge.tooltip-text == \"Cancel task\""),
+        rows_guard.contains("Tooltips.tooltip-text == \"Cancel task\""),
         "the tasks rows guard must gate on the row bubble's own text"
     );
     assert!(
-        rows_guard.contains("EditorBridge.tooltip-claim += 1;"),
+        rows_guard.contains("Tooltips.tooltip-claim += 1;"),
         "the tasks rows guard must invalidate the tooltip claim, not just clear the text"
     );
 

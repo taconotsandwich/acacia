@@ -1,5 +1,6 @@
 import { Theme, TaskRow } from "../theme.slint";
 import { FlatButton, PanelEmptyState, PanelScopeHeader, RowIconButton } from "../widgets.slint";
+import { Tooltips } from "../tooltip.slint";
 import { Icons } from "../icons.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
@@ -39,9 +40,9 @@ export component TasksPanel inherits Rectangle {
     // reset) and clear the text. The equality guard keeps unrelated tooltips
     // elsewhere in the editor alive across background job progress ticks.
     changed rows => {
-        if (EditorBridge.tooltip-text == "Cancel task") {
-            EditorBridge.tooltip-claim += 1;
-            EditorBridge.tooltip-text = "";
+        if (Tooltips.tooltip-text == "Cancel task") {
+            Tooltips.tooltip-claim += 1;
+            Tooltips.tooltip-text = "";
         }
     }
 
@@ -77,7 +78,7 @@ export component TasksPanel inherits Rectangle {
             // its Cancel button is hovered -- never moves viewport-y; that
             // path is covered by the `changed rows` guard on the panel root.
             changed viewport-y => {
-                EditorBridge.tooltip-text = "";
+                Tooltips.tooltip-text = "";
             }
             for row in root.rows: Rectangle {
                 width: parent.width;

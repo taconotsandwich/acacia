@@ -1,6 +1,7 @@
 import { Theme, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
-import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow, TooltipBubble } from "../widgets.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow } from "../widgets.slint";
+import { Tooltips, TooltipBubble } from "../tooltip.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 
@@ -108,7 +109,7 @@ export component AssetsPanel inherits Rectangle {
                 tooltip: "Create a new asset";
                 control-height: Theme.field-height;
                 clicked => {
-                    EditorBridge.tooltip-text = "";
+                    Tooltips.tooltip-text = "";
                     browser-ctx.show({
                         x: create-button.absolute-position.x - browser-ctx.absolute-position.x,
                         y: create-button.absolute-position.y - browser-ctx.absolute-position.y + create-button.height,
@@ -522,10 +523,10 @@ export component AssetsPanel inherits Rectangle {
                     // bubble would stick (finding X4, same root cause as
                     // hierarchy.slint's ListView scroll-clear guard).
                     changed viewport-y => {
-                        EditorBridge.tooltip-text = "";
+                        Tooltips.tooltip-text = "";
                     }
                     changed item-count => {
-                        EditorBridge.tooltip-text = "";
+                        Tooltips.tooltip-text = "";
                     }
 
                     list-canvas := Rectangle {
@@ -543,7 +544,7 @@ export component AssetsPanel inherits Rectangle {
                             pointer-event(event) => {
                                 if (event.button == PointerEventButton.right
                                     && event.kind == PointerEventKind.down) {
-                                    EditorBridge.tooltip-text = "";
+                                    Tooltips.tooltip-text = "";
                                     browser-ctx.show({
                                         x: self.absolute-position.x - browser-ctx.absolute-position.x + self.mouse-x,
                                         y: self.absolute-position.y - browser-ctx.absolute-position.y + self.mouse-y,
@@ -639,7 +640,7 @@ export component AssetsPanel inherits Rectangle {
                                         // act on the selection), then show the per-asset context
                                         // menu. show() enters a nested AppKit tracking loop and
                                         // blocks synchronously, so it is the LAST statement here.
-                                        EditorBridge.tooltip-text = "";
+                                        Tooltips.tooltip-text = "";
                                         EditorBridge.select-asset(tile.id);
                                         item-ctx.show({
                                             x: self.absolute-position.x - item-ctx.absolute-position.x + self.mouse-x,
@@ -733,10 +734,10 @@ export component AssetsPanel inherits Rectangle {
                     // See list-canvas's guard above (finding X4): the same
                     // per-tile name tooltip can stick past a tile's destroy.
                     changed viewport-y => {
-                        EditorBridge.tooltip-text = "";
+                        Tooltips.tooltip-text = "";
                     }
                     changed item-count => {
-                        EditorBridge.tooltip-text = "";
+                        Tooltips.tooltip-text = "";
                     }
 
                     grid-canvas := Rectangle {
@@ -753,7 +754,7 @@ export component AssetsPanel inherits Rectangle {
                             pointer-event(event) => {
                                 if (event.button == PointerEventButton.right
                                     && event.kind == PointerEventKind.down) {
-                                    EditorBridge.tooltip-text = "";
+                                    Tooltips.tooltip-text = "";
                                     browser-ctx.show({
                                         x: self.absolute-position.x - browser-ctx.absolute-position.x + self.mouse-x,
                                         y: self.absolute-position.y - browser-ctx.absolute-position.y + self.mouse-y,
@@ -842,7 +843,7 @@ export component AssetsPanel inherits Rectangle {
                                         // linger over the native menu, select this asset (items
                                         // act on the selection), then show the per-asset context
                                         // menu. show() blocks synchronously, so it is last.
-                                        EditorBridge.tooltip-text = "";
+                                        Tooltips.tooltip-text = "";
                                         EditorBridge.select-asset(tile.id);
                                         item-ctx.show({
                                             x: self.absolute-position.x - item-ctx.absolute-position.x + self.mouse-x,

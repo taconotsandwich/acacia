@@ -2,7 +2,7 @@ use acacia_editor::service::EditorRefreshHint;
 use acacia_editor::state::EditorPanelSnapshot;
 use slint::{ComponentHandle, SharedString};
 
-use crate::{dock, EditorBridge, FloatingPanelWindow, MainWindow};
+use crate::{dock, EditorBridge, FloatingPanelWindow, MainWindow, Tooltips};
 
 use super::dock_floating::for_each_floating_window;
 use super::window_lifecycle::set_main_window_document_edited;
@@ -244,12 +244,14 @@ pub(super) fn set_text_input_focused_surfaces(window: &MainWindow, focused: bool
 /// active flag behind. The hovered leaf/zone reset to -1 so a re-armed drag starts
 /// with no spurious preview.
 pub(super) fn clear_panel_drag(window: &MainWindow) {
-    let reset = |bridge: &EditorBridge<'_>| {
+    let reset_drag = |bridge: &EditorBridge<'_>| {
         bridge.set_panel_drag_active(false);
         bridge.set_panel_drag_panel_id(SharedString::new());
         bridge.set_panel_drag_title(SharedString::new());
         bridge.set_panel_drag_hovered_leaf(-1);
         bridge.set_panel_drag_hovered_zone(-1);
+    };
+    let reset_tooltip = |tooltips: &Tooltips<'_>| {
         // A panel-tab drag that ends in a float destroys the claiming tab's
         // TooltipBubble mid-hover (the leaf it lived in is torn down), so its
         // `changed shown` hide transition never fires and "Drag to dock <Panel>"
@@ -263,14 +265,16 @@ pub(super) fn clear_panel_drag(window: &MainWindow) {
         // dies (observed live re-floating the solo Inspector tab). Bumping the
         // claim counter invalidates the claim, which stops that timer
         // (`running` requires holding the current claim) before it can fire.
-        bridge.set_tooltip_claim(bridge.get_tooltip_claim() + 1);
-        bridge.set_tooltip_text(SharedString::new());
-        bridge.set_tooltip_x(0.0);
-        bridge.set_tooltip_y(0.0);
+        tooltips.set_tooltip_claim(tooltips.get_tooltip_claim() + 1);
+        tooltips.set_tooltip_text(SharedString::new());
+        tooltips.set_tooltip_x(0.0);
+        tooltips.set_tooltip_y(0.0);
     };
-    reset(&window.global::<EditorBridge>());
+    reset_drag(&window.global::<EditorBridge>());
+    reset_tooltip(&window.global::<Tooltips>());
     for_each_floating_window(|floating| {
-        reset(&floating.global::<EditorBridge>());
+        reset_drag(&floating.global::<EditorBridge>());
+        reset_tooltip(&floating.global::<Tooltips>());
     });
 }
 

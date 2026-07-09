@@ -1,6 +1,7 @@
 import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, TooltipBubble } from "../widgets.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField } from "../widgets.slint";
+import { Tooltips, TooltipBubble } from "../tooltip.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -446,7 +447,7 @@ component LayerMaskField inherits Rectangle {
                 // MonoCheck row owns its own tooltip claim (its layer name), so
                 // the same recycled-delegate-mid-hover risk applies here.
                 changed viewport-y => {
-                    EditorBridge.tooltip-text = "";
+                    Tooltips.tooltip-text = "";
                 }
 
                 for name[index] in root.layer-names: MonoCheck {
@@ -865,7 +866,7 @@ component InspectorHeader inherits Rectangle {
         text: "Overrides";
         tooltip: "Manage node asset overrides";
         clicked => {
-            EditorBridge.tooltip-text = "";
+            Tooltips.tooltip-text = "";
             overrides-ctx.show({
                 x: self.absolute-position.x - overrides-ctx.absolute-position.x,
                 y: self.absolute-position.y - overrides-ctx.absolute-position.y + self.height,
@@ -1105,7 +1106,7 @@ component SectionHeader inherits Rectangle {
         icon: Icons.ellipsis-vertical;
         tooltip: "Component actions";
         clicked => {
-            EditorBridge.tooltip-text = "";
+            Tooltips.tooltip-text = "";
             comp-ctx.show({
                 x: self.absolute-position.x - comp-ctx.absolute-position.x,
                 y: self.absolute-position.y - comp-ctx.absolute-position.y + self.height,
@@ -1138,7 +1139,7 @@ component SectionHeader inherits Rectangle {
                 // nested AppKit tracking loop and blocks synchronously, so it is the
                 // LAST statement here. absolute-position is fresh inside a pointer
                 // callback (synchronous), so the local coords are safe to read.
-                EditorBridge.tooltip-text = "";
+                Tooltips.tooltip-text = "";
                 comp-ctx.show({
                     x: self.absolute-position.x - comp-ctx.absolute-position.x + self.mouse-x,
                     y: self.absolute-position.y - comp-ctx.absolute-position.y + self.mouse-y,
@@ -2604,7 +2605,7 @@ export component InspectorPanel inherits Rectangle {
         // UX regardless of which row last claimed it (finding X4, mirroring
         // hierarchy.slint's row-tooltip guard).
         changed viewport-y => {
-            EditorBridge.tooltip-text = "";
+            Tooltips.tooltip-text = "";
         }
 
         for row in EditorBridge.inspector-rows: InspectorDataRow {
