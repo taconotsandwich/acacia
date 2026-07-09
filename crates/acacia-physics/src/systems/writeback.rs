@@ -5,7 +5,6 @@ use acacia_ecs::{Active, GlobalTransform3D, LocalTransform3D, World};
 use glam::{Affine3A, Quat, Vec3};
 
 use crate::components::{BodyType, Rigidbody3D};
-use crate::conversions::isometry_from_rapier;
 use crate::resources::{PhysicsParentTransformCache, PhysicsWorld};
 
 pub fn physics_writeback(
@@ -27,21 +26,18 @@ pub fn physics_writeback(
             continue;
         }
 
-        if let Some(body) = physics_world.get_body(entity) {
-            let (world_pos, world_rot) = isometry_from_rapier(body.position());
-
+        if let Some((world_pos, world_rot)) = physics_world.body_pose(entity) {
             // Update GlobalTransform3D with the world-space position from
             // Rapier so that physics_sync sees the current position.
             global_transform.position = world_pos;
             global_transform.rotation = world_rot;
 
             // For child entities, convert the world-space body pose into
-            // parent-relative local space. Prefer the parent rapier body when
+            // parent-relative local space. Prefer the parent body pose when
             // available, otherwise use the transform snapshot captured before
             // writeback.
             if let Some(parent) = maybe_parent {
-                if let Some(parent_body) = physics_world.get_body(parent.0) {
-                    let (parent_pos, parent_rot) = isometry_from_rapier(parent_body.position());
+                if let Some((parent_pos, parent_rot)) = physics_world.body_pose(parent.0) {
                     let inv_parent_rot = parent_rot.inverse();
                     transform.position = inv_parent_rot * (world_pos - parent_pos);
                     transform.rotation = inv_parent_rot * world_rot;
@@ -115,7 +111,7 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
             if rb.body_type == BodyType::Static {
                 continue;
             }
-            let Some(body) = physics_world.get_body(entity) else {
+            let Some((world_pos, world_rot)) = physics_world.body_pose(entity) else {
                 continue;
             };
 
@@ -127,7 +123,6 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
                 .get_component::<LocalTransform3D>(entity)
                 .copied()
                 .unwrap_or_else(LocalTransform3D::identity);
-            let (world_pos, world_rot) = isometry_from_rapier(body.position());
 
             let new_global = GlobalTransform3D {
                 position: world_pos,
@@ -137,8 +132,7 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
 
             let parent_entity = world.get_component::<Parent>(entity).map(|parent| parent.0);
             let new_local = if let Some(parent_entity) = parent_entity {
-                if let Some(parent_body) = physics_world.get_body(parent_entity) {
-                    let (parent_pos, parent_rot) = isometry_from_rapier(parent_body.position());
+                if let Some((parent_pos, parent_rot)) = physics_world.body_pose(parent_entity) {
                     let inv_parent_rot = parent_rot.inverse();
                     LocalTransform3D {
                         position: inv_parent_rot * (world_pos - parent_pos),

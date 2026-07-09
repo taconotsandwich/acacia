@@ -1,80 +1,17 @@
 use acacia_ecs::system::param::{Res, ResMut};
 
-use crate::conversions::vec3_to_rapier;
-use crate::resources::{ForceBuffer, ForceEntry, PhysicsConfig, PhysicsWorld};
+use crate::resources::{ForceBuffer, PhysicsConfig, PhysicsWorld};
 
 pub fn physics_step(
     mut physics_world: ResMut<PhysicsWorld>,
     config: Res<PhysicsConfig>,
     mut force_buffer: ResMut<ForceBuffer>,
 ) {
-    let gravity = vec3_to_rapier(config.gravity);
-
     for entry in force_buffer.drain_entries() {
-        match entry {
-            ForceEntry::Force { entity, force } => {
-                if let Some(body) = physics_world.get_body_mut(entity) {
-                    body.add_force(vec3_to_rapier(force), true);
-                }
-            }
-            ForceEntry::Impulse { entity, impulse } => {
-                if let Some(body) = physics_world.get_body_mut(entity) {
-                    body.apply_impulse(vec3_to_rapier(impulse), true);
-                }
-            }
-            ForceEntry::Torque { entity, torque } => {
-                if let Some(body) = physics_world.get_body_mut(entity) {
-                    body.add_torque(vec3_to_rapier(torque), true);
-                }
-            }
-            ForceEntry::TorqueImpulse { entity, impulse } => {
-                if let Some(body) = physics_world.get_body_mut(entity) {
-                    body.apply_torque_impulse(vec3_to_rapier(impulse), true);
-                }
-            }
-            ForceEntry::ForceAtPoint {
-                entity,
-                force,
-                point,
-            } => {
-                if let Some(body) = physics_world.get_body_mut(entity) {
-                    body.add_force_at_point(
-                        vec3_to_rapier(force),
-                        rapier3d::prelude::Vector::new(point.x, point.y, point.z),
-                        true,
-                    );
-                }
-            }
-            ForceEntry::ImpulseAtPoint {
-                entity,
-                impulse,
-                point,
-            } => {
-                if let Some(body) = physics_world.get_body_mut(entity) {
-                    body.apply_impulse_at_point(
-                        vec3_to_rapier(impulse),
-                        rapier3d::prelude::Vector::new(point.x, point.y, point.z),
-                        true,
-                    );
-                }
-            }
-        }
+        physics_world.apply_force_entry(&entry);
     }
 
-    let validated = config.validated();
-    physics_world.integration_parameters.dt = validated.fixed_timestep;
-    physics_world.integration_parameters.num_solver_iterations =
-        validated.velocity_iterations as usize;
-    physics_world
-        .integration_parameters
-        .num_internal_stabilization_iterations = validated.position_iterations as usize;
-    physics_world.integration_parameters.max_ccd_substeps =
-        if validated.ccd_enabled { 1 } else { 0 };
-    // Sleep thresholds (linear_sleep_threshold / angular_sleep_threshold /
-    // sleep_time_threshold) are applied per-body via RigidBodyActivation in
-    // physics_sync. Rapier 0.32 does not expose global sleep threshold fields
-    // on IntegrationParameters.
-    physics_world.step_simulation(&gravity);
+    physics_world.step(&config);
 }
 
 #[cfg(test)]

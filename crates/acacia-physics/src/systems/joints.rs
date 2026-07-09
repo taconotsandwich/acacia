@@ -1,11 +1,8 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::Active;
-use glam::Vec3;
 
-use crate::components::joint::JointType;
 use crate::components::Joint;
-use crate::conversions::vec3_to_rapier;
 use crate::events::JointBrokenEvent;
 use crate::resources::{PhysicsConfig, PhysicsWorld};
 
@@ -15,19 +12,7 @@ pub fn joint_sync(query: Query<(Entity, &Joint), Active>, mut physics_world: Res
             continue;
         }
 
-        let body_a_handle = match physics_world.lookup_body(joint.body_a) {
-            Some(h) => h,
-            None => continue,
-        };
-        let body_b_handle = match physics_world.lookup_body(joint.body_b) {
-            Some(h) => h,
-            None => continue,
-        };
-
-        let mut rapier_joint = build_rapier_joint(joint);
-        rapier_joint.contacts_enabled = joint.enable_collision;
-
-        physics_world.insert_joint(entity, body_a_handle, body_b_handle, rapier_joint);
+        physics_world.sync_joint(entity, joint.body_a, joint.body_b, joint);
     }
 }
 
@@ -52,17 +37,10 @@ pub fn joint_break_check(
             continue;
         }
 
-        let Some(handle) = physics_world.lookup_joint(entity) else {
+        let Some((force_mag, torque_mag)) = physics_world.joint_break_magnitudes(entity, inv_dt)
+        else {
             continue;
         };
-        let Some(impulse_joint) = physics_world.impulse_joint_set.get(handle) else {
-            continue;
-        };
-
-        // SpatialVector is [f32; 6]: [ang_x, ang_y, ang_z, lin_x, lin_y, lin_z]
-        let impulses = impulse_joint.impulses;
-        let force_mag = Vec3::new(impulses[3], impulses[4], impulses[5]).length() * inv_dt;
-        let torque_mag = Vec3::new(impulses[0], impulses[1], impulses[2]).length() * inv_dt;
 
         let exceeded = joint.break_force.is_some_and(|bf| force_mag > bf)
             || joint.break_torque.is_some_and(|bt| torque_mag > bt);
@@ -83,174 +61,10 @@ pub fn joint_break_check(
     }
 }
 
-fn build_rapier_joint(joint: &Joint) -> rapier3d::prelude::GenericJoint {
-    use rapier3d::prelude::*;
-
-    let anchor_a = vec3_to_rapier(joint.anchor_a);
-    let anchor_b = vec3_to_rapier(joint.anchor_b);
-
-    match &joint.joint_type {
-        JointType::Fixed => GenericJointBuilder::new(JointAxesMask::LOCKED_FIXED_AXES)
-            .local_anchor1(anchor_a)
-            .local_anchor2(anchor_b)
-            .build(),
-        JointType::Revolute {
-            axis,
-            limits,
-            motor,
-        } => {
-            let axis_v = vec3_to_rapier(*axis);
-            let mut j = RevoluteJoint::new(axis_v);
-            j.set_local_anchor1(anchor_a);
-            j.set_local_anchor2(anchor_b);
-            if let Some((min, max)) = limits {
-                j.set_limits([*min, *max]);
-            }
-            if let Some(m) = motor {
-                j.set_motor(m.target_position, m.target_velocity, m.stiffness, m.damping);
-                j.set_motor_max_force(m.max_force);
-            }
-            j.data
-        }
-        JointType::Prismatic {
-            axis,
-            limits,
-            motor,
-        } => {
-            let axis_v = vec3_to_rapier(*axis);
-            let mut j = PrismaticJoint::new(axis_v);
-            j.set_local_anchor1(anchor_a);
-            j.set_local_anchor2(anchor_b);
-            if let Some((min, max)) = limits {
-                j.set_limits([*min, *max]);
-            }
-            if let Some(m) = motor {
-                j.set_motor(m.target_position, m.target_velocity, m.stiffness, m.damping);
-                j.set_motor_max_force(m.max_force);
-            }
-            j.data
-        }
-        JointType::Spherical {
-            swing_limit,
-            twist_limits,
-        } => {
-            let mut j = SphericalJoint::new();
-            j.set_local_anchor1(anchor_a);
-            j.set_local_anchor2(anchor_b);
-            if let Some(limit) = swing_limit {
-                j.data.set_limits(JointAxis::AngY, [-*limit, *limit]);
-                j.data.set_limits(JointAxis::AngZ, [-*limit, *limit]);
-            }
-            if let Some((min, max)) = twist_limits {
-                j.data.set_limits(JointAxis::AngX, [*min, *max]);
-            }
-            j.data
-        }
-        JointType::Generic {
-            locked_axes,
-            linear_limits,
-            angular_limits,
-            motors,
-        } => {
-            let rapier_locked = rapier_axes_from_mask(*locked_axes);
-            let mut j = GenericJointBuilder::new(rapier_locked)
-                .local_anchor1(anchor_a)
-                .local_anchor2(anchor_b)
-                .build();
-
-            let lin_axes = [JointAxis::LinX, JointAxis::LinY, JointAxis::LinZ];
-            let ang_axes = [JointAxis::AngX, JointAxis::AngY, JointAxis::AngZ];
-
-            for (i, axis) in lin_axes.iter().enumerate() {
-                if let Some((min, max)) = linear_limits[i] {
-                    j.set_limits(*axis, [min, max]);
-                }
-            }
-            for (i, axis) in ang_axes.iter().enumerate() {
-                if let Some((min, max)) = angular_limits[i] {
-                    j.set_limits(*axis, [min, max]);
-                }
-            }
-
-            let all_axes = [
-                JointAxis::LinX,
-                JointAxis::LinY,
-                JointAxis::LinZ,
-                JointAxis::AngX,
-                JointAxis::AngY,
-                JointAxis::AngZ,
-            ];
-            for (i, axis) in all_axes.iter().enumerate() {
-                if let Some(m) = &motors[i] {
-                    j.set_motor(
-                        *axis,
-                        m.target_position,
-                        m.target_velocity,
-                        m.stiffness,
-                        m.damping,
-                    );
-                    j.set_motor_max_force(*axis, m.max_force);
-                }
-            }
-
-            j
-        }
-        JointType::Rope {
-            min_distance,
-            max_distance,
-        } => {
-            let mut j = RopeJoint::new(*max_distance);
-            j.set_local_anchor1(anchor_a);
-            j.set_local_anchor2(anchor_b);
-            j.data
-                .set_limits(JointAxis::LinX, [*min_distance, *max_distance]);
-            j.data
-        }
-        JointType::Spring {
-            rest_length,
-            stiffness,
-            damping,
-        } => {
-            let mut j = SpringJoint::new(*rest_length, *stiffness, *damping);
-            j.set_local_anchor1(anchor_a);
-            j.set_local_anchor2(anchor_b);
-            j.data
-        }
-    }
-}
-
-fn rapier_axes_from_mask(
-    mask: crate::components::joint::JointAxesMask,
-) -> rapier3d::prelude::JointAxesMask {
-    use crate::components::joint::JointAxesMask as E;
-    use rapier3d::prelude::JointAxesMask as R;
-
-    let mut result = R::empty();
-    if mask.contains(E::LIN_X) {
-        result |= R::LIN_X;
-    }
-    if mask.contains(E::LIN_Y) {
-        result |= R::LIN_Y;
-    }
-    if mask.contains(E::LIN_Z) {
-        result |= R::LIN_Z;
-    }
-    if mask.contains(E::ANG_X) {
-        result |= R::ANG_X;
-    }
-    if mask.contains(E::ANG_Y) {
-        result |= R::ANG_Y;
-    }
-    if mask.contains(E::ANG_Z) {
-        result |= R::ANG_Z;
-    }
-    result
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::components::joint::{Joint, JointMotor, JointType};
+    use crate::resources::world::build_rapier_joint;
     use crate::resources::PhysicsWorld;
     use acacia_core::Entity;
     use glam::Vec3;

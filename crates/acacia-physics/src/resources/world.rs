@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::Resource;
+use acacia_ecs::{GlobalTransform3D, Resource};
 use glam::{Quat, Vec3};
 use hashbrown::{HashMap, HashSet};
 use smallvec::SmallVec;
@@ -9,9 +9,15 @@ use rapier3d::prelude::*;
 mod events;
 mod query;
 
+use crate::components::joint::{Joint, JointType};
+use crate::components::{BodyType, Collider as EcsCollider, ColliderProps, Rigidbody3D};
+use crate::conversions::{isometry_from_rapier, isometry_to_rapier, vec3_to_rapier};
 use crate::events::{
     CollisionEvent, CollisionEventKind, JointBrokenEvent, TriggerEvent, TriggerEventKind,
 };
+use crate::layers::{CollisionMatrix, Layers};
+use crate::resources::config::PhysicsConfig;
+use crate::resources::force_buffer::ForceEntry;
 
 /// Encode an `Entity` as a raw `u64` for use in hash-set keys.
 #[inline]
@@ -443,6 +449,285 @@ impl PhysicsWorld {
         self.collider_to_entity.insert(handle, child_entity);
         Some(handle)
     }
+
+    /// Create or update the body (and its owned collider) for an entity from
+    /// its authored physics components.
+    #[allow(clippy::too_many_arguments)]
+    pub fn sync_entity(
+        &mut self,
+        entity: Entity,
+        rb: &Rigidbody3D,
+        global: &GlobalTransform3D,
+        collider: Option<&EcsCollider>,
+        props: Option<&ColliderProps>,
+        layers: Option<&Layers>,
+        matrix: &CollisionMatrix,
+        config: &PhysicsConfig,
+    ) {
+        if let Some(body_handle) = self.lookup_body(entity) {
+            if let Some(body) = self.rigid_body_set.get_mut(body_handle) {
+                let iso = isometry_to_rapier(global.position, global.rotation);
+                body.set_position(iso, true);
+                body.set_body_type(body_type_to_rapier(rb.body_type), true);
+                body.set_gravity_scale(rb.gravity_scale, true);
+                body.set_linear_damping(rb.linear_damping);
+                body.set_angular_damping(rb.angular_damping);
+                body.set_enabled_translations(
+                    !rb.freeze_position.x,
+                    !rb.freeze_position.y,
+                    !rb.freeze_position.z,
+                    true,
+                );
+                body.set_enabled_rotations(
+                    !rb.freeze_rotation.x,
+                    !rb.freeze_rotation.y,
+                    !rb.freeze_rotation.z,
+                    true,
+                );
+                body.enable_ccd(rb.ccd_enabled);
+
+                apply_mass_override(rb.mass_override, body_handle, self);
+            }
+        } else {
+            let rapier_body = build_rapier_body(rb, global, config);
+            let body_handle = self.insert_body(entity, rapier_body);
+
+            if let Some(collider_shape) = collider {
+                let is_heightfield = matches!(collider_shape, EcsCollider::Heightfield { .. });
+                let is_trimesh_on_dynamic = matches!(collider_shape, EcsCollider::TriMesh { .. })
+                    && rb.body_type != BodyType::Static;
+
+                if is_heightfield && rb.body_type != BodyType::Static {
+                    tracing::error!(
+                        "Heightfield colliders require a Static body (entity {:?})",
+                        entity
+                    );
+                } else {
+                    let rapier_collider = build_rapier_collider_inner(
+                        collider_shape,
+                        props,
+                        layers,
+                        matrix,
+                        is_trimesh_on_dynamic,
+                    );
+                    self.insert_collider(entity, rapier_collider, body_handle);
+                }
+            }
+
+            apply_mass_override(rb.mass_override, body_handle, self);
+        }
+    }
+
+    /// Rebuild the collider owned by `entity` after a shape or property change,
+    /// recovering the parent body from an existing child collider when needed.
+    /// Returns whether a rebuild was performed.
+    pub fn rebuild_collider(
+        &mut self,
+        entity: Entity,
+        collider: &EcsCollider,
+        props: Option<&ColliderProps>,
+        layers: Option<&Layers>,
+        matrix: &CollisionMatrix,
+        enforce_heightfield_static: bool,
+    ) -> bool {
+        if self.lookup_collider(entity).is_none() {
+            return false;
+        }
+
+        let body_handle = self.lookup_body(entity).or_else(|| {
+            let ch = self.lookup_collider(entity)?;
+            let rapier_col = self.collider_set.get(ch)?;
+            rapier_col.parent()
+        });
+        let Some(body_handle) = body_handle else {
+            return false;
+        };
+
+        let is_body_fixed = self
+            .rigid_body_set
+            .get(body_handle)
+            .is_some_and(|b| b.is_fixed());
+        let is_heightfield = matches!(collider, EcsCollider::Heightfield { .. });
+        let is_trimesh_on_dynamic =
+            matches!(collider, EcsCollider::TriMesh { .. }) && !is_body_fixed;
+
+        if enforce_heightfield_static && is_heightfield && !is_body_fixed {
+            tracing::error!(
+                "Heightfield colliders require a Static body (entity {:?})",
+                entity
+            );
+            return false;
+        }
+
+        self.remove_collider(entity);
+        let rapier_collider =
+            build_rapier_collider_inner(collider, props, layers, matrix, is_trimesh_on_dynamic);
+        self.insert_collider(entity, rapier_collider, body_handle);
+        true
+    }
+
+    /// Build and attach a child collider to an existing parent body, folding in
+    /// the child's local offset when one is supplied.
+    #[allow(clippy::too_many_arguments)]
+    pub fn sync_child_collider(
+        &mut self,
+        child_entity: Entity,
+        body_handle: RigidBodyHandle,
+        collider: &EcsCollider,
+        props: Option<&ColliderProps>,
+        layers: Option<&Layers>,
+        local_position: Option<Vec3>,
+        matrix: &CollisionMatrix,
+    ) {
+        let is_body_fixed = self
+            .rigid_body_set
+            .get(body_handle)
+            .is_some_and(|b| b.is_fixed());
+        let is_heightfield = matches!(collider, EcsCollider::Heightfield { .. });
+        let is_trimesh_on_dynamic =
+            matches!(collider, EcsCollider::TriMesh { .. }) && !is_body_fixed;
+
+        if is_heightfield && !is_body_fixed {
+            tracing::error!(
+                "Heightfield colliders require a Static body (child entity {:?})",
+                child_entity
+            );
+            return;
+        }
+
+        let adjusted_props;
+        let effective_props = if let Some(local_position) = local_position {
+            let base_offset = props.map_or(Vec3::ZERO, |p| p.offset);
+            adjusted_props = ColliderProps {
+                offset: base_offset + local_position,
+                ..props.cloned().unwrap_or_default()
+            };
+            Some(&adjusted_props)
+        } else {
+            props
+        };
+
+        let rapier_collider = build_rapier_collider_inner(
+            collider,
+            effective_props,
+            layers,
+            matrix,
+            is_trimesh_on_dynamic,
+        );
+        self.insert_collider(child_entity, rapier_collider, body_handle);
+    }
+
+    /// Advance the simulation by one fixed step at the validated config.
+    pub fn step(&mut self, config: &PhysicsConfig) {
+        let gravity = vec3_to_rapier(config.gravity);
+
+        let validated = config.validated();
+        self.integration_parameters.dt = validated.fixed_timestep;
+        self.integration_parameters.num_solver_iterations = validated.velocity_iterations as usize;
+        self.integration_parameters
+            .num_internal_stabilization_iterations = validated.position_iterations as usize;
+        self.integration_parameters.max_ccd_substeps = if validated.ccd_enabled { 1 } else { 0 };
+        // Sleep thresholds (linear_sleep_threshold / angular_sleep_threshold /
+        // sleep_time_threshold) are applied per-body via RigidBodyActivation in
+        // physics_sync. Rapier 0.32 does not expose global sleep threshold fields
+        // on IntegrationParameters.
+        self.step_simulation(&gravity);
+    }
+
+    /// Apply a single buffered force/impulse entry to its target body.
+    pub fn apply_force_entry(&mut self, entry: &ForceEntry) {
+        match entry {
+            ForceEntry::Force { entity, force } => {
+                if let Some(body) = self.get_body_mut(*entity) {
+                    body.add_force(vec3_to_rapier(*force), true);
+                }
+            }
+            ForceEntry::Impulse { entity, impulse } => {
+                if let Some(body) = self.get_body_mut(*entity) {
+                    body.apply_impulse(vec3_to_rapier(*impulse), true);
+                }
+            }
+            ForceEntry::Torque { entity, torque } => {
+                if let Some(body) = self.get_body_mut(*entity) {
+                    body.add_torque(vec3_to_rapier(*torque), true);
+                }
+            }
+            ForceEntry::TorqueImpulse { entity, impulse } => {
+                if let Some(body) = self.get_body_mut(*entity) {
+                    body.apply_torque_impulse(vec3_to_rapier(*impulse), true);
+                }
+            }
+            ForceEntry::ForceAtPoint {
+                entity,
+                force,
+                point,
+            } => {
+                if let Some(body) = self.get_body_mut(*entity) {
+                    body.add_force_at_point(
+                        vec3_to_rapier(*force),
+                        Vector::new(point.x, point.y, point.z),
+                        true,
+                    );
+                }
+            }
+            ForceEntry::ImpulseAtPoint {
+                entity,
+                impulse,
+                point,
+            } => {
+                if let Some(body) = self.get_body_mut(*entity) {
+                    body.apply_impulse_at_point(
+                        vec3_to_rapier(*impulse),
+                        Vector::new(point.x, point.y, point.z),
+                        true,
+                    );
+                }
+            }
+        }
+    }
+
+    /// Read the current world-space pose of a body, if one exists.
+    pub fn body_pose(&self, entity: Entity) -> Option<(Vec3, Quat)> {
+        self.get_body(entity)
+            .map(|body| isometry_from_rapier(body.position()))
+    }
+
+    /// Build and insert the backend joint connecting two bodies for a joint
+    /// entity. No-op when either body is not yet present.
+    pub fn sync_joint(
+        &mut self,
+        joint_entity: Entity,
+        body_a: Entity,
+        body_b: Entity,
+        joint: &Joint,
+    ) {
+        let body_a_handle = match self.lookup_body(body_a) {
+            Some(h) => h,
+            None => return,
+        };
+        let body_b_handle = match self.lookup_body(body_b) {
+            Some(h) => h,
+            None => return,
+        };
+
+        let mut rapier_joint = build_rapier_joint(joint);
+        rapier_joint.contacts_enabled = joint.enable_collision;
+
+        self.insert_joint(joint_entity, body_a_handle, body_b_handle, rapier_joint);
+    }
+
+    /// Compute the `(force, torque)` magnitudes carried by a joint this step,
+    /// scaled by `inv_dt`. Returns `None` when the joint is not present.
+    pub fn joint_break_magnitudes(&self, joint_entity: Entity, inv_dt: f32) -> Option<(f32, f32)> {
+        let handle = self.lookup_joint(joint_entity)?;
+        let impulse_joint = self.impulse_joint_set.get(handle)?;
+
+        // SpatialVector is [f32; 6]: [ang_x, ang_y, ang_z, lin_x, lin_y, lin_z]
+        let impulses = impulse_joint.impulses;
+        let force_mag = Vec3::new(impulses[3], impulses[4], impulses[5]).length() * inv_dt;
+        let torque_mag = Vec3::new(impulses[0], impulses[1], impulses[2]).length() * inv_dt;
+        Some((force_mag, torque_mag))
+    }
 }
 
 impl Default for PhysicsWorld {
@@ -452,6 +737,334 @@ impl Default for PhysicsWorld {
 }
 
 impl Resource for PhysicsWorld {}
+
+/// Apply a mass override by zeroing collider densities and setting the exact
+/// desired mass via `set_additional_mass`. This supports both increasing and
+/// reducing mass below the auto-computed value.
+fn apply_mass_override(
+    mass_override: Option<f32>,
+    body_handle: RigidBodyHandle,
+    physics_world: &mut PhysicsWorld,
+) {
+    let Some(desired_mass) = mass_override else {
+        return;
+    };
+
+    // Collect collider handles first to avoid overlapping borrows.
+    let collider_handles: SmallVec<[ColliderHandle; 4]> = physics_world
+        .rigid_body_set
+        .get(body_handle)
+        .map(|b| b.colliders().iter().copied().collect())
+        .unwrap_or_default();
+
+    // Zero all collider densities so auto-computed mass becomes ~0.
+    for ch in &collider_handles {
+        if let Some(col) = physics_world.collider_set.get_mut(*ch) {
+            col.set_density(0.0);
+        }
+    }
+
+    // Recompute mass properties (now ~0) and set exact desired mass.
+    if let Some(body) = physics_world.rigid_body_set.get_mut(body_handle) {
+        body.recompute_mass_properties_from_colliders(&physics_world.collider_set);
+        body.set_additional_mass(desired_mass.max(0.0), false);
+    }
+}
+
+pub(crate) fn body_type_to_rapier(bt: BodyType) -> RigidBodyType {
+    match bt {
+        BodyType::Dynamic => RigidBodyType::Dynamic,
+        BodyType::Kinematic => RigidBodyType::KinematicPositionBased,
+        BodyType::Static => RigidBodyType::Fixed,
+    }
+}
+
+pub(crate) fn build_rapier_body(
+    rb: &Rigidbody3D,
+    transform: &GlobalTransform3D,
+    config: &PhysicsConfig,
+) -> RigidBody {
+    let builder = match rb.body_type {
+        BodyType::Dynamic => RigidBodyBuilder::dynamic(),
+        BodyType::Kinematic => RigidBodyBuilder::kinematic_position_based(),
+        BodyType::Static => RigidBodyBuilder::fixed(),
+    };
+
+    let iso = isometry_to_rapier(transform.position, transform.rotation);
+
+    let mut body = builder
+        .pose(iso)
+        .gravity_scale(rb.gravity_scale)
+        .linear_damping(rb.linear_damping)
+        .angular_damping(rb.angular_damping)
+        .enabled_translations(
+            !rb.freeze_position.x,
+            !rb.freeze_position.y,
+            !rb.freeze_position.z,
+        )
+        .enabled_rotations(
+            !rb.freeze_rotation.x,
+            !rb.freeze_rotation.y,
+            !rb.freeze_rotation.z,
+        )
+        .ccd_enabled(rb.ccd_enabled)
+        .build();
+
+    body.activation_mut().normalized_linear_threshold = config.linear_sleep_threshold;
+    body.activation_mut().angular_threshold = config.angular_sleep_threshold;
+
+    body
+}
+
+#[allow(dead_code)]
+pub(crate) fn build_rapier_collider(
+    collider: &EcsCollider,
+    props: Option<&ColliderProps>,
+    layers: Option<&Layers>,
+    collision_matrix: &CollisionMatrix,
+) -> Collider {
+    build_rapier_collider_inner(collider, props, layers, collision_matrix, false)
+}
+
+fn build_rapier_collider_inner(
+    collider: &EcsCollider,
+    props: Option<&ColliderProps>,
+    layers: Option<&Layers>,
+    collision_matrix: &CollisionMatrix,
+    force_convex_decomposition: bool,
+) -> Collider {
+    let builder = match collider {
+        EcsCollider::Sphere { radius } => ColliderBuilder::ball(*radius),
+        EcsCollider::Box { half_extents } => {
+            ColliderBuilder::cuboid(half_extents.x, half_extents.y, half_extents.z)
+        }
+        EcsCollider::Capsule {
+            half_height,
+            radius,
+        } => ColliderBuilder::capsule_y(*half_height, *radius),
+        EcsCollider::Cylinder {
+            half_height,
+            radius,
+        } => ColliderBuilder::cylinder(*half_height, *radius),
+        EcsCollider::Cone {
+            half_height,
+            radius,
+        } => ColliderBuilder::cone(*half_height, *radius),
+        EcsCollider::ConvexHull { points } => {
+            let rapier_points: Vec<Vector> =
+                points.iter().map(|p| Vector::new(p.x, p.y, p.z)).collect();
+            ColliderBuilder::convex_hull(&rapier_points)
+                .unwrap_or_else(|| ColliderBuilder::ball(0.5))
+        }
+        EcsCollider::TriMesh { vertices, indices } => {
+            let rapier_verts: Vec<Vector> = vertices
+                .iter()
+                .map(|v| Vector::new(v.x, v.y, v.z))
+                .collect();
+            if force_convex_decomposition {
+                ColliderBuilder::convex_decomposition(&rapier_verts, indices)
+            } else {
+                ColliderBuilder::trimesh(rapier_verts, indices.clone())
+                    .unwrap_or_else(|_| ColliderBuilder::ball(0.5))
+            }
+        }
+        EcsCollider::Heightfield { heights, scale } => {
+            let nrows = heights.len();
+            let ncols = if nrows > 0 { heights[0].len() } else { 0 };
+            let flat: Vec<f32> = heights.iter().flat_map(|row| row.iter().copied()).collect();
+            let array = Array2::new(nrows, ncols, flat);
+            ColliderBuilder::heightfield(array, Vector::new(scale.x, scale.y, scale.z))
+        }
+    };
+
+    let builder = if let Some(props) = props {
+        let offset = vec3_to_rapier(props.offset);
+        builder
+            .sensor(props.is_trigger)
+            .density(props.density)
+            .friction(props.material.friction)
+            .restitution(props.material.restitution)
+            .contact_skin(props.contact_skin)
+            .translation(offset)
+    } else {
+        builder
+    };
+
+    let builder = if let Some(layers) = layers {
+        let membership = Group::from_bits_retain(layers.bits);
+        let filter_bits = collision_matrix.compute_filter_mask(layers.bits);
+        let filter = Group::from_bits_retain(filter_bits);
+        builder.collision_groups(InteractionGroups::new(
+            membership,
+            filter,
+            InteractionTestMode::And,
+        ))
+    } else {
+        builder
+    };
+
+    builder.build()
+}
+
+pub(crate) fn build_rapier_joint(joint: &Joint) -> GenericJoint {
+    let anchor_a = vec3_to_rapier(joint.anchor_a);
+    let anchor_b = vec3_to_rapier(joint.anchor_b);
+
+    match &joint.joint_type {
+        JointType::Fixed => GenericJointBuilder::new(JointAxesMask::LOCKED_FIXED_AXES)
+            .local_anchor1(anchor_a)
+            .local_anchor2(anchor_b)
+            .build(),
+        JointType::Revolute {
+            axis,
+            limits,
+            motor,
+        } => {
+            let axis_v = vec3_to_rapier(*axis);
+            let mut j = RevoluteJoint::new(axis_v);
+            j.set_local_anchor1(anchor_a);
+            j.set_local_anchor2(anchor_b);
+            if let Some((min, max)) = limits {
+                j.set_limits([*min, *max]);
+            }
+            if let Some(m) = motor {
+                j.set_motor(m.target_position, m.target_velocity, m.stiffness, m.damping);
+                j.set_motor_max_force(m.max_force);
+            }
+            j.data
+        }
+        JointType::Prismatic {
+            axis,
+            limits,
+            motor,
+        } => {
+            let axis_v = vec3_to_rapier(*axis);
+            let mut j = PrismaticJoint::new(axis_v);
+            j.set_local_anchor1(anchor_a);
+            j.set_local_anchor2(anchor_b);
+            if let Some((min, max)) = limits {
+                j.set_limits([*min, *max]);
+            }
+            if let Some(m) = motor {
+                j.set_motor(m.target_position, m.target_velocity, m.stiffness, m.damping);
+                j.set_motor_max_force(m.max_force);
+            }
+            j.data
+        }
+        JointType::Spherical {
+            swing_limit,
+            twist_limits,
+        } => {
+            let mut j = SphericalJoint::new();
+            j.set_local_anchor1(anchor_a);
+            j.set_local_anchor2(anchor_b);
+            if let Some(limit) = swing_limit {
+                j.data.set_limits(JointAxis::AngY, [-*limit, *limit]);
+                j.data.set_limits(JointAxis::AngZ, [-*limit, *limit]);
+            }
+            if let Some((min, max)) = twist_limits {
+                j.data.set_limits(JointAxis::AngX, [*min, *max]);
+            }
+            j.data
+        }
+        JointType::Generic {
+            locked_axes,
+            linear_limits,
+            angular_limits,
+            motors,
+        } => {
+            let rapier_locked = rapier_axes_from_mask(*locked_axes);
+            let mut j = GenericJointBuilder::new(rapier_locked)
+                .local_anchor1(anchor_a)
+                .local_anchor2(anchor_b)
+                .build();
+
+            let lin_axes = [JointAxis::LinX, JointAxis::LinY, JointAxis::LinZ];
+            let ang_axes = [JointAxis::AngX, JointAxis::AngY, JointAxis::AngZ];
+
+            for (i, axis) in lin_axes.iter().enumerate() {
+                if let Some((min, max)) = linear_limits[i] {
+                    j.set_limits(*axis, [min, max]);
+                }
+            }
+            for (i, axis) in ang_axes.iter().enumerate() {
+                if let Some((min, max)) = angular_limits[i] {
+                    j.set_limits(*axis, [min, max]);
+                }
+            }
+
+            let all_axes = [
+                JointAxis::LinX,
+                JointAxis::LinY,
+                JointAxis::LinZ,
+                JointAxis::AngX,
+                JointAxis::AngY,
+                JointAxis::AngZ,
+            ];
+            for (i, axis) in all_axes.iter().enumerate() {
+                if let Some(m) = &motors[i] {
+                    j.set_motor(
+                        *axis,
+                        m.target_position,
+                        m.target_velocity,
+                        m.stiffness,
+                        m.damping,
+                    );
+                    j.set_motor_max_force(*axis, m.max_force);
+                }
+            }
+
+            j
+        }
+        JointType::Rope {
+            min_distance,
+            max_distance,
+        } => {
+            let mut j = RopeJoint::new(*max_distance);
+            j.set_local_anchor1(anchor_a);
+            j.set_local_anchor2(anchor_b);
+            j.data
+                .set_limits(JointAxis::LinX, [*min_distance, *max_distance]);
+            j.data
+        }
+        JointType::Spring {
+            rest_length,
+            stiffness,
+            damping,
+        } => {
+            let mut j = SpringJoint::new(*rest_length, *stiffness, *damping);
+            j.set_local_anchor1(anchor_a);
+            j.set_local_anchor2(anchor_b);
+            j.data
+        }
+    }
+}
+
+fn rapier_axes_from_mask(mask: crate::components::joint::JointAxesMask) -> JointAxesMask {
+    use crate::components::joint::JointAxesMask as E;
+    use rapier3d::prelude::JointAxesMask as R;
+
+    let mut result = R::empty();
+    if mask.contains(E::LIN_X) {
+        result |= R::LIN_X;
+    }
+    if mask.contains(E::LIN_Y) {
+        result |= R::LIN_Y;
+    }
+    if mask.contains(E::LIN_Z) {
+        result |= R::LIN_Z;
+    }
+    if mask.contains(E::ANG_X) {
+        result |= R::ANG_X;
+    }
+    if mask.contains(E::ANG_Y) {
+        result |= R::ANG_Y;
+    }
+    if mask.contains(E::ANG_Z) {
+        result |= R::ANG_Z;
+    }
+    result
+}
 
 #[cfg(test)]
 mod tests {
