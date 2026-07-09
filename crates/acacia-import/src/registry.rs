@@ -217,6 +217,10 @@ mod tests {
         let fbx = registry.get_for_file(Path::new("character.fbx"));
         assert!(fbx.extensions().contains(&"fbx"));
 
+        let obj = registry.get_for_file(Path::new("prop.obj"));
+        assert!(obj.extensions().contains(&"obj"));
+        assert_eq!(registry.get_by_id("obj").map(Importer::id), Some("obj"));
+
         let png = registry.get_for_file(Path::new("b.png"));
         assert!(png.extensions().contains(&"png"));
 
@@ -338,12 +342,13 @@ mod tests {
             )
         });
         assert!(registry.has_importer_for_file(Path::new("world.terrain")));
-        // Both model importers (glTF and FBX) share the model-import emitter,
-        // which produces skeleton/skin/clip subassets, so both are gated on the
-        // animation package. Terrain enables render3d but not animation, so
-        // neither model importer registers here.
+        // glTF and FBX share the model-import emitter's skeleton/skin/clip
+        // subassets, so both are gated on the animation package. Terrain enables
+        // render3d but not animation, so neither registers here.
         assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
         assert!(!registry.has_importer_for_file(Path::new("model.glb")));
+        // OBJ carries no animation data, so it registers under render3d alone.
+        assert!(registry.has_importer_for_file(Path::new("model.obj")));
         assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
     }
 

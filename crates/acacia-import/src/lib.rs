@@ -19,6 +19,8 @@ pub mod image_importer;
 #[cfg(feature = "acacia-render3d")]
 pub mod mesh_importer;
 pub mod node_importer;
+#[cfg(feature = "acacia-render3d")]
+pub mod obj_importer;
 pub mod pipeline;
 pub mod plugin;
 pub mod profile;
@@ -75,6 +77,8 @@ pub use gltf_importer::GltfImporter;
 #[cfg(feature = "acacia-render")]
 pub use image_importer::ImageImporter;
 pub use node_importer::{NodeImporter, NODE_IMPORTER_VERSION};
+#[cfg(feature = "acacia-render3d")]
+pub use obj_importer::ObjImporter;
 pub use pipeline::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImportPipeline};
 pub use plugin::AssetWatcherPlugin;
 pub use registry::{ImporterDescriptor, ImporterRegistry};

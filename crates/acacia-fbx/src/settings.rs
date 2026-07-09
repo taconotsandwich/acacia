@@ -21,6 +21,12 @@ pub fn fbx_import_settings_path(path: &Path) -> PathBuf {
     path.with_extension("fbximport")
 }
 
+/// The `.objimport` sidecar path for an OBJ source file. OBJ and FBX share the
+/// [`ModelImportSettings`] schema; only the sidecar extension differs.
+pub fn obj_import_settings_path(path: &Path) -> PathBuf {
+    path.with_extension("objimport")
+}
+
 /// Fully resolved import settings ready to shape a [`crate::frontend`] document.
 #[derive(Debug)]
 pub(crate) struct ResolvedSettings {

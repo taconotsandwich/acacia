@@ -1,0 +1,27 @@
+# Hand-authored OBJ fixture: a unit cube whose six faces are split across two
+# materials (three per group) so the importer exercises the per-usemtl mesh
+# split. Non-trivial object/group names verify the node structure.
+mtllib cube.mtl
+o CubeObject
+v 0 0 0
+v 1 0 0
+v 1 1 0
+v 0 1 0
+v 0 0 1
+v 1 0 1
+v 1 1 1
+v 0 1 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+g RedGroup
+usemtl RedMaterial
+f 1/1 2/2 3/3 4/4
+f 5/1 6/2 7/3 8/4
+f 1/1 2/2 6/3 5/4
+g BlueGroup
+usemtl BlueMaterial
+f 4/1 3/2 7/3 8/4
+f 1/1 4/2 8/3 5/4
+f 2/1 3/2 7/3 6/4

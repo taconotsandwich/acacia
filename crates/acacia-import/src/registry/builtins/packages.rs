@@ -86,6 +86,9 @@ fn register_render3d_importers(
         return;
     }
     registry.register(crate::mesh_importer::MeshImporter);
+    // OBJ has no skeleton/skin/animation, so unlike glTF and FBX it needs only
+    // the 3D-render package (see `register_model_importers`).
+    registry.register(crate::obj_importer::ObjImporter);
 }
 
 // Model importers (glTF, FBX) share the model-import emitter, which produces

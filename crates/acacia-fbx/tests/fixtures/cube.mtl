@@ -1,0 +1,9 @@
+# Hand-authored MTL fixture paired with cube.obj. RedMaterial carries a diffuse
+# color plus a diffuse texture map (an external image resolved by the importer);
+# BlueMaterial is color-only.
+newmtl RedMaterial
+Kd 0.8 0.1 0.1
+map_Kd red_diffuse.png
+
+newmtl BlueMaterial
+Kd 0.1 0.1 0.8

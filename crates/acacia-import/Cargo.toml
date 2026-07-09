@@ -37,7 +37,6 @@ acacia-input = ["acacia-core"]
 acacia-animation = [
     "acacia-core",
     "dep:acacia-animation",
-    "dep:acacia-fbx",
     "acacia-animation/runtime",
 ]
 acacia-audio = [
@@ -68,6 +67,7 @@ acacia-render2d = [
 acacia-render3d = [
     "acacia-render",
     "dep:acacia-gltf",
+    "dep:acacia-fbx",
     "dep:acacia-model-import",
     "acacia-gltf?/mesh",
     "acacia-fbx?/mesh",

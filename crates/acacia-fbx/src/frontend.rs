@@ -30,9 +30,33 @@ use ufbx::{
 
 use crate::settings::ResolvedSettings;
 
+/// Raw bytes for textures ufbx referenced but did not embed, keyed by the ufbx
+/// texture `element_id`. OBJ/MTL maps (`map_Kd`, ...) name external image files
+/// that ufbx does not read during an in-memory load, so the frontend never sees
+/// their content; the OBJ importer resolves and reads them and hands them here so
+/// the shared texture path can embed them exactly like a glTF external image.
+/// The FBX importer passes an empty map.
+pub(crate) type ExternalTextures = HashMap<u32, ExternalTexture>;
+
+/// One externally-resolved texture: the encoded image bytes plus the original
+/// file name used to choose the emitted sub-asset's extension.
+pub(crate) struct ExternalTexture {
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) suggested_name: Option<String>,
+}
+
 /// Translate a normalized ufbx scene into a [`ModelDocument`].
-pub(crate) fn build_document(scene: &Scene, settings: &ResolvedSettings) -> ModelDocument {
-    let mut builder = Builder::new(scene, settings);
+///
+/// `diagnostics_name` labels the emitted diagnostics sub-asset (`fbx-import` or
+/// `obj-import`). `external_textures` supplies bytes for texture references ufbx
+/// could not read itself (see [`ExternalTextures`]).
+pub(crate) fn build_document(
+    scene: &Scene,
+    settings: &ResolvedSettings,
+    diagnostics_name: &str,
+    external_textures: &ExternalTextures,
+) -> ModelDocument {
+    let mut builder = Builder::new(scene, settings, diagnostics_name, external_textures);
     builder.build_materials();
     builder.build_skeleton();
     builder.build_nodes();
@@ -59,6 +83,10 @@ pub(crate) fn referenced_texture_files(scene: &Scene) -> Vec<String> {
 struct Builder<'a> {
     scene: &'a Scene,
     settings: &'a ResolvedSettings,
+    /// Diagnostics sub-asset label (`fbx-import` / `obj-import`).
+    diagnostics_name: &'a str,
+    /// Bytes for texture references ufbx did not embed (OBJ external images).
+    external_textures: &'a ExternalTextures,
     doc: ModelDocument,
     /// ufbx material `element_id` -> `doc.materials` index.
     material_index: HashMap<u32, usize>,
@@ -77,10 +105,17 @@ struct Builder<'a> {
 }
 
 impl<'a> Builder<'a> {
-    fn new(scene: &'a Scene, settings: &'a ResolvedSettings) -> Self {
+    fn new(
+        scene: &'a Scene,
+        settings: &'a ResolvedSettings,
+        diagnostics_name: &'a str,
+        external_textures: &'a ExternalTextures,
+    ) -> Self {
         Self {
             scene,
             settings,
+            diagnostics_name,
+            external_textures,
             doc: ModelDocument::default(),
             material_index: HashMap::new(),
             texture_by_asset: HashMap::new(),
@@ -379,10 +414,26 @@ impl<'a> Builder<'a> {
             return Some(TextureBinding::Texture(self.intern_resolved(id)));
         }
         let effective = effective_color_space(settings, color_space);
+        let element_id = texture.element.element_id;
+        // ufbx embeds texture bytes for FBX; for OBJ the importer resolves and
+        // reads the external image itself and supplies the bytes here.
         if !texture.content.is_empty() {
-            return Some(TextureBinding::Texture(
-                self.intern_embedded(texture, effective),
-            ));
+            return Some(TextureBinding::Texture(self.intern_embedded(
+                element_id,
+                texture.content.to_vec(),
+                file_name(&reference),
+                effective,
+            )));
+        }
+        if let Some(external) = self.external_textures.get(&element_id) {
+            let bytes = external.bytes.clone();
+            let suggested_name = external.suggested_name.clone();
+            return Some(TextureBinding::Texture(self.intern_embedded(
+                element_id,
+                bytes,
+                suggested_name,
+                effective,
+            )));
         }
         if !reference.is_empty() {
             return Some(TextureBinding::Source(reference));
@@ -411,22 +462,26 @@ impl<'a> Builder<'a> {
         index
     }
 
-    fn intern_embedded(&mut self, texture: &Texture, color_space: ColorSpace) -> usize {
-        let key = texture.element.element_id;
-        if let Some(&index) = self.texture_by_embedded.get(&key) {
+    fn intern_embedded(
+        &mut self,
+        element_id: u32,
+        bytes: Vec<u8>,
+        suggested_name: Option<String>,
+        color_space: ColorSpace,
+    ) -> usize {
+        if let Some(&index) = self.texture_by_embedded.get(&element_id) {
             return index;
         }
         let index = self.doc.textures.len();
-        let suggested_name = file_name(&texture_reference(texture));
         self.doc.textures.push(ModelTexture {
             source: TextureSource::Embedded {
-                bytes: texture.content.to_vec(),
+                bytes,
                 suggested_name,
             },
             sampler: None,
             color_space,
         });
-        self.texture_by_embedded.insert(key, index);
+        self.texture_by_embedded.insert(element_id, index);
         index
     }
 
@@ -927,7 +982,7 @@ impl<'a> Builder<'a> {
         diagnostics.sort();
         diagnostics.dedup();
         self.doc.diagnostics = diagnostics;
-        self.doc.diagnostics_name = "fbx-import".to_string();
+        self.doc.diagnostics_name = self.diagnostics_name.to_string();
     }
 }
 

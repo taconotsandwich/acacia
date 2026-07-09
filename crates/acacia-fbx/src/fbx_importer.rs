@@ -38,7 +38,13 @@ impl FbxImporter {
 
         let bytes = fs::read(source)?;
         let scene = load_scene(&bytes, resolved.scale)?;
-        let document = frontend::build_document(&scene, &resolved);
+        // ufbx embeds FBX textures, so no externally-resolved bytes are needed.
+        let document = frontend::build_document(
+            &scene,
+            &resolved,
+            "fbx-import",
+            &frontend::ExternalTextures::new(),
+        );
 
         emit_model(ctx, &document, &raw, texture_encoder)
     }
