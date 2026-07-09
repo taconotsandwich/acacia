@@ -17,16 +17,16 @@ impl ViewportRenderer {
             self.width as f32 / self.height.max(1) as f32
         );
         #[cfg(feature = "editor-package-acacia-render2d")]
-        if let Some((entity, camera, position)) = self.active_camera2d() {
+        if let Some((_entity, camera, position)) = self.active_camera2d() {
             return format!(
-                "Camera2D {entity:?} | pos ({:.2}, {:.2}) | priority {} | zoom {:.2} | output {output}",
+                "Camera2D | pos ({:.2}, {:.2}) | priority {} | zoom {:.2} | output {output}",
                 position.x, position.y, camera.priority, camera.zoom
             );
         }
-        if let Some((entity, camera)) = self.active_camera3d() {
+        if let Some((_entity, camera)) = self.active_camera3d() {
             let rect = camera.viewport.pixel_rect(self.width, self.height);
             return format!(
-                "Camera3D {entity:?} | priority {} | {} | viewport {}x{} | output {output}",
+                "Camera3D | priority {} | {} | viewport {}x{} | output {output}",
                 camera.priority,
                 projection_status(&camera.projection),
                 rect.width,
