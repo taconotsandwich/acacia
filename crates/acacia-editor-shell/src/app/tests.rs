@@ -4026,20 +4026,43 @@ fn asset_structure_ui_templates_live_on_native_context_menu() {
     assert_eq!(
         menu.matches("enabled: EditorBridge.asset-structure-authorable;")
             .count(),
-        4,
+        8,
         "each UI template item must be gated on an authorable UIDocument asset"
     );
+    assert!(
+        menu.contains("title: \"Add Element\";"),
+        "template inserts must live under the `Add Element` submenu"
+    );
+    // The full runtime element vocabulary, each inserting under the selected
+    // element via `insert-ui-template`.
     for (title, call) in [
-        ("Add Panel", "\"panel\");"),
-        ("Add Label", "\"label\");"),
-        ("Add Button", "\"button\");"),
-        ("Add Image", "\"image\");"),
+        ("Panel", "\"panel\");"),
+        ("Label", "\"label\");"),
+        ("Button", "\"button\");"),
+        ("Image", "\"image\");"),
+        ("Input", "\"input\");"),
+        ("Toggle", "\"toggle\");"),
+        ("Slider", "\"slider\");"),
+        ("Video", "\"video\");"),
     ] {
         assert!(
             menu.contains(&format!("title: \"{title}\";")),
             "the context menu must expose `{title}`"
         );
         assert!(menu.contains(call), "{title} must call `{call}`");
+    }
+    // Element operations act on the right-clicked (now selected) element and
+    // dispatch through the service via their own bridge callbacks.
+    for (title, call) in [
+        ("Rename", "EditorBridge.renaming-ui-element-id ="),
+        ("Duplicate", "EditorBridge.duplicate-ui-element("),
+        ("Delete", "EditorBridge.delete-ui-element("),
+    ] {
+        assert!(
+            menu.contains(&format!("title: \"{title}\";")),
+            "the context menu must expose `{title}`"
+        );
+        assert!(menu.contains(call), "{title} must dispatch `{call}`");
     }
 
     let row_right_click_pos = panel

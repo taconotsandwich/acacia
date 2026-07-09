@@ -129,10 +129,11 @@ impl EditorService {
         }
     }
 
-    /// Insert an authored HTML/CSS template into a UIDocument. The
-    /// template key is explicit (`panel`, `label`, `button`, `image`, `video`) and the inserted
-    /// element receives a generated `data-acacia-id` so the Inspector hierarchy
-    /// can select and edit it immediately.
+    /// Insert an authored HTML/CSS template into a UIDocument. The template key
+    /// is explicit (`panel`, `label`, `button`, `image`, `input`, `toggle`,
+    /// `slider`, `video`) and the inserted element receives a generated
+    /// `data-acacia-id` so the Inspector hierarchy can select and edit it
+    /// immediately.
     pub fn insert_ui_document_template(
         &mut self,
         asset_id: &str,

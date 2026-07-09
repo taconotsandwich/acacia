@@ -12,6 +12,9 @@ pub enum UiElementTemplate {
     Label,
     Button,
     Image,
+    Input,
+    Toggle,
+    Slider,
     Video,
 }
 
@@ -22,6 +25,9 @@ impl UiElementTemplate {
             "label" => Ok(Self::Label),
             "button" => Ok(Self::Button),
             "image" => Ok(Self::Image),
+            "input" => Ok(Self::Input),
+            "toggle" => Ok(Self::Toggle),
+            "slider" => Ok(Self::Slider),
             "video" => Ok(Self::Video),
             other => Err(UiDocumentError::UnsupportedTemplate(other.to_string())),
         }
@@ -33,6 +39,9 @@ impl UiElementTemplate {
             Self::Label => "label",
             Self::Button => "button",
             Self::Image => "image",
+            Self::Input => "input",
+            Self::Toggle => "toggle",
+            Self::Slider => "slider",
             Self::Video => "video",
         }
     }
@@ -43,6 +52,13 @@ impl UiElementTemplate {
             Self::Label => "label",
             Self::Button => "button",
             Self::Image => "div",
+            // Control tags recognized by the runtime's element vocabulary
+            // (`dotnet/.../UiDocument.cs` maps `input`/`toggle`/`slider` to the
+            // TextField/Toggle/Slider controls); each parses and lays out as a
+            // styled box today, with native interaction arriving in Phase 3.
+            Self::Input => "input",
+            Self::Toggle => "toggle",
+            Self::Slider => "slider",
             // Matches the runtime `<video>` element parsed by
             // `acacia_video::ui::ui_video_system` (tag `video`, `src` attribute).
             Self::Video => "video",
@@ -55,6 +71,9 @@ impl UiElementTemplate {
             Self::Label => "acacia-ui-label",
             Self::Button => "acacia-ui-button",
             Self::Image => "acacia-ui-image",
+            Self::Input => "acacia-ui-input",
+            Self::Toggle => "acacia-ui-toggle",
+            Self::Slider => "acacia-ui-slider",
             Self::Video => "acacia-ui-video",
         }
     }
@@ -65,6 +84,9 @@ impl UiElementTemplate {
             Self::Label => "Label",
             Self::Button => "Button",
             Self::Image => "",
+            Self::Input => "",
+            Self::Toggle => "",
+            Self::Slider => "",
             Self::Video => "",
         }
     }
@@ -80,6 +102,18 @@ impl UiElementTemplate {
             }
             Self::Image => {
                 ".acacia-ui-image { width: 96px; height: 96px; background-color: rgba(255, 255, 255, 0.12); background-size: contain; background-position: center; background-repeat: no-repeat; }\n"
+            }
+            // A text-entry-styled box; native text editing lands in Phase 3.
+            Self::Input => {
+                ".acacia-ui-input { min-width: 160px; min-height: 28px; padding: 4px 8px; background-color: #ffffff; color: #202020; border-width: 1px; border-color: #7f7f7f; border-radius: 3px; }\n"
+            }
+            // A compact checkbox-styled box; native toggling lands in Phase 3.
+            Self::Toggle => {
+                ".acacia-ui-toggle { width: 20px; height: 20px; background-color: rgba(255, 255, 255, 0.12); border-width: 1px; border-color: rgba(255, 255, 255, 0.4); border-radius: 3px; }\n"
+            }
+            // A horizontal track box; native dragging lands in Phase 3.
+            Self::Slider => {
+                ".acacia-ui-slider { width: 160px; height: 6px; background-color: rgba(255, 255, 255, 0.25); border-radius: 3px; }\n"
             }
             // A visible placeholder box before a `src` is set in the inspector
             // (the runtime fills it with the decoded frame once `src` resolves).

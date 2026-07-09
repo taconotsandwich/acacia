@@ -84,6 +84,7 @@ fn clear_asset_structure(bridge: &EditorBridge, status: &str) {
     bridge.set_asset_structure_kind(SharedString::new());
     bridge.set_asset_structure_selected_asset_id(SharedString::new());
     bridge.set_asset_structure_selected_id(SharedString::new());
+    bridge.set_asset_structure_selected_html_id(SharedString::new());
     bridge.set_asset_structure_authorable(false);
 }
 

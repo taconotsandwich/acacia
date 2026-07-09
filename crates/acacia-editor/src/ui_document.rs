@@ -23,6 +23,11 @@ pub struct UiDocumentOutlineRow {
     pub text: String,
     pub classes: String,
     pub inline_style: String,
+    /// The element's author-facing HTML `id` attribute (empty when it has
+    /// none). Distinct from `id`, which is the immutable `data-acacia-id`
+    /// join key; the outline exposes this so the shell can seed the inline
+    /// id-rename field.
+    pub html_id: String,
     pub has_children: bool,
 }
 
@@ -382,6 +387,7 @@ fn push_outline_row(element: &UiDocumentElement, depth: i32, rows: &mut Vec<UiDo
     }
     let classes = attr_value(element, "class").unwrap_or_default();
     let inline_style = attr_value(element, "style").unwrap_or_default();
+    let html_id = attr_value(element, "id").unwrap_or_default();
     rows.push(UiDocumentOutlineRow {
         id: element.id.clone(),
         tag: element.tag.clone(),
@@ -390,6 +396,7 @@ fn push_outline_row(element: &UiDocumentElement, depth: i32, rows: &mut Vec<UiDo
         text: element.text.clone(),
         classes,
         inline_style,
+        html_id,
         has_children: !element.children.is_empty(),
     });
     for child in &element.children {
@@ -846,8 +853,37 @@ mod tests {
     }
 
     #[test]
+    fn inserts_control_templates_with_runtime_tags_and_css() {
+        // The three controls added for the full insertion vocabulary use the
+        // element tags the runtime recognizes (`input`/`toggle`/`slider`), a
+        // stable authoring id, and their own authoring CSS rule.
+        for (key, tag, class) in [
+            ("input", "input", "acacia-ui-input"),
+            ("toggle", "toggle", "acacia-ui-toggle"),
+            ("slider", "slider", "acacia-ui-slider"),
+        ] {
+            let (edited, inserted_id) = insert_ui_element_template(MARKUP, "panel", key).unwrap();
+
+            assert_eq!(inserted_id, key);
+            assert!(edited.contains(&format!("data-acacia-id=\"{key}\"")));
+            assert!(edited.contains(&format!("<{tag}")));
+            assert!(edited.contains(&format!("class=\"{class}\"")));
+            assert!(edited.contains(&format!(".{class}")));
+
+            // The document round-trips and the control shows up in the outline
+            // under its parent.
+            let rows = outline_rows(&parse_ui_document(&edited).unwrap());
+            let inserted = rows
+                .iter()
+                .find(|row| row.id == key)
+                .expect("inserted control row");
+            assert_eq!(inserted.depth, 1);
+        }
+    }
+
+    #[test]
     fn rejects_unknown_template_key() {
-        let err = insert_ui_element_template(MARKUP, "panel", "slider")
+        let err = insert_ui_element_template(MARKUP, "panel", "carousel")
             .unwrap_err()
             .to_string();
         assert!(err.contains("unsupported UI element template"));

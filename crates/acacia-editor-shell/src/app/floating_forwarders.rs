@@ -318,6 +318,24 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
         on_toggle_ui_document_section,
         invoke_toggle_ui_document_section
     );
+    #[cfg(feature = "editor-package-acacia-ui")]
+    forward3!(on_drop_ui_element, invoke_drop_ui_element, id, target, zone);
+    #[cfg(feature = "editor-package-acacia-ui")]
+    forward2!(
+        on_delete_ui_element,
+        invoke_delete_ui_element,
+        asset,
+        element
+    );
+    #[cfg(feature = "editor-package-acacia-ui")]
+    forward2!(
+        on_duplicate_ui_element,
+        invoke_duplicate_ui_element,
+        asset,
+        element
+    );
+    #[cfg(feature = "editor-package-acacia-ui")]
+    forward1!(on_rename_ui_element, invoke_rename_ui_element, value);
     forward1!(on_set_inspector_locked, invoke_set_inspector_locked, locked);
     forward1!(on_set_inspector_debug, invoke_set_inspector_debug, debug);
     forward1!(
