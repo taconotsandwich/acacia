@@ -130,11 +130,18 @@ export component FlatButtonChrome inherits Rectangle {
     // labels until hovered (N8). Default false keeps every existing
     // icon-toolbar consumer byte-for-byte unchanged.
     in property <bool> prominent: false;
+    // Opt-in danger styling for irreversible actions (e.g. the launcher's
+    // "Delete Project"). Tints the glyph and any visible border to the error
+    // color while enabled; disabled still reads as disabled, so it never fights
+    // the shared hover/active/pressed background logic below.
+    in property <bool> destructive: false;
     callback clicked;
 
     property <bool> has-icon: root.icon.width > 0;
     property <bool> has-text: root.text != "";
-    property <color> glyph: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
+    property <color> glyph: !root.enabled
+        ? Theme.dim-text.darker(0.15)
+        : (root.destructive ? Theme.error-text : Theme.text);
     property <color> idle-bg: root.prominent ? Theme.field-bg : #ffffff0a;
     out property <bool> has-hover: touch.has-hover;
 
@@ -144,7 +151,7 @@ export component FlatButtonChrome inherits Rectangle {
     vertical-stretch: 0;
     border-radius: Theme.control-radius;
     border-width: root.prominent && root.enabled ? 1px : 0px;
-    border-color: Theme.border;
+    border-color: root.destructive && root.enabled ? Theme.error-text : Theme.border;
     background: !root.enabled
         ? transparent
         : (root.active
