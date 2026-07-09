@@ -142,7 +142,7 @@ export component FlatButtonChrome inherits Rectangle {
     property <color> glyph: !root.enabled
         ? Theme.dim-text.darker(0.15)
         : (root.destructive ? Theme.error-text : Theme.text);
-    property <color> idle-bg: root.prominent ? Theme.field-bg : #ffffff0a;
+    property <color> idle-bg: root.prominent ? Theme.field-bg : Theme.control-idle-bg;
     out property <bool> has-hover: touch.has-hover;
 
     min-width: Theme.icon-button-size;
@@ -155,10 +155,10 @@ export component FlatButtonChrome inherits Rectangle {
     background: !root.enabled
         ? transparent
         : (root.active
-            ? Theme.tool-active-bg
+            ? Theme.selection-bg
             : (touch.pressed
-            ? Theme.tool-active-bg
-            : (touch.has-hover ? Theme.tool-hover-bg : root.idle-bg)));
+            ? Theme.selection-bg
+            : (touch.has-hover ? Theme.hover-bg : root.idle-bg)));
 
     HorizontalLayout {
         alignment: center;

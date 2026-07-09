@@ -24,8 +24,8 @@ component ToolSegment inherits Rectangle {
     height: Theme.icon-button-size - 4px;
     border-radius: Theme.control-radius;
     background: root.active && root.usable
-        ? Theme.tool-active-bg
-        : (touch.has-hover && root.usable ? Theme.tool-hover-bg : transparent);
+        ? Theme.selection-bg
+        : (touch.has-hover && root.usable ? Theme.hover-bg : transparent);
     border-width: root.active && root.usable ? 1px : 0px;
     border-color: root.active && root.usable ? Theme.loud-border : transparent;
     animate background { duration: 70ms; }

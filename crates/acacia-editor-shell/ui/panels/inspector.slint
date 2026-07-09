@@ -1377,8 +1377,8 @@ component RowStructureButton inherits Rectangle {
     background: !root.enabled
         ? Theme.panel-bg
         : (touch.pressed
-            ? Theme.tool-active-bg
-            : (touch.has-hover ? Theme.tool-hover-bg : Theme.field-bg));
+            ? Theme.selection-bg
+            : (touch.has-hover ? Theme.hover-bg : Theme.field-bg));
 
     AlignedIcon {
         source: root.icon;

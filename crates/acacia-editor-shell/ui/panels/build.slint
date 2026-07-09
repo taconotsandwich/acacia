@@ -16,7 +16,7 @@ component BuildProfileButton inherits Rectangle {
     border-color: root.active ? Theme.accent : transparent;
     background: !root.enabled
         ? Theme.panel-bg
-        : (root.active ? Theme.tool-active-bg : (touch.has-hover ? Theme.hover-bg : Theme.field-bg));
+        : (root.active ? Theme.selection-bg : (touch.has-hover ? Theme.hover-bg : Theme.field-bg));
 
     VerticalLayout {
         padding-left: 12px;
