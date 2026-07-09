@@ -432,7 +432,7 @@ component LayerMaskField inherits Rectangle {
         Rectangle {
             width: 100%;
             height: 100%;
-            background: #070707;
+            background: Theme.popup-bg;
             border-color: Theme.loud-border;
             border-width: 1px;
             clip: true;
@@ -624,7 +624,7 @@ component ObjectReferenceField inherits Rectangle {
         Rectangle {
             width: 100%;
             height: 100%;
-            background: #070707;
+            background: Theme.popup-bg;
             border-color: Theme.loud-border;
             border-width: 1px;
             clip: true;
@@ -1361,48 +1361,16 @@ component UiStyleSectionHeader inherits Rectangle {
 }
 
 // A small bordered icon button for the array structure-op strip (add on the
-// header row; move-up / move-down / remove on each element row). Bordered like a
-// field so it shares the row's top/bottom edges with the adjacent value widget.
-component RowStructureButton inherits Rectangle {
-    in property <image> icon;
-    in property <string> tooltip;
-    in property <bool> enabled: true;
-    callback clicked;
-
-    property <color> glyph: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
-
-    border-radius: Theme.control-radius;
-    border-width: 1px;
-    border-color: Theme.soft-border;
-    background: !root.enabled
-        ? Theme.panel-bg
-        : (touch.pressed
-            ? Theme.selection-bg
-            : (touch.has-hover ? Theme.hover-bg : Theme.field-bg));
-
-    AlignedIcon {
-        source: root.icon;
-        tint: root.glyph;
-        width: parent.width;
-        height: parent.height;
-        icon-size: Theme.icon-size-sm;
-    }
-
-    touch := TouchArea {
-        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
-        clicked => {
-            if (root.enabled) {
-                root.clicked();
-            }
-        }
-    }
-
-    TooltipBubble {
-        x: (root.width - self.width) / 2;
-        y: root.height + 5px;
-        text: root.tooltip;
-        shown: touch.has-hover;
-    }
+// header row; move-up / move-down / remove on each element row). A `prominent`
+// FlatButton so it reads as a bordered chip that shares the row's top/bottom
+// edges with the adjacent value widget, shrunk to the dense 12px glyph. Call
+// sites drive width/height explicitly (they sit outside a layout), so min-width
+// is relaxed to 0px; icon / tooltip / enabled / destructive / clicked pass
+// straight through from FlatButtonChrome.
+component RowStructureButton inherits FlatButton {
+    prominent: true;
+    glyph-size: Theme.icon-size-sm;
+    min-width: 0px;
 }
 
 component FieldEditorRow inherits Rectangle {
@@ -2260,6 +2228,7 @@ component FieldEditorRow inherits Rectangle {
             icon: Icons.trash;
             tooltip: "Remove";
             enabled: root.row-editable;
+            destructive: true;
             clicked => {
                 EditorBridge.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "remove", root.item.array-index);
             }
@@ -2461,7 +2430,7 @@ component ComponentPickerButton inherits Rectangle {
         Rectangle {
             width: 100%;
             height: 100%;
-            background: #070707;
+            background: Theme.popup-bg;
             border-color: Theme.loud-border;
             border-width: 1px;
             clip: true;

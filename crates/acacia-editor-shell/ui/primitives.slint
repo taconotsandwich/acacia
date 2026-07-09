@@ -136,6 +136,9 @@ export component FlatButtonChrome inherits Rectangle {
     // color while enabled; disabled still reads as disabled, so it never fights
     // the shared hover/active/pressed background logic below.
     in property <bool> destructive: false;
+    // Icon glyph size. Defaults to the toolbar 16px; inheritors (e.g. the
+    // inspector's RowStructureButton) shrink it for denser icon buttons.
+    in property <length> glyph-size: Theme.icon-size;
     callback clicked;
 
     property <bool> has-icon: root.icon.width > 0;
@@ -151,10 +154,17 @@ export component FlatButtonChrome inherits Rectangle {
     height: root.control-height;
     vertical-stretch: 0;
     border-radius: Theme.control-radius;
-    border-width: root.prominent && root.enabled ? 1px : 0px;
-    border-color: root.destructive && root.enabled ? Theme.error-text : Theme.border;
+    // Prominent buttons keep their chip even when disabled (bordered panel-bg
+    // fill), so they never collapse to a bare label; non-prominent buttons stay
+    // borderless and transparent as before.
+    border-width: root.prominent ? 1px : 0px;
+    // Enabled: error-tinted for destructive, else the standard border. Disabled:
+    // a dimmed soft-border hairline that reads muted against the panel-bg fill.
+    border-color: !root.enabled
+        ? Theme.soft-border
+        : (root.destructive ? Theme.error-text : Theme.border);
     background: !root.enabled
-        ? transparent
+        ? (root.prominent ? Theme.panel-bg : transparent)
         : (root.active
             ? Theme.selection-bg
             : (touch.pressed
@@ -170,7 +180,7 @@ export component FlatButtonChrome inherits Rectangle {
         if root.has-icon: AlignedIcon {
             source: root.icon;
             tint: root.glyph;
-            icon-size: Theme.icon-size;
+            icon-size: root.glyph-size;
             y-nudge: root.has-text ? Theme.baseline-nudge : 0px;
         }
         if root.has-text: AlignedText {
