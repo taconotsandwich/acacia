@@ -1,6 +1,4 @@
 use acacia_asset::PlatformProfile;
-#[cfg(feature = "acacia-render")]
-use acacia_asset::TextureFormatOverride;
 
 use crate::registry::ImporterRegistry;
 
@@ -71,14 +69,9 @@ fn register_render_importers(
     if !package_enabled(PACKAGE_RENDER) {
         return;
     }
-    let texture_format = if matches!(profile.texture_format, TextureFormatOverride::Original) {
-        crate::compression::format_for_profile(&profile.name)
-    } else {
-        profile.texture_format
-    };
     registry.register(crate::image_importer::ImageImporter {
         max_texture_size: profile.max_texture_size,
-        texture_format,
+        texture_format: crate::compression::profile_texture_format(profile),
         ..crate::image_importer::ImageImporter::default()
     });
     registry.register(crate::shader_importer::ShaderImporter);

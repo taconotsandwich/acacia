@@ -2,9 +2,10 @@ use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
 
 /// Importer for glTF and GLB files.
 ///
-/// Delegates to [`acacia_gltf::GltfImporter`] which extracts the first mesh
-/// primitive, encodes it to the acacia binary mesh format, and writes it to
-/// the canonical import cache file (`{asset_id}.bin`).
+/// Delegates to [`acacia_gltf::GltfImporter`], injecting an
+/// [`AtexTextureEncoder`](crate::atex_texture_encoder::AtexTextureEncoder) so
+/// embedded textures are compressed through the same ATEX pipeline standalone
+/// image files get, keyed to the active platform profile.
 pub struct GltfImporter;
 
 impl Importer for GltfImporter {
@@ -17,7 +18,9 @@ impl Importer for GltfImporter {
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        acacia_gltf::GltfImporter.import(ctx)
+        let encoder =
+            crate::atex_texture_encoder::AtexTextureEncoder::from_profile(&ctx.active_profile);
+        acacia_gltf::GltfImporter.import_with_encoder(ctx, &encoder)
     }
 }
 
@@ -142,6 +145,158 @@ mod tests {
 
         let result = GltfImporter.import(&mut ctx);
         assert!(result.is_err(), "invalid GLB should produce an error");
+
+        fs::remove_dir_all(&source_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    /// A tiny 4x4 RGBA PNG for embedding as a glTF texture.
+    fn tiny_png() -> Vec<u8> {
+        use image::{ExtendedColorType, ImageEncoder};
+        let mut pixels = Vec::with_capacity(4 * 4 * 4);
+        for y in 0u32..4 {
+            for x in 0u32..4 {
+                pixels.extend_from_slice(&[(x * 60) as u8, (y * 60) as u8, 40, 255]);
+            }
+        }
+        let mut buf = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut buf)
+            .write_image(&pixels, 4, 4, ExtendedColorType::Rgba8)
+            .expect("encode png");
+        buf
+    }
+
+    /// Build a GLB: one textured triangle whose base-color slot references an
+    /// embedded PNG stored in a buffer view.
+    fn build_textured_glb(png: &[u8]) -> Vec<u8> {
+        let mut bin: Vec<u8> = Vec::new();
+        for idx in [0u16, 1, 2] {
+            bin.extend_from_slice(&idx.to_le_bytes());
+        }
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+        let pos_off = bin.len();
+        for p in [[0.0f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+            for f in p {
+                bin.extend_from_slice(&f.to_le_bytes());
+            }
+        }
+        let uv_off = bin.len();
+        for uv in [[0.0f32, 0.0], [1.0, 0.0], [0.0, 1.0]] {
+            for f in uv {
+                bin.extend_from_slice(&f.to_le_bytes());
+            }
+        }
+        let img_off = bin.len();
+        let img_len = png.len();
+        bin.extend_from_slice(png);
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],
+"nodes":[{{"mesh":0}}],
+"meshes":[{{"primitives":[{{"attributes":{{"POSITION":1,"TEXCOORD_0":2}},"indices":0,"material":0}}]}}],
+"materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0}}}}}}],
+"textures":[{{"source":0}}],
+"images":[{{"bufferView":3,"mimeType":"image/png"}}],
+"accessors":[
+ {{"bufferView":0,"componentType":5123,"type":"SCALAR","count":3}},
+ {{"bufferView":1,"componentType":5126,"type":"VEC3","count":3,"min":[0.0,0.0,0.0],"max":[1.0,1.0,0.0]}},
+ {{"bufferView":2,"componentType":5126,"type":"VEC2","count":3}}],
+"bufferViews":[
+ {{"buffer":0,"byteOffset":0,"byteLength":6}},
+ {{"buffer":0,"byteOffset":{pos_off},"byteLength":36}},
+ {{"buffer":0,"byteOffset":{uv_off},"byteLength":24}},
+ {{"buffer":0,"byteOffset":{img_off},"byteLength":{img_len}}}],
+"buffers":[{{"byteLength":{}}}]}}"#,
+            bin.len()
+        );
+
+        let json_bytes = json.as_bytes();
+        let json_pad = (json_bytes.len() + 3) & !3;
+        let mut json_chunk = json_bytes.to_vec();
+        json_chunk.resize(json_pad, 0x20);
+        let bin_pad = (bin.len() + 3) & !3;
+        let mut bin_chunk = bin.clone();
+        bin_chunk.resize(bin_pad, 0x00);
+
+        let total = 12 + 8 + json_pad + 8 + bin_pad;
+        let mut glb = Vec::with_capacity(total);
+        glb.extend_from_slice(b"glTF");
+        glb.extend_from_slice(&2u32.to_le_bytes());
+        glb.extend_from_slice(&(total as u32).to_le_bytes());
+        glb.extend_from_slice(&(json_pad as u32).to_le_bytes());
+        glb.extend_from_slice(&0x4E4F_534Au32.to_le_bytes());
+        glb.extend_from_slice(&json_chunk);
+        glb.extend_from_slice(&(bin_pad as u32).to_le_bytes());
+        glb.extend_from_slice(&0x004E_4942u32.to_le_bytes());
+        glb.extend_from_slice(&bin_chunk);
+        glb
+    }
+
+    #[test]
+    fn embedded_texture_is_compressed_to_atex_through_wrapper() {
+        use acacia_loader::{AssetLoader, LoadContext};
+
+        let source_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+        let source_file = source_dir.join("textured.glb");
+        fs::write(&source_file, build_textured_glb(&tiny_png())).expect("write source");
+
+        let mut ctx = ImportContext::new(
+            AssetId::new(),
+            source_file.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+        let result = GltfImporter.import(&mut ctx).expect("textured glTF import");
+
+        // The embedded texture is emitted as an ATEX sub-asset whose fragment
+        // now carries the `.tex` extension instead of the source `.png`.
+        let texture = result
+            .outputs
+            .iter()
+            .find(|o| o.subasset.as_deref() == Some("texture/0.tex"))
+            .expect("embedded texture emitted at texture/0.tex");
+        assert_eq!(texture.type_name, "Texture");
+
+        let bytes = fs::read(&texture.output_path).expect("read texture sub-asset");
+        assert_eq!(
+            &bytes[..4],
+            b"ATEX",
+            "embedded texture must be an ATEX container, not raw PNG"
+        );
+
+        // It loads through the same runtime image loader standalone textures
+        // use, compressed to the desktop profile's codec (BC7).
+        let image = acacia_image::ImageLoader
+            .load(&bytes, &mut LoadContext::new(texture.asset_id))
+            .expect("embedded texture loads as ATEX");
+        assert_eq!(image.format, acacia_image::ImageFormat::Bc7);
+        assert!(image.is_data_complete());
+
+        // The co-emitted material references the freshly-minted `.tex` id.
+        let material = result
+            .outputs
+            .iter()
+            .find(|o| {
+                o.subasset
+                    .as_deref()
+                    .map(|s| s.starts_with("material/"))
+                    .unwrap_or(false)
+            })
+            .expect("material emitted");
+        assert!(
+            material.dependencies.contains(&texture.asset_id),
+            "material must depend on the ATEX texture sub-asset"
+        );
+        let toml = fs::read_to_string(&material.output_path).expect("read material toml");
+        assert!(
+            toml.contains(&texture.asset_id.to_string()),
+            "material TOML must reference the ATEX texture id"
+        );
 
         fs::remove_dir_all(&source_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();

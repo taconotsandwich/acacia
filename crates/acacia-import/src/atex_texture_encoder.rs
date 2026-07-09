@@ -1,0 +1,193 @@
+//! ATEX encoder for embedded model textures.
+//!
+//! FBX and glTF frontends surface embedded textures as raw PNG/JPEG bytes. The
+//! format crates default to `PassthroughEncoder`, which writes those bytes
+//! verbatim, so an embedded texture bypasses the ATEX compression a standalone
+//! image file gets. The asset pipeline injects [`AtexTextureEncoder`] instead,
+//! routing the same pixels through the shared [`crate::compression`] baking
+//! path so a model's embedded texture is byte-identical to the same image
+//! imported as a loose file under the active profile.
+
+use acacia_asset::{AssetRegistryError, PlatformProfile, TextureFormatOverride};
+use acacia_model_import::{ColorSpace, EncodedTexture, TextureEncodeRequest, TextureEncoder};
+
+use crate::compression::{bake_atex_texture, profile_texture_format, InputColorSpace};
+
+/// The sub-asset fragment extension a baked texture uses (`texture/{i}.tex`),
+/// matching the standalone image importer's `.tex` ATEX output.
+const ATEX_EXTENSION: &str = "tex";
+
+/// Encodes embedded model textures into ATEX containers, tuned to a platform
+/// profile so the output matches a standalone image import.
+pub struct AtexTextureEncoder {
+    max_size: u32,
+    texture_format: TextureFormatOverride,
+    premultiply: bool,
+}
+
+impl AtexTextureEncoder {
+    /// Build an encoder whose size cap and codec match a standalone image
+    /// import under `profile`: the profile's size cap and default codec, with
+    /// premultiplied alpha (the image importer default).
+    pub fn from_profile(profile: &PlatformProfile) -> Self {
+        Self {
+            max_size: profile.max_texture_size,
+            texture_format: profile_texture_format(profile),
+            premultiply: true,
+        }
+    }
+}
+
+impl TextureEncoder for AtexTextureEncoder {
+    fn encode(
+        &self,
+        request: TextureEncodeRequest<'_>,
+    ) -> Result<EncodedTexture, AssetRegistryError> {
+        let decoded = image::load_from_memory(request.bytes).map_err(|err| {
+            AssetRegistryError::Import(format!("embedded texture decode error: {err}"))
+        })?;
+        let rgba = decoded.to_rgba8();
+        let (width, height) = rgba.dimensions();
+        // The color-space hint is set per material slot by the frontends
+        // (base-color/emissive sRGB; normal/metallic-roughness/occlusion
+        // linear). The IR's `ColorSpace` default is sRGB, which matches the
+        // standalone image importer's default when a slot leaves it unset.
+        let input_space = match request.color_space {
+            ColorSpace::Srgb => InputColorSpace::Srgb,
+            ColorSpace::Linear => InputColorSpace::Linear,
+        };
+        let baked = bake_atex_texture(
+            rgba.into_raw(),
+            width,
+            height,
+            self.max_size,
+            self.texture_format,
+            self.premultiply,
+            input_space,
+        )
+        .map_err(AssetRegistryError::Import)?;
+        Ok(EncodedTexture {
+            bytes: baked.atex,
+            extension: ATEX_EXTENSION.to_string(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::image_importer::ImageImporter;
+    use acacia_asset::{ImportContext, Importer};
+    use acacia_core::AssetId;
+    use acacia_image::{ImageFormat, ImageLoader};
+    use acacia_loader::{AssetLoader, LoadContext};
+    use image::{ExtendedColorType, ImageEncoder};
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn make_temp_dir() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("acacia-atex-enc-{}", AssetId::new()));
+        fs::create_dir_all(&dir).expect("create temp dir");
+        dir
+    }
+
+    /// A varied opaque RGBA PNG so BC7 exercises real partition search rather
+    /// than the single-colour fast path.
+    fn varied_png(width: u32, height: u32) -> Vec<u8> {
+        let mut pixels = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            for x in 0..width {
+                pixels.extend_from_slice(&[
+                    (x.wrapping_mul(37)) as u8,
+                    (y.wrapping_mul(53)) as u8,
+                    (x.wrapping_add(y).wrapping_mul(29)) as u8,
+                    255,
+                ]);
+            }
+        }
+        let mut buf = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut buf)
+            .write_image(&pixels, width, height, ExtendedColorType::Rgba8)
+            .expect("encode png");
+        buf
+    }
+
+    /// Run the standalone image importer over `png` with the same effective
+    /// settings the encoder derives, and return the written ATEX bytes.
+    fn standalone_atex(png: &[u8], profile: &PlatformProfile, space: InputColorSpace) -> Vec<u8> {
+        let source_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+        let source = source_dir.join("texture.png");
+        fs::write(&source, png).expect("write source png");
+
+        let mut ctx = ImportContext::new(
+            AssetId::new(),
+            source.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+        );
+        let result = ImageImporter {
+            max_texture_size: profile.max_texture_size,
+            texture_format: profile_texture_format(profile),
+            premultiply: true,
+            input_color_space: space,
+        }
+        .import(&mut ctx)
+        .expect("standalone import");
+        let bytes = fs::read(&result.output_path).expect("read standalone .tex");
+
+        fs::remove_dir_all(&source_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+        bytes
+    }
+
+    fn encode(png: &[u8], profile: &PlatformProfile, color_space: ColorSpace) -> EncodedTexture {
+        AtexTextureEncoder::from_profile(profile)
+            .encode(TextureEncodeRequest {
+                bytes: png,
+                color_space,
+                suggested_name: Some("albedo.png"),
+            })
+            .expect("embedded encode")
+    }
+
+    #[test]
+    fn embedded_srgb_matches_standalone_image_import() {
+        let profile = PlatformProfile::default(); // desktop -> BC7
+        let png = varied_png(8, 8);
+
+        let embedded = encode(&png, &profile, ColorSpace::Srgb);
+        assert_eq!(embedded.extension, "tex");
+
+        // Byte-identical to a loose image import of the same pixels: both paths
+        // funnel through the shared `bake_atex_texture`.
+        let standalone = standalone_atex(&png, &profile, InputColorSpace::Srgb);
+        assert_eq!(embedded.bytes, standalone);
+
+        // The bytes are a valid ATEX container the runtime image loader reads,
+        // compressed to the profile's codec.
+        let image = ImageLoader
+            .load(&embedded.bytes, &mut LoadContext::new(AssetId::new()))
+            .expect("embedded texture loads as ATEX");
+        assert_eq!(image.format, ImageFormat::Bc7);
+        assert!(image.is_data_complete());
+    }
+
+    #[test]
+    fn embedded_linear_matches_standalone_and_differs_from_srgb() {
+        let profile = PlatformProfile::default();
+        let png = varied_png(8, 8);
+
+        let linear = encode(&png, &profile, ColorSpace::Linear);
+        let srgb = encode(&png, &profile, ColorSpace::Srgb);
+
+        // A linear-hinted slot (normal / metallic-roughness / occlusion) is
+        // baked as linear data and matches a standalone linear import.
+        let standalone_linear = standalone_atex(&png, &profile, InputColorSpace::Linear);
+        assert_eq!(linear.bytes, standalone_linear);
+
+        // The color-space hint actually changes the output: the linear path
+        // skips the sRGB linearise round-trip and tags the compressor
+        // differently, so the two containers are not identical.
+        assert_ne!(linear.bytes, srgb.bytes);
+    }
+}

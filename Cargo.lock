@@ -629,6 +629,7 @@ dependencies = [
  "acacia-image",
  "acacia-loader",
  "acacia-mesh",
+ "acacia-model-import",
  "acacia-node",
  "acacia-render2d",
  "acacia-terrain",

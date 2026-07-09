@@ -12,7 +12,7 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
-use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder};
+use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder, TextureEncoder};
 
 use crate::frontend;
 use crate::settings::{fbx_import_settings_path, ResolvedSettings};
@@ -21,12 +21,17 @@ use crate::settings::{fbx_import_settings_path, ResolvedSettings};
 /// ufbx) into the Acacia asset set.
 pub struct FbxImporter;
 
-impl Importer for FbxImporter {
-    fn extensions(&self) -> &[&str] {
-        &["fbx"]
-    }
-
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+impl FbxImporter {
+    /// Import the FBX at `ctx.source_path`, encoding embedded textures through
+    /// `texture_encoder`. The [`Importer`] impl defaults to
+    /// [`PassthroughEncoder`] (embedded bytes written verbatim); the asset
+    /// pipeline injects an ATEX encoder so embedded textures are compressed
+    /// like standalone image files.
+    pub fn import_with_encoder(
+        &self,
+        ctx: &mut ImportContext,
+        texture_encoder: &dyn TextureEncoder,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(&ctx.source_path);
         let raw = load_sidecar(source)?;
         let resolved = ResolvedSettings::resolve(&raw, ctx)?;
@@ -35,7 +40,17 @@ impl Importer for FbxImporter {
         let scene = load_scene(&bytes, resolved.scale)?;
         let document = frontend::build_document(&scene, &resolved);
 
-        emit_model(ctx, &document, &raw, &PassthroughEncoder)
+        emit_model(ctx, &document, &raw, texture_encoder)
+    }
+}
+
+impl Importer for FbxImporter {
+    fn extensions(&self) -> &[&str] {
+        &["fbx"]
+    }
+
+    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 }
 

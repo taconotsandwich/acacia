@@ -13,7 +13,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
-use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder};
+use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder, TextureEncoder};
 use base64::Engine;
 
 use crate::frontend::{self, ResolvedImage};
@@ -23,12 +23,17 @@ use crate::settings::{gltf_import_settings_path, normalize_texture_reference, Re
 /// Acacia asset set.
 pub struct GltfImporter;
 
-impl Importer for GltfImporter {
-    fn extensions(&self) -> &[&str] {
-        &["gltf", "glb"]
-    }
-
-    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+impl GltfImporter {
+    /// Import the glTF/GLB at `ctx.source_path`, encoding embedded textures
+    /// through `texture_encoder`. The [`Importer`] impl defaults to
+    /// [`PassthroughEncoder`] (embedded bytes written verbatim); the asset
+    /// pipeline injects an ATEX encoder so embedded textures are compressed
+    /// like standalone image files.
+    pub fn import_with_encoder(
+        &self,
+        ctx: &mut ImportContext,
+        texture_encoder: &dyn TextureEncoder,
+    ) -> Result<ImportResult, AssetRegistryError> {
         let source = PathBuf::from(&ctx.source_path);
         let raw = load_sidecar(&source)?;
         let resolved = ResolvedSettings::resolve(&raw, ctx)?;
@@ -79,7 +84,17 @@ impl Importer for GltfImporter {
             ));
         }
 
-        emit_model(ctx, &doc, &raw, &PassthroughEncoder)
+        emit_model(ctx, &doc, &raw, texture_encoder)
+    }
+}
+
+impl Importer for GltfImporter {
+    fn extensions(&self) -> &[&str] {
+        &["gltf", "glb"]
+    }
+
+    fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+        self.import_with_encoder(ctx, &PassthroughEncoder)
     }
 }
 

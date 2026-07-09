@@ -68,6 +68,7 @@ acacia-render2d = [
 acacia-render3d = [
     "acacia-render",
     "dep:acacia-gltf",
+    "dep:acacia-model-import",
     "acacia-gltf?/mesh",
     "acacia-fbx?/mesh",
 ]
@@ -117,6 +118,7 @@ acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gltf = { path = "../acacia-gltf", optional = true }
 acacia-fbx = { path = "../acacia-fbx", default-features = false, optional = true }
+acacia-model-import = { path = "../acacia-model-import", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 # Decode-only: no UI/world/audio surfaces needed to bake a clip.
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }

@@ -3,7 +3,10 @@ use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
 /// Importer for FBX files.
 ///
 /// Delegates to [`acacia_fbx::FbxImporter`], which extracts meshes, skeletons,
-/// skins, animation clips, and materials into typed import outputs.
+/// skins, animation clips, and materials into typed import outputs. An
+/// [`AtexTextureEncoder`](crate::atex_texture_encoder::AtexTextureEncoder) is
+/// injected so embedded textures are compressed through the same ATEX pipeline
+/// standalone image files get, keyed to the active platform profile.
 pub struct FbxImporter;
 
 impl Importer for FbxImporter {
@@ -16,7 +19,9 @@ impl Importer for FbxImporter {
     }
 
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
-        acacia_fbx::FbxImporter.import(ctx)
+        let encoder =
+            crate::atex_texture_encoder::AtexTextureEncoder::from_profile(&ctx.active_profile);
+        acacia_fbx::FbxImporter.import_with_encoder(ctx, &encoder)
     }
 }
 

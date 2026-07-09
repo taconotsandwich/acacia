@@ -2,6 +2,8 @@
 pub mod acaciadata_importer;
 #[cfg(feature = "acacia-render2d")]
 pub mod aseprite_importer;
+#[cfg(feature = "acacia-render3d")]
+pub mod atex_texture_encoder;
 #[cfg(feature = "acacia-audio")]
 pub mod audio_importer;
 #[cfg(feature = "acacia-render")]
@@ -60,6 +62,8 @@ pub mod watcher;
 pub use acaciadata_importer::{AcaciaDataImporter, ACACIADATA_IMPORTER_VERSION};
 #[cfg(feature = "acacia-render2d")]
 pub use aseprite_importer::AsepriteImporter;
+#[cfg(feature = "acacia-render3d")]
+pub use atex_texture_encoder::AtexTextureEncoder;
 #[cfg(feature = "acacia-audio")]
 pub use audio_importer::AudioImporter;
 pub use copy_importer::CopyImporter;
