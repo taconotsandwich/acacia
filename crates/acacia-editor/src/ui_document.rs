@@ -27,6 +27,7 @@ pub struct UiDocumentOutlineRow {
 }
 
 mod authoring_ids;
+pub mod html_spans;
 mod serialize;
 mod style;
 mod templates;
