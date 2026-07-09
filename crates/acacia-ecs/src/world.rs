@@ -24,6 +24,13 @@ type HookFn = Arc<dyn Fn(&mut World, Entity) + Send + Sync>;
 /// can still read the entity's component data. Shares [`HookFn`]'s signature.
 type DespawnObserverFn = HookFn;
 
+/// Type-erased clone observer. Invoked once per cloned entity at the end of
+/// [`World::clone_single_entity`], receiving `(source, cloned)` after the
+/// clone's component storage has been fully populated. Lets a higher layer
+/// rewrite the clone's components -- for example, replacing a cloned script's
+/// aliased managed handle with a freshly-instantiated shell.
+type CloneObserverFn = Arc<dyn Fn(&mut World, Entity, Entity) + Send + Sync>;
+
 /// Type-erased default-value factory used by the requirement system.
 type DefaultFn = Arc<dyn Fn(&mut Vec<u8>) + Send + Sync>;
 
@@ -78,6 +85,14 @@ pub struct World {
     /// while the `ScriptSlot` is still readable; the UI layer hooks its
     /// `Unmounted` event here too.
     despawn_observers: Vec<DespawnObserverFn>,
+    /// Observers fired once per cloned entity at the end of
+    /// [`clone_single_entity`](Self::clone_single_entity), after the clone's
+    /// component storage is populated (with `Parent`/`Children` still unset).
+    /// Receives `(source, cloned)`. The scripting layer registers one to replace
+    /// a cloned `ScriptSlot`'s aliased managed handle with a fresh instance via
+    /// the normal pending-attach machinery. Like `despawn_observers`, this is
+    /// runtime wiring, not entity data, so it is not copied by `snapshot()`.
+    clone_observers: Vec<CloneObserverFn>,
 }
 
 impl World {
@@ -109,6 +124,7 @@ impl World {
             delayed_destroys: Vec::new(),
             multi_instance_map: MultiInstanceMap::new(),
             despawn_observers: Vec::new(),
+            clone_observers: Vec::new(),
         }
     }
 
@@ -468,6 +484,41 @@ impl World {
         let observers = self.despawn_observers.clone();
         for observer in &observers {
             observer(self, entity);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Clone observers
+    // ------------------------------------------------------------------
+
+    /// Register a clone observer.
+    ///
+    /// The observer fires once per cloned entity at the end of
+    /// [`clone_single_entity`](Self::clone_single_entity), receiving
+    /// `(source, cloned)`. At that point the clone's component storage is fully
+    /// populated (except `Parent`/`Children`, which the hierarchy layer rebuilds
+    /// afterwards), so the observer may read or rewrite the clone's components.
+    ///
+    /// Observers receive `&mut World` and may mutate the clone (or other
+    /// entities), but must not synchronously re-clone the same entity.
+    pub fn register_clone_observer(
+        &mut self,
+        observer: impl Fn(&mut World, Entity, Entity) + Send + Sync + 'static,
+    ) {
+        self.clone_observers.push(Arc::new(observer));
+    }
+
+    /// Fire all registered clone observers for `(source, cloned)`.
+    ///
+    /// The `Arc` handles are cloned before firing so that a clone re-entered from
+    /// within an observer still sees the full observer set.
+    fn fire_clone_observers(&mut self, source: Entity, cloned: Entity) {
+        if self.clone_observers.is_empty() {
+            return;
+        }
+        let observers = self.clone_observers.clone();
+        for observer in &observers {
+            observer(self, source, cloned);
         }
     }
 
@@ -1827,9 +1878,12 @@ impl World {
             };
             let size = info.layout.size();
             let clone_fn = info.clone_fn;
-            let drop_fn = info.drop_fn;
 
-            // Read source bytes into a temporary buffer, cloning if possible.
+            // Read source bytes into a temporary buffer. When the component has
+            // clone glue this produces an independent deep copy (its own heap
+            // allocations); otherwise it is a shallow byte copy that aliases the
+            // source (correct for POD, unsound for un-glued heap-owning types --
+            // the scripting layer supplies glue for its own components).
             let mut buf = vec![0u8; size];
             let src_meta = self.entities[source.index() as usize];
             let src_table = self.archetypes.get(src_meta.archetype_id);
@@ -1844,16 +1898,23 @@ impl World {
                 continue;
             }
 
+            // `add_component_by_id` byte-copies `buf` into the clone's column,
+            // which becomes the owner of whatever the bytes point at (the cloned
+            // heap for a glued type, or the aliased source heap otherwise). `buf`
+            // is left holding a stale shallow copy of those same bytes, so it
+            // must NOT run the component's drop glue -- doing so would free the
+            // allocation the column now owns. Being a plain `Vec<u8>`, `buf`
+            // frees only its own byte buffer when it drops here, which is exactly
+            // the move-out semantics we want.
             unsafe {
                 let _ = self.add_component_by_id(cloned, type_id, buf.as_ptr(), size);
             }
-
-            // If clone_fn was used, we need to drop the temp buf's contents
-            // since add_component_by_id did a memcpy (the buf owns a clone).
-            if let (Some(df), true) = (drop_fn, clone_fn.is_some()) {
-                unsafe { df(buf.as_mut_ptr()) };
-            }
         }
+
+        // Let registered observers rewrite the freshly-populated clone (e.g. give
+        // a cloned script a fresh managed shell). Hierarchy components are still
+        // unset at this point; the caller rebuilds them next.
+        self.fire_clone_observers(source, cloned);
 
         cloned
     }
@@ -1896,6 +1957,7 @@ impl World {
             // Observers are runtime wiring (like hooks), not entity data; a
             // snapshot starts with none and is re-wired by its owner if needed.
             despawn_observers: Vec::new(),
+            clone_observers: Vec::new(),
         }
     }
 }

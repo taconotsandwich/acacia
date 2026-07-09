@@ -35,6 +35,11 @@ impl Plugin for ScriptingPlugin {
         // despawn path -- including timer-delayed destroys ticked by the ECS
         // schedule, which no FFI teardown call site can reach.
         crate::systems::install_script_teardown_observer(&mut app.world);
+        // Register the single clone observer that re-shells managed scripts on
+        // cloned entities: it neutralizes the copied handle into a fresh
+        // pending-attach entry so the runtime attach pass gives each clone its
+        // own managed instance, instead of aliasing the source's.
+        crate::systems::install_script_clone_observer(&mut app.world);
         if app.world.get_resource::<TimeResource>().is_none() {
             app.add_resource(TimeResource::default());
         }

@@ -72,6 +72,12 @@ pub fn fire_entity_script_teardown(world: &mut World, entity: Entity) {
             continue;
         };
         let slot = unsafe { *(ptr as *const ScriptSlot) };
+        // A zero handle is a pending/neutralized placeholder (e.g. a cloned slot
+        // awaiting its fresh managed shell), never a live managed instance.
+        // Firing OnDisable/OnDestroy on it would dispatch to a null handle.
+        if slot.gc_handle == 0 {
+            continue;
+        }
         pending.push(TeardownSlot {
             gc_handle: slot.gc_handle,
             entity_bits: slot.entity_bits,

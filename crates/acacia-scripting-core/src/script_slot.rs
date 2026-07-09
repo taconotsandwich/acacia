@@ -52,6 +52,40 @@ impl ScriptSlot {
     pub fn mask(&self) -> CallbackMask {
         CallbackMask(self.callback_mask)
     }
+
+    /// Produce a *neutralized* copy of this slot for entity cloning.
+    ///
+    /// A `ScriptSlot`'s `gc_handle` refers to a single managed C# instance;
+    /// copying it verbatim onto a clone would alias that instance across two
+    /// entities, so despawning either would free the `GCHandle` out from under
+    /// the other. The neutralized copy keeps the callback mask and enabled flag
+    /// (so the scripting clone layer can reconstruct an equivalent script) but
+    /// drops the managed handle (`gc_handle = 0`) and the started flag. A
+    /// `gc_handle` of 0 is never a live instance, so dispatch and teardown skip
+    /// such slots until the clone layer replaces this placeholder with a
+    /// freshly-instantiated managed shell.
+    #[inline]
+    pub fn neutralized_clone(&self) -> Self {
+        Self {
+            gc_handle: 0,
+            started: 0,
+            ..*self
+        }
+    }
+
+    /// Bare `clone_fn` for `ScriptSlot` archetype columns, registered with the
+    /// ECS `ComponentRegistry` so that entity cloning neutralizes the handle
+    /// instead of aliasing it (see [`neutralized_clone`](Self::neutralized_clone)).
+    ///
+    /// # Safety
+    ///
+    /// `src` must point to an initialized `ScriptSlot` and `dst` must be valid
+    /// for a `ScriptSlot` write. `ScriptSlot` is `Copy` with no `Drop`, so no
+    /// prior value at `dst` is dropped.
+    pub unsafe fn clone_into_ptr(src: *const u8, dst: *mut u8) {
+        let neutralized = unsafe { (*src.cast::<ScriptSlot>()).neutralized_clone() };
+        unsafe { dst.cast::<ScriptSlot>().write(neutralized) };
+    }
 }
 
 #[cfg(test)]
@@ -84,6 +118,39 @@ mod tests {
         let a = ScriptSlot::new(GCHandle(1), 0, CallbackMask(0));
         let b = a;
         assert_eq!(a.gc_handle, b.gc_handle);
+    }
+
+    #[test]
+    fn neutralized_clone_drops_handle_keeps_mask_and_enabled() {
+        let mut slot = ScriptSlot::new(GCHandle(0xDEAD), 0x0001_0000_0007, CallbackMask(0x05));
+        slot.started = 1;
+        let neutral = slot.neutralized_clone();
+
+        assert_eq!(neutral.gc_handle, 0, "managed handle must not be aliased");
+        assert_eq!(neutral.started, 0, "clone has not started");
+        assert_eq!(neutral.callback_mask, 0x05, "callback mask carries over");
+        assert_eq!(neutral.entity_bits, slot.entity_bits, "entity bits copied");
+        assert!(neutral.is_enabled(), "enabled state carries over");
+
+        // Disabled source clones as disabled.
+        slot.enabled = 0;
+        assert!(!slot.neutralized_clone().is_enabled());
+    }
+
+    #[test]
+    fn clone_into_ptr_neutralizes() {
+        let src = ScriptSlot::new(GCHandle(0xBEEF), 0x99, CallbackMask(0x03));
+        let mut dst = ScriptSlot::new(GCHandle(0x1111), 0x1, CallbackMask(0));
+        unsafe {
+            ScriptSlot::clone_into_ptr(
+                &src as *const ScriptSlot as *const u8,
+                &mut dst as *mut ScriptSlot as *mut u8,
+            );
+        }
+        assert_eq!(dst.gc_handle, 0);
+        assert_eq!(dst.callback_mask, 0x03);
+        assert_eq!(dst.entity_bits, 0x99);
+        assert!(dst.is_enabled());
     }
 
     #[test]

@@ -606,6 +606,9 @@ fn setup_world_with_lifecycle() -> World {
     // (the production `ScriptingPlugin` installs it at the same point it installs
     // the dispatcher); install it here so despawns exercise real teardown.
     crate::systems::install_script_teardown_observer(&mut world);
+    // The production `ScriptingPlugin` installs the clone observer at the same
+    // point; install it here so entity clones exercise real script re-shelling.
+    crate::systems::install_script_clone_observer(&mut world);
     world
 }
 
@@ -1223,6 +1226,299 @@ fn timer_teardown_ondestroy_despawns_another_entity() {
         2,
         "teardown must fire for A and, without being skipped, for the entity A destroyed"
     );
+}
+
+// --- Entity clone re-shelling tests ---
+
+/// A field map with a single fixed `speed: f32` field for the test script.
+fn speed_field_map() -> FieldMapResource {
+    FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "speed".to_string(),
+        }],
+        dynamic_fields: Vec::new(),
+    }])
+}
+
+/// Attach a `TestScript` with the given `speed` to a fresh entity and return it.
+fn attach_scripted_entity(world: &mut World, gc: FfiGCHandle, speed: &str) -> FfiEntity {
+    let entity = acacia_entity_create();
+    let mut pending = PendingScriptFields::default();
+    pending.scripts.insert(
+        "TestScript".to_string(),
+        format!("speed = {speed}\n").into_bytes(),
+    );
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    world.add_component(acacia_core::Entity::from(entity), pending);
+    assert_eq!(acacia_script_attach(entity, TYPE_ID, gc), StatusCode::Ok);
+    // The runtime attach pass drops `PendingScriptFields` the moment a managed
+    // instance is attached (runtime::pending_scripts::consume_pending_script_fields).
+    // Mirror that here so the entity models a fully-attached prototype -- the only
+    // state a runtime clone ever observes: live ScriptSlot + field blob, and no
+    // lingering pending-attach staging component.
+    world.remove_component::<PendingScriptFields>(acacia_core::Entity::from(entity));
+    entity
+}
+
+fn script_component_ids(
+    world: &World,
+) -> (
+    acacia_core::ComponentTypeId,
+    Option<acacia_core::ComponentTypeId>,
+) {
+    let tid = ScriptTypeId::from(TYPE_ID);
+    let map = world.resource::<ScriptTypeMap>();
+    (
+        map.component_id(tid).expect("script registered"),
+        map.field_blob_component_id(tid),
+    )
+}
+
+fn slot_gc_handle(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    comp_id: acacia_core::ComponentTypeId,
+) -> u64 {
+    unsafe {
+        let ptr = world
+            .get_component_ptr_mut_by_id(entity, comp_id)
+            .expect("slot present");
+        (*(ptr as *const acacia_scripting_core::script_slot::ScriptSlot)).gc_handle
+    }
+}
+
+#[test]
+fn clone_neutralizes_slot_and_stages_pending_fields() {
+    let mut world = setup_world_with_lifecycle();
+    world.insert_resource(speed_field_map());
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let source = attach_scripted_entity(&mut world, GC_HANDLE, "3.5");
+    let (comp_id, _) = script_component_ids(&world);
+
+    let clone = world
+        .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
+        .expect("clone succeeds");
+
+    // Source keeps its own live managed handle.
+    assert_eq!(
+        slot_gc_handle(&mut world, acacia_core::Entity::from(source), comp_id),
+        GC_HANDLE.0,
+        "source retains its managed instance"
+    );
+
+    // The clone must NOT carry a live ScriptSlot aliasing the source's handle:
+    // the neutralized placeholder was converted away.
+    assert!(
+        !world.has_component_by_id(clone, comp_id),
+        "clone must not alias the source's managed slot"
+    );
+
+    // Instead it carries a pending-attach entry holding the exact field bytes, so
+    // the runtime attach pass will give it a fresh managed shell with equal data.
+    let pending = world
+        .get_component::<PendingScriptFields>(clone)
+        .expect("clone staged for a fresh managed shell");
+    let blob = pending
+        .scripts
+        .get("TestScript")
+        .expect("pending entry for the cloned script");
+    assert_eq!(blob.len(), 4, "raw fixed-field blob is staged verbatim");
+    assert_eq!(f32::from_le_bytes(blob[..].try_into().unwrap()), 3.5);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn despawning_clone_source_tears_down_source_only() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    world.insert_resource(speed_field_map());
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let source = attach_scripted_entity(&mut world, GC_HANDLE, "1.0");
+    let clone = world
+        .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
+        .expect("clone succeeds");
+    reset_lifecycle_counts();
+
+    // Despawning the source tears down ONLY the source's live instance; the clone
+    // shares no managed handle, so it is untouched and stays alive.
+    assert_eq!(acacia_entity_destroy(source), StatusCode::Ok);
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        1,
+        "teardown fires once, for the source's live instance only"
+    );
+    assert!(world.is_alive(clone), "clone survives source despawn");
+    assert!(
+        world.get_component::<PendingScriptFields>(clone).is_some(),
+        "clone still awaits its fresh managed shell"
+    );
+
+    // Despawning the clone fires no further teardown: it never held a live handle,
+    // so there is nothing to double-free.
+    assert!(world.despawn(clone));
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        1,
+        "clone holds no managed handle -- no second OnDestroy"
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn clone_field_values_are_independent_of_later_source_mutation() {
+    let mut world = setup_world_with_lifecycle();
+    world.insert_resource(speed_field_map());
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let source = attach_scripted_entity(&mut world, GC_HANDLE, "3.5");
+    let (_, blob_cid) = script_component_ids(&world);
+    let blob_cid = blob_cid.expect("field blob registered");
+
+    let clone = world
+        .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
+        .expect("clone succeeds");
+
+    // Mutate the source's field blob AFTER cloning.
+    unsafe {
+        let ptr = world
+            .get_component_ptr_mut_by_id(acacia_core::Entity::from(source), blob_cid)
+            .expect("source blob present");
+        ptr.copy_from_nonoverlapping(9.0f32.to_le_bytes().as_ptr(), 4);
+    }
+
+    // The clone's staged fields captured the value at clone time and are unaffected.
+    let pending = world
+        .get_component::<PendingScriptFields>(clone)
+        .expect("clone staged");
+    let blob = pending.scripts.get("TestScript").expect("pending entry");
+    assert_eq!(
+        f32::from_le_bytes(blob[..].try_into().unwrap()),
+        3.5,
+        "clone field data is an independent snapshot, not aliased to the source"
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn disabled_script_clones_without_instance_or_pending() {
+    let mut world = setup_world_with_lifecycle();
+    world.insert_resource(speed_field_map());
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let source = attach_scripted_entity(&mut world, GC_HANDLE, "2.0");
+    assert_eq!(
+        acacia_script_set_enabled(source, TYPE_ID, FfiBool::FALSE),
+        StatusCode::Ok
+    );
+    let (comp_id, blob_cid) = script_component_ids(&world);
+    let blob_cid = blob_cid.expect("field blob registered");
+
+    let clone = world
+        .clone_entity_recursive(acacia_core::Entity::from(source), None, None)
+        .expect("clone succeeds");
+
+    // A disabled authored script gets no managed instance at node load; a disabled
+    // clone matches that -- no live slot, no pending entry, no orphan field blob.
+    assert!(
+        !world.has_component_by_id(clone, comp_id),
+        "disabled clone carries no live slot"
+    );
+    assert!(
+        !world.has_component_by_id(clone, blob_cid),
+        "disabled clone drops its orphaned field blob"
+    );
+    assert!(
+        world.get_component::<PendingScriptFields>(clone).is_none(),
+        "disabled clone is not staged for reattach"
+    );
+
+    // The source's disabled slot is untouched.
+    assert!(world.has_component_by_id(acacia_core::Entity::from(source), comp_id));
+
+    clear_world_ptr();
+}
+
+#[test]
+fn clone_deep_copies_dynamic_script_fields() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let label_field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Scalar,
+        element_tag: 0,
+        key_tag: 0,
+        value_tag: DYNAMIC_TAG_STRING,
+        name: "label".to_string(),
+    };
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![label_field.clone()],
+    }]));
+    crate::systems::install_script_clone_observer(&mut world);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    let mut pending = PendingScriptFields::default();
+    pending
+        .scripts
+        .insert("TestScript".to_string(), b"label = \"Spawned\"\n".to_vec());
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    world.add_component(acacia_core::Entity::from(entity), pending);
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    // Model a fully-attached prototype: the runtime consumes PendingScriptFields
+    // once the managed instance exists, so a real clone never aliases it.
+    world.remove_component::<PendingScriptFields>(acacia_core::Entity::from(entity));
+
+    let clone = world
+        .clone_entity_recursive(acacia_core::Entity::from(entity), None, None)
+        .expect("clone succeeds");
+
+    // The clone owns an independent deep copy of the dynamic fields.
+    let clone_value = world
+        .get_component::<DynamicScriptFields>(clone)
+        .and_then(|d| d.get(TYPE_ID.0, "label"))
+        .expect("clone has its own dynamic field storage")
+        .bytes
+        .clone();
+    assert_eq!(
+        dynamic_binary_to_toml(&clone_value, &label_field),
+        Some(toml::Value::String("Spawned".to_string()))
+    );
+
+    // Mutating the source's dynamic fields must not touch the clone's copy.
+    world
+        .get_component_mut::<DynamicScriptFields>(acacia_core::Entity::from(entity))
+        .expect("source dynamic fields")
+        .remove_script(TYPE_ID.0);
+    let clone_value_after = world
+        .get_component::<DynamicScriptFields>(clone)
+        .and_then(|d| d.get(TYPE_ID.0, "label"))
+        .expect("clone dynamic field survives source mutation")
+        .bytes
+        .clone();
+    assert_eq!(clone_value_after, clone_value);
+
+    clear_world_ptr();
 }
 
 // --- Execution order tests ---

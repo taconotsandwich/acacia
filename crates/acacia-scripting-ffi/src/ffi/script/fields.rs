@@ -73,7 +73,9 @@ pub(super) fn ensure_dynamic_script_fields(
     world: &mut acacia_ecs::World,
     entity: acacia_core::Entity,
 ) {
-    world.register_component::<DynamicScriptFields>("DynamicScriptFields");
+    // Registered with clone glue: `DynamicScriptFields` owns heap storage, so
+    // entity cloning must deep-copy it rather than alias the source's maps.
+    world.register_clonable_component::<DynamicScriptFields>("DynamicScriptFields");
     if world.get_component::<DynamicScriptFields>(entity).is_none() {
         world.add_component(entity, DynamicScriptFields::default());
     }

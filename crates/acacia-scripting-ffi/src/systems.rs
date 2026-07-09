@@ -1,4 +1,5 @@
 mod active;
+mod clone;
 mod guards;
 mod parallel;
 mod phase;
@@ -8,6 +9,7 @@ mod sync;
 mod teardown;
 
 pub use active::{dispatch_active_transitions, ScriptActiveStates};
+pub use clone::install_script_clone_observer;
 pub use parallel::{
     script_fixed_update_parallel, script_late_update_parallel, script_update_parallel,
 };

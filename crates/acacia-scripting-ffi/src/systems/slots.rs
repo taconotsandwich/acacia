@@ -72,6 +72,12 @@ pub(super) fn collect_script_slots_into(
                 continue;
             }
             let slot = unsafe { &*(ptr as *const ScriptSlot) };
+            // Skip pending/neutralized placeholders (e.g. a cloned slot awaiting
+            // its fresh managed shell): a zero handle is never a live instance
+            // and must never be dispatched to.
+            if slot.gc_handle == 0 {
+                continue;
+            }
             all_slots.push(SlotSnapshot {
                 entity,
                 gc_handle: slot.gc_handle,

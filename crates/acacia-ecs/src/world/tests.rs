@@ -1289,6 +1289,137 @@ fn despawn_observer_reentrant_despawn_is_safe() {
     assert!(seen.contains(&b));
 }
 
+#[test]
+fn clone_observer_fires_with_source_and_cloned() {
+    use std::sync::Mutex;
+
+    let mut world = world_with_components();
+    let source = world.spawn();
+    world.add_component(source, Health { hp: 42 });
+
+    let captured = Arc::new(Mutex::new(None));
+    let cc = captured.clone();
+    world.register_clone_observer(move |w, src, cloned| {
+        // The observer runs after the clone's storage is populated: the cloned
+        // component must already be readable here.
+        let hp = w.get_component::<Health>(cloned).map(|h| h.hp);
+        *cc.lock().unwrap() = Some((src, cloned, hp));
+    });
+
+    let cloned = world.clone_single_entity(source);
+    let (seen_src, seen_cloned, seen_hp) = captured.lock().unwrap().expect("observer must fire");
+    assert_eq!(seen_src, source);
+    assert_eq!(seen_cloned, cloned);
+    assert_eq!(seen_hp, Some(42));
+}
+
+#[test]
+fn clone_observer_fires_per_entity_in_recursive_clone() {
+    use crate::hierarchy::{Children, Parent};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let mut world = World::new();
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+
+    let root = world.spawn();
+    let child = world.spawn();
+    world.set_parent(child, root);
+
+    let count = Arc::new(AtomicUsize::new(0));
+    let cc = count.clone();
+    world.register_clone_observer(move |_w, _src, _cloned| {
+        cc.fetch_add(1, Ordering::SeqCst);
+    });
+
+    world
+        .clone_entity_recursive(root, None, None)
+        .expect("clone must succeed");
+    assert_eq!(
+        count.load(Ordering::SeqCst),
+        2,
+        "observer must fire once for the root and once for the child"
+    );
+}
+
+#[test]
+fn clone_observers_not_carried_by_snapshot() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    // `snapshot()` deep-clones every column, so the entity's component needs
+    // clone glue.
+    let mut world = World::new();
+    world.register_clonable_component::<OwnedData>("OwnedData");
+    let source = world.spawn();
+    world.add_component(source, OwnedData { values: vec![7] });
+
+    let count = Arc::new(AtomicUsize::new(0));
+    let cc = count.clone();
+    world.register_clone_observer(move |_w, _src, _cloned| {
+        cc.fetch_add(1, Ordering::SeqCst);
+    });
+
+    // A snapshot is a fresh world with no runtime wiring: cloning in it must not
+    // fire the original world's observer. Entity handles are preserved across a
+    // snapshot, so `source` is still valid in `snap`.
+    let mut snap = world.snapshot();
+    assert!(snap.is_alive(source));
+    let _ = snap.clone_single_entity(source);
+    assert_eq!(
+        count.load(Ordering::SeqCst),
+        0,
+        "snapshot clone must not fire the parent world's observer"
+    );
+
+    // The original world still fires it.
+    let _ = world.clone_single_entity(source);
+    assert_eq!(count.load(Ordering::SeqCst), 1);
+}
+
+/// A heap-owning `Clone` component used to prove that `clone_single_entity`
+/// deep-clones (rather than byte-aliasing) columns registered with clone glue.
+#[derive(Debug, Clone, PartialEq)]
+struct OwnedData {
+    values: Vec<u32>,
+}
+
+#[test]
+fn clonable_component_deep_clones_on_single_entity_clone() {
+    let mut world = World::new();
+    world.register_clonable_component::<OwnedData>("OwnedData");
+
+    let source = world.spawn();
+    world.add_component(
+        source,
+        OwnedData {
+            values: vec![1, 2, 3],
+        },
+    );
+
+    let cloned = world.clone_single_entity(source);
+
+    // Mutating the source must not touch the clone: the clone owns an
+    // independent heap allocation, not an aliased pointer.
+    world
+        .get_component_mut::<OwnedData>(source)
+        .unwrap()
+        .values
+        .push(4);
+    assert_eq!(
+        world.get_component::<OwnedData>(cloned).unwrap().values,
+        vec![1, 2, 3]
+    );
+
+    // Despawning the source must not free the clone's storage (no double-free /
+    // use-after-free of an aliased pointer).
+    assert!(world.despawn(source));
+    assert_eq!(
+        world.get_component::<OwnedData>(cloned).unwrap().values,
+        vec![1, 2, 3]
+    );
+    assert!(world.despawn(cloned));
+}
+
 /// Helper types for the hook depth test. We need enough distinct component
 /// types to chain 9+ hooks before any overwrite short-circuit stops the
 /// recursion.

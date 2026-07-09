@@ -65,7 +65,9 @@ pub unsafe extern "C" fn acacia_script_register_type(
                     id,
                     Layout::new::<ScriptSlot>(),
                     None,
-                    None,
+                    // Clone glue neutralizes the managed handle so cloning an
+                    // entity never aliases a live C# instance across two slots.
+                    Some(ScriptSlot::clone_into_ptr),
                     "ScriptSlot",
                 );
                 id
