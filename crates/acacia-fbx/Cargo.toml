@@ -8,23 +8,25 @@ default = []
 # Mesh geometry extraction/output. Off by default so a standalone acacia-fbx
 # dependency does not drag in acacia-mesh; the acacia-render3d engine package
 # weakly re-enables this feature when both FBX import and 3D rendering are
-# selected. Mirrors the acacia-tilemap crate's physics-2d gate.
-mesh = ["dep:acacia-mesh"]
+# selected. Mirrors the acacia-tilemap crate's physics-2d gate. Forwards to the
+# shared emitter's `mesh` feature, which owns all geometry encoding.
+mesh = ["acacia-model-import/mesh"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset" }
-acacia-animation = { path = "../acacia-animation", features = ["runtime"] }
-acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-node = { path = "../acacia-node" }
-bincode = { workspace = true }
-fbxcel = { workspace = true }
-fbxcel-dom.workspace = true
+acacia-model-import = { path = "../acacia-model-import" }
 glam = { workspace = true }
-serde = { workspace = true, features = ["derive"] }
 toml = { workspace = true }
-uuid = { workspace = true }
+ufbx = { workspace = true }
 
 [dev-dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-asset = { path = "../acacia-asset" }
+acacia-animation = { path = "../acacia-animation", features = ["runtime"] }
 acacia-loader = { path = "../acacia-loader" }
+acacia-mesh = { path = "../acacia-mesh" }
+acacia-node = { path = "../acacia-node" }
+bincode = { workspace = true }
+tempfile = { workspace = true }
+toml = { workspace = true }
