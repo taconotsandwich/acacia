@@ -316,7 +316,12 @@ export component AppWindow inherits Window {
     in property <bool> has-selection: false;
     in-out property <bool> confirm-delete: false;
     in-out property <string> pending-delete-name;
-    in-out property <bool> pending-delete-external: false;
+    // The two delete-banner actions offered for the selected project, computed
+    // in Rust from its `missing`/`external` flags. "Remove from List" appears
+    // for a missing folder (nothing to Trash) or an external project; "Move to
+    // Trash" appears only while the folder still exists on disk.
+    in-out property <bool> pending-delete-can-remove: false;
+    in-out property <bool> pending-delete-can-trash: false;
 
     callback refresh();
     callback start-create-project();
@@ -613,8 +618,10 @@ export component AppWindow inherits Window {
                     padding-right: Theme.content-inset;
                     spacing: Theme.spacing-norm;
                     Text {
-                        text: root.pending-delete-external
-                            ? "Remove " + root.pending-delete-name + " from the list, or move it to Trash?"
+                        text: root.pending-delete-can-remove
+                            ? (root.pending-delete-can-trash
+                                ? "Remove " + root.pending-delete-name + " from the list, or move it to Trash?"
+                                : "Remove " + root.pending-delete-name + " from the list?")
                             : "Move " + root.pending-delete-name + " to Trash?";
                         color: Theme.text;
                         font-size: Theme.font-label;
@@ -630,14 +637,14 @@ export component AppWindow inherits Window {
                             root.cancel-delete();
                         }
                     }
-                    if root.pending-delete-external: FlatButtonChrome {
+                    if root.pending-delete-can-remove: FlatButtonChrome {
                         text: "Remove from List";
                         prominent: true;
                         clicked => {
                             root.confirm-unregister-selected(root.selected-index);
                         }
                     }
-                    FlatButtonChrome {
+                    if root.pending-delete-can-trash: FlatButtonChrome {
                         text: "Move to Trash";
                         icon: Icons.trash;
                         destructive: true;

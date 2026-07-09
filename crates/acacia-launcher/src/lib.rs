@@ -123,6 +123,12 @@ pub struct ProjectInfo {
     pub path: PathBuf,
     pub valid: bool,
     pub external: bool,
+    /// The project's folder is gone from disk. Distinct from `!valid`, which
+    /// also covers a folder that exists but has an unreadable/unsupported
+    /// manifest. Drives whether the launcher offers "Remove from List"
+    /// (a missing folder can never be moved to Trash, so it would otherwise be
+    /// stuck in the list forever).
+    pub missing: bool,
     pub status: String,
     pub requested_engine_packages: Vec<String>,
     pub engine_packages: Vec<String>,
@@ -363,6 +369,7 @@ fn project_info(
             path,
             valid: false,
             external,
+            missing: true,
             status: "Missing folder".to_string(),
             requested_engine_packages: Vec::new(),
             engine_packages: Vec::new(),
@@ -381,6 +388,7 @@ fn project_info(
                         path,
                         valid: false,
                         external,
+                        missing: false,
                         status: err.to_string(),
                         requested_engine_packages: manifest.engine.packages.enabled.clone(),
                         engine_packages: Vec::new(),
@@ -398,6 +406,7 @@ fn project_info(
                 path,
                 valid: true,
                 external,
+                missing: false,
                 status: "Ready".to_string(),
                 requested_engine_packages: manifest.engine.packages.enabled.clone(),
                 engine_packages: resolved.enabled().to_vec(),
@@ -414,6 +423,7 @@ fn project_info(
             path,
             valid: false,
             external,
+            missing: false,
             status: err.to_string(),
             requested_engine_packages: Vec::new(),
             engine_packages: Vec::new(),
@@ -1253,6 +1263,66 @@ mod tests {
         assert_eq!(projects.len(), 1);
         assert!(!projects[0].valid);
         assert!(projects[0].status.contains("failed to parse"));
+    }
+
+    #[test]
+    fn project_info_flags_a_missing_folder_regardless_of_location() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("projects");
+        let config = LauncherConfig {
+            project_root: root.clone(),
+            ..LauncherConfig::default()
+        };
+
+        // Inside the project root but deleted from disk: the row must report
+        // `missing` so the launcher can still offer "Remove from List" (there
+        // is nothing to Trash), otherwise it is stuck in the list forever.
+        let internal_missing = project_info(&config, root.join("gone"), None);
+        assert!(internal_missing.missing);
+        assert!(!internal_missing.external);
+        assert!(!internal_missing.valid);
+
+        // Outside the project root and deleted from disk: also removable.
+        let external_missing = project_info(&config, temp.path().join("outside-gone"), None);
+        assert!(external_missing.missing);
+        assert!(external_missing.external);
+        assert!(!external_missing.valid);
+
+        // Inside the project root with a real folder: present, not missing.
+        let internal_path = root.join("present");
+        acacia_project::scaffold::create_project_with_packages(
+            &internal_path,
+            "present",
+            PackageScaffoldOptions {
+                force: false,
+                engine_packages: packages(&["acacia-render2d"]),
+                skip_git_init: true,
+                engine_paths: None,
+            },
+        )
+        .unwrap();
+        let internal_present = project_info(&config, internal_path, None);
+        assert!(!internal_present.missing);
+        assert!(!internal_present.external);
+        assert!(internal_present.valid);
+
+        // Outside the project root with a real folder: present and external.
+        let external_path = temp.path().join("outside-present");
+        acacia_project::scaffold::create_project_with_packages(
+            &external_path,
+            "outside-present",
+            PackageScaffoldOptions {
+                force: false,
+                engine_packages: packages(&["acacia-render2d"]),
+                skip_git_init: true,
+                engine_paths: None,
+            },
+        )
+        .unwrap();
+        let external_present = project_info(&config, external_path, None);
+        assert!(!external_present.missing);
+        assert!(external_present.external);
+        assert!(external_present.valid);
     }
 
     #[test]

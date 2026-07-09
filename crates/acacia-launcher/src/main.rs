@@ -444,22 +444,20 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
     let weak = window.as_weak();
     let callback_state = state.clone();
     window.on_request_delete_selected(move |index| {
-        let (name, external) = callback_state
+        let (name, external, missing) = callback_state
             .borrow()
             .projects
             .get(index as usize)
-            .map(|project| (project.name.clone(), project.external))
-            .unwrap_or_else(|| ("selected project".to_string(), false));
+            .map(|project| (project.name.clone(), project.external, project.missing))
+            .unwrap_or_else(|| ("selected project".to_string(), false, false));
+        let can_remove = removable_from_list(external, missing);
+        let can_trash = movable_to_trash(missing);
         if let Some(window) = weak.upgrade() {
             window.set_confirm_delete(true);
             window.set_pending_delete_name(name.into());
-            window.set_pending_delete_external(external);
-            let prompt = if external {
-                "Confirm removing project from the list or moving it to Trash"
-            } else {
-                "Confirm moving project to Trash"
-            };
-            window.set_status_message(prompt.into());
+            window.set_pending_delete_can_remove(can_remove);
+            window.set_pending_delete_can_trash(can_trash);
+            window.set_status_message(delete_prompt(can_remove, can_trash).into());
         }
     });
 
@@ -468,7 +466,8 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
         if let Some(window) = weak.upgrade() {
             window.set_confirm_delete(false);
             window.set_pending_delete_name(SharedString::new());
-            window.set_pending_delete_external(false);
+            window.set_pending_delete_can_remove(false);
+            window.set_pending_delete_can_trash(false);
             window.set_status_message("Delete canceled".into());
         }
     });
@@ -494,7 +493,8 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
             window.set_selected_index(-1);
             window.set_confirm_delete(false);
             window.set_pending_delete_name(SharedString::new());
-            window.set_pending_delete_external(false);
+            window.set_pending_delete_can_remove(false);
+            window.set_pending_delete_can_trash(false);
             refresh_window(&window, callback_state.clone(), message);
         }
     });
@@ -520,10 +520,42 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
             window.set_selected_index(-1);
             window.set_confirm_delete(false);
             window.set_pending_delete_name(SharedString::new());
-            window.set_pending_delete_external(false);
+            window.set_pending_delete_can_remove(false);
+            window.set_pending_delete_can_trash(false);
             refresh_window(&window, callback_state.clone(), message);
         }
     });
+}
+
+/// Whether the delete banner should offer "Remove from List" for a project
+/// with these flags. Removing from the list drops the launcher's known/recent
+/// entry without touching disk, so it is offered when the folder is `missing`
+/// (gone from disk -- it can never be moved to Trash, and would otherwise be
+/// stuck in the list forever) or when the project is `external` (registered
+/// from outside the launcher's project root, where removing the entry and
+/// deleting the folder are two distinct user intents).
+fn removable_from_list(external: bool, missing: bool) -> bool {
+    external || missing
+}
+
+/// Whether the delete banner should offer "Move to Trash": only while the
+/// folder still exists on disk, since there is nothing to trash for a missing
+/// folder.
+fn movable_to_trash(missing: bool) -> bool {
+    !missing
+}
+
+/// The status-line confirmation prompt for the delete banner, matching which
+/// actions the banner actually offers for the selected project.
+fn delete_prompt(can_remove: bool, can_trash: bool) -> &'static str {
+    match (can_remove, can_trash) {
+        (true, true) => "Confirm removing project from the list or moving it to Trash",
+        (true, false) => "Confirm removing project from the list",
+        (false, true) => "Confirm moving project to Trash",
+        // A project is always either present (Trash) or missing (Remove from
+        // List), so the banner is never shown with neither action available.
+        (false, false) => "Confirm removing project",
+    }
 }
 
 fn refresh_window(
@@ -835,6 +867,72 @@ mod tests {
         let state = test_state(temp.path().join("projects"));
 
         assert_eq!(preview_project_path(&state, "!!!"), "");
+    }
+
+    #[test]
+    fn delete_rule_offers_remove_from_list_for_a_missing_internal_project() {
+        // The bug this fixes: a project whose folder was deleted while sitting
+        // inside the project root used to get NEITHER action -- Delete needs
+        // the folder, and Remove-from-List was external-only -- so it was
+        // permanently stuck in the list.
+        assert!(removable_from_list(false, true));
+        assert!(!movable_to_trash(true));
+    }
+
+    #[test]
+    fn delete_rule_offers_remove_from_list_for_a_missing_external_project() {
+        assert!(removable_from_list(true, true));
+        assert!(!movable_to_trash(true));
+    }
+
+    #[test]
+    fn delete_rule_offers_only_trash_for_an_existing_internal_project() {
+        assert!(!removable_from_list(false, false));
+        assert!(movable_to_trash(false));
+    }
+
+    #[test]
+    fn delete_rule_offers_both_for_an_existing_external_project() {
+        assert!(removable_from_list(true, false));
+        assert!(movable_to_trash(false));
+    }
+
+    #[test]
+    fn delete_prompt_matches_the_offered_actions() {
+        assert_eq!(
+            delete_prompt(true, true),
+            "Confirm removing project from the list or moving it to Trash"
+        );
+        assert_eq!(
+            delete_prompt(true, false),
+            "Confirm removing project from the list"
+        );
+        assert_eq!(
+            delete_prompt(false, true),
+            "Confirm moving project to Trash"
+        );
+    }
+
+    /// The delete banner's two action buttons must be gated on the derived
+    /// remove/trash booleans (so a missing-folder project inside the project
+    /// root can still be removed from the list), not on the old external-only
+    /// property that left such rows with no available action.
+    #[test]
+    fn delete_banner_gates_actions_on_remove_and_trash_booleans() {
+        let ui_src = include_str!("../ui/main.slint");
+        assert!(
+            !ui_src.contains("pending-delete-external"),
+            "main.slint: the external-only delete gating must be replaced by the \
+             remove/trash booleans"
+        );
+        assert!(
+            ui_src.contains("if root.pending-delete-can-remove"),
+            "main.slint: Remove from List must be gated on pending-delete-can-remove"
+        );
+        assert!(
+            ui_src.contains("if root.pending-delete-can-trash"),
+            "main.slint: Move to Trash must be gated on pending-delete-can-trash"
+        );
     }
 
     fn test_package(
