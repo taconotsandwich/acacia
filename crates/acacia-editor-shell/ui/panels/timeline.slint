@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
+import { AlignedIcon } from "../primitives.slint";
 import { FlatButton, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
 
 // Timeline panel (M3): an editable time-axis canvas. A toolbar authors tracks
@@ -290,23 +291,20 @@ export component TimelinePanel inherits Rectangle {
                             overflow: elide;
                         }
                     }
-                    Text {
-                        text: "M";
-                        color: track.muted ? Theme.text : Theme.soft-border;
-                        font-size: Theme.font-caption;
-                        font-family: Theme.ui-font;
-                        vertical-alignment: center;
-                        width: 10px;
-                        horizontal-alignment: center;
+                    // Non-interactive mute / lock readouts: the muted-speaker and
+                    // lock glyphs, bright when active and dim (soft-border) when
+                    // not, mirroring the state the "M"/"L" letters used to carry.
+                    AlignedIcon {
+                        source: Icons.speaker-x-mark;
+                        tint: track.muted ? Theme.text : Theme.soft-border;
+                        icon-size: 12px;
+                        width: 14px;
                     }
-                    Text {
-                        text: "L";
-                        color: track.locked ? Theme.text : Theme.soft-border;
-                        font-size: Theme.font-caption;
-                        font-family: Theme.ui-font;
-                        vertical-alignment: center;
-                        width: 10px;
-                        horizontal-alignment: center;
+                    AlignedIcon {
+                        source: Icons.lock;
+                        tint: track.locked ? Theme.text : Theme.soft-border;
+                        icon-size: 12px;
+                        width: 14px;
                     }
                 }
             }

@@ -13,7 +13,7 @@ use crate::{EditorBridge, InspectorRow};
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::asset_inspector::css_asset_inspector_rows;
 use super::asset_inspector::node_asset_inspector_rows;
-use super::assets::asset_object_label;
+use super::assets::{asset_kind_icon, asset_object_label};
 use super::options::{
     component_options, component_picker_message, component_picker_needs_build, entity_label,
     reference_options,
@@ -334,6 +334,14 @@ pub(super) fn inspector_row(field: &InspectorField, options: &InspectorOptions) 
 
     values.resize(4, String::new());
 
+    // Classify the accepted asset kind into a Heroicon token so the reference
+    // field's leading glyph reads as the slot's kind. An any-asset slot (no
+    // expected kind) leaves this empty and the field falls back to `folder`.
+    let icon_token = match field.asset_type.as_deref() {
+        Some(kind) if !kind.is_empty() => SharedString::from(asset_kind_icon(kind)),
+        _ => SharedString::new(),
+    };
+
     InspectorRow {
         group: SharedString::from(field.group.as_str()),
         name: SharedString::from(field.name.as_str()),
@@ -370,6 +378,7 @@ pub(super) fn inspector_row(field: &InspectorField, options: &InspectorOptions) 
         // Surfaced so the reference picker, opened from this row, can scope its
         // list to the expected asset kind.
         asset_type: SharedString::from(field.asset_type.as_deref().unwrap_or("")),
+        icon_token,
     }
 }
 
@@ -418,6 +427,7 @@ pub(super) fn section_header_row(section: &InspectorSection) -> InspectorRow {
         fixed_size: false,
         // Section headers are not asset references.
         asset_type: SharedString::new(),
+        icon_token: SharedString::new(),
     }
 }
 
@@ -452,6 +462,7 @@ pub(super) fn blank_inspector_row(editor_kind: &str) -> InspectorRow {
         array_index: -1,
         fixed_size: false,
         asset_type: SharedString::new(),
+        icon_token: SharedString::new(),
     }
 }
 

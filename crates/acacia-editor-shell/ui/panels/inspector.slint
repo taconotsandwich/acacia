@@ -306,7 +306,7 @@ component ReferenceOptionItem inherits Rectangle {
                 // A single document glyph stands in for every asset kind (the
                 // assets panel uses colour swatches, not per-kind heroicons);
                 // nodes use the info glyph. No hand-drawn icons.
-                source: root.option.path != "" || root.option.kind != "" ? Icons.duplicate : Icons.info;
+                source: root.option.path != "" || root.option.kind != "" ? Icons.document : Icons.info;
                 tint: Theme.dim-text;
                 icon-size: 13px;
                 width: 16px;
@@ -584,7 +584,7 @@ component ObjectReferenceField inherits Rectangle {
         }
     }
 
-    if root.has-open-action: TouchArea {
+    if root.has-open-action: open-touch := TouchArea {
         x: Math.max(0px, root.width - root.open-action-width - 16px);
         y: 0;
         width: root.open-action-width;
@@ -594,6 +594,14 @@ component ObjectReferenceField inherits Rectangle {
             if (root.enabled) {
                 root.open-requested(root.raw-value);
             }
+        }
+        // The sibling picker TouchArea's tooltip does not cover this strip; name
+        // the open action (open-requested reveals the asset in the Assets browser).
+        TooltipBubble {
+            x: (parent.width - self.width) / 2;
+            y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
+            text: "Show in Assets";
+            shown: open-touch.has-hover;
         }
     }
 
@@ -1195,13 +1203,20 @@ component UiDocumentSectionHeader inherits Rectangle {
         weight: 700;
     }
 
-    TouchArea {
+    fold-touch := TouchArea {
         width: 100%;
         height: 100%;
         mouse-cursor: MouseCursor.pointer;
         clicked => {
             EditorBridge.toggle-ui-document-section();
         }
+    }
+
+    TooltipBubble {
+        x: 6px;
+        y: root.height + 3px;
+        text: root.item.collapsed ? "Expand section" : "Collapse section";
+        shown: fold-touch.has-hover;
     }
 }
 
@@ -2134,7 +2149,12 @@ component FieldEditorRow inherits Rectangle {
         width: root.value-width;
         control-height: root.field-height;
         text-size: Theme.font-body;
-        icon: root.item.editor-kind == "asset" ? Icons.folder : Icons.info;
+        // An asset slot reads as its accepted kind's glyph (icon-token, classified
+        // Rust-side); an any-asset slot has no token and falls back to the untyped
+        // folder. Node slots keep the info glyph.
+        icon: root.item.editor-kind == "asset"
+            ? (root.item.icon-token != "" ? Icons.kind-icon(root.item.icon-token) : Icons.folder)
+            : Icons.info;
         editor-kind: root.item.editor-kind;
         expected-asset-kind: root.item.asset-type;
         current-value: root.item.value;
@@ -2342,7 +2362,7 @@ component ComponentOptionItem inherits Rectangle {
         height: 100%;
         // The row icon now carries the Component/Script distinction that used
         // to live in the right-side badge's text (dogfood finding E13).
-        source: root.option.kind == "Script" ? Icons.script : Icons.duplicate;
+        source: root.option.kind == "Script" ? Icons.script : Icons.document;
         tint: Theme.dim-text;
         icon-size: 14px;
     }

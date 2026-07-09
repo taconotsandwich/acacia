@@ -162,6 +162,12 @@ export struct InspectorRow {
     // field expects (e.g. "Texture"). The picker filters its list to assets of
     // this kind; empty means "any asset" (a bare AssetRef or a material slot).
     asset-type: string,
+    // Heroicon token (`Icons.kind-icon`) for an "asset" reference row's accepted
+    // kind, classified Rust-side from `asset-type` by `asset_kind_icon` so the
+    // field's leading glyph reflects the slot's kind instead of a generic folder.
+    // Empty for an any-asset slot (which falls back to `folder`) and for every
+    // non-asset row.
+    icon-token: string,
 }
 
 export struct ComponentOptionRow {

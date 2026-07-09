@@ -31,8 +31,11 @@ pub(crate) fn asset_kind_icon(kind: &str) -> &'static str {
         "mesh" | "model" => "cube",
         // Audio clips.
         "audio" | "audioclip" => "musical-note",
-        // Animation clips (2D/3D); the graph asset stays generic (no clean glyph).
-        "animationclip2d" | "animationclip3d" => "film",
+        // Animation clips (2D/3D) and timelines read as film; the graph asset
+        // stays generic (no clean glyph).
+        "animationclip2d" | "animationclip3d" | "timeline" => "film",
+        // Video clips.
+        "videoclip" => "video-camera",
         // Material assets (registry "Material" or path-inferred from .acacia-material).
         "material" => "swatch",
         // Node files: a project's instantiable Node documents.
@@ -49,15 +52,20 @@ pub(crate) fn asset_kind_icon(kind: &str) -> &'static str {
     }
 }
 
-/// Icon token for an asset row or inspector header. Data assets always read as
-/// data: game data assets register under their concrete type name, which
-/// `asset_kind_icon` cannot enumerate, so the presence of a harvested data type
-/// wins over the kind match.
+/// Icon token for an asset row or inspector header. A concrete kind glyph wins
+/// over the generic data bucket: animation clips and timelines carry a harvested
+/// data type name equal to their kind (e.g. an `AnimationClip2D` whose
+/// `data_type_name` is also "AnimationClip2D"), but must still read as `film`,
+/// not the database glyph. Only when the kind has NO glyph of its own — a game
+/// data asset registered under its concrete type name, which `asset_kind_icon`
+/// cannot enumerate and so falls back to `document` — does the presence of a
+/// harvested data type promote the row to the `circle-stack` data bucket.
 pub(super) fn asset_icon(asset: &AssetEntry) -> &'static str {
-    if asset.data_type_name.is_some() {
+    let kind_icon = asset_kind_icon(&asset.kind);
+    if kind_icon == "document" && asset.data_type_name.is_some() {
         "circle-stack"
     } else {
-        asset_kind_icon(&asset.kind)
+        kind_icon
     }
 }
 
