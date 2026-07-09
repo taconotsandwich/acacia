@@ -162,6 +162,19 @@ pub fn insert_element(
     validate(result, "insert_element")
 }
 
+/// Insert `fragment` as the last child of the document `<body>`. This is the
+/// body-level counterpart of [`insert_element`] for authored elements that have
+/// no parent element to anchor against; the `<body>` itself carries no
+/// `data-acacia-id`, so it cannot be targeted by id.
+pub fn insert_into_body(original: &str, fragment: &str) -> Result<String, HtmlSpanError> {
+    let tree = scan_elements(original)?;
+    let body = find_body(&tree).ok_or_else(|| HtmlSpanError::MissingElement("body".to_string()))?;
+    let (offset, text) = build_insertion(original, body, InsertPosition::Into, fragment)?;
+    let mut result = original.to_string();
+    result.insert_str(offset, &text);
+    validate(result, "insert_into_body")
+}
+
 /// Delete the element identified by `element_id`, including the leading
 /// whitespace and trailing newline of its own line when it owns a line.
 pub fn delete_element(original: &str, element_id: &str) -> Result<String, HtmlSpanError> {
@@ -215,6 +228,7 @@ pub fn move_element(
 /// facts the splice operations need.
 struct RawElement {
     id: Option<String>,
+    tag: String,
     /// `<tag ...>` (or `<tag .../>` for the self-closing form).
     open_span: Range<usize>,
     /// Open tag through matching close tag (equals `open_span` when empty).
@@ -245,6 +259,7 @@ fn scan_elements(original: &str) -> Result<Vec<RawElement>, HtmlSpanError> {
                 let open_span = verify_open_span(bytes, before, after)?;
                 stack.push(RawElement {
                     id: element_id(&start)?,
+                    tag: element_tag(&start),
                     open_span: open_span.clone(),
                     full_span: open_span.clone(),
                     inner_span: open_span.end..open_span.end,
@@ -257,6 +272,7 @@ fn scan_elements(original: &str) -> Result<Vec<RawElement>, HtmlSpanError> {
                 let open_span = verify_open_span(bytes, before, after)?;
                 let element = RawElement {
                     id: element_id(&start)?,
+                    tag: element_tag(&start),
                     open_span: open_span.clone(),
                     full_span: open_span.clone(),
                     inner_span: open_span.end..open_span.end,
@@ -304,6 +320,10 @@ fn attach(stack: &mut [RawElement], roots: &mut Vec<RawElement>, element: RawEle
     }
 }
 
+fn element_tag(start: &BytesStart<'_>) -> String {
+    String::from_utf8_lossy(start.name().as_ref()).into_owned()
+}
+
 fn element_id(start: &BytesStart<'_>) -> Result<Option<String>, HtmlSpanError> {
     for attr in start.attributes() {
         let attr = attr.map_err(|err| HtmlSpanError::Scan(err.to_string()))?;
@@ -332,6 +352,18 @@ fn find<'a>(nodes: &'a [RawElement], id: &str) -> Option<&'a RawElement> {
 
 fn require_element<'a>(nodes: &'a [RawElement], id: &str) -> Result<&'a RawElement, HtmlSpanError> {
     find(nodes, id).ok_or_else(|| HtmlSpanError::MissingElement(id.to_string()))
+}
+
+fn find_body(nodes: &[RawElement]) -> Option<&RawElement> {
+    for node in nodes {
+        if node.tag.eq_ignore_ascii_case("body") {
+            return Some(node);
+        }
+        if let Some(found) = find_body(&node.children) {
+            return Some(found);
+        }
+    }
+    None
 }
 
 fn subtree_contains(element: &RawElement, id: &str) -> bool {

@@ -33,7 +33,7 @@ mod style;
 mod templates;
 
 pub use authoring_ids::add_missing_authoring_ids;
-pub use serialize::serialize_ui_document;
+pub use serialize::render_ui_element;
 pub use style::{
     css_selector_for_element, edit_stylesheet_field, embedded_style_blocks,
     resolve_element_style_properties, set_inline_style_property, set_stylesheet_property,
@@ -78,6 +78,19 @@ pub enum UiDocumentError {
     EmptyStylesheetDeclarationValue,
     #[error("UI element '{element}' cannot be targeted by CSS because it has no id attribute")]
     MissingCssTargetId { element: String },
+    #[error(transparent)]
+    Splice(html_spans::HtmlSpanError),
+}
+
+impl From<html_spans::HtmlSpanError> for UiDocumentError {
+    fn from(err: html_spans::HtmlSpanError) -> Self {
+        match err {
+            // Keep the module's own "does not exist" wording for a missing
+            // target so every element edit path reports it identically.
+            html_spans::HtmlSpanError::MissingElement(id) => Self::MissingElement(id),
+            other => Self::Splice(other),
+        }
+    }
 }
 
 pub fn parse_ui_document(markup: &str) -> Result<UiDocumentElement, UiDocumentError> {
@@ -185,30 +198,45 @@ pub fn linked_stylesheet_hrefs(markup: &str) -> Result<Vec<String>, UiDocumentEr
     Ok(hrefs)
 }
 
+/// Edit one field of a stable element by byte-surgical splice on the original
+/// markup. The rest of the file — doctype, comments, formatting, and untouched
+/// `<style>` blocks — survives byte-for-byte, and a splice that would produce
+/// markup the parser rejects aborts with an error instead of writing corruption.
 pub fn edit_ui_element_field(
     markup: &str,
     element_id: &str,
     field: &str,
     value: &str,
 ) -> Result<String, UiDocumentError> {
-    let mut root = parse_ui_document(markup)?;
-    let element = find_element_mut(&mut root, element_id)
-        .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
-    match field {
-        "text" => element.text = value.to_string(),
-        "class" => set_attr(element, "class", value),
-        "style" => set_attr(element, "style", value),
+    let edited = match field {
+        "text" => html_spans::set_text(markup, element_id, value)?,
+        "class" => set_or_clear_attribute(markup, element_id, "class", value)?,
+        "style" => set_or_clear_attribute(markup, element_id, "style", value)?,
         attr if attr.starts_with("attr:") => {
             let name = &attr["attr:".len()..];
             if !is_editable_attr_name(name) {
                 return Err(UiDocumentError::UnsupportedField(field.to_string()));
             }
-            set_attr(element, name, value);
+            set_or_clear_attribute(markup, element_id, name, value)?
         }
         _ => return Err(UiDocumentError::UnsupportedField(field.to_string())),
+    };
+    Ok(edited)
+}
+
+/// Set an attribute to `value`, or remove it entirely when `value` is empty —
+/// preserving the tree-model rule that an empty value clears the attribute.
+fn set_or_clear_attribute(
+    markup: &str,
+    element_id: &str,
+    name: &str,
+    value: &str,
+) -> Result<String, html_spans::HtmlSpanError> {
+    if value.is_empty() {
+        html_spans::remove_attribute(markup, element_id, name)
+    } else {
+        html_spans::set_attribute(markup, element_id, name, value)
     }
-    validate_ids(&root)?;
-    Ok(serialize_ui_document(&root))
 }
 
 fn element_from_start(start: &BytesStart<'_>) -> Result<UiDocumentElement, UiDocumentError> {
@@ -341,13 +369,6 @@ fn document_body(element: &UiDocumentElement) -> Option<&UiDocumentElement> {
         .find(|child| is_body_tag(&child.tag))
 }
 
-pub(super) fn document_body_mut(element: &mut UiDocumentElement) -> Option<&mut UiDocumentElement> {
-    element
-        .children
-        .iter_mut()
-        .find(|child| is_body_tag(&child.tag))
-}
-
 pub(super) fn is_authored_ui_tag(tag: &str) -> bool {
     !matches!(
         tag.to_ascii_lowercase().as_str(),
@@ -386,20 +407,6 @@ pub(super) fn find_element<'a>(
     None
 }
 
-pub(super) fn set_attr(element: &mut UiDocumentElement, name: &str, value: &str) {
-    if let Some((_, existing)) = element.attrs.iter_mut().find(|(key, _)| key == name) {
-        if value.is_empty() {
-            element.attrs.retain(|(key, _)| key != name);
-        } else {
-            *existing = value.to_string();
-        }
-        return;
-    }
-    if !value.is_empty() {
-        element.attrs.push((name.to_string(), value.to_string()));
-    }
-}
-
 fn is_editable_attr_name(name: &str) -> bool {
     !name.is_empty()
         && name != UI_ELEMENT_ID_ATTR
@@ -408,29 +415,14 @@ fn is_editable_attr_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b':' | b'.'))
 }
 
-pub(super) fn find_element_mut<'a>(
-    element: &'a mut UiDocumentElement,
-    element_id: &str,
-) -> Option<&'a mut UiDocumentElement> {
-    if element.id == element_id {
-        return Some(element);
-    }
-    for child in &mut element.children {
-        if let Some(found) = find_element_mut(child, element_id) {
-            return Some(found);
-        }
-    }
-    None
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
         add_missing_authoring_ids, css_selector_for_element, edit_stylesheet_field,
         edit_ui_element_field, embedded_style_blocks, insert_ui_element_template,
-        linked_stylesheet_hrefs, outline_rows, parse_ui_document, resolve_element_style_properties,
-        serialize_ui_document, set_stylesheet_property, stylesheet_rules, UiStyleSourceKind,
-        UiStylesheetSource,
+        linked_stylesheet_hrefs, outline_rows, parse_ui_document, render_ui_element,
+        resolve_element_style_properties, set_stylesheet_property, stylesheet_rules,
+        UiStyleSourceKind, UiStylesheetSource,
     };
 
     const MARKUP: &str = r#"<html>
@@ -552,12 +544,60 @@ mod tests {
         assert!(invalid_name.contains("unsupported"));
     }
 
+    /// A hand-authored document carrying the fidelity-sensitive constructs a
+    /// regenerating serializer would destroy: a doctype, a leading comment, and
+    /// an inline `<style>` block with its own comment.
+    const RICH: &str = "<!doctype html>\n<!-- hand authored hud -->\n<html>\n  <head>\n    <style>\n      #panel { width: 240px; }\n      /* keep me verbatim */\n    </style>\n  </head>\n  <body>\n    <panel data-acacia-id=\"panel\" id=\"panel\" class=\"root\">\n      <label data-acacia-id=\"title\">Title</label>\n      <button data-acacia-id=\"start\" class=\"primary\">Start</button>\n    </panel>\n  </body>\n</html>\n";
+
+    #[test]
+    fn element_field_edit_touches_only_the_target_span() {
+        let edited = edit_ui_element_field(RICH, "start", "text", "Play").unwrap();
+        // Doctype, comment, and the inline style block (with its comment) survive.
+        assert!(edited.starts_with("<!doctype html>\n<!-- hand authored hud -->\n"));
+        assert!(edited.contains("#panel { width: 240px; }"));
+        assert!(edited.contains("/* keep me verbatim */"));
+        // The only change is the button text; reversing it recovers the original.
+        assert!(edited.contains(">Play</button>"));
+        assert_eq!(edited.replace(">Play<", ">Start<"), RICH);
+    }
+
+    #[test]
+    fn attribute_edit_leaves_the_rest_byte_identical() {
+        let edited = edit_ui_element_field(RICH, "start", "class", "primary wide").unwrap();
+        assert_eq!(edited.replace("\"primary wide\"", "\"primary\""), RICH);
+    }
+
+    #[test]
+    fn template_insert_preserves_prolog_comment_and_existing_style() {
+        let (edited, inserted_id) = insert_ui_element_template(RICH, "panel", "button").unwrap();
+
+        assert_eq!(inserted_id, "button");
+        // Fidelity-sensitive constructs are untouched.
+        assert!(edited.starts_with("<!doctype html>\n<!-- hand authored hud -->\n"));
+        assert!(edited.contains("      #panel { width: 240px; }\n"));
+        assert!(edited.contains("/* keep me verbatim */"));
+        // The existing element bytes are preserved verbatim.
+        assert!(
+            edited.contains("<button data-acacia-id=\"start\" class=\"primary\">Start</button>")
+        );
+        // The new element and its authoring CSS are added.
+        assert!(edited.contains("data-acacia-id=\"button\""));
+        assert!(edited.contains(".acacia-ui-button"));
+        parse_ui_document(&edited).unwrap();
+    }
+
+    #[test]
+    fn splice_failure_reports_missing_element() {
+        let err = edit_ui_element_field(RICH, "ghost", "text", "x").unwrap_err();
+        assert!(matches!(err, super::UiDocumentError::MissingElement(id) if id == "ghost"));
+    }
+
     #[test]
     fn serializes_empty_elements_with_explicit_end_tags() {
         let root =
             parse_ui_document(r#"<html><body><label data-acacia-id="label"/></body></html>"#)
                 .unwrap();
-        assert!(serialize_ui_document(&root).contains("<label data-acacia-id=\"label\"></label>"));
+        assert!(render_ui_element(&root).contains("<label data-acacia-id=\"label\"></label>"));
     }
 
     #[test]

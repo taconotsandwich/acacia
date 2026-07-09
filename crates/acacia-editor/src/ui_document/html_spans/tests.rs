@@ -1,6 +1,6 @@
 use super::{
-    delete_element, insert_element, move_element, remove_attribute, set_attribute, set_text,
-    HtmlSpanError, InsertPosition,
+    delete_element, insert_element, insert_into_body, move_element, remove_attribute,
+    set_attribute, set_text, HtmlSpanError, InsertPosition,
 };
 use crate::ui_document::{parse_ui_document, UiDocumentElement};
 
@@ -280,6 +280,30 @@ fn insert_element_reindents_multiline_fragment() {
     assert!(edited.contains(
         "      <panel data-acacia-id=\"group\">\n        <label data-acacia-id=\"inner\">Inner</label>\n      </panel>\n    </panel>"
     ));
+    parse_ui_document(&edited).unwrap();
+}
+
+#[test]
+fn insert_into_body_appends_top_level_element() {
+    let fragment = r#"<panel data-acacia-id="footer"></panel>"#;
+    let edited = insert_into_body(SMALL, fragment).unwrap();
+    // The new panel lands as the body's last child at the body-child indent, and
+    // the prolog + inline style survive byte-for-byte.
+    assert!(
+        edited.contains("    </panel>\n    <panel data-acacia-id=\"footer\"></panel>\n  </body>")
+    );
+    assert!(edited.starts_with("<!doctype html>\n<!-- small hud fixture -->\n"));
+    assert!(edited.contains("#panel { padding: 8px; }"));
+    parse_ui_document(&edited).unwrap();
+}
+
+#[test]
+fn insert_into_empty_body_breaks_it_open() {
+    let markup = r#"<html><body></body></html>"#;
+    let fragment = r#"<panel data-acacia-id="root"></panel>"#;
+    let edited = insert_into_body(markup, fragment).unwrap();
+    let ids = document_ids(&edited);
+    assert!(ids.contains(&"root".to_string()));
     parse_ui_document(&edited).unwrap();
 }
 

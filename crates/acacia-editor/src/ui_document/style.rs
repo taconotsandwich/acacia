@@ -1,8 +1,7 @@
 use std::{collections::HashMap, ops::Range};
 
 use super::{
-    attr_value, find_element, find_element_mut, parse_ui_document, serialize_ui_document, set_attr,
-    validate_ids, UiDocumentElement, UiDocumentError,
+    attr_value, find_element, html_spans, parse_ui_document, UiDocumentElement, UiDocumentError,
 };
 
 #[path = "style/css_spans.rs"]
@@ -255,14 +254,16 @@ pub fn set_inline_style_property(
     if value.is_empty() {
         return Err(UiDocumentError::EmptyStylesheetDeclarationValue);
     }
-    let mut root = parse_ui_document(markup)?;
-    let element = find_element_mut(&mut root, element_id)
+    let root = parse_ui_document(markup)?;
+    let element = find_element(&root, element_id)
         .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
     let current = attr_value(element, "style").unwrap_or_default();
     let next = set_inline_style_value(&current, property, value);
-    set_attr(element, "style", &next);
-    validate_ids(&root)?;
-    Ok(serialize_ui_document(&root))
+    // Splice the new `style` attribute in place so the surrounding markup —
+    // doctype, comments, and untouched `<style>` blocks — survives verbatim.
+    Ok(html_spans::set_attribute(
+        markup, element_id, "style", &next,
+    )?)
 }
 
 pub fn stylesheet_rules(css: &str) -> Vec<UiStylesheetRule> {
