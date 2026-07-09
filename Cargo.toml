@@ -109,7 +109,7 @@ zstd = "=0.13.3"
 tokio = { version = "=1.52.3", default-features = false }
 flume = "=0.11.1"
 wgpu = { version = "=28.0.0", default-features = false, features = ["wgsl"] }
-pollster = "=0.4.0"
+pollster = "=1.0.0"
 rapier3d = { version = "=0.32.0", features = ["simd-stable"] }
 rapier2d = { version = "=0.32.0", features = ["simd-stable"] }
 parry3d = "=0.26.1"
