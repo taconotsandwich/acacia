@@ -31,7 +31,7 @@ pub(super) fn register_enabled_importers(
     #[cfg(feature = "acacia-render3d")]
     register_render3d_importers(registry, &package_enabled);
     #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
-    register_fbx_importer(registry, &package_enabled);
+    register_model_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-audio")]
     register_audio_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-video")]
@@ -92,13 +92,19 @@ fn register_render3d_importers(
     if !package_enabled(PACKAGE_RENDER3D) {
         return;
     }
-    registry.register(crate::gltf_importer::GltfImporter);
     registry.register(crate::mesh_importer::MeshImporter);
 }
 
+// Model importers (glTF, FBX) share the model-import emitter, which produces
+// skeleton and animation subassets. They are gated on both the 3D-render and
+// animation packages so those subassets always have runtime representations.
 #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
-fn register_fbx_importer(registry: &mut ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
+fn register_model_importers(
+    registry: &mut ImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
     if package_enabled(PACKAGE_RENDER3D) && package_enabled(PACKAGE_ANIMATION) {
+        registry.register(crate::gltf_importer::GltfImporter);
         registry.register(crate::fbx_importer::FbxImporter);
     }
 }

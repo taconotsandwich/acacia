@@ -68,6 +68,7 @@ acacia-render2d = [
 acacia-render3d = [
     "acacia-render",
     "dep:acacia-gltf",
+    "acacia-gltf?/mesh",
     "acacia-fbx?/mesh",
 ]
 acacia-terrain = [

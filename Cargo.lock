@@ -570,11 +570,20 @@ dependencies = [
 name = "acacia-gltf"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation",
  "acacia-asset",
  "acacia-core",
  "acacia-loader",
  "acacia-mesh",
+ "acacia-model-import",
+ "acacia-node",
+ "base64 0.22.1",
+ "bincode 1.3.3",
+ "glam 0.30.10",
  "gltf",
+ "serde_json",
+ "tempfile",
+ "toml 0.8.23",
 ]
 
 [[package]]

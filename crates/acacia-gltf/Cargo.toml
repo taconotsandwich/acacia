@@ -3,11 +3,32 @@ name = "acacia-gltf"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+# Mesh geometry extraction/output. Off by default so a standalone acacia-gltf
+# dependency does not drag in acacia-mesh; the acacia-render3d engine package
+# weakly re-enables this feature when both glTF import and 3D rendering are
+# selected. Mirrors acacia-fbx's `mesh` gate. Forwards to the shared emitter's
+# `mesh` feature, which owns all geometry encoding.
+mesh = ["acacia-model-import/mesh"]
+
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset" }
-acacia-mesh = { path = "../acacia-mesh" }
-gltf.workspace = true
+acacia-model-import = { path = "../acacia-model-import" }
+base64 = { workspace = true }
+glam = { workspace = true }
+gltf = { workspace = true }
+serde_json = { workspace = true }
+toml = { workspace = true }
 
 [dev-dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-asset = { path = "../acacia-asset" }
+acacia-animation = { path = "../acacia-animation", features = ["runtime"] }
 acacia-loader = { path = "../acacia-loader" }
+acacia-mesh = { path = "../acacia-mesh" }
+acacia-node = { path = "../acacia-node" }
+bincode = { workspace = true }
+tempfile = { workspace = true }
+toml = { workspace = true }

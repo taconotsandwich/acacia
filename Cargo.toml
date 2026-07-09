@@ -101,7 +101,18 @@ xxhash-rust = { version = "=0.8.16", features = ["xxh3", "xxh64"] }
 bytemuck = { version = "=1.25.0", features = ["derive"] }
 dashmap = "=6.2.1"
 parking_lot = "=0.12.5"
-gltf = "=1.4.1"
+gltf = { version = "=1.4.1", features = [
+    "KHR_lights_punctual",
+    "KHR_materials_emissive_strength",
+    "KHR_materials_ior",
+    "KHR_materials_specular",
+    "KHR_materials_transmission",
+    "KHR_materials_volume",
+    "KHR_materials_unlit",
+    "KHR_texture_transform",
+    "extensions",
+    "extras",
+] }
 ufbx = "=0.11.2"
 notify = "=7.0.0"
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "tga", "bmp", "hdr", "exr", "gif"] }

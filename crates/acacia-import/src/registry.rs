@@ -154,7 +154,7 @@ mod tests {
             "register_render2d_importers",
             "register_render3d_importers",
             "register_acaciadata_importers",
-            "register_fbx_importer",
+            "register_model_importers",
             "register_audio_importers",
             "register_video_importers",
             "register_terrain_importers",
@@ -338,8 +338,12 @@ mod tests {
             )
         });
         assert!(registry.has_importer_for_file(Path::new("world.terrain")));
+        // Both model importers (glTF and FBX) share the model-import emitter,
+        // which produces skeleton/skin/clip subassets, so both are gated on the
+        // animation package. Terrain enables render3d but not animation, so
+        // neither model importer registers here.
         assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
-        assert!(registry.has_importer_for_file(Path::new("model.glb")));
+        assert!(!registry.has_importer_for_file(Path::new("model.glb")));
         assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
     }
 
