@@ -1299,6 +1299,7 @@ component UiAuthoringActionRow inherits Rectangle {
         width: 156px;
         control-height: Theme.field-height;
         text: root.item.value;
+        icon: Icons.identification;
         tooltip: "Write stable data-acacia-id attributes into this UIDocument";
         clicked => {
             EditorBridge.prepare-ui-document-authoring(root.item.raw-value);
@@ -2713,7 +2714,6 @@ export component InspectorPanel inherits Rectangle {
             spacing: 6px;
 
             FlatButton {
-                text: "Open";
                 icon: Icons.open-external;
                 tooltip: "Open the selected asset";
                 tooltip-above: true;
@@ -2724,7 +2724,6 @@ export component InspectorPanel inherits Rectangle {
             }
 
             FlatButton {
-                text: "Reimport";
                 icon: Icons.reimport;
                 tooltip: "Reimport the selected asset";
                 tooltip-above: true;

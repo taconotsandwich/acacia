@@ -1,5 +1,6 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
+import { Icons } from "../icons.slint";
 import { FlatButton, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
 
 // Timeline panel (M3): an editable time-axis canvas. A toolbar authors tracks
@@ -89,6 +90,7 @@ export component TimelinePanel inherits Rectangle {
             }
             if EditorBridge.timeline-has-selection: FlatButton {
                 text: "Track";
+                icon: Icons.plus;
                 tooltip: "Append a new track";
                 enabled: EditorBridge.timeline-editable;
                 control-height: Theme.field-height;
@@ -98,6 +100,7 @@ export component TimelinePanel inherits Rectangle {
             }
             if EditorBridge.timeline-has-selection: FlatButton {
                 text: "Clip";
+                icon: Icons.plus;
                 tooltip: "Append a clip to the selected track";
                 enabled: EditorBridge.timeline-editable
                     && EditorBridge.timeline-track-rows.length > 0;
@@ -110,8 +113,8 @@ export component TimelinePanel inherits Rectangle {
                 }
             }
             if EditorBridge.timeline-has-selection: FlatButton {
-                text: "Remove";
-                tooltip: "Remove the selected clip";
+                icon: Icons.trash;
+                tooltip: "Remove selected clip";
                 enabled: EditorBridge.timeline-editable
                     && EditorBridge.timeline-selected-clip-id != "";
                 control-height: Theme.field-height;

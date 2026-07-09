@@ -66,7 +66,6 @@ export component LogPanel inherits Rectangle {
                 HorizontalLayout {
                     spacing: Theme.spacing-tight;
                     FlatButton {
-                        text: "Clear";
                         icon: Icons.trash;
                         tooltip: "Clear log";
                         control-height: Theme.field-height;
@@ -90,33 +89,33 @@ export component LogPanel inherits Rectangle {
                         font-weight: 700;
                         vertical-alignment: center;
                     }
-                    MonoCheck {
-                        text: "Info";
-                        tooltip: "Show info logs";
+                    FlatButton {
+                        icon: Icons.info;
+                        tooltip: "Show info messages";
                         control-height: Theme.field-height;
-                        checked: root.show-info;
-                        toggled(value) => {
-                            root.show-info = value;
+                        active: root.show-info;
+                        clicked => {
+                            root.show-info = !root.show-info;
                             root.log-options-changed(root.show-info, root.show-warn, root.show-error, root.collapse-duplicates);
                         }
                     }
-                    MonoCheck {
-                        text: "Warn";
-                        tooltip: "Show warnings";
+                    FlatButton {
+                        icon: Icons.warn;
+                        tooltip: "Show warning messages";
                         control-height: Theme.field-height;
-                        checked: root.show-warn;
-                        toggled(value) => {
-                            root.show-warn = value;
+                        active: root.show-warn;
+                        clicked => {
+                            root.show-warn = !root.show-warn;
                             root.log-options-changed(root.show-info, root.show-warn, root.show-error, root.collapse-duplicates);
                         }
                     }
-                    MonoCheck {
-                        text: "Error";
-                        tooltip: "Show errors";
+                    FlatButton {
+                        icon: Icons.error;
+                        tooltip: "Show error messages";
                         control-height: Theme.field-height;
-                        checked: root.show-error;
-                        toggled(value) => {
-                            root.show-error = value;
+                        active: root.show-error;
+                        clicked => {
+                            root.show-error = !root.show-error;
                             root.log-options-changed(root.show-info, root.show-warn, root.show-error, root.collapse-duplicates);
                         }
                     }

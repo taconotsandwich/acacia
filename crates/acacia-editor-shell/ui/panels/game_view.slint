@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
-import { ComboField, MonoCheck, PanelEmptyState } from "../widgets.slint";
+import { Icons } from "../icons.slint";
+import { ComboField, FlatButton, PanelEmptyState } from "../widgets.slint";
 import { TooltipBubble } from "../tooltip.slint";
 
 component Separator inherits Rectangle {
@@ -57,15 +58,15 @@ export component GameViewPanel inherits Rectangle {
                     }
                 }
                 Separator {}
-                MonoCheck {
-                    checked: EditorBridge.game-view-stats;
-                    text: "Stats";
-                    // Match the strip's 28px segment buttons so the check row
+                FlatButton {
+                    icon: Icons.chart-bar;
+                    active: EditorBridge.game-view-stats;
+                    // Match the strip's 28px segment buttons so the toggle
                     // shares their top/bottom edges instead of riding high.
                     control-height: Theme.icon-button-size;
-                    tooltip: "Show Game View camera stats";
-                    toggled(value) => {
-                        EditorBridge.game-view-stats = value;
+                    tooltip: "Show camera stats";
+                    clicked => {
+                        EditorBridge.game-view-stats = !EditorBridge.game-view-stats;
                     }
                 }
                 camera-status := Rectangle {

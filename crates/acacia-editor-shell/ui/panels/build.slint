@@ -1,5 +1,6 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
+import { Icons } from "../icons.slint";
 import { ComboField, FlatButton, PanelScopeHeader } from "../widgets.slint";
 
 component BuildProfileButton inherits Rectangle {
@@ -189,6 +190,7 @@ export component BuildPanel inherits Rectangle {
             }
             FlatButton {
                 text: "Build & Run";
+                icon: Icons.rocket-launch;
                 enabled: EditorBridge.build-run-supported
                     && EditorBridge.build-targets.length > 0
                     && !EditorBridge.is-building
@@ -202,6 +204,8 @@ export component BuildPanel inherits Rectangle {
             }
             FlatButton {
                 text: "Build";
+                icon: Icons.wrench-screwdriver;
+                tooltip: "Build for the selected target without launching";
                 enabled: EditorBridge.build-targets.length > 0
                     && !EditorBridge.is-building
                     && !EditorBridge.is-playing;

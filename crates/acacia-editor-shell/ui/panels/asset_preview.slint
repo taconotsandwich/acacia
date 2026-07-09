@@ -73,31 +73,31 @@ export component AssetPreviewPanel inherits Rectangle {
             spacing: Theme.spacing-tight;
 
             FlatButton {
-                text: "Document";
+                icon: Icons.ui-document;
                 active: EditorBridge.asset-preview-ui-mode == 0;
                 control-height: parent.height;
-                tooltip: "Preview the UI document in isolation";
+                tooltip: "Document — preview the UI document in isolation";
                 clicked => { EditorBridge.set-asset-preview-ui-mode(0); }
             }
             FlatButton {
-                text: "Overlay";
+                icon: Icons.square-2-stack;
                 active: EditorBridge.asset-preview-ui-mode == 1;
                 control-height: parent.height;
-                tooltip: "Preview as screen-space overlay";
+                tooltip: "Overlay — preview as a screen-space overlay";
                 clicked => { EditorBridge.set-asset-preview-ui-mode(1); }
             }
             FlatButton {
-                text: "Camera";
+                icon: Icons.camera;
                 active: EditorBridge.asset-preview-ui-mode == 2;
                 control-height: parent.height;
-                tooltip: "Preview with a synthetic Camera2D target";
+                tooltip: "Camera — preview with a synthetic Camera2D target";
                 clicked => { EditorBridge.set-asset-preview-ui-mode(2); }
             }
             FlatButton {
-                text: "World";
+                icon: Icons.world;
                 active: EditorBridge.asset-preview-ui-mode == 3;
                 control-height: parent.height;
-                tooltip: "Preview with a synthetic 2D world placement";
+                tooltip: "World — preview with a synthetic 2D world placement";
                 clicked => { EditorBridge.set-asset-preview-ui-mode(3); }
             }
         }
@@ -232,7 +232,7 @@ export component AssetPreviewPanel inherits Rectangle {
                 spacing: 2px;
 
                 FlatButton {
-                    text: "-";
+                    icon: Icons.minus;
                     tooltip: "Zoom Out";
                     control-height: Theme.field-height;
                     enabled: root.preview-scale > 1.0;

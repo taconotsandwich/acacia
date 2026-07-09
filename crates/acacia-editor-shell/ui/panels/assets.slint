@@ -104,9 +104,8 @@ export component AssetsPanel inherits Rectangle {
             // button's absolute position at click time (absolute-position is not
             // reactive, so it must be read synchronously here).
             create-button := FlatButton {
-                text: "Create";
                 icon: Icons.plus;
-                tooltip: "Create a new asset";
+                tooltip: "Create";
                 control-height: Theme.field-height;
                 clicked => {
                     Tooltips.tooltip-text = "";
