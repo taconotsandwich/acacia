@@ -1242,6 +1242,50 @@ fn browser_targets_use_absolute_generated_paths() {
 }
 
 #[test]
+fn browser_targets_scope_entry_only_app_properties_to_the_entry() {
+    // Multi-assembly web builds run `dotnet publish <entry>` with app/exe-only
+    // properties (OutputType=Exe, StartupObject) as globals; those propagate into
+    // every ProjectReference build. The injected targets must (a) compile the
+    // entry-only browser exports source only in the entry assembly, and (b)
+    // undefine the exe-only properties for referenced projects so libraries build
+    // as libraries rather than failing with "no Main".
+    let dir = tempfile::tempdir().unwrap();
+    let scripts_dir = dir.path().join("assets/scripts");
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    let csproj = scripts_dir.join("GameAssembly.csproj");
+    std::fs::write(&csproj, "<Project />").unwrap();
+
+    let extra_compile = Path::new(".acacia-cache/web-bridge/AcaciaBrowserExports.g.cs");
+    let engine_dll = Path::new(".acacia-cache/browser-engine/Acacia.Engine.dll");
+    let injected = inject_source_generator_targets_with_extra_compile(
+        &csproj,
+        Some(extra_compile),
+        Some(engine_dll),
+    )
+    .unwrap();
+    let targets_path = injected.path.clone().unwrap();
+    let targets = std::fs::read_to_string(&targets_path).unwrap();
+
+    // The browser exports compile item is gated on the entry assembly, not just
+    // AcaciaBrowser, so referenced libraries never compile the entry-only
+    // GeneratedRuntimeBootstrap-dependent source.
+    assert!(
+        targets.contains("'$(AcaciaBrowser)' == 'true' And '$(AcaciaEntryAssembly)' == 'true'"),
+        "browser exports must be gated on the entry assembly:\n{targets}"
+    );
+    // The exe-only global properties are undefined for ProjectReference builds.
+    assert!(
+        targets.contains("<UndefineProperties>")
+            && targets.contains("OutputType")
+            && targets.contains("StartupObject"),
+        "ProjectReferences must undefine OutputType/StartupObject for the browser build:\n{targets}"
+    );
+
+    injected.cleanup().unwrap();
+    assert!(!targets_path.exists());
+}
+
+#[test]
 fn browser_publish_cache_cleanup_removes_only_browser_wasm_slices() {
     let dir = tempfile::tempdir().unwrap();
     let scripts_dir = dir.path().join("assets/scripts");
