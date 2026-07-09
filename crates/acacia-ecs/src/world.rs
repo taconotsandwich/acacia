@@ -93,6 +93,22 @@ pub struct World {
     /// the normal pending-attach machinery. Like `despawn_observers`, this is
     /// runtime wiring, not entity data, so it is not copied by `snapshot()`.
     clone_observers: Vec<CloneObserverFn>,
+    /// Monotonic counter bumped by every operation that can relocate component
+    /// storage and thus invalidate a previously-handed-out raw component
+    /// pointer: entity spawn, reserved-entity flush, despawn, and archetype
+    /// migration (component add/remove). Growing a column reallocates it, but
+    /// every column mutation flows through one of those four choke points
+    /// (`push_row`/`swap_remove_row`/`swap_remove_row_forget` have no other
+    /// production callers), so bumping there covers growth too.
+    ///
+    /// This is a validity token for raw pointers cached across the FFI boundary
+    /// (the script field-blob accessor): a holder re-fetches whenever the epoch
+    /// it captured no longer matches [`structural_epoch`](Self::structural_epoch).
+    /// It deliberately does NOT move on pure component-value writes (in-place
+    /// overwrites) or reads, since those never relocate storage. Bumping is
+    /// conservative by design -- a spurious bump only costs a cheap re-fetch,
+    /// whereas a missed bump would be a use-after-free.
+    structural_epoch: u64,
 }
 
 impl World {
@@ -125,7 +141,35 @@ impl World {
             multi_instance_map: MultiInstanceMap::new(),
             despawn_observers: Vec::new(),
             clone_observers: Vec::new(),
+            structural_epoch: 0,
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Structural epoch
+    // ------------------------------------------------------------------
+
+    /// Current structural epoch: a monotonic counter bumped whenever component
+    /// storage may have moved (spawn, reserved-entity flush, despawn, or
+    /// archetype migration from a component add/remove).
+    ///
+    /// A raw component pointer obtained while the epoch had some value `e`
+    /// remains valid only while [`structural_epoch`](Self::structural_epoch)
+    /// still returns `e`. Holders of such pointers (notably the script
+    /// field-blob accessor across the FFI boundary) must compare against this
+    /// and re-fetch on any change. The value never decreases within a single
+    /// live world.
+    #[inline]
+    pub fn structural_epoch(&self) -> u64 {
+        self.structural_epoch
+    }
+
+    /// Bump the structural epoch. Called from the narrow set of methods that
+    /// relocate component storage. Saturating so the counter can never wrap
+    /// back onto a value a stale pointer might still be holding.
+    #[inline]
+    fn bump_structural_epoch(&mut self) {
+        self.structural_epoch = self.structural_epoch.saturating_add(1);
     }
 
     // ------------------------------------------------------------------
@@ -163,6 +207,9 @@ impl World {
         self.entities[entity.index() as usize].row = row as u32;
 
         self.alive_count += 1;
+        // Pushing into an archetype column may reallocate it, invalidating any
+        // outstanding raw component pointer.
+        self.bump_structural_epoch();
         entity
     }
 
@@ -245,6 +292,8 @@ impl World {
                 .push_row(entity, &[])
         };
         self.entities[entity.index() as usize].row = row as u32;
+        // Deferred archetype insertion: the column push may reallocate.
+        self.bump_structural_epoch();
     }
 
     /// Destroy an entity. Returns true if the entity was alive and is now despawned.
@@ -323,6 +372,13 @@ impl World {
         self.free_list.push(entity.index());
 
         self.alive_count -= 1;
+
+        // The swap-remove above relocated the formerly-last row into the freed
+        // slot, moving that entity's component bytes and invalidating any raw
+        // pointer to them. Bump here, on the branch that actually mutated the
+        // columns (the early return above covers the observer-already-despawned
+        // case, whose nested despawn bumped on its own).
+        self.bump_structural_epoch();
 
         // Fire on_remove hooks AFTER the swap-remove. The entity's component
         // data is no longer accessible -- this is intentional per spec.
@@ -1321,6 +1377,13 @@ impl World {
         let meta = &mut self.entities[entity.index() as usize];
         meta.archetype_id = new_archetype_id;
         meta.row = new_row as u32;
+
+        // This is the sole funnel for component add/remove (both the typed and
+        // by-id paths route here for the structural case; the in-place overwrite
+        // paths return before reaching it). It moved the entity's bytes out of
+        // the old column and into the new one, and the swap-remove also shifted
+        // another entity's row -- both invalidate outstanding raw pointers.
+        self.bump_structural_epoch();
     }
 
     /// Walk the requirement graph starting from `primary_type_id` and return
@@ -1958,6 +2021,14 @@ impl World {
             // snapshot starts with none and is re-wired by its owner if needed.
             despawn_observers: Vec::new(),
             clone_observers: Vec::new(),
+            // The snapshot is a distinct set of allocations, so any raw pointer
+            // into the source world is invalid against it. Carrying the source
+            // epoch forward keeps the counter monotonic within this world's
+            // lineage; a holder comparing a captured epoch against the snapshot
+            // sees a match only if it fetched at this exact epoch, and the
+            // source world has since advanced past it, so a stale pointer always
+            // re-fetches. Structural ops on the snapshot advance it from here.
+            structural_epoch: self.structural_epoch,
         }
     }
 }

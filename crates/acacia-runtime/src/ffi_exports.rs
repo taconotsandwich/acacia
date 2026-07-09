@@ -20,5 +20,25 @@ pub fn retain_managed_pinvoke_exports() {
     // from the engine's Rust module tree the way this hand-list used to.
     super::retain_generated_ffi_exports();
 
+    retain_script_blob_exports();
+
     legacy::retain_legacy_ffi_exports();
+}
+
+/// Retain the script field-blob accessor and the structural-epoch probe.
+///
+/// These two live in the unconditional `script` FFI module but are not yet
+/// described by the bindgen API model, so the generated retention list does not
+/// cover them. Retain them by symbol name here (the same extern-decl +
+/// address-take technique the generated file uses), which needs neither the
+/// Rust module path nor a feature gate. Never called; only their addresses are
+/// taken so the linker keeps them in the dynamic symbol table for managed
+/// `acacia_ffi` resolution.
+fn retain_script_blob_exports() {
+    extern "C" {
+        fn acacia_script_get_blob_ptr();
+        fn acacia_world_structural_epoch();
+    }
+    retain_ffi_symbol(acacia_script_get_blob_ptr as *const () as usize);
+    retain_ffi_symbol(acacia_world_structural_epoch as *const () as usize);
 }

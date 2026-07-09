@@ -1,0 +1,48 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+namespace Acacia.Engine;
+
+/// <summary>
+/// A raw view onto a script instance's ECS-backed field blob, returned by
+/// <c>acacia_script_get_blob_ptr</c>. Mirrors the Rust <c>FfiScriptBlobView</c>
+/// (<c>#[repr(C)] { base: *mut u8, len: u32, epoch: u64 }</c>). Sequential
+/// layout with natural padding keeps the two sides byte-compatible on both
+/// 64-bit (Base@0, Len@8, Epoch@16) and 32-bit (Base@0, Len@4, Epoch@8) targets.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct ScriptBlobView
+{
+    /// <summary>Base pointer of the blob region, or <see cref="IntPtr.Zero"/> on error.</summary>
+    public IntPtr Base;
+
+    /// <summary>Byte length of the blob region (the aligned total blob size).</summary>
+    public uint Len;
+
+    /// <summary>The world's structural epoch at the moment the pointer was taken.</summary>
+    public ulong Epoch;
+}
+
+internal static partial class NativeMethods
+{
+    /// <summary>
+    /// Fetch the base pointer, byte length, and structural epoch of a script
+    /// instance's ECS-backed field blob in a single call. Returns
+    /// <see cref="StatusCode.Ok"/> and fills <paramref name="view"/> on success;
+    /// on any failure the view is zeroed and a non-Ok status is returned.
+    /// </summary>
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_get_blob_ptr(
+        Entity entity,
+        ScriptTypeId typeId,
+        out ScriptBlobView view);
+
+    /// <summary>
+    /// The ambient world's structural epoch, or <c>0</c> when no world is bound
+    /// on the current thread. Advances whenever component storage may have moved.
+    /// </summary>
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial ulong acacia_world_structural_epoch();
+}

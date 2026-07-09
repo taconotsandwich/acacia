@@ -54,6 +54,86 @@ public abstract class AcaciaScript : Component
         base.Enabled = enabled;
     }
 
+    // -----------------------------------------------------------------
+    // ECS-backed field blob (script weaver)
+    //
+    // The IL field weaver (a later commit) reads and writes this script's
+    // serialized fields directly through the blob's native storage instead of
+    // copy-syncing. A raw pointer into ECS component storage is only valid until
+    // the world's structural epoch advances (a spawn/despawn/add/remove can
+    // relocate the column), so the pointer is cached alongside the epoch it was
+    // taken at and re-fetched the moment that epoch no longer matches.
+    // -----------------------------------------------------------------
+
+    private IntPtr _blobPtr;
+    private int _blobLen;
+    private ulong _blobEpoch;
+    private bool _blobFetched;
+
+    /// <summary>
+    /// Pure staleness decision: whether a cached blob pointer taken at
+    /// <paramref name="cachedEpoch"/> is still valid for the world's
+    /// <paramref name="currentEpoch"/>. A never-fetched cache is always stale.
+    /// Extracted so the re-fetch policy is unit-testable without native code.
+    /// </summary>
+    internal static bool BlobCacheIsFresh(bool fetched, ulong cachedEpoch, ulong currentEpoch)
+        => fetched && cachedEpoch == currentEpoch;
+
+    /// <summary>
+    /// Ensure the cached field-blob pointer is valid against the world's current
+    /// structural epoch, re-fetching through the FFI when stale (or on first
+    /// use). Throws when the pointer cannot be obtained (the node is destroyed,
+    /// the script is detached, or no world is bound on the current thread).
+    /// </summary>
+    internal void RefreshScriptFieldBlob()
+    {
+        ulong currentEpoch = NativeMethods.acacia_world_structural_epoch();
+        if (BlobCacheIsFresh(_blobFetched, _blobEpoch, currentEpoch))
+            return;
+
+        var status = NativeMethods.acacia_script_get_blob_ptr(
+            Entity.Inner,
+            new ScriptTypeId { Id = ScriptTypeId },
+            out var view);
+
+        if (status != StatusCode.Ok || view.Base == IntPtr.Zero)
+        {
+            _blobFetched = false;
+            _blobPtr = IntPtr.Zero;
+            _blobLen = 0;
+            _blobEpoch = 0;
+            // WEAVER-NEXT-COMMIT: replace this plain InvalidOperationException
+            // with the dedicated script-field exception hierarchy (distinct
+            // types for dead entity / detached script / off-thread). Until then,
+            // surface the native StatusCode with an actionable message.
+            throw new InvalidOperationException(
+                NativeErrors.Describe(
+                    "Cannot access script field storage: the node may be destroyed, " +
+                    "the script detached, or no world is bound on this thread",
+                    status));
+        }
+
+        _blobPtr = view.Base;
+        _blobLen = checked((int)view.Len);
+        _blobEpoch = view.Epoch;
+        _blobFetched = true;
+    }
+
+    /// <summary>
+    /// A span over this script instance's ECS-backed field blob, valid for the
+    /// duration of the current synchronous access. Re-fetches the base pointer
+    /// whenever the world's structural epoch has advanced since the last fetch.
+    /// The woven field accessors read and write serialized fields through this.
+    /// </summary>
+    internal Span<byte> GetScriptFieldBlobSpan()
+    {
+        RefreshScriptFieldBlob();
+        unsafe
+        {
+            return new Span<byte>((void*)_blobPtr, _blobLen);
+        }
+    }
+
     /// <summary>
     /// The script currently executing a lifecycle callback (Awake, Start,
     /// Update, FixedUpdate, LateUpdate). Set by <see cref="ScriptBridge"/>

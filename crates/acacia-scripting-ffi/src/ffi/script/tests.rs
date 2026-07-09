@@ -90,13 +90,16 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
 }
 
 fn write_field_map(entries: &[FieldBlobEntry]) -> PathBuf {
+    // A process-wide atomic counter guarantees a distinct path per call. A bare
+    // timestamp is not unique enough: two of these tests running in parallel can
+    // land on the same clock tick, collide on one file, and read each other's
+    // field map.
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let mut path = std::env::temp_dir();
     path.push(format!(
-        "acacia_field_map_test_{}.bin",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
+        "acacia_field_map_test_{}_{}.bin",
+        std::process::id(),
+        SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
 
     let data = build_field_map_bin(entries);
@@ -1934,6 +1937,272 @@ fn attach_with_required_component_present_succeeds() {
 
     let status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
     assert_eq!(status, StatusCode::Ok);
+
+    clear_world_ptr();
+}
+
+// ---------------------------------------------------------------------------
+// Blob-pointer FFI + structural epoch
+// ---------------------------------------------------------------------------
+
+fn zeroed_view() -> FfiScriptBlobView {
+    FfiScriptBlobView {
+        base: std::ptr::null_mut(),
+        len: 0,
+        epoch: 0,
+    }
+}
+
+#[test]
+fn world_structural_epoch_ffi_reads_world_and_is_zero_without_one() {
+    clear_world_ptr();
+    assert_eq!(
+        acacia_world_structural_epoch(),
+        0,
+        "no ambient world reports epoch 0"
+    );
+
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let before = acacia_world_structural_epoch();
+    assert_eq!(before, world.structural_epoch());
+    // Spawning routes through World::spawn and must advance the epoch.
+    let _e = acacia_entity_create();
+    let after = acacia_world_structural_epoch();
+    assert!(after > before, "a spawn advances the epoch through the FFI");
+    assert_eq!(after, world.structural_epoch());
+
+    clear_world_ptr();
+}
+
+#[test]
+fn get_blob_ptr_success_returns_pointer_len_and_epoch() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    assert_eq!(
+        acacia_script_register_field_blob(TYPE_ID, 8, 8),
+        StatusCode::Ok
+    );
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let mut view = zeroed_view();
+    let status = unsafe { acacia_script_get_blob_ptr(entity, TYPE_ID, &mut view) };
+    assert_eq!(status, StatusCode::Ok);
+    assert!(!view.base.is_null(), "success yields a live pointer");
+    assert_eq!(view.len, 8, "len is the aligned blob size");
+    assert_eq!(
+        view.epoch,
+        world.structural_epoch(),
+        "returned epoch matches the world's current epoch"
+    );
+
+    // The pointer genuinely addresses the entity's blob bytes: a write through
+    // it is observable on a subsequent fetch.
+    unsafe {
+        let bytes = std::slice::from_raw_parts_mut(view.base, view.len as usize);
+        bytes[0] = 0xAB;
+        bytes[7] = 0xCD;
+    }
+
+    // With no structural op in between, a re-fetch returns the same pointer and
+    // epoch and sees the written bytes -- the stability the woven accessor caches on.
+    let mut view2 = zeroed_view();
+    let status = unsafe { acacia_script_get_blob_ptr(entity, TYPE_ID, &mut view2) };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(
+        view2.base, view.base,
+        "stable pointer while epoch unchanged"
+    );
+    assert_eq!(view2.epoch, view.epoch);
+    unsafe {
+        let bytes = std::slice::from_raw_parts(view2.base, view2.len as usize);
+        assert_eq!(bytes[0], 0xAB);
+        assert_eq!(bytes[7], 0xCD);
+    }
+
+    clear_world_ptr();
+}
+
+#[test]
+fn get_blob_ptr_null_out_view_returns_invalid_argument() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let status = unsafe { acacia_script_get_blob_ptr(FfiEntity(0), TYPE_ID, std::ptr::null_mut()) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn get_blob_ptr_dead_entity_returns_entity_dead() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    assert_eq!(
+        acacia_script_register_field_blob(TYPE_ID, 8, 8),
+        StatusCode::Ok
+    );
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    acacia_entity_destroy(entity);
+
+    let mut view = zeroed_view();
+    let status = unsafe { acacia_script_get_blob_ptr(entity, TYPE_ID, &mut view) };
+    assert_eq!(status, StatusCode::EntityDead);
+    assert!(view.base.is_null(), "error path leaves a null pointer");
+    assert_eq!(view.len, 0);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn get_blob_ptr_unregistered_type_returns_script_not_found() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    // Entity is alive but no script type has been registered at all.
+    let entity = acacia_entity_create();
+    let mut view = zeroed_view();
+    let status = unsafe { acacia_script_get_blob_ptr(entity, TYPE_ID, &mut view) };
+    assert_eq!(status, StatusCode::ScriptNotFound);
+    assert!(view.base.is_null());
+
+    clear_world_ptr();
+}
+
+#[test]
+fn get_blob_ptr_type_without_field_blob_returns_component_not_found() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    // Registered script type, but it declared no [Sync] fields, so there is no
+    // blob component to point at.
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let mut view = zeroed_view();
+    let status = unsafe { acacia_script_get_blob_ptr(entity, TYPE_ID, &mut view) };
+    assert_eq!(status, StatusCode::ComponentNotFound);
+    assert!(view.base.is_null());
+
+    clear_world_ptr();
+}
+
+#[test]
+fn get_blob_ptr_script_not_attached_returns_component_not_found() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    // The type and its blob are registered, but the script was never attached
+    // to this entity, so the blob component is absent from its archetype.
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    assert_eq!(
+        acacia_script_register_field_blob(TYPE_ID, 8, 8),
+        StatusCode::Ok
+    );
+    let entity = acacia_entity_create();
+
+    let mut view = zeroed_view();
+    let status = unsafe { acacia_script_get_blob_ptr(entity, TYPE_ID, &mut view) };
+    assert_eq!(status, StatusCode::ComponentNotFound);
+    assert!(view.base.is_null());
+
+    clear_world_ptr();
+}
+
+#[test]
+fn get_blob_ptr_without_world_returns_internal_error() {
+    clear_world_ptr();
+    let mut view = zeroed_view();
+    let status = unsafe { acacia_script_get_blob_ptr(FfiEntity(1), TYPE_ID, &mut view) };
+    assert_eq!(status, StatusCode::InternalError);
+    assert!(
+        view.base.is_null(),
+        "no-world path still yields a null pointer"
+    );
+}
+
+#[test]
+fn blob_ptr_and_epoch_are_stable_across_a_deferred_window() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    assert_eq!(
+        acacia_script_register_field_blob(TYPE_ID, 8, 8),
+        StatusCode::Ok
+    );
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let mut view = zeroed_view();
+    assert_eq!(
+        unsafe { acacia_script_get_blob_ptr(entity, TYPE_ID, &mut view) },
+        StatusCode::Ok
+    );
+    let epoch0 = view.epoch;
+    let ptr0 = view.base;
+    assert!(!ptr0.is_null());
+
+    // Open a deferred window: a structural despawn issued now is only buffered,
+    // not executed, so no component storage can move under the held pointer.
+    script_commands::enter_deferred();
+    script_commands::push_command(script_commands::CoreCommand::Despawn(
+        acacia_core::Entity::from(entity),
+    ));
+
+    // Throughout the window the epoch holds and re-fetching returns the same
+    // pointer -- exactly the invariant the woven field accessor caches against.
+    let mut view_mid = zeroed_view();
+    assert_eq!(
+        unsafe { acacia_script_get_blob_ptr(entity, TYPE_ID, &mut view_mid) },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        view_mid.epoch, epoch0,
+        "no structural op executed inside the deferred window"
+    );
+    assert_eq!(
+        view_mid.base, ptr0,
+        "the pointer stays put across the window"
+    );
+
+    // Close the window and flush: the buffered despawn now runs and bumps the epoch.
+    script_commands::exit_deferred();
+    clear_world_ptr();
+    script_commands::flush_core_commands(&mut world);
+    assert!(
+        world.structural_epoch() > epoch0,
+        "flushing the deferred despawn advances the epoch"
+    );
+
+    // The cached pointer is now stale; a fresh fetch reports the dead entity
+    // instead of handing back the freed storage.
+    set_world_ptr(&mut world as *mut World);
+    let mut view_after = zeroed_view();
+    assert_eq!(
+        unsafe { acacia_script_get_blob_ptr(entity, TYPE_ID, &mut view_after) },
+        StatusCode::EntityDead
+    );
 
     clear_world_ptr();
 }
