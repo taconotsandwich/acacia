@@ -512,12 +512,14 @@ fn render_editor_screenshot() {
     );
     capture("editor-default-layout.png");
 
-    // Same layout, lower-dock tab flipped to Console then Profiler in place
-    // (the bottom leaf is solve-order index 2: Assets / Console / Profiler).
-    dock.select_tab(2, 1);
+    // Same layout, lower-dock tab flipped to Console then Profiler in place.
+    // Select by panel id, not tab ordinal: the bottom leaf gained tabs
+    // (Debugger/Timeline/Animation/Build/Tasks) so a fixed ordinal no longer
+    // lands on the intended panel.
+    dock.select_panel(crate::dock::registry::LOG);
     dock.push_models(&ui);
     capture("editor-console.png");
-    dock.select_tab(2, 2);
+    dock.select_panel(crate::dock::registry::PROFILER);
     dock.push_models(&ui);
     capture("editor-profiler.png");
 
