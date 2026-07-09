@@ -225,14 +225,16 @@ fn collect_sprite_batches(
     while batch_start < collected.len() {
         let current_atlas = collected[batch_start].atlas_asset;
         let current_normal = collected[batch_start].normal_texture;
+        let current_sort_key = collected[batch_start].sort_key;
         let mut batch_end = batch_start + 1;
         while batch_end < collected.len()
             && sprite_matches_batch(&collected[batch_end], current_atlas, current_normal, lit)
+            && collected[batch_end].sort_key == current_sort_key
         {
             batch_end += 1;
         }
         output.push(Draw2DCommand {
-            sort_key: collected[batch_start].sort_key,
+            sort_key: current_sort_key,
             kind: Draw2DKind::SpriteBatch {
                 start: batch_start,
                 end: batch_end,
@@ -372,13 +374,13 @@ mod tests {
     }
 
     #[test]
-    fn sprite_batches_split_by_atlas_and_lit_normal() {
+    fn sprite_batches_split_by_sort_key_atlas_and_lit_normal() {
         let atlas_a = AssetId::new();
         let atlas_b = AssetId::new();
         let normal = TextureHandle::PLACEHOLDER;
         let sprites = vec![
             sprite(10, atlas_a, None),
-            sprite(11, atlas_a, None),
+            sprite(10, atlas_a, None),
             sprite(12, atlas_b, None),
             sprite(13, atlas_b, Some(normal)),
         ];
@@ -391,7 +393,8 @@ mod tests {
                 .collect::<Vec<&Draw2DKind>>(),
             vec![
                 &Draw2DKind::SpriteBatch { start: 0, end: 2 },
-                &Draw2DKind::SpriteBatch { start: 2, end: 4 },
+                &Draw2DKind::SpriteBatch { start: 2, end: 3 },
+                &Draw2DKind::SpriteBatch { start: 3, end: 4 },
             ]
         );
 
@@ -405,6 +408,29 @@ mod tests {
                 &Draw2DKind::SpriteBatch { start: 0, end: 2 },
                 &Draw2DKind::SpriteBatch { start: 2, end: 3 },
                 &Draw2DKind::SpriteBatch { start: 3, end: 4 },
+            ]
+        );
+    }
+
+    #[test]
+    fn sprite_batches_do_not_cross_tilemap_sort_boundaries() {
+        let atlas = AssetId::new();
+        let sprites = vec![sprite(10, atlas, None), sprite(30, atlas, None)];
+        let mut sprite_commands = Vec::new();
+        collect_sprite_batches(&sprites, false, &mut sprite_commands);
+
+        let tilemaps = vec![Draw2DCommand {
+            sort_key: 20,
+            kind: Draw2DKind::Tilemap { draw_index: 0 },
+        }];
+
+        let merged = merge_draw_commands(&tilemaps, &sprite_commands);
+        assert_eq!(
+            merged.iter().map(|cmd| &cmd.kind).collect::<Vec<_>>(),
+            vec![
+                &Draw2DKind::SpriteBatch { start: 0, end: 1 },
+                &Draw2DKind::Tilemap { draw_index: 0 },
+                &Draw2DKind::SpriteBatch { start: 1, end: 2 },
             ]
         );
     }
