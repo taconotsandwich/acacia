@@ -18,7 +18,9 @@ component ToastChip inherits Rectangle {
 
     width: Math.min(360px, label.preferred-width + 52px);
     height: 32px;
-    background: Theme.header-bg;
+    // The whole chip is click-to-dismiss, so it gets a hover wash (and the
+    // pointer cursor below) to read as pressable.
+    background: touch.has-hover ? Theme.hover-bg : Theme.header-bg;
     border-color: Theme.loud-border;
     border-width: 1px;
     border-radius: Theme.control-radius;

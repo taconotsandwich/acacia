@@ -247,7 +247,9 @@ export component MonoCheck inherits Rectangle {
     height: root.control-height;
     min-width: root.text == "" ? 18px : 86px;
     horizontal-stretch: 0;
-    background: transparent;
+    border-radius: Theme.control-radius;
+    background: root.enabled && touch.has-hover ? Theme.hover-bg : transparent;
+    animate background { duration: 70ms; }
 
     HorizontalLayout {
         spacing: Theme.spacing-norm;
@@ -267,7 +269,7 @@ export component MonoCheck inherits Rectangle {
                 y: 4px;
                 border-width: 1px;
                 border-radius: 0px;
-                border-color: root.enabled ? Theme.text : Theme.dim-text.darker(0.2);
+                border-color: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
                 background: transparent;
                 Rectangle {
                     visible: root.checked;
@@ -275,7 +277,7 @@ export component MonoCheck inherits Rectangle {
                     height: 2px;
                     x: 3px;
                     y: 3px;
-                    background: root.enabled ? Theme.text : Theme.dim-text.darker(0.2);
+                    background: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
                 }
             }
         }
@@ -303,6 +305,49 @@ export component MonoCheck inherits Rectangle {
     }
 }
 
+// A fold/disclosure chevron carrying the shared interaction floor: a hover wash
+// on a rounded box, a pointer cursor, and a below-anchored tooltip that defaults
+// to Collapse/Expand by state. Renders chevron-down when expanded and
+// chevron-right when collapsed. Call sites set width/height to size the hit box
+// (and its hover wash); the glyph itself stays icon-size-sm.
+export component DisclosureChevron inherits Rectangle {
+    in property <bool> expanded;
+    in property <bool> enabled: true;
+    in property <string> tooltip;
+    callback toggled;
+
+    property <string> effective-tooltip: root.tooltip != ""
+        ? root.tooltip
+        : (root.expanded ? "Collapse" : "Expand");
+
+    border-radius: Theme.control-radius;
+    background: root.enabled && touch.has-hover ? Theme.hover-bg : transparent;
+    animate background { duration: 70ms; }
+
+    AlignedIcon {
+        width: 100%;
+        source: root.expanded ? Icons.chevron-down : Icons.chevron-right;
+        tint: root.enabled ? Theme.dim-text : Theme.dim-text.darker(0.15);
+        icon-size: Theme.icon-size-sm;
+        y-nudge: Theme.baseline-nudge;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled) {
+                root.toggled();
+            }
+        }
+    }
+    TooltipBubble {
+        x: (root.width - self.width) / 2;
+        y: root.height + 3px;
+        text: root.effective-tooltip;
+        shown: touch.has-hover;
+    }
+}
+
 // One option row in the ComboField dropdown; highlighted when it is the
 // currently selected value.
 component ComboOptionItem inherits Rectangle {
@@ -312,9 +357,11 @@ component ComboOptionItem inherits Rectangle {
     callback clicked;
 
     height: 26px;
-    background: option-touch.has-hover
-        ? Theme.hover-bg
-        : (root.selected ? Theme.selection-bg-dim : transparent);
+    background: option-touch.pressed
+        ? Theme.selection-bg
+        : (option-touch.has-hover
+            ? Theme.hover-bg
+            : (root.selected ? Theme.selection-bg-dim : transparent));
 
     AlignedText {
         x: 8px;
@@ -355,7 +402,12 @@ export component ComboField inherits Rectangle {
     border-radius: Theme.control-radius;
     border-width: 1px;
     border-color: touch.has-hover ? Theme.accent : Theme.border;
-    background: root.enabled ? Theme.field-bg : Theme.panel-bg;
+    // Pressed feedback: the field tints to selection-bg on press before the
+    // popup opens, matching the pressed treatment of the option rows and menu
+    // rows (no bare "nothing happened" click).
+    background: !root.enabled
+        ? Theme.panel-bg
+        : (touch.pressed ? Theme.selection-bg : Theme.field-bg);
 
     HorizontalLayout {
         padding-left: 8px;
@@ -438,7 +490,11 @@ export component MenuActionRow inherits Rectangle {
     property <color> glyph: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
 
     height: 28px;
-    background: touch.has-hover && root.enabled ? Theme.hover-bg : transparent;
+    background: root.enabled
+        ? (touch.pressed
+            ? Theme.selection-bg
+            : (touch.has-hover ? Theme.hover-bg : transparent))
+        : transparent;
 
     IconTextRow {
         width: 100%;

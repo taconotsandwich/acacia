@@ -1,6 +1,6 @@
 import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField } from "../widgets.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, DisclosureChevron, RowIconButton } from "../widgets.slint";
 import { Tooltips, TooltipBubble } from "../tooltip.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
@@ -988,34 +988,16 @@ component SectionHeader inherits Rectangle {
         background: Theme.accent;
     }
 
-    AlignedIcon {
-        x: root.chevron-x;
+    DisclosureChevron {
+        x: root.chevron-x - 2px;
         y: 0;
-        source: root.item.collapsed ? Icons.chevron-right : Icons.chevron-down;
-        tint: Theme.dim-text;
-        width: 16px;
+        width: 20px;
         height: 100%;
-        icon-size: Theme.icon-size;
-    }
-
-    chevron-touch := TouchArea {
-        x: 2px;
-        y: 0;
-        width: 32px;
-        height: 100%;
-        mouse-cursor: MouseCursor.pointer;
-        pointer-event(event) => {
-            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
-                EditorBridge.toggle-section-fold(root.item.field-key);
-            }
+        expanded: !root.item.collapsed;
+        tooltip: root.item.collapsed ? "Expand section" : "Collapse section";
+        toggled => {
+            EditorBridge.toggle-section-fold(root.item.field-key);
         }
-    }
-
-    TooltipBubble {
-        x: 6px;
-        y: root.height + 3px;
-        text: root.item.collapsed ? "Expand section" : "Collapse section";
-        shown: chevron-touch.has-hover;
     }
 
     if root.can-toggle-enabled: MonoCheck {
@@ -1164,7 +1146,9 @@ component UiDocumentSectionHeader inherits Rectangle {
     property <length> title-x: Theme.content-inset + 24px;
 
     height: 34px;
-    background: Theme.header-bg;
+    // Whole-row fold affordance: the full-width fold-touch below gains a hover
+    // wash so the row visibly reacts (it has no per-chevron control to light up).
+    background: fold-touch.has-hover ? Theme.hover-bg : Theme.header-bg;
 
     Rectangle {
         y: parent.height - 1px;
@@ -2235,29 +2219,13 @@ component FieldEditorRow inherits Rectangle {
         }
     }
 
-    if root.item.is-overridden: TouchArea {
-        x: root.width - 28px;
+    if root.item.is-overridden: RowIconButton {
+        x: root.width - 30px;
         y: 2px;
-        width: 22px;
-        height: 24px;
+        icon: Icons.undo;
+        tooltip: "Revert " + root.item.name;
         clicked => {
             EditorBridge.revert-field(root.item.component, root.item.field-key);
-        }
-
-        AlignedIcon {
-            source: Icons.undo;
-            tint: Theme.text;
-            width: 14px;
-            height: 100%;
-            icon-size: Theme.icon-size-sm;
-            x: (parent.width - self.width) / 2;
-        }
-
-        TooltipBubble {
-            x: -122px;
-            y: parent.height + 4px;
-            text: "Revert " + root.item.name;
-            shown: parent.has-hover;
         }
     }
 }
