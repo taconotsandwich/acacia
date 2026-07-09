@@ -164,7 +164,7 @@ pub fn script_swap_events(world: &mut World) {
     flush_script_commands(world);
 }
 
-fn flush_script_commands(world: &mut World) {
+pub(super) fn flush_script_commands(world: &mut World) {
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
     script_commands::flush_world_commands(world);

@@ -5,6 +5,7 @@ mod phase;
 mod sequential;
 mod slots;
 mod sync;
+mod teardown;
 
 pub use active::{dispatch_active_transitions, ScriptActiveStates};
 pub use parallel::{
@@ -16,6 +17,7 @@ pub use sequential::{
     script_update,
 };
 pub use sync::{sync_all_from_ecs, sync_all_to_ecs};
+pub use teardown::install_script_teardown_observer;
 
 #[cfg(test)]
 #[path = "systems/tests.rs"]

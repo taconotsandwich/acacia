@@ -77,13 +77,10 @@ pub extern "C" fn acacia_entity_destroy(entity: FfiEntity) -> StatusCode {
             access::enqueue(CoreCommand::Despawn(e));
             StatusCode::Ok
         }
-        // Immediate despawn: fire managed script teardown before removal, under
-        // the exclusive world borrow (re-entrancy is blocked, matching detach).
-        Ok(true) => match access::write_world(|world| {
-            crate::script_teardown::fire_entity_script_teardown(world, e);
-            world.despawn(e)
-        }) {
-            Some(true) => StatusCode::Ok,
+        // Immediate despawn. Managed script teardown fires via the World despawn
+        // observer, inside `despawn`, before the entity's storage is removed.
+        Ok(true) => match access::despawn_entity(e) {
+            Ok(true) => StatusCode::Ok,
             _ => {
                 set_last_error("entity is not alive");
                 StatusCode::EntityDead
@@ -139,15 +136,12 @@ pub unsafe extern "C" fn acacia_entity_destroy_batch(
             } else if is_deferred() {
                 access::enqueue(CoreCommand::Despawn(entity));
                 StatusCode::Ok
+            } else if world.despawn(entity) {
+                // Managed script teardown fires via the World despawn observer.
+                StatusCode::Ok
             } else {
-                // Immediate despawn: fire managed script teardown before removal.
-                crate::script_teardown::fire_entity_script_teardown(world, entity);
-                if world.despawn(entity) {
-                    StatusCode::Ok
-                } else {
-                    set_last_error("entity is not alive");
-                    StatusCode::EntityDead
-                }
+                set_last_error("entity is not alive");
+                StatusCode::EntityDead
             };
 
             if let Some(statuses) = status_slice.as_mut() {

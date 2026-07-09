@@ -19,6 +19,11 @@ use crate::resource::{Resource, Resources};
 /// target entity.
 type HookFn = Arc<dyn Fn(&mut World, Entity) + Send + Sync>;
 
+/// Type-erased despawn observer. Invoked once per entity in [`World::despawn`],
+/// immediately before the entity's component storage is removed, so observers
+/// can still read the entity's component data. Shares [`HookFn`]'s signature.
+type DespawnObserverFn = HookFn;
+
 /// Type-erased default-value factory used by the requirement system.
 type DefaultFn = Arc<dyn Fn(&mut Vec<u8>) + Send + Sync>;
 
@@ -64,6 +69,15 @@ pub struct World {
     delayed_destroys: Vec<(Entity, f32)>,
     /// Tracks dynamic ComponentTypeIds for multi-instance engine components.
     multi_instance_map: MultiInstanceMap,
+    /// Observers fired once per entity in `despawn`, immediately before the
+    /// entity's component storage is removed (and before the per-component
+    /// `on_remove` hooks, which fire *after* removal). Every despawn path routes
+    /// through `despawn`, so registering here covers direct despawns,
+    /// `despawn_recursive` (fired per node), delayed destroys, and command-buffer
+    /// flushes. The scripting layer registers one to run managed script teardown
+    /// while the `ScriptSlot` is still readable; the UI layer hooks its
+    /// `Unmounted` event here too.
+    despawn_observers: Vec<DespawnObserverFn>,
 }
 
 impl World {
@@ -94,6 +108,7 @@ impl World {
             change_detection,
             delayed_destroys: Vec::new(),
             multi_instance_map: MultiInstanceMap::new(),
+            despawn_observers: Vec::new(),
         }
     }
 
@@ -224,6 +239,20 @@ impl World {
     pub fn despawn(&mut self, entity: Entity) -> bool {
         if !self.is_alive(entity) {
             return false;
+        }
+
+        // Fire despawn observers while the entity's component storage is still
+        // intact, so an observer (e.g. the scripting layer's script teardown)
+        // can read component data before it is removed. This is the single choke
+        // point every despawn flows through: direct despawn, `despawn_recursive`
+        // (once per node), delayed-destroy ticks, and command-buffer flushes.
+        self.fire_despawn_observers(entity);
+
+        // An observer may have already despawned this entity -- for instance by
+        // flushing a deferred command that targeted it. If so, there is nothing
+        // left to remove.
+        if !self.is_alive(entity) {
+            return true;
         }
 
         let meta = self.entities[entity.index() as usize];
@@ -401,6 +430,45 @@ impl World {
     /// Register a hook that fires when a component of the given type is removed.
     pub fn on_remove(&mut self, type_id: ComponentTypeId, hook: ComponentHook) {
         self.on_remove_hooks.entry(type_id).or_default().push(hook);
+    }
+
+    // ------------------------------------------------------------------
+    // Despawn observers
+    // ------------------------------------------------------------------
+
+    /// Register a despawn observer.
+    ///
+    /// The observer fires once per entity inside [`despawn`](Self::despawn),
+    /// immediately *before* the entity's component storage is removed, so it can
+    /// still read the entity's component data. Because every despawn path routes
+    /// through `despawn`, the observer also fires for the root and each
+    /// descendant of a recursive despawn, for delayed-destroy ticks, and for
+    /// command-buffer flushes.
+    ///
+    /// The observer receives `&mut World` and may enqueue further work or mutate
+    /// other entities, but it must not synchronously re-despawn the *same*
+    /// entity; deferring such structural mutations (and flushing them after the
+    /// callback returns) is the caller's responsibility.
+    pub fn register_despawn_observer(
+        &mut self,
+        observer: impl Fn(&mut World, Entity) + Send + Sync + 'static,
+    ) {
+        self.despawn_observers.push(Arc::new(observer));
+    }
+
+    /// Fire all registered despawn observers for `entity`.
+    ///
+    /// The `Arc` handles are cloned before firing so that a despawn re-entered
+    /// from within an observer (for example while flushing deferred commands)
+    /// still sees the full observer set.
+    fn fire_despawn_observers(&mut self, entity: Entity) {
+        if self.despawn_observers.is_empty() {
+            return;
+        }
+        let observers = self.despawn_observers.clone();
+        for observer in &observers {
+            observer(self, entity);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -1825,6 +1893,9 @@ impl World {
             change_detection: ChangeDetection::new(),
             delayed_destroys: Vec::new(),
             multi_instance_map: self.multi_instance_map.clone_deep(),
+            // Observers are runtime wiring (like hooks), not entity data; a
+            // snapshot starts with none and is re-wired by its owner if needed.
+            despawn_observers: Vec::new(),
         }
     }
 }

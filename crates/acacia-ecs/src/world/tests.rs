@@ -1177,6 +1177,118 @@ fn hooks_fire_on_remove() {
     assert_eq!(counter.load(Ordering::SeqCst), 1);
 }
 
+#[test]
+fn despawn_observer_sees_component_before_removal() {
+    use std::sync::Mutex;
+
+    let mut world = world_with_components();
+    let e = world.spawn();
+    world.add_component(e, Health { hp: 77 });
+
+    let captured = Arc::new(Mutex::new(None));
+    let cc = captured.clone();
+    world.register_despawn_observer(move |w, ent| {
+        // The observer must run while the entity's component storage is still
+        // intact, so this read must succeed with the live value.
+        *cc.lock().unwrap() = Some(w.get_component::<Health>(ent).map(|h| h.hp));
+    });
+
+    assert!(world.despawn(e));
+    assert!(!world.is_alive(e));
+    assert_eq!(*captured.lock().unwrap(), Some(Some(77)));
+}
+
+#[test]
+fn despawn_observer_fires_for_recursive_subtree() {
+    use crate::hierarchy::{Children, Parent};
+    use std::sync::Mutex;
+
+    let mut world = World::new();
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+
+    let root = world.spawn();
+    let child = world.spawn();
+    let grandchild = world.spawn();
+    world.set_parent(child, root);
+    world.set_parent(grandchild, child);
+
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let sc = seen.clone();
+    world.register_despawn_observer(move |_w, e| sc.lock().unwrap().push(e));
+
+    world.despawn_recursive(root);
+
+    let seen = seen.lock().unwrap();
+    assert_eq!(
+        seen.len(),
+        3,
+        "observer must fire for every node in the subtree"
+    );
+    assert!(seen.contains(&root));
+    assert!(seen.contains(&child));
+    assert!(seen.contains(&grandchild));
+}
+
+#[test]
+fn despawn_observer_fires_on_delayed_destroy_tick() {
+    use std::sync::Mutex;
+
+    let mut world = World::new();
+    let e = world.spawn();
+
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let sc = seen.clone();
+    world.register_despawn_observer(move |_w, ent| sc.lock().unwrap().push(ent));
+
+    world.push_delayed_destroy(e, 1.0);
+    world.tick_delayed_destroys(0.5);
+    assert!(world.is_alive(e), "timer has not elapsed yet");
+    assert!(
+        seen.lock().unwrap().is_empty(),
+        "observer must not fire early"
+    );
+
+    world.tick_delayed_destroys(0.6);
+    assert!(!world.is_alive(e), "timer elapsed, entity despawned");
+    assert_eq!(seen.lock().unwrap().as_slice(), &[e]);
+}
+
+#[test]
+fn despawn_observer_reentrant_despawn_is_safe() {
+    use std::sync::Mutex;
+
+    // An observer that synchronously despawns *another* entity must not corrupt
+    // the in-progress despawn, and each entity must be observed exactly once.
+    let mut world = world_with_components();
+    let a = world.spawn();
+    world.add_component(a, Health { hp: 1 });
+    let b = world.spawn();
+    world.add_component(b, Health { hp: 2 });
+
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let sc = seen.clone();
+    world.register_despawn_observer(move |w, e| {
+        sc.lock().unwrap().push(e);
+        if e == a && w.is_alive(b) {
+            // Re-enter despawn from within the observer.
+            w.despawn(b);
+        }
+    });
+
+    assert!(world.despawn(a));
+    assert!(!world.is_alive(a));
+    assert!(
+        !world.is_alive(b),
+        "linked entity must be despawned re-entrantly"
+    );
+
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 2, "each entity observed exactly once");
+    assert!(seen.contains(&a));
+    assert!(seen.contains(&b));
+}
+
 /// Helper types for the hook depth test. We need enough distinct component
 /// types to chain 9+ hooks before any overwrite short-circuit stops the
 /// recursion.

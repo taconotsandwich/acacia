@@ -1,0 +1,71 @@
+//! ECS despawn observer that runs managed script teardown.
+//!
+//! This is the single consolidated hook for firing script `OnDisable`/`OnDestroy`
+//! on entity despawn. It is registered once per world (by [`ScriptingPlugin`])
+//! via [`acacia_ecs::world::World::register_despawn_observer`], so *every*
+//! despawn path -- immediate entity/node destroys, recursive subtree destroys,
+//! command-buffer flushes, and (crucially) timer-delayed destroys driven by the
+//! ECS schedule's `tick_delayed_destroys` -- routes through it. The actual
+//! callback firing lives in `acacia_scripting_core::script_teardown`.
+//!
+//! [`ScriptingPlugin`]: crate::ScriptingPlugin
+
+use acacia_core::Entity;
+use acacia_ecs::world::World;
+use acacia_scripting_core::ffi::world_ptr;
+use acacia_scripting_core::script_teardown::fire_entity_script_teardown;
+
+use super::guards::DeferredDispatchGuard;
+
+/// Register the script-teardown despawn observer on `world`.
+///
+/// Idempotent per world in practice: the plugin (and each lifecycle-enabled test
+/// world) calls this exactly once at setup, mirroring where the `ScriptDispatcher`
+/// resource is installed.
+pub fn install_script_teardown_observer(world: &mut World) {
+    world.register_despawn_observer(run_despawn_teardown);
+}
+
+/// Fire managed script teardown for one entity that is about to be despawned.
+///
+/// Two situations flow through here, distinguished by whether a script dispatch
+/// context (thread-local world pointer) is already active:
+///
+/// * **Ambient dispatch active** (immediate entity/node destroy, or a nested
+///   despawn during a flush): we are already inside an FFI call holding the world
+///   pointer under an exclusive borrow. Fire teardown directly. Re-entrant FFI
+///   world access from `OnDestroy` is blocked by the active borrow, exactly as in
+///   `acacia_script_detach`. Entering the world pointer again here would be a
+///   double-enter, so we deliberately do not.
+///
+/// * **No ambient dispatch** (the ECS `tick_delayed_destroys` schedule step,
+///   which installs no guard): open a dispatch window -- set the world pointer
+///   and enter deferred-command mode -- so `OnDestroy` callbacks can re-enter FFI
+///   normally. Structural mutations (e.g. `OnDestroy` despawning another entity)
+///   are recorded as deferred commands instead of mutating the world mid-despawn,
+///   which keeps the in-progress despawn's iteration sound. The window is closed
+///   before the deferred commands are flushed, so the flush (which may despawn
+///   further entities and re-enter this observer) runs in a clean context.
+fn run_despawn_teardown(world: &mut World, entity: Entity) {
+    match world_ptr::enter_world_ptr(world as *mut World) {
+        Some(guard) => {
+            // Situation (b): no ambient dispatch context. Bracket the managed
+            // callbacks with a dispatch window + deferred mode, then flush.
+            {
+                let _deferred = DeferredDispatchGuard::enter();
+                fire_entity_script_teardown(world, entity);
+            }
+            // Close the dispatch window (clear the world pointer, exit deferred)
+            // before flushing so any despawns triggered by the flush re-enter
+            // this observer cleanly rather than nesting inside the window.
+            drop(guard);
+            super::sequential::flush_script_commands(world);
+        }
+        None => {
+            // Situation (a): already inside an FFI dispatch holding the world
+            // pointer under an exclusive borrow. Fire directly; re-entrant world
+            // access is blocked by that borrow, matching detach.
+            fire_entity_script_teardown(world, entity);
+        }
+    }
+}

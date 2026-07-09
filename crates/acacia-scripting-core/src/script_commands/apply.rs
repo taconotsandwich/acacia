@@ -7,11 +7,8 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
     for cmd in commands {
         match cmd {
             CoreCommand::Despawn(entity) => {
-                // Fire managed script teardown before the entity's storage is
-                // removed. This is the deferred (command-buffer flush) despawn
-                // path; the flush runs post-dispatch, so a re-entrant FFI call
-                // from OnDestroy is safely inert (no world pointer set).
-                crate::script_teardown::fire_entity_script_teardown(world, entity);
+                // Managed script teardown fires via the World despawn observer,
+                // inside `despawn`, before the entity's storage is removed.
                 world.despawn(entity);
             }
             CoreCommand::SetParent { child, parent } => {

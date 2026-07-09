@@ -4,7 +4,8 @@ use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{DynamicFieldEncoding, DynamicScriptFields, PendingScriptFields};
 
 use super::*;
-use crate::ffi::node::acacia_node_destroy;
+use crate::ffi::entity_ext::acacia_entity_destroy_deferred;
+use crate::ffi::node::{acacia_node_destroy, acacia_node_destroy_deferred};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
@@ -601,6 +602,10 @@ fn setup_world_with_lifecycle() -> World {
     dispatcher.on_disable = Some(mock_disable);
     dispatcher.on_destroy = Some(mock_destroy);
     world.insert_resource(dispatcher);
+    // Managed script teardown now fires exclusively via the ECS despawn observer
+    // (the production `ScriptingPlugin` installs it at the same point it installs
+    // the dispatcher); install it here so despawns exercise real teardown.
+    crate::systems::install_script_teardown_observer(&mut world);
     world
 }
 
@@ -1027,6 +1032,197 @@ fn despawn_after_detach_does_not_double_fire_teardown() {
     assert!(!world.is_alive(acacia_core::Entity::from(entity)));
 
     clear_world_ptr();
+}
+
+// --- Timer-delayed despawn teardown tests ---
+//
+// These exercise the path the per-site FFI teardown calls could never reach:
+// `*_destroy_deferred(delay > 0)` enqueues into the ECS delayed-destroy list,
+// which is drained by `World::tick_delayed_destroys` inside the schedule with no
+// script dispatch context installed. Teardown must fire there via the despawn
+// observer. The timer is driven with the world pointer cleared, matching the
+// real schedule.
+
+#[test]
+fn timer_delayed_entity_destroy_fires_teardown_once() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let entity = acacia_entity_create();
+    acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    reset_lifecycle_counts();
+
+    assert_eq!(acacia_entity_destroy_deferred(entity, 1.0), StatusCode::Ok);
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        0,
+        "scheduling a delayed destroy must not fire teardown yet"
+    );
+    assert!(world.is_alive(acacia_core::Entity::from(entity)));
+
+    // Drive the timer as the schedule does: no world pointer installed.
+    clear_world_ptr();
+    world.tick_delayed_destroys(0.5);
+    assert!(
+        world.is_alive(acacia_core::Entity::from(entity)),
+        "timer has not elapsed"
+    );
+    assert_eq!(DESTROY_COUNT.with(|c| c.get()), 0);
+
+    world.tick_delayed_destroys(0.6);
+    assert!(
+        !world.is_alive(acacia_core::Entity::from(entity)),
+        "timer elapsed -> entity despawned"
+    );
+    // Teardown found the still-attached ScriptSlot, so it necessarily ran before
+    // the entity's storage was removed.
+    assert_eq!(
+        DISABLE_COUNT.with(|c| c.get()),
+        1,
+        "on_disable must fire once on timer expiry"
+    );
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        1,
+        "on_destroy must fire exactly once on timer expiry"
+    );
+}
+
+#[test]
+fn timer_delayed_node_destroy_fires_teardown_once() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let node = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    assert_eq!(
+        acacia_script_attach(FfiEntity::from(node), TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    reset_lifecycle_counts();
+
+    assert_eq!(
+        acacia_node_destroy_deferred(FfiEntity::from(node), 1.0),
+        StatusCode::Ok
+    );
+    assert_eq!(DESTROY_COUNT.with(|c| c.get()), 0);
+    assert!(world.is_alive(node));
+
+    clear_world_ptr();
+    world.tick_delayed_destroys(1.0);
+
+    assert!(!world.is_alive(node), "timer elapsed -> node despawned");
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        1,
+        "on_destroy must fire exactly once on the timer path"
+    );
+    assert_eq!(DISABLE_COUNT.with(|c| c.get()), 1);
+}
+
+#[test]
+fn timer_delayed_node_destroy_fires_teardown_for_subtree() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let parent = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    let child = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    world.set_parent(child, parent);
+    assert_eq!(
+        acacia_script_attach(FfiEntity::from(parent), TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    assert_eq!(
+        acacia_script_attach(FfiEntity::from(child), TYPE_ID, FfiGCHandle(0xBEEF)),
+        StatusCode::Ok
+    );
+    reset_lifecycle_counts();
+
+    // A delayed node destroy enqueues the whole current subtree; each node is
+    // despawned individually by the tick and each fires the observer.
+    assert_eq!(
+        acacia_node_destroy_deferred(FfiEntity::from(parent), 1.0),
+        StatusCode::Ok
+    );
+    clear_world_ptr();
+    world.tick_delayed_destroys(1.0);
+
+    assert!(!world.is_alive(parent), "parent despawned on timer");
+    assert!(!world.is_alive(child), "child despawned on timer");
+    assert_eq!(
+        DESTROY_COUNT.with(|c| c.get()),
+        2,
+        "on_destroy must fire for every node in the delayed subtree"
+    );
+    assert_eq!(DISABLE_COUNT.with(|c| c.get()), 2);
+}
+
+thread_local! {
+    static TEARDOWN_VICTIM: Cell<Option<FfiEntity>> = const { Cell::new(None) };
+    static REENTRANT_DESTROY_COUNT: Cell<u32> = const { Cell::new(0) };
+}
+
+/// `on_destroy` mock that despawns another entity (a structural mutation from
+/// inside teardown) exactly once, to exercise the deferred-and-flush rule.
+unsafe extern "C" fn mock_destroy_despawns_victim(_gc: u64, _e: u64) {
+    REENTRANT_DESTROY_COUNT.with(|c| c.set(c.get() + 1));
+    if let Some(victim) = TEARDOWN_VICTIM.with(|v| v.take()) {
+        // Inside the observer's deferred window this is recorded as a command
+        // and applied after the current teardown returns, so it cannot corrupt
+        // the in-progress despawn's iteration.
+        assert_eq!(
+            acacia_entity_destroy(victim),
+            StatusCode::Ok,
+            "OnDestroy despawn of another entity must be accepted"
+        );
+    }
+}
+
+#[test]
+fn timer_teardown_ondestroy_despawns_another_entity() {
+    reset_lifecycle_counts();
+    REENTRANT_DESTROY_COUNT.with(|c| c.set(0));
+    TEARDOWN_VICTIM.with(|v| v.set(None));
+
+    let mut world = setup_world_with_lifecycle();
+    world
+        .get_resource_mut::<ScriptDispatcher>()
+        .expect("dispatcher resource")
+        .on_destroy = Some(mock_destroy_despawns_victim);
+    set_world_ptr(&mut world as *mut World);
+
+    register_type(TYPE_ID);
+    let a = acacia_entity_create();
+    let b = acacia_entity_create();
+    acacia_script_attach(a, TYPE_ID, GC_HANDLE);
+    acacia_script_attach(b, TYPE_ID, FfiGCHandle(0xBEEF));
+
+    // A's OnDestroy will despawn B.
+    TEARDOWN_VICTIM.with(|v| v.set(Some(b)));
+
+    assert_eq!(acacia_entity_destroy_deferred(a, 1.0), StatusCode::Ok);
+
+    clear_world_ptr();
+    world.tick_delayed_destroys(1.0);
+
+    assert!(
+        !world.is_alive(acacia_core::Entity::from(a)),
+        "A despawned on timer"
+    );
+    assert!(
+        !world.is_alive(acacia_core::Entity::from(b)),
+        "B despawned by A's OnDestroy (deferred, then flushed after teardown)"
+    );
+    assert_eq!(
+        REENTRANT_DESTROY_COUNT.with(|c| c.get()),
+        2,
+        "teardown must fire for A and, without being skipped, for the entity A destroyed"
+    );
 }
 
 // --- Execution order tests ---

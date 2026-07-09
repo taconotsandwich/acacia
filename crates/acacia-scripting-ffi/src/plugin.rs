@@ -30,6 +30,11 @@ impl Plugin for ScriptingPlugin {
         camera2d::install_projection_adapters();
 
         app.add_resource(ScriptDispatcher::new());
+        // Register the single despawn observer that fires managed script
+        // teardown (OnDisable/OnDestroy) for every despawned entity, on every
+        // despawn path -- including timer-delayed destroys ticked by the ECS
+        // schedule, which no FFI teardown call site can reach.
+        crate::systems::install_script_teardown_observer(&mut app.world);
         if app.world.get_resource::<TimeResource>().is_none() {
             app.add_resource(TimeResource::default());
         }

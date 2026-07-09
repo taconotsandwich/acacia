@@ -1,8 +1,14 @@
 //! Managed script teardown fired when an entity is despawned.
 //!
-//! Every entity-despawn path in the FFI (immediate node/entity destroys, the
-//! deferred command-buffer flush, and recursive subtree despawns) routes its
-//! script cleanup through this module *before* the entity's storage is removed.
+//! Every despawn -- immediate node/entity destroys, the deferred command-buffer
+//! flush, recursive subtree despawns, and timer-delayed destroys ticked by the
+//! ECS schedule -- flows through the single ECS choke point `World::despawn`,
+//! which invokes registered despawn observers *before* the entity's storage is
+//! removed. The scripting layer registers one such observer (see
+//! `acacia_scripting_ffi::systems::install_script_teardown_observer`) that calls
+//! [`fire_entity_script_teardown`]. This module is that observer's payload; it
+//! does not know or care which despawn path triggered it.
+//!
 //! Teardown mirrors the per-script teardown performed by `acacia_script_detach`:
 //! it fires `OnDisable` (when the instance was enabled) followed by `OnDestroy`
 //! for every script attached to the entity. The managed `OnDestroy` handler is
@@ -10,9 +16,9 @@
 //! component store, and frees its `GCHandle`; without this hook a despawn leaks
 //! the handle and never tears the script down.
 //!
-//! This module is the single, deliberate hook point for the despawn lifecycle
-//! moment. A parallel UI-framework effort will emit its `Unmounted` event from
-//! exactly here — keep this site obvious and do not bury the callback firing.
+//! A parallel UI-framework effort will emit its `Unmounted` event from an
+//! analogous despawn observer — this is the managed-script instance of that
+//! shared ECS mechanism.
 //!
 //! Teardown fires *only* the managed callbacks; the caller's despawn removes the
 //! actual `ScriptSlot` component storage. It is a safe no-op when no managed
