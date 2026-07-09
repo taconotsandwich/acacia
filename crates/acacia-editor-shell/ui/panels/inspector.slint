@@ -866,10 +866,12 @@ component InspectorHeader inherits Rectangle {
     }
 
     if root.show-overrides-menu: FlatButton {
-        x: root.width - 66px - root.overrides-gap - root.overrides-button-width;
+        // Content-sized (no fixed width) and right-anchored 6px left of the lock
+        // button. `overrides-button-width` below stays a worst-case reservation
+        // slot so the name field never slides under this button; the button
+        // itself renders only as wide as its label + padding.
+        x: root.width - 66px - root.overrides-gap - self.width;
         y: root.field-y;
-        width: root.overrides-button-width;
-        height: Theme.field-height;
         control-height: Theme.field-height;
         text: "Overrides";
         tooltip: "Manage node asset overrides";
@@ -886,7 +888,6 @@ component InspectorHeader inherits Rectangle {
         x: root.width - 66px;
         y: root.field-y;
         width: Theme.field-height;
-        height: Theme.field-height;
         control-height: Theme.field-height;
         icon: Icons.lock;
         active: EditorBridge.inspector-locked;
@@ -900,7 +901,6 @@ component InspectorHeader inherits Rectangle {
         x: root.width - 34px;
         y: root.field-y;
         width: Theme.field-height;
-        height: Theme.field-height;
         control-height: Theme.field-height;
         icon: Icons.info;
         active: EditorBridge.inspector-debug;
@@ -1091,8 +1091,8 @@ component SectionHeader inherits Rectangle {
     if root.node-target && root.item.is-removable && !root.multi-node-target: FlatButton {
         x: root.width - self.width - root.action-right;
         y: 4px;
-        width: 26px;
-        height: 26px;
+        width: Theme.field-height;
+        control-height: Theme.field-height;
         icon: Icons.ellipsis-vertical;
         tooltip: "Component actions";
         clicked => {
@@ -2427,8 +2427,8 @@ component ComponentPickerButton inherits Rectangle {
             FlatButton {
                 x: parent.width - 34px;
                 y: 8px;
-                width: 26px;
-                height: 26px;
+                width: Theme.field-height;
+                control-height: Theme.field-height;
                 icon: Icons.error;
                 tooltip: "Close";
                 clicked => {
@@ -2519,6 +2519,7 @@ component ComponentPickerButton inherits Rectangle {
                         alignment: center;
                         FlatButton {
                             text: "Build Scripts";
+                            control-height: Theme.field-height;
                             clicked => {
                                 component-picker.close();
                                 EditorBridge.build-scripts();
@@ -2675,6 +2676,7 @@ export component InspectorPanel inherits Rectangle {
                 icon: Icons.open-external;
                 tooltip: "Open the selected asset";
                 tooltip-above: true;
+                control-height: Theme.field-height;
                 enabled: EditorBridge.has-asset-selection;
                 clicked => {
                     EditorBridge.open-asset();
@@ -2685,6 +2687,7 @@ export component InspectorPanel inherits Rectangle {
                 icon: Icons.reimport;
                 tooltip: "Reimport the selected asset";
                 tooltip-above: true;
+                control-height: Theme.field-height;
                 enabled: EditorBridge.has-asset-selection;
                 clicked => {
                     EditorBridge.reimport-asset();

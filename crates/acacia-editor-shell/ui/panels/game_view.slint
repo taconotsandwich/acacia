@@ -43,7 +43,7 @@ export component GameViewPanel inherits Rectangle {
                 // preview profile selector, stats toggle, and camera status.
                 ComboField {
                     width: 168px;
-                    control-height: Theme.icon-button-size;
+                    control-height: Theme.field-height;
                     text-size: Theme.font-body;
                     options: EditorBridge.game-view-profiles;
                     selected-index: EditorBridge.game-view-profile-index;
@@ -61,9 +61,10 @@ export component GameViewPanel inherits Rectangle {
                 FlatButton {
                     icon: Icons.chart-bar;
                     active: EditorBridge.game-view-stats;
-                    // Match the strip's 28px segment buttons so the toggle
-                    // shares their top/bottom edges instead of riding high.
-                    control-height: Theme.icon-button-size;
+                    // Strip controls share Theme.field-height (the profile
+                    // ComboField and camera-status text alongside it), so the
+                    // toggle lines up edge-to-edge instead of riding tall.
+                    control-height: Theme.field-height;
                     tooltip: "Show camera stats";
                     clicked => {
                         EditorBridge.game-view-stats = !EditorBridge.game-view-stats;
@@ -71,7 +72,7 @@ export component GameViewPanel inherits Rectangle {
                 }
                 camera-status := Rectangle {
                     horizontal-stretch: 1;
-                    height: Theme.icon-button-size;
+                    height: Theme.field-height;
 
                     Text {
                         text: root.camera-status-text;
