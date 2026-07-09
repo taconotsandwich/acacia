@@ -263,7 +263,9 @@ component PackageCard inherits Rectangle {
                 root.apply(!root.package.requested);
             }
         }
-        if !root.action-interactive: FlatButtonChrome {
+        // Only the "Included" / "Unavailable" text states render chrome; an empty
+        // action string mounts nothing, so no blank disabled chip is drawn.
+        if !root.action-interactive && root.package.action != "": FlatButtonChrome {
             text: root.package.action;
             enabled: root.package.editable && root.package.action != "";
             clicked => {

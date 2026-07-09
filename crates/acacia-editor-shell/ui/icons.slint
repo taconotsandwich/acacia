@@ -48,6 +48,10 @@ export global Icons {
     out property <image> warn: @image-url("icons-png/exclamation-triangle.png");
     out property <image> error: @image-url("icons-png/x-circle.png");
 
+    // Log toolbar help button ("List available commands"), distinct from the
+    // info severity filter so the two controls no longer share a glyph.
+    out property <image> question-mark-circle: @image-url("icons-png/question-mark-circle.png");
+
     // Per-kind asset glyphs for the asset browser rows and inspector header. The
     // Rust sink classifies each asset's kind into one of these tokens
     // (see `asset_kind_icon`); `kind-icon` resolves the token to its image. A token

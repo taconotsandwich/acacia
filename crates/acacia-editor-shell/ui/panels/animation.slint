@@ -96,20 +96,6 @@ export component AnimationPanel inherits Rectangle {
                     EditorBridge.animation-set-sample-rate(value);
                 }
             }
-            if EditorBridge.animation-has-selection: FlatButton {
-                text: EditorBridge.animation-clip-kind == "AnimationClip2D"
-                    ? "Frames"
-                    : EditorBridge.animation-clip-kind == "AnimationClip3D"
-                        ? "Curves"
-                        : "Tracks";
-                tooltip: EditorBridge.animation-clip-kind == "AnimationClip2D"
-                    ? "Show sprite frames"
-                    : EditorBridge.animation-clip-kind == "AnimationClip3D"
-                        ? "Show animation curves"
-                        : "Show animation tracks";
-                control-height: Theme.field-height;
-                active: true;
-            }
         }
     }
 

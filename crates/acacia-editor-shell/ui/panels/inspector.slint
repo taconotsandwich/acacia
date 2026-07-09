@@ -492,7 +492,16 @@ component ObjectReferenceField inherits Rectangle {
     in property <length> control-height: 24px;
     in property <length> text-size: Theme.font-body;
     property <bool> has-open-action: root.editor-kind == "asset" && root.raw-value != "";
-    property <length> open-action-width: root.has-open-action ? 22px : 0px;
+    // Trailing control geometry, shared between the field layout below and the
+    // open-action hit region so the two can never drift apart. The open-external
+    // icon sits between the value text and the chevron; its visual right edge is
+    // (trailing padding + chevron width + inter-control spacing) in from the
+    // field's right edge, and its left edge is one icon-width further left.
+    property <length> field-spacing: 6px;
+    property <length> field-pad-right: 5px;
+    property <length> chevron-width: 16px;
+    property <length> open-icon-width: 18px;
+    property <length> open-icon-right-inset: root.field-pad-right + root.chevron-width + root.field-spacing;
     // Emits the chosen option's raw value ("" clears the reference).
     callback selected(string);
     // Explicit asset navigation, separate from picking a new reference.
@@ -512,8 +521,8 @@ component ObjectReferenceField inherits Rectangle {
 
     HorizontalLayout {
         padding-left: 6px;
-        padding-right: 5px;
-        spacing: 6px;
+        padding-right: root.field-pad-right;
+        spacing: root.field-spacing;
 
         Rectangle {
             width: 16px;
@@ -536,32 +545,37 @@ component ObjectReferenceField inherits Rectangle {
         }
 
         if root.has-open-action: Rectangle {
-            width: 18px;
+            width: root.open-icon-width;
             height: 100%;
             AlignedIcon {
                 source: Icons.open-external;
                 tint: root.enabled ? Theme.dim-text : Theme.dim-text.darker(0.2);
                 icon-size: Theme.icon-size-sm;
-                width: 18px;
+                width: root.open-icon-width;
                 height: 100%;
             }
         }
 
         Rectangle {
-            width: 16px;
+            width: root.chevron-width;
             height: 100%;
             AlignedIcon {
                 source: Icons.chevron-down;
                 tint: root.enabled ? Theme.dim-text : Theme.dim-text.darker(0.2);
                 icon-size: Theme.icon-size-sm;
-                width: 16px;
+                width: root.chevron-width;
                 height: 100%;
             }
         }
     }
 
     touch := TouchArea {
-        width: Math.max(0px, root.width - root.open-action-width);
+        // Spans the full field so there is no dead zone; the open-action strip
+        // below is declared after this one and therefore sits on top, so it wins
+        // the clicks over the open-external icon while every other pixel --
+        // including the chevron to that icon's right -- falls through to here and
+        // opens the picker.
+        width: root.width;
         height: root.height;
         mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
         clicked => {
@@ -585,9 +599,12 @@ component ObjectReferenceField inherits Rectangle {
     }
 
     if root.has-open-action: open-touch := TouchArea {
-        x: Math.max(0px, root.width - root.open-action-width - 16px);
+        // Covers precisely the open-external icon's visual extent plus a
+        // half-spacing of symmetric slop on each side, derived from the same
+        // trailing geometry the layout uses so the two can never desync.
+        x: Math.max(0px, root.width - root.open-icon-right-inset - root.open-icon-width - root.field-spacing / 2);
         y: 0;
-        width: root.open-action-width;
+        width: root.open-icon-width + root.field-spacing;
         height: root.height;
         mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
         clicked => {
@@ -2429,7 +2446,7 @@ component ComponentPickerButton inherits Rectangle {
                 y: 8px;
                 width: Theme.field-height;
                 control-height: Theme.field-height;
-                icon: Icons.error;
+                icon: Icons.cancel;
                 tooltip: "Close";
                 clicked => {
                     component-picker.close();

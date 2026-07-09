@@ -292,20 +292,32 @@ export component TimelinePanel inherits Rectangle {
                             overflow: elide;
                         }
                     }
-                    // Non-interactive mute / lock readouts: the muted-speaker and
-                    // lock glyphs, bright when active and dim (soft-border) when
-                    // not, mirroring the state the "M"/"L" letters used to carry.
-                    AlignedIcon {
-                        source: Icons.speaker-x-mark;
-                        tint: track.muted ? Theme.text : Theme.soft-border;
-                        icon-size: Theme.icon-size-sm;
+                    // Non-interactive mute / lock status badges: each cell keeps a
+                    // fixed 14px width so rows never shift, but the glyph renders
+                    // ONLY when the track is muted / locked (tinted dim so it reads
+                    // as a readout, not a clickable toggle). An off state draws
+                    // nothing.
+                    Rectangle {
                         width: 14px;
+                        height: 100%;
+                        if track.muted: AlignedIcon {
+                            source: Icons.speaker-x-mark;
+                            tint: Theme.dim-text;
+                            icon-size: Theme.icon-size-sm;
+                            width: 100%;
+                            height: 100%;
+                        }
                     }
-                    AlignedIcon {
-                        source: Icons.lock;
-                        tint: track.locked ? Theme.text : Theme.soft-border;
-                        icon-size: Theme.icon-size-sm;
+                    Rectangle {
                         width: 14px;
+                        height: 100%;
+                        if track.locked: AlignedIcon {
+                            source: Icons.lock;
+                            tint: Theme.dim-text;
+                            icon-size: Theme.icon-size-sm;
+                            width: 100%;
+                            height: 100%;
+                        }
                     }
                 }
             }
