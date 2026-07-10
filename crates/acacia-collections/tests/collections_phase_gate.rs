@@ -18,7 +18,7 @@ use acacia_collections::{
 };
 use glam::Vec3;
 use rand::rngs::StdRng;
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 
 /// Deterministic seed used by every phase-gate test that needs an RNG. Re-using
 /// a single constant keeps reruns bit-for-bit identical across machines.
@@ -28,9 +28,9 @@ fn random_points(rng: &mut StdRng, n: usize, range: f32) -> Vec<Vec3> {
     (0..n)
         .map(|_| {
             Vec3::new(
-                rng.gen_range(-range..range),
-                rng.gen_range(-range..range),
-                rng.gen_range(-range..range),
+                rng.random_range(-range..range),
+                rng.random_range(-range..range),
+                rng.random_range(-range..range),
             )
         })
         .collect()
@@ -40,14 +40,14 @@ fn random_aabbs(rng: &mut StdRng, n: usize, world: f32, min_half: f32, max_half:
     (0..n)
         .map(|_| {
             let center = Vec3::new(
-                rng.gen_range(-world..world),
-                rng.gen_range(-world..world),
-                rng.gen_range(-world..world),
+                rng.random_range(-world..world),
+                rng.random_range(-world..world),
+                rng.random_range(-world..world),
             );
             let half = Vec3::new(
-                rng.gen_range(min_half..max_half),
-                rng.gen_range(min_half..max_half),
-                rng.gen_range(min_half..max_half),
+                rng.random_range(min_half..max_half),
+                rng.random_range(min_half..max_half),
+                rng.random_range(min_half..max_half),
             );
             Aabb::from_center_half_extents(center, half)
         })
@@ -320,11 +320,11 @@ fn integration_spatial_map_sphere_brute_force_parity() {
 
     for _ in 0..50 {
         let center = Vec3::new(
-            rng.gen_range(-500.0..500.0),
-            rng.gen_range(-500.0..500.0),
-            rng.gen_range(-500.0..500.0),
+            rng.random_range(-500.0..500.0),
+            rng.random_range(-500.0..500.0),
+            rng.random_range(-500.0..500.0),
         );
-        let radius: f32 = rng.gen_range(5.0..40.0);
+        let radius: f32 = rng.random_range(5.0..40.0);
         let mut got: Vec<usize> = map.query_sphere(center, radius).copied().collect();
         got.sort();
         let brute = brute_force_sphere_overlap(&entities, center, radius);
@@ -356,10 +356,10 @@ fn integration_bvh_tree_raycast_ordering() {
 
     let mut rng = StdRng::seed_from_u64(SEED);
     for _ in 0..100 {
-        let oy = rng.gen_range(-0.25..0.25);
-        let oz = rng.gen_range(-0.25..0.25);
-        let ox = rng.gen_range(-20.0..50.0);
-        let max = rng.gen_range(5.0..1100.0);
+        let oy = rng.random_range(-0.25..0.25);
+        let oz = rng.random_range(-0.25..0.25);
+        let ox = rng.random_range(-20.0..50.0);
+        let max = rng.random_range(5.0..1100.0);
         let origin = Vec3::new(ox, oy, oz);
 
         let hits: Vec<_> = tree.raycast(origin, Vec3::X, max).collect();

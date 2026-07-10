@@ -211,7 +211,7 @@ fn protect(
         let cipher = Aes256Gcm::new_from_slice(&protection.key)
             .map_err(|err| PersistenceError::InvalidData(err.to_string()))?;
         payload = cipher
-            .encrypt(Nonce::from_slice(&nonce), plaintext)
+            .encrypt(&Nonce::from(nonce), plaintext)
             .map_err(|err| PersistenceError::InvalidData(err.to_string()))?;
     }
 
@@ -227,7 +227,7 @@ fn protect(
     encoded.extend_from_slice(&payload);
 
     if flags & FLAG_HMAC != 0 {
-        let mut mac = <HmacSha256 as Mac>::new_from_slice(&protection.key)
+        let mut mac = <HmacSha256 as KeyInit>::new_from_slice(&protection.key)
             .map_err(|err| PersistenceError::InvalidData(err.to_string()))?;
         mac.update(&encoded);
         encoded.extend_from_slice(&mac.finalize().into_bytes());
@@ -275,7 +275,7 @@ fn unprotect(
             ));
         }
         let tag_offset = payload_offset + payload_len;
-        let mut mac = <HmacSha256 as Mac>::new_from_slice(&protection.key)
+        let mut mac = <HmacSha256 as KeyInit>::new_from_slice(&protection.key)
             .map_err(|err| PersistenceError::InvalidData(err.to_string()))?;
         mac.update(&encoded[..tag_offset]);
         mac.verify_slice(&encoded[tag_offset..])
@@ -291,8 +291,11 @@ fn unprotect(
         }
         let cipher = Aes256Gcm::new_from_slice(&protection.key)
             .map_err(|err| PersistenceError::InvalidData(err.to_string()))?;
+        let nonce = Nonce::try_from(nonce).map_err(|_| {
+            PersistenceError::InvalidData("persistence nonce length invalid".to_string())
+        })?;
         cipher
-            .decrypt(Nonce::from_slice(nonce), payload)
+            .decrypt(&nonce, payload)
             .map_err(|_| PersistenceError::InvalidData("persistence decrypt failed".to_string()))
     } else {
         Ok(payload.to_vec())

@@ -140,7 +140,10 @@ impl SettingsProvider for AudioConfig {
                             key: "buffer_size".to_string(),
                             label: "Buffer Size".to_string(),
                             field_type: SettingsFieldType::Int,
-                            tooltip: Some("Audio buffer size in samples".to_string()),
+                            tooltip: Some(
+                                "Requested audio callback size in frames; the device may clamp it"
+                                    .to_string(),
+                            ),
                             range: None,
                             variants: None,
                         },

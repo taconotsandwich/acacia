@@ -26,7 +26,7 @@ fn load_symbol<T: Copy>(
 ) -> Result<T, ScriptingError> {
     unsafe { library.symbol_value(symbol) }.map_err(|e| ScriptingError::FunctionNotFound {
         type_name: type_name.to_owned(),
-        method_name: format!("{method_name}: {e}"),
+        method_name: format!("{method_name}: {}", acacia_dylib::format_error_chain(&e)),
     })
 }
 
@@ -54,7 +54,7 @@ impl NativeAotRuntime {
         let library = unsafe {
             DynamicLibrary::load(lib_path).map_err(|e| ScriptingError::FunctionNotFound {
                 type_name: lib_path.display().to_string(),
-                method_name: format!("library load: {}", e),
+                method_name: format!("library load: {}", acacia_dylib::format_error_chain(&e)),
             })?
         };
 

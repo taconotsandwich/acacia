@@ -125,10 +125,14 @@ export component ViewportPanel inherits Rectangle {
                 height: 100%;
                 enabled: !EditorBridge.is-playing;
                 can-drop(event) => {
-                    event.mime-type == "application/x-acacia-asset"
+                    EditorBridge.asset-drag-id(event.data) != ""
+                        ? DragAction.copy : DragAction.none
                 }
                 dropped(event) => {
-                    EditorBridge.drop-asset-onto-viewport(event.data, event.position.x, event.position.y);
+                    EditorBridge.drop-asset-onto-viewport(
+                        EditorBridge.asset-drag-id(event.data),
+                        event.position.x, event.position.y);
+                    DragAction.copy
                 }
             }
 

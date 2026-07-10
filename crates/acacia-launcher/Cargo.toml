@@ -15,7 +15,7 @@ opener = { version = "=0.8.5", features = ["reveal"] }
 rfd = "=0.17.2"
 serde = { workspace = true }
 serde_json = { workspace = true }
-slint = { version = "=1.16.0", features = ["unstable-winit-030"] }
+slint = { version = "=1.17.1", features = ["unstable-winit-030"] }
 thiserror = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -28,4 +28,4 @@ trash = "=5.2.6"
 tempfile = { workspace = true }
 
 [build-dependencies]
-slint-build = "=1.16.0"
+slint-build = "=1.17.1"

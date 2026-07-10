@@ -12,12 +12,42 @@ use crate::{EditorBridge, MainWindow};
 use super::super::command_helpers::{merge_command_hints, run_command};
 use super::super::console::push_console_entry_synced;
 
+/// Marker prefix carried in an asset drag's plain-text payload. Slint 1.17
+/// made drag payloads opaque `data-transfer` values built and read host-side;
+/// this prefix replaces the pre-1.17 `application/x-acacia-asset` mime-type
+/// check with the same single constant marker.
+const ASSET_DRAG_MARKER: &str = "application/x-acacia-asset:";
+
+/// Build the `data-transfer` payload for an Assets-panel drag: the marker
+/// prefix plus the asset id, carried as plain text.
+pub(in crate::app) fn asset_drag_payload(asset_id: &str) -> slint::DataTransfer {
+    slint::DataTransfer::from(slint::SharedString::from(format!(
+        "{ASSET_DRAG_MARKER}{asset_id}"
+    )))
+}
+
+/// Extract the asset id from a hovering or dropped `data-transfer`, or ""
+/// when the transfer is not an acacia asset drag (e.g. a dock-tab panel drag
+/// or a payload from outside the editor).
+pub(in crate::app) fn asset_drag_id(data: &slint::DataTransfer) -> slint::SharedString {
+    data.plain_text()
+        .ok()
+        .and_then(|text| {
+            text.strip_prefix(ASSET_DRAG_MARKER)
+                .map(slint::SharedString::from)
+        })
+        .unwrap_or_default()
+}
+
 pub(super) fn wire_asset_world_actions(
     window: &MainWindow,
     host: &Rc<RefCell<EditorHost>>,
     renderer: &Rc<RefCell<ViewportRenderer>>,
 ) {
     let bridge = window.global::<EditorBridge>();
+
+    bridge.on_asset_drag_payload(|asset_id| asset_drag_payload(asset_id.as_str()));
+    bridge.on_asset_drag_id(|data| asset_drag_id(&data));
 
     bridge.on_instantiate_node_asset({
         let host = Rc::clone(host);
@@ -208,4 +238,23 @@ pub(super) fn wire_asset_world_actions(
             });
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asset_drag_payload_round_trips_through_slint_data_transfer() {
+        let payload = asset_drag_payload("asset-123");
+
+        assert_eq!(asset_drag_id(&payload).as_str(), "asset-123");
+    }
+
+    #[test]
+    fn asset_drag_id_rejects_unmarked_plain_text() {
+        let payload = slint::DataTransfer::from(slint::SharedString::from("asset-123"));
+
+        assert!(asset_drag_id(&payload).is_empty());
+    }
 }

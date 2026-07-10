@@ -8,6 +8,7 @@ use slint::{CloseRequestResponse, ComponentHandle, LogicalPosition, LogicalSize,
 use crate::dock::bind::DockState;
 use crate::{EditorBridge, FloatingPanelWindow, MainWindow};
 
+use super::asset_actions::{asset_drag_id, asset_drag_payload};
 use super::console::push_console_error;
 use super::dock_actions::with_dock_save;
 use super::floating_forwarders::wire_floating_action_forwarders;
@@ -123,6 +124,15 @@ fn show_floating_panel_inner(
     floating
         .global::<EditorBridge>()
         .on_layer_mask_bit_set(|raw_mask, bit| layer_mask_bit_set(raw_mask.as_str(), bit));
+    // Stateless asset drag-payload helpers, wired per window like
+    // layer-mask-bit-set: a floating Assets panel builds payloads and floating
+    // hierarchy/inspector drop targets read them via their own bridge instance.
+    floating
+        .global::<EditorBridge>()
+        .on_asset_drag_payload(|asset_id| asset_drag_payload(asset_id.as_str()));
+    floating
+        .global::<EditorBridge>()
+        .on_asset_drag_id(|data| asset_drag_id(&data));
     {
         let source = window.global::<EditorBridge>();
         let target = floating.global::<EditorBridge>();
