@@ -47,6 +47,9 @@ pub use fixed_blob::{blob_to_toml, toml_to_blob};
 
 pub use dynamic_field::{dynamic_binary_to_toml, dynamic_toml_to_binary};
 
-pub use array_element::{array_get_element, array_len, array_set_element, element_fixed_size};
+pub use array_element::{
+    array_get_element, array_insert_element, array_len, array_remove_element, array_set_element,
+    element_fixed_size,
+};
 
 pub use resource::FieldMapResource;

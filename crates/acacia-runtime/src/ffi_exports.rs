@@ -43,6 +43,8 @@ fn retain_script_blob_exports() {
         fn acacia_script_get_array_length();
         fn acacia_script_get_array_element();
         fn acacia_script_set_array_element();
+        fn acacia_script_list_insert_element();
+        fn acacia_script_list_remove_element();
         fn acacia_script_report_engine_access_fatal();
         fn acacia_script_overlay_begin();
         fn acacia_script_overlay_end();
@@ -58,6 +60,10 @@ fn retain_script_blob_exports() {
     retain_ffi_symbol(acacia_script_get_array_length as *const () as usize);
     retain_ffi_symbol(acacia_script_get_array_element as *const () as usize);
     retain_ffi_symbol(acacia_script_set_array_element as *const () as usize);
+    // The woven `List<T>` structural primitives (grow/shrink), also outside the
+    // bindgen API model, back `List<T>.Add` / `Insert` / `RemoveAt` / `Remove`.
+    retain_ffi_symbol(acacia_script_list_insert_element as *const () as usize);
+    retain_ffi_symbol(acacia_script_list_remove_element as *const () as usize);
     retain_ffi_symbol(acacia_script_report_engine_access_fatal as *const () as usize);
     retain_ffi_symbol(acacia_script_overlay_begin as *const () as usize);
     retain_ffi_symbol(acacia_script_overlay_end as *const () as usize);

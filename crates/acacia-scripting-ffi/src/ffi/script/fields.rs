@@ -94,6 +94,9 @@ pub use array::{
     acacia_script_set_array_element,
 };
 
+mod list;
+pub use list::{acacia_script_list_insert_element, acacia_script_list_remove_element};
+
 mod dynamic;
 pub use dynamic::{
     acacia_script_get_dynamic_field, acacia_script_get_dynamic_field_version,

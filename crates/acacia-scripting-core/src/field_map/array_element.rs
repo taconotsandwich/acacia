@@ -88,6 +88,40 @@ fn element_range(payload: &[u8], element_tag: u8, index: i32) -> Option<Range<us
     Some(pos..end)
 }
 
+/// Byte offset where element `index` begins, for `index` in `0..=count` (unlike
+/// [`element_range`], an offset of exactly `count` is valid and points at the end
+/// of the payload — the append boundary). `None` when the array is null, `index`
+/// is out of the inclusive range, or the payload is malformed before `index`.
+fn element_offset(payload: &[u8], element_tag: u8, index: i32) -> Option<usize> {
+    let count = array_len(payload)?;
+    if count < 0 || index < 0 || index > count {
+        return None;
+    }
+
+    let mut pos = 4usize;
+    for _ in 0..index {
+        let len = element_len_at(payload, element_tag, pos)?;
+        pos = pos.checked_add(len)?;
+        if pos > payload.len() {
+            return None;
+        }
+    }
+    Some(pos)
+}
+
+/// True when `element` is a well-formed standalone encoding for `element_tag`: a
+/// fixed-width tag's exact width, or a string tag's self-delimiting
+/// length-prefixed run with no trailing bytes. Unknown tags are never well-formed.
+fn element_is_well_formed(element_tag: u8, element: &[u8]) -> bool {
+    if let Some(size) = element_fixed_size(element_tag) {
+        element.len() == size
+    } else if element_tag == DYNAMIC_TAG_STRING {
+        element_len_at(element, element_tag, 0) == Some(element.len())
+    } else {
+        false
+    }
+}
+
 /// Copy the raw serialized bytes of element `index` out of `payload`. `None` for
 /// a null array, an out-of-range index, or a malformed payload — the FFI maps
 /// those to a null-reference / index-out-of-range signal for the managed caller.
@@ -110,21 +144,67 @@ pub fn array_set_element(
 ) -> Option<Vec<u8>> {
     let range = element_range(payload, element_tag, index)?;
 
-    if let Some(size) = element_fixed_size(element_tag) {
-        if new_element.len() != size {
-            return None;
-        }
-    } else if element_tag == DYNAMIC_TAG_STRING {
-        if element_len_at(new_element, element_tag, 0)? != new_element.len() {
-            return None;
-        }
-    } else {
+    if !element_is_well_formed(element_tag, new_element) {
         return None;
     }
 
     let mut out = Vec::with_capacity(payload.len() - range.len() + new_element.len());
     out.extend_from_slice(&payload[..range.start]);
     out.extend_from_slice(new_element);
+    out.extend_from_slice(&payload[range.end..]);
+    Some(out)
+}
+
+/// Build a new payload with `new_element` (already encoded for `element_tag`)
+/// inserted before element `index`, growing the count by one. `index` may be any
+/// value in `0..=count`; `index == count` appends. This is the native grow
+/// primitive behind the woven `List<T>.Add` / `List<T>.Insert` cutover — the same
+/// element codec as [`array_set_element`], only the count changes. `None` on a
+/// null collection, an out-of-range index (outside `0..=count`), or an ill-formed
+/// replacement, so a bad managed encode can never desynchronise the count from the
+/// bytes.
+pub fn array_insert_element(
+    payload: &[u8],
+    element_tag: u8,
+    index: i32,
+    new_element: &[u8],
+) -> Option<Vec<u8>> {
+    let count = array_len(payload)?;
+    if count < 0 {
+        // A null collection has no positions to insert into; the caller must
+        // materialise it with a whole-field assignment first.
+        return None;
+    }
+    if !element_is_well_formed(element_tag, new_element) {
+        return None;
+    }
+
+    let offset = element_offset(payload, element_tag, index)?;
+    let new_count = count.checked_add(1)?;
+
+    let mut out = Vec::with_capacity(payload.len() + new_element.len());
+    out.extend_from_slice(&new_count.to_le_bytes());
+    out.extend_from_slice(&payload[4..offset]);
+    out.extend_from_slice(new_element);
+    out.extend_from_slice(&payload[offset..]);
+    Some(out)
+}
+
+/// Build a new payload with element `index` removed, shrinking the count by one.
+/// This is the native shrink primitive behind the woven `List<T>.RemoveAt` /
+/// `List<T>.Remove` cutover. `None` on a null collection, an out-of-range index
+/// (outside `0..count`), or a payload malformed before `index`.
+pub fn array_remove_element(payload: &[u8], element_tag: u8, index: i32) -> Option<Vec<u8>> {
+    let count = array_len(payload)?;
+    if count < 0 {
+        return None;
+    }
+    let range = element_range(payload, element_tag, index)?;
+    let new_count = count.checked_sub(1)?;
+
+    let mut out = Vec::with_capacity(payload.len() - range.len());
+    out.extend_from_slice(&new_count.to_le_bytes());
+    out.extend_from_slice(&payload[4..range.start]);
     out.extend_from_slice(&payload[range.end..]);
     Some(out)
 }
@@ -254,5 +334,128 @@ mod tests {
             array_set_element(&payload, DYNAMIC_TAG_STRING, 1, &malformed),
             None
         );
+    }
+
+    #[test]
+    fn insert_grows_fixed_width_elements_at_every_boundary() {
+        let payload = i32_array(&[10, 20, 30]);
+        // Front, middle and append boundaries all shift the count and splice.
+        assert_eq!(
+            array_insert_element(&payload, DYNAMIC_TAG_I32, 0, &99i32.to_le_bytes()).unwrap(),
+            i32_array(&[99, 10, 20, 30])
+        );
+        assert_eq!(
+            array_insert_element(&payload, DYNAMIC_TAG_I32, 1, &99i32.to_le_bytes()).unwrap(),
+            i32_array(&[10, 99, 20, 30])
+        );
+        let appended =
+            array_insert_element(&payload, DYNAMIC_TAG_I32, 3, &99i32.to_le_bytes()).unwrap();
+        assert_eq!(appended, i32_array(&[10, 20, 30, 99]));
+        assert_eq!(array_len(&appended), Some(4));
+
+        // Growing an empty list is the append boundary at index 0.
+        assert_eq!(
+            array_insert_element(&i32_array(&[]), DYNAMIC_TAG_I32, 0, &7i32.to_le_bytes()).unwrap(),
+            i32_array(&[7])
+        );
+    }
+
+    #[test]
+    fn insert_rejects_out_of_range_null_and_malformed() {
+        let payload = i32_array(&[10, 20, 30]);
+        // Past the append boundary, negative, and a wrong-width element all fail.
+        assert_eq!(
+            array_insert_element(&payload, DYNAMIC_TAG_I32, 4, &0i32.to_le_bytes()),
+            None
+        );
+        assert_eq!(
+            array_insert_element(&payload, DYNAMIC_TAG_I32, -1, &0i32.to_le_bytes()),
+            None
+        );
+        assert_eq!(
+            array_insert_element(&payload, DYNAMIC_TAG_I32, 1, &[1, 2, 3]),
+            None
+        );
+        // A null collection cannot be inserted into.
+        assert_eq!(
+            array_insert_element(
+                &(-1i32).to_le_bytes(),
+                DYNAMIC_TAG_I32,
+                0,
+                &0i32.to_le_bytes()
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn insert_grows_variable_width_string_elements() {
+        let payload = string_array(&["a", "cc"]);
+        let inserted =
+            array_insert_element(&payload, DYNAMIC_TAG_STRING, 1, &string_element("bbb")).unwrap();
+        assert_eq!(inserted, string_array(&["a", "bbb", "cc"]));
+        // Every element is still walkable after the splice.
+        assert_eq!(
+            array_get_element(&inserted, DYNAMIC_TAG_STRING, 2),
+            Some(string_element("cc"))
+        );
+
+        // A string element whose prefix disagrees with its length is refused.
+        let mut malformed = 4i32.to_le_bytes().to_vec();
+        malformed.extend_from_slice(b"ab");
+        assert_eq!(
+            array_insert_element(&payload, DYNAMIC_TAG_STRING, 1, &malformed),
+            None
+        );
+    }
+
+    #[test]
+    fn remove_shrinks_fixed_width_elements() {
+        let payload = i32_array(&[10, 20, 30]);
+        assert_eq!(
+            array_remove_element(&payload, DYNAMIC_TAG_I32, 0).unwrap(),
+            i32_array(&[20, 30])
+        );
+        assert_eq!(
+            array_remove_element(&payload, DYNAMIC_TAG_I32, 1).unwrap(),
+            i32_array(&[10, 30])
+        );
+        let tail = array_remove_element(&payload, DYNAMIC_TAG_I32, 2).unwrap();
+        assert_eq!(tail, i32_array(&[10, 20]));
+        assert_eq!(array_len(&tail), Some(2));
+
+        // Removing the last element yields an empty (not null) collection.
+        assert_eq!(
+            array_remove_element(&i32_array(&[42]), DYNAMIC_TAG_I32, 0).unwrap(),
+            i32_array(&[])
+        );
+
+        // Out-of-range and null-collection removals fail.
+        assert_eq!(array_remove_element(&payload, DYNAMIC_TAG_I32, 3), None);
+        assert_eq!(array_remove_element(&payload, DYNAMIC_TAG_I32, -1), None);
+        assert_eq!(
+            array_remove_element(&(-1i32).to_le_bytes(), DYNAMIC_TAG_I32, 0),
+            None
+        );
+    }
+
+    #[test]
+    fn remove_shrinks_variable_width_string_elements() {
+        let payload = string_array(&["a", "bbb", "cc"]);
+        let removed = array_remove_element(&payload, DYNAMIC_TAG_STRING, 1).unwrap();
+        assert_eq!(removed, string_array(&["a", "cc"]));
+        assert_eq!(
+            array_get_element(&removed, DYNAMIC_TAG_STRING, 1),
+            Some(string_element("cc"))
+        );
+    }
+
+    #[test]
+    fn insert_then_remove_round_trips_the_payload() {
+        let payload = string_array(&["a", "cc"]);
+        let grown =
+            array_insert_element(&payload, DYNAMIC_TAG_STRING, 1, &string_element("bbb")).unwrap();
+        let shrunk = array_remove_element(&grown, DYNAMIC_TAG_STRING, 1).unwrap();
+        assert_eq!(shrunk, payload);
     }
 }

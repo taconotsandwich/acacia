@@ -2943,3 +2943,217 @@ fn attach_hydrates_and_reads_int_array_elements() {
 
     clear_world_ptr();
 }
+
+// --- Woven List<T> structural (grow/shrink) FFI ------------------------------
+
+/// Insert an already-encoded `i32` element at `index` (or `-1` to append).
+fn list_insert_i32(entity: FfiEntity, field: &str, index: i32, value: i32) -> StatusCode {
+    let data = value.to_le_bytes();
+    unsafe {
+        acacia_script_list_insert_element(
+            entity,
+            TYPE_ID,
+            field.as_ptr(),
+            field.len() as i32,
+            index,
+            DYNAMIC_TAG_I32,
+            data.as_ptr(),
+            data.len() as i32,
+        )
+    }
+}
+
+fn list_remove(entity: FfiEntity, field: &str, index: i32) -> StatusCode {
+    unsafe {
+        acacia_script_list_remove_element(
+            entity,
+            TYPE_ID,
+            field.as_ptr(),
+            field.len() as i32,
+            index,
+            DYNAMIC_TAG_I32,
+        )
+    }
+}
+
+#[test]
+fn list_insert_grows_and_restamps() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    seed_dynamic_payload(entity, "Values", &i32_array_payload(&[10, 20, 30]));
+
+    let before = world
+        .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
+        .and_then(|f| f.get_version(TYPE_ID.0, "Values"))
+        .unwrap();
+
+    // Insert in the middle shifts the tail and grows the count.
+    assert_eq!(list_insert_i32(entity, "Values", 1, 99), StatusCode::Ok);
+    assert_eq!(get_array_length(entity, "Values"), (StatusCode::Ok, 4));
+    assert_eq!(
+        get_array_element(entity, "Values", 1, DYNAMIC_TAG_I32).1,
+        99i32.to_le_bytes().to_vec()
+    );
+    assert_eq!(
+        get_array_element(entity, "Values", 2, DYNAMIC_TAG_I32).1,
+        20i32.to_le_bytes().to_vec()
+    );
+
+    // The append sentinel (-1) adds at the end (List<T>.Add).
+    assert_eq!(list_insert_i32(entity, "Values", -1, 77), StatusCode::Ok);
+    assert_eq!(get_array_length(entity, "Values"), (StatusCode::Ok, 5));
+    assert_eq!(
+        get_array_element(entity, "Values", 4, DYNAMIC_TAG_I32).1,
+        77i32.to_le_bytes().to_vec()
+    );
+
+    let after = world
+        .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
+        .and_then(|f| f.get_version(TYPE_ID.0, "Values"))
+        .unwrap();
+    assert!(after > before, "a structural insert must restamp the field");
+
+    clear_world_ptr();
+}
+
+#[test]
+fn list_remove_shrinks_and_restamps() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    seed_dynamic_payload(entity, "Values", &i32_array_payload(&[10, 20, 30]));
+
+    assert_eq!(list_remove(entity, "Values", 1), StatusCode::Ok);
+    assert_eq!(get_array_length(entity, "Values"), (StatusCode::Ok, 2));
+    assert_eq!(
+        get_array_element(entity, "Values", 0, DYNAMIC_TAG_I32).1,
+        10i32.to_le_bytes().to_vec()
+    );
+    assert_eq!(
+        get_array_element(entity, "Values", 1, DYNAMIC_TAG_I32).1,
+        30i32.to_le_bytes().to_vec()
+    );
+
+    // Removing to empty leaves a present (non-null) empty list.
+    assert_eq!(list_remove(entity, "Values", 0), StatusCode::Ok);
+    assert_eq!(list_remove(entity, "Values", 0), StatusCode::Ok);
+    assert_eq!(get_array_length(entity, "Values"), (StatusCode::Ok, 0));
+
+    clear_world_ptr();
+}
+
+#[test]
+fn list_structural_ops_reject_null_and_out_of_range() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    // Absent field: inserting/removing through a null list is a null reference.
+    assert_eq!(
+        list_insert_i32(entity, "Values", 0, 1),
+        StatusCode::ComponentNotFound
+    );
+    assert_eq!(
+        list_remove(entity, "Values", 0),
+        StatusCode::ComponentNotFound
+    );
+
+    // Stored null collection reads the same way.
+    seed_dynamic_payload(entity, "Values", &(-1i32).to_le_bytes());
+    assert_eq!(
+        list_insert_i32(entity, "Values", 0, 1),
+        StatusCode::ComponentNotFound
+    );
+
+    // Present list: an index past the append boundary / count is out of range.
+    seed_dynamic_payload(entity, "Values", &i32_array_payload(&[10, 20]));
+    assert_eq!(
+        list_insert_i32(entity, "Values", 3, 1),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        list_remove(entity, "Values", 2),
+        StatusCode::InvalidArgument
+    );
+    // The append boundary itself (index == count) is valid.
+    assert_eq!(list_insert_i32(entity, "Values", 2, 1), StatusCode::Ok);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_hydrates_toml_list_and_grows_it() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    // A List<int> field. The dynamic TOML->binary seed is byte-identical to an
+    // array's (Array | List share one wire format), so an existing authored
+    // `.node` needs no migration to drive the woven list.
+    let values_field = DynamicFieldEntry {
+        kind: DynamicFieldKind::List,
+        element_tag: DYNAMIC_TAG_I32,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Values".to_string(),
+    };
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![values_field],
+    }]));
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    let mut pending = PendingScriptFields::default();
+    pending
+        .scripts
+        .insert("TestScript".to_string(), b"Values = [1, 2]\n".to_vec());
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    world.add_component(acacia_core::Entity::from(entity), pending);
+
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    // The TOML-authored list seeds present (length 2), then grows and shrinks
+    // through the same native payload the element accessors read.
+    assert_eq!(get_array_length(entity, "Values"), (StatusCode::Ok, 2));
+    assert_eq!(list_insert_i32(entity, "Values", -1, 3), StatusCode::Ok);
+    assert_eq!(get_array_length(entity, "Values"), (StatusCode::Ok, 3));
+    assert_eq!(
+        get_array_element(entity, "Values", 2, DYNAMIC_TAG_I32).1,
+        3i32.to_le_bytes().to_vec()
+    );
+    assert_eq!(list_remove(entity, "Values", 0), StatusCode::Ok);
+    assert_eq!(
+        get_array_element(entity, "Values", 0, DYNAMIC_TAG_I32).1,
+        2i32.to_le_bytes().to_vec()
+    );
+
+    clear_world_ptr();
+}

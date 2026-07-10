@@ -31,8 +31,8 @@ use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, StatusCode};
 use super::ensure_dynamic_script_fields;
 
 /// Decode the field name argument, which callers have already checked is a
-/// non-null pointer to `len` bytes.
-unsafe fn field_name_from_raw(ptr: *const u8, len: i32) -> Result<String, StatusCode> {
+/// non-null pointer to `len` bytes. Shared with the sibling `list` structural FFI.
+pub(super) unsafe fn field_name_from_raw(ptr: *const u8, len: i32) -> Result<String, StatusCode> {
     match std::str::from_utf8(unsafe { std::slice::from_raw_parts(ptr, len as usize) }) {
         Ok(s) => Ok(s.to_owned()),
         Err(_) => {
@@ -46,7 +46,8 @@ unsafe fn field_name_from_raw(ptr: *const u8, len: i32) -> Result<String, Status
 /// the resolved [`ScriptTypeId`]. On failure the error buffer is set and the
 /// hard-access status (`EntityDead` / `ScriptNotFound`) is returned so the
 /// managed side raises the same access exception its blob accessors raise.
-fn resolve_attached_script(
+/// Shared with the sibling `list` structural FFI.
+pub(super) fn resolve_attached_script(
     world: &acacia_ecs::World,
     entity: FfiEntity,
     type_id: FfiScriptTypeId,

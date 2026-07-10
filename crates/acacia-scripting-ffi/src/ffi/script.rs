@@ -15,6 +15,7 @@ pub use fatal::acacia_script_report_engine_access_fatal;
 pub use fields::{
     acacia_field_map_load, acacia_script_get_array_element, acacia_script_get_array_length,
     acacia_script_get_dynamic_field, acacia_script_get_dynamic_field_version,
+    acacia_script_list_insert_element, acacia_script_list_remove_element,
     acacia_script_register_field_blob, acacia_script_set_array_element,
     acacia_script_set_dynamic_field,
 };
