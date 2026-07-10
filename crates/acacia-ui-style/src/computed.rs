@@ -1,7 +1,7 @@
 use crate::property::{
-    AlignItems, BoxShadow, Color, Corners, Cursor, Display, FlexDirection, FlexWrap, GridLine,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow, PointerEvents, Position,
-    Sides, TextAlign, TrackSize, Transition, Visibility,
+    AlignItems, BorderImage, BoxShadow, Color, Corners, Cursor, Display, FlexDirection, FlexWrap,
+    GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow, PointerEvents,
+    Position, Sides, TextAlign, TrackSize, Transition, Visibility,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -59,6 +59,8 @@ pub struct ComputedStyle {
     pub transition: Vec<Transition>,
     pub background_image: String,
     pub box_shadow: Vec<BoxShadow>,
+    /// CSS `border-image` (nine-slice). `source` empty when unset.
+    pub border_image: BorderImage,
 }
 
 impl Default for ComputedStyle {
@@ -114,6 +116,7 @@ impl Default for ComputedStyle {
             transition: Vec::new(),
             background_image: String::new(),
             box_shadow: Vec::new(),
+            border_image: BorderImage::default(),
         }
     }
 }

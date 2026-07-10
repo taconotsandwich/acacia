@@ -288,5 +288,70 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
         CssProperty::Transition(v) => style.transition = v.clone(),
         CssProperty::BackgroundImage(v) => style.background_image = v.clone(),
         CssProperty::BoxShadow(v) => style.box_shadow = v.clone(),
+
+        CssProperty::BorderImageSource(v) => style.border_image.source = v.clone(),
+        CssProperty::BorderImageSlice(sides, fill) => {
+            style.border_image.slice = sides.clone();
+            style.border_image.fill = *fill;
+        }
+        CssProperty::BorderImageWidth(sides) => style.border_image.width = sides.clone(),
+        // `border-image-repeat` is accepted for authoring compatibility but only
+        // stretch is honored in v1, so it maps to nothing.
+        CssProperty::BorderImageRepeat => {}
+        CssProperty::BorderImage(v) => style.border_image = v.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::property::{BorderImageSliceValue, BorderImageWidthValue, Sides};
+
+    #[test]
+    fn border_image_longhands_flow_into_computed_style() {
+        let mut style = ComputedStyle::default();
+        apply_property(
+            &mut style,
+            &CssProperty::BorderImageSource("ui/panel.png".to_string()),
+        );
+        apply_property(
+            &mut style,
+            &CssProperty::BorderImageSlice(Sides::all(BorderImageSliceValue::Number(16.0)), true),
+        );
+        apply_property(
+            &mut style,
+            &CssProperty::BorderImageWidth(Sides::all(BorderImageWidthValue::Px(12.0))),
+        );
+
+        assert_eq!(style.border_image.source, "ui/panel.png");
+        assert!(style.border_image.fill);
+        assert_eq!(
+            style.border_image.slice.top,
+            BorderImageSliceValue::Number(16.0)
+        );
+        assert_eq!(
+            style.border_image.width.left,
+            BorderImageWidthValue::Px(12.0)
+        );
+    }
+
+    #[test]
+    fn border_image_shorthand_replaces_whole_struct() {
+        let mut style = ComputedStyle::default();
+        // A prior longhand that the shorthand should reset.
+        apply_property(
+            &mut style,
+            &CssProperty::BorderImageWidth(Sides::all(BorderImageWidthValue::Px(99.0))),
+        );
+        let bi = crate::property::BorderImage {
+            source: "ui/frame.png".to_string(),
+            slice: Sides::all(BorderImageSliceValue::Number(8.0)),
+            ..Default::default()
+        };
+        apply_property(&mut style, &CssProperty::BorderImage(bi));
+
+        assert_eq!(style.border_image.source, "ui/frame.png");
+        // width reset back to initial `auto`, not the earlier 99px.
+        assert_eq!(style.border_image.width.top, BorderImageWidthValue::Auto);
     }
 }

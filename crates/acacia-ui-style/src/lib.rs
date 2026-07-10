@@ -13,9 +13,10 @@ pub use parser::{
     Declaration, StyleParseError, StyleRule, Stylesheet,
 };
 pub use property::{
-    AlignItems, BoxShadow, Color, Corners, CssProperty, Cursor, Display, FlexDirection, FlexWrap,
-    GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow, PointerEvents,
-    Position, Sides, TextAlign, TimingFunction, TrackSize, Transition, Visibility,
+    AlignItems, BorderImage, BorderImageSliceValue, BorderImageWidthValue, BoxShadow, Color,
+    Corners, CssProperty, Cursor, Display, FlexDirection, FlexWrap, GridLine, JustifyContent,
+    LengthPercentage, LengthPercentageAuto, Overflow, PointerEvents, Position, Sides, TextAlign,
+    TimingFunction, TrackSize, Transition, Visibility,
 };
 pub use pseudo::PseudoState;
 pub use selector::DomAccess;

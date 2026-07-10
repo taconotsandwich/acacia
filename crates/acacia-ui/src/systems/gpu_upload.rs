@@ -4,8 +4,8 @@ use acacia_ecs::{Resource, World};
 use acacia_image::Image;
 use acacia_loader::AssetServer;
 use acacia_ui_paint::{
-    BatchKind, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiPipelineRes,
-    UiScreenCameraDrawList, UiTextInstance, UiWorldSpaceDrawList,
+    BatchKind, NineSliceSource, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiOverlayDrawList,
+    UiPipelineRes, UiScreenCameraDrawList, UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_text::GlyphAtlas;
 use acacia_window::PRIMARY_WINDOW_ID;
@@ -471,7 +471,7 @@ fn resolve_ui_image_instances_in_place(
     sprite_uvs: &HashMap<String, ResolvedUiImage>,
     instances: &mut [UiTextInstance],
 ) {
-    for batch in &draw_list.batches {
+    for (idx, batch) in draw_list.batches.iter().enumerate() {
         if batch.kind != BatchKind::Image || batch.instance_count == 0 {
             continue;
         }
@@ -485,9 +485,82 @@ fn resolve_ui_image_instances_in_place(
         let end = start
             .saturating_add(batch.instance_count as usize)
             .min(instances.len());
+
+        // Nine-slice batches carry exactly nine instances; map each to its
+        // source sub-rect. Anything else (a plain full-image quad) takes the
+        // resolved atlas rect directly.
+        if let Some(source) = draw_list.nine_slice.get(&idx) {
+            if end - start == 9 {
+                let uvs = nine_slice_instance_uvs(*resolved, source);
+                for (instance, (uv_min, uv_max)) in instances[start..end].iter_mut().zip(uvs.iter())
+                {
+                    instance.uv_min = *uv_min;
+                    instance.uv_max = *uv_max;
+                }
+                continue;
+            }
+        }
+
         for instance in &mut instances[start..end] {
             instance.uv_min = resolved.uv_min;
             instance.uv_max = resolved.uv_max;
         }
     }
+}
+
+/// Compute per-instance source UV sub-rects for a nine-slice image batch.
+///
+/// Returns nine `(uv_min, uv_max)` pairs in row-major order (top-left …
+/// bottom-right), each mapped into the resolved atlas rect. Slice insets are
+/// converted to source fractions (percentages directly; pixels via the source's
+/// natural size in `resolved.size_px`) and clamped so opposite insets never
+/// overlap, mirroring the destination-side reduction rule.
+pub(super) fn nine_slice_instance_uvs(
+    resolved: ResolvedUiImage,
+    source: &NineSliceSource,
+) -> [([f32; 2], [f32; 2]); 9] {
+    let frac = |value: f32, percent: bool, dim: f32| -> f32 {
+        let f = if percent {
+            value / 100.0
+        } else if dim > 0.0 {
+            value / dim
+        } else {
+            0.0
+        };
+        f.clamp(0.0, 1.0)
+    };
+    let ft = frac(source.slices[0], source.percent[0], resolved.size_px[1]);
+    let fr = frac(source.slices[1], source.percent[1], resolved.size_px[0]);
+    let fb = frac(source.slices[2], source.percent[2], resolved.size_px[1]);
+    let fl = frac(source.slices[3], source.percent[3], resolved.size_px[0]);
+
+    let shrink = |a: f32, b: f32| -> (f32, f32) {
+        let sum = a + b;
+        if sum > 1.0 {
+            (a / sum, b / sum)
+        } else {
+            (a, b)
+        }
+    };
+    let (fl, fr) = shrink(fl, fr);
+    let (ft, fb) = shrink(ft, fb);
+
+    // Local column/row boundary fractions in [0, 1].
+    let cx = [0.0, fl, 1.0 - fr, 1.0];
+    let ry = [0.0, ft, 1.0 - fb, 1.0];
+
+    let ax = |t: f32| resolved.uv_min[0] + (resolved.uv_max[0] - resolved.uv_min[0]) * t;
+    let ay = |t: f32| resolved.uv_min[1] + (resolved.uv_max[1] - resolved.uv_min[1]) * t;
+
+    let mut out = [([0.0, 0.0], [0.0, 0.0]); 9];
+    for row in 0..3 {
+        for col in 0..3 {
+            let i = row * 3 + col;
+            out[i] = (
+                [ax(cx[col]), ay(ry[row])],
+                [ax(cx[col + 1]), ay(ry[row + 1])],
+            );
+        }
+    }
+    out
 }

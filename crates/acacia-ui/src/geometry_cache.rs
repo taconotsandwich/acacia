@@ -1,6 +1,19 @@
 use std::collections::HashMap;
 
-use acacia_ui_paint::{UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
+use acacia_ui_paint::{
+    NineSliceSource, UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance,
+};
+
+/// A nine-slice (`border-image`) draw: nine destination quads in row-major order
+/// sharing one source image `key`, plus the source-space slice descriptor. The
+/// destination rects are final; the source UV sub-rects are finalized at GPU
+/// upload from `source` and the resolved atlas rect.
+#[derive(Debug, Clone)]
+pub struct NineSliceGeometry {
+    pub key: String,
+    pub source: NineSliceSource,
+    pub quads: [UiTextInstance; 9],
+}
 
 /// Cached rendered geometry for a single DOM node.
 ///
@@ -11,6 +24,7 @@ pub struct NodeGeometry {
     pub shadows: Vec<UiShadowInstance>,
     pub rects: Vec<UiRectInstance>,
     pub images: Vec<UiImageInstance>,
+    pub nine_slices: Vec<NineSliceGeometry>,
     pub text: Vec<UiTextInstance>,
 }
 
@@ -46,6 +60,17 @@ impl NodeGeometry {
                 i
             })
             .collect();
+        let nine_slices = self
+            .nine_slices
+            .iter()
+            .map(|ns| {
+                let mut ns = ns.clone();
+                for q in &mut ns.quads {
+                    q.color[3] *= opacity;
+                }
+                ns
+            })
+            .collect();
         let text = self
             .text
             .iter()
@@ -59,6 +84,7 @@ impl NodeGeometry {
             shadows,
             rects,
             images,
+            nine_slices,
             text,
         }
     }
@@ -177,6 +203,7 @@ mod tests {
                     color: [1.0, 1.0, 1.0, 1.0],
                 },
             }],
+            nine_slices: Vec::new(),
             text: vec![UiTextInstance {
                 position: [10.0, 10.0],
                 size: [8.0, 12.0],

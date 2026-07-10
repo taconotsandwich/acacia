@@ -464,6 +464,16 @@ fn parse_property<'i, 't>(
         "background-image" => parse_background_image(input).map(CssProperty::BackgroundImage),
         "box-shadow" => parse_box_shadow(input).map(CssProperty::BoxShadow),
 
+        "border-image" => parse_border_image_shorthand(input).map(CssProperty::BorderImage),
+        "border-image-source" => parse_background_image(input).map(CssProperty::BorderImageSource),
+        "border-image-slice" => {
+            parse_border_image_slice(input).map(|(s, f)| CssProperty::BorderImageSlice(s, f))
+        }
+        "border-image-width" => parse_border_image_width(input).map(CssProperty::BorderImageWidth),
+        "border-image-repeat" => {
+            parse_border_image_repeat(input).map(|()| CssProperty::BorderImageRepeat)
+        }
+
         _ => return Err(PropertyError::Unknown),
     };
     parsed.map_err(|()| PropertyError::UnsupportedValue)
@@ -983,6 +993,213 @@ fn parse_border_color_shorthand<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Cs
     Ok(CssProperty::BorderColor(t, r, b, l))
 }
 
+// ---------------------------------------------------------------------------
+// border-image (nine-slice)
+// ---------------------------------------------------------------------------
+
+fn parse_border_image_slice_value<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<BorderImageSliceValue, ()> {
+    if let Ok(pct) = input.try_parse(|i| i.expect_percentage()) {
+        return Ok(BorderImageSliceValue::Percent(pct * 100.0));
+    }
+    let n = input.expect_number().map_err(|_| ())?;
+    Ok(BorderImageSliceValue::Number(n))
+}
+
+fn sides_from_four<T>((t, r, b, l): (T, T, T, T)) -> Sides<T> {
+    Sides {
+        top: t,
+        right: r,
+        bottom: b,
+        left: l,
+    }
+}
+
+/// `border-image-slice`: 1-4 numbers/percentages plus an optional `fill` keyword
+/// (which may appear before or after the values).
+fn parse_border_image_slice<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<(Sides<BorderImageSliceValue>, bool), ()> {
+    let mut fill = input.try_parse(|i| i.expect_ident_matching("fill")).is_ok();
+    let mut values = Vec::with_capacity(4);
+    for _ in 0..4 {
+        match input.try_parse(parse_border_image_slice_value) {
+            Ok(v) => values.push(v),
+            Err(()) => break,
+        }
+    }
+    if !fill {
+        fill = input.try_parse(|i| i.expect_ident_matching("fill")).is_ok();
+    }
+    if values.is_empty() {
+        return Err(());
+    }
+    Ok((sides_from_four(expand_four(values)?), fill))
+}
+
+fn parse_border_image_width_value<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<BorderImageWidthValue, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(BorderImageWidthValue::Auto);
+    }
+    let token = input.next().map_err(|_| ())?;
+    match *token {
+        Token::Dimension {
+            value, ref unit, ..
+        } if unit.eq_ignore_ascii_case("px") => Ok(BorderImageWidthValue::Px(value)),
+        Token::Number { value, .. } => Ok(BorderImageWidthValue::Number(value)),
+        _ => Err(()),
+    }
+}
+
+/// `border-image-width`: 1-4 of `<length-px> | <number> | auto`. Percentages are
+/// not honored in v1.
+fn parse_border_image_width<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<Sides<BorderImageWidthValue>, ()> {
+    let mut values = Vec::with_capacity(4);
+    for _ in 0..4 {
+        match input.try_parse(parse_border_image_width_value) {
+            Ok(v) => values.push(v),
+            Err(()) => break,
+        }
+    }
+    if values.is_empty() {
+        return Err(());
+    }
+    Ok(sides_from_four(expand_four(values)?))
+}
+
+/// `border-image-repeat`: accepted for authoring compatibility (1-2 keywords),
+/// but only stretch is honored, so nothing is stored.
+fn parse_border_image_repeat<'i, 't>(input: &mut Parser<'i, 't>) -> Result<(), ()> {
+    let mut count = 0;
+    for _ in 0..2 {
+        let parsed = input.try_parse(|i| {
+            let ident = i.expect_ident().map_err(|_| ())?;
+            match ident.as_ref() {
+                "stretch" | "repeat" | "round" | "space" => Ok(()),
+                _ => Err(()),
+            }
+        });
+        if parsed.is_ok() {
+            count += 1;
+        } else {
+            break;
+        }
+    }
+    if count == 0 {
+        Err(())
+    } else {
+        Ok(())
+    }
+}
+
+/// `border-image-outset`: parsed and ignored (v1 has no outset).
+fn parse_border_image_outset_ignore<'i, 't>(input: &mut Parser<'i, 't>) -> Result<(), ()> {
+    let mut count = 0;
+    for _ in 0..4 {
+        let ok = input
+            .try_parse(|i| {
+                let t = i.next().map_err(|_| ())?;
+                match *t {
+                    Token::Dimension { ref unit, .. } if unit.eq_ignore_ascii_case("px") => Ok(()),
+                    Token::Number { .. } => Ok(()),
+                    _ => Err(()),
+                }
+            })
+            .is_ok();
+        if ok {
+            count += 1;
+        } else {
+            break;
+        }
+    }
+    if count == 0 {
+        Err(())
+    } else {
+        Ok(())
+    }
+}
+
+/// The slice component of the `border-image` shorthand, plus an optional
+/// `/ <width> [/ <outset>]` tail. The outset is parsed and discarded.
+#[allow(clippy::type_complexity)]
+fn parse_border_image_slice_group<'i, 't>(
+    input: &mut Parser<'i, 't>,
+) -> Result<
+    (
+        (Sides<BorderImageSliceValue>, bool),
+        Option<Sides<BorderImageWidthValue>>,
+    ),
+    (),
+> {
+    let slice = parse_border_image_slice(input)?;
+    let mut width = None;
+    if input.try_parse(|i| i.expect_delim('/')).is_ok() {
+        width = input.try_parse(parse_border_image_width).ok();
+        if input.try_parse(|i| i.expect_delim('/')).is_ok() {
+            let _ = input.try_parse(parse_border_image_outset_ignore);
+        }
+    }
+    Ok((slice, width))
+}
+
+/// `border-image` shorthand: `<source> || <slice> [ / <width> [ / <outset> ] ] ||
+/// <repeat>`, components in any order. Unspecified sub-properties reset to their
+/// initial values, per CSS shorthand semantics.
+fn parse_border_image_shorthand<'i, 't>(input: &mut Parser<'i, 't>) -> Result<BorderImage, ()> {
+    let mut source: Option<String> = None;
+    let mut slice: Option<(Sides<BorderImageSliceValue>, bool)> = None;
+    let mut width: Option<Sides<BorderImageWidthValue>> = None;
+    let mut saw_repeat = false;
+
+    let mut progressed = true;
+    while progressed {
+        progressed = false;
+        if source.is_none() {
+            if let Ok(s) = input.try_parse(parse_background_image) {
+                source = Some(s);
+                progressed = true;
+                continue;
+            }
+        }
+        if slice.is_none() {
+            if let Ok((s, w)) = input.try_parse(parse_border_image_slice_group) {
+                slice = Some(s);
+                if w.is_some() {
+                    width = w;
+                }
+                progressed = true;
+                continue;
+            }
+        }
+        if !saw_repeat && input.try_parse(parse_border_image_repeat).is_ok() {
+            saw_repeat = true;
+            progressed = true;
+        }
+    }
+
+    if source.is_none() && slice.is_none() && width.is_none() && !saw_repeat {
+        return Err(());
+    }
+
+    let mut bi = BorderImage::default();
+    if let Some(s) = source {
+        bi.source = s;
+    }
+    if let Some((sl, fill)) = slice {
+        bi.slice = sl;
+        bi.fill = fill;
+    }
+    if let Some(w) = width {
+        bi.width = w;
+    }
+    Ok(bi)
+}
+
 /// Expand 1-4 values to (top, right, bottom, left) per CSS shorthand rules.
 fn expand_four<T: Copy>(values: Vec<T>) -> Result<(T, T, T, T), ()> {
     match values.len() {
@@ -1462,6 +1679,157 @@ mod tests {
                 }
             }
             other => panic!("expected BorderColor, got {other:?}"),
+        }
+    }
+
+    fn single_property(css: &str) -> CssProperty {
+        let sheet = parse_stylesheet(css).unwrap();
+        sheet.rules[0].declarations[0].property.clone()
+    }
+
+    #[test]
+    fn parse_border_image_slice_single_number_fills_all_sides() {
+        match single_property(".x { border-image-slice: 30; }") {
+            CssProperty::BorderImageSlice(sides, fill) => {
+                assert!(!fill);
+                for v in [sides.top, sides.right, sides.bottom, sides.left] {
+                    assert_eq!(v, BorderImageSliceValue::Number(30.0));
+                }
+            }
+            other => panic!("expected BorderImageSlice, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_border_image_slice_percent_and_fill() {
+        match single_property(".x { border-image-slice: 25% fill; }") {
+            CssProperty::BorderImageSlice(sides, fill) => {
+                assert!(fill);
+                assert_eq!(sides.top, BorderImageSliceValue::Percent(25.0));
+            }
+            other => panic!("expected BorderImageSlice, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_border_image_slice_fill_before_values() {
+        match single_property(".x { border-image-slice: fill 10 20; }") {
+            CssProperty::BorderImageSlice(sides, fill) => {
+                assert!(fill);
+                assert_eq!(sides.top, BorderImageSliceValue::Number(10.0));
+                assert_eq!(sides.right, BorderImageSliceValue::Number(20.0));
+                assert_eq!(sides.bottom, BorderImageSliceValue::Number(10.0));
+                assert_eq!(sides.left, BorderImageSliceValue::Number(20.0));
+            }
+            other => panic!("expected BorderImageSlice, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_border_image_slice_four_values() {
+        match single_property(".x { border-image-slice: 1 2 3 4; }") {
+            CssProperty::BorderImageSlice(sides, _) => {
+                assert_eq!(sides.top, BorderImageSliceValue::Number(1.0));
+                assert_eq!(sides.right, BorderImageSliceValue::Number(2.0));
+                assert_eq!(sides.bottom, BorderImageSliceValue::Number(3.0));
+                assert_eq!(sides.left, BorderImageSliceValue::Number(4.0));
+            }
+            other => panic!("expected BorderImageSlice, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_border_image_width_px_number_auto() {
+        match single_property(".x { border-image-width: 8px 2 auto 4px; }") {
+            CssProperty::BorderImageWidth(sides) => {
+                assert_eq!(sides.top, BorderImageWidthValue::Px(8.0));
+                assert_eq!(sides.right, BorderImageWidthValue::Number(2.0));
+                assert_eq!(sides.bottom, BorderImageWidthValue::Auto);
+                assert_eq!(sides.left, BorderImageWidthValue::Px(4.0));
+            }
+            other => panic!("expected BorderImageWidth, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_border_image_source_url_and_none() {
+        match single_property(".x { border-image-source: url(\"ui/panel.png\"); }") {
+            CssProperty::BorderImageSource(s) => assert_eq!(s, "ui/panel.png"),
+            other => panic!("expected BorderImageSource, got {other:?}"),
+        }
+        match single_property(".x { border-image-source: none; }") {
+            CssProperty::BorderImageSource(s) => assert!(s.is_empty()),
+            other => panic!("expected BorderImageSource, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_border_image_repeat_accepted_not_dropped() {
+        // `border-image-repeat` must parse (not surface as a diagnostic) even
+        // though only stretch is honored.
+        let (sheet, diags) =
+            parse_stylesheet_with_diagnostics(".x { border-image-repeat: round space; }");
+        assert!(diags.is_empty(), "unexpected diagnostics: {diags:?}");
+        assert!(matches!(
+            sheet.rules[0].declarations[0].property,
+            CssProperty::BorderImageRepeat
+        ));
+    }
+
+    #[test]
+    fn parse_border_image_shorthand_source_slice_fill() {
+        match single_property(".x { border-image: url(\"ui/frame.png\") 30 fill; }") {
+            CssProperty::BorderImage(bi) => {
+                assert_eq!(bi.source, "ui/frame.png");
+                assert!(bi.fill);
+                assert_eq!(bi.slice.top, BorderImageSliceValue::Number(30.0));
+                // width unspecified -> initial `auto`.
+                assert_eq!(bi.width.top, BorderImageWidthValue::Auto);
+            }
+            other => panic!("expected BorderImage, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_border_image_shorthand_slice_slash_width() {
+        match single_property(".x { border-image: url(\"f.png\") 12 24 / 6px 8px; }") {
+            CssProperty::BorderImage(bi) => {
+                assert_eq!(bi.slice.top, BorderImageSliceValue::Number(12.0));
+                assert_eq!(bi.slice.right, BorderImageSliceValue::Number(24.0));
+                assert_eq!(bi.width.top, BorderImageWidthValue::Px(6.0));
+                assert_eq!(bi.width.right, BorderImageWidthValue::Px(8.0));
+            }
+            other => panic!("expected BorderImage, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_border_image_shorthand_with_outset_and_repeat_ignored() {
+        // outset (`/ 4`) and repeat (`round`) parse but do not error.
+        match single_property(".x { border-image: url(\"f.png\") 30 fill / 30px / 4 round; }") {
+            CssProperty::BorderImage(bi) => {
+                assert!(bi.fill);
+                assert_eq!(bi.width.top, BorderImageWidthValue::Px(30.0));
+            }
+            other => panic!("expected BorderImage, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn border_image_is_not_reported_as_unknown_property() {
+        // W13 regression guard: border-image longhands/shorthand now parse and
+        // must not surface as unknown-property diagnostics.
+        for css in [
+            ".x { border-image-source: url(\"a.png\"); }",
+            ".x { border-image-slice: 10 fill; }",
+            ".x { border-image-width: 4px; }",
+            ".x { border-image: url(\"a.png\") 10 fill; }",
+        ] {
+            let (_sheet, diags) = parse_stylesheet_with_diagnostics(css);
+            assert!(
+                diags.is_empty(),
+                "unexpected diagnostics for {css:?}: {diags:?}"
+            );
         }
     }
 

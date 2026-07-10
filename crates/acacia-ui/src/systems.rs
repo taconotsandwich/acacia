@@ -51,6 +51,8 @@ pub use canvas_sync::{
     build_canvas_state_from_doc, replace_canvas_state_document, ui_canvas_sync_system,
 };
 #[cfg(test)]
+use gpu_upload::nine_slice_instance_uvs;
+#[cfg(test)]
 use gpu_upload::{resolved_ui_image_instances_into, ui_image_keys_into};
 pub use gpu_upload::{ui_gpu_upload_system, ui_gpu_upload_with_device};
 #[cfg(test)]
@@ -66,9 +68,9 @@ use layout::{
 };
 #[cfg(test)]
 use layout::{canvas_viewport_size, text_measure_key, width_bucket};
-#[cfg(test)]
-use paint::line_text_offset_x;
 pub use paint::ui_paint_system;
+#[cfg(test)]
+use paint::{build_nine_slice, line_text_offset_x};
 #[cfg(test)]
 use std::collections::HashSet;
 #[cfg(test)]
