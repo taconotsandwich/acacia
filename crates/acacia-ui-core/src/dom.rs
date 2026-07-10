@@ -222,4 +222,12 @@ impl DomAccess for DomTree {
             })
             .collect()
     }
+
+    fn is_checked(&self, idx: u32) -> bool {
+        self.nodes[idx as usize].is_checked()
+    }
+
+    fn is_disabled(&self, idx: u32) -> bool {
+        self.nodes[idx as usize].is_disabled()
+    }
 }

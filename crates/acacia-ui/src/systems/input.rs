@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use acacia_ecs::World;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::UiScreenCameraAuthoringPreview;
-use acacia_ui_style::{Display, Overflow};
+use acacia_ui_style::{Display, Overflow, Visibility};
 use acacia_window::{WindowId, PRIMARY_WINDOW_ID};
 use glam::{Mat4, Quat, Vec3, Vec4};
 
@@ -36,7 +36,13 @@ fn hit_test_node(
         let layout = layout_tree.layout(taffy_id);
         let x = origin_x + layout.x;
         let y = origin_y + layout.y;
+        // `visibility: hidden` elements are not hit-testable, matching CSS.
+        // Because visibility inherits, a hidden subtree is non-interactive by
+        // default, yet a `visibility: visible` descendant (its own computed
+        // value) still tests as a hit -- so this gates the node itself while
+        // recursion below keeps evaluating children.
         if node.computed_style.pointer_events != acacia_ui_style::PointerEvents::None
+            && node.computed_style.visibility != Visibility::Hidden
             && mx >= x
             && mx <= x + layout.width
             && my >= y
@@ -540,7 +546,11 @@ pub fn ui_input_system(world: &mut World) {
                     );
                     // Native toggle: a click (press+release on the same node)
                     // flips the runtime `checked` attribute. Runtime-only -- the
-                    // authored `.html` is never rewritten.
+                    // authored `.html` is never rewritten. Marking STYLE_DIRTY
+                    // (alongside PAINT_DIRTY) re-resolves styles so a
+                    // `.toggle:checked { ... }` rule applies immediately; the
+                    // STYLE_DIRTY flag also fans out to descendants so a
+                    // `:checked` rule targeting inner parts restyles too.
                     if let Some(control) = nearest_interactive_control(&state.dom, target) {
                         if control_kind(&state.dom.nodes[control as usize])
                             == Some(ControlKind::Toggle)
@@ -548,7 +558,10 @@ pub fn ui_input_system(world: &mut World) {
                             let checked = state.dom.nodes[control as usize].is_checked();
                             state.dom.nodes[control as usize]
                                 .set_attribute("checked", if checked { "false" } else { "true" });
-                            state.dom.mark_dirty(control, DirtyFlags::PAINT_DIRTY);
+                            state.dom.mark_dirty(
+                                control,
+                                DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY,
+                            );
                         }
                     }
                 }

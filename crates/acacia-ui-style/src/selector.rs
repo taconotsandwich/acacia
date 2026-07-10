@@ -30,6 +30,19 @@ pub trait DomAccess {
     fn inline_style_properties(&self, _idx: u32) -> Vec<(String, String)> {
         Vec::new()
     }
+
+    /// Whether the node's runtime control state is checked, surfacing the
+    /// `DomNode::is_checked` accessor to the `:checked` selector. Defaults to
+    /// `false` for nodes that carry no checkable control state.
+    fn is_checked(&self, _idx: u32) -> bool {
+        false
+    }
+
+    /// Whether the node's control is disabled, surfacing `DomNode::is_disabled`
+    /// to the `:disabled` selector. Defaults to `false`.
+    fn is_disabled(&self, _idx: u32) -> bool {
+        false
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -131,6 +144,8 @@ pub enum PseudoClass {
     Focus,
     FirstChild,
     LastChild,
+    Checked,
+    Disabled,
 }
 
 impl ToCss for PseudoClass {
@@ -141,6 +156,8 @@ impl ToCss for PseudoClass {
             PseudoClass::Focus => dest.write_str(":focus"),
             PseudoClass::FirstChild => dest.write_str(":first-child"),
             PseudoClass::LastChild => dest.write_str(":last-child"),
+            PseudoClass::Checked => dest.write_str(":checked"),
+            PseudoClass::Disabled => dest.write_str(":disabled"),
         }
     }
 }
@@ -203,6 +220,8 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "focus" => Ok(PseudoClass::Focus),
             "first-child" => Ok(PseudoClass::FirstChild),
             "last-child" => Ok(PseudoClass::LastChild),
+            "checked" => Ok(PseudoClass::Checked),
+            "disabled" => Ok(PseudoClass::Disabled),
             _ => Err(cssparser::ParseError {
                 kind: cssparser::ParseErrorKind::Custom(
                     selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement(
@@ -360,6 +379,8 @@ impl<'a> Element for UiElement<'a> {
                     true
                 }
             }
+            PseudoClass::Checked => self.dom.is_checked(self.index),
+            PseudoClass::Disabled => self.dom.is_disabled(self.index),
         }
     }
 

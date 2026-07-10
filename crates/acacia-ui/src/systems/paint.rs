@@ -7,7 +7,7 @@ use acacia_ui_paint::{
     UiPainter, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance,
     UiWorldSpaceDrawList,
 };
-use acacia_ui_style::{ComputedStyle, Display, LengthPercentage, Overflow, TextAlign};
+use acacia_ui_style::{ComputedStyle, Display, LengthPercentage, Overflow, TextAlign, Visibility};
 use acacia_ui_text::ShapedText;
 
 use crate::canvas::CanvasScaleMode;
@@ -258,7 +258,17 @@ fn paint_node_cached(
         builder.set_scissor(painter.current_scissor());
     }
 
-    if node.dirty.intersects(DirtyFlags::PAINT_DIRTY) {
+    if style.visibility == Visibility::Hidden {
+        // `visibility: hidden` keeps the box in the layout tree (unlike
+        // `display: none`) but paints nothing. Emit empty geometry when dirty
+        // so the cache stays consistent; recursion below still runs so a
+        // `visibility: visible` descendant reveals itself. Because visibility
+        // inherits, an inheriting-hidden child also lands here and paints
+        // nothing, giving CSS subtree-hiding for free.
+        if node.dirty.intersects(DirtyFlags::PAINT_DIRTY) {
+            cache.insert(idx, NodeGeometry::default());
+        }
+    } else if node.dirty.intersects(DirtyFlags::PAINT_DIRTY) {
         // Node is dirty: re-emit geometry and store in cache.
         if let Some(&opacity) = compositor_opacity.get(&idx) {
             // Compositor layer promotion: emit geometry at opacity=1.0 so the

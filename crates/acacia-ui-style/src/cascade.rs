@@ -174,6 +174,7 @@ fn inherited_from(parent: &ComputedStyle) -> ComputedStyle {
         text_align: parent.text_align,
         cursor: parent.cursor,
         pointer_events: parent.pointer_events,
+        visibility: parent.visibility,
         ..ComputedStyle::default()
     }
 }
@@ -270,6 +271,7 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
         CssProperty::TextAlign(v) => style.text_align = *v,
         CssProperty::Overflow(v) => style.overflow = *v,
         CssProperty::PointerEvents(v) => style.pointer_events = *v,
+        CssProperty::Visibility(v) => style.visibility = *v,
         CssProperty::Cursor(v) => style.cursor = *v,
 
         CssProperty::GridTemplateColumns(v) => style.grid_template_columns = v.clone(),

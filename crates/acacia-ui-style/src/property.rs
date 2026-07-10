@@ -104,6 +104,12 @@ pub enum PointerEvents {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Visibility {
+    Visible,
+    Hidden,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cursor {
     Default,
     Pointer,
@@ -291,6 +297,7 @@ pub enum CssProperty {
     TextAlign(TextAlign),
     Overflow(Overflow),
     PointerEvents(PointerEvents),
+    Visibility(Visibility),
     Cursor(Cursor),
 
     GridTemplateColumns(Vec<TrackSize>),

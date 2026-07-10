@@ -1,7 +1,7 @@
 use crate::property::{
     AlignItems, BoxShadow, Color, Corners, Cursor, Display, FlexDirection, FlexWrap, GridLine,
     JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow, PointerEvents, Position,
-    Sides, TextAlign, TrackSize, Transition,
+    Sides, TextAlign, TrackSize, Transition, Visibility,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -42,6 +42,10 @@ pub struct ComputedStyle {
     pub text_align: TextAlign,
     pub overflow: Overflow,
     pub pointer_events: PointerEvents,
+    /// CSS `visibility`. Inherited: a `Hidden` element occupies layout space
+    /// but paints nothing and is not hit-testable, while a `Visible` descendant
+    /// of a hidden ancestor reveals itself.
+    pub visibility: Visibility,
     pub cursor: Cursor,
 
     pub grid_template_columns: Vec<TrackSize>,
@@ -96,6 +100,7 @@ impl Default for ComputedStyle {
             text_align: TextAlign::Left,
             overflow: Overflow::Visible,
             pointer_events: PointerEvents::Auto,
+            visibility: Visibility::Visible,
             cursor: Cursor::Default,
 
             grid_template_columns: Vec::new(),

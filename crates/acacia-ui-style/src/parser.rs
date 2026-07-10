@@ -446,6 +446,7 @@ fn parse_property<'i, 't>(
         "text-align" => parse_text_align(input).map(CssProperty::TextAlign),
         "overflow" => parse_overflow(input).map(CssProperty::Overflow),
         "pointer-events" => parse_pointer_events(input).map(CssProperty::PointerEvents),
+        "visibility" => parse_visibility(input).map(CssProperty::Visibility),
         "cursor" => parse_cursor(input).map(CssProperty::Cursor),
 
         "grid-template-columns" => parse_track_list(input).map(CssProperty::GridTemplateColumns),
@@ -581,6 +582,15 @@ fn parse_pointer_events<'i, 't>(input: &mut Parser<'i, 't>) -> Result<PointerEve
     match ident.as_ref() {
         "auto" => Ok(PointerEvents::Auto),
         "none" => Ok(PointerEvents::None),
+        _ => Err(()),
+    }
+}
+
+fn parse_visibility<'i, 't>(input: &mut Parser<'i, 't>) -> Result<Visibility, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    match ident.as_ref() {
+        "visible" => Ok(Visibility::Visible),
+        "hidden" => Ok(Visibility::Hidden),
         _ => Err(()),
     }
 }
@@ -1225,6 +1235,46 @@ mod tests {
         }
     }
 
+    #[test]
+    fn parses_visibility_keyword() {
+        for (css, expected) in [
+            (".x { visibility: hidden; }", Visibility::Hidden),
+            (".x { visibility: visible; }", Visibility::Visible),
+        ] {
+            let sheet = parse_stylesheet(css).unwrap();
+            match &sheet.rules[0].declarations[0].property {
+                CssProperty::Visibility(v) => assert_eq!(*v, expected),
+                other => panic!("expected Visibility, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn invalid_visibility_value_reported() {
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(".x { visibility: banana; }");
+        assert!(sheet.rules[0].declarations.is_empty());
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+        assert_eq!(diags[0].property.as_deref(), Some("visibility"));
+    }
+
+    #[test]
+    fn checked_and_disabled_pseudo_classes_are_supported_selectors() {
+        // As of W16 these parse cleanly and produce a rule with no diagnostics
+        // (they were `UnsupportedSelector` drops before this wave).
+        for css in [
+            ".toggle:checked { background-color: red; }",
+            "input:disabled { opacity: 0.5; }",
+        ] {
+            let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
+            assert_eq!(sheet.rules.len(), 1, "rule should survive for {css:?}");
+            assert!(
+                diags.is_empty(),
+                "no diagnostics for {css:?}, got {diags:?}"
+            );
+        }
+    }
+
     // -----------------------------------------------------------------------
     // Drop diagnostics (Wave 13): the runtime now reports what it silently
     // dropped before. These assert classification + location, and that valid
@@ -1283,9 +1333,11 @@ mod tests {
 
     #[test]
     fn unsupported_selector_reported() {
-        // `:checked` is not in the runtime's supported pseudo-class set, and a
+        // `:enabled` is not in the runtime's supported pseudo-class set, and a
         // pseudo-element is never supported. Both drop the whole rule.
-        for css in [".x:checked { color: red; }", ".x::before { color: red; }"] {
+        // (`:checked`/`:disabled` are supported as of W16, so they no longer
+        // qualify as unsupported-selector fixtures.)
+        for css in [".x:enabled { color: red; }", ".x::before { color: red; }"] {
             let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
             assert!(sheet.rules.is_empty(), "rule should be dropped for {css:?}");
             assert_eq!(diags.len(), 1, "one diagnostic for {css:?}");
@@ -1331,7 +1383,7 @@ mod tests {
 
     #[test]
     fn diagnostics_are_sorted_by_source_position() {
-        let css = ".a { wiggle: 1px; }\n.b:checked { color: red; }\n.c { height: banana; }";
+        let css = ".a { wiggle: 1px; }\n.b:enabled { color: red; }\n.c { height: banana; }";
         let (_sheet, diags) = parse_stylesheet_with_diagnostics(css);
         assert_eq!(diags.len(), 3);
         // Emitted in source order across lines 1, 2, 3.

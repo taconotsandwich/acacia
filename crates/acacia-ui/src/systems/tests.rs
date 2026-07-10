@@ -1534,6 +1534,186 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 }
 
 #[test]
+fn native_checked_toggle_restyles_with_checked_rule() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#t { width: 20px; height: 20px; }
+#t:checked { background-color: red; }
+</style></head><body><toggle id="t"></toggle></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let t = node_index(&world, entity, "#t");
+
+    // Unchecked: the `:checked` rule does not apply, so the toggle keeps its
+    // default (transparent) background.
+    assert!(
+        canvas(&world, entity)
+            .dom
+            .node(t)
+            .computed_style
+            .background_color
+            .a
+            < 0.01,
+        "unchecked toggle should not carry the :checked background"
+    );
+
+    // A click flips `checked` and marks STYLE_DIRTY; resolving styles then
+    // applies the `:checked` rule immediately.
+    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &[]);
+    assert!(canvas(&world, entity).dom.node(t).is_checked());
+    ui_style_resolution_system(&mut world);
+    let bg = canvas(&world, entity)
+        .dom
+        .node(t)
+        .computed_style
+        .background_color;
+    assert!(
+        (bg.r - 1.0).abs() < 0.01 && bg.a > 0.99,
+        "checked toggle should restyle to the :checked red background, got {bg:?}"
+    );
+
+    // Unchecking restyles back to the default (transparent) background.
+    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &[]);
+    assert!(!canvas(&world, entity).dom.node(t).is_checked());
+    ui_style_resolution_system(&mut world);
+    assert!(
+        canvas(&world, entity)
+            .dom
+            .node(t)
+            .computed_style
+            .background_color
+            .a
+            < 0.01,
+        "unchecking should drop the :checked background"
+    );
+}
+
+fn node_layout(
+    world: &World,
+    entity: acacia_core::Entity,
+    idx: u32,
+) -> acacia_ui_layout::LayoutResult {
+    let state = canvas(world, entity);
+    let taffy_id = state.dom.nodes[idx as usize].taffy_node.unwrap();
+    state.layout_tree.layout(taffy_id)
+}
+
+fn node_rect_count(world: &World, entity: acacia_core::Entity, idx: u32) -> usize {
+    canvas(world, entity)
+        .geometry_cache
+        .get(idx)
+        .map_or(0, |geo| geo.rects.len())
+}
+
+#[test]
+fn visibility_hidden_paints_nothing_but_holds_layout_space() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#a { width: 30px; height: 20px; background-color: red; visibility: hidden; }
+#b { width: 40px; height: 20px; background-color: blue; }
+</style></head><body><div id="a"></div><div id="b"></div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let a = node_index(&world, entity, "#a");
+    let b = node_index(&world, entity, "#b");
+
+    // The hidden element paints no geometry despite its background-color...
+    assert_eq!(
+        node_rect_count(&world, entity, a),
+        0,
+        "visibility:hidden element must paint no rects"
+    );
+    // ...while its visible sibling still paints.
+    assert!(
+        node_rect_count(&world, entity, b) > 0,
+        "the visible sibling should still paint its background"
+    );
+
+    // Layout space is preserved (unlike display:none): #a keeps its 30px box
+    // and pushes #b to x=30 within the flex row.
+    assert_eq!(
+        node_layout(&world, entity, a).width,
+        30.0,
+        "a hidden element still occupies its width"
+    );
+    let b_x = node_layout(&world, entity, b).x;
+    assert!(
+        (b_x - 30.0).abs() < 0.01,
+        "the hidden element holds layout space, pushing the sibling to x=30, got {b_x}"
+    );
+}
+
+#[test]
+fn visibility_hidden_element_is_not_hit_testable() {
+    let base = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#a { width: 100px; height: 100px; __VIS__ }
+</style></head><body><div id="a"></div></body></html>"#;
+
+    // Visible: a point over #a hits #a.
+    let visible = base.replace("__VIS__", "");
+    let (world, entity) = input_canvas(&visible, 200, 200);
+    let a = node_index(&world, entity, "#a");
+    assert_eq!(
+        hit_test_canvas_at(canvas(&world, entity), [10.0, 10.0]),
+        Some(a),
+        "a visible element should be hit"
+    );
+
+    // Hidden: the same point no longer hits #a; it falls through to an
+    // ancestor, matching CSS `visibility: hidden` non-interactivity.
+    let hidden = base.replace("__VIS__", "visibility: hidden;");
+    let (world, entity) = input_canvas(&hidden, 200, 200);
+    let a = node_index(&world, entity, "#a");
+    assert_ne!(
+        hit_test_canvas_at(canvas(&world, entity), [10.0, 10.0]),
+        Some(a),
+        "a visibility:hidden element must not be hit"
+    );
+}
+
+#[test]
+fn visibility_inherits_but_visible_child_reveals_and_stays_interactive() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#parent { width: 100px; height: 40px; display: flex; visibility: hidden; }
+#inherited { width: 40px; height: 40px; background-color: red; }
+#revealed { width: 40px; height: 40px; background-color: blue; visibility: visible; }
+</style></head><body><div id="parent"><div id="inherited"></div><div id="revealed"></div></div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let inherited = node_index(&world, entity, "#inherited");
+    let revealed = node_index(&world, entity, "#revealed");
+
+    // The child that inherits `hidden` paints nothing...
+    assert_eq!(
+        node_rect_count(&world, entity, inherited),
+        0,
+        "a child inheriting hidden visibility paints nothing"
+    );
+    // ...while the child that sets `visibility: visible` reveals itself.
+    assert!(
+        node_rect_count(&world, entity, revealed) > 0,
+        "a visibility:visible child of a hidden parent must paint"
+    );
+
+    // The revealed child is hit-testable; the inheriting-hidden child is not.
+    assert_eq!(
+        hit_test_canvas_at(canvas(&world, entity), [60.0, 10.0]),
+        Some(revealed),
+        "the revealed child should be hit-testable"
+    );
+    assert_ne!(
+        hit_test_canvas_at(canvas(&world, entity), [10.0, 10.0]),
+        Some(inherited),
+        "the inheriting-hidden child must not be hit"
+    );
+}
+
+#[test]
 fn native_slider_click_on_track_sets_value() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
