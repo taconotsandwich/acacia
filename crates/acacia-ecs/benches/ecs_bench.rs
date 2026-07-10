@@ -59,7 +59,7 @@ fn bench_archetype_iteration(c: &mut Criterion) {
     c.bench_function("iterate_10k_entities_position_velocity", |b| {
         b.iter(|| {
             world.query_each::<(&Position, &Velocity), ()>(|(pos, vel)| {
-                criterion::black_box((pos, vel));
+                std::hint::black_box((pos, vel));
             });
         });
     });

@@ -197,7 +197,7 @@ mod tests {
     use super::*;
     use crate::handle::BvhHandle;
     use rand::rngs::StdRng;
-    use rand::{Rng, SeedableRng};
+    use rand::{RngExt, SeedableRng};
 
     fn cube_at(min: Vec3, size: f32) -> Aabb {
         Aabb::from_min_max(min, min + Vec3::splat(size))
@@ -269,14 +269,14 @@ mod tests {
         let entities: Vec<Aabb> = (0..1000)
             .map(|_| {
                 let center = Vec3::new(
-                    rng.gen_range(-200.0..200.0),
-                    rng.gen_range(-200.0..200.0),
-                    rng.gen_range(-200.0..200.0),
+                    rng.random_range(-200.0..200.0),
+                    rng.random_range(-200.0..200.0),
+                    rng.random_range(-200.0..200.0),
                 );
                 let half = Vec3::new(
-                    rng.gen_range(0.1..5.0),
-                    rng.gen_range(0.1..5.0),
-                    rng.gen_range(0.1..5.0),
+                    rng.random_range(0.1..5.0),
+                    rng.random_range(0.1..5.0),
+                    rng.random_range(0.1..5.0),
                 );
                 Aabb::from_center_half_extents(center, half)
             })
@@ -287,14 +287,14 @@ mod tests {
 
         for _ in 0..200 {
             let center = Vec3::new(
-                rng.gen_range(-200.0..200.0),
-                rng.gen_range(-200.0..200.0),
-                rng.gen_range(-200.0..200.0),
+                rng.random_range(-200.0..200.0),
+                rng.random_range(-200.0..200.0),
+                rng.random_range(-200.0..200.0),
             );
             let half = Vec3::new(
-                rng.gen_range(0.5..30.0),
-                rng.gen_range(0.5..30.0),
-                rng.gen_range(0.5..30.0),
+                rng.random_range(0.5..30.0),
+                rng.random_range(0.5..30.0),
+                rng.random_range(0.5..30.0),
             );
             let q = Aabb::from_center_half_extents(center, half);
             let mut tree_hits: Vec<usize> = tree.query_aabb(q).copied().collect();
@@ -329,10 +329,10 @@ mod tests {
 
         let mut rng = StdRng::seed_from_u64(0xBEEF);
         for _ in 0..100 {
-            let oy = rng.gen_range(-0.05..0.05);
-            let oz = rng.gen_range(-0.05..0.05);
-            let ox = rng.gen_range(-10.0..30.0);
-            let max = rng.gen_range(5.0..120.0);
+            let oy = rng.random_range(-0.05..0.05);
+            let oz = rng.random_range(-0.05..0.05);
+            let ox = rng.random_range(-10.0..30.0);
+            let max = rng.random_range(5.0..120.0);
             let origin = Vec3::new(ox, oy, oz);
             let hits: Vec<RayHit<u32>> = tree.raycast(origin, Vec3::X, max).collect();
 

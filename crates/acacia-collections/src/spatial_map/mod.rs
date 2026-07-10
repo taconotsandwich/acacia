@@ -467,20 +467,20 @@ mod tests {
     }
 
     use rand::rngs::StdRng;
-    use rand::{Rng, SeedableRng};
+    use rand::{RngExt, SeedableRng};
 
     fn random_aabbs(rng: &mut StdRng, n: usize, world_range: f32, max_size: f32) -> Vec<Aabb> {
         (0..n)
             .map(|_| {
                 let center = Vec3::new(
-                    rng.gen_range(-world_range..world_range),
-                    rng.gen_range(-world_range..world_range),
-                    rng.gen_range(-world_range..world_range),
+                    rng.random_range(-world_range..world_range),
+                    rng.random_range(-world_range..world_range),
+                    rng.random_range(-world_range..world_range),
                 );
                 let half = Vec3::new(
-                    rng.gen_range(0.1..max_size),
-                    rng.gen_range(0.1..max_size),
-                    rng.gen_range(0.1..max_size),
+                    rng.random_range(0.1..max_size),
+                    rng.random_range(0.1..max_size),
+                    rng.random_range(0.1..max_size),
                 );
                 Aabb::from_center_half_extents(center, half)
             })
@@ -522,11 +522,11 @@ mod tests {
 
         for _ in 0..50 {
             let center = Vec3::new(
-                rng.gen_range(-500.0..500.0),
-                rng.gen_range(-500.0..500.0),
-                rng.gen_range(-500.0..500.0),
+                rng.random_range(-500.0..500.0),
+                rng.random_range(-500.0..500.0),
+                rng.random_range(-500.0..500.0),
             );
-            let radius: f32 = rng.gen_range(5.0..40.0);
+            let radius: f32 = rng.random_range(5.0..40.0);
             let mut tree_hits: Vec<usize> = map.query_sphere(center, radius).copied().collect();
             tree_hits.sort();
             let mut brute: Vec<usize> = entities

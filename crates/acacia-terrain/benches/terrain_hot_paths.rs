@@ -21,8 +21,9 @@ use acacia_terrain::{
     compute_clipmap_state, sample_height_bilinear, try_sample_height_with_holes,
     try_sample_terrain_height_world_xz, HeightmapFormat, HoleMask, TerrainTileData, TileSampleData,
 };
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
 use glam::{UVec2, Vec2};
+use std::hint::black_box;
 
 fn build_heightmap(resolution: u32) -> Vec<u8> {
     // Linear ramp so the bilinear filter actually does work

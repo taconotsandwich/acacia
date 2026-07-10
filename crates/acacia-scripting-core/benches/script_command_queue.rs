@@ -1,7 +1,8 @@
 use acacia_core::Entity;
 use acacia_scripting_core::script_commands::{push_command, take_commands, CoreCommand};
 use acacia_scripting_core::types::{FfiQuat, FfiTransform3D, FfiVec3};
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
+use std::hint::black_box;
 
 fn bench_transform_command_queue(c: &mut Criterion) {
     let transform = FfiTransform3D {
