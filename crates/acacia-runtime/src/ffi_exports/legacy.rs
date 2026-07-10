@@ -116,6 +116,15 @@ fn retain_net_exports() {
     retain!(acacia_net::ffi::acacia_net_message_type_id_from_path);
     retain!(acacia_net::ffi::acacia_net_listen);
     retain!(acacia_net::ffi::acacia_net_connect);
+    retain!(acacia_net::ffi::acacia_net_stop);
+    retain!(acacia_net::ffi::acacia_net_session_status);
+    retain!(acacia_net::ffi::acacia_net_quic_listen_with_identity);
+    retain!(acacia_net::ffi::acacia_net_quic_host_with_identity);
+    retain!(acacia_net::ffi::acacia_net_quic_connect_webpki);
+    retain!(acacia_net::ffi::acacia_net_quic_connect_custom_roots);
+    retain!(acacia_net::ffi::acacia_net_quic_connect_pinned_certificate);
+    retain!(acacia_net::ffi::acacia_net_quic_generate_local_development_identity);
+    retain!(acacia_net::ffi::acacia_net_standalone_create_quic_server);
     retain!(acacia_net::ffi::acacia_net_disconnect);
     retain!(acacia_net::ffi::acacia_net_connections);
     retain!(acacia_net::ffi::acacia_net_register_send);
@@ -124,6 +133,11 @@ fn retain_net_exports() {
     retain!(acacia_net::ffi::acacia_net_broadcast_bytes);
     retain!(acacia_net::ffi::acacia_net_inbox_drain);
     retain!(acacia_net::ffi::acacia_net_inbox_len);
+    retain!(acacia_net::ffi::acacia_net_inbox_next_payload_len);
     retain!(acacia_net::ffi::acacia_net_drain_events);
     retain!(acacia_net::ffi::acacia_net_rpc_send);
+    retain!(acacia_net::ffi::acacia_net_standalone_create);
+    retain!(acacia_net::ffi::acacia_net_standalone_tick);
+    retain!(acacia_net::ffi::acacia_net_standalone_destroy);
+    retain!(acacia_net::ffi::acacia_net_local_client_id);
 }

@@ -1,7 +1,5 @@
 // Public managed networking API. Sugar layer over `SessionManager.Default`
-// (see NetSession.cs); each call routes through the corresponding
-// `NetSession` instance method to keep the multi-session escape hatch in
-// scope.
+// (see NetSession.cs); each call routes through the world-owned session.
 //
 // Authoritative spec for the C ABI this binds against:
 //   crates/acacia-net/FFI_CONTRACT.md
@@ -64,8 +62,8 @@ public readonly record struct NetworkEndpoint
         Host = host.Trim();
         Port = port;
         Path = NormalizePath(path);
-        Secure = secure;
-        Address = port == 0 ? Host : $"{Host}:{port}";
+        Secure = transport == NetworkTransportKind.Quic || secure;
+        Address = port == 0 ? Host : FormatHostAndPort(Host, port);
     }
 
     private NetworkEndpoint(
@@ -80,7 +78,7 @@ public readonly record struct NetworkEndpoint
         Host = host;
         Port = port;
         Path = NormalizePath(path);
-        Secure = secure;
+        Secure = transport == NetworkTransportKind.Quic || secure;
         Address = address;
     }
 
@@ -95,13 +93,27 @@ public readonly record struct NetworkEndpoint
     {
         if (string.IsNullOrWhiteSpace(address))
             throw new ArgumentException("QUIC endpoint address must not be empty.", nameof(address));
+
+        string trimmed = address.Trim();
+        if (!Uri.TryCreate("quic://" + trimmed, UriKind.Absolute, out Uri? uri)
+            || string.IsNullOrWhiteSpace(uri.Host)
+            || uri.Port is < 1 or > ushort.MaxValue
+            || (uri.AbsolutePath.Length > 0 && uri.AbsolutePath != "/")
+            || uri.Query.Length != 0
+            || uri.Fragment.Length != 0
+            || uri.UserInfo.Length != 0)
+        {
+            throw new ArgumentException(
+                "QUIC endpoint address must be host:port or [IPv6]:port.",
+                nameof(address));
+        }
         return new NetworkEndpoint(
             NetworkTransportKind.Quic,
-            host: address.Trim(),
-            port: 0,
+            host: uri.Host,
+            port: (ushort)uri.Port,
             path: "",
             secure: false,
-            address: address.Trim());
+            address: FormatHostAndPort(uri.Host, (ushort)uri.Port));
     }
 
     public static NetworkEndpoint Quic(string host, ushort port) =>
@@ -149,12 +161,37 @@ public readonly record struct NetworkEndpoint
         string trimmed = path.Trim();
         return trimmed.StartsWith("/", StringComparison.Ordinal) ? trimmed : "/" + trimmed;
     }
+
+    internal static string FormatHostAndPort(string host, ushort port)
+    {
+        string trimmed = host.Trim();
+        if (trimmed.StartsWith("[", StringComparison.Ordinal)
+            && trimmed.EndsWith("]", StringComparison.Ordinal))
+        {
+            return $"{trimmed}:{port}";
+        }
+        return System.Net.IPAddress.TryParse(trimmed, out System.Net.IPAddress? address)
+            && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
+                ? $"[{trimmed}]:{port}"
+                : $"{trimmed}:{port}";
+    }
 }
 
 /// <summary>Explicit client startup options.</summary>
 public sealed class NetworkClientOptions
 {
     public required NetworkEndpoint Endpoint { get; init; }
+    public QuicClientTrust? QuicTrust { get; init; }
+
+    public static NetworkClientOptions Quic(
+        NetworkEndpoint endpoint,
+        QuicClientTrust trust)
+    {
+        ArgumentNullException.ThrowIfNull(trust);
+        if (endpoint.Transport != NetworkTransportKind.Quic)
+            throw new ArgumentException("Endpoint must use QUIC.", nameof(endpoint));
+        return new NetworkClientOptions { Endpoint = endpoint, QuicTrust = trust };
+    }
 }
 
 /// <summary>Explicit server startup options.</summary>
@@ -165,26 +202,31 @@ public sealed class NetworkServerOptions
     public ushort Port { get; init; }
     public string Path { get; init; } = "/";
     public bool Secure { get; init; }
+    public QuicServerIdentity? QuicIdentity { get; init; }
 
-    public static NetworkServerOptions Quic(ushort port, string host = "[::]") => new()
-    {
-        Transport = NetworkTransportKind.Quic,
-        Host = host,
-        Port = port,
-    };
+    public static NetworkServerOptions Quic(
+        ushort port,
+        QuicServerIdentity identity,
+        string host = "[::]") => new()
+        {
+            Transport = NetworkTransportKind.Quic,
+            Host = host,
+            Port = port,
+            QuicIdentity = identity ?? throw new ArgumentNullException(nameof(identity)),
+        };
 
     public static NetworkServerOptions WebSocket(
         ushort port,
         string host = "127.0.0.1",
         string path = "/",
         bool secure = false) => new()
-    {
-        Transport = NetworkTransportKind.WebSocket,
-        Host = host,
-        Port = port,
-        Path = path,
-        Secure = secure,
-    };
+        {
+            Transport = NetworkTransportKind.WebSocket,
+            Host = host,
+            Port = port,
+            Path = path,
+            Secure = secure,
+        };
 }
 
 /// <summary>
@@ -264,9 +306,10 @@ public interface INetMessage
 /// User-facing networking API. Lifecycle (<c>StartServer</c>, <c>StartClient</c>,
 /// <c>StartHost</c>, <c>Stop</c>) plus typed message <c>Send</c> /
 /// <c>OnMessage</c> hooks. All operations route through the implicit
-/// <see cref="NetSession"/> exposed by <see cref="SessionManager.Default"/>;
-/// games that need multiple peers in-process construct their own
-/// <see cref="NetSession"/> via <see cref="NetSession.Create"/>.
+/// <see cref="NetSession"/> exposed by <see cref="SessionManager.Default"/>.
+/// <see cref="NetSession.Create"/> creates independent managed-transport peers;
+/// native QUIC state belongs to an engine world, with isolated native peers in
+/// the explicit <see cref="NetSession.CreateStandalone(string)"/> harness.
 /// </summary>
 public static class Network
 {
@@ -293,6 +336,18 @@ public static class Network
 
     /// <summary>Snapshot of currently-known connection ids in the default session.</summary>
     public static IReadOnlyCollection<ClientId> Connections => SessionManager.Default.Connections;
+
+    /// <summary>Detail carried by the most recently observed transport error.</summary>
+    public static string LastErrorDetail => SessionManager.Default.LastErrorDetail;
+
+    /// <summary>Whether <see cref="LastErrorDetail"/> was truncated by the native ABI.</summary>
+    public static bool LastErrorDetailTruncated => SessionManager.Default.LastErrorDetailTruncated;
+
+    /// <summary>Lifecycle events dropped from the engine-facing bounded queue.</summary>
+    public static ulong EngineEventsDropped => SessionManager.Default.EngineEventsDropped;
+
+    /// <summary>Lifecycle events dropped from the managed-facing bounded queue.</summary>
+    public static ulong ManagedEventsDropped => SessionManager.Default.ManagedEventsDropped;
 
     /// <summary>Raised once per accepted remote peer.</summary>
     public static event Action<ClientId> ClientConnected
@@ -386,7 +441,7 @@ public static class Network
 }
 
 // ---------------------------------------------------------------------------
-// Multi-session escape hatch. `Network.*` is sugar over `Default`.
+// World-owned default session. `Network.*` is sugar over `Default`.
 // ---------------------------------------------------------------------------
 
 internal static class SessionManager

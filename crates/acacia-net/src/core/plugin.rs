@@ -4,9 +4,9 @@
 //! typed `Sender<T>`; inbound becomes a per-`T` `NetInbox<T>` resource.
 //!
 //! On `build`:
-//!   - construct the transport (or use the one passed in)
-//!   - spawn the network thread (or install the same-thread pumper)
-//!   - register `Net` as a resource
+//!   - install a stopped, world-owned `NetworkSession`
+//!   - retain endpoint configuration without opening a socket
+//!   - spawn the idle network driver (or install the same-thread pumper)
 //!   - register each declared `Sender<T>` as a resource
 //!   - register each declared `NetInbox<T>` as a resource (replaces
 //!     `add_event::<NetIncoming<T>>` per IMPLEMENTATION NOTE in
@@ -26,51 +26,18 @@ use std::sync::{Arc, Mutex};
 use acacia_app::{App, Plugin};
 use acacia_ecs::{Phase, ResMut};
 
-use crate::core::auth::{AcceptAll, AuthHandler};
+use crate::core::auth::AuthHandler;
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
 use crate::core::message::{NetInbox, NetMessage};
 use crate::core::net::{Net, NetEvent};
 use crate::core::runtime::{self, NetRuntimeHandle};
 use crate::core::sender::Sender;
-use crate::core::transport::loopback::{
-    FaultyLoopbackTransport, LoopbackFabric, LoopbackTransport,
-};
-#[cfg(feature = "quic")]
-use crate::core::transport::quic::QuicTransport;
+use crate::core::transport::EndpointFactory;
+pub use crate::core::transport::TransportChoice;
 
 #[cfg(feature = "tap")]
 use crate::core::tap::RawTap;
-
-/// Transport selector for `NetPlugin`.
-pub enum TransportChoice {
-    /// Real QUIC, listening on the given address.
-    #[cfg(feature = "quic")]
-    QuicListen(std::net::SocketAddr),
-    /// Real QUIC client (no listen address). Use `Net::connect` to dial.
-    /// Verifies server certs against Mozilla's WebPKI root store.
-    #[cfg(feature = "quic")]
-    QuicClient,
-    /// **Insecure** QUIC client that trusts any server cert. Tests,
-    /// harnesses, and dev tools only. Gated behind the
-    /// `insecure-skip-verify` feature so production cdylibs cannot link
-    /// it. See `QuicTransport::client_with_insecure_verifier` for the
-    /// full discussion (W9 S-C1).
-    #[cfg(all(feature = "quic", any(test, feature = "insecure-skip-verify")))]
-    QuicClientInsecure,
-    /// Loopback transport on a shared fabric. Tests / dogfood only.
-    Loopback {
-        fabric: LoopbackFabric,
-        local: std::net::SocketAddr,
-    },
-    /// Pre-built QUIC transport. Caller is responsible for setup.
-    #[cfg(feature = "quic")]
-    BuiltQuic(Box<QuicTransport>),
-    /// Pre-built loopback transport.
-    BuiltLoopback(Box<LoopbackTransport>),
-    /// Pre-built loopback transport with deterministic fault injection.
-    BuiltFaultyLoopback(Box<FaultyLoopbackTransport>),
-}
 
 /// Type returned by `NetPlugin::send` / `bidir`. Resolves to a real
 /// `Sender<T>` after `App::add_plugin(plugin)` runs (the plugin populates
@@ -179,8 +146,10 @@ impl NetPlugin {
         f(st)
     }
 
-    /// Use a specific transport. Default is `TransportChoice::QuicClient`.
-    pub fn transport(self, choice: TransportChoice) -> Self {
+    /// Configure the endpoint factory. Default is secure native QUIC.
+    /// Endpoint construction is deferred until the session starts.
+    pub fn transport(self, choice: impl Into<TransportChoice>) -> Self {
+        let choice = choice.into();
         self.with_state(|st| st.transport = Some(choice));
         self
     }
@@ -269,13 +238,18 @@ impl Plugin for NetPlugin {
 }
 
 fn do_build(app: &mut App, state: PluginState) {
-    // Auth handler. As of W4 the `QuicTransport` accept path consults this
-    // for every incoming connection; `AuthResult::Reject` closes the
-    // connection before any `NetEvent::Connected` is emitted.
-    let auth = state.auth.unwrap_or_else(|| Arc::new(AcceptAll));
-
-    let (handle, pumper) = make_runtime(state.transport, state.same_thread, auth);
-    let net = Net::new(handle.clone());
+    assert!(
+        app.world.get_resource::<Net>().is_none(),
+        "NetPlugin can install only one NetworkSession per World"
+    );
+    #[cfg(feature = "quic")]
+    let legacy_listen = match state.transport.as_ref() {
+        Some(TransportChoice::QuicListen(addr)) => Some(*addr),
+        _ => None,
+    };
+    let factory = EndpointFactory::new(state.transport, state.auth);
+    let (handle, owner) = runtime::create(factory, state.same_thread);
+    let net = Net::new(handle.clone(), owner.clone());
 
     for installer in state.declarations {
         installer(app, &handle, &net).expect("network registration conflict");
@@ -290,135 +264,29 @@ fn do_build(app: &mut App, state: PluginState) {
         app.add_resource(tap);
     }
 
-    app.add_resource(net);
-
-    let pumper = Arc::new(Mutex::new(pumper));
-    install_drain(app, handle.clone(), pumper.clone());
-    install_flush(app, handle, pumper);
-}
-
-fn make_runtime(
-    transport: Option<TransportChoice>,
-    same_thread: bool,
-    auth: Arc<dyn AuthHandler>,
-) -> (NetRuntimeHandle, Pumper) {
     #[cfg(feature = "quic")]
-    let choice = transport.unwrap_or(TransportChoice::QuicClient);
-    #[cfg(not(feature = "quic"))]
-    let choice = transport
-        .expect("NetPlugin requires an explicit transport when the 'quic' feature is disabled");
-    // `auth` is only consumed by the QUIC listen path; without `quic` the
-    // loopback transports ignore it.
-    #[cfg(not(feature = "quic"))]
-    let _ = &auth;
-
-    match choice {
-        #[cfg(feature = "quic")]
-        TransportChoice::QuicListen(addr) => {
-            let t = QuicTransport::listen_with_auth(addr, auth)
-                .expect("QuicTransport::listen_with_auth failed");
-            if same_thread {
-                let (h, p) = runtime::local(t);
-                (h, Pumper::SameThread(p))
-            } else {
-                let (h, join) = runtime::spawn(t);
-                (h, Pumper::Background(join))
-            }
-        }
-        #[cfg(feature = "quic")]
-        TransportChoice::QuicClient => {
-            let t = QuicTransport::client().expect("QuicTransport::client failed");
-            if same_thread {
-                let (h, p) = runtime::local(t);
-                (h, Pumper::SameThread(p))
-            } else {
-                let (h, join) = runtime::spawn(t);
-                (h, Pumper::Background(join))
-            }
-        }
-        #[cfg(all(feature = "quic", any(test, feature = "insecure-skip-verify")))]
-        TransportChoice::QuicClientInsecure => {
-            let t = QuicTransport::client_with_insecure_verifier()
-                .expect("QuicTransport::client_with_insecure_verifier failed");
-            if same_thread {
-                let (h, p) = runtime::local(t);
-                (h, Pumper::SameThread(p))
-            } else {
-                let (h, join) = runtime::spawn(t);
-                (h, Pumper::Background(join))
-            }
-        }
-        TransportChoice::Loopback { fabric, local } => {
-            let t = fabric.endpoint(local);
-            if same_thread {
-                let (h, p) = runtime::local(t);
-                (h, Pumper::SameThread(p))
-            } else {
-                let (h, join) = runtime::spawn(t);
-                (h, Pumper::Background(join))
-            }
-        }
-        #[cfg(feature = "quic")]
-        TransportChoice::BuiltQuic(t) => {
-            let t = *t;
-            if same_thread {
-                let (h, p) = runtime::local(t);
-                (h, Pumper::SameThread(p))
-            } else {
-                let (h, join) = runtime::spawn(t);
-                (h, Pumper::Background(join))
-            }
-        }
-        TransportChoice::BuiltLoopback(t) => {
-            let t = *t;
-            if same_thread {
-                let (h, p) = runtime::local(t);
-                (h, Pumper::SameThread(p))
-            } else {
-                let (h, join) = runtime::spawn(t);
-                (h, Pumper::Background(join))
-            }
-        }
-        TransportChoice::BuiltFaultyLoopback(t) => {
-            let t = *t;
-            if same_thread {
-                let (h, p) = runtime::local(t);
-                (h, Pumper::SameThread(p))
-            } else {
-                let (h, join) = runtime::spawn(t);
-                (h, Pumper::Background(join))
-            }
-        }
+    if let Some(addr) = legacy_listen {
+        net.start_server(addr)
+            .expect("legacy QuicListen failed to schedule server start");
     }
-}
 
-enum Pumper {
-    SameThread(Box<dyn FnMut() + Send>),
-    /// Background-thread variant. The join handle is held only so the
-    /// thread keeps living; we never join it (the OS reaps on process
-    /// exit).
-    #[allow(dead_code)]
-    Background(std::thread::JoinHandle<()>),
-}
+    app.add_resource(net);
+    let shutdown_owner = owner.clone();
+    app.add_shutdown_hook(move |_world| shutdown_owner.shutdown());
 
-impl Pumper {
-    fn pump(&mut self) {
-        if let Pumper::SameThread(p) = self {
-            p();
-        }
-        // Background variant is driven by its own thread; nothing to do.
-    }
+    install_drain(app, handle.clone(), owner.clone());
+    install_flush(app, handle, owner);
 }
 
 // ---------------------------------------------------------------------------
 // Engine-side systems
 // ---------------------------------------------------------------------------
 
-fn install_drain(app: &mut App, handle: NetRuntimeHandle, pumper: Arc<Mutex<Pumper>>) {
+fn install_drain(app: &mut App, handle: NetRuntimeHandle, owner: Arc<runtime::RuntimeOwner>) {
     // We use exclusive systems so we can: pump the runtime, then push
     // NetEvent lifecycle events into the world.
     app.add_exclusive_system_to_set(Phase::EarlyUpdate, "net_drain", move |world| {
-        pumper.lock().unwrap_or_else(|e| e.into_inner()).pump();
+        owner.pump();
         let events = handle.drain_events();
         // Mirror Connected/Disconnected onto the Net resource's connection
         // list, then dispatch to NetEvent.
@@ -427,7 +295,10 @@ fn install_drain(app: &mut App, handle: NetRuntimeHandle, pumper: Arc<Mutex<Pump
                 match ev {
                     NetEvent::Connected { conn, .. } => net.record_connection(*conn),
                     NetEvent::Disconnected { conn, .. } => net.forget_connection(*conn),
-                    NetEvent::Error { .. } => {}
+                    NetEvent::Error {
+                        conn: Some(conn), ..
+                    } => net.clear_pending_dial_for(*conn),
+                    NetEvent::Error { conn: None, .. } => {}
                 }
             }
         }
@@ -441,13 +312,12 @@ fn install_drain(app: &mut App, handle: NetRuntimeHandle, pumper: Arc<Mutex<Pump
         .add_system_to_set(Phase::EarlyUpdate, "net_drain", net_drain_marker);
 }
 
-fn install_flush(app: &mut App, _handle: NetRuntimeHandle, pumper: Arc<Mutex<Pumper>>) {
+fn install_flush(app: &mut App, _handle: NetRuntimeHandle, owner: Arc<runtime::RuntimeOwner>) {
     // The flush system pumps once more so any sends issued during Update /
     // LateUpdate make it onto the wire in this tick. We register it as a
     // named system set "net_flush" inside LateUpdate per spec.
-    let p_clone = pumper.clone();
     app.add_exclusive_system_to_set(Phase::LateUpdate, "net_flush", move |_world| {
-        p_clone.lock().unwrap_or_else(|e| e.into_inner()).pump();
+        owner.pump();
     });
     app.schedule
         .add_system_to_set(Phase::LateUpdate, "net_flush", net_flush_marker);

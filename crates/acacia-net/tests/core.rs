@@ -17,7 +17,8 @@ use acacia_net::core::plugin::TransportChoice;
 use acacia_net::{
     core::channel::ChannelKind,
     core::transport::loopback::{LoopbackFabric, LoopbackFaults},
-    Net, NetError, NetInbox, NetMessage, NetPlugin, Sender,
+    Net, NetError, NetInbox, NetMessage, NetPlugin, Sender, SessionRole, SessionState,
+    TransportConfig,
 };
 use proptest::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -67,5 +68,7 @@ fn addr(port: u16) -> SocketAddr {
 mod hardening;
 #[path = "core/identity.rs"]
 mod identity;
+#[path = "core/session.rs"]
+mod session;
 #[path = "core/transport.rs"]
 mod transport;

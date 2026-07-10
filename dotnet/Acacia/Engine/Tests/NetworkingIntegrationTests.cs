@@ -19,6 +19,7 @@
 //   dotnet/Acacia/Engine/AcaciaNetBincode.cs       -- the bincode encoder
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -118,6 +119,18 @@ public struct UnreliableNotice : INetMessage
 
 public sealed class RpcRoutingFixture : AcaciaScript
 {
+    [ServerRpc]
+    public void ServerCommand(uint seq)
+    {
+        _ = seq;
+    }
+
+    [ClientRpc(RpcTarget.All)]
+    public void AllNotice(uint seq)
+    {
+        _ = seq;
+    }
+
     [ClientRpc(RpcTarget.Owner)]
     public void OwnerNotice(uint seq)
     {
@@ -192,6 +205,10 @@ public sealed class NetworkingIntegrationTests : IDisposable
                 }
                 int count = 0;
                 _ = NativeMethods.acacia_net_drain_events(IntPtr.Zero, 0, (IntPtr)(&count));
+                int nextPayloadLen = 0;
+                _ = NativeMethods.acacia_net_inbox_next_payload_len(
+                    0,
+                    (IntPtr)(&nextPayloadLen));
 
                 ulong localClientId = 0;
                 _ = NativeMethods.acacia_net_local_client_id((IntPtr)(&localClientId));
@@ -529,6 +546,139 @@ public sealed class NetworkingIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void StateMachine_QuicEndpointPreservesDnsHostAndFormatsIpv6()
+    {
+        NetworkEndpoint dns = NetworkEndpoint.Quic("edge.game.example", 7443);
+        NetworkEndpoint parsedDns = NetworkEndpoint.Quic("edge.game.example:7443");
+        NetworkEndpoint ipv6 = NetworkEndpoint.Quic("2001:db8::42", 7443);
+        NetworkEndpoint parsedIpv6 = NetworkEndpoint.Quic("[2001:db8::42]:7443");
+
+        Assert.Equal("edge.game.example", dns.Host);
+        Assert.Equal((ushort)7443, dns.Port);
+        Assert.Equal("edge.game.example:7443", dns.Address);
+        Assert.True(dns.Secure);
+        Assert.Equal(dns, parsedDns);
+        Assert.Equal("[2001:db8::42]:7443", ipv6.Address);
+        Assert.Equal("[2001:db8::42]:7443", parsedIpv6.Address);
+    }
+
+    [Fact]
+    public void StateMachine_QuicResolverBoundsAndDeduplicatesIpCandidates()
+    {
+        var addresses = new List<IPAddress>
+        {
+            IPAddress.Parse("2001:db8::1"),
+            IPAddress.Parse("2001:db8::1"),
+        };
+        for (int i = 1; i <= 12; i++)
+            addresses.Add(IPAddress.Parse($"192.0.2.{i}"));
+
+        IReadOnlyList<IPEndPoint> candidates =
+            QuicEndpointResolver.SelectCandidates(7443, addresses);
+
+        Assert.Equal(QuicEndpointResolver.MaxCandidates, candidates.Count);
+        Assert.Equal("[2001:db8::1]:7443", candidates[0].ToString());
+        Assert.Equal(candidates.Count, candidates.Select(candidate => candidate.Address).Distinct().Count());
+    }
+
+    [Fact]
+    public void StateMachine_QuicTlsServerNameIsIndependentFromDialHost()
+    {
+        NetworkEndpoint endpoint = NetworkEndpoint.Quic("global-lb.example", 443);
+        QuicClientTrust trust = QuicClientTrust.WebPki("game-origin.example");
+        NetworkClientOptions options = NetworkClientOptions.Quic(endpoint, trust);
+
+        Assert.Equal("global-lb.example", options.Endpoint.Host);
+        Assert.Equal("game-origin.example", options.QuicTrust!.ServerName);
+    }
+
+    [Fact]
+    public void StateMachine_QuicServerIdentityDisposeGuardsAccessWhileSnapshotRemainsValid()
+    {
+        QuicServerIdentity identity = QuicServerIdentity.FromDer(
+            new[] { new byte[] { 1, 2, 3 } },
+            new byte[] { 9, 8, 7, 6 });
+        QuicServerCredentialSnapshot snapshot = identity.CreateCredentialSnapshot();
+
+        identity.Dispose();
+        identity.Dispose();
+
+        Assert.True(snapshot.PrivateKeyEquals(new byte[] { 9, 8, 7, 6 }));
+        Assert.Equal(1, snapshot.CertificateCount);
+        Assert.Throws<ObjectDisposedException>(() => identity.ExportPrivateKeyDer());
+        Assert.Throws<ObjectDisposedException>(() => identity.ExportCertificateChainDer());
+        Assert.Throws<ObjectDisposedException>(() => _ = identity.CertificateChainDer);
+
+        snapshot.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => _ = snapshot.PrivateKeyLength);
+    }
+
+    [Fact]
+    public async Task StateMachine_QuicCredentialSnapshotIsAtomicAgainstConcurrentDispose()
+    {
+        byte[] expectedKey = Enumerable.Range(1, 64).Select(value => (byte)value).ToArray();
+        for (int iteration = 0; iteration < 32; iteration++)
+        {
+            using QuicServerIdentity identity = QuicServerIdentity.FromDer(
+                new[] { new byte[] { 1, 2, 3 } },
+                expectedKey);
+            using var start = new ManualResetEventSlim(false);
+            QuicServerCredentialSnapshot? snapshot = null;
+            Exception? snapshotError = null;
+            Task snapshotTask = Task.Run(() =>
+            {
+                start.Wait();
+                try
+                {
+                    snapshot = identity.CreateCredentialSnapshot();
+                }
+                catch (Exception ex)
+                {
+                    snapshotError = ex;
+                }
+            });
+            Task disposeTask = Task.Run(() =>
+            {
+                start.Wait();
+                identity.Dispose();
+            });
+
+            start.Set();
+            await Task.WhenAll(snapshotTask, disposeTask);
+
+            if (snapshot != null)
+            {
+                Assert.True(snapshot.PrivateKeyEquals(expectedKey));
+                snapshot.Dispose();
+            }
+            else
+            {
+                Assert.IsType<ObjectDisposedException>(snapshotError);
+            }
+        }
+    }
+
+    [Fact]
+    public void QuicLocalDevelopmentIdentityDisposeForwardsToServerIdentity()
+    {
+        if (!NativeAvailable)
+            return;
+
+        QuicLocalDevelopmentIdentity development = QuicLocalDevelopmentIdentity.Generate();
+        QuicServerIdentity serverIdentity = development.ServerIdentity;
+        QuicServerCredentialSnapshot snapshot = serverIdentity.CreateCredentialSnapshot();
+
+        development.Dispose();
+        development.Dispose();
+
+        Assert.True(snapshot.PrivateKeyLength > 0);
+        Assert.Throws<ObjectDisposedException>(() => _ = development.ServerIdentity);
+        Assert.Throws<ObjectDisposedException>(() => _ = development.ClientTrust);
+        Assert.Throws<ObjectDisposedException>(() => serverIdentity.ExportPrivateKeyDer());
+        snapshot.Dispose();
+    }
+
+    [Fact]
     public async Task ManagedWebSocketTransport_RoundTripsTypedMessages()
     {
         int port = PickFreePort();
@@ -569,6 +719,507 @@ public sealed class NetworkingIntegrationTests : IDisposable
         Assert.True(sent);
         Assert.True(serverObservedClient.IsValid);
         Assert.Contains(42u, received);
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketTransport_DrainsPayloadLargerThanInitialInboxBuffer()
+    {
+        int port = PickFreePort();
+        string path = "/acacia-net-large-inbox-test";
+        using NetSession server = NetSession.Create();
+        using NetSession client = NetSession.Create();
+        var received = new List<uint>();
+
+        server.OnMessage<Ping>((_, ping) => received.Add(ping.Seq));
+        server.StartServer(NetworkServerOptions.WebSocket((ushort)port, "127.0.0.1", path));
+        client.StartClient(new NetworkClientOptions
+        {
+            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path),
+        });
+
+        bool sent = false;
+        const uint Expected = 0xA11CE;
+        byte[] payload = new byte[8_193];
+        BinaryPrimitives.WriteUInt32LittleEndian(payload, Expected);
+        for (int i = 0; i < 300 && received.Count == 0; i++)
+        {
+            server.Tick();
+            client.Tick();
+            if (!sent && client.Connections.Count > 0)
+            {
+                uint status = client.SendRaw(
+                    Assert.Single(client.Connections),
+                    PingTypeId,
+                    ChannelKind.ReliableOrdered,
+                    payload);
+                Assert.Equal((uint)NetError.None, status);
+                sent = true;
+            }
+            await Task.Delay(10);
+        }
+
+        Assert.True(sent);
+        Assert.Equal(new uint[] { Expected }, received);
+    }
+
+    [Fact]
+    public void ManagedWire_ApplicationPayloadBoundaryMatchesNativeFraming()
+    {
+        Assert.Equal(
+            NetworkPayloadLimits.MaxTransportFrameBytes,
+            NetworkPayloadLimits.MaxApplicationPayloadBytes
+                + NetworkPayloadLimits.NativeCodecHeaderBytes);
+
+        byte[] frame = ManagedNetWire.Encode(
+            1,
+            ChannelKind.ReliableOrdered,
+            new byte[NetworkPayloadLimits.MaxApplicationPayloadBytes]);
+        Assert.Equal(
+            ManagedNetWire.HeaderSize + NetworkPayloadLimits.MaxApplicationPayloadBytes,
+            frame.Length);
+
+        NetException error = Assert.Throws<NetException>(() => ManagedNetWire.Encode(
+            1,
+            ChannelKind.ReliableOrdered,
+            new byte[NetworkPayloadLimits.MaxApplicationPayloadBytes + 1]));
+        Assert.Equal(NetError.FrameTooLarge, error.Error);
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketTransport_AssignsAuthoritativeIdentityToSecondClient()
+    {
+        int port = PickFreePort();
+        string path = "/acacia-net-identity-test";
+        using NetSession server = NetSession.Create();
+        using NetSession first = NetSession.Create();
+
+        server.StartServer(NetworkServerOptions.WebSocket((ushort)port, "127.0.0.1", path));
+        first.StartClient(new NetworkClientOptions
+        {
+            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path),
+        });
+
+        for (int i = 0; i < 300; i++)
+        {
+            server.Tick();
+            first.Tick();
+            if (first.LocalClientId.IsValid && server.Connections.Count == 1)
+                break;
+            await Task.Delay(10);
+        }
+
+        ClientId firstAuthoritative = first.LocalClientId;
+        Assert.True(firstAuthoritative.IsValid);
+
+        try
+        {
+            Network.StartClient(new NetworkClientOptions
+            {
+                Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path),
+            });
+
+            for (int i = 0; i < 300; i++)
+            {
+                server.Tick();
+                first.Tick();
+                NetPump.Tick();
+                if (Network.LocalClientId.IsValid && server.Connections.Count == 2)
+                    break;
+                await Task.Delay(10);
+            }
+
+            ClientId secondAuthoritative = Network.LocalClientId;
+            ClientId firstLocalLink = Assert.Single(first.Connections);
+            ClientId secondLocalLink = Assert.Single(Network.Connections);
+
+            Assert.True(secondAuthoritative.IsValid);
+            Assert.NotEqual(firstAuthoritative, secondAuthoritative);
+            Assert.Equal(firstLocalLink, secondLocalLink);
+            Assert.NotEqual(secondLocalLink, secondAuthoritative);
+            Assert.Contains(firstAuthoritative, server.Connections);
+            Assert.Contains(secondAuthoritative, server.Connections);
+
+            var owned = new NetworkIdentity { Owner = secondAuthoritative };
+            var ownedByFirstClient = new NetworkIdentity { Owner = firstAuthoritative };
+            Assert.True(owned.IsOwner);
+            Assert.False(ownedByFirstClient.IsOwner);
+        }
+        finally
+        {
+            SessionManager.ResetDefault(null);
+        }
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketTransport_RestartRejectsStaleGenerationWork()
+    {
+        int port = PickFreePort();
+        string path = "/acacia-net-restart-test";
+        using NetSession server = NetSession.Create();
+        using NetSession client = NetSession.Create();
+        NetworkClientOptions options = new()
+        {
+            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path),
+        };
+        server.StartServer(NetworkServerOptions.WebSocket((ushort)port, "127.0.0.1", path));
+        client.StartClient(options);
+
+        for (int i = 0; i < 300; i++)
+        {
+            server.Tick();
+            client.Tick();
+            if (client.LocalClientId.IsValid && server.Connections.Count == 1)
+                break;
+            await Task.Delay(10);
+        }
+        ClientId firstIdentity = client.LocalClientId;
+        Assert.True(firstIdentity.IsValid);
+
+        client.Stop();
+        for (int i = 0; i < 100 && server.Connections.Count != 0; i++)
+        {
+            server.Tick();
+            await Task.Delay(10);
+        }
+
+        client.StartClient(options);
+        for (int i = 0; i < 300; i++)
+        {
+            server.Tick();
+            client.Tick();
+            if (client.LocalClientId.IsValid && server.Connections.Count == 1)
+                break;
+            await Task.Delay(10);
+        }
+        ClientId restartedIdentity = client.LocalClientId;
+        Assert.True(restartedIdentity.IsValid);
+        Assert.NotEqual(firstIdentity, restartedIdentity);
+
+        for (int i = 0; i < 30; i++)
+        {
+            server.Tick();
+            client.Tick();
+            await Task.Delay(10);
+        }
+
+        Assert.True(client.LocalClientId.IsValid);
+        Assert.Single(client.Connections);
+        Assert.Single(server.Connections);
+        Assert.False(client.IsStopping);
+    }
+
+    [Fact]
+    public void ManagedHost_QueuesTypedAndRawLocalDeliveryUntilTick()
+    {
+        int port = PickFreePort();
+        using NetSession host = NetSession.Create();
+        var received = new List<uint>();
+        using IDisposable subscription = host.OnMessage<Ping>((from, ping) =>
+        {
+            Assert.Equal(ClientId.None, from);
+            received.Add(ping.Seq);
+        });
+
+        host.StartHost(NetworkServerOptions.WebSocket((ushort)port));
+        host.Send(new Ping { Seq = 10 }, SendTarget.Server, ChannelKind.ReliableOrdered);
+        host.Broadcast(new Ping { Seq = 20 }, ChannelKind.ReliableOrdered);
+        byte[] encoded = new byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(encoded, 30);
+        uint rawStatus = host.SendRaw(
+            ClientId.None,
+            PingTypeId,
+            ChannelKind.ReliableOrdered,
+            encoded);
+
+        Assert.Equal((uint)NetError.None, rawStatus);
+        Assert.Empty(received);
+        Assert.Empty(host.Connections);
+        Assert.Equal(3, host.PendingLocalDeliveryCount);
+
+        host.Tick();
+
+        Assert.Equal(new uint[] { 10, 20, 30 }, received);
+        Assert.Equal(0, host.PendingLocalDeliveryCount);
+    }
+
+    [Fact]
+    public void ManagedHost_LocalDeliveryQueuedDuringHandlerWaitsForNextTick()
+    {
+        int port = PickFreePort();
+        using NetSession host = NetSession.Create();
+        var received = new List<uint>();
+        using IDisposable subscription = host.OnMessage<Ping>((_, ping) =>
+        {
+            received.Add(ping.Seq);
+            if (ping.Seq == 1)
+                host.Send(new Ping { Seq = 2 }, SendTarget.Server);
+        });
+        host.StartHost(NetworkServerOptions.WebSocket((ushort)port));
+
+        host.Send(new Ping { Seq = 1 }, SendTarget.Server);
+        host.Tick();
+
+        Assert.Equal(new uint[] { 1 }, received);
+        Assert.Equal(1, host.PendingLocalDeliveryCount);
+
+        host.Tick();
+
+        Assert.Equal(new uint[] { 1, 2 }, received);
+    }
+
+    [Fact]
+    public void ManagedHost_LocalDeliveryQueueIsBounded()
+    {
+        int port = PickFreePort();
+        using NetSession host = NetSession.Create();
+        host.StartHost(NetworkServerOptions.WebSocket((ushort)port));
+
+        for (int i = 0; i < NetSession.MaxLocalDeliveryCount; i++)
+            host.Send(new Ping { Seq = (uint)i }, SendTarget.Server);
+
+        NetException error = Assert.Throws<NetException>(() =>
+            host.Send(new Ping { Seq = uint.MaxValue }, SendTarget.Server));
+
+        Assert.Equal(NetError.Backpressure, error.Error);
+        Assert.Equal(NetSession.MaxLocalDeliveryCount, host.PendingLocalDeliveryCount);
+    }
+
+    [Fact]
+    public void ManagedWebSocketBackend_EventAndInboxQueuesAreBoundedAndStopClearsThem()
+    {
+        using var backend = new ManagedWebSocketNetBackend();
+        const ulong typeId = 0xA11CEUL;
+        backend.RegisterRecv(typeId, ChannelKind.ReliableOrdered);
+
+        for (int i = 0; i < ManagedWebSocketNetBackend.MaxInboxMessageCount; i++)
+        {
+            Assert.True(backend.TryEnqueueIncoming(
+                typeId,
+                new ClientId((ulong)(i + 1)),
+                ChannelKind.ReliableOrdered,
+                new byte[] { 1 }));
+        }
+        Assert.False(backend.TryEnqueueIncoming(
+            typeId,
+            new ClientId(9999),
+            ChannelKind.ReliableOrdered,
+            new byte[] { 2 }));
+
+        for (int i = 0; i < ManagedWebSocketNetBackend.MaxEventCount; i++)
+        {
+            Assert.True(backend.TryQueueEvent(
+                kind: 2,
+                conn: new ClientId((ulong)(i + 1)),
+                hasConn: true,
+                reason: DisconnectReason.Error));
+        }
+        Assert.False(backend.TryQueueEvent(
+            kind: 2,
+            conn: new ClientId(9999),
+            hasConn: true,
+            reason: DisconnectReason.Error));
+
+        Assert.Equal(ManagedWebSocketNetBackend.MaxInboxMessageCount, backend.PendingInboxMessageCount);
+        Assert.Equal(ManagedWebSocketNetBackend.MaxInboxMessageCount, backend.PendingInboxPayloadBytes);
+        Assert.Equal(ManagedWebSocketNetBackend.MaxEventCount, backend.PendingEventCount);
+        Assert.Equal(1UL, backend.DroppedEventCount);
+
+        backend.Stop();
+
+        Assert.Equal(0, backend.PendingInboxMessageCount);
+        Assert.Equal(0, backend.PendingInboxPayloadBytes);
+        Assert.Equal(0, backend.PendingEventCount);
+        Assert.Equal(0, backend.InboxLen(typeId));
+        Assert.Equal(0, backend.InboxNextPayloadLen(typeId));
+        Assert.Equal(1UL, backend.DroppedEventCount);
+    }
+
+    [Fact]
+    public unsafe void ManagedWebSocketBackend_ErrorDetailIsUtf8Bounded()
+    {
+        using var backend = new ManagedWebSocketNetBackend();
+        string detail = string.Concat(Enumerable.Repeat("network-failure-測試-", 40));
+
+        Assert.True(backend.TryQueueEvent(
+            kind: 2,
+            conn: new ClientId(7),
+            hasConn: true,
+            reason: DisconnectReason.Error,
+            detail: detail));
+
+        Span<FfiNetEvent> events = stackalloc FfiNetEvent[1];
+        Assert.Equal(1, backend.DrainEvents(events));
+        FfiNetEvent netEvent = events[0];
+        Assert.InRange(netEvent.DetailLen, (ushort)1, (ushort)240);
+        Assert.Equal((byte)1, netEvent.DetailTruncated);
+        byte* detailPtr = netEvent.Detail;
+        string decoded = System.Text.Encoding.UTF8.GetString(detailPtr, netEvent.DetailLen);
+        Assert.StartsWith("network-failure-測試-", decoded, StringComparison.Ordinal);
+        Assert.DoesNotContain('\uFFFD', decoded);
+    }
+
+    [Fact]
+    public void ManagedHost_GeneratedRpcRoutesQueueLocallyWithoutSelfConnection()
+    {
+        int port = PickFreePort();
+        Network.StartHost(NetworkServerOptions.WebSocket((ushort)port));
+
+        uint serverStatus = global::Acacia.Engine.Generated.NetworkRegistration
+            .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_ServerCommand(1);
+        uint allStatus = global::Acacia.Engine.Generated.NetworkRegistration
+            .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_AllNotice(2);
+        uint singleStatus = global::Acacia.Engine.Generated.NetworkRegistration
+            .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_SingleNotice(3);
+
+        Assert.Equal((uint)NetError.None, serverStatus);
+        Assert.Equal((uint)NetError.None, allStatus);
+        Assert.Equal((uint)NetError.None, singleStatus);
+        Assert.Empty(Network.Connections);
+        Assert.Equal(3, SessionManager.Default.PendingLocalDeliveryCount);
+
+        NetPump.Tick();
+
+        Assert.Equal(0, SessionManager.Default.PendingLocalDeliveryCount);
+    }
+
+    [Fact]
+    public void StateMachine_StartFailureLeavesManagedRolesStopped()
+    {
+        using NetSession session = NetSession.Create();
+
+        Assert.Throws<ArgumentException>(() => session.StartHost(
+            NetworkServerOptions.WebSocket(0)));
+
+        Assert.False(session.IsServer);
+        Assert.False(session.IsClient);
+        Assert.False(session.IsHost);
+        Assert.Empty(session.Connections);
+    }
+
+    [Theory]
+    [InlineData((byte)1)]
+    [InlineData((byte)2)]
+    public void StateMachine_TerminalClientEventPreservesFailedStopForRetry(byte eventKind)
+    {
+        var backend = new StopFailsOnceBackend(eventKind);
+        using var session = new NetSession(backend);
+        var options = new NetworkClientOptions
+        {
+            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", 7777),
+        };
+
+        session.StartClient(options);
+        session.Tick();
+
+        Assert.False(session.IsClient);
+        Assert.False(session.IsServer);
+        Assert.False(session.IsHost);
+        Assert.True(session.IsStopping);
+        Assert.Equal(1, backend.StopCalls);
+        Assert.Throws<InvalidOperationException>(() => session.StartClient(options));
+
+        session.Stop();
+
+        Assert.False(session.IsStopping);
+        Assert.Equal(2, backend.StopCalls);
+        session.StartClient(options);
+        Assert.True(session.IsClient);
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketConnectErrorResetsClientRoleAndCarriesDetail()
+    {
+        int unusedPort = PickFreePort();
+        using NetSession session = NetSession.Create();
+        bool sawError = false;
+        session.ConnectionError += (_, error) => sawError = error == NetError.Transport;
+
+        session.StartClient(new NetworkClientOptions
+        {
+            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)unusedPort),
+        });
+
+        for (int i = 0; i < 200 && !sawError; i++)
+        {
+            session.Tick();
+            await Task.Delay(5);
+        }
+
+        Assert.True(sawError);
+        Assert.False(session.IsClient);
+        Assert.False(session.IsServer);
+        Assert.False(session.IsHost);
+        Assert.NotEmpty(session.LastErrorDetail);
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketUpstreamDisconnectStopsOnlyTheClientRole()
+    {
+        int port = PickFreePort();
+        using NetSession server = NetSession.Create();
+        using NetSession client = NetSession.Create();
+        bool disconnected = false;
+        client.ClientDisconnected += (_, _) => disconnected = true;
+
+        server.StartServer(NetworkServerOptions.WebSocket((ushort)port));
+        client.StartClient(new NetworkClientOptions
+        {
+            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
+        });
+
+        for (int i = 0; i < 200 && client.Connections.Count == 0; i++)
+        {
+            server.Tick();
+            client.Tick();
+            await Task.Delay(5);
+        }
+        Assert.NotEmpty(client.Connections);
+
+        server.Stop();
+        for (int i = 0; i < 200 && !disconnected; i++)
+        {
+            client.Tick();
+            await Task.Delay(5);
+        }
+
+        Assert.True(disconnected);
+        Assert.False(client.IsClient);
+        Assert.False(client.IsServer);
+        Assert.False(client.IsHost);
+        Assert.Empty(client.Connections);
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketRemotePeerDisconnectKeepsServerRoleActive()
+    {
+        int port = PickFreePort();
+        using NetSession server = NetSession.Create();
+        using NetSession client = NetSession.Create();
+        server.StartServer(NetworkServerOptions.WebSocket((ushort)port));
+        client.StartClient(new NetworkClientOptions
+        {
+            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
+        });
+
+        for (int i = 0; i < 200 && server.Connections.Count == 0; i++)
+        {
+            server.Tick();
+            client.Tick();
+            await Task.Delay(5);
+        }
+        Assert.NotEmpty(server.Connections);
+
+        client.Stop();
+        for (int i = 0; i < 200 && server.Connections.Count != 0; i++)
+        {
+            server.Tick();
+            await Task.Delay(5);
+        }
+
+        Assert.Empty(server.Connections);
+        Assert.True(server.IsServer);
+        Assert.False(server.IsClient);
+        Assert.False(server.IsHost);
     }
 
     [Fact]
@@ -674,81 +1325,64 @@ public sealed class NetworkingIntegrationTests : IDisposable
     }
 
     // -----------------------------------------------------------------------
-    // (1) In-process ping/pong over real QUIC. Requires the native library.
-    //
-    // Mirrors crates/acacia-net/examples/smoke.rs: a server NetSession
-    // listening on 127.0.0.1:0 (OS-chosen port), a client NetSession dialing
-    // in, 10 Ping/Pong round-trips. Drives the per-tick pump via
-    // NetPump.Tick() (the same path ScriptBridge.InvokeSwapEvents takes in
-    // production).
+    // Native QUIC is world-owned. Ordinary sessions are independent only for
+    // managed transports; native harness peers use CreateStandalone on their
+    // owning engine threads.
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void InProcess_PingPong_TenRoundTrips()
+    public void OrdinarySession_RejectsNativeQuicWithoutAnOwnedWorld()
+    {
+        using NetSession session = NetSession.Create();
+        using QuicServerIdentity identity = QuicServerIdentity.FromDer(
+            new[] { new byte[] { 1 } },
+            new byte[] { 2 });
+
+        Assert.Throws<InvalidOperationException>(() => session.StartServer(
+            NetworkServerOptions.Quic(7443, identity, "127.0.0.1")));
+        Assert.Throws<InvalidOperationException>(() => session.StartClient(
+            NetworkClientOptions.Quic(
+                NetworkEndpoint.Quic("127.0.0.1", 7443),
+                QuicClientTrust.WebPki("localhost"))));
+
+        Assert.False(session.IsServer);
+        Assert.False(session.IsClient);
+        Assert.False(session.IsHost);
+    }
+
+    [Fact]
+    public void QuicHost_DeliversServerTargetAndBroadcastLocallyWithoutSelfConnection()
     {
         if (!NativeAvailable)
-        {
-            // Skip silently when the native library is unavailable; the wire
-            // compatibility tests above still cover the encode/decode and
-            // type-id paths through the same code.
             return;
-        }
 
         ushort port = PickFreePort();
-
-        using NetSession server = NetSession.Create();
-        using NetSession client = NetSession.Create();
-
-        var pongsReceived = new List<uint>();
-        var pingsReceived = new List<uint>();
-
-        using IDisposable serverSub = server.OnMessage<Ping>((from, ping) =>
+        using QuicLocalDevelopmentIdentity developmentIdentity =
+            QuicLocalDevelopmentIdentity.Generate();
+        using NetSession host = NetSession.CreateStandalone();
+        var received = new List<uint>();
+        using IDisposable subscription = host.OnMessage<Ping>((from, ping) =>
         {
-            pingsReceived.Add(ping.Seq);
-            server.Send(new Pong { Seq = ping.Seq }, from, ChannelKind.ReliableOrdered);
+            Assert.Equal(ClientId.None, from);
+            received.Add(ping.Seq);
         });
 
-        using IDisposable clientSub = client.OnMessage<Pong>((_, pong) =>
-        {
-            pongsReceived.Add(pong.Seq);
-        });
+        host.StartHost(NetworkServerOptions.Quic(
+            port,
+            developmentIdentity.ServerIdentity,
+            "127.0.0.1"));
+        host.Send(new Ping { Seq = 10 }, SendTarget.Server, ChannelKind.ReliableOrdered);
+        host.Broadcast(new Ping { Seq = 20 }, ChannelKind.ReliableOrdered);
 
-        server.StartServer(NetworkServerOptions.Quic(port));
-        client.StartClient(new NetworkClientOptions
-        {
-            Endpoint = NetworkEndpoint.Quic("127.0.0.1", port),
-        });
+        Assert.True(host.IsHost);
+        Assert.True(host.IsServer);
+        Assert.True(host.IsClient);
+        Assert.Empty(host.Connections);
+        Assert.Empty(received);
 
-        // Drive both pumps until the client observes a Connection event.
-        Stopwatch sw = Stopwatch.StartNew();
-        TimeSpan deadline = TimeSpan.FromSeconds(10);
-        while (client.Connections.Count == 0 && sw.Elapsed < deadline)
-        {
-            NetPump.Tick();
-            Thread.Sleep(10);
-        }
-        Assert.True(client.Connections.Count > 0,
-            $"client never observed Connected within {deadline.TotalSeconds}s");
+        host.Tick();
 
-        ClientId serverConn = client.Connections.First();
-
-        // Send 10 pings, pump both apps until 10 pongs come back.
-        for (uint i = 0; i < 10; i++)
-        {
-            client.Send(new Ping { Seq = i }, serverConn, ChannelKind.ReliableOrdered);
-        }
-
-        sw.Restart();
-        while (pongsReceived.Count < 10 && sw.Elapsed < deadline)
-        {
-            NetPump.Tick();
-            Thread.Sleep(5);
-        }
-
-        Assert.Equal(10, pongsReceived.Count);
-        // Pongs arrive in order (ReliableOrdered) carrying the original seqs.
-        Assert.Equal(Enumerable.Range(0, 10).Select(i => (uint)i).ToArray(),
-            pongsReceived.ToArray());
+        Assert.Equal(new uint[] { 10, 20 }, received);
     }
 
     // -----------------------------------------------------------------------
@@ -774,82 +1408,39 @@ public sealed class NetworkingIntegrationTests : IDisposable
 
         // The xUnit test host does not expose a launchable Main(); spawning
         // a child `dotnet test --filter=<server>` would re-enter the same
-        // harness recursively, which is brittle. The wire and FFI paths are
-        // already exercised by the in-process test; document this gap.
+        // harness recursively, which is brittle. A future freestanding smoke
+        // executable can host each standalone world on its owning thread.
         // If a freestanding "smoke" entry-point is later shipped under
         // dotnet/Acacia/Engine/Tests/Helpers/, this test can be re-enabled.
         return;
     }
 
     // -----------------------------------------------------------------------
-    // (5) Backpressure. Requires native lib. Triggered by hammering a single
-    // peer with more frames than the per-stream window can absorb before the
-    // engine thread pumps.
+    // (5) Raw host-local backpressure maps to the public status code.
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Backpressure_MapsToNetException()
+    public void ManagedHost_RawBackpressureMapsToStatusCode()
     {
-        if (!NativeAvailable)
+        int port = PickFreePort();
+        using NetSession host = NetSession.Create();
+        host.StartHost(NetworkServerOptions.WebSocket((ushort)port));
+        ReadOnlySpan<byte> payload = new byte[] { 1 };
+
+        for (int i = 0; i < NetSession.MaxLocalDeliveryCount; i++)
         {
-            // Without the cdylib we cannot drive the outbound queue full.
-            // The NetError discriminant test above already locks the
-            // C# enum to the FFI contract value (102).
-            return;
+            Assert.Equal((uint)NetError.None, host.SendRaw(
+                ClientId.None,
+                PingTypeId,
+                ChannelKind.ReliableOrdered,
+                payload));
         }
 
-        ushort port = PickFreePort();
-        using NetSession server = NetSession.Create();
-        using NetSession client = NetSession.Create();
-
-        server.StartServer(NetworkServerOptions.Quic(port));
-        client.StartClient(new NetworkClientOptions
-        {
-            Endpoint = NetworkEndpoint.Quic("127.0.0.1", port),
-        });
-
-        Stopwatch sw = Stopwatch.StartNew();
-        TimeSpan deadline = TimeSpan.FromSeconds(5);
-        while (client.Connections.Count == 0 && sw.Elapsed < deadline)
-        {
-            NetPump.Tick();
-            Thread.Sleep(10);
-        }
-        if (client.Connections.Count == 0)
-        {
-            // No connection -- nothing to push back against. Treat as
-            // "couldn't reproduce in this environment" rather than failing.
-            return;
-        }
-
-        ClientId target = client.Connections.First();
-
-        // Without pumping, send many large frames; the bounded outbound
-        // queue should eventually return Backpressure via NetException.
-        bool sawBackpressure = false;
-        try
-        {
-            for (int i = 0; i < 100_000; i++)
-            {
-                client.Send(new Ping { Seq = (uint)i }, target, ChannelKind.ReliableOrdered);
-            }
-        }
-        catch (NetException ex) when (ex.Error == NetError.Backpressure)
-        {
-            sawBackpressure = true;
-        }
-        catch (NetException)
-        {
-            // Some other transport error -- environment-dependent, not a hard
-            // failure for this opportunistic test.
-            return;
-        }
-
-        // If we never observed backpressure (e.g. local loopback drains
-        // fast enough), the test still proves no unexpected exception type
-        // escaped the send loop. _ = sawBackpressure keeps the variable
-        // live for diagnostic inspection.
-        _ = sawBackpressure;
+        Assert.Equal((uint)NetError.Backpressure, host.SendRaw(
+            ClientId.None,
+            PingTypeId,
+            ChannelKind.ReliableOrdered,
+            payload));
     }
 
     // -----------------------------------------------------------------------
@@ -990,6 +1581,53 @@ public sealed class NetworkingIntegrationTests : IDisposable
         catch (EntryPointNotFoundException)
         {
             // Same as above.
+        }
+    }
+
+    [Fact]
+    public void StandaloneDisposeRejectsCrossThreadTeardownWithoutLosingHandle()
+    {
+        NetSession session;
+        try
+        {
+            session = NetSession.CreateStandalone();
+        }
+        catch (NetException)
+        {
+            return;
+        }
+        catch (DllNotFoundException)
+        {
+            return;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return;
+        }
+
+        try
+        {
+            Exception? crossThreadError = null;
+            var otherThread = new Thread(() =>
+            {
+                try
+                {
+                    session.Dispose();
+                }
+                catch (Exception error)
+                {
+                    crossThreadError = error;
+                }
+            });
+            otherThread.Start();
+            otherThread.Join();
+
+            Assert.IsType<InvalidOperationException>(crossThreadError);
+            session.Tick();
+        }
+        finally
+        {
+            session.Dispose();
         }
     }
 
@@ -1143,6 +1781,86 @@ public sealed class NetworkingIntegrationTests : IDisposable
     // -----------------------------------------------------------------------
     // Helpers.
     // -----------------------------------------------------------------------
+
+    private sealed class StopFailsOnceBackend : INetBackend
+    {
+        private readonly byte _eventKind;
+        private bool _eventPending = true;
+
+        internal StopFailsOnceBackend(byte eventKind)
+        {
+            _eventKind = eventKind;
+        }
+
+        internal int StopCalls { get; private set; }
+
+        public NetworkTransportKind Kind => NetworkTransportKind.WebSocket;
+        public ClientId LocalClientId => ClientId.None;
+        public ulong DroppedEventCount => 0;
+
+        public void Tick() { }
+        public void Listen(NetworkServerOptions options) { }
+        public ClientId Connect(NetworkClientOptions options) => new(1);
+        public void Disconnect(ClientId conn) { }
+        public IReadOnlyCollection<ClientId> ConnectionsSnapshot() => Array.Empty<ClientId>();
+
+        public void Stop()
+        {
+            StopCalls++;
+            if (StopCalls == 1)
+                throw new NetException("injected stop failure", NetError.Transport);
+        }
+
+        public void RegisterSend(ulong typeId, ChannelKind channel) { }
+        public void RegisterRecv(ulong typeId, ChannelKind channel) { }
+        public void SendBytes(
+            ClientId target,
+            ulong typeId,
+            ChannelKind channel,
+            ReadOnlySpan<byte> payload)
+        { }
+        public void BroadcastBytes(
+            ulong typeId,
+            ChannelKind channel,
+            ReadOnlySpan<byte> payload)
+        { }
+        public uint RpcSend(
+            ulong typeId,
+            byte targetKind,
+            ulong targetConn,
+            ReadOnlySpan<byte> payload) => 0;
+
+        public int DrainEvents(Span<FfiNetEvent> destination)
+        {
+            if (!_eventPending || destination.IsEmpty)
+                return 0;
+            destination[0] = new FfiNetEvent
+            {
+                Kind = _eventKind,
+                HasConn = 1,
+                DisconnectReason = 1,
+                Conn = 1,
+            };
+            _eventPending = false;
+            return 1;
+        }
+
+        public int InboxLen(ulong typeId) => 0;
+        public int InboxNextPayloadLen(ulong typeId) => 0;
+        public int DrainInbox(
+            ulong typeId,
+            FfiRawIncoming[] records,
+            int recordCapacity,
+            byte[] payloadBuffer,
+            int payloadCapacity,
+            out int payloadUsed)
+        {
+            payloadUsed = 0;
+            return 0;
+        }
+
+        public void Dispose() { }
+    }
 
     private static ushort PickFreePort()
     {

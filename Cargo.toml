@@ -142,6 +142,7 @@ arc-swap = "=1.9.2"
 aes-gcm = { version = "=0.11.0", default-features = false, features = ["aes", "alloc"] }
 hmac = "=0.13.0"
 sha2 = "=0.11.0"
+zeroize = "=1.9.0"
 winit = "=0.30.13"
 semver = { version = "=1.0.28", features = ["serde"] }
 toml_edit = "=0.22.27"
@@ -164,7 +165,7 @@ ureq = "=3.3.0"
 wiremock = "=0.6.5"
 half = "=2.7.1"
 meshopt = "=0.6.2"
-quinn = "=0.11.11"
+quinn = { version = "=0.11.11", default-features = false, features = ["runtime-tokio", "rustls-ring", "bloom"] }
 rcgen = "=0.14.8"
 rustls = { version = "=0.23.41", default-features = false, features = ["ring", "std"] }
 bytes = "=1.12.1"

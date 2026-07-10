@@ -139,6 +139,10 @@ fn make_server(fabric: &LoopbackFabric, port: u16) -> App {
     rep.replicate::<Position>();
     app.add_plugin(plugin);
     app.add_plugin(rep);
+    app.world
+        .resource::<Net>()
+        .start_server(addr(port))
+        .expect("start server");
     app.run_once();
     app
 }

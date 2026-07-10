@@ -267,6 +267,21 @@ impl Transport for LoopbackTransport {
     }
 }
 
+impl Drop for LoopbackTransport {
+    fn drop(&mut self) {
+        let connections: Vec<LoopbackConnId> = self.local_conn_to_peer.keys().copied().collect();
+        for conn in connections {
+            self.disconnect(conn);
+        }
+        self.fabric
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .inboxes
+            .remove(&self.local_addr);
+    }
+}
+
 /// Deterministic send-side faults for [`FaultyLoopbackTransport`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LoopbackFaults {

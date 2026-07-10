@@ -20,6 +20,10 @@ fn build_server_auth_rep(fabric: &LoopbackFabric, port: u16) -> App {
     app.world
         .resource_mut::<ValidatorRegistry>()
         .register::<ReplicatedVelocity>();
+    app.world
+        .resource::<Net>()
+        .start_server(addr(port))
+        .expect("start server");
     app.run_once();
     app
 }

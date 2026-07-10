@@ -2,8 +2,9 @@ use super::*;
 
 #[test]
 fn replication_wire_rejects_oversize_vec_header() {
-    use acacia_net::core::codec::{decode_bounded, MAX_FRAME_BYTES};
+    use acacia_net::core::codec::decode_bounded;
     use acacia_net::replication::{DeltaEntry, ReplicationMessage};
+    use acacia_net::MAX_APPLICATION_PAYLOAD_BYTES;
 
     // Build a real, well-formed ReplicationMessage so the surrounding bytes
     // are valid -- we only tamper the entries length header.
@@ -29,7 +30,7 @@ fn replication_wire_rejects_oversize_vec_header() {
 
     // Overwrite the length header with a wildly oversized value. 1e6 entries
     // at ~32 bytes each would be ~32 MiB of pre-allocation, well past
-    // MAX_FRAME_BYTES (16 MiB). bincode's `with_limit` should bail before
+    // MAX_APPLICATION_PAYLOAD_BYTES. bincode's `with_limit` should bail before
     // the Vec ever grows.
     let crafted_len: u64 = 1_000_000;
     bytes[4..12].copy_from_slice(&crafted_len.to_le_bytes());
@@ -41,7 +42,7 @@ fn replication_wire_rejects_oversize_vec_header() {
         "tampered buffer should still be tiny; got {}",
         bytes.len()
     );
-    let _ = MAX_FRAME_BYTES; // referenced in the doc-comment above; keep the symbol live.
+    let _ = MAX_APPLICATION_PAYLOAD_BYTES;
 
     let err = decode_bounded::<ReplicationMessage>(&bytes)
         .err()

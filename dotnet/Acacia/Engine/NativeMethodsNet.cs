@@ -40,7 +40,7 @@ internal struct FfiRawIncoming
 
 /// <summary>
 /// Network lifecycle event slot drained by the per-tick pump. Mirrors the
-/// Rust `FfiNetEvent` record (40 bytes, 8-byte aligned).
+/// Rust `FfiNetEvent` record (288 bytes, 8-byte aligned).
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct FfiNetEvent
@@ -53,6 +53,32 @@ internal unsafe struct FfiNetEvent
     public fixed byte AddrV6[16];
     public ushort AddrPort;
     public fixed byte Pad1[6];
+    public ushort DetailLen;
+    public byte DetailTruncated;
+    public fixed byte Pad2[5];
+    public fixed byte Detail[240];
+}
+
+/// <summary>
+/// Atomic native lifecycle snapshot. Mirrors Rust `FfiSessionStatus`
+/// (32 bytes, 8-byte aligned).
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiSessionStatus
+{
+    public byte Role;
+    public byte State;
+    public fixed byte Pad0[6];
+    public ulong Generation;
+    public ulong EngineEventsDropped;
+    public ulong FfiEventsDropped;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiByteSlice
+{
+    public IntPtr Ptr;
+    public int Len;
 }
 
 internal static partial class NativeMethods
@@ -93,6 +119,77 @@ internal static partial class NativeMethods
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint acacia_net_connect(IntPtr addr_ptr, int addr_len, IntPtr out_conn);
+
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_stop();
+
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_session_status(IntPtr out_status);
+
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_quic_listen_with_identity(
+        IntPtr addr_ptr,
+        int addr_len,
+        IntPtr certificates,
+        int certificate_count,
+        IntPtr private_key_ptr,
+        int private_key_len);
+
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_quic_host_with_identity(
+        IntPtr addr_ptr,
+        int addr_len,
+        IntPtr certificates,
+        int certificate_count,
+        IntPtr private_key_ptr,
+        int private_key_len);
+
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_quic_connect_webpki(
+        IntPtr addr_ptr,
+        int addr_len,
+        IntPtr server_name_ptr,
+        int server_name_len,
+        IntPtr out_conn);
+
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_quic_connect_custom_roots(
+        IntPtr addr_ptr,
+        int addr_len,
+        IntPtr server_name_ptr,
+        int server_name_len,
+        IntPtr roots,
+        int root_count,
+        IntPtr out_conn);
+
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_quic_connect_pinned_certificate(
+        IntPtr addr_ptr,
+        int addr_len,
+        IntPtr server_name_ptr,
+        int server_name_len,
+        IntPtr certificate_ptr,
+        int certificate_len,
+        IntPtr out_conn);
+
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_quic_generate_local_development_identity(
+        IntPtr server_name_ptr,
+        int server_name_len,
+        IntPtr certificate_out,
+        int certificate_capacity,
+        IntPtr out_certificate_len,
+        IntPtr private_key_out,
+        int private_key_capacity,
+        IntPtr out_private_key_len);
 
     /// <summary>Close a connection.</summary>
     [LibraryImport(NetLibName)]
@@ -157,6 +254,11 @@ internal static partial class NativeMethods
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint acacia_net_inbox_len(ulong type_id, IntPtr out_len);
 
+    /// <summary>Probe the byte length of the next pending message for a given type id.</summary>
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_inbox_next_payload_len(ulong type_id, IntPtr out_len);
+
     // -----------------------------------------------------------------------
     // Lifecycle event polling
     // -----------------------------------------------------------------------
@@ -199,6 +301,17 @@ internal static partial class NativeMethods
         byte mode,
         IntPtr addr_ptr,
         int addr_len,
+        IntPtr out_handle);
+
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_standalone_create_quic_server(
+        IntPtr addr_ptr,
+        int addr_len,
+        IntPtr certificates,
+        int certificate_count,
+        IntPtr private_key_ptr,
+        int private_key_len,
         IntPtr out_handle);
 
     /// <summary>Drive one schedule tick on a standalone session.</summary>

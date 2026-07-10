@@ -8,8 +8,9 @@
 //! - Function naming: `acacia_net_<area>_<verb>`.
 //! - Return values: `u32` status codes (`acacia_scripting_core::StatusCode`),
 //!   not `i32`. The engine has settled on `u32` and we match.
-//! - Error text: thread-local, set via `set_last_error`, read with
-//!   `acacia_get_last_error`. Same primitive C# already binds against.
+//! - Call-level error text: thread-local, set via `set_last_error`, read with
+//!   `acacia_get_last_error`. Lifecycle-event detail is instead embedded in
+//!   every bounded event record so bursts retain independent context.
 //! - World access: the engine threads a `*mut World` via the world-pointer
 //!   discipline (`acacia_scripting_core::ffi::world_ptr`). FFI functions
 //!   look up `Net` as a `Resource` instead of taking a `Net*` handle.
@@ -24,13 +25,16 @@
 use std::net::SocketAddr;
 
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::StatusCode;
 
 use crate::core::channel::ChannelKind;
 use crate::core::error::{DisconnectReason, NetError};
 use crate::core::message::MessageTypeId;
-use crate::core::net::{ConnectionId, Net, NetEvent};
+use crate::core::net::{
+    ConnectionId, Net, NetEvent, SessionRole, SessionState, FFI_EVENT_QUEUE_CAPACITY,
+};
+use crate::{QuicClientTrust, QuicLocalDevelopmentIdentity, QuicServerIdentity, TransportConfig};
 
 // ---------------------------------------------------------------------------
 // FFI-safe value types
@@ -63,6 +67,15 @@ impl From<MessageTypeId> for FfiMessageTypeId {
     fn from(m: MessageTypeId) -> Self {
         Self(m.raw())
     }
+}
+
+/// Borrowed immutable byte slice for variable-length certificate chains.
+/// Every QUIC TLS FFI call copies the bytes before returning.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct FfiByteSlice {
+    pub ptr: *const u8,
+    pub len: i32,
 }
 
 impl From<FfiMessageTypeId> for MessageTypeId {
@@ -122,15 +135,12 @@ pub enum FfiNetEventKind {
     /// `(kind=1, conn=<engine id>, has_conn=1, reason_tag=<see FfiDisconnectReason>)`.
     Disconnected = 1,
     /// `(kind=2, conn=<engine id or 0>, has_conn=0 or 1, reason_tag=0)`.
-    /// Error message text is in the thread-local error buffer for the
-    /// most recent drain; future drains overwrite it. C# bridges typically
-    /// surface error events synchronously inside the drain loop.
+    /// Error text is carried by the record's bounded `detail` field.
     Error = 2,
 }
 
 /// FFI tag for `DisconnectReason`. The string context for
-/// `Lost`/`AuthRejected` is plumbed via the thread-local error buffer at
-/// drain time.
+/// `Lost`/`AuthRejected` is carried by the same event record.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FfiDisconnectReason {
@@ -151,9 +161,17 @@ impl From<&DisconnectReason> for FfiDisconnectReason {
     }
 }
 
-/// FFI-safe `NetEvent` record. C# pre-allocates a `[N]FfiNetEvent` buffer
-/// and passes it to `acacia_net_drain_events`. Fields that don't apply to
-/// a given variant are zeroed.
+/// Maximum UTF-8 bytes stored inline for one event's disconnect/error detail.
+pub const FFI_NET_EVENT_DETAIL_CAPACITY: usize = 240;
+
+/// Maximum pending event records retained for managed destructive polling.
+pub const FFI_NET_EVENT_QUEUE_CAPACITY: usize = FFI_EVENT_QUEUE_CAPACITY;
+
+/// FFI-safe `NetEvent` record. The original 40-byte prefix is preserved and
+/// a self-contained bounded detail payload is appended. `detail_len` bytes
+/// are valid UTF-8. When `detail_truncated == 1`, the original string was
+/// longer than the inline field; truncation always occurs on a UTF-8 codepoint
+/// boundary.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FfiNetEvent {
@@ -178,9 +196,98 @@ pub struct FfiNetEvent {
     pub addr_port: u16,
     /// Padding so the struct's total size is a multiple of 8.
     pub _pad1: [u8; 6],
+    /// Number of initialized UTF-8 bytes in `detail`.
+    pub detail_len: u16,
+    /// `1` when detail was truncated to the fixed field, otherwise `0`.
+    pub detail_truncated: u8,
+    /// Explicit padding keeps the appended byte array at offset 48.
+    pub _pad2: [u8; 5],
+    /// Per-event disconnect/error context. Never reads from the TLS error
+    /// slot, so every record in a burst retains its own detail.
+    pub detail: [u8; FFI_NET_EVENT_DETAIL_CAPACITY],
 }
 
-const _: () = assert_size_align::<FfiNetEvent>(40, 8);
+impl Default for FfiNetEvent {
+    fn default() -> Self {
+        Self {
+            kind: 0,
+            has_conn: 0,
+            disconnect_reason: 0,
+            _pad0: 0,
+            conn: 0,
+            addr_v6: [0; 16],
+            addr_port: 0,
+            _pad1: [0; 6],
+            detail_len: 0,
+            detail_truncated: 0,
+            _pad2: [0; 5],
+            detail: [0; FFI_NET_EVENT_DETAIL_CAPACITY],
+        }
+    }
+}
+
+const _: () = assert_size_align::<FfiNetEvent>(288, 8);
+
+/// FFI role discriminants for [`FfiSessionStatus::role`].
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FfiSessionRole {
+    Offline = 0,
+    Client = 1,
+    Server = 2,
+    Host = 3,
+}
+
+impl From<SessionRole> for FfiSessionRole {
+    fn from(role: SessionRole) -> Self {
+        match role {
+            SessionRole::Offline => Self::Offline,
+            SessionRole::Client => Self::Client,
+            SessionRole::Server => Self::Server,
+            SessionRole::Host => Self::Host,
+        }
+    }
+}
+
+/// FFI state discriminants for [`FfiSessionStatus::state`].
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FfiSessionState {
+    Stopped = 0,
+    Starting = 1,
+    Connecting = 2,
+    Listening = 3,
+    Running = 4,
+    Stopping = 5,
+}
+
+impl From<SessionState> for FfiSessionState {
+    fn from(state: SessionState) -> Self {
+        match state {
+            SessionState::Stopped => Self::Stopped,
+            SessionState::Starting => Self::Starting,
+            SessionState::Connecting => Self::Connecting,
+            SessionState::Listening => Self::Listening,
+            SessionState::Running => Self::Running,
+            SessionState::Stopping => Self::Stopping,
+        }
+    }
+}
+
+/// Atomic session snapshot returned to managed callers. Overflow counters are
+/// generation-scoped and reset when the driver applies a new start command.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FfiSessionStatus {
+    pub role: u8,
+    pub state: u8,
+    pub _pad0: [u8; 6],
+    pub generation: u64,
+    pub engine_events_dropped: u64,
+    pub ffi_events_dropped: u64,
+}
+
+const _: () = assert_size_align::<FfiSessionStatus>(32, 8);
 
 const fn assert_size_align<T>(expected_size: usize, expected_align: usize) {
     // const_assert via const-evaluation. If either side mismatches the
@@ -283,7 +390,7 @@ fn status_invalid(msg: &str) -> u32 {
 /// `net_status::NetMissing` if the resource is absent and
 /// `net_status::WorldUnavailable` if the world pointer is not set.
 fn with_net<R>(f: impl FnOnce(&Net) -> Result<R, u32>) -> Result<R, u32> {
-    match with_world(|world| world.get_resource::<Net>().map(|net| f(net))) {
+    match with_world(|world| world.get_resource::<Net>().map(f)) {
         Some(Some(Ok(r))) => Ok(r),
         Some(Some(Err(code))) => Err(code),
         Some(None) => {
@@ -369,8 +476,9 @@ pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
 /// Start listening on an IPv4/IPv6 socket address.
 ///
 /// `addr_ptr/addr_len` is a UTF-8 socket address string (e.g.
-/// `"127.0.0.1:7777"` or `"[::1]:7777"`). Returns immediately; readiness
-/// surfaces via `acacia_net_drain_events`.
+/// `"127.0.0.1:7777"` or `"[::1]:7777"`). Returns only after local endpoint
+/// bind succeeds or fails, with a one-second upper bound. Peer activity stays
+/// asynchronous and surfaces via `acacia_net_drain_events`.
 ///
 /// # Safety
 ///
@@ -381,7 +489,10 @@ pub unsafe extern "C" fn acacia_net_listen(addr_ptr: *const u8, addr_len: i32) -
         Ok(a) => a,
         Err(code) => return code,
     };
-    match with_net(|net| net.listen(addr).map_err(map_net_error)) {
+    match with_net(|net| {
+        net.start_server_and_wait(addr, std::time::Duration::from_secs(1))
+            .map_err(map_net_error)
+    }) {
         Ok(()) => status_ok(),
         Err(c) => c,
     }
@@ -416,6 +527,338 @@ pub unsafe extern "C" fn acacia_net_connect(
         }
         Err(c) => c,
     }
+}
+
+/// Start a QUIC server with a leaf-first DER certificate chain and DER
+/// private key. The identity is copied into the restartable session factory.
+///
+/// # Safety
+///
+/// Address, certificate, and key pointers must remain readable for this call.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_quic_listen_with_identity(
+    addr_ptr: *const u8,
+    addr_len: i32,
+    certificates: *const FfiByteSlice,
+    certificate_count: i32,
+    private_key_ptr: *const u8,
+    private_key_len: i32,
+) -> u32 {
+    unsafe {
+        quic_start_authority_with_identity(
+            false,
+            addr_ptr,
+            addr_len,
+            certificates,
+            certificate_count,
+            private_key_ptr,
+            private_key_len,
+        )
+    }
+}
+
+/// Start a QUIC listen-host with a local gameplay participant and no
+/// transport self-connection.
+///
+/// # Safety
+///
+/// Address, certificate, and key pointers must remain readable for this call.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_quic_host_with_identity(
+    addr_ptr: *const u8,
+    addr_len: i32,
+    certificates: *const FfiByteSlice,
+    certificate_count: i32,
+    private_key_ptr: *const u8,
+    private_key_len: i32,
+) -> u32 {
+    unsafe {
+        quic_start_authority_with_identity(
+            true,
+            addr_ptr,
+            addr_len,
+            certificates,
+            certificate_count,
+            private_key_ptr,
+            private_key_len,
+        )
+    }
+}
+
+unsafe fn quic_start_authority_with_identity(
+    host: bool,
+    addr_ptr: *const u8,
+    addr_len: i32,
+    certificates: *const FfiByteSlice,
+    certificate_count: i32,
+    private_key_ptr: *const u8,
+    private_key_len: i32,
+) -> u32 {
+    let addr = match parse_addr(addr_ptr, addr_len) {
+        Ok(addr) => addr,
+        Err(code) => return code,
+    };
+    let certificates = match unsafe { copy_certificates(certificates, certificate_count) } {
+        Ok(certificates) => certificates,
+        Err(code) => return code,
+    };
+    let private_key = match unsafe {
+        copy_bounded_bytes(
+            private_key_ptr,
+            private_key_len,
+            crate::core::transport::quic::MAX_PRIVATE_KEY_DER_BYTES,
+            "private_key",
+        )
+    } {
+        Ok(private_key) => private_key,
+        Err(code) => return code,
+    };
+    let identity = match QuicServerIdentity::from_der(certificates, private_key) {
+        Ok(identity) => identity,
+        Err(error) => return map_quic_config_error(error),
+    };
+    match with_net(|net| {
+        let transport = TransportConfig::quic_server(identity);
+        if host {
+            net.start_host_with_and_wait(addr, transport, std::time::Duration::from_secs(1))
+        } else {
+            net.start_server_with_and_wait(addr, transport, std::time::Duration::from_secs(1))
+        }
+        .map_err(map_net_error)
+    }) {
+        Ok(()) => status_ok(),
+        Err(code) => code,
+    }
+}
+
+/// Connect with Mozilla WebPKI roots and an explicit TLS DNS name or IP.
+///
+/// # Safety
+///
+/// String pointers must be readable for their declared lengths and
+/// `out_conn` must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_quic_connect_webpki(
+    addr_ptr: *const u8,
+    addr_len: i32,
+    server_name_ptr: *const u8,
+    server_name_len: i32,
+    out_conn: *mut u64,
+) -> u32 {
+    if out_conn.is_null() {
+        return status_invalid("out_conn is null");
+    }
+    let addr = match parse_addr(addr_ptr, addr_len) {
+        Ok(addr) => addr,
+        Err(code) => return code,
+    };
+    let server_name = match unsafe { copy_server_name(server_name_ptr, server_name_len) } {
+        Ok(server_name) => server_name,
+        Err(code) => return code,
+    };
+    let trust = match QuicClientTrust::webpki(server_name) {
+        Ok(trust) => trust,
+        Err(error) => return map_quic_config_error(error),
+    };
+    connect_with_quic_trust(addr, trust, out_conn)
+}
+
+/// Connect with caller-provided DER trust anchors and an explicit TLS name.
+///
+/// # Safety
+///
+/// All input pointers must remain readable for this call and `out_conn` must
+/// be writable.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots(
+    addr_ptr: *const u8,
+    addr_len: i32,
+    server_name_ptr: *const u8,
+    server_name_len: i32,
+    roots: *const FfiByteSlice,
+    root_count: i32,
+    out_conn: *mut u64,
+) -> u32 {
+    if out_conn.is_null() {
+        return status_invalid("out_conn is null");
+    }
+    let addr = match parse_addr(addr_ptr, addr_len) {
+        Ok(addr) => addr,
+        Err(code) => return code,
+    };
+    let server_name = match unsafe { copy_server_name(server_name_ptr, server_name_len) } {
+        Ok(server_name) => server_name,
+        Err(code) => return code,
+    };
+    let roots = match unsafe { copy_certificates(roots, root_count) } {
+        Ok(roots) => roots,
+        Err(code) => return code,
+    };
+    let trust = match QuicClientTrust::custom_roots(server_name, roots) {
+        Ok(trust) => trust,
+        Err(error) => return map_quic_config_error(error),
+    };
+    connect_with_quic_trust(addr, trust, out_conn)
+}
+
+/// Connect with an exact DER server-certificate pin and explicit TLS name.
+/// Name, validity, and signature checks remain enabled.
+///
+/// # Safety
+///
+/// Input pointers must remain readable for this call and `out_conn` must be
+/// writable.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_quic_connect_pinned_certificate(
+    addr_ptr: *const u8,
+    addr_len: i32,
+    server_name_ptr: *const u8,
+    server_name_len: i32,
+    certificate_ptr: *const u8,
+    certificate_len: i32,
+    out_conn: *mut u64,
+) -> u32 {
+    if out_conn.is_null() {
+        return status_invalid("out_conn is null");
+    }
+    let addr = match parse_addr(addr_ptr, addr_len) {
+        Ok(addr) => addr,
+        Err(code) => return code,
+    };
+    let server_name = match unsafe { copy_server_name(server_name_ptr, server_name_len) } {
+        Ok(server_name) => server_name,
+        Err(code) => return code,
+    };
+    let certificate = match unsafe {
+        copy_bounded_bytes(
+            certificate_ptr,
+            certificate_len,
+            crate::core::transport::quic::MAX_CERTIFICATE_DER_BYTES,
+            "certificate",
+        )
+    } {
+        Ok(certificate) => certificate,
+        Err(code) => return code,
+    };
+    let trust = match QuicClientTrust::pinned_certificate(server_name, certificate) {
+        Ok(trust) => trust,
+        Err(error) => return map_quic_config_error(error),
+    };
+    connect_with_quic_trust(addr, trust, out_conn)
+}
+
+fn connect_with_quic_trust(addr: SocketAddr, trust: QuicClientTrust, out_conn: *mut u64) -> u32 {
+    match with_net(|net| {
+        net.connect_with(addr, TransportConfig::quic_client(trust))
+            .map_err(map_net_error)
+    }) {
+        Ok(conn) => {
+            unsafe { *out_conn = conn.0 };
+            status_ok()
+        }
+        Err(code) => code,
+    }
+}
+
+/// Stop the active endpoint and wait up to one second for socket teardown.
+/// On success the same world session can be restarted immediately.
+#[no_mangle]
+pub extern "C" fn acacia_net_stop() -> u32 {
+    match with_net(|net| {
+        net.stop_and_wait(std::time::Duration::from_secs(1))
+            .map_err(map_net_error)
+    }) {
+        Ok(()) => status_ok(),
+        Err(code) => code,
+    }
+}
+
+/// Copy the current role/state/generation and generation-scoped lifecycle
+/// queue overflow counters into `out_status`.
+///
+/// # Safety
+///
+/// `out_status` must point to writable storage for one [`FfiSessionStatus`].
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_session_status(out_status: *mut FfiSessionStatus) -> u32 {
+    if out_status.is_null() {
+        return status_invalid("out_status is null");
+    }
+    match with_net(|net| {
+        let status = net.status();
+        let (engine_events_dropped, ffi_events_dropped) = net.event_drop_counts();
+        Ok(FfiSessionStatus {
+            role: FfiSessionRole::from(status.role) as u8,
+            state: FfiSessionState::from(status.state) as u8,
+            _pad0: [0; 6],
+            generation: status.generation.0,
+            engine_events_dropped,
+            ffi_events_dropped,
+        })
+    }) {
+        Ok(status) => {
+            unsafe { *out_status = status };
+            status_ok()
+        }
+        Err(code) => code,
+    }
+}
+
+/// Generate matching local-development server credentials. Both outputs are
+/// DER and can be persisted, passed to
+/// `acacia_net_quic_listen_with_identity`, and pinned by clients.
+///
+/// On insufficient capacity, required lengths are written and no bytes are
+/// copied. Retrying generates a new matching certificate/key pair, so callers
+/// should grow both buffers and discard any previous contents.
+///
+/// # Safety
+///
+/// All pointers must be valid for their declared capacities. Length outputs
+/// must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_quic_generate_local_development_identity(
+    server_name_ptr: *const u8,
+    server_name_len: i32,
+    certificate_out: *mut u8,
+    certificate_capacity: i32,
+    out_certificate_len: *mut i32,
+    private_key_out: *mut u8,
+    private_key_capacity: i32,
+    out_private_key_len: *mut i32,
+) -> u32 {
+    if out_certificate_len.is_null() || out_private_key_len.is_null() {
+        return status_invalid("identity output length pointer is null");
+    }
+    if certificate_capacity < 0 || private_key_capacity < 0 {
+        return status_invalid("identity output capacity is negative");
+    }
+    let server_name = match unsafe { copy_server_name(server_name_ptr, server_name_len) } {
+        Ok(server_name) => server_name,
+        Err(code) => return code,
+    };
+    let identity = match QuicLocalDevelopmentIdentity::generate(server_name) {
+        Ok(identity) => identity,
+        Err(error) => return map_quic_config_error(error),
+    };
+    let certificate = identity.certificate_der();
+    let private_key = identity.private_key_der();
+    unsafe {
+        *out_certificate_len = certificate.len() as i32;
+        *out_private_key_len = private_key.len() as i32;
+    }
+    if certificate_out.is_null()
+        || private_key_out.is_null()
+        || (certificate_capacity as usize) < certificate.len()
+        || (private_key_capacity as usize) < private_key.len()
+    {
+        return status_invalid("local-development identity output buffer is too small");
+    }
+    unsafe {
+        std::ptr::copy_nonoverlapping(certificate.as_ptr(), certificate_out, certificate.len());
+        std::ptr::copy_nonoverlapping(private_key.as_ptr(), private_key_out, private_key.len());
+    }
+    status_ok()
 }
 
 /// Close a connection. `NetEvent::Disconnected` follows.
@@ -535,6 +978,9 @@ pub unsafe extern "C" fn acacia_net_send_bytes(
     if bytes_len < 0 {
         return status_invalid("bytes_len is negative");
     }
+    if bytes_len as usize > crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES {
+        return map_net_error(NetError::FrameTooLarge(bytes_len as usize));
+    }
     let payload: &[u8] = if bytes_len == 0 {
         &[]
     } else if bytes_ptr.is_null() {
@@ -575,6 +1021,9 @@ pub unsafe extern "C" fn acacia_net_broadcast_bytes(
     };
     if bytes_len < 0 {
         return status_invalid("bytes_len is negative");
+    }
+    if bytes_len as usize > crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES {
+        return map_net_error(NetError::FrameTooLarge(bytes_len as usize));
     }
     let payload: &[u8] = if bytes_len == 0 {
         &[]
@@ -648,8 +1097,9 @@ pub unsafe extern "C" fn acacia_net_inbox_drain(
         let mut wrote_records: i32 = 0;
         let mut wrote_payload: i32 = 0;
         while wrote_records < capacity {
-            let Some(front) = q.front() else { break };
-            let needed = front.2.len();
+            let Some(needed) = q.front_payload_len() else {
+                break;
+            };
             if wrote_payload as usize + needed > payload_capacity as usize {
                 break;
             }
@@ -693,8 +1143,12 @@ fn payph_capacity_invalid(payload_buf: *mut u8, payload_capacity: i32) -> bool {
 /// Returns the current pending-message count for the raw inbox keyed by
 /// `type_id`, or 0 if no inbox is registered. Useful as a cheap
 /// "should I bother allocating drain buffers?" probe.
+///
+/// # Safety
+///
+/// `out_len` must point to writable memory for one `i32`.
 #[no_mangle]
-pub extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -> u32 {
+pub unsafe extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -> u32 {
     if out_len.is_null() {
         return status_invalid("out_len is null");
     }
@@ -714,6 +1168,39 @@ pub extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -> u32 {
     }
 }
 
+/// Returns the byte length required to drain the next raw inbox record for
+/// `type_id`, or 0 when the inbox is empty or not registered. Callers can use
+/// this before [`acacia_net_inbox_drain`] to size the shared payload buffer
+/// without removing the record.
+///
+/// # Safety
+///
+/// `out_len` must point to writable memory for one `i32`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: *mut i32) -> u32 {
+    if out_len.is_null() {
+        return status_invalid("out_len is null");
+    }
+    match with_net(|net| {
+        let len = net
+            .runtime()
+            .raw_inbox_handle(MessageTypeId(type_id))
+            .and_then(|q| {
+                q.lock()
+                    .expect("raw inbox queue poisoned")
+                    .front_payload_len()
+            })
+            .unwrap_or(0);
+        Ok(len as i32)
+    }) {
+        Ok(n) => {
+            unsafe { *out_len = n };
+            status_ok()
+        }
+        Err(c) => c,
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Lifecycle event polling
 // ---------------------------------------------------------------------------
@@ -722,11 +1209,10 @@ pub extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -> u32 {
 /// number actually filled into `*out_count`. C# polls this once per
 /// frame (typically at the start of `Update`).
 ///
-/// The drain reads from `Res<Events<NetEvent>>` on the world. Because
-/// the engine's event swap runs once per frame, events written in this
-/// frame's `EarlyUpdate` are visible to this frame's `Update` reader —
-/// matching the typed C# `NetEvent` listeners that the source generator
-/// emits.
+/// This is an independent destructive cursor over a bounded runtime queue.
+/// A partial drain leaves the remaining burst queued for the next call and a
+/// completed drain never repeats records. Overflow drops the oldest record;
+/// query [`acacia_net_session_status`] for the generation-scoped count.
 ///
 /// # Safety
 ///
@@ -747,41 +1233,22 @@ pub unsafe extern "C" fn acacia_net_drain_events(
     if capacity > 0 && out_events.is_null() {
         return status_invalid("out_events null with non-zero capacity");
     }
-    let result = with_world_mut(|world| {
-        let events = world
-            .read_events::<NetEvent>()
-            .map(|s| s.to_vec())
-            .unwrap_or_default();
-        events
-    });
-    match result {
-        Some(events) => {
-            let n = (events.len() as i32).min(capacity);
-            for (i, ev) in events.iter().take(n as usize).enumerate() {
+    match with_net(|net| Ok(net.runtime().drain_ffi_events(capacity as usize))) {
+        Ok(events) => {
+            let n = events.len() as i32;
+            for (i, ev) in events.iter().enumerate() {
                 let record = encode_event(ev);
                 unsafe { *out_events.add(i) = record };
             }
             unsafe { *out_count = n };
             status_ok()
         }
-        None => {
-            set_last_error("world pointer not set on current thread");
-            net_status::WorldUnavailable
-        }
+        Err(code) => code,
     }
 }
 
 fn encode_event(ev: &NetEvent) -> FfiNetEvent {
-    let mut out = FfiNetEvent {
-        kind: 0,
-        has_conn: 0,
-        disconnect_reason: 0,
-        _pad0: 0,
-        conn: 0,
-        addr_v6: [0; 16],
-        addr_port: 0,
-        _pad1: [0; 6],
-    };
+    let mut out = FfiNetEvent::default();
     match ev {
         NetEvent::Connected { conn, addr } => {
             out.kind = FfiNetEventKind::Connected as u8;
@@ -795,7 +1262,7 @@ fn encode_event(ev: &NetEvent) -> FfiNetEvent {
             out.conn = conn.0;
             out.disconnect_reason = FfiDisconnectReason::from(reason) as u8;
             if let Some(ctx) = disconnect_ctx(reason) {
-                set_last_error(ctx);
+                encode_event_detail(&mut out, ctx);
             }
         }
         NetEvent::Error { conn, error } => {
@@ -804,10 +1271,20 @@ fn encode_event(ev: &NetEvent) -> FfiNetEvent {
                 out.has_conn = 1;
                 out.conn = c.0;
             }
-            set_last_error(error);
+            encode_event_detail(&mut out, error);
         }
     }
     out
+}
+
+fn encode_event_detail(out: &mut FfiNetEvent, detail: &str) {
+    let mut len = detail.len().min(FFI_NET_EVENT_DETAIL_CAPACITY);
+    while !detail.is_char_boundary(len) {
+        len -= 1;
+    }
+    out.detail[..len].copy_from_slice(&detail.as_bytes()[..len]);
+    out.detail_len = len as u16;
+    out.detail_truncated = u8::from(len < detail.len());
 }
 
 fn disconnect_ctx(reason: &DisconnectReason) -> Option<&str> {
@@ -844,10 +1321,78 @@ fn parse_addr(addr_ptr: *const u8, addr_len: i32) -> Result<SocketAddr, u32> {
     if addr_ptr.is_null() || addr_len < 0 {
         return Err(status_invalid("invalid addr pointer/length"));
     }
+    // Validate the attacker-controlled length before constructing a slice.
+    // This comfortably covers IPv4, bracketed IPv6, and scoped IPv6 names.
+    const MAX_SOCKET_ADDRESS_BYTES: i32 = 256;
+    if addr_len > MAX_SOCKET_ADDRESS_BYTES {
+        return Err(status_invalid("addr_len exceeds 256-byte cap"));
+    }
     let slice = unsafe { std::slice::from_raw_parts(addr_ptr, addr_len as usize) };
     let s = std::str::from_utf8(slice).map_err(|_| status_invalid("addr is not valid UTF-8"))?;
     s.parse::<SocketAddr>()
         .map_err(|e| status_invalid(&format!("addr parse: {e}")))
+}
+
+unsafe fn copy_bounded_bytes(
+    ptr: *const u8,
+    len: i32,
+    max_len: usize,
+    label: &str,
+) -> Result<Vec<u8>, u32> {
+    if ptr.is_null() || len <= 0 {
+        return Err(status_invalid(&format!(
+            "{label} pointer/length is invalid"
+        )));
+    }
+    let len = len as usize;
+    if len > max_len {
+        return Err(status_invalid(&format!(
+            "{label} exceeds {max_len}-byte cap"
+        )));
+    }
+    Ok(unsafe { std::slice::from_raw_parts(ptr, len) }.to_vec())
+}
+
+unsafe fn copy_server_name(ptr: *const u8, len: i32) -> Result<String, u32> {
+    let bytes = unsafe {
+        copy_bounded_bytes(
+            ptr,
+            len,
+            crate::core::transport::quic::MAX_SERVER_NAME_BYTES,
+            "server_name",
+        )?
+    };
+    String::from_utf8(bytes).map_err(|_| status_invalid("server_name is not valid UTF-8"))
+}
+
+unsafe fn copy_certificates(
+    certificates: *const FfiByteSlice,
+    certificate_count: i32,
+) -> Result<Vec<Vec<u8>>, u32> {
+    if certificates.is_null() || certificate_count <= 0 {
+        return Err(status_invalid("certificate chain pointer/count is invalid"));
+    }
+    let certificate_count = certificate_count as usize;
+    if certificate_count > crate::core::transport::quic::MAX_CERTIFICATE_CHAIN_LENGTH {
+        return Err(status_invalid("certificate chain exceeds 16-entry cap"));
+    }
+    let slices = unsafe { std::slice::from_raw_parts(certificates, certificate_count) };
+    let mut copied = Vec::with_capacity(certificate_count);
+    for (index, certificate) in slices.iter().enumerate() {
+        copied.push(unsafe {
+            copy_bounded_bytes(
+                certificate.ptr,
+                certificate.len,
+                crate::core::transport::quic::MAX_CERTIFICATE_DER_BYTES,
+                &format!("certificate[{index}]"),
+            )?
+        });
+    }
+    Ok(copied)
+}
+
+fn map_quic_config_error(error: crate::QuicConfigError) -> u32 {
+    status_invalid(&error.to_string())
 }
 
 // ---------------------------------------------------------------------------
@@ -890,6 +1435,9 @@ pub unsafe extern "C" fn acacia_net_rpc_send(
 ) -> u32 {
     if bytes_len < 0 {
         return status_invalid("bytes_len is negative");
+    }
+    if bytes_len as usize > crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES {
+        return map_net_error(NetError::FrameTooLarge(bytes_len as usize));
     }
     let payload: &[u8] = if bytes_len == 0 {
         &[]
@@ -954,10 +1502,11 @@ impl Net {
 // dotnet test host triggered `WorldUnavailable (111)` on every call.
 //
 // `acacia_net_standalone_create` builds a private `App` with `NetPlugin`,
-// stashes it on the heap, sets the thread-local world pointer to its
-// `World`, and returns an opaque handle. `acacia_net_standalone_tick`
-// drives `App::update()`. `acacia_net_standalone_destroy` clears the
-// thread-local pointer and drops the App.
+// stores it in a creator-thread registry, sets the thread-local world pointer
+// to its `World`, and returns a process-unique opaque registry ID.
+// `acacia_net_standalone_tick` drives `App::update_guarded()`.
+// `acacia_net_standalone_destroy` clears the thread-local pointer and drops
+// the App only when called from the creator thread.
 //
 // The standalone session is intended for harnesses; production games
 // continue to drive the engine runtime which manages the world pointer
@@ -965,34 +1514,61 @@ impl Net {
 
 use acacia_app::App;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 
-/// Magic cookie stamped in the first field of [`StandaloneSession`] so
-/// that `acacia_net_standalone_tick` / `_destroy` can reject
-/// attacker-controlled `u64` handles before any further deref.
-///
-/// Picked to be a recognisable, unlikely-to-occur-at-random constant
-/// (reads as "ACACIA NET" in leetspeak, followed by `5701`). The
-/// value is part of the FFI's internal invariant only; C# callers
-/// never see it.
-const STANDALONE_SESSION_MAGIC: u64 = 0xACAC1A_AE7_5701;
+/// Process-wide monotonically allocated registry identity. IDs are never raw
+/// addresses and are never intentionally reused, so stale values cannot alias
+/// a later allocation during a process lifetime.
+static NEXT_STANDALONE_SESSION_ID: AtomicU64 = AtomicU64::new(1);
 
-/// Opaque handle to a standalone `App` + thread-local world-ptr lifetime.
-/// The C# side only sees a `u64`.
-///
-/// `magic` is the first field so the cookie check can be performed via
-/// a single aligned `u64` load. W10 M2: `acacia_net_standalone_tick`
-/// and `acacia_net_standalone_destroy` verify this cookie before
-/// touching any other field.
-#[repr(C)]
+thread_local! {
+    /// Standalone Apps are deliberately stored in a creator-thread registry.
+    /// `App` need not be `Send`, arbitrary integers are only map keys, and a
+    /// foreign thread can neither access nor free another thread's session.
+    static STANDALONE_SESSIONS: RefCell<HashMap<u64, StandaloneSession>> =
+        RefCell::new(HashMap::new());
+}
+
+/// Registry-owned standalone `App` + thread-local world-pointer lifetime.
 struct StandaloneSession {
-    /// Magic cookie. Must equal [`STANDALONE_SESSION_MAGIC`] on every
-    /// observed access. Placed first so the FFI can validate the
-    /// handle without depending on the rest of the struct layout.
-    magic: u64,
     /// Boxed App so the World pointer we stash in TLS stays stable.
     app: Box<App>,
-    /// Tracks whether `set_world_ptr` succeeded. Cleared on drop.
+    creator_thread: std::thread::ThreadId,
+    /// Tracks whether `set_world_ptr` succeeded. Cleared on explicit destroy.
     world_ptr_installed: bool,
+    /// A guarded tick panic leaves the world in an unspecified state. Keep the
+    /// session registered for creator-thread teardown, but never drive it
+    /// again after the first failure.
+    tick_failure: Option<String>,
+}
+
+fn next_standalone_session_id() -> u64 {
+    loop {
+        let id = NEXT_STANDALONE_SESSION_ID.fetch_add(1, AtomicOrdering::Relaxed);
+        if id != 0 {
+            return id;
+        }
+    }
+}
+
+fn take_standalone_session(handle: u64) -> Result<StandaloneSession, u32> {
+    if handle == 0 {
+        return Err(status_invalid("standalone: session handle is zero"));
+    }
+    STANDALONE_SESSIONS.with(|sessions| {
+        sessions.borrow_mut().remove(&handle).ok_or_else(|| {
+            status_invalid("standalone: unknown, stale, or non-creator-thread session handle")
+        })
+    })
+}
+
+fn restore_standalone_session(handle: u64, session: StandaloneSession) {
+    STANDALONE_SESSIONS.with(|sessions| {
+        let previous = sessions.borrow_mut().insert(handle, session);
+        debug_assert!(previous.is_none());
+    });
 }
 
 /// Bootstrap a standalone networking session. On success returns a handle
@@ -1012,8 +1588,8 @@ struct StandaloneSession {
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_standalone_create(
     mode: u8,
-    addr_ptr: *const u8,
-    addr_len: i32,
+    _addr_ptr: *const u8,
+    _addr_len: i32,
     out_handle: *mut u64,
 ) -> u32 {
     if out_handle.is_null() {
@@ -1023,11 +1599,9 @@ pub unsafe extern "C" fn acacia_net_standalone_create(
 
     let mut plugin = NetPlugin::new().same_thread();
     if mode == 1 {
-        let addr = match parse_addr(addr_ptr, addr_len) {
-            Ok(a) => a,
-            Err(c) => return c,
-        };
-        plugin = plugin.transport(TransportChoice::QuicListen(addr));
+        return status_invalid(
+            "standalone QUIC server identity required; use acacia_net_standalone_create_quic_server",
+        );
     } else if mode == 0 {
         plugin = plugin.transport(TransportChoice::QuicClient);
     } else {
@@ -1044,16 +1618,60 @@ pub unsafe extern "C" fn acacia_net_standalone_create(
         return net_status::Conflict;
     }
 
-    let boxed = Box::new(StandaloneSession {
-        magic: STANDALONE_SESSION_MAGIC,
+    let handle = next_standalone_session_id();
+    let session = StandaloneSession {
         app,
+        creator_thread: std::thread::current().id(),
         world_ptr_installed: true,
+        tick_failure: None,
+    };
+    STANDALONE_SESSIONS.with(|sessions| {
+        let previous = sessions.borrow_mut().insert(handle, session);
+        debug_assert!(previous.is_none());
     });
-    let handle = Box::into_raw(boxed) as u64;
     unsafe {
         *out_handle = handle;
     }
     status_ok()
+}
+
+/// Bootstrap a standalone QUIC server with an explicit DER identity.
+///
+/// # Safety
+///
+/// All pointers follow the same contracts as
+/// [`acacia_net_standalone_create`] and
+/// [`acacia_net_quic_listen_with_identity`].
+#[no_mangle]
+pub unsafe extern "C" fn acacia_net_standalone_create_quic_server(
+    addr_ptr: *const u8,
+    addr_len: i32,
+    certificates: *const FfiByteSlice,
+    certificate_count: i32,
+    private_key_ptr: *const u8,
+    private_key_len: i32,
+    out_handle: *mut u64,
+) -> u32 {
+    let create_status = unsafe { acacia_net_standalone_create(0, std::ptr::null(), 0, out_handle) };
+    if create_status != status_ok() {
+        return create_status;
+    }
+    let listen_status = unsafe {
+        acacia_net_quic_listen_with_identity(
+            addr_ptr,
+            addr_len,
+            certificates,
+            certificate_count,
+            private_key_ptr,
+            private_key_len,
+        )
+    };
+    if listen_status != status_ok() {
+        let handle = unsafe { *out_handle };
+        let _ = unsafe { acacia_net_standalone_destroy(handle) };
+        unsafe { *out_handle = 0 };
+    }
+    listen_status
 }
 
 /// Drive one schedule tick on a standalone session. The session must have
@@ -1061,30 +1679,47 @@ pub unsafe extern "C" fn acacia_net_standalone_create(
 ///
 /// # Safety
 ///
-/// `handle` must be a value returned by `acacia_net_standalone_create` that
-/// has not yet been destroyed.
+/// No raw pointer is dereferenced. Unknown, stale, random, and foreign-thread
+/// registry IDs are rejected with `InvalidArgument`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_standalone_tick(handle: u64) -> u32 {
-    if handle == 0 {
-        return status_invalid("handle is zero");
+    let mut session = match take_standalone_session(handle) {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    debug_assert_eq!(session.creator_thread, std::thread::current().id());
+    if let Some(error) = session.tick_failure.clone() {
+        restore_standalone_session(handle, session);
+        set_last_error(&error);
+        return net_status::Transport;
     }
-    // W10 M2: verify the magic cookie at offset 0 BEFORE any further
-    // deref. Reading only the first `u64` keeps the bad-handle case
-    // from touching `Box<App>` or any other field.
-    let magic_ptr = handle as *const u64;
-    let observed = unsafe { std::ptr::read(magic_ptr) };
-    if observed != STANDALONE_SESSION_MAGIC {
-        return status_invalid("standalone: invalid session handle (magic cookie mismatch)");
+    // The world pointer is already set; App::update_guarded will see Net via
+    // the TLS path the rest of the FFI uses and prevents a system panic from
+    // unwinding across `extern "C"`.
+    match session.app.update_guarded() {
+        Ok(()) => {
+            restore_standalone_session(handle, session);
+            status_ok()
+        }
+        Err(panic) => {
+            let mut error = format!("standalone tick failed: {panic}");
+            if error.len() > crate::core::net::NET_EVENT_DETAIL_CAPACITY {
+                let mut end = crate::core::net::NET_EVENT_DETAIL_CAPACITY;
+                while !error.is_char_boundary(end) {
+                    end -= 1;
+                }
+                error.truncate(end);
+            }
+            session.tick_failure = Some(error.clone());
+            restore_standalone_session(handle, session);
+            set_last_error(&error);
+            net_status::Transport
+        }
     }
-    let sess = unsafe { &mut *(handle as *mut StandaloneSession) };
-    // The world pointer is already set; App::update will see Net via
-    // the TLS path the rest of the FFI uses.
-    sess.app.update();
-    status_ok()
 }
 
-/// W8.5 fix A8 / W9 C-B2: read the local "client id" the runtime uses
-/// to refer to this app's network identity.
+/// Read the server-issued identity for this client in the authority's
+/// connection-id namespace.
 ///
 /// Semantics:
 /// - On a **server** (i.e. `Net::listen` has been called on this app),
@@ -1092,21 +1727,11 @@ pub unsafe extern "C" fn acacia_net_standalone_tick(handle: u64) -> u32 {
 ///   itself; this returns `0` (`ClientId::None` on the C# side). The C#
 ///   bridge treats `0` as "I am the server" and gates
 ///   `NetworkIdentity.IsOwner` accordingly.
-/// - On a **client** with at least one outbound connection, this
-///   returns the engine-side `ConnectionId` of the first such link.
-///   That id is what the server uses when it sends
-///   `ClientRpc(target: Owner)` to this client; the C# bridge compares
-///   it against `NetworkIdentity.Owner.Raw`.
-/// - On a client that has not yet established any connection, this
-///   returns `0`. Callers expecting a real id should retry after
-///   observing `NetEvent::Connected`.
-///
-/// Prior to W9 the implementation returned the first remote client's
-/// id on a server (the server's connection list contains *remote*
-/// peers), causing `IsOwner` to spuriously match the first connected
-/// client. W9 C-B2 carries an explicit `is_server` flag on the `Net`
-/// resource (set when `listen` succeeds) and short-circuits to `0` for
-/// that case.
+/// - On a **client**, this returns the identity allocated by the accepting
+///   server and delivered over Acacia's reliable internal control lane. It is
+///   deliberately not the client's endpoint-local upstream connection handle.
+/// - Before that assignment arrives, and after disconnect/stop, this returns
+///   `0`. Callers should retry on a later tick.
 ///
 /// # Safety
 ///
@@ -1122,10 +1747,7 @@ pub unsafe extern "C" fn acacia_net_local_client_id(out_conn: *mut u64) -> u32 {
             // (ClientId::None on the C# side).
             return Ok(0u64);
         }
-        // Client: the first known outbound connection is the upstream
-        // server link. `0` means "not yet connected".
-        let conns = net.connections();
-        Ok(conns.first().map(|c| c.0).unwrap_or(0))
+        Ok(net.authoritative_client_id().map(|id| id.0).unwrap_or(0))
     }) {
         Ok(raw) => {
             unsafe { *out_conn = raw };
@@ -1140,32 +1762,111 @@ pub unsafe extern "C" fn acacia_net_local_client_id(out_conn: *mut u64) -> u32 {
 ///
 /// # Safety
 ///
-/// `handle` must be a value returned by `acacia_net_standalone_create`
-/// that has not yet been destroyed.
+/// Teardown succeeds only on the creator thread. Foreign-thread calls cannot
+/// find the ID in their registry and therefore cannot free the owning App.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_standalone_destroy(handle: u64) -> u32 {
     if handle == 0 {
         return status_ok();
     }
-    // W10 M2: verify the magic cookie at offset 0 BEFORE the
-    // `Box::from_raw` reconstruction. Without this an attacker-supplied
-    // `u64` would let `Box`'s drop glue walk arbitrary memory.
-    let magic_ptr = handle as *const u64;
-    let observed = unsafe { std::ptr::read(magic_ptr) };
-    if observed != STANDALONE_SESSION_MAGIC {
-        return status_invalid("standalone: invalid session handle (magic cookie mismatch)");
-    }
-    let mut sess: Box<StandaloneSession> =
-        unsafe { Box::from_raw(handle as *mut StandaloneSession) };
-    // Stamp the cookie so a stale handle reused after free fails the
-    // check rather than aliasing freshly allocated memory that happens
-    // to carry the cookie.
-    sess.magic = 0;
-    if sess.world_ptr_installed {
+    let mut session = match take_standalone_session(handle) {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    debug_assert_eq!(session.creator_thread, std::thread::current().id());
+    if session.world_ptr_installed {
         let _ = clear_world_ptr();
-        sess.world_ptr_installed = false;
+        session.world_ptr_installed = false;
     }
-    // `sess` is dropped here, deallocating the App + World.
-    drop(sess);
+    drop(session);
     status_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn detail(record: &FfiNetEvent) -> &str {
+        std::str::from_utf8(&record.detail[..record.detail_len as usize]).unwrap()
+    }
+
+    #[test]
+    fn disconnect_detail_is_inline_and_truncated_on_utf8_boundary() {
+        let original = "network-lost-é".repeat(64);
+        let event = NetEvent::Disconnected {
+            conn: ConnectionId(7),
+            reason: DisconnectReason::Lost(original.clone()),
+        };
+        let record = encode_event(&event);
+        assert_eq!(record.kind, FfiNetEventKind::Disconnected as u8);
+        assert_eq!(record.disconnect_reason, FfiDisconnectReason::Lost as u8);
+        assert_eq!(record.detail_truncated, 1);
+        assert!(record.detail_len as usize <= FFI_NET_EVENT_DETAIL_CAPACITY);
+        assert!(original.starts_with(detail(&record)));
+    }
+
+    #[test]
+    fn error_records_keep_independent_detail() {
+        let first = encode_event(&NetEvent::Error {
+            conn: Some(ConnectionId(1)),
+            error: "first failure".into(),
+        });
+        let second = encode_event(&NetEvent::Error {
+            conn: Some(ConnectionId(2)),
+            error: "second failure".into(),
+        });
+        assert_eq!(detail(&first), "first failure");
+        assert_eq!(detail(&second), "second failure");
+    }
+
+    #[test]
+    fn standalone_tick_restores_registry_after_schedule_panic() {
+        let _ = clear_world_ptr();
+        let mut app = Box::new(App::new());
+        app.add_exclusive_system(acacia_ecs::schedule::Phase::Update, |_world| {
+            panic!("standalone schedule exploded");
+        });
+        let world_ptr: *mut acacia_ecs::World = &mut app.world;
+        assert!(set_world_ptr(world_ptr));
+
+        let handle = next_standalone_session_id();
+        restore_standalone_session(
+            handle,
+            StandaloneSession {
+                app,
+                creator_thread: std::thread::current().id(),
+                world_ptr_installed: true,
+                tick_failure: None,
+            },
+        );
+
+        let status = unsafe { acacia_net_standalone_tick(handle) };
+        assert_eq!(status, net_status::Transport);
+        assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().contains_key(&handle)));
+
+        let mut error = [0u8; 256];
+        let len = unsafe {
+            acacia_scripting_core::error_buffer::acacia_get_last_error(
+                error.as_mut_ptr(),
+                error.len() as i32,
+            )
+        };
+        let message = std::str::from_utf8(&error[..len.saturating_sub(1) as usize]).unwrap();
+        assert!(
+            message.contains("standalone schedule exploded"),
+            "{message}"
+        );
+
+        assert_eq!(
+            unsafe { acacia_net_standalone_tick(handle) },
+            net_status::Transport,
+            "a panic-damaged standalone world must not be driven again"
+        );
+
+        assert_eq!(
+            unsafe { acacia_net_standalone_destroy(handle) },
+            status_ok()
+        );
+        let _ = clear_world_ptr();
+    }
 }

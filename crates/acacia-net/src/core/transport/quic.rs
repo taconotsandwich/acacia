@@ -5,43 +5,39 @@
 //! method drains an inbound flume channel that those tasks feed.
 //!
 //! Channel mapping:
-//! - `ReliableOrdered`   -> a single bidirectional QUIC stream opened lazily
-//!                          on first send. Bytes are length-prefixed within
-//!                          the stream so multiple messages can ride one
-//!                          stream without confusing the reader.
+//! - `ReliableOrdered` -> a single bidirectional QUIC stream opened lazily on
+//!   first send. Bytes are length-prefixed within the stream so multiple
+//!   messages can ride one stream without confusing the reader.
 //! - `ReliableUnordered` -> a fresh unidirectional QUIC stream per send.
 //! - `Unreliable`        -> QUIC datagram.
 //!
-//! Cert handling (W9 S-C1):
-//! - The server side generates a self-signed cert at endpoint construction
-//!   (real deployments will configure a real cert; the trait is shaped to
-//!   accept that in W10).
-//! - The default client side trusts Mozilla's WebPKI root store
-//!   (`webpki-roots`). It will *not* accept a self-signed peer cert.
-//! - Tests and harnesses that need to dial a self-signed server opt in to
-//!   the `insecure-skip-verify` feature flag *and* call
-//!   [`QuicTransport::client_with_insecure_verifier`] explicitly. Building
-//!   the default [`QuicTransport::client`] never installs the `NoVerify`
-//!   verifier, so production cdylibs cannot accidentally ship it.
+//! TLS identity is explicit. Production servers provide a DER certificate
+//! chain and private key, and clients select public WebPKI roots, custom
+//! roots, or an exact pinned server certificate together with the expected
+//! TLS server name. Local development uses
+//! [`QuicLocalDevelopmentIdentity`], which returns a generated identity and
+//! the matching pinned client policy as one value. Trust-all remains gated
+//! behind `insecure-skip-verify` for legacy test harnesses only.
 //!
 //! See `prototypes/friction-a.md` lines 156-165 for the original wire
 //! plumbing rationale; this implementation reuses the strategy but presents
 //! it through the `Transport` trait.
 
 use std::collections::HashMap;
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use bytes::{BufMut, Bytes, BytesMut};
+use bytes::Bytes;
 use flume::{Receiver, Sender as FlumeSender, TrySendError};
-use quinn::crypto::rustls::QuicClientConfig;
+use quinn::crypto::rustls::{QuicClientConfig, QuicServerConfig};
 use quinn::{ClientConfig, Endpoint, ServerConfig};
-use rustls::pki_types::PrivateKeyDer;
-#[cfg(any(test, feature = "insecure-skip-verify"))]
-use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use tokio::runtime::Runtime;
+use tokio::sync::{watch, OwnedSemaphorePermit, Semaphore};
+use tokio::task::JoinSet;
+use zeroize::Zeroizing;
 
 use crate::core::auth::{AcceptAll, AuthHandler, AuthResult};
 use crate::core::channel::ChannelKind;
@@ -51,7 +47,7 @@ use crate::core::transport::{Transport, TransportContext, TransportError, Transp
 /// Per-frame size cap (encoder and reader both enforce). 16 MiB matches the
 /// common ceiling for QUIC stream-message frameworks and bounds the receiver
 /// allocation against a malicious 4-byte length prefix (B7 in W4.5 review).
-pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
+pub const MAX_FRAME_BYTES: usize = crate::core::limits::MAX_TRANSPORT_FRAME_BYTES;
 
 /// W10 M3: capacity of the per-transport inbound flume channel. Sized for
 /// roughly three seconds of headroom at a 60 Hz engine tick with 50 inbound
@@ -64,10 +60,44 @@ pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 /// stays open so the peer is never silently disconnected.
 pub const INBOUND_QUEUE_CAPACITY: usize = 9000;
 
+/// Maximum received payload bytes waiting in one transport's engine-facing
+/// queue. Count and byte ceilings are both enforced; draining in `poll`
+/// releases the reservation as ownership passes to the engine.
+pub const INBOUND_QUEUE_BYTE_BUDGET: usize = 64 * 1024 * 1024;
+
+/// Maximum payload bytes queued or actively written for one connection.
+/// This permits one maximum-size frame while preventing the 1,024 command
+/// slots from each retaining a maximum-size payload.
+pub const OUTBOUND_BYTE_BUDGET_PER_CONNECTION: usize = MAX_FRAME_BYTES;
+
+/// Versioned TLS application protocol negotiated by every Acacia-built QUIC
+/// endpoint. A version change here is a wire-compatibility boundary: peers
+/// with no common ALPN fail during the TLS handshake before game traffic is
+/// accepted.
+pub const QUIC_ALPN_PROTOCOL: &[u8] = b"acacia-game/1";
+
+/// Maximum number of server handshakes that may execute concurrently.
+/// Additional QUIC Initial packets are refused before a task is spawned.
+pub const MAX_PENDING_HANDSHAKES: usize = 128;
+
+/// Maximum number of accepted server-side connections. The permit is held
+/// until the connection driver exits, including while a lifecycle event is
+/// waiting for the bounded engine queue to drain.
+pub const MAX_ACCEPTED_CONNECTIONS: usize = 1024;
+
+/// Capacity of the acceptor-to-engine sender publication queue. Keeping this
+/// equal to the active-connection ceiling ensures a stalled engine cannot
+/// grow hidden per-connection state without bound.
+pub const ACCEPTED_SENDER_QUEUE_CAPACITY: usize = MAX_ACCEPTED_CONNECTIONS;
+
 /// W10 M3: minimum interval between "inbound channel full" warnings per
 /// connection. Without rate limiting an overloaded engine could burn the
 /// log with one warning per dropped frame.
 const INBOUND_OVERFLOW_WARN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(1);
+const ADMISSION_OVERFLOW_WARN_INTERVAL: std::time::Duration = std::time::Duration::from_secs(1);
+
+const SERVER_BUSY_CLOSE_CODE: u32 = 3;
+const SERVER_BUSY_REASON: &[u8] = b"server connection capacity reached";
 
 /// Connection identifier in the QUIC world.
 pub type QuicConnId = u64;
@@ -81,6 +111,309 @@ fn next_conn_id() -> QuicConnId {
 // ---------------------------------------------------------------------------
 // Cert / verifier plumbing
 // ---------------------------------------------------------------------------
+
+/// Maximum certificate count accepted by the safe QUIC configuration API.
+pub const MAX_CERTIFICATE_CHAIN_LENGTH: usize = 16;
+/// Maximum size of one DER certificate accepted by the safe QUIC API.
+pub const MAX_CERTIFICATE_DER_BYTES: usize = 1024 * 1024;
+/// Maximum DER private-key size accepted by the safe QUIC API.
+pub const MAX_PRIVATE_KEY_DER_BYTES: usize = 64 * 1024;
+/// Maximum TLS server-name length accepted by the safe QUIC API.
+pub const MAX_SERVER_NAME_BYTES: usize = 253;
+
+/// Invalid QUIC TLS identity or trust configuration.
+#[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
+pub enum QuicConfigError {
+    #[error("TLS server name is empty")]
+    EmptyServerName,
+    #[error("TLS server name exceeds {MAX_SERVER_NAME_BYTES} bytes")]
+    ServerNameTooLong,
+    #[error("invalid TLS server name: {0}")]
+    InvalidServerName(String),
+    #[error("server certificate chain is empty")]
+    EmptyCertificateChain,
+    #[error("server certificate chain exceeds {MAX_CERTIFICATE_CHAIN_LENGTH} certificates")]
+    CertificateChainTooLong,
+    #[error("certificate {index} is empty")]
+    EmptyCertificate { index: usize },
+    #[error("certificate {index} exceeds {MAX_CERTIFICATE_DER_BYTES} bytes")]
+    CertificateTooLarge { index: usize },
+    #[error("private key is empty")]
+    EmptyPrivateKey,
+    #[error("private key exceeds {MAX_PRIVATE_KEY_DER_BYTES} bytes")]
+    PrivateKeyTooLarge,
+    #[error("invalid DER certificate {index}: {reason}")]
+    InvalidCertificate { index: usize, reason: String },
+    #[error("invalid DER private key: {0}")]
+    InvalidPrivateKey(String),
+    #[error("local development identity generation failed: {0}")]
+    DevelopmentIdentity(String),
+}
+
+fn validate_server_name(server_name: impl Into<String>) -> Result<String, QuicConfigError> {
+    let server_name = server_name.into();
+    if server_name.is_empty() {
+        return Err(QuicConfigError::EmptyServerName);
+    }
+    if server_name.len() > MAX_SERVER_NAME_BYTES {
+        return Err(QuicConfigError::ServerNameTooLong);
+    }
+    ServerName::try_from(server_name.clone())
+        .map_err(|error| QuicConfigError::InvalidServerName(error.to_string()))?;
+    Ok(server_name)
+}
+
+fn validate_certificates(certificates: &[Vec<u8>]) -> Result<(), QuicConfigError> {
+    if certificates.is_empty() {
+        return Err(QuicConfigError::EmptyCertificateChain);
+    }
+    if certificates.len() > MAX_CERTIFICATE_CHAIN_LENGTH {
+        return Err(QuicConfigError::CertificateChainTooLong);
+    }
+    for (index, certificate) in certificates.iter().enumerate() {
+        if certificate.is_empty() {
+            return Err(QuicConfigError::EmptyCertificate { index });
+        }
+        if certificate.len() > MAX_CERTIFICATE_DER_BYTES {
+            return Err(QuicConfigError::CertificateTooLarge { index });
+        }
+        let mut parser = rustls::RootCertStore::empty();
+        parser
+            .add(CertificateDer::from(certificate.clone()))
+            .map_err(|error| QuicConfigError::InvalidCertificate {
+                index,
+                reason: error.to_string(),
+            })?;
+    }
+    Ok(())
+}
+
+/// A zeroizing private-key allocation with a permanently redacted debug view.
+struct SecretPrivateKeyDer(Zeroizing<Vec<u8>>);
+
+impl std::fmt::Debug for SecretPrivateKeyDer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<redacted private key>")
+    }
+}
+
+impl SecretPrivateKeyDer {
+    fn new(bytes: Vec<u8>) -> Self {
+        Self(Zeroizing::new(bytes))
+    }
+
+    fn as_bytes(&self) -> &[u8] {
+        self.0.as_slice()
+    }
+}
+
+/// Server certificate chain and private key in DER form.
+///
+/// The first certificate is the leaf certificate. Remaining entries are
+/// intermediates in presentation order. Identity clones share the key
+/// allocation, which is zeroized when the final clone drops. The private key
+/// bytes are never included in `Debug` output.
+#[derive(Clone)]
+pub struct QuicServerIdentity {
+    certificate_chain_der: Vec<Vec<u8>>,
+    private_key_der: Arc<SecretPrivateKeyDer>,
+}
+
+impl std::fmt::Debug for QuicServerIdentity {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("QuicServerIdentity")
+            .field("certificate_count", &self.certificate_chain_der.len())
+            .field("private_key", &"<redacted>")
+            .finish()
+    }
+}
+
+impl QuicServerIdentity {
+    /// Construct a server identity from a leaf-first DER certificate chain
+    /// and a PKCS#8, PKCS#1, or SEC1 DER private key.
+    pub fn from_der(
+        certificate_chain_der: Vec<Vec<u8>>,
+        private_key_der: Vec<u8>,
+    ) -> Result<Self, QuicConfigError> {
+        // Wrap the moved secret before any fallible validation so every
+        // return path, including an invalid certificate chain, wipes it.
+        let private_key_der = SecretPrivateKeyDer::new(private_key_der);
+        validate_certificates(&certificate_chain_der)?;
+        if private_key_der.as_bytes().is_empty() {
+            return Err(QuicConfigError::EmptyPrivateKey);
+        }
+        if private_key_der.as_bytes().len() > MAX_PRIVATE_KEY_DER_BYTES {
+            return Err(QuicConfigError::PrivateKeyTooLarge);
+        }
+        PrivateKeyDer::try_from(private_key_der.as_bytes())
+            .map_err(|error| QuicConfigError::InvalidPrivateKey(format!("{error:?}")))?;
+        Ok(Self {
+            certificate_chain_der,
+            private_key_der: Arc::new(private_key_der),
+        })
+    }
+
+    /// Leaf-first DER certificate chain suitable for persistence.
+    pub fn certificate_chain_der(&self) -> &[Vec<u8>] {
+        &self.certificate_chain_der
+    }
+
+    /// DER private key suitable for persistence. Keep these bytes secret.
+    pub fn private_key_der(&self) -> &[u8] {
+        self.private_key_der.as_bytes()
+    }
+}
+
+#[derive(Clone, Debug)]
+enum QuicTrustRoots {
+    WebPki,
+    Custom(Vec<Vec<u8>>),
+    PinnedCertificate(Vec<u8>),
+}
+
+/// Verified client-side trust policy and expected TLS server name.
+#[derive(Clone, Debug)]
+pub struct QuicClientTrust {
+    server_name: String,
+    roots: QuicTrustRoots,
+}
+
+impl QuicClientTrust {
+    /// Verify against Mozilla's WebPKI root set and the expected DNS name or
+    /// IP address.
+    pub fn webpki(server_name: impl Into<String>) -> Result<Self, QuicConfigError> {
+        Ok(Self {
+            server_name: validate_server_name(server_name)?,
+            roots: QuicTrustRoots::WebPki,
+        })
+    }
+
+    /// Verify against caller-provided DER trust anchors and the expected DNS
+    /// name or IP address.
+    pub fn custom_roots(
+        server_name: impl Into<String>,
+        roots_der: Vec<Vec<u8>>,
+    ) -> Result<Self, QuicConfigError> {
+        validate_certificates(&roots_der)?;
+        Ok(Self {
+            server_name: validate_server_name(server_name)?,
+            roots: QuicTrustRoots::Custom(roots_der),
+        })
+    }
+
+    /// Trust exactly one DER leaf certificate and still validate its
+    /// signature, validity window, and expected DNS name or IP address.
+    ///
+    /// This is the safe local-development path. Unlike a trust-all verifier,
+    /// another self-signed certificate is rejected.
+    pub fn pinned_certificate(
+        server_name: impl Into<String>,
+        certificate_der: Vec<u8>,
+    ) -> Result<Self, QuicConfigError> {
+        validate_certificates(std::slice::from_ref(&certificate_der))?;
+        Ok(Self {
+            server_name: validate_server_name(server_name)?,
+            roots: QuicTrustRoots::PinnedCertificate(certificate_der),
+        })
+    }
+
+    /// Expected TLS DNS name or IP address.
+    pub fn server_name(&self) -> &str {
+        &self.server_name
+    }
+}
+
+/// Explicit QUIC endpoint TLS configuration.
+#[derive(Clone, Debug, Default)]
+pub struct QuicEndpointConfig {
+    pub(super) server_identity: Option<QuicServerIdentity>,
+    pub(super) client_trust: Option<QuicClientTrust>,
+}
+
+impl QuicEndpointConfig {
+    /// Configure an authoritative server endpoint.
+    pub fn server(identity: QuicServerIdentity) -> Self {
+        Self {
+            server_identity: Some(identity),
+            client_trust: None,
+        }
+    }
+
+    /// Configure a verified client endpoint.
+    pub fn client(trust: QuicClientTrust) -> Self {
+        Self {
+            server_identity: None,
+            client_trust: Some(trust),
+        }
+    }
+
+    /// Configure both endpoint roles for a restartable world session.
+    pub fn with_server_identity(mut self, identity: QuicServerIdentity) -> Self {
+        self.server_identity = Some(identity);
+        self
+    }
+
+    /// Configure both endpoint roles for a restartable world session.
+    pub fn with_client_trust(mut self, trust: QuicClientTrust) -> Self {
+        self.client_trust = Some(trust);
+        self
+    }
+}
+
+/// Generated local-development credentials and exact matching client pin.
+///
+/// Generation is intentionally explicit and never selected by the default
+/// transport. Persist [`Self::certificate_der`] and
+/// [`Self::private_key_der`] if the server and client run in separate
+/// processes; reconstruct the production-shaped contract with
+/// [`QuicServerIdentity::from_der`] and
+/// [`QuicClientTrust::pinned_certificate`].
+#[derive(Clone, Debug)]
+pub struct QuicLocalDevelopmentIdentity {
+    server_name: String,
+    identity: QuicServerIdentity,
+    trust: QuicClientTrust,
+}
+
+impl QuicLocalDevelopmentIdentity {
+    /// Generate a self-signed development identity for `server_name` and an
+    /// exact pinned client trust policy for the same certificate.
+    pub fn generate(server_name: impl Into<String>) -> Result<Self, QuicConfigError> {
+        let server_name = validate_server_name(server_name)?;
+        let certified = rcgen::generate_simple_self_signed(vec![server_name.clone()])
+            .map_err(|error| QuicConfigError::DevelopmentIdentity(error.to_string()))?;
+        let certificate_der = certified.cert.der().to_vec();
+        let private_key_der = certified.signing_key.serialize_der();
+        let identity =
+            QuicServerIdentity::from_der(vec![certificate_der.clone()], private_key_der)?;
+        let trust = QuicClientTrust::pinned_certificate(server_name.clone(), certificate_der)?;
+        Ok(Self {
+            server_name,
+            identity,
+            trust,
+        })
+    }
+
+    pub fn server_name(&self) -> &str {
+        &self.server_name
+    }
+
+    pub fn server_identity(&self) -> QuicServerIdentity {
+        self.identity.clone()
+    }
+
+    pub fn client_trust(&self) -> QuicClientTrust {
+        self.trust.clone()
+    }
+
+    pub fn certificate_der(&self) -> &[u8] {
+        &self.identity.certificate_chain_der[0]
+    }
+
+    pub fn private_key_der(&self) -> &[u8] {
+        self.identity.private_key_der()
+    }
+}
 
 /// A `ServerCertVerifier` that accepts any cert.
 ///
@@ -150,21 +483,135 @@ impl rustls::client::danger::ServerCertVerifier for NoVerify {
     }
 }
 
-fn make_server_config() -> Result<ServerConfig, TransportError> {
-    let certified = rcgen::generate_simple_self_signed(vec!["localhost".into()])
-        .map_err(|e| TransportError::Other(format!("rcgen: {e}")))?;
-    let cert_der = certified.cert.der().clone();
-    let key_der: PrivateKeyDer<'static> =
-        PrivateKeyDer::try_from(certified.signing_key.serialize_der())
-            .map_err(|e| TransportError::Other(format!("private key: {e:?}")))?;
-    let mut server_cfg = ServerConfig::with_single_cert(vec![cert_der], key_der)
-        .map_err(|e| TransportError::Other(format!("server cfg: {e}")))?;
+#[derive(Debug)]
+struct PinnedCertificateVerifier {
+    expected_certificate_der: Vec<u8>,
+    inner: Arc<rustls::client::WebPkiServerVerifier>,
+}
+
+impl rustls::client::danger::ServerCertVerifier for PinnedCertificateVerifier {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        server_name: &ServerName<'_>,
+        ocsp_response: &[u8],
+        now: UnixTime,
+    ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+        if end_entity.as_ref() != self.expected_certificate_der {
+            return Err(rustls::Error::InvalidCertificate(
+                rustls::CertificateError::ApplicationVerificationFailure,
+            ));
+        }
+        self.inner
+            .verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        self.inner.verify_tls12_signature(message, cert, dss)
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        self.inner.verify_tls13_signature(message, cert, dss)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        self.inner.supported_verify_schemes()
+    }
+}
+
+#[derive(Debug)]
+struct SingleCertificateResolver(Arc<rustls::sign::CertifiedKey>);
+
+impl rustls::server::ResolvesServerCert for SingleCertificateResolver {
+    fn resolve(
+        &self,
+        _client_hello: rustls::server::ClientHello<'_>,
+    ) -> Option<Arc<rustls::sign::CertifiedKey>> {
+        Some(self.0.clone())
+    }
+}
+
+fn make_server_config(identity: &QuicServerIdentity) -> Result<ServerConfig, TransportError> {
+    let certificates = identity
+        .certificate_chain_der
+        .iter()
+        .cloned()
+        .map(CertificateDer::from)
+        .collect::<Vec<_>>();
+
+    // Rustls' ring signing-key loader only borrows the DER during parsing.
+    // Keep the sole temporary copy in `Zeroizing` so it is wiped as soon as
+    // the opaque signing key has been constructed.
+    let key_bytes = Zeroizing::new(identity.private_key_der().to_vec());
+    let key_der = PrivateKeyDer::try_from(key_bytes.as_slice())
+        .map_err(|error| TransportError::Other(format!("private key: {error:?}")))?;
+    let signing_key = rustls::crypto::ring::sign::any_supported_type(&key_der)
+        .map_err(|error| TransportError::Other(format!("server private key: {error}")))?;
+    drop(key_der);
+    drop(key_bytes);
+    let certified_key = rustls::sign::CertifiedKey::new(certificates, signing_key);
+    certified_key
+        .keys_match()
+        .map_err(|error| TransportError::Other(format!("server TLS identity: {error}")))?;
+
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let mut rustls_cfg = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|error| TransportError::Other(format!("rustls: {error}")))?
+        .with_no_client_auth()
+        .with_cert_resolver(Arc::new(SingleCertificateResolver(Arc::new(certified_key))));
+    rustls_cfg.alpn_protocols = vec![QUIC_ALPN_PROTOCOL.to_vec()];
+
+    let quic_crypto = QuicServerConfig::try_from(rustls_cfg)
+        .map_err(|error| TransportError::Other(format!("quic server cfg: {error}")))?;
+    let mut server_cfg = ServerConfig::with_crypto(Arc::new(quic_crypto));
     let mut transport = quinn::TransportConfig::default();
     // Do NOT set max_concurrent_uni_streams(0) (friction-b regression).
     transport.max_concurrent_uni_streams(64u32.into());
     transport.max_concurrent_bidi_streams(64u32.into());
     server_cfg.transport_config(Arc::new(transport));
     Ok(server_cfg)
+}
+
+fn root_store_from_der(certificates: &[Vec<u8>]) -> Result<rustls::RootCertStore, TransportError> {
+    let mut roots = rustls::RootCertStore::empty();
+    for (index, certificate) in certificates.iter().enumerate() {
+        roots
+            .add(CertificateDer::from(certificate.clone()))
+            .map_err(|error| {
+                TransportError::Other(format!("invalid trust certificate {index}: {error}"))
+            })?;
+    }
+    Ok(roots)
+}
+
+fn wrap_client_config(rustls_cfg: rustls::ClientConfig) -> Result<ClientConfig, TransportError> {
+    let quic_cfg = QuicClientConfig::try_from(rustls_cfg)
+        .map_err(|error| TransportError::Other(format!("quic client cfg: {error}")))?;
+    let mut client_cfg = ClientConfig::new(Arc::new(quic_cfg));
+    let mut transport = quinn::TransportConfig::default();
+    transport.max_concurrent_uni_streams(64u32.into());
+    transport.max_concurrent_bidi_streams(64u32.into());
+    client_cfg.transport_config(Arc::new(transport));
+    Ok(client_cfg)
+}
+
+fn finish_client_config(
+    mut rustls_cfg: rustls::ClientConfig,
+) -> Result<ClientConfig, TransportError> {
+    rustls_cfg.alpn_protocols = vec![QUIC_ALPN_PROTOCOL.to_vec()];
+    wrap_client_config(rustls_cfg)
 }
 
 /// Build the production client config. Verifies server certs against the
@@ -187,14 +634,66 @@ fn make_client_config() -> Result<ClientConfig, TransportError> {
         "quic client config: verifier=webpki-roots (production)"
     );
 
-    let quic_cfg = QuicClientConfig::try_from(rustls_cfg)
-        .map_err(|e| TransportError::Other(format!("quic client cfg: {e}")))?;
-    let mut client_cfg = ClientConfig::new(Arc::new(quic_cfg));
-    let mut transport = quinn::TransportConfig::default();
-    transport.max_concurrent_uni_streams(64u32.into());
-    transport.max_concurrent_bidi_streams(64u32.into());
-    client_cfg.transport_config(Arc::new(transport));
-    Ok(client_cfg)
+    finish_client_config(rustls_cfg)
+}
+
+fn make_rustls_client_config_with_trust(
+    trust: &QuicClientTrust,
+) -> Result<rustls::ClientConfig, TransportError> {
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let builder = rustls::ClientConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()
+        .map_err(|error| TransportError::Other(format!("rustls: {error}")))?;
+
+    let rustls_cfg = match &trust.roots {
+        QuicTrustRoots::WebPki => {
+            let mut roots = rustls::RootCertStore::empty();
+            roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+            tracing::info!(
+                target: "acacia_net",
+                server_name = %trust.server_name,
+                "quic client config: verifier=webpki-roots"
+            );
+            builder.with_root_certificates(roots).with_no_client_auth()
+        }
+        QuicTrustRoots::Custom(certificates) => {
+            let roots = root_store_from_der(certificates)?;
+            tracing::info!(
+                target: "acacia_net",
+                server_name = %trust.server_name,
+                roots = certificates.len(),
+                "quic client config: verifier=custom-roots"
+            );
+            builder.with_root_certificates(roots).with_no_client_auth()
+        }
+        QuicTrustRoots::PinnedCertificate(certificate) => {
+            let roots = root_store_from_der(std::slice::from_ref(certificate))?;
+            let verifier = rustls::client::WebPkiServerVerifier::builder_with_provider(
+                Arc::new(roots),
+                provider,
+            )
+            .build()
+            .map_err(|error| TransportError::Other(format!("pinned verifier: {error}")))?;
+            tracing::info!(
+                target: "acacia_net",
+                server_name = %trust.server_name,
+                "quic client config: verifier=exact-certificate-pin"
+            );
+            builder
+                .dangerous()
+                .with_custom_certificate_verifier(Arc::new(PinnedCertificateVerifier {
+                    expected_certificate_der: certificate.clone(),
+                    inner: verifier,
+                }))
+                .with_no_client_auth()
+        }
+    };
+
+    Ok(rustls_cfg)
+}
+
+fn make_client_config_with_trust(trust: &QuicClientTrust) -> Result<ClientConfig, TransportError> {
+    finish_client_config(make_rustls_client_config_with_trust(trust)?)
 }
 
 /// Build a client config that trusts any server cert. **Insecure.** Gated
@@ -216,26 +715,93 @@ fn make_client_config_insecure() -> Result<ClientConfig, TransportError> {
         "quic client config: verifier=NoVerify (INSECURE; do not ship)"
     );
 
-    let quic_cfg = QuicClientConfig::try_from(rustls_cfg)
-        .map_err(|e| TransportError::Other(format!("quic client cfg: {e}")))?;
-    let mut client_cfg = ClientConfig::new(Arc::new(quic_cfg));
-    let mut transport = quinn::TransportConfig::default();
-    transport.max_concurrent_uni_streams(64u32.into());
-    transport.max_concurrent_bidi_streams(64u32.into());
-    client_cfg.transport_config(Arc::new(transport));
-    Ok(client_cfg)
+    finish_client_config(rustls_cfg)
 }
 
 // ---------------------------------------------------------------------------
 // Per-connection send commands
 // ---------------------------------------------------------------------------
 
-enum SendCmd {
-    Send {
-        channel: ChannelKind,
-        payload: Bytes,
-    },
-    Disconnect,
+struct ByteBudget {
+    capacity: usize,
+    available: Arc<Semaphore>,
+}
+
+impl ByteBudget {
+    fn new(capacity: usize) -> Arc<Self> {
+        Arc::new(Self {
+            capacity,
+            available: Arc::new(Semaphore::new(capacity)),
+        })
+    }
+
+    fn try_reserve(self: &Arc<Self>, bytes: usize) -> Option<ByteReservation> {
+        if bytes > self.capacity {
+            return None;
+        }
+        let permits = u32::try_from(bytes).ok()?;
+        let permit = self
+            .available
+            .clone()
+            .try_acquire_many_owned(permits)
+            .ok()?;
+        Some(ByteReservation { _permit: permit })
+    }
+
+    async fn reserve(self: &Arc<Self>, bytes: usize) -> Option<ByteReservation> {
+        if bytes > self.capacity {
+            return None;
+        }
+        let permits = u32::try_from(bytes).ok()?;
+        let permit = self
+            .available
+            .clone()
+            .acquire_many_owned(permits)
+            .await
+            .ok()?;
+        Some(ByteReservation { _permit: permit })
+    }
+
+    #[cfg(test)]
+    fn reserved_bytes(&self) -> usize {
+        self.capacity - self.available.available_permits()
+    }
+}
+
+struct ByteReservation {
+    _permit: OwnedSemaphorePermit,
+}
+
+struct SendCmd {
+    channel: ChannelKind,
+    payload: Bytes,
+    _reservation: ByteReservation,
+}
+
+struct ConnectionSender {
+    commands: FlumeSender<SendCmd>,
+    byte_budget: Arc<ByteBudget>,
+    shutdown: watch::Sender<bool>,
+}
+
+impl Drop for ConnectionSender {
+    fn drop(&mut self) {
+        self.shutdown.send_replace(true);
+    }
+}
+
+struct QueuedInboundEvent {
+    event: TransportEvent<QuicConnId>,
+    _reservation: Option<ByteReservation>,
+}
+
+impl QueuedInboundEvent {
+    fn lifecycle(event: TransportEvent<QuicConnId>) -> Self {
+        Self {
+            event,
+            _reservation: None,
+        }
+    }
 }
 
 /// W10 M3: shared "last warned" timestamp per connection. Drivers and
@@ -243,37 +809,79 @@ enum SendCmd {
 /// connection share a single rate-limit window.
 type LastWarn = Arc<Mutex<Option<Instant>>>;
 
-/// W10 M3: try to send a `TransportEvent::Received` into the bounded
-/// inbound channel. On `Full`, drop the frame and emit a rate-limited
-/// `tracing::warn`. Returns `true` if the receiver is still connected;
-/// `false` means the channel is permanently closed (caller exits its
-/// loop).
+fn take_warning_slot(last_warn: &LastWarn, interval: std::time::Duration) -> bool {
+    let mut guard = last_warn.lock().unwrap_or_else(|e| e.into_inner());
+    let now = Instant::now();
+    let should_warn = match *guard {
+        None => true,
+        Some(t) => now.duration_since(t) >= interval,
+    };
+    if should_warn {
+        *guard = Some(now);
+    }
+    should_warn
+}
+
+async fn wait_for_shutdown(shutdown: &mut watch::Receiver<bool>) {
+    if *shutdown.borrow_and_update() {
+        return;
+    }
+    loop {
+        if shutdown.changed().await.is_err() || *shutdown.borrow_and_update() {
+            return;
+        }
+    }
+}
+
+fn warn_inbound_overflow(last_warn: &LastWarn, conn_id: QuicConnId, reason: &'static str) {
+    if take_warning_slot(last_warn, INBOUND_OVERFLOW_WARN_INTERVAL) {
+        tracing::warn!(
+            target: "acacia_net::transport",
+            conn = conn_id,
+            reason,
+            "inbound queue saturated, dropping frame"
+        );
+    }
+}
+
+/// Datagram path: reserve nonblocking against the transport-wide byte
+/// budget, then enqueue. Datagram loss is an expected overload response.
 fn try_send_received(
-    tx: &FlumeSender<TransportEvent<QuicConnId>>,
+    tx: &FlumeSender<QueuedInboundEvent>,
+    inbound_byte_budget: &Arc<ByteBudget>,
     conn_id: QuicConnId,
     last_warn: &LastWarn,
     ev: TransportEvent<QuicConnId>,
 ) -> bool {
-    match tx.try_send(ev) {
+    let payload_bytes = match &ev {
+        TransportEvent::Received { bytes, .. } => bytes.len(),
+        _ => 0,
+    };
+    let Some(reservation) = inbound_byte_budget.try_reserve(payload_bytes) else {
+        warn_inbound_overflow(last_warn, conn_id, "byte budget exhausted");
+        return true;
+    };
+    try_send_received_reserved(tx, conn_id, last_warn, ev, reservation)
+}
+
+/// Stream path: the caller acquires the byte reservation from the frame
+/// length before allocating or reading the body. Queue failure drops the
+/// event and releases the reservation through RAII.
+fn try_send_received_reserved(
+    tx: &FlumeSender<QueuedInboundEvent>,
+    conn_id: QuicConnId,
+    last_warn: &LastWarn,
+    ev: TransportEvent<QuicConnId>,
+    reservation: ByteReservation,
+) -> bool {
+    match tx.try_send(QueuedInboundEvent {
+        event: ev,
+        _reservation: Some(reservation),
+    }) {
         Ok(()) => true,
         Err(TrySendError::Disconnected(_)) => false,
         Err(TrySendError::Full(_)) => {
-            let mut guard = last_warn.lock().unwrap_or_else(|e| e.into_inner());
-            let now = Instant::now();
-            let should_warn = match *guard {
-                None => true,
-                Some(t) => now.duration_since(t) >= INBOUND_OVERFLOW_WARN_INTERVAL,
-            };
-            if should_warn {
-                *guard = Some(now);
-                drop(guard);
-                tracing::warn!(
-                    target: "acacia_net::transport",
-                    "inbound channel full, dropping frame"
-                );
-                let _ = conn_id; // conn_id present for future structured field
-            }
-            // Dropped on purpose. Stream stays open.
+            warn_inbound_overflow(last_warn, conn_id, "event count limit reached");
             true
         }
     }
@@ -283,6 +891,23 @@ fn try_send_received(
 // Public transport handle
 // ---------------------------------------------------------------------------
 
+#[derive(Clone, Copy, Debug)]
+struct ServerAdmissionLimits {
+    pending_handshakes: usize,
+    active_connections: usize,
+    sender_queue: usize,
+}
+
+impl Default for ServerAdmissionLimits {
+    fn default() -> Self {
+        Self {
+            pending_handshakes: MAX_PENDING_HANDSHAKES,
+            active_connections: MAX_ACCEPTED_CONNECTIONS,
+            sender_queue: ACCEPTED_SENDER_QUEUE_CAPACITY,
+        }
+    }
+}
+
 /// QUIC transport implementing the `Transport` trait.
 ///
 /// Owns a tokio `Runtime` and a `quinn::Endpoint`. Spawns background tasks
@@ -291,34 +916,85 @@ fn try_send_received(
 pub struct QuicTransport {
     runtime: Arc<Runtime>,
     endpoint: Endpoint,
-    inbound_rx: Receiver<TransportEvent<QuicConnId>>,
-    inbound_tx: FlumeSender<TransportEvent<QuicConnId>>,
+    inbound_rx: Receiver<QueuedInboundEvent>,
+    inbound_tx: FlumeSender<QueuedInboundEvent>,
+    inbound_byte_budget: Arc<ByteBudget>,
     /// Per-connection send command channels.
-    senders: HashMap<QuicConnId, FlumeSender<SendCmd>>,
+    senders: HashMap<QuicConnId, ConnectionSender>,
     /// Acceptor task pushes (conn_id, send_cmd_tx) here on every accepted
-    /// connection; `poll` drains them into `senders`.
-    new_sender_rx: Option<Receiver<(QuicConnId, FlumeSender<SendCmd>)>>,
+    /// connection; `poll` drains the bounded queue into `senders`.
+    new_sender_rx: Option<Receiver<(QuicConnId, ConnectionSender)>>,
     /// Server-side auth handler. Consulted by the acceptor task on every
     /// incoming connection. `Reject` closes the connection before any
     /// `Connected` event is emitted.
     auth_handler: Arc<dyn AuthHandler>,
+    /// Explicit TLS name selected by the safe client trust API. Raw Quinn
+    /// configurations and the secure default use the peer IP address.
+    server_name: Option<String>,
 }
 
 impl QuicTransport {
-    /// Create a transport in *listen* mode bound to `addr`. The endpoint
-    /// accepts incoming connections; clients constructed via
-    /// [`Self::client`] can connect to it.
-    pub fn listen(addr: SocketAddr) -> Result<Self, TransportError> {
-        Self::listen_with_auth(addr, Arc::new(AcceptAll))
+    /// Server construction without an identity is rejected. Use
+    /// [`Self::listen_with_identity`] or [`Self::listen_with_config`].
+    pub fn listen(_addr: SocketAddr) -> Result<Self, TransportError> {
+        Err(TransportError::Other(
+            "QUIC server identity required; configure certificate/key or explicitly generate a local-development identity".into(),
+        ))
     }
 
-    /// Same as [`Self::listen`] but installs a server-side
-    /// [`AuthHandler`]. The acceptor task consults the handler for every
-    /// incoming connection; `AuthResult::Reject` closes the connection
-    /// before any `Connected` event is surfaced.
+    /// Server construction without an identity is rejected even when an
+    /// application auth handler is present.
     pub fn listen_with_auth(
+        _addr: SocketAddr,
+        _auth: Arc<dyn AuthHandler>,
+    ) -> Result<Self, TransportError> {
+        Err(TransportError::Other(
+            "QUIC server identity required; configure certificate/key or explicitly generate a local-development identity".into(),
+        ))
+    }
+
+    /// Create a listening endpoint with a validated DER identity.
+    pub fn listen_with_identity(
         addr: SocketAddr,
+        identity: &QuicServerIdentity,
+    ) -> Result<Self, TransportError> {
+        Self::listen_with_identity_and_auth(addr, identity, Arc::new(AcceptAll))
+    }
+
+    /// Create a listening endpoint with a validated DER identity and an
+    /// application authorization handler.
+    pub fn listen_with_identity_and_auth(
+        addr: SocketAddr,
+        identity: &QuicServerIdentity,
         auth: Arc<dyn AuthHandler>,
+    ) -> Result<Self, TransportError> {
+        Self::listen_with_config(addr, make_server_config(identity)?, auth)
+    }
+
+    /// Create a listening endpoint with an explicit production server
+    /// configuration. This is the certificate/key injection point used by
+    /// [`super::TransportConfig::QuicConfigured`].
+    ///
+    /// Raw Quinn configurations are opaque after construction, so callers of
+    /// this escape hatch must advertise [`QUIC_ALPN_PROTOCOL`] themselves.
+    pub fn listen_with_config(
+        addr: SocketAddr,
+        server_cfg: ServerConfig,
+        auth: Arc<dyn AuthHandler>,
+    ) -> Result<Self, TransportError> {
+        Self::listen_with_config_and_limits(
+            addr,
+            server_cfg,
+            auth,
+            ServerAdmissionLimits::default(),
+        )
+    }
+
+    fn listen_with_config_and_limits(
+        addr: SocketAddr,
+        server_cfg: ServerConfig,
+        auth: Arc<dyn AuthHandler>,
+        admission_limits: ServerAdmissionLimits,
     ) -> Result<Self, TransportError> {
         let _ = rustls::crypto::ring::default_provider().install_default();
 
@@ -329,23 +1005,25 @@ impl QuicTransport {
                 .build()
                 .map_err(|e| TransportError::Other(format!("tokio: {e}")))?,
         );
-        let server_cfg = make_server_config()?;
         let endpoint = {
             let _guard = runtime.enter();
             Endpoint::server(server_cfg, addr)
                 .map_err(|e| TransportError::Other(format!("endpoint: {e}")))?
         };
         let (inbound_tx, inbound_rx) = flume::bounded(INBOUND_QUEUE_CAPACITY);
+        let inbound_byte_budget = ByteBudget::new(INBOUND_QUEUE_BYTE_BUDGET);
         let mut this = Self {
             runtime,
             endpoint,
             inbound_rx,
             inbound_tx,
+            inbound_byte_budget,
             senders: HashMap::new(),
             new_sender_rx: None,
             auth_handler: auth,
+            server_name: None,
         };
-        this.spawn_acceptor();
+        this.spawn_acceptor(admission_limits);
         Ok(this)
     }
 
@@ -353,11 +1031,37 @@ impl QuicTransport {
     /// (Mozilla WebPKI roots). The endpoint binds to an ephemeral local
     /// port. Use [`Self::connect`] to initiate outbound connections.
     ///
-    /// To dial a peer that presents a self-signed cert (tests, dev tools),
-    /// build with `--features insecure-skip-verify` and use
-    /// [`Self::client_with_insecure_verifier`] instead.
+    /// The TLS server name defaults to the peer IP address. Use
+    /// [`Self::client_with_trust`] when DNS name and trust policy are known.
     pub fn client() -> Result<Self, TransportError> {
         Self::client_with_config(make_client_config()?)
+    }
+
+    /// Create a production-verified client bound to the address family used
+    /// by `peer`. Restartable sessions use this after resolving their target
+    /// so IPv6 destinations are not paired with an IPv4-only UDP socket.
+    pub(super) fn client_for_peer(peer: SocketAddr) -> Result<Self, TransportError> {
+        Self::client_with_config_and_server_name_for_peer(make_client_config()?, None, peer)
+    }
+
+    /// Create a verified client using a public-root, custom-root, or exact
+    /// certificate-pin policy and explicit TLS server name.
+    pub fn client_with_trust(trust: &QuicClientTrust) -> Result<Self, TransportError> {
+        Self::client_with_config_and_server_name(
+            make_client_config_with_trust(trust)?,
+            Some(trust.server_name.clone()),
+        )
+    }
+
+    pub(super) fn client_with_trust_for_peer(
+        trust: &QuicClientTrust,
+        peer: SocketAddr,
+    ) -> Result<Self, TransportError> {
+        Self::client_with_config_and_server_name_for_peer(
+            make_client_config_with_trust(trust)?,
+            Some(trust.server_name.clone()),
+            peer,
+        )
     }
 
     /// Create a transport in *client* mode using the **insecure** verifier
@@ -371,7 +1075,64 @@ impl QuicTransport {
         Self::client_with_config(make_client_config_insecure()?)
     }
 
-    fn client_with_config(client_cfg: ClientConfig) -> Result<Self, TransportError> {
+    #[cfg(any(test, feature = "insecure-skip-verify"))]
+    pub(super) fn client_with_insecure_verifier_for_peer(
+        peer: SocketAddr,
+    ) -> Result<Self, TransportError> {
+        Self::client_with_config_and_server_name_for_peer(
+            make_client_config_insecure()?,
+            None,
+            peer,
+        )
+    }
+
+    /// Create a client endpoint with an explicit Quinn configuration. The
+    /// caller controls root certificates, client identity, and transport
+    /// limits; Acacia never weakens verification in this path. The caller
+    /// must also advertise [`QUIC_ALPN_PROTOCOL`].
+    pub fn client_with_config(client_cfg: ClientConfig) -> Result<Self, TransportError> {
+        Self::client_with_config_and_server_name(client_cfg, None)
+    }
+
+    pub(super) fn client_with_config_for_peer(
+        client_cfg: ClientConfig,
+        peer: SocketAddr,
+    ) -> Result<Self, TransportError> {
+        Self::client_with_config_and_server_name_for_peer(client_cfg, None, peer)
+    }
+
+    fn client_with_config_and_server_name(
+        client_cfg: ClientConfig,
+        server_name: Option<String>,
+    ) -> Result<Self, TransportError> {
+        Self::client_with_config_and_server_name_at(
+            client_cfg,
+            server_name,
+            SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0),
+        )
+    }
+
+    fn client_with_config_and_server_name_for_peer(
+        client_cfg: ClientConfig,
+        server_name: Option<String>,
+        peer: SocketAddr,
+    ) -> Result<Self, TransportError> {
+        let bind_ip = match peer {
+            SocketAddr::V4(_) => IpAddr::V4(Ipv4Addr::UNSPECIFIED),
+            SocketAddr::V6(_) => IpAddr::V6(Ipv6Addr::UNSPECIFIED),
+        };
+        Self::client_with_config_and_server_name_at(
+            client_cfg,
+            server_name,
+            SocketAddr::new(bind_ip, 0),
+        )
+    }
+
+    fn client_with_config_and_server_name_at(
+        client_cfg: ClientConfig,
+        server_name: Option<String>,
+        bind_addr: SocketAddr,
+    ) -> Result<Self, TransportError> {
         let _ = rustls::crypto::ring::default_provider().install_default();
 
         let runtime = Arc::new(
@@ -383,21 +1144,24 @@ impl QuicTransport {
         );
         let mut endpoint = {
             let _guard = runtime.enter();
-            Endpoint::client("0.0.0.0:0".parse().unwrap())
+            Endpoint::client(bind_addr)
                 .map_err(|e| TransportError::Other(format!("endpoint: {e}")))?
         };
         endpoint.set_default_client_config(client_cfg);
         let (inbound_tx, inbound_rx) = flume::bounded(INBOUND_QUEUE_CAPACITY);
+        let inbound_byte_budget = ByteBudget::new(INBOUND_QUEUE_BYTE_BUDGET);
         Ok(Self {
             runtime,
             endpoint,
             inbound_rx,
             inbound_tx,
+            inbound_byte_budget,
             senders: HashMap::new(),
             new_sender_rx: None,
             // Client never accepts inbound connections, so the auth handler
             // is unused. `AcceptAll` is a harmless default.
             auth_handler: Arc::new(AcceptAll),
+            server_name,
         })
     }
 
@@ -413,54 +1177,102 @@ impl QuicTransport {
         let conn_id = next_conn_id();
         let endpoint = self.endpoint.clone();
         let inbound_tx = self.inbound_tx.clone();
+        let inbound_byte_budget = self.inbound_byte_budget.clone();
+        let server_name = self
+            .server_name
+            .clone()
+            .unwrap_or_else(|| peer.ip().to_string());
         let (cmd_tx, cmd_rx) = flume::bounded::<SendCmd>(1024);
-        self.senders.insert(conn_id, cmd_tx);
+        let (shutdown, _) = watch::channel(false);
+        self.senders.insert(
+            conn_id,
+            ConnectionSender {
+                commands: cmd_tx,
+                byte_budget: ByteBudget::new(OUTBOUND_BYTE_BUDGET_PER_CONNECTION),
+                shutdown: shutdown.clone(),
+            },
+        );
 
         self.runtime.spawn(async move {
-            match endpoint.connect(peer, "localhost") {
-                Ok(connecting) => match connecting.await {
-                    Ok(conn) => {
-                        // W10 M3: bounded channel; use send_async so a
-                        // backlogged engine doesn't block the tokio worker
-                        // thread on a lifecycle event we cannot afford to
-                        // drop.
-                        let _ = inbound_tx
-                            .send_async(TransportEvent::Connected {
-                                conn: conn_id,
-                                addr: peer,
-                            })
-                            .await;
-                        drive_connection(conn_id, conn, cmd_rx, inbound_tx).await;
-                    }
-                    Err(e) => {
-                        let _ = inbound_tx
-                            .send_async(TransportEvent::Disconnected {
-                                conn: conn_id,
-                                reason: DisconnectReason::Lost(format!("connect failed: {e}")),
-                            })
-                            .await;
-                    }
-                },
+            let connecting = match endpoint.connect(peer, &server_name) {
+                Ok(connecting) => connecting,
                 Err(e) => {
                     let _ = inbound_tx
-                        .send_async(TransportEvent::Disconnected {
-                            conn: conn_id,
-                            reason: DisconnectReason::Lost(format!("connect error: {e}")),
-                        })
+                        .send_async(QueuedInboundEvent::lifecycle(
+                            TransportEvent::Disconnected {
+                                conn: conn_id,
+                                reason: DisconnectReason::Lost(format!("connect error: {e}")),
+                            },
+                        ))
                         .await;
+                    return;
                 }
+            };
+            let mut shutdown_rx = shutdown.subscribe();
+            let conn = tokio::select! {
+                biased;
+                _ = wait_for_shutdown(&mut shutdown_rx) => {
+                    let _ = inbound_tx
+                        .send_async(QueuedInboundEvent::lifecycle(
+                            TransportEvent::Disconnected {
+                                conn: conn_id,
+                                reason: DisconnectReason::LocalClose,
+                            },
+                        ))
+                        .await;
+                    return;
+                }
+                result = connecting => match result {
+                    Ok(conn) => conn,
+                    Err(e) => {
+                        let _ = inbound_tx
+                            .send_async(QueuedInboundEvent::lifecycle(
+                                TransportEvent::Disconnected {
+                                    conn: conn_id,
+                                    reason: DisconnectReason::Lost(format!(
+                                        "connect failed: {e}"
+                                    )),
+                                },
+                            ))
+                            .await;
+                        return;
+                    }
+                }
+            };
+            if *shutdown_rx.borrow_and_update() {
+                conn.close(0u32.into(), b"local close");
+            } else {
+                let _ = inbound_tx
+                    .send_async(QueuedInboundEvent::lifecycle(TransportEvent::Connected {
+                        conn: conn_id,
+                        addr: peer,
+                    }))
+                    .await;
             }
+            drive_connection(
+                conn_id,
+                conn,
+                cmd_rx,
+                inbound_tx,
+                inbound_byte_budget,
+                shutdown,
+            )
+            .await;
         });
 
         Ok(conn_id)
     }
 
-    fn spawn_acceptor(&mut self) {
+    fn spawn_acceptor(&mut self, admission_limits: ServerAdmissionLimits) {
         let endpoint = self.endpoint.clone();
         let inbound_tx = self.inbound_tx.clone();
+        let inbound_byte_budget = self.inbound_byte_budget.clone();
         let auth = self.auth_handler.clone();
+        let pending_handshakes = Arc::new(Semaphore::new(admission_limits.pending_handshakes));
+        let active_connections = Arc::new(Semaphore::new(admission_limits.active_connections));
+        let admission_last_warn: LastWarn = Arc::new(Mutex::new(None));
         let (new_sender_tx, new_sender_rx) =
-            flume::unbounded::<(QuicConnId, FlumeSender<SendCmd>)>();
+            flume::bounded::<(QuicConnId, ConnectionSender)>(admission_limits.sender_queue);
         self.new_sender_rx = Some(new_sender_rx);
 
         self.runtime.spawn(async move {
@@ -469,12 +1281,32 @@ impl QuicTransport {
                     Some(i) => i,
                     None => break,
                 };
+                let pending_permit = match pending_handshakes.clone().try_acquire_owned() {
+                    Ok(permit) => permit,
+                    Err(_) => {
+                        if take_warning_slot(&admission_last_warn, ADMISSION_OVERFLOW_WARN_INTERVAL)
+                        {
+                            tracing::warn!(
+                                target: "acacia_net::transport",
+                                remote = %incoming.remote_address(),
+                                limit = admission_limits.pending_handshakes,
+                                "refusing QUIC connection: handshake capacity reached"
+                            );
+                        }
+                        incoming.refuse();
+                        continue;
+                    }
+                };
                 let inbound_tx = inbound_tx.clone();
+                let inbound_byte_budget = inbound_byte_budget.clone();
                 let new_sender_tx = new_sender_tx.clone();
                 let auth = auth.clone();
+                let active_connections = active_connections.clone();
+                let admission_last_warn = admission_last_warn.clone();
                 tokio::spawn(async move {
                     match incoming.await {
                         Ok(conn) => {
+                            drop(pending_permit);
                             let addr = conn.remote_address();
                             // W4: consult the registered `AuthHandler`
                             // before surfacing `TransportEvent::Connected`.
@@ -508,27 +1340,100 @@ impl QuicTransport {
                                     // tracked in `core/auth.rs`.
                                 }
                             }
+                            let active_permit = match active_connections.try_acquire_owned() {
+                                Ok(permit) => permit,
+                                Err(_) => {
+                                    if take_warning_slot(
+                                        &admission_last_warn,
+                                        ADMISSION_OVERFLOW_WARN_INTERVAL,
+                                    ) {
+                                        tracing::warn!(
+                                            target: "acacia_net::transport",
+                                            remote = %addr,
+                                            limit = admission_limits.active_connections,
+                                            "closing QUIC connection: active capacity reached"
+                                        );
+                                    }
+                                    conn.close(SERVER_BUSY_CLOSE_CODE.into(), SERVER_BUSY_REASON);
+                                    return;
+                                }
+                            };
                             let conn_id = next_conn_id();
                             let (cmd_tx, cmd_rx) = flume::bounded::<SendCmd>(1024);
-                            let _ = new_sender_tx.send((conn_id, cmd_tx));
+                            let (shutdown, _) = watch::channel(false);
+                            let connection_sender = ConnectionSender {
+                                commands: cmd_tx,
+                                byte_budget: ByteBudget::new(OUTBOUND_BYTE_BUDGET_PER_CONNECTION),
+                                shutdown: shutdown.clone(),
+                            };
+                            match new_sender_tx.try_send((conn_id, connection_sender)) {
+                                Ok(()) => {}
+                                Err(TrySendError::Full(_)) => {
+                                    if take_warning_slot(
+                                        &admission_last_warn,
+                                        ADMISSION_OVERFLOW_WARN_INTERVAL,
+                                    ) {
+                                        tracing::warn!(
+                                            target: "acacia_net::transport",
+                                            remote = %addr,
+                                            limit = admission_limits.sender_queue,
+                                            "closing QUIC connection: sender publication queue full"
+                                        );
+                                    }
+                                    conn.close(SERVER_BUSY_CLOSE_CODE.into(), SERVER_BUSY_REASON);
+                                    return;
+                                }
+                                Err(TrySendError::Disconnected(_)) => {
+                                    conn.close(0u32.into(), b"server transport stopped");
+                                    return;
+                                }
+                            }
                             // W10 M3: lifecycle events go through send_async
                             // so the bounded inbound channel cannot wedge
                             // the tokio worker thread on a Connected event.
-                            let _ = inbound_tx
-                                .send_async(TransportEvent::Connected {
-                                    conn: conn_id,
-                                    addr,
-                                })
-                                .await;
-                            drive_connection(conn_id, conn, cmd_rx, inbound_tx).await;
+                            if inbound_tx
+                                .send_async(QueuedInboundEvent::lifecycle(
+                                    TransportEvent::Connected {
+                                        conn: conn_id,
+                                        addr,
+                                    },
+                                ))
+                                .await
+                                .is_err()
+                            {
+                                conn.close(0u32.into(), b"server transport stopped");
+                                return;
+                            }
+                            drive_connection(
+                                conn_id,
+                                conn,
+                                cmd_rx,
+                                inbound_tx,
+                                inbound_byte_budget,
+                                shutdown,
+                            )
+                            .await;
+                            drop(active_permit);
                         }
                         Err(e) => {
+                            drop(pending_permit);
                             tracing::warn!("incoming handshake failed: {e}");
                         }
                     }
                 });
             }
         });
+    }
+}
+
+impl Drop for QuicTransport {
+    fn drop(&mut self) {
+        // Wake connection setup/driver tasks before the owned runtime begins
+        // shutting down. Closing the endpoint also wakes the accept loop and
+        // every Quinn I/O future; neither operation waits on an engine queue.
+        self.senders.clear();
+        self.new_sender_rx.take();
+        self.endpoint.close(0u32.into(), b"transport dropped");
     }
 }
 
@@ -543,11 +1448,16 @@ impl Transport for QuicTransport {
             }
         }
         // Drain inbound events.
-        while let Ok(ev) = self.inbound_rx.try_recv() {
+        while let Ok(queued) = self.inbound_rx.try_recv() {
+            let QueuedInboundEvent {
+                event: ev,
+                _reservation,
+            } = queued;
             if let TransportEvent::Disconnected { conn, .. } = &ev {
                 self.senders.remove(conn);
             }
             ctx.push(ev);
+            drop(_reservation);
         }
     }
 
@@ -557,10 +1467,26 @@ impl Transport for QuicTransport {
         channel: ChannelKind,
         payload: Bytes,
     ) -> Result<(), TransportError> {
-        let tx = self.senders.get(&conn).ok_or_else(|| {
+        if payload.len() > MAX_FRAME_BYTES {
+            return Err(TransportError::Other(format!(
+                "QUIC payload {} bytes exceeds MAX_FRAME_BYTES ({MAX_FRAME_BYTES})",
+                payload.len()
+            )));
+        }
+        let sender = self.senders.get(&conn).ok_or_else(|| {
             TransportError::UnknownConnection(format!("quic conn {conn} not found"))
         })?;
-        tx.try_send(SendCmd::Send { channel, payload })
+        let reservation = sender
+            .byte_budget
+            .try_reserve(payload.len())
+            .ok_or(TransportError::Backpressure)?;
+        sender
+            .commands
+            .try_send(SendCmd {
+                channel,
+                payload,
+                _reservation: reservation,
+            })
             .map_err(|e| match e {
                 flume::TrySendError::Full(_) => TransportError::Backpressure,
                 flume::TrySendError::Disconnected(_) => TransportError::Closed,
@@ -568,8 +1494,10 @@ impl Transport for QuicTransport {
     }
 
     fn disconnect(&mut self, conn: Self::ConnectionId) {
-        if let Some(tx) = self.senders.remove(&conn) {
-            let _ = tx.send(SendCmd::Disconnect);
+        if let Some(sender) = self.senders.remove(&conn) {
+            // Dropping the handle flips its out-of-band cancellation signal;
+            // this never waits for space in the command queue.
+            drop(sender);
         }
     }
 
@@ -586,7 +1514,9 @@ async fn drive_connection(
     conn_id: QuicConnId,
     conn: quinn::Connection,
     cmd_rx: Receiver<SendCmd>,
-    inbound_tx: FlumeSender<TransportEvent<QuicConnId>>,
+    inbound_tx: FlumeSender<QueuedInboundEvent>,
+    inbound_byte_budget: Arc<ByteBudget>,
+    shutdown: watch::Sender<bool>,
 ) {
     // W10 M3: shared per-connection last-warned timestamp. All stream
     // readers and the datagram path clone this `Arc` so overflow warnings
@@ -596,15 +1526,23 @@ async fn drive_connection(
     let reader_conn = conn.clone();
     let reader_tx = inbound_tx.clone();
     let reader_last_warn = last_warn.clone();
+    let reader_byte_budget = inbound_byte_budget.clone();
+    let reader_shutdown = shutdown.clone();
     let reader_handle = tokio::spawn(async move {
+        let mut stream_readers = JoinSet::new();
+        let mut shutdown_rx = reader_shutdown.subscribe();
         loop {
             tokio::select! {
+                biased;
+                _ = wait_for_shutdown(&mut shutdown_rx) => break,
                 accept = reader_conn.accept_bi() => {
                     match accept {
                         Ok((_send, recv)) => {
                             let tx = reader_tx.clone();
                             let lw = reader_last_warn.clone();
-                            tokio::spawn(read_stream(conn_id, recv, ChannelKind::ReliableOrdered, tx, lw));
+                            let budget = reader_byte_budget.clone();
+                            let stream_shutdown = reader_shutdown.subscribe();
+                            stream_readers.spawn(read_stream(conn_id, recv, ChannelKind::ReliableOrdered, tx, budget, stream_shutdown, lw));
                         }
                         Err(_) => break,
                     }
@@ -614,7 +1552,9 @@ async fn drive_connection(
                         Ok(recv) => {
                             let tx = reader_tx.clone();
                             let lw = reader_last_warn.clone();
-                            tokio::spawn(read_stream(conn_id, recv, ChannelKind::ReliableUnordered, tx, lw));
+                            let budget = reader_byte_budget.clone();
+                            let stream_shutdown = reader_shutdown.subscribe();
+                            stream_readers.spawn(read_stream(conn_id, recv, ChannelKind::ReliableUnordered, tx, budget, stream_shutdown, lw));
                         }
                         Err(_) => break,
                     }
@@ -627,6 +1567,7 @@ async fn drive_connection(
                             // rather than blocking the tokio task.
                             if !try_send_received(
                                 &reader_tx,
+                                &reader_byte_budget,
                                 conn_id,
                                 &reader_last_warn,
                                 TransportEvent::Received {
@@ -643,66 +1584,87 @@ async fn drive_connection(
                 }
             }
         }
+        stream_readers.abort_all();
+        while stream_readers.join_next().await.is_some() {}
     });
 
     // Writer task: per-channel lazy stream open. Bi-directional reliable
     // stream is opened on first ReliableOrdered send; uni-streams are
     // per-send.
     let writer_conn = conn.clone();
+    let mut writer_shutdown = shutdown.subscribe();
     let writer_handle = tokio::spawn(async move {
         let mut bi_send: Option<quinn::SendStream> = None;
         loop {
-            let cmd = match cmd_rx.recv_async().await {
-                Ok(c) => c,
-                Err(_) => break,
+            let cmd = tokio::select! {
+                biased;
+                _ = wait_for_shutdown(&mut writer_shutdown) => break,
+                result = cmd_rx.recv_async() => match result {
+                    Ok(command) => command,
+                    Err(_) => break,
+                }
             };
-            match cmd {
-                SendCmd::Send { channel, payload } => match channel {
-                    ChannelKind::ReliableOrdered => {
-                        if bi_send.is_none() {
-                            match writer_conn.open_bi().await {
-                                Ok((send, _recv)) => {
-                                    bi_send = Some(send);
-                                }
-                                Err(e) => {
-                                    tracing::warn!("open_bi failed: {e}");
-                                    continue;
-                                }
+            let SendCmd {
+                channel,
+                payload,
+                _reservation,
+            } = cmd;
+            match channel {
+                ChannelKind::ReliableOrdered => {
+                    if bi_send.is_none() {
+                        match writer_conn.open_bi().await {
+                            Ok((send, _recv)) => {
+                                bi_send = Some(send);
                             }
-                        }
-                        if let Some(s) = bi_send.as_mut() {
-                            if let Err(e) = write_framed(s, &payload).await {
-                                tracing::warn!("bi write failed: {e}");
-                                bi_send = None;
+                            Err(e) => {
+                                tracing::warn!("open_bi failed: {e}");
+                                continue;
                             }
                         }
                     }
-                    ChannelKind::ReliableUnordered => match writer_conn.open_uni().await {
-                        Ok(mut s) => {
-                            if let Err(e) = write_framed(&mut s, &payload).await {
-                                tracing::warn!("uni write failed: {e}");
-                            } else {
-                                let _ = s.finish();
-                            }
-                        }
-                        Err(e) => tracing::warn!("open_uni failed: {e}"),
-                    },
-                    ChannelKind::Unreliable => {
-                        if let Err(e) = writer_conn.send_datagram(payload) {
-                            tracing::warn!("datagram send failed: {e}");
+                    if let Some(s) = bi_send.as_mut() {
+                        if let Err(e) = write_framed(s, &payload).await {
+                            tracing::warn!("bi write failed: {e}");
+                            bi_send = None;
                         }
                     }
+                }
+                ChannelKind::ReliableUnordered => match writer_conn.open_uni().await {
+                    Ok(mut s) => {
+                        if let Err(e) = write_framed(&mut s, &payload).await {
+                            tracing::warn!("uni write failed: {e}");
+                        } else {
+                            let _ = s.finish();
+                        }
+                    }
+                    Err(e) => tracing::warn!("open_uni failed: {e}"),
                 },
-                SendCmd::Disconnect => {
-                    writer_conn.close(0u32.into(), b"local close");
-                    break;
+                ChannelKind::Unreliable => {
+                    if let Err(e) = writer_conn.send_datagram(payload) {
+                        tracing::warn!("datagram send failed: {e}");
+                    }
                 }
             }
         }
     });
 
-    // Wait for the connection to fully close, then emit the disconnect.
-    let close_err = conn.closed().await;
+    // Cancellation is independent of the bounded command queue, so a full
+    // or flow-control-stalled writer cannot delay local disconnect.
+    let mut shutdown_rx = shutdown.subscribe();
+    let close_err = tokio::select! {
+        biased;
+        _ = wait_for_shutdown(&mut shutdown_rx) => {
+            conn.close(0u32.into(), b"local close");
+            conn.closed().await
+        }
+        close_err = conn.closed() => close_err,
+    };
+    shutdown.send_replace(true);
+    reader_handle.abort();
+    writer_handle.abort();
+    let _ = reader_handle.await;
+    let _ = writer_handle.await;
+
     let reason = match close_err {
         quinn::ConnectionError::LocallyClosed => DisconnectReason::LocalClose,
         quinn::ConnectionError::ApplicationClosed(ref ac) => {
@@ -731,78 +1693,78 @@ async fn drive_connection(
     // W10 M3: bounded channel; use send_async so a backlogged engine
     // cannot block the tokio worker on the final Disconnected event.
     let _ = inbound_tx
-        .send_async(TransportEvent::Disconnected {
-            conn: conn_id,
-            reason,
-        })
+        .send_async(QueuedInboundEvent::lifecycle(
+            TransportEvent::Disconnected {
+                conn: conn_id,
+                reason,
+            },
+        ))
         .await;
-    // Reader and writer will fall out of their loops once the connection is
-    // closed; we don't need to abort them explicitly.
-    let _ = reader_handle;
-    let _ = writer_handle;
 }
 
 async fn read_stream(
     conn_id: QuicConnId,
     mut recv: quinn::RecvStream,
     channel: ChannelKind,
-    out: FlumeSender<TransportEvent<QuicConnId>>,
+    out: FlumeSender<QueuedInboundEvent>,
+    inbound_byte_budget: Arc<ByteBudget>,
+    mut shutdown: watch::Receiver<bool>,
     last_warn: LastWarn,
 ) {
     // Frames inside a stream are length-prefixed: u32 BE length then payload.
     // We enforce `MAX_FRAME_BYTES` as a per-frame ceiling: an attacker (or
     // any peer after handshake) framing a header that declares more than the
-    // cap causes us to drop the stream rather than extend `BytesMut` until
-    // OOM (B7 in W4.5 review).
-    let mut buf = BytesMut::new();
+    // cap causes us to drop the stream before allocating the declared body
+    // (B7 in W4.5 review). Once the length is validated, reserve from
+    // the transport-wide byte budget before allocating or reading the body;
+    // waiting here propagates QUIC stream flow control to the peer.
     loop {
-        let mut chunk = vec![0u8; 4096];
-        match recv.read(&mut chunk).await {
-            Ok(Some(n)) => {
-                buf.extend_from_slice(&chunk[..n]);
-                while buf.len() >= 4 {
-                    let len = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]]) as usize;
-                    if len > MAX_FRAME_BYTES {
-                        tracing::warn!(
-                            target: "acacia_net",
-                            "quic stream frame {} bytes exceeds MAX_FRAME_BYTES ({}); closing stream",
-                            len,
-                            MAX_FRAME_BYTES
-                        );
-                        // Close the stream with a protocol-violation code so
-                        // the peer surface sees an error rather than a hang.
-                        let _ = recv.stop(2u32.into());
-                        return;
-                    }
-                    if buf.len() < 4 + len {
-                        break;
-                    }
-                    let _ = buf.split_to(4);
-                    let payload = buf.split_to(len).freeze();
-                    // W10 M3: bounded inbound channel -- drop the frame
-                    // (with a rate-limited warn) on overflow. The QUIC
-                    // stream itself stays open: the peer is not punished
-                    // for our local engine backlog. Only a permanently
-                    // disconnected receiver causes us to exit.
-                    if !try_send_received(
-                        &out,
-                        conn_id,
-                        &last_warn,
-                        TransportEvent::Received {
-                            conn: conn_id,
-                            channel,
-                            bytes: payload,
-                        },
-                    ) {
-                        return;
-                    }
-                }
-            }
-            Ok(None) => break,
-            Err(e) => {
-                tracing::trace!("read err: {e}");
+        let mut length_prefix = [0u8; 4];
+        match recv.read_exact(&mut length_prefix).await {
+            Ok(()) => {}
+            Err(quinn::ReadExactError::FinishedEarly(0)) => break,
+            Err(error) => {
+                tracing::trace!("frame length read error: {error}");
                 break;
             }
+        }
+        let len = u32::from_be_bytes(length_prefix) as usize;
+        if len > MAX_FRAME_BYTES {
+            tracing::warn!(
+                target: "acacia_net",
+                "quic stream frame {} bytes exceeds MAX_FRAME_BYTES ({}); closing stream",
+                len,
+                MAX_FRAME_BYTES
+            );
+            let _ = recv.stop(2u32.into());
+            return;
+        }
+
+        let reservation = tokio::select! {
+            biased;
+            _ = wait_for_shutdown(&mut shutdown) => return,
+            reservation = inbound_byte_budget.reserve(len) => match reservation {
+                Some(reservation) => reservation,
+                None => return,
+            }
+        };
+        let mut payload = vec![0u8; len];
+        if let Err(error) = recv.read_exact(&mut payload).await {
+            tracing::trace!("frame body read error: {error}");
+            return;
+        }
+        if !try_send_received_reserved(
+            &out,
+            conn_id,
+            &last_warn,
+            TransportEvent::Received {
+                conn: conn_id,
+                channel,
+                bytes: Bytes::from(payload),
+            },
+            reservation,
+        ) {
+            return;
         }
     }
 }
@@ -839,11 +1801,9 @@ async fn write_framed(
     send: &mut quinn::SendStream,
     payload: &[u8],
 ) -> Result<(), quinn::WriteError> {
-    let len = payload.len() as u32;
-    let mut buf = BytesMut::with_capacity(4 + payload.len());
-    buf.put_u32(len);
-    buf.extend_from_slice(payload);
-    send.write_all(&buf).await
+    let length_prefix = (payload.len() as u32).to_be_bytes();
+    send.write_all(&length_prefix).await?;
+    send.write_all(payload).await
 }
 
 // ---------------------------------------------------------------------------
@@ -892,101 +1852,686 @@ mod reason_truncate_tests {
 }
 
 #[cfg(test)]
+mod byte_budget_tests {
+    use super::*;
+
+    use std::time::Duration;
+
+    const MIB: usize = 1024 * 1024;
+
+    #[test]
+    fn large_outbound_commands_apply_backpressure_and_release_on_drop() {
+        let mut transport = QuicTransport::client().expect("client transport");
+        let conn = 9001;
+        let (commands, command_rx) = flume::bounded(4);
+        let byte_budget = ByteBudget::new(OUTBOUND_BYTE_BUDGET_PER_CONNECTION);
+        transport.senders.insert(
+            conn,
+            ConnectionSender {
+                commands,
+                byte_budget: byte_budget.clone(),
+                shutdown: watch::channel(false).0,
+            },
+        );
+
+        transport
+            .send(
+                conn,
+                ChannelKind::ReliableOrdered,
+                Bytes::from(vec![0; 12 * MIB]),
+            )
+            .expect("first large command fits");
+        assert_eq!(byte_budget.reserved_bytes(), 12 * MIB);
+
+        let error = transport
+            .send(
+                conn,
+                ChannelKind::ReliableOrdered,
+                Bytes::from(vec![0; 8 * MIB]),
+            )
+            .expect_err("combined commands exceed per-connection budget");
+        assert!(matches!(error, TransportError::Backpressure));
+        assert_eq!(byte_budget.reserved_bytes(), 12 * MIB);
+
+        drop(command_rx.try_recv().expect("queued command"));
+        assert_eq!(byte_budget.reserved_bytes(), 0);
+        transport
+            .send(
+                conn,
+                ChannelKind::ReliableOrdered,
+                Bytes::from(vec![0; 8 * MIB]),
+            )
+            .expect("released reservation can be reused");
+        drop(command_rx.try_recv().expect("replacement command"));
+        assert_eq!(byte_budget.reserved_bytes(), 0);
+    }
+
+    #[test]
+    fn disconnect_is_nonblocking_when_command_queue_is_saturated() {
+        let mut transport = QuicTransport::client().expect("client transport");
+        let conn = 9003;
+        let (commands, command_rx) = flume::bounded(1);
+        let byte_budget = ByteBudget::new(OUTBOUND_BYTE_BUDGET_PER_CONNECTION);
+        let (shutdown, mut shutdown_rx) = watch::channel(false);
+        transport.senders.insert(
+            conn,
+            ConnectionSender {
+                commands,
+                byte_budget: byte_budget.clone(),
+                shutdown,
+            },
+        );
+        transport
+            .send(
+                conn,
+                ChannelKind::ReliableOrdered,
+                Bytes::from(vec![0; MIB]),
+            )
+            .expect("fill one-slot command queue");
+
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let handle = std::thread::spawn(move || {
+            transport.disconnect(conn);
+            let _ = done_tx.send(());
+            transport
+        });
+        assert!(
+            done_rx.recv_timeout(Duration::from_secs(1)).is_ok(),
+            "disconnect blocked on a saturated command queue"
+        );
+        assert!(*shutdown_rx.borrow_and_update());
+
+        let transport = handle.join().expect("disconnect thread");
+        drop(command_rx);
+        assert_eq!(byte_budget.reserved_bytes(), 0);
+        drop(transport);
+    }
+
+    #[test]
+    fn transport_drop_is_nonblocking_when_command_queue_is_saturated() {
+        let mut transport = QuicTransport::client().expect("client transport");
+        let conn = 9004;
+        let (commands, command_rx) = flume::bounded(1);
+        let byte_budget = ByteBudget::new(OUTBOUND_BYTE_BUDGET_PER_CONNECTION);
+        transport.senders.insert(
+            conn,
+            ConnectionSender {
+                commands,
+                byte_budget: byte_budget.clone(),
+                shutdown: watch::channel(false).0,
+            },
+        );
+        transport
+            .send(
+                conn,
+                ChannelKind::ReliableOrdered,
+                Bytes::from(vec![0; MIB]),
+            )
+            .expect("fill one-slot command queue");
+
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let handle = std::thread::spawn(move || {
+            drop(transport);
+            let _ = done_tx.send(());
+        });
+        assert!(
+            done_rx.recv_timeout(Duration::from_secs(1)).is_ok(),
+            "transport drop blocked on a saturated command queue"
+        );
+        handle.join().expect("drop thread");
+        drop(command_rx);
+        assert_eq!(byte_budget.reserved_bytes(), 0);
+    }
+
+    #[test]
+    fn outbound_frame_larger_than_wire_limit_is_rejected_without_reservation() {
+        let mut transport = QuicTransport::client().expect("client transport");
+        let conn = 9002;
+        let (commands, _command_rx) = flume::bounded(1);
+        let byte_budget = ByteBudget::new(OUTBOUND_BYTE_BUDGET_PER_CONNECTION);
+        transport.senders.insert(
+            conn,
+            ConnectionSender {
+                commands,
+                byte_budget: byte_budget.clone(),
+                shutdown: watch::channel(false).0,
+            },
+        );
+
+        let error = transport
+            .send(
+                conn,
+                ChannelKind::ReliableOrdered,
+                Bytes::from(vec![0; MAX_FRAME_BYTES + 1]),
+            )
+            .expect_err("oversized frame must fail");
+        assert!(matches!(error, TransportError::Other(_)));
+        assert_eq!(byte_budget.reserved_bytes(), 0);
+    }
+
+    #[test]
+    fn inbound_reservation_is_released_when_poll_hands_event_to_engine() {
+        let mut transport = QuicTransport::client().expect("client transport");
+        let payload = Bytes::from(vec![0; 8 * MIB]);
+        let reservation = transport
+            .inbound_byte_budget
+            .try_reserve(payload.len())
+            .expect("inbound reservation");
+        assert!(
+            transport
+                .inbound_tx
+                .try_send(QueuedInboundEvent {
+                    event: TransportEvent::Received {
+                        conn: 1,
+                        channel: ChannelKind::ReliableOrdered,
+                        bytes: payload,
+                    },
+                    _reservation: Some(reservation),
+                })
+                .is_ok(),
+            "queue inbound event"
+        );
+        assert_eq!(transport.inbound_byte_budget.reserved_bytes(), 8 * MIB);
+
+        let mut events = Vec::new();
+        transport.poll(&mut TransportContext::new(&mut events, Duration::ZERO));
+        assert_eq!(events.len(), 1);
+        assert_eq!(transport.inbound_byte_budget.reserved_bytes(), 0);
+    }
+
+    #[test]
+    fn datagram_is_dropped_nonblocking_when_inbound_byte_budget_is_full() {
+        let transport = QuicTransport::client().expect("client transport");
+        let held = transport
+            .inbound_byte_budget
+            .try_reserve(INBOUND_QUEUE_BYTE_BUDGET)
+            .expect("fill inbound budget");
+        let last_warn: LastWarn = Arc::new(Mutex::new(None));
+
+        assert!(try_send_received(
+            &transport.inbound_tx,
+            &transport.inbound_byte_budget,
+            1,
+            &last_warn,
+            TransportEvent::Received {
+                conn: 1,
+                channel: ChannelKind::Unreliable,
+                bytes: Bytes::from_static(b"dropped"),
+            },
+        ));
+        assert!(transport.inbound_rx.is_empty());
+        drop(held);
+        assert_eq!(transport.inbound_byte_budget.reserved_bytes(), 0);
+    }
+
+    #[tokio::test]
+    async fn stream_reservation_waits_for_inbound_capacity() {
+        let budget = ByteBudget::new(4);
+        let held = budget.try_reserve(4).expect("fill budget");
+        let waiter_budget = budget.clone();
+        let waiter = tokio::spawn(async move { waiter_budget.reserve(1).await });
+
+        tokio::task::yield_now().await;
+        assert!(
+            !waiter.is_finished(),
+            "stream reservation must backpressure"
+        );
+        drop(held);
+        let reservation = waiter
+            .await
+            .expect("waiter task")
+            .expect("reservation after release");
+        assert_eq!(budget.reserved_bytes(), 1);
+        drop(reservation);
+        assert_eq!(budget.reserved_bytes(), 0);
+    }
+}
+
+#[cfg(test)]
 mod cert_verifier_tests {
     use super::*;
 
-    /// The default `QuicTransport::client()` constructor must not install
-    /// `NoVerify` -- it must build a real verifier (`webpki-roots`-backed
-    /// rustls). We exercise the public constructor and assert that
-    /// dialing a peer that ships a freshly-generated self-signed cert
-    /// *fails* (the production verifier rejects unknown roots).
-    ///
-    /// Before the W9 fix, `QuicTransport::client()` installed the
-    /// `NoVerify` verifier unconditionally and this dial succeeded.
-    /// After the fix, the dial fails with a TLS error.
-    #[test]
-    fn default_client_rejects_self_signed_server() {
-        use std::time::{Duration, Instant};
+    use crate::core::transport::{ActiveTransport, EndpointFactory, EndpointMode, TransportChoice};
 
-        // Build a server that presents a fresh self-signed cert.
-        let server_addr: SocketAddr = "127.0.0.1:35711".parse().unwrap();
-        let mut server = QuicTransport::listen(server_addr).expect("listen");
+    use std::time::{Duration, Instant};
 
-        // Build a *default* (production) client. This must NOT trust the
-        // server's self-signed cert.
-        let mut client = QuicTransport::client().expect("client");
-        let _conn = client.connect(server_addr).expect("connect issue");
-
-        // Drive both ends. The client's handshake should fail; the
-        // transport surfaces this as a `Disconnected { reason: Lost(_) }`.
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let mut events_client: Vec<TransportEvent<QuicConnId>> = Vec::new();
-        let mut events_server: Vec<TransportEvent<QuicConnId>> = Vec::new();
-        let mut handshake_failed = false;
-        while Instant::now() < deadline && !handshake_failed {
-            let mut buf_c = Vec::new();
-            let mut ctx_c = TransportContext::new(&mut buf_c, Duration::from_millis(0));
-            client.poll(&mut ctx_c);
-            for ev in buf_c.drain(..) {
-                if matches!(&ev, TransportEvent::Disconnected { .. }) {
-                    handshake_failed = true;
-                }
-                if matches!(&ev, TransportEvent::Connected { .. }) {
-                    panic!(
-                        "default QuicTransport::client() accepted a self-signed peer cert; \
-                         this means NoVerify (or an equivalent insecure verifier) is still in \
-                         place -- W9 S-C1 regression"
-                    );
-                }
-                events_client.push(ev);
-            }
-            let mut buf_s = Vec::new();
-            let mut ctx_s = TransportContext::new(&mut buf_s, Duration::from_millis(0));
-            server.poll(&mut ctx_s);
-            events_server.extend(buf_s);
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        assert!(
-            handshake_failed,
-            "default client should have observed a Disconnected event from the failed \
-             handshake against a self-signed peer; saw client events={events_client:?}, \
-             server events={events_server:?}"
-        );
+    fn poll_events(transport: &mut QuicTransport) -> Vec<TransportEvent<QuicConnId>> {
+        let mut events = Vec::new();
+        transport.poll(&mut TransportContext::new(&mut events, Duration::ZERO));
+        events
     }
 
-    /// The insecure variant (`client_with_insecure_verifier`) trusts the
-    /// self-signed peer. This is the "fall-back for tests/dev" path; we
-    /// verify it still works so harnesses and the smoke example keep
-    /// functioning.
-    #[test]
-    fn insecure_client_accepts_self_signed_server() {
-        use std::time::{Duration, Instant};
-
-        let server_addr: SocketAddr = "127.0.0.1:35712".parse().unwrap();
-        let mut server = QuicTransport::listen(server_addr).expect("listen");
-
-        let mut client = QuicTransport::client_with_insecure_verifier().expect("insecure client");
-        let _conn = client.connect(server_addr).expect("connect issue");
-
+    fn run_handshake(mut server: QuicTransport, mut client: QuicTransport) -> bool {
+        let server_addr = server.local_addr().expect("server local address");
+        client.connect(server_addr).expect("connect issue");
         let deadline = Instant::now() + Duration::from_secs(5);
-        let mut connected = false;
-        while Instant::now() < deadline && !connected {
-            let mut buf_c = Vec::new();
-            let mut ctx_c = TransportContext::new(&mut buf_c, Duration::from_millis(0));
-            client.poll(&mut ctx_c);
-            for ev in &buf_c {
-                if matches!(ev, TransportEvent::Connected { .. }) {
-                    connected = true;
+        while Instant::now() < deadline {
+            let mut client_events = Vec::new();
+            client.poll(&mut TransportContext::new(
+                &mut client_events,
+                Duration::ZERO,
+            ));
+            for event in client_events {
+                match event {
+                    TransportEvent::Connected { .. } => return true,
+                    TransportEvent::Disconnected { .. } => return false,
+                    TransportEvent::Received { .. } => {}
                 }
             }
-            let mut buf_s = Vec::new();
-            let mut ctx_s = TransportContext::new(&mut buf_s, Duration::from_millis(0));
-            server.poll(&mut ctx_s);
-            std::thread::sleep(Duration::from_millis(20));
+            let mut server_events = Vec::new();
+            server.poll(&mut TransportContext::new(
+                &mut server_events,
+                Duration::ZERO,
+            ));
+            std::thread::sleep(Duration::from_millis(10));
         }
-        assert!(
-            connected,
-            "insecure client should accept the self-signed peer cert"
+        panic!("QUIC handshake did not resolve before deadline");
+    }
+
+    fn local_server(identity: &QuicServerIdentity) -> QuicTransport {
+        QuicTransport::listen_with_identity("127.0.0.1:0".parse().unwrap(), identity)
+            .expect("listen")
+    }
+
+    fn open_factory_client(factory: &mut EndpointFactory, peer: SocketAddr) -> QuicTransport {
+        match factory
+            .open(EndpointMode::Client, peer)
+            .expect("open client endpoint")
+        {
+            ActiveTransport::Quic(transport) => transport,
+            ActiveTransport::Loopback(_) | ActiveTransport::FaultyLoopback(_) => {
+                panic!("expected QUIC transport")
+            }
+        }
+    }
+
+    fn local_server_with_limits(
+        identity: &QuicServerIdentity,
+        limits: ServerAdmissionLimits,
+    ) -> QuicTransport {
+        QuicTransport::listen_with_config_and_limits(
+            "127.0.0.1:0".parse().unwrap(),
+            make_server_config(identity).expect("server config"),
+            Arc::new(AcceptAll),
+            limits,
+        )
+        .expect("listen")
+    }
+
+    #[test]
+    fn server_without_identity_is_rejected() {
+        let error = QuicTransport::listen("127.0.0.1:0".parse().unwrap())
+            .err()
+            .expect("missing identity must fail");
+        assert!(error.to_string().contains("identity required"));
+    }
+
+    #[test]
+    fn local_development_pin_completes_real_handshake() {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let server = local_server(&development.server_identity());
+        let client =
+            QuicTransport::client_with_trust(&development.client_trust()).expect("pinned client");
+        assert!(run_handshake(server, client));
+    }
+
+    #[test]
+    fn endpoint_factory_binds_ipv4_clients_for_ipv4_peers_across_restarts() {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let server = local_server(&development.server_identity());
+        let server_addr = server.local_addr().expect("server local address");
+        let mut factory = EndpointFactory::new(
+            Some(TransportChoice::QuicTls(QuicEndpointConfig::client(
+                development.client_trust(),
+            ))),
+            None,
         );
+
+        let first = open_factory_client(&mut factory, server_addr);
+        assert!(first.local_addr().expect("client local address").is_ipv4());
+        drop(first);
+
+        let restarted = open_factory_client(&mut factory, server_addr);
+        assert!(restarted
+            .local_addr()
+            .expect("restarted client local address")
+            .is_ipv4());
+        assert!(run_handshake(server, restarted));
+    }
+
+    #[test]
+    fn endpoint_factory_binds_ipv6_clients_for_ipv6_peers_when_available() {
+        let Ok(probe) = std::net::UdpSocket::bind("[::1]:0") else {
+            return;
+        };
+        drop(probe);
+
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let server = QuicTransport::listen_with_identity(
+            "[::1]:0".parse().expect("IPv6 loopback address"),
+            &development.server_identity(),
+        )
+        .expect("listen on IPv6 loopback");
+        let server_addr = server.local_addr().expect("server local address");
+        let mut factory = EndpointFactory::new(
+            Some(TransportChoice::QuicTls(QuicEndpointConfig::client(
+                development.client_trust(),
+            ))),
+            None,
+        );
+
+        let client = open_factory_client(&mut factory, server_addr);
+        assert!(client.local_addr().expect("client local address").is_ipv6());
+        assert!(run_handshake(server, client));
+    }
+
+    #[test]
+    fn disconnect_signal_closes_a_real_connection() {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let mut server = local_server(&development.server_identity());
+        let addr = server.local_addr().expect("server local address");
+        let mut client =
+            QuicTransport::client_with_trust(&development.client_trust()).expect("pinned client");
+        let client_conn = client.connect(addr).expect("connect issue");
+
+        let connect_deadline = Instant::now() + Duration::from_secs(5);
+        let mut client_connected = false;
+        let mut server_connected = false;
+        while Instant::now() < connect_deadline && !(client_connected && server_connected) {
+            client_connected |= poll_events(&mut client)
+                .iter()
+                .any(|event| matches!(event, TransportEvent::Connected { .. }));
+            server_connected |= poll_events(&mut server)
+                .iter()
+                .any(|event| matches!(event, TransportEvent::Connected { .. }));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(client_connected && server_connected);
+
+        client.disconnect(client_conn);
+        let disconnect_deadline = Instant::now() + Duration::from_secs(5);
+        let mut client_closed_locally = false;
+        let mut server_disconnected = false;
+        while Instant::now() < disconnect_deadline
+            && !(client_closed_locally && server_disconnected)
+        {
+            client_closed_locally |= poll_events(&mut client).iter().any(|event| {
+                matches!(
+                    event,
+                    TransportEvent::Disconnected {
+                        reason: DisconnectReason::LocalClose,
+                        ..
+                    }
+                )
+            });
+            server_disconnected |= poll_events(&mut server)
+                .iter()
+                .any(|event| matches!(event, TransportEvent::Disconnected { .. }));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(client_closed_locally, "client did not report local close");
+        assert!(server_disconnected, "server did not observe remote close");
+    }
+
+    #[test]
+    fn identity_clones_share_a_redacted_zeroizing_key_allocation() {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let identity = development.server_identity();
+        let clone = identity.clone();
+
+        assert!(Arc::ptr_eq(
+            &identity.private_key_der,
+            &clone.private_key_der
+        ));
+        assert_eq!(
+            format!("{:?}", identity.private_key_der),
+            "<redacted private key>"
+        );
+        assert!(!format!("{identity:?}").contains("PrivatePkcs8KeyDer"));
+    }
+
+    #[test]
+    fn incompatible_alpn_is_rejected_during_real_handshake() {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let server = local_server(&development.server_identity());
+        let trust = development.client_trust();
+        let mut rustls_cfg =
+            make_rustls_client_config_with_trust(&trust).expect("rustls client config");
+        rustls_cfg.alpn_protocols = vec![b"acacia-game/2".to_vec()];
+        let client_cfg = wrap_client_config(rustls_cfg).expect("quinn client config");
+        let client = QuicTransport::client_with_config_and_server_name(
+            client_cfg,
+            Some("localhost".to_string()),
+        )
+        .expect("mismatched client");
+
+        assert!(!run_handshake(server, client));
+    }
+
+    #[test]
+    fn pending_handshake_saturation_refuses_without_spawning_a_connection() {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let server = local_server_with_limits(
+            &development.server_identity(),
+            ServerAdmissionLimits {
+                pending_handshakes: 0,
+                active_connections: 1,
+                sender_queue: 1,
+            },
+        );
+        let client =
+            QuicTransport::client_with_trust(&development.client_trust()).expect("pinned client");
+
+        assert!(!run_handshake(server, client));
+    }
+
+    #[test]
+    fn active_connection_saturation_closes_excess_connection() {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let mut server = local_server_with_limits(
+            &development.server_identity(),
+            ServerAdmissionLimits {
+                pending_handshakes: 2,
+                active_connections: 1,
+                sender_queue: 1,
+            },
+        );
+        assert_eq!(
+            server
+                .new_sender_rx
+                .as_ref()
+                .expect("server sender publication queue")
+                .capacity(),
+            Some(1)
+        );
+
+        let addr = server.local_addr().expect("server local address");
+        let mut first =
+            QuicTransport::client_with_trust(&development.client_trust()).expect("first client");
+        first.connect(addr).expect("first connect issue");
+
+        let first_deadline = Instant::now() + Duration::from_secs(5);
+        let mut first_client_connected = false;
+        let mut server_connected_count = 0;
+        while Instant::now() < first_deadline
+            && !(first_client_connected && server_connected_count == 1)
+        {
+            first_client_connected |= poll_events(&mut first)
+                .iter()
+                .any(|event| matches!(event, TransportEvent::Connected { .. }));
+            server_connected_count += poll_events(&mut server)
+                .iter()
+                .filter(|event| matches!(event, TransportEvent::Connected { .. }))
+                .count();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(first_client_connected, "first client did not connect");
+        assert_eq!(
+            server_connected_count, 1,
+            "server did not accept first client"
+        );
+        assert_eq!(server.senders.len(), 1);
+
+        let mut second =
+            QuicTransport::client_with_trust(&development.client_trust()).expect("second client");
+        second.connect(addr).expect("second connect issue");
+        let second_deadline = Instant::now() + Duration::from_secs(5);
+        let mut second_disconnected = false;
+        while Instant::now() < second_deadline && !second_disconnected {
+            second_disconnected |= poll_events(&mut second)
+                .iter()
+                .any(|event| matches!(event, TransportEvent::Disconnected { .. }));
+            server_connected_count += poll_events(&mut server)
+                .iter()
+                .filter(|event| matches!(event, TransportEvent::Connected { .. }))
+                .count();
+            let _ = poll_events(&mut first);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+
+        assert!(
+            second_disconnected,
+            "excess client was not closed at active capacity"
+        );
+        assert_eq!(server_connected_count, 1);
+        assert_eq!(server.senders.len(), 1);
+    }
+
+    #[test]
+    fn sender_publication_saturation_closes_without_waiting_for_engine_poll() {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let mut server = local_server_with_limits(
+            &development.server_identity(),
+            ServerAdmissionLimits {
+                pending_handshakes: 2,
+                active_connections: 2,
+                sender_queue: 1,
+            },
+        );
+        let addr = server.local_addr().expect("server local address");
+        let mut first =
+            QuicTransport::client_with_trust(&development.client_trust()).expect("first client");
+        let mut second =
+            QuicTransport::client_with_trust(&development.client_trust()).expect("second client");
+        first.connect(addr).expect("first connect issue");
+        second.connect(addr).expect("second connect issue");
+
+        // Deliberately do not poll the server: one accepted sender fills the
+        // publication queue and the other connection must close immediately
+        // instead of blocking an accept task on that queue.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut disconnected_clients = 0;
+        let mut first_disconnected = false;
+        let mut second_disconnected = false;
+        while Instant::now() < deadline && disconnected_clients == 0 {
+            if !first_disconnected
+                && poll_events(&mut first)
+                    .iter()
+                    .any(|event| matches!(event, TransportEvent::Disconnected { .. }))
+            {
+                first_disconnected = true;
+                disconnected_clients += 1;
+            }
+            if !second_disconnected
+                && poll_events(&mut second)
+                    .iter()
+                    .any(|event| matches!(event, TransportEvent::Disconnected { .. }))
+            {
+                second_disconnected = true;
+                disconnected_clients += 1;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(
+            disconnected_clients, 1,
+            "exactly one excess connection should be closed"
+        );
+
+        let server_deadline = Instant::now() + Duration::from_secs(5);
+        let mut server_connected_count = 0;
+        while Instant::now() < server_deadline && server_connected_count == 0 {
+            server_connected_count += poll_events(&mut server)
+                .iter()
+                .filter(|event| matches!(event, TransportEvent::Connected { .. }))
+                .count();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(server_connected_count, 1);
+        assert_eq!(server.senders.len(), 1);
+    }
+
+    #[test]
+    fn exact_pin_rejects_another_valid_development_identity() {
+        let expected =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("expected identity");
+        let presented =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("presented identity");
+        let server = local_server(&presented.server_identity());
+        let client =
+            QuicTransport::client_with_trust(&expected.client_trust()).expect("pinned client");
+        assert!(!run_handshake(server, client));
+    }
+
+    #[test]
+    fn exact_pin_still_enforces_server_name() {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let wrong_name = QuicClientTrust::pinned_certificate(
+            "not-localhost.invalid",
+            development.certificate_der().to_vec(),
+        )
+        .expect("pin config");
+        let server = local_server(&development.server_identity());
+        let client =
+            QuicTransport::client_with_trust(&wrong_name).expect("wrong-name pinned client");
+        assert!(!run_handshake(server, client));
+    }
+
+    #[test]
+    fn custom_root_completes_real_handshake() {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let trust = QuicClientTrust::custom_roots(
+            "localhost",
+            vec![development.certificate_der().to_vec()],
+        )
+        .expect("custom root");
+        let server = local_server(&development.server_identity());
+        let client = QuicTransport::client_with_trust(&trust).expect("custom-root client");
+        assert!(run_handshake(server, client));
+    }
+
+    #[test]
+    fn default_webpki_client_rejects_self_signed_server() {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let server = local_server(&development.server_identity());
+        let client = QuicTransport::client().expect("default client");
+        assert!(!run_handshake(server, client));
+    }
+
+    #[test]
+    fn malformed_tls_configuration_is_rejected_before_start() {
+        assert_eq!(
+            QuicClientTrust::webpki("").unwrap_err(),
+            QuicConfigError::EmptyServerName
+        );
+        assert_eq!(
+            QuicServerIdentity::from_der(Vec::new(), vec![1]).unwrap_err(),
+            QuicConfigError::EmptyCertificateChain
+        );
+        assert!(matches!(
+            QuicClientTrust::pinned_certificate("localhost", vec![1, 2, 3]),
+            Err(QuicConfigError::InvalidCertificate { index: 0, .. })
+        ));
     }
 }

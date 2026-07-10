@@ -3,21 +3,21 @@ use super::*;
 // ---------------------------------------------------------------------------
 // W10 M5: receiver-side frame cap. A hostile peer on a custom transport can
 // ship a frame whose declared `payload_len: u32` claims more than
-// `MAX_FRAME_BYTES`. The decoder must reject the header before allocating /
-// splitting bytes, regardless of how many payload bytes are actually present.
+// `MAX_APPLICATION_PAYLOAD_BYTES`. The decoder must reject the header before
+// allocating / splitting bytes, regardless of how many payload bytes are
+// actually present.
 // ---------------------------------------------------------------------------
 
 #[test]
 fn codec_rejects_oversize_payload_len_header() {
-    use acacia_net::core::codec::{
-        try_decode_frame, FRAME_HEADER_BYTES, MAX_FRAME_BYTES, MAX_FRAME_PAYLOAD_BYTES,
-    };
+    use acacia_net::core::codec::{try_decode_frame, FRAME_HEADER_BYTES, MAX_FRAME_BYTES};
+    use acacia_net::MAX_APPLICATION_PAYLOAD_BYTES;
     use bytes::{BufMut, Bytes, BytesMut};
 
     // Craft the bare frame header by hand: flags=0, channel=0, type_id=0,
-    // payload_len=MAX_FRAME_PAYLOAD_BYTES+1. We deliberately do NOT supply the
-    // payload bytes; the cap check must trigger purely on the header.
-    let payload_len: u32 = (MAX_FRAME_PAYLOAD_BYTES + 1) as u32;
+    // payload_len=MAX_APPLICATION_PAYLOAD_BYTES+1. We deliberately do NOT
+    // supply the payload bytes; the cap check must trigger purely on the header.
+    let payload_len: u32 = (MAX_APPLICATION_PAYLOAD_BYTES + 1) as u32;
     let mut frame = BytesMut::new();
     frame.put_u8(0); // flags
     frame.put_u8(0); // channel (ReliableOrdered)

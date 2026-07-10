@@ -1,17 +1,18 @@
 //! Network thread runtime.
 //!
-//! Owns the `Transport`. The engine thread drives I/O through
+//! Owns the dynamic transport lifecycle. The engine thread drives I/O through
 //! `NetRuntimeHandle` (typed commands + a bounded flume queue); the network
 //! thread drains the command queue and pushes back decoded frames + life-
 //! cycle events for the `NetDrainer` to consume in `EarlyUpdate`.
 //!
-//! For test simplicity, the runtime runs on the *engine* thread when
-//! `transport.poll` is called. Production `QuicTransport` already owns a
+//! The driver is inert until `Start` constructs an endpoint. For test
+//! simplicity, it can run on the engine thread. Production `QuicTransport` owns a
 //! dedicated tokio runtime; the synchronous `poll` here just drains its
 //! flume channels. That keeps this module transport-agnostic.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -20,17 +21,34 @@ use flume::{Receiver, Sender as FlumeSender};
 
 use crate::core::channel::ChannelKind;
 use crate::core::codec::{self, FrameHeader};
-use crate::core::error::NetError;
+use crate::core::error::{DisconnectReason, NetError};
 use crate::core::message::{MessageTypeId, NetIncoming, NetMessage};
-use crate::core::net::{ConnectionId, NetEvent, NetStats};
-use crate::core::transport::{Transport, TransportContext, TransportError, TransportEvent};
+use crate::core::net::{
+    ConnectionId, NetEvent, NetStats, SessionGeneration, SessionRole, SessionState, SessionStatus,
+};
+use crate::core::transport::{
+    ActiveTransport, EndpointFactory, EndpointMode, TransportChoice, TransportContext,
+    TransportError, TransportEvent,
+};
 
 #[cfg(feature = "tap")]
 use crate::core::tap::RawInbound;
 
 /// One-shot commands the engine thread issues to the network thread.
 pub(crate) enum NetCommand {
-    Listen(SocketAddr),
+    Start {
+        generation: SessionGeneration,
+        role: SessionRole,
+        addr: SocketAddr,
+        client_conn: Option<ConnectionId>,
+        transport: Option<Box<TransportChoice>>,
+        /// Authority callers may request acknowledgement after the local
+        /// endpoint has either bound successfully or failed. Client starts
+        /// never wait for this channel because dialing remains asynchronous.
+        acknowledgement: Option<FlumeSender<Result<(), String>>>,
+    },
+    Stop(SessionGeneration),
+    Shutdown,
     /// Connect to `addr`. The engine pre-allocated `eng_id`; the driver
     /// maps it to the transport-side connection id when the underlying
     /// `Transport::connect` completes.
@@ -54,17 +72,224 @@ pub(crate) enum NetCommand {
     },
 }
 
+impl NetCommand {
+    fn queued_bytes(&self) -> usize {
+        match self {
+            Self::Send { bytes, .. } | Self::Broadcast { bytes, .. } => bytes.len(),
+            Self::Start { .. }
+            | Self::Stop(_)
+            | Self::Shutdown
+            | Self::Connect { .. }
+            | Self::CancelConnect(_)
+            | Self::Disconnect(_) => 0,
+        }
+    }
+}
+
+fn try_reserve_bytes(counter: &AtomicUsize, bytes: usize, capacity: usize) -> bool {
+    if bytes == 0 {
+        return true;
+    }
+    let mut current = counter.load(Ordering::Relaxed);
+    loop {
+        let Some(next) = current.checked_add(bytes) else {
+            return false;
+        };
+        if next > capacity {
+            return false;
+        }
+        match counter.compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Relaxed) {
+            Ok(_) => return true,
+            Err(observed) => current = observed,
+        }
+    }
+}
+
+fn release_bytes(counter: &AtomicUsize, bytes: usize) {
+    if bytes == 0 {
+        return;
+    }
+    let previous = counter.fetch_sub(bytes, Ordering::AcqRel);
+    debug_assert!(previous >= bytes, "network byte budget underflow");
+}
+
+fn reconcile_typed_wire_budget(
+    queue_len: usize,
+    budget: &mut TypedWireBudget,
+    global_bytes: &AtomicUsize,
+) {
+    while budget.sizes.len() > queue_len {
+        let released = budget
+            .sizes
+            .pop_front()
+            .expect("typed budget length was checked");
+        budget.bytes -= released;
+        release_bytes(global_bytes, released);
+    }
+    debug_assert_eq!(
+        budget.sizes.len(),
+        queue_len,
+        "typed inbox grew without a matching wire-byte reservation"
+    );
+}
+
+fn sync_all_typed_inbox_budgets(shared: &RuntimeShared) {
+    let syncers: Vec<_> = shared
+        .inboxes
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .map(|inbox| inbox.sync_budget.clone())
+        .collect();
+    for sync in syncers {
+        sync();
+    }
+}
+
+fn record_typed_inbox_drops(shared: &RuntimeShared, messages: u64, bytes: u64) {
+    if messages == 0 {
+        return;
+    }
+    let mut stats = shared.stats.lock().unwrap_or_else(|e| e.into_inner());
+    stats.typed_inbox_messages_dropped += messages;
+    stats.typed_inbox_bytes_dropped += bytes;
+}
+
 /// Type-erased decoder: pops a `NetIncoming<T>` into the appropriate
 /// `NetInbox<T>` shared queue. Registered per-`T` when the engine calls
 /// `Net::open_recv` (or via the plugin builder).
-type DecoderFn =
-    Arc<dyn Fn(ConnectionId, ChannelKind, &FrameHeader, &[u8]) -> bool + Send + Sync + 'static>;
+type DecoderFn = Arc<
+    dyn Fn(ConnectionId, ChannelKind, &FrameHeader, &[u8]) -> DecodeOutcome + Send + Sync + 'static,
+>;
 
-/// Raw-bytes inbox shared queue. Used by the C ABI to surface inbound
-/// frames to C# without ever monomorphising over the message type on the
-/// Rust side. See `crates/acacia-net/FFI_CONTRACT.md`.
-pub(crate) type RawInboxQueue =
-    Arc<Mutex<std::collections::VecDeque<(ConnectionId, ChannelKind, Vec<u8>)>>>;
+pub(crate) enum DecodeOutcome {
+    Routed,
+    DecodeError,
+    Dropped,
+}
+
+#[derive(Default)]
+struct TypedWireBudget {
+    sizes: VecDeque<usize>,
+    bytes: usize,
+}
+
+/// Per-message receive queues are bounded by record count. The wire codec's
+/// frame-size limit independently bounds each record's byte size.
+const INBOX_QUEUE_CAPACITY: usize = 1_024;
+
+/// Aggregate encoded payload bytes allowed in queued outbound Send/Broadcast
+/// commands. Count-bounded control commands consume zero byte budget.
+const COMMAND_QUEUE_BYTE_CAPACITY: usize = 64 * 1024 * 1024;
+
+/// A typed inbox may retain one protocol-maximum frame; all typed inboxes in a
+/// session share a 64 MiB encoded-wire budget.
+const TYPED_INBOX_BYTE_CAPACITY: usize = crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
+const TYPED_INBOX_GLOBAL_BYTE_CAPACITY: usize = 64 * 1024 * 1024;
+
+/// Raw FFI inboxes use the same per-type/global wire-byte policy.
+#[cfg(feature = "ffi")]
+const RAW_INBOX_BYTE_CAPACITY: usize = crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
+#[cfg(feature = "ffi")]
+const RAW_INBOX_GLOBAL_BYTE_CAPACITY: usize = 64 * 1024 * 1024;
+
+#[cfg(feature = "tap")]
+const TAP_QUEUE_CAPACITY: usize = 1_024;
+
+#[cfg(feature = "tap")]
+const TAP_QUEUE_BYTE_CAPACITY: usize = crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
+
+/// Raw-bytes inbox shared queue. Used by the C ABI to surface inbound frames
+/// without monomorphising over the managed message type. Both record count and
+/// encoded bytes are bounded; a shared atomic budget prevents multiplying the
+/// per-type byte cap by an arbitrary number of registrations.
+#[cfg(feature = "ffi")]
+pub(crate) type RawInboxQueue = Arc<Mutex<RawInboxBuffer>>;
+
+#[cfg(feature = "ffi")]
+pub(crate) type RawInboxEntry = (ConnectionId, ChannelKind, Vec<u8>);
+
+#[cfg(feature = "ffi")]
+pub(crate) struct RawInboxBuffer {
+    queue: VecDeque<RawInboxEntry>,
+    bytes: usize,
+    global_bytes: Arc<AtomicUsize>,
+}
+
+#[cfg(feature = "ffi")]
+#[derive(Default)]
+pub(crate) struct RawInboxPush {
+    pub(crate) stored: bool,
+    pub(crate) messages_dropped: u64,
+    pub(crate) bytes_dropped: u64,
+}
+
+#[cfg(feature = "ffi")]
+impl RawInboxBuffer {
+    fn new(global_bytes: Arc<AtomicUsize>) -> Self {
+        Self {
+            queue: VecDeque::new(),
+            bytes: 0,
+            global_bytes,
+        }
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.queue.len()
+    }
+
+    pub(crate) fn front_payload_len(&self) -> Option<usize> {
+        self.queue.front().map(|entry| entry.2.len())
+    }
+
+    pub(crate) fn pop_front(&mut self) -> Option<RawInboxEntry> {
+        let entry = self.queue.pop_front()?;
+        self.bytes -= entry.2.len();
+        release_bytes(&self.global_bytes, entry.2.len());
+        Some(entry)
+    }
+
+    fn push(&mut self, from: ConnectionId, channel: ChannelKind, payload: &[u8]) -> RawInboxPush {
+        let mut outcome = RawInboxPush::default();
+        if payload.len() > RAW_INBOX_BYTE_CAPACITY {
+            outcome.messages_dropped = 1;
+            outcome.bytes_dropped = payload.len() as u64;
+            return outcome;
+        }
+
+        while self.queue.len() >= INBOX_QUEUE_CAPACITY
+            || self.bytes.saturating_add(payload.len()) > RAW_INBOX_BYTE_CAPACITY
+        {
+            let Some(dropped) = self.pop_front() else {
+                break;
+            };
+            outcome.messages_dropped += 1;
+            outcome.bytes_dropped += dropped.2.len() as u64;
+        }
+
+        if !try_reserve_bytes(
+            &self.global_bytes,
+            payload.len(),
+            RAW_INBOX_GLOBAL_BYTE_CAPACITY,
+        ) {
+            outcome.messages_dropped += 1;
+            outcome.bytes_dropped += payload.len() as u64;
+            return outcome;
+        }
+
+        self.bytes += payload.len();
+        self.queue.push_back((from, channel, payload.to_vec()));
+        outcome.stored = true;
+        outcome
+    }
+}
+
+#[cfg(feature = "ffi")]
+impl Drop for RawInboxBuffer {
+    fn drop(&mut self) {
+        release_bytes(&self.global_bytes, self.bytes);
+    }
+}
 
 /// Handle the engine thread holds. Cheap to clone.
 #[derive(Clone)]
@@ -81,31 +306,67 @@ pub(crate) struct RuntimeShared {
     /// frame payload into the matching raw queue *in addition* to (or
     /// instead of, depending on which is registered) the typed decoder.
     /// Decoupling avoids forcing Rust-side monomorphisation for C# types.
+    #[cfg(feature = "ffi")]
     pub(crate) raw_inboxes: Mutex<HashMap<MessageTypeId, RawInboxQueue>>,
-    pub(crate) event_buffer: Mutex<Vec<NetEvent>>,
+    command_bytes: AtomicUsize,
+    typed_inbox_bytes: Arc<AtomicUsize>,
+    #[cfg(feature = "ffi")]
+    raw_inbox_bytes: Arc<AtomicUsize>,
+    /// Engine-facing lifecycle queue drained into ECS events in EarlyUpdate.
+    pub(crate) event_buffer: Mutex<VecDeque<NetEvent>>,
+    /// Independent destructive queue for the C ABI. It must not read the ECS
+    /// front buffer because that would repeat events on partial drains.
+    #[cfg(feature = "ffi")]
+    pub(crate) ffi_event_buffer: Mutex<VecDeque<NetEvent>>,
+    /// Generation-scoped overflow counters. They reset when a new session
+    /// start command is applied and remain observable after stop.
+    pub(crate) engine_events_dropped: std::sync::atomic::AtomicU64,
+    #[cfg(feature = "ffi")]
+    pub(crate) ffi_events_dropped: std::sync::atomic::AtomicU64,
     pub(crate) stats: Mutex<NetStats>,
+    pub(crate) session: Mutex<SessionStatus>,
+    /// Server-issued identity for this client, expressed in the authority's
+    /// connection-id namespace. Zero means the assignment handshake has not
+    /// completed or this endpoint is not a client.
+    pub(crate) authoritative_client_id: AtomicU64,
     /// Atomic engine-side connection-id allocator. Shared with the driver
     /// so `Net::connect` can return a `ConnectionId` synchronously.
     pub(crate) next_engine_id: std::sync::atomic::AtomicU64,
     #[cfg(feature = "tap")]
     pub(crate) tap: Mutex<Option<Arc<Mutex<std::collections::VecDeque<RawInbound>>>>>,
+    #[cfg(feature = "tap")]
+    tap_budget: Mutex<TypedWireBudget>,
 }
 
 /// Type-erased handle to a `NetInbox<T>` (we hand decoders an erased
 /// closure that already knows the concrete `T`).
 struct ErasedInboxHandle {
-    _marker: (),
+    sync_budget: Arc<dyn Fn() + Send + Sync + 'static>,
 }
 
 impl NetRuntimeHandle {
     pub(crate) fn send(&self, cmd: NetCommand) -> Result<(), NetError> {
+        let queued_bytes = cmd.queued_bytes();
+        if !try_reserve_bytes(
+            &self.inner.command_bytes,
+            queued_bytes,
+            COMMAND_QUEUE_BYTE_CAPACITY,
+        ) {
+            self.record_stats(|stats| {
+                stats.command_backpressure += 1;
+                stats.command_byte_backpressure += 1;
+            });
+            return Err(NetError::Backpressure);
+        }
         match self.inner.cmd_tx.try_send(cmd) {
             Ok(()) => Ok(()),
             Err(flume::TrySendError::Full(_)) => {
+                release_bytes(&self.inner.command_bytes, queued_bytes);
                 self.record_stats(|stats| stats.command_backpressure += 1);
                 Err(NetError::Backpressure)
             }
             Err(flume::TrySendError::Disconnected(_)) => {
+                release_bytes(&self.inner.command_bytes, queued_bytes);
                 self.record_stats(|stats| stats.command_disconnected += 1);
                 Err(NetError::Transport("network thread is gone".into()))
             }
@@ -125,6 +386,120 @@ impl NetRuntimeHandle {
         let eng_id = ConnectionId(raw);
         self.send(NetCommand::Connect { eng_id, addr })?;
         Ok(eng_id)
+    }
+
+    pub(crate) fn start_with_transport(
+        &self,
+        role: SessionRole,
+        addr: SocketAddr,
+        transport: Option<TransportChoice>,
+    ) -> Result<Option<ConnectionId>, NetError> {
+        self.start_with_transport_inner(role, addr, transport, None)
+    }
+
+    /// Schedule a start and return a one-shot receipt used by authority FFI
+    /// calls to confirm the local endpoint bind. The receipt is deliberately
+    /// unavailable to client dialing, whose handshake remains asynchronous.
+    pub(crate) fn start_with_transport_ack(
+        &self,
+        role: SessionRole,
+        addr: SocketAddr,
+        transport: Option<TransportChoice>,
+    ) -> Result<flume::Receiver<Result<(), String>>, NetError> {
+        let (acknowledgement, receipt) = flume::bounded(1);
+        self.start_with_transport_inner(role, addr, transport, Some(acknowledgement))?;
+        Ok(receipt)
+    }
+
+    fn start_with_transport_inner(
+        &self,
+        role: SessionRole,
+        addr: SocketAddr,
+        transport: Option<TransportChoice>,
+        acknowledgement: Option<FlumeSender<Result<(), String>>>,
+    ) -> Result<Option<ConnectionId>, NetError> {
+        if role == SessionRole::Offline {
+            return Err(NetError::Transport(
+                "cannot start a session with the offline role".into(),
+            ));
+        }
+
+        let (generation, client_conn, previous) = {
+            let mut status = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+            if status.state != SessionState::Stopped {
+                return Err(NetError::Transport(format!(
+                    "cannot start {role:?} while session is {:?}",
+                    status.state
+                )));
+            }
+            reset_session_event_queues(&self.inner);
+            self.inner
+                .authoritative_client_id
+                .store(0, Ordering::Release);
+            let previous = *status;
+            let next = status.generation.0.wrapping_add(1).max(1);
+            let generation = SessionGeneration(next);
+            let client_conn = (role == SessionRole::Client).then(|| {
+                let raw = self
+                    .inner
+                    .next_engine_id
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                ConnectionId(raw)
+            });
+            *status = SessionStatus {
+                role,
+                state: SessionState::Starting,
+                generation,
+            };
+            (generation, client_conn, previous)
+        };
+
+        if let Err(error) = self.send(NetCommand::Start {
+            generation,
+            role,
+            addr,
+            client_conn,
+            transport: transport.map(Box::new),
+            acknowledgement,
+        }) {
+            let mut status = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+            if status.generation == generation && status.state == SessionState::Starting {
+                *status = previous;
+            }
+            return Err(error);
+        }
+
+        Ok(client_conn)
+    }
+
+    pub(crate) fn stop(&self) -> Result<(), NetError> {
+        let (generation, previous) = {
+            let mut status = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+            match status.state {
+                SessionState::Stopped | SessionState::Stopping => return Ok(()),
+                _ => {}
+            }
+            let previous = *status;
+            status.state = SessionState::Stopping;
+            (status.generation, previous)
+        };
+        if let Err(error) = self.send(NetCommand::Stop(generation)) {
+            let mut status = self.inner.session.lock().unwrap_or_else(|e| e.into_inner());
+            if status.generation == generation && status.state == SessionState::Stopping {
+                *status = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn status(&self) -> SessionStatus {
+        *self.inner.session.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn authoritative_client_id(&self) -> Option<ConnectionId> {
+        let raw = self.inner.authoritative_client_id.load(Ordering::Acquire);
+        (raw != 0).then_some(ConnectionId(raw))
     }
 
     pub(crate) fn register_decoder<T: NetMessage>(&self) -> Result<(), NetError> {
@@ -149,33 +524,105 @@ impl NetRuntimeHandle {
         &self,
         queue: Arc<Mutex<std::collections::VecDeque<NetIncoming<T>>>>,
     ) {
+        let wire_budget = Arc::new(Mutex::new(TypedWireBudget::default()));
+        let sync_budget: Arc<dyn Fn() + Send + Sync + 'static> = {
+            let queue = queue.clone();
+            let wire_budget = wire_budget.clone();
+            let global_bytes = self.inner.typed_inbox_bytes.clone();
+            Arc::new(move || {
+                let queue = queue.lock().unwrap_or_else(|e| e.into_inner());
+                let mut budget = wire_budget.lock().unwrap_or_else(|e| e.into_inner());
+                reconcile_typed_wire_budget(queue.len(), &mut budget, &global_bytes);
+            })
+        };
         let decoder: DecoderFn = {
             let queue = queue.clone();
+            let wire_budget = wire_budget.clone();
+            let shared = self.inner.clone();
             Arc::new(
                 move |from: ConnectionId,
                       channel: ChannelKind,
                       header: &FrameHeader,
                       payload: &[u8]| {
-                    match codec::decode_payload::<T>(header, payload) {
-                        Ok(message) => {
-                            let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
-                            q.push_back(NetIncoming {
-                                from,
-                                channel,
-                                message,
-                            });
-                            true
+                    let payload_len = payload.len();
+                    if payload_len > TYPED_INBOX_BYTE_CAPACITY {
+                        record_typed_inbox_drops(&shared, 1, payload_len as u64);
+                        return DecodeOutcome::Dropped;
+                    }
+                    let (mut dropped_messages, mut dropped_bytes) = (0u64, 0u64);
+                    {
+                        let mut queue = queue.lock().unwrap_or_else(|e| e.into_inner());
+                        let mut budget = wire_budget.lock().unwrap_or_else(|e| e.into_inner());
+                        reconcile_typed_wire_budget(
+                            queue.len(),
+                            &mut budget,
+                            &shared.typed_inbox_bytes,
+                        );
+                        while queue.len() >= INBOX_QUEUE_CAPACITY
+                            || budget.bytes.saturating_add(payload_len) > TYPED_INBOX_BYTE_CAPACITY
+                        {
+                            let Some(_dropped) = queue.pop_front() else {
+                                break;
+                            };
+                            let encoded_bytes = budget
+                                .sizes
+                                .pop_front()
+                                .expect("typed inbox wire ledger drift");
+                            budget.bytes -= encoded_bytes;
+                            release_bytes(&shared.typed_inbox_bytes, encoded_bytes);
+                            dropped_messages += 1;
+                            dropped_bytes += encoded_bytes as u64;
                         }
+                    }
+                    record_typed_inbox_drops(&shared, dropped_messages, dropped_bytes);
+
+                    let mut reserved = try_reserve_bytes(
+                        &shared.typed_inbox_bytes,
+                        payload_len,
+                        TYPED_INBOX_GLOBAL_BYTE_CAPACITY,
+                    );
+                    if !reserved {
+                        sync_all_typed_inbox_budgets(&shared);
+                        reserved = try_reserve_bytes(
+                            &shared.typed_inbox_bytes,
+                            payload_len,
+                            TYPED_INBOX_GLOBAL_BYTE_CAPACITY,
+                        );
+                    }
+                    if !reserved {
+                        record_typed_inbox_drops(&shared, 1, payload_len as u64);
+                        return DecodeOutcome::Dropped;
+                    }
+
+                    let message = match codec::decode_payload::<T>(header, payload) {
+                        Ok(message) => message,
                         Err(e) => {
+                            release_bytes(&shared.typed_inbox_bytes, payload_len);
                             tracing::warn!(
                                 target: "acacia_net",
                                 "decode failed for type 0x{:016x}: {}",
                                 header.type_id.raw(),
                                 e
                             );
-                            false
+                            return DecodeOutcome::DecodeError;
                         }
-                    }
+                    };
+
+                    let mut queue = queue.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut budget = wire_budget.lock().unwrap_or_else(|e| e.into_inner());
+                    reconcile_typed_wire_budget(
+                        queue.len(),
+                        &mut budget,
+                        &shared.typed_inbox_bytes,
+                    );
+                    queue.push_back(NetIncoming {
+                        from,
+                        channel,
+                        message,
+                    });
+                    budget.sizes.push_back(payload_len);
+                    budget.bytes += payload_len;
+                    DecodeOutcome::Routed
                 },
             )
         };
@@ -190,7 +637,7 @@ impl NetRuntimeHandle {
             .inboxes
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .insert(T::type_id(), ErasedInboxHandle { _marker: () });
+            .insert(T::type_id(), ErasedInboxHandle { sync_budget });
     }
 
     /// Get a clone of the raw inbox handle for `type_id`, or `None` if
@@ -206,9 +653,17 @@ impl NetRuntimeHandle {
             .cloned()
     }
 
+    #[cfg(feature = "ffi")]
+    pub(crate) fn new_raw_inbox(&self) -> RawInboxQueue {
+        Arc::new(Mutex::new(RawInboxBuffer::new(
+            self.inner.raw_inbox_bytes.clone(),
+        )))
+    }
+
     /// Attach a raw-bytes inbox keyed by `MessageTypeId`. The C ABI uses
     /// this in place of `attach_inbox::<T>` so messages from C# never need
     /// a Rust-side `T` for decoding.
+    #[cfg(feature = "ffi")]
     pub(crate) fn attach_raw_inbox(&self, type_id: MessageTypeId, queue: RawInboxQueue) {
         self.inner
             .raw_inboxes
@@ -219,7 +674,9 @@ impl NetRuntimeHandle {
 
     /// Returns true if a typed *or* raw inbox is currently registered for
     /// `type_id`. Used by the C ABI for an "already registered" check.
+    #[cfg(feature = "ffi")]
     pub(crate) fn has_inbox(&self, type_id: MessageTypeId) -> bool {
+        #[cfg(feature = "ffi")]
         if self
             .inner
             .raw_inboxes
@@ -239,16 +696,45 @@ impl NetRuntimeHandle {
     #[cfg(feature = "tap")]
     pub(crate) fn attach_tap(&self, queue: Arc<Mutex<std::collections::VecDeque<RawInbound>>>) {
         *self.inner.tap.lock().unwrap_or_else(|e| e.into_inner()) = Some(queue);
+        *self
+            .inner
+            .tap_budget
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = TypedWireBudget::default();
     }
 
     pub(crate) fn drain_events(&self) -> Vec<NetEvent> {
-        std::mem::take(
-            &mut *self
-                .inner
-                .event_buffer
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()),
+        self.inner
+            .event_buffer
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .drain(..)
+            .collect()
+    }
+
+    /// Destructively drain at most `capacity` C-ABI lifecycle events. Events
+    /// beyond the requested capacity remain queued for the next call.
+    #[cfg(feature = "ffi")]
+    pub(crate) fn drain_ffi_events(&self, capacity: usize) -> Vec<NetEvent> {
+        let mut events = self
+            .inner
+            .ffi_event_buffer
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let count = capacity.min(events.len());
+        events.drain(..count).collect()
+    }
+
+    #[cfg(feature = "ffi")]
+    pub(crate) fn event_drop_counts(&self) -> (u64, u64) {
+        (
+            self.engine_events_dropped(),
+            self.inner.ffi_events_dropped.load(Ordering::Relaxed),
         )
+    }
+
+    pub(crate) fn engine_events_dropped(&self) -> u64 {
+        self.inner.engine_events_dropped.load(Ordering::Relaxed)
     }
 
     pub(crate) fn stats(&self) -> NetStats {
@@ -267,18 +753,18 @@ impl NetRuntimeHandle {
 /// Driver loop: owns the transport. Runs on the network thread. Each
 /// `pump` call drains the command queue, polls the transport, and feeds
 /// decoded payloads into the appropriate inbox queues.
-pub(crate) struct NetDriver<T: Transport> {
-    transport: T,
-    /// Map engine-side `ConnectionId` <-> transport-side `T::ConnectionId`.
-    eng_to_tport: HashMap<ConnectionId, T::ConnectionId>,
-    tport_to_eng: HashMap<T::ConnectionId, ConnectionId>,
+pub(crate) struct NetDriver {
+    factory: EndpointFactory,
+    transport: Option<ActiveTransport>,
+    /// Map engine-side `ConnectionId` <-> transport-side opaque ids.
+    eng_to_tport: HashMap<ConnectionId, u64>,
+    tport_to_eng: HashMap<u64, ConnectionId>,
     cmd_rx: Receiver<NetCommand>,
     shared: Arc<RuntimeShared>,
-    /// Pending listen address. Once set, the transport is recreated to
-    /// listen on the requested address. For the W3 cut, we accept a
-    /// pre-bound transport at construction; `Listen` is a no-op past that.
-    /// Spec follow-up (W4): support live re-binding.
-    listen_addr: Option<SocketAddr>,
+    active_generation: Option<SessionGeneration>,
+    /// Initial upstream link for a client session. Only this authenticated
+    /// authority may assign the local authoritative client identity.
+    client_authority_conn: Option<ConnectionId>,
     /// W8.5 fix A5: engine-side connection ids that have been issued by
     /// `Connect` but not yet established. If `CancelConnect` arrives
     /// before the transport completes the handshake, the entry is
@@ -303,19 +789,21 @@ pub(crate) struct NetDriver<T: Transport> {
 /// accumulate.
 const CANCELLED_CONNECT_TTL: std::time::Duration = std::time::Duration::from_secs(60);
 
-impl<T: Transport> NetDriver<T> {
+impl NetDriver {
     pub(crate) fn new(
-        transport: T,
+        factory: EndpointFactory,
         cmd_rx: Receiver<NetCommand>,
         shared: Arc<RuntimeShared>,
     ) -> Self {
         Self {
-            transport,
+            factory,
+            transport: None,
             eng_to_tport: HashMap::new(),
             tport_to_eng: HashMap::new(),
             cmd_rx,
             shared,
-            listen_addr: None,
+            active_generation: None,
+            client_authority_conn: None,
             pending_connects: std::collections::HashSet::new(),
             cancelled_connects: HashMap::new(),
         }
@@ -332,11 +820,107 @@ impl<T: Transport> NetDriver<T> {
 
         // 1) Apply queued commands.
         while let Ok(cmd) = self.cmd_rx.try_recv() {
+            release_bytes(&self.shared.command_bytes, cmd.queued_bytes());
             match cmd {
-                NetCommand::Listen(addr) => {
-                    self.listen_addr = Some(addr);
-                    // No-op for the current cut: the transport handed in
-                    // at construction is already bound (or is a client).
+                NetCommand::Start {
+                    generation,
+                    role,
+                    addr,
+                    client_conn,
+                    transport,
+                    acknowledgement,
+                } => {
+                    self.client_authority_conn = None;
+                    self.shared
+                        .authoritative_client_id
+                        .store(0, Ordering::Release);
+                    if self.transport.is_some() {
+                        self.fail_start(
+                            generation,
+                            client_conn,
+                            "a transport is already active".into(),
+                            acknowledgement,
+                        );
+                        continue;
+                    }
+                    if let Some(transport) = transport {
+                        self.factory.reconfigure(*transport);
+                    }
+                    let mode = match role {
+                        SessionRole::Client => EndpointMode::Client,
+                        SessionRole::Server | SessionRole::Host => EndpointMode::Server,
+                        SessionRole::Offline => {
+                            self.fail_start(
+                                generation,
+                                client_conn,
+                                "offline is not a startable role".into(),
+                                acknowledgement,
+                            );
+                            continue;
+                        }
+                    };
+                    let mut transport = match self.factory.open(mode, addr) {
+                        Ok(transport) => transport,
+                        Err(error) => {
+                            self.fail_start(
+                                generation,
+                                client_conn,
+                                error.to_string(),
+                                acknowledgement,
+                            );
+                            continue;
+                        }
+                    };
+                    self.active_generation = Some(generation);
+                    match role {
+                        SessionRole::Client => {
+                            let eng_id = client_conn.expect("client start has connection id");
+                            self.client_authority_conn = Some(eng_id);
+                            self.record_stats(|stats| stats.connect_commands += 1);
+                            self.pending_connects.insert(eng_id);
+                            match transport.connect(addr) {
+                                Ok(tp) => {
+                                    self.eng_to_tport.insert(eng_id, tp);
+                                    self.tport_to_eng.insert(tp, eng_id);
+                                    self.transport = Some(transport);
+                                    self.set_session_state(
+                                        generation,
+                                        role,
+                                        SessionState::Connecting,
+                                    );
+                                }
+                                Err(error) => {
+                                    self.pending_connects.remove(&eng_id);
+                                    self.active_generation = None;
+                                    self.fail_start(
+                                        generation,
+                                        Some(eng_id),
+                                        format!("connect: {error}"),
+                                        acknowledgement,
+                                    );
+                                }
+                            }
+                        }
+                        SessionRole::Server | SessionRole::Host => {
+                            self.transport = Some(transport);
+                            self.set_session_state(generation, role, SessionState::Listening);
+                            if let Some(acknowledgement) = acknowledgement {
+                                let _ = acknowledgement.try_send(Ok(()));
+                            }
+                        }
+                        SessionRole::Offline => unreachable!(),
+                    }
+                }
+                NetCommand::Stop(generation) => {
+                    self.stop_session(generation);
+                }
+                NetCommand::Shutdown => {
+                    if let Some(generation) = self.active_generation {
+                        self.stop_session(generation);
+                    } else {
+                        self.set_session_stopped();
+                    }
+                    return false;
                 }
                 NetCommand::Connect { eng_id, addr } => {
                     self.record_stats(|stats| stats.connect_commands += 1);
@@ -346,7 +930,15 @@ impl<T: Transport> NetDriver<T> {
                         continue;
                     }
                     self.pending_connects.insert(eng_id);
-                    match self.transport.connect(addr) {
+                    let Some(transport) = self.transport.as_mut() else {
+                        self.pending_connects.remove(&eng_id);
+                        self.push_event(NetEvent::Error {
+                            conn: Some(eng_id),
+                            error: "connect: network session is stopped".into(),
+                        });
+                        continue;
+                    };
+                    match transport.connect(addr) {
                         Ok(tp) => {
                             self.eng_to_tport.insert(eng_id, tp);
                             self.tport_to_eng.insert(tp, eng_id);
@@ -378,7 +970,9 @@ impl<T: Transport> NetDriver<T> {
                     let was_pending = self.pending_connects.remove(&eng_id);
                     if let Some(tp) = self.eng_to_tport.remove(&eng_id) {
                         self.tport_to_eng.remove(&tp);
-                        self.transport.disconnect(tp);
+                        if let Some(transport) = self.transport.as_mut() {
+                            transport.disconnect(tp);
+                        }
                     } else if was_pending {
                         // Connect issued but no transport mapping yet:
                         // mark cancellation so the Connected event drops it.
@@ -396,7 +990,9 @@ impl<T: Transport> NetDriver<T> {
                     self.record_stats(|stats| stats.disconnect_commands += 1);
                     if let Some(tp) = self.eng_to_tport.remove(&conn) {
                         self.tport_to_eng.remove(&tp);
-                        self.transport.disconnect(tp);
+                        if let Some(transport) = self.transport.as_mut() {
+                            transport.disconnect(tp);
+                        }
                     }
                 }
                 NetCommand::Send {
@@ -407,13 +1003,15 @@ impl<T: Transport> NetDriver<T> {
                     self.record_stats(|stats| stats.send_commands += 1);
                     if let Some(tp) = self.eng_to_tport.get(&conn).copied() {
                         let len = bytes.len() as u64;
-                        if let Err(e) = self.transport.send(tp, channel, bytes) {
-                            self.report_error(Some(conn), e);
-                        } else {
-                            self.record_stats(|stats| {
-                                stats.frames_sent += 1;
-                                stats.bytes_sent += len;
-                            });
+                        match self.transport.as_mut() {
+                            Some(transport) => match transport.send(tp, channel, bytes) {
+                                Ok(()) => self.record_stats(|stats| {
+                                    stats.frames_sent += 1;
+                                    stats.bytes_sent += len;
+                                }),
+                                Err(error) => self.report_error(Some(conn), error),
+                            },
+                            None => self.report_error(Some(conn), TransportError::Closed),
                         }
                     } else {
                         self.report_error(
@@ -424,15 +1022,22 @@ impl<T: Transport> NetDriver<T> {
                 }
                 NetCommand::Broadcast { channel, bytes } => {
                     self.record_stats(|stats| stats.broadcast_commands += 1);
-                    for (eng, tp) in self.eng_to_tport.iter() {
+                    let targets: Vec<(ConnectionId, u64)> = self
+                        .eng_to_tport
+                        .iter()
+                        .map(|(eng, tp)| (*eng, *tp))
+                        .collect();
+                    for (eng, tp) in targets {
                         let len = bytes.len() as u64;
-                        if let Err(e) = self.transport.send(*tp, channel, bytes.clone()) {
-                            self.report_error(Some(*eng), e);
-                        } else {
-                            self.record_stats(|stats| {
-                                stats.frames_sent += 1;
-                                stats.bytes_sent += len;
-                            });
+                        match self.transport.as_mut() {
+                            Some(transport) => match transport.send(tp, channel, bytes.clone()) {
+                                Ok(()) => self.record_stats(|stats| {
+                                    stats.frames_sent += 1;
+                                    stats.bytes_sent += len;
+                                }),
+                                Err(error) => self.report_error(Some(eng), error),
+                            },
+                            None => self.report_error(Some(eng), TransportError::Closed),
                         }
                     }
                 }
@@ -441,8 +1046,10 @@ impl<T: Transport> NetDriver<T> {
 
         // 2) Poll the transport.
         let mut events = Vec::new();
-        let mut ctx = TransportContext::new(&mut events, Duration::from_millis(0));
-        self.transport.poll(&mut ctx);
+        if let Some(transport) = self.transport.as_mut() {
+            let mut ctx = TransportContext::new(&mut events, Duration::from_millis(0));
+            transport.poll(&mut ctx);
+        }
 
         // 3) Dispatch events.
         for ev in events {
@@ -451,13 +1058,13 @@ impl<T: Transport> NetDriver<T> {
                     // If this transport id already maps to an engine id
                     // (we initiated the connect), reuse it; otherwise
                     // allocate a fresh one (we accepted).
-                    let eng = match self.tport_to_eng.get(&tp).copied() {
-                        Some(e) => e,
+                    let (eng, accepted) = match self.tport_to_eng.get(&tp).copied() {
+                        Some(e) => (e, false),
                         None => {
                             let e = self.alloc_engine_id();
                             self.eng_to_tport.insert(e, tp);
                             self.tport_to_eng.insert(tp, e);
-                            e
+                            (e, true)
                         }
                     };
                     // W8.5 fix A5: if the connect was cancelled while in
@@ -468,16 +1075,49 @@ impl<T: Transport> NetDriver<T> {
                     if self.cancelled_connects.remove(&eng).is_some() {
                         if let Some(tp) = self.eng_to_tport.remove(&eng) {
                             self.tport_to_eng.remove(&tp);
-                            self.transport.disconnect(tp);
+                            if let Some(transport) = self.transport.as_mut() {
+                                transport.disconnect(tp);
+                            }
                         }
                         continue;
                     }
+                    let status = self.session_status();
+                    if accepted && matches!(status.role, SessionRole::Server | SessionRole::Host) {
+                        if let Err(error) = self.send_client_identity_assignment(tp, eng) {
+                            self.eng_to_tport.remove(&eng);
+                            self.tport_to_eng.remove(&tp);
+                            if let Some(transport) = self.transport.as_mut() {
+                                transport.disconnect(tp);
+                            }
+                            self.report_error(
+                                Some(eng),
+                                TransportError::Other(format!(
+                                    "authoritative client identity handshake failed: {error}"
+                                )),
+                            );
+                            continue;
+                        }
+                    }
                     self.push_event(NetEvent::Connected { conn: eng, addr });
                     self.record_stats(|stats| stats.connections_opened += 1);
+                    if status.role == SessionRole::Client {
+                        self.set_session_state(
+                            status.generation,
+                            SessionRole::Client,
+                            SessionState::Running,
+                        );
+                    }
                 }
                 TransportEvent::Disconnected { conn: tp, reason } => {
                     if let Some(eng) = self.tport_to_eng.remove(&tp) {
                         self.eng_to_tport.remove(&eng);
+                        self.pending_connects.remove(&eng);
+                        if self.client_authority_conn == Some(eng) {
+                            self.client_authority_conn = None;
+                            self.shared
+                                .authoritative_client_id
+                                .store(0, Ordering::Release);
+                        }
                         self.push_event(NetEvent::Disconnected { conn: eng, reason });
                         self.record_stats(|stats| stats.connections_closed += 1);
                     }
@@ -496,7 +1136,158 @@ impl<T: Transport> NetDriver<T> {
             }
         }
 
+        let status = self.session_status();
+        if status.role == SessionRole::Client
+            && matches!(
+                status.state,
+                SessionState::Connecting | SessionState::Running
+            )
+            && self.eng_to_tport.is_empty()
+            && self.pending_connects.is_empty()
+        {
+            self.transport = None;
+            self.active_generation = None;
+            self.client_authority_conn = None;
+            self.shared
+                .authoritative_client_id
+                .store(0, Ordering::Release);
+            self.set_session_stopped_if(status.generation);
+        }
+
         true
+    }
+
+    fn send_client_identity_assignment(
+        &mut self,
+        transport_conn: u64,
+        authoritative_id: ConnectionId,
+    ) -> Result<(), TransportError> {
+        let frame = codec::encode_assign_client_id(authoritative_id.0);
+        self.transport.as_mut().ok_or(TransportError::Closed)?.send(
+            transport_conn,
+            ChannelKind::ReliableOrdered,
+            frame,
+        )
+    }
+
+    fn fail_start(
+        &mut self,
+        generation: SessionGeneration,
+        conn: Option<ConnectionId>,
+        mut error: String,
+        acknowledgement: Option<FlumeSender<Result<(), String>>>,
+    ) {
+        truncate_utf8(&mut error, crate::core::net::NET_EVENT_DETAIL_CAPACITY);
+        self.transport = None;
+        self.active_generation = None;
+        self.client_authority_conn = None;
+        self.shared
+            .authoritative_client_id
+            .store(0, Ordering::Release);
+        self.eng_to_tport.clear();
+        self.tport_to_eng.clear();
+        self.pending_connects.clear();
+        self.set_session_stopped_if(generation);
+        self.record_stats(|stats| stats.transport_errors += 1);
+        if let Some(acknowledgement) = acknowledgement {
+            let _ = acknowledgement.try_send(Err(error.clone()));
+        }
+        self.push_event(NetEvent::Error { conn, error });
+    }
+
+    fn stop_session(&mut self, generation: SessionGeneration) {
+        if self.active_generation != Some(generation) {
+            self.set_session_stopped_if(generation);
+            return;
+        }
+
+        let connections: Vec<(ConnectionId, u64)> = self
+            .eng_to_tport
+            .iter()
+            .map(|(engine, transport)| (*engine, *transport))
+            .collect();
+        if let Some(transport) = self.transport.as_mut() {
+            for (_, conn) in &connections {
+                transport.disconnect(*conn);
+            }
+        }
+        self.transport = None;
+        self.active_generation = None;
+        self.client_authority_conn = None;
+        self.shared
+            .authoritative_client_id
+            .store(0, Ordering::Release);
+        self.eng_to_tport.clear();
+        self.tport_to_eng.clear();
+        self.pending_connects.clear();
+        self.cancelled_connects.clear();
+        for (conn, _) in connections {
+            self.push_event(NetEvent::Disconnected {
+                conn,
+                reason: crate::core::error::DisconnectReason::LocalClose,
+            });
+            self.record_stats(|stats| stats.connections_closed += 1);
+        }
+        self.set_session_stopped_if(generation);
+    }
+
+    fn session_status(&self) -> SessionStatus {
+        *self
+            .shared
+            .session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn set_session_state(
+        &self,
+        generation: SessionGeneration,
+        role: SessionRole,
+        state: SessionState,
+    ) {
+        let mut status = self
+            .shared
+            .session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if status.generation == generation {
+            *status = SessionStatus {
+                role,
+                state,
+                generation,
+            };
+        }
+    }
+
+    fn set_session_stopped_if(&self, generation: SessionGeneration) {
+        let mut status = self
+            .shared
+            .session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if status.generation == generation {
+            *status = SessionStatus {
+                role: SessionRole::Offline,
+                state: SessionState::Stopped,
+                generation,
+            };
+            self.shared
+                .authoritative_client_id
+                .store(0, Ordering::Release);
+        }
+    }
+
+    fn set_session_stopped(&self) {
+        let mut status = self
+            .shared
+            .session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        status.role = SessionRole::Offline;
+        status.state = SessionState::Stopped;
+        self.shared
+            .authoritative_client_id
+            .store(0, Ordering::Release);
     }
 
     fn handle_inbound(&mut self, from: ConnectionId, channel: ChannelKind, bytes: Bytes) {
@@ -513,6 +1304,24 @@ impl<T: Transport> NetDriver<T> {
             match codec::try_decode_frame(&mut buf) {
                 Ok(Some(frame)) => {
                     self.record_stats(|stats| stats.frames_received += 1);
+                    match codec::decode_internal_control(&frame.header, &frame.payload) {
+                        Ok(Some(control)) => {
+                            if let Err(error) = self.apply_internal_control(from, channel, control)
+                            {
+                                self.disconnect_protocol_violation(from, error);
+                                return;
+                            }
+                            continue;
+                        }
+                        Ok(None) => {}
+                        Err(error) => {
+                            self.disconnect_protocol_violation(
+                                from,
+                                format!("invalid internal control frame: {error}"),
+                            );
+                            return;
+                        }
+                    }
                     // Tap (always logs the raw frame regardless of typed
                     // registration).
                     #[cfg(feature = "tap")]
@@ -530,7 +1339,14 @@ impl<T: Transport> NetDriver<T> {
                                 channel,
                                 bytes: frame.payload.clone(),
                             };
-                            tap.lock().unwrap_or_else(|e| e.into_inner()).push_back(raw);
+                            let (messages_dropped, bytes_dropped) =
+                                push_bounded_tap(&self.shared, tap, raw);
+                            if messages_dropped > 0 {
+                                self.record_stats(|stats| {
+                                    stats.tap_messages_dropped += messages_dropped;
+                                    stats.tap_bytes_dropped += bytes_dropped;
+                                });
+                            }
                         }
                     }
 
@@ -540,6 +1356,7 @@ impl<T: Transport> NetDriver<T> {
                     // when one is present so a Rust system observing the
                     // same type continues to work (rare in practice;
                     // useful for tests that probe both surfaces).
+                    #[cfg(feature = "ffi")]
                     let raw_inbox = self
                         .shared
                         .raw_inboxes
@@ -547,11 +1364,21 @@ impl<T: Transport> NetDriver<T> {
                         .unwrap_or_else(|e| e.into_inner())
                         .get(&frame.header.type_id)
                         .cloned();
+                    #[cfg(feature = "ffi")]
                     let raw_routed = raw_inbox.is_some();
+                    #[cfg(not(feature = "ffi"))]
+                    let raw_routed = false;
+                    #[cfg(feature = "ffi")]
                     if let Some(queue) = raw_inbox {
                         let mut q = queue.lock().unwrap_or_else(|e| e.into_inner());
-                        q.push_back((from, channel, frame.payload.to_vec()));
-                        self.record_stats(|stats| stats.raw_messages_routed += 1);
+                        let outcome = q.push(from, channel, &frame.payload);
+                        self.record_stats(|stats| {
+                            if outcome.stored {
+                                stats.raw_messages_routed += 1;
+                            }
+                            stats.raw_inbox_messages_dropped += outcome.messages_dropped;
+                            stats.raw_inbox_bytes_dropped += outcome.bytes_dropped;
+                        });
                     }
 
                     let decoder = self
@@ -563,10 +1390,14 @@ impl<T: Transport> NetDriver<T> {
                         .cloned();
                     match decoder {
                         Some(decoder) => {
-                            if decoder(from, channel, &frame.header, &frame.payload) {
-                                self.record_stats(|stats| stats.typed_messages_routed += 1);
-                            } else {
-                                self.record_stats(|stats| stats.typed_decode_errors += 1);
+                            match decoder(from, channel, &frame.header, &frame.payload) {
+                                DecodeOutcome::Routed => {
+                                    self.record_stats(|stats| stats.typed_messages_routed += 1);
+                                }
+                                DecodeOutcome::DecodeError => {
+                                    self.record_stats(|stats| stats.typed_decode_errors += 1);
+                                }
+                                DecodeOutcome::Dropped => {}
                             }
                         }
                         None if raw_routed => {
@@ -623,6 +1454,66 @@ impl<T: Transport> NetDriver<T> {
         }
     }
 
+    fn apply_internal_control(
+        &self,
+        from: ConnectionId,
+        transport_channel: ChannelKind,
+        control: codec::InternalControlFrame,
+    ) -> Result<(), String> {
+        if transport_channel != ChannelKind::ReliableOrdered {
+            return Err("identity assignment arrived on a non-reliable channel".into());
+        }
+        let status = self.session_status();
+        if status.role != SessionRole::Client || self.client_authority_conn != Some(from) {
+            return Err("identity assignment came from a non-authority connection".into());
+        }
+        let codec::InternalControlFrame::AssignClientId(authoritative_id) = control;
+        match self.shared.authoritative_client_id.compare_exchange(
+            0,
+            authoritative_id,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        ) {
+            Ok(_) => Ok(()),
+            Err(existing) if existing == authoritative_id => Ok(()),
+            Err(existing) => Err(format!(
+                "authority changed the assigned client identity from {existing} to {authoritative_id}"
+            )),
+        }
+    }
+
+    fn disconnect_protocol_violation(&mut self, from: ConnectionId, mut detail: String) {
+        truncate_utf8(&mut detail, crate::core::net::NET_EVENT_DETAIL_CAPACITY);
+        self.record_stats(|stats| {
+            stats.frame_decode_errors += 1;
+            stats.transport_errors += 1;
+        });
+        self.push_event(NetEvent::Error {
+            conn: Some(from),
+            error: detail.clone(),
+        });
+
+        let Some(transport_conn) = self.eng_to_tport.remove(&from) else {
+            return;
+        };
+        self.tport_to_eng.remove(&transport_conn);
+        self.pending_connects.remove(&from);
+        if self.client_authority_conn == Some(from) {
+            self.client_authority_conn = None;
+            self.shared
+                .authoritative_client_id
+                .store(0, Ordering::Release);
+        }
+        if let Some(transport) = self.transport.as_mut() {
+            transport.disconnect(transport_conn);
+        }
+        self.push_event(NetEvent::Disconnected {
+            conn: from,
+            reason: DisconnectReason::Lost(detail),
+        });
+        self.record_stats(|stats| stats.connections_closed += 1);
+    }
+
     fn alloc_engine_id(&self) -> ConnectionId {
         let id = self
             .shared
@@ -632,11 +1523,34 @@ impl<T: Transport> NetDriver<T> {
     }
 
     fn push_event(&self, ev: NetEvent) {
-        self.shared
-            .event_buffer
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .push(ev);
+        let ev = bound_event_detail(ev);
+        #[cfg(feature = "ffi")]
+        let engine_event = ev.clone();
+        #[cfg(not(feature = "ffi"))]
+        let engine_event = ev;
+        let engine_dropped = push_bounded_event(
+            &self.shared.event_buffer,
+            crate::core::net::ENGINE_EVENT_QUEUE_CAPACITY,
+            engine_event,
+        );
+        if engine_dropped {
+            self.shared
+                .engine_events_dropped
+                .fetch_add(1, Ordering::Relaxed);
+        }
+        #[cfg(feature = "ffi")]
+        {
+            let ffi_dropped = push_bounded_event(
+                &self.shared.ffi_event_buffer,
+                crate::core::net::FFI_EVENT_QUEUE_CAPACITY,
+                ev,
+            );
+            if ffi_dropped {
+                self.shared
+                    .ffi_events_dropped
+                    .fetch_add(1, Ordering::Relaxed);
+            }
+        }
     }
 
     fn report_error(&self, conn: Option<ConnectionId>, err: TransportError) {
@@ -652,84 +1566,241 @@ impl<T: Transport> NetDriver<T> {
     }
 }
 
+/// Push into a fixed-capacity lifecycle queue. On overflow the oldest record
+/// is discarded so the newest transport state is retained. Returns whether a
+/// record was dropped, allowing an independent observable counter without
+/// recursively trying to enqueue an overflow event.
+fn push_bounded_event(queue: &Mutex<VecDeque<NetEvent>>, capacity: usize, event: NetEvent) -> bool {
+    debug_assert!(capacity > 0);
+    let mut queue = queue.lock().unwrap_or_else(|e| e.into_inner());
+    let dropped = if queue.len() >= capacity {
+        queue.pop_front();
+        true
+    } else {
+        false
+    };
+    queue.push_back(event);
+    dropped
+}
+
+fn reset_session_event_queues(shared: &RuntimeShared) {
+    shared
+        .event_buffer
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clear();
+    #[cfg(feature = "ffi")]
+    shared
+        .ffi_event_buffer
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clear();
+    shared.engine_events_dropped.store(0, Ordering::Relaxed);
+    #[cfg(feature = "ffi")]
+    shared.ffi_events_dropped.store(0, Ordering::Relaxed);
+}
+
+fn bound_event_detail(mut event: NetEvent) -> NetEvent {
+    let detail = match &mut event {
+        NetEvent::Disconnected {
+            reason: crate::core::error::DisconnectReason::Lost(detail),
+            ..
+        }
+        | NetEvent::Disconnected {
+            reason: crate::core::error::DisconnectReason::AuthRejected(detail),
+            ..
+        }
+        | NetEvent::Error { error: detail, .. } => Some(detail),
+        NetEvent::Connected { .. }
+        | NetEvent::Disconnected {
+            reason:
+                crate::core::error::DisconnectReason::LocalClose
+                | crate::core::error::DisconnectReason::RemoteClose,
+            ..
+        } => None,
+    };
+    if let Some(detail) = detail {
+        truncate_utf8(detail, crate::core::net::NET_EVENT_DETAIL_CAPACITY);
+    }
+    event
+}
+
+fn truncate_utf8(value: &mut String, capacity: usize) {
+    if value.len() <= capacity {
+        return;
+    }
+    let mut end = capacity;
+    while !value.is_char_boundary(end) {
+        end -= 1;
+    }
+    value.truncate(end);
+}
+
+#[cfg(feature = "tap")]
+fn push_bounded_tap(
+    shared: &RuntimeShared,
+    queue: &Arc<Mutex<VecDeque<RawInbound>>>,
+    raw: RawInbound,
+) -> (u64, u64) {
+    let payload_len = raw.bytes.len();
+    let mut queue = queue.lock().unwrap_or_else(|e| e.into_inner());
+    let mut budget = shared.tap_budget.lock().unwrap_or_else(|e| e.into_inner());
+
+    while budget.sizes.len() > queue.len() {
+        let consumed = budget.sizes.pop_front().expect("tap ledger length checked");
+        budget.bytes -= consumed;
+    }
+    debug_assert_eq!(budget.sizes.len(), queue.len(), "tap byte ledger drift");
+
+    if payload_len > TAP_QUEUE_BYTE_CAPACITY {
+        return (1, payload_len as u64);
+    }
+
+    let (mut messages_dropped, mut bytes_dropped) = (0u64, 0u64);
+    while queue.len() >= TAP_QUEUE_CAPACITY
+        || budget.bytes.saturating_add(payload_len) > TAP_QUEUE_BYTE_CAPACITY
+    {
+        let Some(_dropped) = queue.pop_front() else {
+            break;
+        };
+        let encoded_bytes = budget
+            .sizes
+            .pop_front()
+            .expect("tap queue and byte ledger drifted");
+        budget.bytes -= encoded_bytes;
+        messages_dropped += 1;
+        bytes_dropped += encoded_bytes as u64;
+    }
+    queue.push_back(raw);
+    budget.sizes.push_back(payload_len);
+    budget.bytes += payload_len;
+    (messages_dropped, bytes_dropped)
+}
+
 // ---------------------------------------------------------------------------
 // Construction
 // ---------------------------------------------------------------------------
 
-/// Spawn the network thread with the given transport. Returns the engine-
-/// thread handle.
-pub(crate) fn spawn<T: Transport + Send + 'static>(
-    transport: T,
-) -> (NetRuntimeHandle, std::thread::JoinHandle<()>) {
-    // Bounded: engine -> network thread. The bound size is high enough
-    // for normal traffic; when it overflows (engine overproducing, network
-    // thread blocked), the caller sees `NetError::Backpressure` per the
-    // Stable-tier invariant (5h §Sending).
-    let (cmd_tx, cmd_rx) = flume::bounded::<NetCommand>(4096);
-    let shared = Arc::new(RuntimeShared {
-        cmd_tx,
-        decoders: Mutex::new(HashMap::new()),
-        inboxes: Mutex::new(HashMap::new()),
-        raw_inboxes: Mutex::new(HashMap::new()),
-        event_buffer: Mutex::new(Vec::new()),
-        stats: Mutex::new(NetStats::default()),
-        next_engine_id: std::sync::atomic::AtomicU64::new(1),
-        #[cfg(feature = "tap")]
-        tap: Mutex::new(None),
-    });
-    let handle = NetRuntimeHandle {
-        inner: shared.clone(),
-    };
-
-    let driver_shared = shared.clone();
-    let join = std::thread::Builder::new()
-        .name("acacia-net".into())
-        .spawn(move || {
-            let mut driver = NetDriver::new(transport, cmd_rx, driver_shared);
-            // Pump until the command queue is closed (engine dropped).
-            loop {
-                if !driver.pump() {
-                    break;
-                }
-                // Sleep briefly so we don't burn CPU on an idle network.
-                std::thread::sleep(Duration::from_millis(1));
-            }
-        })
-        .expect("spawn network thread");
-
-    (handle, join)
+enum RuntimeExecution {
+    Local(Mutex<Option<Box<dyn FnMut() -> bool + Send>>>),
+    Background(Mutex<Option<std::thread::JoinHandle<()>>>),
 }
 
-/// Variant that runs the driver on the *engine* thread (single-threaded
-/// pump). Used by `examples/smoke.rs` for clean shutdown without busy-
-/// looping a real OS thread. Returns a closure the caller pumps each tick.
-pub(crate) fn local<T: Transport + Send + 'static>(
-    transport: T,
-) -> (NetRuntimeHandle, Box<dyn FnMut() + Send>) {
-    // Bounded: engine -> network thread. The bound size is high enough
-    // for normal traffic; when it overflows (engine overproducing, network
-    // thread blocked), the caller sees `NetError::Backpressure` per the
-    // Stable-tier invariant (5h §Sending).
+/// Owns the driver execution context and guarantees an idempotent shutdown.
+pub(crate) struct RuntimeOwner {
+    cmd_tx: FlumeSender<NetCommand>,
+    execution: RuntimeExecution,
+    shutdown: AtomicBool,
+}
+
+impl RuntimeOwner {
+    pub(crate) fn pump(&self) {
+        if let RuntimeExecution::Local(pumper) = &self.execution {
+            let mut guard = pumper.lock().unwrap_or_else(|e| e.into_inner());
+            let keep_running = guard.as_mut().map(|pump| pump()).unwrap_or(false);
+            if !keep_running {
+                *guard = None;
+            }
+        }
+    }
+
+    pub(crate) fn shutdown(&self) {
+        if self.shutdown.swap(true, Ordering::AcqRel) {
+            return;
+        }
+
+        match &self.execution {
+            RuntimeExecution::Local(_) => {
+                if matches!(
+                    self.cmd_tx.try_send(NetCommand::Shutdown),
+                    Err(flume::TrySendError::Full(_))
+                ) {
+                    self.pump();
+                    let _ = self
+                        .cmd_tx
+                        .send_timeout(NetCommand::Shutdown, Duration::from_secs(1));
+                }
+                self.pump();
+            }
+            RuntimeExecution::Background(join) => {
+                let _ = self
+                    .cmd_tx
+                    .send_timeout(NetCommand::Shutdown, Duration::from_secs(1));
+                if let Some(join) = join.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    if join.join().is_err() {
+                        tracing::error!(target: "acacia_net", "network driver thread panicked");
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl Drop for RuntimeOwner {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+/// Build an inert runtime. The driver exists immediately so message
+/// registration has a stable handle, but no transport endpoint is opened
+/// until a `Start` command is pumped.
+pub(crate) fn create(
+    factory: EndpointFactory,
+    same_thread: bool,
+) -> (NetRuntimeHandle, Arc<RuntimeOwner>) {
     let (cmd_tx, cmd_rx) = flume::bounded::<NetCommand>(4096);
     let shared = Arc::new(RuntimeShared {
-        cmd_tx,
+        cmd_tx: cmd_tx.clone(),
         decoders: Mutex::new(HashMap::new()),
         inboxes: Mutex::new(HashMap::new()),
+        #[cfg(feature = "ffi")]
         raw_inboxes: Mutex::new(HashMap::new()),
-        event_buffer: Mutex::new(Vec::new()),
+        command_bytes: AtomicUsize::new(0),
+        typed_inbox_bytes: Arc::new(AtomicUsize::new(0)),
+        #[cfg(feature = "ffi")]
+        raw_inbox_bytes: Arc::new(AtomicUsize::new(0)),
+        event_buffer: Mutex::new(VecDeque::new()),
+        #[cfg(feature = "ffi")]
+        ffi_event_buffer: Mutex::new(VecDeque::new()),
+        engine_events_dropped: std::sync::atomic::AtomicU64::new(0),
+        #[cfg(feature = "ffi")]
+        ffi_events_dropped: std::sync::atomic::AtomicU64::new(0),
         stats: Mutex::new(NetStats::default()),
+        session: Mutex::new(SessionStatus::default()),
+        authoritative_client_id: AtomicU64::new(0),
         next_engine_id: std::sync::atomic::AtomicU64::new(1),
         #[cfg(feature = "tap")]
         tap: Mutex::new(None),
+        #[cfg(feature = "tap")]
+        tap_budget: Mutex::new(TypedWireBudget::default()),
     });
     let handle = NetRuntimeHandle {
         inner: shared.clone(),
     };
-    let mut driver = NetDriver::new(transport, cmd_rx, shared);
-    let pumper: Box<dyn FnMut() + Send> = Box::new(move || {
-        driver.pump();
+
+    let execution = if same_thread {
+        let mut driver = NetDriver::new(factory, cmd_rx, shared);
+        let pumper: Box<dyn FnMut() -> bool + Send> = Box::new(move || driver.pump());
+        RuntimeExecution::Local(Mutex::new(Some(pumper)))
+    } else {
+        let join = std::thread::Builder::new()
+            .name("acacia-net".into())
+            .spawn(move || {
+                let mut driver = NetDriver::new(factory, cmd_rx, shared);
+                while driver.pump() {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            })
+            .expect("spawn network thread");
+        RuntimeExecution::Background(Mutex::new(Some(join)))
+    };
+    let owner = Arc::new(RuntimeOwner {
+        cmd_tx,
+        execution,
+        shutdown: AtomicBool::new(false),
     });
-    (handle, pumper)
+    (handle, owner)
 }
 
 /// Internal type used by the driver's address book; exported because
@@ -739,7 +1810,14 @@ type _NetCommandType = NetCommand;
 impl std::fmt::Debug for NetCommand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            NetCommand::Listen(a) => write!(f, "Listen({a})"),
+            NetCommand::Start {
+                generation,
+                role,
+                addr,
+                ..
+            } => write!(f, "Start({generation:?}, {role:?}, {addr})"),
+            NetCommand::Stop(generation) => write!(f, "Stop({generation:?})"),
+            NetCommand::Shutdown => write!(f, "Shutdown"),
             NetCommand::Connect { addr, .. } => write!(f, "Connect({addr})"),
             NetCommand::CancelConnect(c) => write!(f, "CancelConnect({c:?})"),
             NetCommand::Disconnect(c) => write!(f, "Disconnect({c:?})"),
@@ -758,5 +1836,200 @@ impl std::fmt::Debug for NetCommand {
                 write!(f, "Broadcast(ch={channel:?}, {} bytes)", bytes.len())
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::error::DisconnectReason;
+    use serde::{Deserialize, Deserializer, Serialize};
+    use std::sync::atomic::AtomicUsize;
+
+    static DECODE_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+    #[derive(Serialize)]
+    struct DecodeProbe(u8);
+
+    impl<'de> Deserialize<'de> for DecodeProbe {
+        fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+        where
+            D: Deserializer<'de>,
+        {
+            DECODE_CALLS.fetch_add(1, Ordering::Relaxed);
+            u8::deserialize(deserializer).map(Self)
+        }
+    }
+
+    impl NetMessage for DecodeProbe {
+        fn type_id() -> MessageTypeId {
+            MessageTypeId(0xDEC0_DE01)
+        }
+
+        fn type_name() -> &'static str {
+            "DecodeProbe"
+        }
+    }
+
+    #[test]
+    fn lifecycle_detail_is_bounded_on_utf8_boundary_before_queueing() {
+        let original = "transport-é".repeat(256);
+        let error = bound_event_detail(NetEvent::Error {
+            conn: None,
+            error: original.clone(),
+        });
+        let NetEvent::Error { error, .. } = error else {
+            unreachable!()
+        };
+        assert_eq!(error.len(), crate::core::net::NET_EVENT_DETAIL_CAPACITY);
+        assert!(original.starts_with(&error));
+
+        let lost = bound_event_detail(NetEvent::Disconnected {
+            conn: ConnectionId(1),
+            reason: DisconnectReason::Lost(original.clone()),
+        });
+        let NetEvent::Disconnected {
+            reason: DisconnectReason::Lost(lost),
+            ..
+        } = lost
+        else {
+            unreachable!()
+        };
+        assert_eq!(lost.len(), crate::core::net::NET_EVENT_DETAIL_CAPACITY);
+        assert!(original.starts_with(&lost));
+    }
+
+    #[test]
+    fn byte_reservation_rejects_over_budget_without_changing_counter() {
+        let counter = AtomicUsize::new(0);
+        assert!(try_reserve_bytes(&counter, 48, 64));
+        assert!(!try_reserve_bytes(&counter, 17, 64));
+        assert_eq!(counter.load(Ordering::Relaxed), 48);
+        release_bytes(&counter, 48);
+        assert_eq!(counter.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn outbound_command_byte_pressure_returns_backpressure_and_is_counted() {
+        let factory = EndpointFactory::new(None, None);
+        let (handle, _owner) = create(factory, true);
+        handle
+            .inner
+            .command_bytes
+            .store(COMMAND_QUEUE_BYTE_CAPACITY, Ordering::Relaxed);
+        let result = handle.send(NetCommand::Broadcast {
+            channel: ChannelKind::ReliableOrdered,
+            bytes: Bytes::from_static(b"x"),
+        });
+        assert!(matches!(result, Err(NetError::Backpressure)));
+        let stats = handle.stats();
+        assert_eq!(stats.command_backpressure, 1);
+        assert_eq!(stats.command_byte_backpressure, 1);
+        handle.inner.command_bytes.store(0, Ordering::Relaxed);
+    }
+
+    #[test]
+    fn engine_event_overflow_is_observable_without_ffi() {
+        let factory = EndpointFactory::new(None, None);
+        let (handle, owner) = create(factory, true);
+        let session = crate::core::net::NetworkSession::new(handle.clone(), owner);
+        handle
+            .inner
+            .engine_events_dropped
+            .store(3, Ordering::Relaxed);
+        assert_eq!(session.engine_events_dropped(), 3);
+    }
+
+    #[cfg(feature = "ffi")]
+    #[test]
+    fn raw_inbox_releases_bytes_on_drain_and_rejects_global_pressure() {
+        let global = Arc::new(AtomicUsize::new(0));
+        let mut inbox = RawInboxBuffer::new(global.clone());
+        let stored = inbox.push(ConnectionId(1), ChannelKind::ReliableOrdered, &[1, 2, 3, 4]);
+        assert!(stored.stored);
+        assert_eq!(global.load(Ordering::Relaxed), 4);
+        assert!(inbox.pop_front().is_some());
+        assert_eq!(global.load(Ordering::Relaxed), 0);
+
+        global.store(RAW_INBOX_GLOBAL_BYTE_CAPACITY - 1, Ordering::Relaxed);
+        let dropped = inbox.push(ConnectionId(2), ChannelKind::ReliableOrdered, &[5, 6]);
+        assert!(!dropped.stored);
+        assert_eq!(dropped.messages_dropped, 1);
+        assert_eq!(dropped.bytes_dropped, 2);
+    }
+
+    #[test]
+    fn typed_decode_is_skipped_when_global_wire_budget_is_full() {
+        assert_eq!(
+            TYPED_INBOX_BYTE_CAPACITY,
+            crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES
+        );
+        let factory = EndpointFactory::new(None, None);
+        let (handle, _owner) = create(factory, true);
+        let queue = Arc::new(Mutex::new(VecDeque::new()));
+        handle.attach_inbox::<DecodeProbe>(queue);
+        handle
+            .inner
+            .typed_inbox_bytes
+            .store(TYPED_INBOX_GLOBAL_BYTE_CAPACITY, Ordering::Relaxed);
+
+        DECODE_CALLS.store(0, Ordering::Relaxed);
+        let payload = bincode::serialize(&DecodeProbe(9)).unwrap();
+        let header = FrameHeader {
+            flags: 0,
+            channel: ChannelKind::ReliableOrdered,
+            type_id: DecodeProbe::type_id(),
+            payload_len: payload.len() as u32,
+        };
+        let decoder = handle
+            .inner
+            .decoders
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&DecodeProbe::type_id())
+            .cloned()
+            .unwrap();
+        assert!(matches!(
+            decoder(
+                ConnectionId(1),
+                ChannelKind::ReliableOrdered,
+                &header,
+                &payload,
+            ),
+            DecodeOutcome::Dropped
+        ));
+        assert_eq!(DECODE_CALLS.load(Ordering::Relaxed), 0);
+        let stats = handle.stats();
+        assert_eq!(stats.typed_inbox_messages_dropped, 1);
+        assert_eq!(stats.typed_inbox_bytes_dropped, payload.len() as u64);
+    }
+
+    #[cfg(feature = "tap")]
+    #[test]
+    fn tap_byte_budget_drops_oldest_and_reports_encoded_bytes() {
+        let factory = EndpointFactory::new(None, None);
+        let (handle, _owner) = create(factory, true);
+        let queue = Arc::new(Mutex::new(VecDeque::new()));
+        let full = RawInbound {
+            from: ConnectionId(1),
+            type_id: MessageTypeId(1),
+            channel: ChannelKind::ReliableOrdered,
+            bytes: Bytes::from(vec![0u8; TAP_QUEUE_BYTE_CAPACITY]),
+        };
+        assert_eq!(push_bounded_tap(&handle.inner, &queue, full), (0, 0));
+
+        let newest = RawInbound {
+            from: ConnectionId(2),
+            type_id: MessageTypeId(2),
+            channel: ChannelKind::ReliableOrdered,
+            bytes: Bytes::from_static(b"x"),
+        };
+        assert_eq!(
+            push_bounded_tap(&handle.inner, &queue, newest),
+            (1, TAP_QUEUE_BYTE_CAPACITY as u64)
+        );
+        let queue = queue.lock().unwrap_or_else(|e| e.into_inner());
+        assert_eq!(queue.len(), 1);
+        assert_eq!(queue.front().unwrap().from, ConnectionId(2));
     }
 }

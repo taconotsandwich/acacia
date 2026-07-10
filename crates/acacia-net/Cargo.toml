@@ -29,7 +29,7 @@ rpc = []
 # default. Disabling it drops the entire QUIC networking + crypto dependency
 # stack from the build; the in-memory loopback transport stays available and
 # NetPlugin then requires an explicit transport. Networked games keep this on.
-quic = ["dep:quinn", "dep:rustls", "dep:rcgen", "dep:webpki-roots", "dep:tokio"]
+quic = ["dep:quinn", "dep:rustls", "dep:rcgen", "dep:webpki-roots", "dep:tokio", "dep:zeroize"]
 
 # Core-level optional features.
 tap = []
@@ -51,8 +51,7 @@ ffi = ["dep:acacia-scripting-core", "quic"]
 server = []
 
 # W9 S-C1: opt-in "trust any TLS cert" verifier. OFF by default. The
-# default `QuicTransport::client()` uses the platform cert store (via
-# `rustls-platform-verifier`); only tests and harnesses that explicitly
+# default `QuicTransport::client()` uses Mozilla's WebPKI root set; only tests and harnesses that explicitly
 # need to dial a self-signed peer should enable this. Production builds
 # must never set it. See `FFI_CONTRACT.md` for the contract.
 insecure-skip-verify = ["quic"]
@@ -83,6 +82,7 @@ thiserror = { workspace = true }
 tokio = { workspace = true, optional = true, features = ["rt-multi-thread", "fs", "sync", "macros"] }
 tracing = { workspace = true }
 xxhash-rust = { workspace = true }
+zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]
 criterion = { workspace = true }

@@ -1044,7 +1044,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            {");
             sb.AppendLine("                0 => 1, // RpcTarget.All -> FFI All");
             sb.AppendLine("                3 when targetConn != 0UL => 0, // RpcTarget.Single -> FFI Single");
-            sb.AppendLine("                3 => throw new global::System.ArgumentException(\"RpcTarget.Single requires a non-zero targetConn.\", nameof(targetConn)),");
+            sb.AppendLine("                3 when global::Acacia.Engine.Network.IsHost => 0, // ClientId.None is the local host");
+            sb.AppendLine("                3 => throw new global::System.ArgumentException(\"RpcTarget.Single requires a non-zero targetConn unless the target is the local host.\", nameof(targetConn)),");
             sb.AppendLine("                1 or 2 => throw new global::System.InvalidOperationException(\"RpcTarget.Owner/Others must be resolved to Single or All before crossing the C ABI.\"),");
             sb.AppendLine("                _ => throw new global::System.ArgumentOutOfRangeException(nameof(rpcTarget), rpcTarget, \"Invalid RpcTarget discriminant.\"),");
             sb.AppendLine("            };");

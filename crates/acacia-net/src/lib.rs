@@ -92,10 +92,20 @@ pub mod rpc;
 pub use crate::core::auth::{AuthHandler, AuthResult, ClientData, RejectReason};
 pub use crate::core::channel::ChannelKind;
 pub use crate::core::error::{DisconnectReason, NetError};
+pub use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 pub use crate::core::message::{MessageTypeId, NetInbox, NetIncoming, NetMessage};
-pub use crate::core::net::{ConnectionId, Net, NetEvent, NetStats};
+pub use crate::core::net::{
+    ConnectionId, Net, NetEvent, NetStats, NetworkSession, SessionGeneration, SessionRole,
+    SessionState, SessionStatus,
+};
 pub use crate::core::plugin::NetPlugin;
 pub use crate::core::sender::Sender;
+#[cfg(feature = "quic")]
+pub use crate::core::transport::quic::{
+    QuicClientTrust, QuicConfigError, QuicEndpointConfig, QuicLocalDevelopmentIdentity,
+    QuicServerIdentity,
+};
+pub use crate::core::transport::TransportConfig;
 
 #[cfg(feature = "authority")]
 pub use crate::authority::{

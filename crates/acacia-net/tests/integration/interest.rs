@@ -23,6 +23,10 @@ fn build_server_rep_interest(fabric: &LoopbackFabric, port: u16) -> App {
     // tracker manually in the test. We also need to add it through the
     // ECS register so `iter_component_by_id` for NetworkOwner works.
     app.add_plugin(rep);
+    app.world
+        .resource::<Net>()
+        .start_server(addr(port))
+        .expect("start server");
     app.run_once();
     app
 }

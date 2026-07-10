@@ -27,7 +27,8 @@ use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interest::{InterestConfig, InterestTracker, NetworkRelevancy, TeamId};
 use acacia_net::replication::{ReplicationAcks, ReplicationPlugin};
 use acacia_net::{
-    ConnectionId, Net, NetPlugin, NetworkOwner, Replicated, ValidationBaseline, ValidatorRegistry,
+    ConnectionId, Net, NetPlugin, NetworkOwner, QuicLocalDevelopmentIdentity, Replicated,
+    TransportConfig, ValidationBaseline, ValidatorRegistry,
 };
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -307,6 +308,11 @@ fn replication_gates_through_interest_tracker() {
     // logic only needs has_client/client_set to return).
     let tracker = InterestTracker::new(InterestConfig::new(200.0));
     server.world.insert_resource(tracker);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(make_addr(7301))
+        .expect("start server");
     server.run_once();
 
     // Client.
@@ -378,19 +384,14 @@ fn replication_gates_through_interest_tracker() {
 // 4) AuthRejected reason surfaces on the client.
 // ---------------------------------------------------------------------------
 
-#[cfg(feature = "insecure-skip-verify")]
 struct RejectWithReason(&'static str);
 
-#[cfg(feature = "insecure-skip-verify")]
 impl acacia_net::AuthHandler for RejectWithReason {
     fn authorize(&self, _addr: SocketAddr, _token: &[u8]) -> acacia_net::AuthResult {
         acacia_net::AuthResult::Reject(acacia_net::RejectReason::new(self.0))
     }
 }
 
-// W9 S-C1: the client uses `QuicClientInsecure` so this test only
-// compiles + runs with `--features insecure-skip-verify`.
-#[cfg(feature = "insecure-skip-verify")]
 #[test]
 fn auth_reject_reason_surfaces_on_client_disconnect() {
     use std::time::{Duration, Instant};
@@ -400,20 +401,25 @@ fn auth_reject_reason_surfaces_on_client_disconnect() {
     // string surfaced by our quinn-close-frame plumbing.
     let server_addr: SocketAddr = "127.0.0.1:34569".parse().unwrap();
     let reason_msg = "test policy: explicit reject reason";
+    let development =
+        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
 
     let mut server = App::new();
     let server_plugin = NetPlugin::new()
-        .transport(TransportChoice::QuicListen(server_addr))
+        .transport(TransportConfig::quic_server(development.server_identity()))
         .auth(Arc::new(RejectWithReason(reason_msg)))
         .same_thread();
     server.add_plugin(server_plugin);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(server_addr)
+        .expect("start server");
     server.run_once();
 
     let mut client = App::new();
-    // W9 S-C1: server uses a generated self-signed cert; opt in to the
-    // insecure verifier for this test only.
     let client_plugin = NetPlugin::new()
-        .transport(TransportChoice::QuicClientInsecure)
+        .transport(TransportConfig::quic_client(development.client_trust()))
         .same_thread();
     client.add_plugin(client_plugin);
     client.run_once();
@@ -477,6 +483,11 @@ fn replication_without_interest_tracker_ships_to_all() {
     rep.replicate::<InterestProbe>();
     server.add_plugin(plugin);
     server.add_plugin(rep);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(make_addr(7311))
+        .expect("start server");
     server.run_once();
 
     let mut client = App::new();

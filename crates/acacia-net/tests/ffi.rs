@@ -19,8 +19,14 @@ use std::time::Duration;
 use acacia_app::App;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
-use acacia_net::ffi::{self, net_status, FfiNetEvent, FfiNetEventKind, FfiRawIncoming};
-use acacia_net::{ChannelKind, Net, NetMessage, NetPlugin};
+use acacia_net::ffi::{
+    self, net_status, FfiByteSlice, FfiNetEvent, FfiNetEventKind, FfiRawIncoming, FfiSessionRole,
+    FfiSessionState, FfiSessionStatus, FFI_NET_EVENT_QUEUE_CAPACITY,
+};
+use acacia_net::{
+    ChannelKind, Net, NetMessage, NetPlugin, QuicLocalDevelopmentIdentity, SessionRole,
+    SessionState,
+};
 use acacia_scripting_core::error_buffer::{acacia_clear_error, acacia_get_last_error};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::StatusCode;
@@ -60,6 +66,11 @@ fn read_error() -> String {
     // safe: the buffer is sized > 1 only if a real error was set.
 }
 
+fn event_detail(event: &FfiNetEvent) -> &str {
+    std::str::from_utf8(&event.detail[..event.detail_len as usize])
+        .expect("FFI event detail must be valid UTF-8")
+}
+
 // ---------------------------------------------------------------------------
 // 1. MessageTypeId computed from C ABI matches Rust's `<T as NetMessage>::type_id`.
 // ---------------------------------------------------------------------------
@@ -94,6 +105,22 @@ fn message_type_id_rejects_bad_utf8() {
     };
     assert_eq!(st, StatusCode::InvalidArgument as u32);
     assert!(read_error().contains("UTF-8"));
+}
+
+#[test]
+fn ffi_rejects_payload_above_application_ceiling_before_reading_pointer() {
+    clear_world_ptr();
+    let oversized = acacia_net::MAX_APPLICATION_PAYLOAD_BYTES + 1;
+    let status = unsafe {
+        ffi::acacia_net_broadcast_bytes(
+            1,
+            ChannelKind::ReliableOrdered as u8,
+            std::ptr::null(),
+            oversized as i32,
+        )
+    };
+    assert_eq!(status, net_status::FrameTooLarge);
+    acacia_clear_error();
 }
 
 // ---------------------------------------------------------------------------
@@ -149,6 +176,11 @@ fn connections_snapshot_via_ffi() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2001, &fabric);
     let mut client = boot_app(2002, &fabric);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(addr(2001))
+        .unwrap();
 
     // Manually run the connect on the Rust side (the FFI connect path is
     // exercised in the next test).
@@ -187,6 +219,37 @@ fn ffi_connect_returns_conn_id() {
     let st = unsafe { ffi::acacia_net_connect(target.as_ptr(), target.len() as i32, &mut conn_id) };
     assert_eq!(st, StatusCode::Ok as u32);
     assert!(conn_id > 0, "expected non-zero conn id");
+
+    let mut snapshot = FfiSessionStatus::default();
+    let st = unsafe { ffi::acacia_net_session_status(&mut snapshot) };
+    assert_eq!(st, StatusCode::Ok as u32);
+    assert_eq!(snapshot.role, FfiSessionRole::Client as u8);
+    assert_eq!(snapshot.state, FfiSessionState::Starting as u8);
+    assert!(snapshot.generation > 0);
+    clear_world_ptr();
+}
+
+#[test]
+fn ffi_listen_acknowledges_local_endpoint_before_returning() {
+    let fabric = LoopbackFabric::new();
+    let mut server = boot_app(2111, &fabric);
+    set_world_ptr(&mut server.world as *mut acacia_ecs::World);
+
+    let address = b"127.0.0.1:2111";
+    let started = std::time::Instant::now();
+    let status = unsafe { ffi::acacia_net_listen(address.as_ptr(), address.len() as i32) };
+    assert_eq!(status, StatusCode::Ok as u32, "{}", read_error());
+    assert!(started.elapsed() < Duration::from_secs(1));
+
+    let mut snapshot = FfiSessionStatus::default();
+    let status = unsafe { ffi::acacia_net_session_status(&mut snapshot) };
+    assert_eq!(status, StatusCode::Ok as u32);
+    assert_eq!(snapshot.role, FfiSessionRole::Server as u8);
+    assert_eq!(snapshot.state, FfiSessionState::Listening as u8);
+    assert!(snapshot.generation > 0);
+    assert_eq!(snapshot.engine_events_dropped, 0);
+    assert_eq!(snapshot.ffi_events_dropped, 0);
+
     clear_world_ptr();
 }
 
@@ -200,6 +263,11 @@ fn send_recv_raw_bytes_round_trip() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2201, &fabric);
     let mut client = boot_app(2202, &fabric);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(addr(2201))
+        .unwrap();
 
     let type_id = ProbeMsg::type_id().raw();
     let channel = ChannelKind::ReliableOrdered as u8;
@@ -239,7 +307,7 @@ fn send_recv_raw_bytes_round_trip() {
     // bincode of the payload, no framing.
     let msg = ProbeMsg {
         seq: 42,
-        text: "hello-from-ffi".into(),
+        text: "x".repeat(4_096),
     };
     let payload = bincode::serialize(&msg).unwrap();
 
@@ -265,10 +333,16 @@ fn send_recv_raw_bytes_round_trip() {
 
         set_world_ptr(&mut server.world as *mut acacia_ecs::World);
         let mut len_out: i32 = 0;
-        let st = ffi::acacia_net_inbox_len(type_id, &mut len_out);
+        let st = unsafe { ffi::acacia_net_inbox_len(type_id, &mut len_out) };
         assert_eq!(st, StatusCode::Ok as u32);
         if len_out > 0 {
-            // Drain.
+            let mut next_payload_len = 0;
+            let st =
+                unsafe { ffi::acacia_net_inbox_next_payload_len(type_id, &mut next_payload_len) };
+            assert_eq!(st, StatusCode::Ok as u32);
+            assert_eq!(next_payload_len as usize, payload.len());
+            assert!(next_payload_len > 2_048);
+
             let mut records = [FfiRawIncoming {
                 from: 0,
                 channel: 0,
@@ -277,9 +351,31 @@ fn send_recv_raw_bytes_round_trip() {
                 payload_len: 0,
                 _reserved: 0,
             }; 4];
-            let mut payload_buf = [0u8; 1024];
+            let mut undersized_payload_buf = [0u8; 2_048];
             let mut count: i32 = 0;
             let mut payload_used: i32 = 0;
+            let st = unsafe {
+                ffi::acacia_net_inbox_drain(
+                    type_id,
+                    records.as_mut_ptr(),
+                    records.len() as i32,
+                    undersized_payload_buf.as_mut_ptr(),
+                    undersized_payload_buf.len() as i32,
+                    &mut count,
+                    &mut payload_used,
+                )
+            };
+            assert_eq!(st, StatusCode::Ok as u32);
+            assert_eq!(count, 0);
+            assert_eq!(payload_used, 0);
+
+            let mut still_queued_len = 0;
+            let st =
+                unsafe { ffi::acacia_net_inbox_next_payload_len(type_id, &mut still_queued_len) };
+            assert_eq!(st, StatusCode::Ok as u32);
+            assert_eq!(still_queued_len, next_payload_len);
+
+            let mut payload_buf = vec![0u8; next_payload_len as usize];
             let st = unsafe {
                 ffi::acacia_net_inbox_drain(
                     type_id,
@@ -293,6 +389,7 @@ fn send_recv_raw_bytes_round_trip() {
             };
             assert_eq!(st, StatusCode::Ok as u32);
             assert_eq!(count, 1);
+            assert_eq!(payload_used, next_payload_len);
             let rec = records[0];
             assert_eq!(rec.channel, channel);
             let off = rec.payload_offset as usize;
@@ -347,6 +444,11 @@ fn drain_events_observes_connected() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2301, &fabric);
     let mut client = boot_app(2302, &fabric);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(addr(2301))
+        .unwrap();
 
     let _conn = client
         .world
@@ -363,16 +465,7 @@ fn drain_events_observes_connected() {
         client.update();
 
         set_world_ptr(&mut server.world as *mut acacia_ecs::World);
-        let mut events = [FfiNetEvent {
-            kind: 0,
-            has_conn: 0,
-            disconnect_reason: 0,
-            _pad0: 0,
-            conn: 0,
-            addr_v6: [0; 16],
-            addr_port: 0,
-            _pad1: [0; 6],
-        }; 4];
+        let mut events = [FfiNetEvent::default(); 4];
         let mut count: i32 = 0;
         let st = unsafe {
             ffi::acacia_net_drain_events(events.as_mut_ptr(), events.len() as i32, &mut count)
@@ -393,6 +486,126 @@ fn drain_events_observes_connected() {
         std::thread::sleep(Duration::from_millis(1));
     }
     assert!(seen, "server never observed NetEvent::Connected via FFI");
+}
+
+#[test]
+fn event_burst_drains_destructively_without_duplicates_or_lost_detail() {
+    use std::collections::HashSet;
+
+    let fabric = LoopbackFabric::new();
+    let mut server = boot_app(2311, &fabric);
+    set_world_ptr(&mut server.world as *mut acacia_ecs::World);
+    let listen = b"127.0.0.1:2311";
+    assert_eq!(
+        unsafe { ffi::acacia_net_listen(listen.as_ptr(), listen.len() as i32) },
+        StatusCode::Ok as u32
+    );
+
+    const BURST: usize = 24;
+    for index in 0..BURST {
+        let target = format!("127.0.0.1:{}", 32_000 + index);
+        let mut conn = 0;
+        let status =
+            unsafe { ffi::acacia_net_connect(target.as_ptr(), target.len() as i32, &mut conn) };
+        assert_eq!(status, StatusCode::Ok as u32);
+        assert_ne!(conn, 0);
+    }
+    server.update();
+
+    let mut connections = HashSet::new();
+    let mut details = HashSet::new();
+    let mut total = 0;
+    loop {
+        let mut records = [FfiNetEvent::default(); 7];
+        let mut count = 0;
+        let status = unsafe {
+            ffi::acacia_net_drain_events(records.as_mut_ptr(), records.len() as i32, &mut count)
+        };
+        assert_eq!(status, StatusCode::Ok as u32);
+        if count == 0 {
+            break;
+        }
+        for event in &records[..count as usize] {
+            assert_eq!(event.kind, FfiNetEventKind::Error as u8);
+            assert_eq!(event.has_conn, 1);
+            assert_eq!(event.detail_truncated, 0);
+            let detail = event_detail(event).to_owned();
+            assert!(detail.contains("no loopback endpoint"), "{detail}");
+            assert!(connections.insert(event.conn), "duplicate conn event");
+            assert!(details.insert(detail), "detail belonged to another record");
+            total += 1;
+        }
+    }
+    assert_eq!(total, BURST);
+    assert_eq!(connections.len(), BURST);
+    assert_eq!(details.len(), BURST);
+
+    let mut count = -1;
+    let status = unsafe { ffi::acacia_net_drain_events(std::ptr::null_mut(), 0, &mut count) };
+    assert_eq!(status, StatusCode::Ok as u32);
+    assert_eq!(count, 0, "fully drained events must never repeat");
+    clear_world_ptr();
+}
+
+#[test]
+fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
+    let fabric = LoopbackFabric::new();
+    let mut server = boot_app(2321, &fabric);
+    set_world_ptr(&mut server.world as *mut acacia_ecs::World);
+    let listen = b"127.0.0.1:2321";
+    assert_eq!(
+        unsafe { ffi::acacia_net_listen(listen.as_ptr(), listen.len() as i32) },
+        StatusCode::Ok as u32
+    );
+
+    const EXTRA: usize = 3;
+    for index in 0..(FFI_NET_EVENT_QUEUE_CAPACITY + EXTRA) {
+        let target = format!("127.0.0.1:{}", 40_000 + index);
+        let mut conn = 0;
+        assert_eq!(
+            unsafe { ffi::acacia_net_connect(target.as_ptr(), target.len() as i32, &mut conn) },
+            StatusCode::Ok as u32
+        );
+    }
+    server.update();
+
+    let mut snapshot = FfiSessionStatus::default();
+    assert_eq!(
+        unsafe { ffi::acacia_net_session_status(&mut snapshot) },
+        StatusCode::Ok as u32
+    );
+    assert_eq!(snapshot.engine_events_dropped, 0);
+    assert_eq!(snapshot.ffi_events_dropped, EXTRA as u64);
+
+    let mut records = vec![FfiNetEvent::default(); FFI_NET_EVENT_QUEUE_CAPACITY];
+    let mut count = 0;
+    assert_eq!(
+        unsafe {
+            ffi::acacia_net_drain_events(records.as_mut_ptr(), records.len() as i32, &mut count)
+        },
+        StatusCode::Ok as u32
+    );
+    assert_eq!(count as usize, FFI_NET_EVENT_QUEUE_CAPACITY);
+
+    assert_eq!(ffi::acacia_net_stop(), StatusCode::Ok as u32);
+    assert_eq!(
+        unsafe { ffi::acacia_net_listen(listen.as_ptr(), listen.len() as i32) },
+        StatusCode::Ok as u32
+    );
+    assert_eq!(
+        unsafe { ffi::acacia_net_session_status(&mut snapshot) },
+        StatusCode::Ok as u32
+    );
+    assert_eq!(snapshot.engine_events_dropped, 0);
+    assert_eq!(snapshot.ffi_events_dropped, 0);
+
+    count = -1;
+    assert_eq!(
+        unsafe { ffi::acacia_net_drain_events(std::ptr::null_mut(), 0, &mut count) },
+        StatusCode::Ok as u32
+    );
+    assert_eq!(count, 0, "restart must clear prior-generation events");
+    clear_world_ptr();
 }
 
 // ---------------------------------------------------------------------------
@@ -424,6 +637,11 @@ fn rpc_send_single_round_trip() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2511, &fabric);
     let mut client = boot_app(2512, &fabric);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(addr(2511))
+        .unwrap();
 
     let type_id = ProbeMsg::type_id().raw();
     let channel = ChannelKind::ReliableOrdered as u8;
@@ -487,7 +705,7 @@ fn rpc_send_single_round_trip() {
 
         set_world_ptr(&mut server.world as *mut acacia_ecs::World);
         let mut len_out: i32 = 0;
-        let st = ffi::acacia_net_inbox_len(type_id, &mut len_out);
+        let st = unsafe { ffi::acacia_net_inbox_len(type_id, &mut len_out) };
         assert_eq!(st, StatusCode::Ok as u32);
         if len_out > 0 {
             let mut records = [FfiRawIncoming {
@@ -549,7 +767,7 @@ fn rpc_send_owner_and_others_are_invalid_ffi_targets() {
 }
 
 // ---------------------------------------------------------------------------
-// W9 C-B2: local_client_id returns 0 on server and a non-zero id on client.
+// local_client_id returns 0 on the authority and its server-issued id on a client.
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -576,7 +794,7 @@ fn local_client_id_server_returns_zero_sentinel() {
 }
 
 #[test]
-fn local_client_id_client_returns_outbound_conn() {
+fn local_client_id_client_returns_authoritative_server_id() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2711, &fabric);
     let mut client = boot_app(2712, &fabric);
@@ -603,11 +821,16 @@ fn local_client_id_client_returns_outbound_conn() {
         .connect(addr(2711))
         .expect("connect");
 
-    // Pump until the link is up on the client side.
+    // Pump until the authority assignment is available on the client side.
     for _ in 0..200 {
         server.update();
         client.update();
-        if !client.world.resource::<Net>().connections().is_empty() {
+        if client
+            .world
+            .resource::<Net>()
+            .authoritative_client_id()
+            .is_some()
+        {
             break;
         }
         std::thread::sleep(Duration::from_millis(1));
@@ -619,9 +842,95 @@ fn local_client_id_client_returns_outbound_conn() {
     assert_eq!(st, StatusCode::Ok as u32);
     assert!(
         id_post != 0,
-        "client with an outbound link should report a non-zero conn id; got {id_post}"
+        "client with an authority assignment should report a non-zero id; got {id_post}"
+    );
+    assert!(
+        server
+            .world
+            .resource::<Net>()
+            .connections()
+            .contains(&acacia_net::ConnectionId(id_post)),
+        "client id must be in the server's connection-id namespace"
     );
     clear_world_ptr();
+}
+
+#[test]
+fn local_client_id_distinguishes_two_clients_with_same_local_link_id() {
+    let fabric = LoopbackFabric::new();
+    let mut server = boot_app(2721, &fabric);
+    let mut first = boot_app(2722, &fabric);
+    let mut second = boot_app(2723, &fabric);
+    server
+        .world
+        .resource::<Net>()
+        .listen(addr(2721))
+        .expect("listen");
+
+    let first_local_link = first
+        .world
+        .resource::<Net>()
+        .connect(addr(2721))
+        .expect("connect first client");
+    for _ in 0..200 {
+        server.update();
+        first.update();
+        if first
+            .world
+            .resource::<Net>()
+            .authoritative_client_id()
+            .is_some()
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+
+    let second_local_link = second
+        .world
+        .resource::<Net>()
+        .connect(addr(2721))
+        .expect("connect second client");
+    for _ in 0..200 {
+        server.update();
+        first.update();
+        second.update();
+        if second
+            .world
+            .resource::<Net>()
+            .authoritative_client_id()
+            .is_some()
+            && server.world.resource::<Net>().connections().len() == 2
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+
+    set_world_ptr(&mut first.world as *mut acacia_ecs::World);
+    let mut first_id = 0;
+    assert_eq!(
+        unsafe { ffi::acacia_net_local_client_id(&mut first_id) },
+        StatusCode::Ok as u32
+    );
+    clear_world_ptr();
+
+    set_world_ptr(&mut second.world as *mut acacia_ecs::World);
+    let mut second_id = 0;
+    assert_eq!(
+        unsafe { ffi::acacia_net_local_client_id(&mut second_id) },
+        StatusCode::Ok as u32
+    );
+    clear_world_ptr();
+
+    let server_connections = server.world.resource::<Net>().connections();
+    assert_eq!(first_local_link, second_local_link);
+    assert_ne!(first_id, 0);
+    assert_ne!(second_id, 0);
+    assert_ne!(first_id, second_id);
+    assert!(server_connections.contains(&acacia_net::ConnectionId(first_id)));
+    assert!(server_connections.contains(&acacia_net::ConnectionId(second_id)));
+    assert_ne!(second_id, second_local_link.0);
 }
 
 // ---------------------------------------------------------------------------
@@ -693,23 +1002,18 @@ fn null_out_pointers_return_invalid_argument() {
 }
 
 // ---------------------------------------------------------------------------
-// W10 M2: acacia_net_standalone_tick must reject attacker-controlled handles
-// before any further deref. We pass a small non-zero integer as the handle;
-// it is not a value returned by `_create`, so the magic-cookie check must
-// fail and surface `InvalidArgument`.
+// Standalone handles are registry IDs, never addresses. Arbitrary integers
+// must be rejected without any memory dereference.
 // ---------------------------------------------------------------------------
 
 #[test]
 fn standalone_tick_rejects_invalid_handle() {
-    // Pointing at a small integer address is overwhelmingly likely to
-    // be unmapped; the magic-cookie read itself would segfault before
-    // we even get to the bogus deref. To exercise the cookie check
-    // path safely we point at a real-but-wrong 8-byte region we own,
-    // whose contents (0x3039 == 12345) cannot match the magic.
-    let stash: u64 = 12345;
-    let handle = &stash as *const u64 as u64;
-    let st = unsafe { ffi::acacia_net_standalone_tick(handle) };
-    assert_eq!(st, StatusCode::InvalidArgument as u32);
+    for handle in [1_234_567_890_u64, u64::MAX, 0xACAC_1A00_DEAD_BEEF] {
+        let tick = unsafe { ffi::acacia_net_standalone_tick(handle) };
+        assert_eq!(tick, StatusCode::InvalidArgument as u32);
+        let destroy = unsafe { ffi::acacia_net_standalone_destroy(handle) };
+        assert_eq!(destroy, StatusCode::InvalidArgument as u32);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -729,6 +1033,15 @@ fn type_id_from_path_caps_oversize_path() {
     assert_eq!(out, 0, "out_id must not be written on rejection");
 }
 
+#[test]
+fn socket_address_length_is_capped_before_slice_creation() {
+    let one_byte = b"x";
+    let status = unsafe { ffi::acacia_net_listen(one_byte.as_ptr(), 1_000_000) };
+    assert_eq!(status, StatusCode::InvalidArgument as u32);
+    assert!(read_error().contains("256-byte cap"));
+    acacia_clear_error();
+}
+
 // ---------------------------------------------------------------------------
 // W10 #7: Rust-side standalone session round-trip on the SUCCESS path.
 //
@@ -737,8 +1050,7 @@ fn type_id_from_path_caps_oversize_path() {
 //   1. `_create` returns a valid handle and installs the world ptr.
 //   2. `_tick` succeeds repeatedly while the handle is alive.
 //   3. `_destroy` clears the world ptr and frees the App.
-//   4. After destroy, attempting to `_tick` the same handle is rejected
-//      (the magic cookie is zeroed by `_destroy`).
+//   4. After destroy, attempting to `_tick` the same registry ID is rejected.
 //
 // We use mode=0 (QuicClient) which binds an ephemeral local UDP port
 // but does not dial any peer. `App::update()` then pumps the QUIC
@@ -807,9 +1119,8 @@ fn acacia_net_standalone_create_tick_destroy_drives_loopback() {
         "world ptr should be cleared after standalone_destroy"
     );
 
-    // 4) The handle's magic cookie was stamped to 0 by `_destroy`;
-    //    a follow-up tick must be rejected via the cookie check
-    //    rather than touching the freed App.
+    // 4) The stale registry ID no longer resolves and cannot touch the freed
+    // App.
     let st = unsafe { ffi::acacia_net_standalone_tick(handle) };
     assert_eq!(
         st,
@@ -822,5 +1133,247 @@ fn acacia_net_standalone_create_tick_destroy_drives_loopback() {
     // above would have caught it. Clear any error stamped by the
     // post-destroy tick so the next test in the binary sees a clean
     // slate.
+    acacia_clear_error();
+}
+
+#[test]
+fn standalone_handle_is_thread_affine_and_foreign_destroy_cannot_free_it() {
+    clear_world_ptr();
+    acacia_clear_error();
+    let mut handle = 0;
+    assert_eq!(
+        unsafe { ffi::acacia_net_standalone_create(0, std::ptr::null(), 0, &mut handle) },
+        StatusCode::Ok as u32
+    );
+
+    let foreign = std::thread::spawn(move || {
+        let tick = unsafe { ffi::acacia_net_standalone_tick(handle) };
+        let destroy = unsafe { ffi::acacia_net_standalone_destroy(handle) };
+        (tick, destroy)
+    })
+    .join()
+    .expect("foreign thread");
+    assert_eq!(foreign.0, StatusCode::InvalidArgument as u32);
+    assert_eq!(foreign.1, StatusCode::InvalidArgument as u32);
+
+    assert_eq!(
+        unsafe { ffi::acacia_net_standalone_tick(handle) },
+        StatusCode::Ok as u32,
+        "foreign destroy must leave the creator-owned session alive"
+    );
+    assert_eq!(
+        unsafe { ffi::acacia_net_standalone_destroy(handle) },
+        StatusCode::Ok as u32
+    );
+    clear_world_ptr();
+    acacia_clear_error();
+}
+
+#[test]
+fn standalone_registry_ids_are_not_reused_after_destroy() {
+    clear_world_ptr();
+    let mut first = 0;
+    assert_eq!(
+        unsafe { ffi::acacia_net_standalone_create(0, std::ptr::null(), 0, &mut first) },
+        StatusCode::Ok as u32
+    );
+    assert_eq!(
+        unsafe { ffi::acacia_net_standalone_destroy(first) },
+        StatusCode::Ok as u32
+    );
+
+    let mut second = 0;
+    assert_eq!(
+        unsafe { ffi::acacia_net_standalone_create(0, std::ptr::null(), 0, &mut second) },
+        StatusCode::Ok as u32
+    );
+    assert_ne!(first, second);
+    assert_eq!(
+        unsafe { ffi::acacia_net_standalone_tick(first) },
+        StatusCode::InvalidArgument as u32
+    );
+    assert_eq!(
+        unsafe { ffi::acacia_net_standalone_destroy(second) },
+        StatusCode::Ok as u32
+    );
+    clear_world_ptr();
+    acacia_clear_error();
+}
+
+#[test]
+fn quic_host_ffi_starts_host_without_self_dial() {
+    clear_world_ptr();
+    acacia_clear_error();
+
+    let mut app = App::new();
+    app.add_plugin(NetPlugin::new().same_thread());
+    let world_ptr: *mut acacia_ecs::World = &mut app.world;
+    assert!(set_world_ptr(world_ptr));
+
+    let development =
+        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let certificate = development.certificate_der();
+    let certificate_slice = FfiByteSlice {
+        ptr: certificate.as_ptr(),
+        len: certificate.len() as i32,
+    };
+    let private_key = development.private_key_der();
+    let address = b"127.0.0.1:0";
+    let status = unsafe {
+        ffi::acacia_net_quic_host_with_identity(
+            address.as_ptr(),
+            address.len() as i32,
+            &certificate_slice,
+            1,
+            private_key.as_ptr(),
+            private_key.len() as i32,
+        )
+    };
+    assert_eq!(status, StatusCode::Ok as u32, "{}", read_error());
+
+    app.run_once();
+    let session = app.world.resource::<Net>();
+    let status = session.status();
+    assert_eq!(status.role, SessionRole::Host);
+    assert_eq!(status.state, SessionState::Listening);
+    assert!(session.connections().is_empty());
+    let first_generation = status.generation;
+
+    let stop_status = ffi::acacia_net_stop();
+    assert_eq!(stop_status, StatusCode::Ok as u32, "{}", read_error());
+    assert_eq!(
+        app.world.resource::<Net>().status().state,
+        SessionState::Stopped
+    );
+
+    let restart_status = unsafe {
+        ffi::acacia_net_quic_host_with_identity(
+            address.as_ptr(),
+            address.len() as i32,
+            &certificate_slice,
+            1,
+            private_key.as_ptr(),
+            private_key.len() as i32,
+        )
+    };
+    assert_eq!(restart_status, StatusCode::Ok as u32, "{}", read_error());
+    app.run_once();
+    let restarted = app.world.resource::<Net>().status();
+    assert_eq!(restarted.role, SessionRole::Host);
+    assert_eq!(restarted.state, SessionState::Listening);
+    assert_ne!(restarted.generation, first_generation);
+
+    clear_world_ptr();
+    acacia_clear_error();
+}
+
+#[test]
+fn quic_authority_ffi_reports_bind_failure_before_returning() {
+    clear_world_ptr();
+    acacia_clear_error();
+
+    let occupied = std::net::UdpSocket::bind("127.0.0.1:0").expect("reserve UDP port");
+    let occupied_addr = occupied.local_addr().expect("occupied address");
+    let address = occupied_addr.to_string();
+
+    let mut app = App::new();
+    app.add_plugin(NetPlugin::new().same_thread());
+    assert!(set_world_ptr(&mut app.world as *mut acacia_ecs::World));
+
+    let development =
+        QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+    let certificate = development.certificate_der();
+    let certificate_slice = FfiByteSlice {
+        ptr: certificate.as_ptr(),
+        len: certificate.len() as i32,
+    };
+    let private_key = development.private_key_der();
+    let started = std::time::Instant::now();
+    let status = unsafe {
+        ffi::acacia_net_quic_host_with_identity(
+            address.as_ptr(),
+            address.len() as i32,
+            &certificate_slice,
+            1,
+            private_key.as_ptr(),
+            private_key.len() as i32,
+        )
+    };
+    assert_eq!(status, net_status::Transport, "{}", read_error());
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "authority bind acknowledgement exceeded its bounded wait"
+    );
+
+    let mut snapshot = FfiSessionStatus::default();
+    assert_eq!(
+        unsafe { ffi::acacia_net_session_status(&mut snapshot) },
+        StatusCode::Ok as u32
+    );
+    assert_eq!(snapshot.role, FfiSessionRole::Offline as u8);
+    assert_eq!(snapshot.state, FfiSessionState::Stopped as u8);
+    assert!(snapshot.generation > 0);
+
+    let mut event = FfiNetEvent::default();
+    let mut count = 0;
+    assert_eq!(
+        unsafe { ffi::acacia_net_drain_events(&mut event, 1, &mut count) },
+        StatusCode::Ok as u32
+    );
+    assert_eq!(count, 1);
+    assert_eq!(event.kind, FfiNetEventKind::Error as u8);
+    assert!(!event_detail(&event).is_empty());
+
+    clear_world_ptr();
+    drop(occupied);
+    acacia_clear_error();
+}
+
+#[test]
+fn local_development_identity_ffi_is_bounded_and_persistable() {
+    let server_name = b"localhost";
+    let mut tiny_certificate = [0u8; 1];
+    let mut tiny_private_key = [0u8; 1];
+    let mut required_certificate = 0;
+    let mut required_private_key = 0;
+    let status = unsafe {
+        ffi::acacia_net_quic_generate_local_development_identity(
+            server_name.as_ptr(),
+            server_name.len() as i32,
+            tiny_certificate.as_mut_ptr(),
+            tiny_certificate.len() as i32,
+            &mut required_certificate,
+            tiny_private_key.as_mut_ptr(),
+            tiny_private_key.len() as i32,
+            &mut required_private_key,
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument as u32);
+    assert!(required_certificate > tiny_certificate.len() as i32);
+    assert!(required_private_key > tiny_private_key.len() as i32);
+
+    let mut certificate = vec![0u8; required_certificate as usize + 1024];
+    let mut private_key = vec![0u8; required_private_key as usize + 1024];
+    let mut certificate_len = 0;
+    let mut private_key_len = 0;
+    let status = unsafe {
+        ffi::acacia_net_quic_generate_local_development_identity(
+            server_name.as_ptr(),
+            server_name.len() as i32,
+            certificate.as_mut_ptr(),
+            certificate.len() as i32,
+            &mut certificate_len,
+            private_key.as_mut_ptr(),
+            private_key.len() as i32,
+            &mut private_key_len,
+        )
+    };
+    assert_eq!(status, StatusCode::Ok as u32, "{}", read_error());
+    certificate.truncate(certificate_len as usize);
+    private_key.truncate(private_key_len as usize);
+    acacia_net::QuicServerIdentity::from_der(vec![certificate.clone()], private_key)
+        .expect("exported DER identity must be reusable");
+    acacia_net::QuicClientTrust::pinned_certificate("localhost", certificate)
+        .expect("exported certificate must be pinnable");
     acacia_clear_error();
 }

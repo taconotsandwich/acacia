@@ -14,6 +14,11 @@ fn loopback_reliable_ordered_in_order_1000() {
         .same_thread();
     server_plugin.recv::<Numbered>(ChannelKind::ReliableOrdered);
     server.add_plugin(server_plugin);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(addr(1))
+        .expect("start server");
 
     // Build client.
     let mut client = App::new();
@@ -93,6 +98,11 @@ fn net_stats_count_send_receive_and_routing() {
         .same_thread();
     server_plugin.recv::<Numbered>(ChannelKind::ReliableOrdered);
     server.add_plugin(server_plugin);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(addr(41))
+        .expect("start server");
 
     let mut client = App::new();
     let client_plugin = NetPlugin::new()
@@ -164,13 +174,19 @@ fn net_stats_count_fault_dropped_send_as_sent_not_received() {
         .same_thread();
     server_plugin.recv::<Numbered>(ChannelKind::ReliableOrdered);
     server.add_plugin(server_plugin);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(addr(43))
+        .expect("start server");
 
     let mut client = App::new();
-    let client_transport = fabric.faulty_endpoint(addr(44), LoopbackFaults::drop_every(1));
     let client_plugin = NetPlugin::new()
-        .transport(TransportChoice::BuiltFaultyLoopback(Box::new(
-            client_transport,
-        )))
+        .transport(TransportConfig::FaultyLoopback {
+            fabric: fabric.clone(),
+            local: addr(44),
+            faults: LoopbackFaults::drop_every(1),
+        })
         .same_thread();
     let tx_handle = client_plugin.send::<Numbered>(ChannelKind::ReliableOrdered);
     client.add_plugin(client_plugin);
@@ -270,6 +286,11 @@ fn unknown_type_id_does_not_panic_or_disconnect() {
         .same_thread();
     s_plugin.recv::<SnapMsg>(ChannelKind::ReliableOrdered);
     server.add_plugin(s_plugin);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(addr(101))
+        .expect("start server");
 
     // Client sends UnknownMsg using a fresh sender. We open it via the Net
     // resource after build.
@@ -363,6 +384,11 @@ fn cancel_connect_supersedes_pending_dials() {
         })
         .same_thread();
     server.add_plugin(server_plugin);
+    server
+        .world
+        .resource::<Net>()
+        .start_server(addr(300))
+        .expect("start server");
     server.run_once();
 
     // Client.

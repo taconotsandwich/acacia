@@ -12,6 +12,7 @@ pub mod auth;
 pub mod channel;
 pub mod codec;
 pub mod error;
+pub mod limits;
 pub mod message;
 pub mod net;
 pub mod plugin;

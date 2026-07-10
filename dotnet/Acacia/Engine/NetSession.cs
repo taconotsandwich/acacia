@@ -1,6 +1,5 @@
-// `NetSession` — the multi-session escape hatch surfaced by
-// `NetSession.Create()` and the implementation backing the `Network.*`
-// static facade through `SessionManager.Default`.
+// `NetSession` is the managed view of the world-owned network session and the
+// implementation backing `Network.*` through `SessionManager.Default`.
 //
 // Threading: every entry-point assumes it is being called from the engine
 // thread inside a `with_world` window (the FFI side handles the
@@ -15,15 +14,16 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 
 namespace Acacia.Engine;
 
 /// <summary>
-/// A standalone networking session. Most games hold exactly one (accessed
-/// via the <see cref="Network"/> static facade); tools and integration tests
-/// that need multiple peers in-process create additional sessions with
-/// <see cref="NetSession.Create"/>.
+/// A managed networking session. Most games use the world-owned default view
+/// through <see cref="Network"/>. Sessions from <see cref="Create"/> own
+/// independent managed transports and reject native QUIC; use
+/// <see cref="CreateStandalone(string)"/> for an isolated native harness world.
 /// </summary>
 public sealed class NetSession : IDisposable
 {
@@ -35,8 +35,7 @@ public sealed class NetSession : IDisposable
     // wire is shared until the engine grows multi-resource support.
     // -----------------------------------------------------------------------
 
-    private static int _sessionCounter;
-    private readonly int _id;
+    private readonly bool _allowsNativeQuic;
     private bool _disposed;
 
     private bool _isServer;
@@ -44,12 +43,19 @@ public sealed class NetSession : IDisposable
     private bool _isHost;
     private INetBackend _backend;
     private bool _backendActive;
+    private bool _stopping;
     private ClientId _serverConnection = ClientId.None;
+    private string _lastErrorDetail = "";
+    private bool _lastErrorDetailTruncated;
+    private ulong _nativeGeneration;
+    private ulong _engineEventsDropped;
+    private ulong _managedEventsDropped;
 
     // W8.5 fix A2: when non-zero, this is the handle returned by
     // `acacia_net_standalone_create`; Dispose calls
     // `acacia_net_standalone_destroy` on it.
     private ulong _standaloneHandle;
+    private int _standaloneOwnerThreadId;
 
     private readonly HashSet<ClientId> _connections = new();
     private IReadOnlyCollection<ClientId>? _connectionsView;
@@ -70,6 +76,12 @@ public sealed class NetSession : IDisposable
     private readonly Dictionary<ulong, RawInbox> _inboxes = new();
     private readonly Dictionary<ulong, ChannelKind> _registeredSendTypes = new();
 
+    internal const int MaxLocalDeliveryCount = 1024;
+    internal const int MaxLocalDeliveryBytes = NetworkPayloadLimits.MaxApplicationPayloadBytes;
+    private readonly object _localDeliveryLock = new();
+    private readonly Queue<LocalIncoming> _localDeliveries = new();
+    private int _localDeliveryBytes;
+
     /// <summary>Raised once per accepted remote peer.</summary>
     public event Action<ClientId>? ClientConnected;
 
@@ -79,16 +91,32 @@ public sealed class NetSession : IDisposable
     /// <summary>Raised whenever the transport surface reports an error.</summary>
     public event Action<ClientId, NetError>? ConnectionError;
 
-    private NetSession()
+    private NetSession(bool allowsNativeQuic)
+        : this(
+            allowsNativeQuic ? new NativeNetBackend() : new ManagedWebSocketNetBackend(),
+            allowsNativeQuic)
     {
-        _id = Interlocked.Increment(ref _sessionCounter);
-        _backend = new NativeNetBackend();
     }
 
-    /// <summary>Construct a new session. Use this for multi-session scenarios.</summary>
+    internal NetSession(INetBackend backend, bool allowsNativeQuic = false)
+    {
+        ArgumentNullException.ThrowIfNull(backend);
+        _allowsNativeQuic = allowsNativeQuic;
+        _backend = backend;
+    }
+
+    /// <summary>
+    /// Construct an independent managed-transport session. Native QUIC is not
+    /// available from this factory because it belongs to an engine world.
+    /// </summary>
+    /// <remarks>
+    /// For isolated native QUIC peers in a harness, use
+    /// <see cref="CreateStandalone(string)"/> and drive each standalone world
+    /// on its owning engine thread.
+    /// </remarks>
     public static NetSession Create()
     {
-        var session = new NetSession();
+        var session = new NetSession(allowsNativeQuic: false);
         NetPump.Register(session);
         return session;
     }
@@ -96,16 +124,17 @@ public sealed class NetSession : IDisposable
     /// <summary>Constructs the implicit "default" session used by <see cref="Network"/>.</summary>
     internal static NetSession CreateDefault()
     {
-        var session = new NetSession();
+        var session = new NetSession(allowsNativeQuic: true);
         NetPump.Register(session);
         return session;
     }
 
     /// <summary>
-    /// W8.5 fix A2: bootstrap a self-contained session backed by a minimal
+    /// Bootstrap a self-contained session backed by a minimal
     /// in-proc <c>App + World</c> and <c>NetPlugin</c>. Intended for samples,
     /// harnesses, and integration tests that want to exercise the network
     /// surface *without* the full engine runtime hosting the world pointer.
+    /// This is the explicit native multi-peer harness path.
     /// </summary>
     /// <remarks>
     /// <para>Production games continue to drive the engine runtime; the runtime
@@ -121,38 +150,39 @@ public sealed class NetSession : IDisposable
     /// </remarks>
     public static NetSession CreateStandalone(string? listenAddress = null)
     {
-        var session = new NetSession();
+        if (listenAddress != null)
+            throw new ArgumentException(
+                "Standalone QUIC servers require NetworkServerOptions with an explicit identity.",
+                nameof(listenAddress));
+        var session = new NetSession(allowsNativeQuic: true);
         ulong handle = 0;
         unsafe
         {
             uint status;
-            if (listenAddress == null)
-            {
-                status = NativeMethods.acacia_net_standalone_create(
-                    mode: 0, addr_ptr: IntPtr.Zero, addr_len: 0, out_handle: (IntPtr)(&handle));
-            }
-            else
-            {
-                byte[] utf8 = RuntimeReferenceGuards.GetUtf8Bytes(listenAddress, nameof(listenAddress));
-                fixed (byte* ptr = utf8)
-                {
-                    status = NativeMethods.acacia_net_standalone_create(
-                        mode: 1, addr_ptr: (IntPtr)ptr, addr_len: utf8.Length,
-                        out_handle: (IntPtr)(&handle));
-                }
-            }
+            status = NativeMethods.acacia_net_standalone_create(
+                mode: 0, addr_ptr: IntPtr.Zero, addr_len: 0, out_handle: (IntPtr)(&handle));
             NetStatus.ThrowIfError(status, "acacia_net_standalone_create");
         }
         session._standaloneHandle = handle;
-        if (listenAddress != null)
-        {
-            lock (session._stateLock)
-            {
-                session._isServer = true;
-            }
-        }
+        session._standaloneOwnerThreadId = Environment.CurrentManagedThreadId;
         NetPump.Register(session);
         return session;
+    }
+
+    public static NetSession CreateStandalone(NetworkServerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        NetSession session = CreateStandalone();
+        try
+        {
+            session.StartServer(options);
+            return session;
+        }
+        catch
+        {
+            session.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -167,7 +197,7 @@ public sealed class NetSession : IDisposable
         if (_standaloneHandle != 0)
         {
             uint status = NativeMethods.acacia_net_standalone_tick(_standaloneHandle);
-            if (status != 0) NetStatus.ConsumeAndIgnoreLastError();
+            NetStatus.ThrowIfError(status, "acacia_net_standalone_tick");
         }
         _backend.Tick();
         // After the App update, drain the C# managed pumps (events + inboxes).
@@ -187,19 +217,24 @@ public sealed class NetSession : IDisposable
 #if ACACIA_BROWSER
         throw new PlatformNotSupportedException("Browser builds cannot start a network server.");
 #endif
-        UseBackend(options.Transport);
-        RebindBackendRegistrations();
-        _backend.Listen(options);
-        lock (_stateLock)
+        EnsureInactiveForStart();
+        try
         {
-            _backendActive = true;
-            _isServer = true;
-            _isHost = _isHost || _isClient;
+            UseBackend(options.Transport);
+            RebindBackendRegistrations();
+            _backend.Listen(options);
+            lock (_stateLock)
+            {
+                _backendActive = true;
+                _isServer = true;
+            }
+            SetCachedLocalClientId(0);
         }
-        // W10 fix #10: a server has no peer link to itself, so the local
-        // id is ClientId.None (0). Cache it directly so the hot
-        // NetworkIdentity.IsOwner path skips the FFI entirely.
-        SetCachedLocalClientId(0);
+        catch
+        {
+            ResetAfterStartFailure();
+            throw;
+        }
     }
 
     /// <summary>Connect to a server using an explicit transport endpoint.</summary>
@@ -207,39 +242,71 @@ public sealed class NetSession : IDisposable
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(options);
-        UseBackend(options.Endpoint.Transport);
-        RebindBackendRegistrations();
-        // W10 fix #10: clear the cache before the connect handshake; the
-        // Connected event will populate the real id once it lands.
-        SetCachedLocalClientId(-1);
-        ClientId upstream = _backend.Connect(options);
-        lock (_stateLock)
+        EnsureInactiveForStart();
+        try
         {
-            _backendActive = true;
-            _serverConnection = upstream;
-            _isClient = true;
-            _isHost = _isHost || _isServer;
+            UseBackend(options.Endpoint.Transport);
+            RebindBackendRegistrations();
+            SetCachedLocalClientId(-1);
+            ClientId upstream = _backend.Connect(options);
+            lock (_stateLock)
+            {
+                _backendActive = true;
+                _serverConnection = upstream;
+                _isClient = true;
+            }
+        }
+        catch
+        {
+            ResetAfterStartFailure();
+            throw;
         }
     }
 
     /// <summary>Start as host using an explicit server transport.</summary>
     public void StartHost(NetworkServerOptions options)
     {
+        ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(options);
 #if ACACIA_BROWSER
         throw new PlatformNotSupportedException("Browser builds cannot start a network host.");
 #endif
-        StartServer(options);
-        NetworkEndpoint endpoint = options.Transport switch
+        EnsureInactiveForStart();
+        try
         {
-            NetworkTransportKind.Quic => NetworkEndpoint.Quic("127.0.0.1", options.Port),
-            NetworkTransportKind.WebSocket => NetworkEndpoint.WebSocket("127.0.0.1", options.Port, options.Path, options.Secure),
-            _ => throw new NotSupportedException($"Network transport {options.Transport} does not support host mode."),
-        };
-        StartClient(new NetworkClientOptions { Endpoint = endpoint });
-        lock (_stateLock)
+            UseBackend(options.Transport);
+            RebindBackendRegistrations();
+            if (options.Transport == NetworkTransportKind.Quic)
+            {
+                if (_backend is not NativeNetBackend nativeBackend)
+                    throw new InvalidOperationException("Native QUIC backend is unavailable.");
+                nativeBackend.Host(options);
+            }
+            else if (options.Transport == NetworkTransportKind.WebSocket)
+            {
+                // A host owns the server role locally. Dialing its public
+                // listener creates a fake peer and makes local delivery depend
+                // on a socket handshake, so managed WebSocket hosts listen only.
+                _backend.Listen(options);
+            }
+            else
+            {
+                throw new NotSupportedException($"Network transport {options.Transport} does not support host mode.");
+            }
+            lock (_stateLock)
+            {
+                _backendActive = true;
+                _isServer = true;
+                _isClient = true;
+                _isHost = true;
+                _serverConnection = ClientId.None;
+            }
+            SetCachedLocalClientId(0);
+        }
+        catch
         {
-            _isHost = true;
+            ResetAfterStartFailure();
+            throw;
         }
     }
 
@@ -250,8 +317,23 @@ public sealed class NetSession : IDisposable
         ClientId[] toClose;
         lock (_stateLock)
         {
+            if (!_backendActive
+                && !_isServer
+                && !_isClient
+                && _connections.Count == 0
+                && !_stopping)
+            {
+                return;
+            }
+            _stopping = true;
             toClose = new ClientId[_connections.Count];
             _connections.CopyTo(toClose);
+        }
+        foreach (var c in toClose)
+            _backend.Disconnect(c);
+        _backend.Stop();
+        lock (_stateLock)
+        {
             _connections.Clear();
             _connectionsView = null;
             _serverConnection = ClientId.None;
@@ -259,15 +341,47 @@ public sealed class NetSession : IDisposable
             _isServer = false;
             _isClient = false;
             _isHost = false;
+            _stopping = false;
         }
-        // W10 fix #10: invalidate the cached local id; a subsequent
-        // session restart re-establishes it from the lifecycle events.
+        ClearLocalDeliveries();
         SetCachedLocalClientId(-1);
-        foreach (var c in toClose)
+    }
+
+    private void EnsureInactiveForStart()
+    {
+        lock (_stateLock)
         {
-            _backend.Disconnect(c);
+            if (_backendActive || _stopping || _isServer || _isClient || _connections.Count != 0)
+                throw new InvalidOperationException("Network session is already active. Stop it before starting another role.");
         }
-        _backend.Stop();
+    }
+
+    private void ResetAfterStartFailure()
+    {
+        bool stopped = true;
+        try
+        {
+            _backend.Stop();
+        }
+        catch
+        {
+            // The start call already owns the actionable exception. Cleanup is
+            // best-effort because the unchanged FFI has no rollback primitive.
+            stopped = false;
+        }
+        lock (_stateLock)
+        {
+            _connections.Clear();
+            _connectionsView = null;
+            _serverConnection = ClientId.None;
+            _backendActive = !stopped;
+            _stopping = !stopped;
+            _isServer = false;
+            _isClient = false;
+            _isHost = false;
+        }
+        ClearLocalDeliveries();
+        SetCachedLocalClientId(-1);
     }
 
     // -----------------------------------------------------------------------
@@ -298,6 +412,50 @@ public sealed class NetSession : IDisposable
         }
     }
 
+    public bool IsStopping
+    {
+        get
+        {
+            lock (_stateLock) return _stopping;
+        }
+    }
+
+    /// <summary>Detail carried by the most recently observed transport error.</summary>
+    public string LastErrorDetail
+    {
+        get
+        {
+            lock (_stateLock) return _lastErrorDetail;
+        }
+    }
+
+    /// <summary>Whether <see cref="LastErrorDetail"/> was truncated by the native ABI.</summary>
+    public bool LastErrorDetailTruncated
+    {
+        get
+        {
+            lock (_stateLock) return _lastErrorDetailTruncated;
+        }
+    }
+
+    /// <summary>Lifecycle events dropped from the engine-facing bounded queue.</summary>
+    public ulong EngineEventsDropped
+    {
+        get
+        {
+            lock (_stateLock) return _engineEventsDropped;
+        }
+    }
+
+    /// <summary>Lifecycle events dropped from the managed-facing bounded queue.</summary>
+    public ulong ManagedEventsDropped
+    {
+        get
+        {
+            lock (_stateLock) return _managedEventsDropped;
+        }
+    }
+
     /// <summary>Snapshot of currently-known connections.</summary>
     public IReadOnlyCollection<ClientId> Connections
     {
@@ -320,8 +478,8 @@ public sealed class NetSession : IDisposable
     // tick the FFI cost dominated. The session now caches the value and
     // invalidates it from a small set of lifecycle hooks:
     //   * `StartServer` succeeds  -> set to ClientId.None (servers have no peer link to themselves)
-    //   * `StartClient` is called -> clear to "unknown"; Connected event will populate
-    //   * Connected event         -> set to the connection id (local-loopback client side)
+    //   * `StartClient` is called -> clear to "unknown"; the authority handshake will populate
+    //   * Connected event         -> keep unknown until the authority handshake arrives
     //   * Disconnected event      -> clear to "unknown"
     //   * Stop / Dispose          -> clear to "unknown"
     // -----------------------------------------------------------------------
@@ -346,7 +504,11 @@ public sealed class NetSession : IDisposable
                 if (snapshot >= 0) return new ClientId((ulong)snapshot);
 
                 ClientId local = _backend.LocalClientId;
-                Interlocked.Exchange(ref _cachedLocalClientId, (long)local.Raw);
+                bool awaitingAuthority;
+                lock (_stateLock)
+                    awaitingAuthority = _backendActive && _isClient && !_isServer;
+                if (local.IsValid || !awaitingAuthority)
+                    Interlocked.Exchange(ref _cachedLocalClientId, (long)local.Raw);
                 return local;
             }
         }
@@ -507,8 +669,16 @@ public sealed class NetSession : IDisposable
         if (!_backendActive && _standaloneHandle == 0)
             return;
         Span<FfiNetEvent> small = stackalloc FfiNetEvent[16];
-        int written = _backend.DrainEvents(small);
-        DispatchEvents(small[..written]);
+        int total = 0;
+        int written;
+        do
+        {
+            written = _backend.DrainEvents(small);
+            DispatchEvents(small[..written]);
+            total += written;
+        }
+        while (written == small.Length && total < 4096);
+        ObserveSessionStatus();
     }
 
     internal void DrainInboxes()
@@ -520,15 +690,22 @@ public sealed class NetSession : IDisposable
         RawInbox[] snapshot;
         lock (_inboxes)
         {
-            if (_inboxes.Count == 0) return;
-            snapshot = new RawInbox[_inboxes.Count];
-            _inboxes.Values.CopyTo(snapshot, 0);
+            if (_inboxes.Count == 0)
+            {
+                snapshot = Array.Empty<RawInbox>();
+            }
+            else
+            {
+                snapshot = new RawInbox[_inboxes.Count];
+                _inboxes.Values.CopyTo(snapshot, 0);
+            }
         }
 
         foreach (var inbox in snapshot)
         {
             inbox.DrainAndDispatch();
         }
+        DrainLocalDeliveries();
     }
 
     // -----------------------------------------------------------------------
@@ -551,19 +728,14 @@ public sealed class NetSession : IDisposable
                             _connectionsView = null;
                             isClientRole = _isClient && !_isServer;
                         }
-                        // W10 fix #10: when this session is acting as a
-                        // client (and only a client), the Connected event
-                        // is the upstream server-link materializing -- the
-                        // FFI's `local_client_id` will return `ev.Conn`
-                        // from this moment forward. Cache it directly to
-                        // skip the FFI on subsequent IsOwner checks.
-                        // For hosts (server+client in one process) and
-                        // pure servers, we leave the cache alone; the
-                        // FFI is authoritative.
+                        // The connected id is an endpoint-local transport
+                        // handle, not the identity allocated by the server.
+                        // Keep the client cache unknown until the backend's
+                        // authority handshake supplies that separate id.
                         if (isClientRole)
                         {
                             _serverConnection = client;
-                            SetCachedLocalClientId((long)ev.Conn);
+                            SetCachedLocalClientId(-1);
                         }
                         ClientConnected?.Invoke(client);
                         break;
@@ -572,13 +744,20 @@ public sealed class NetSession : IDisposable
                     {
                         var client = new ClientId(ev.Conn);
                         bool clearLocal;
+                        bool upstreamDisconnected;
                         lock (_stateLock)
                         {
                             _connections.Remove(client);
                             _connectionsView = null;
                             clearLocal = _isClient && !_isServer;
+                            upstreamDisconnected = clearLocal && _serverConnection == client;
                             if (_serverConnection == client)
                                 _serverConnection = ClientId.None;
+                            if (upstreamDisconnected)
+                            {
+                                _isClient = false;
+                                _isHost = false;
+                            }
                         }
                         // W10 fix #10: client-side disconnect means the
                         // local-loopback link dropped; clear the cache
@@ -587,20 +766,165 @@ public sealed class NetSession : IDisposable
                         {
                             SetCachedLocalClientId(-1);
                         }
+                        if (upstreamDisconnected)
+                            StopBackendAfterClientTerminalEvent();
                         ClientDisconnected?.Invoke(client, DecodeDisconnect(ev.DisconnectReason));
                         break;
                     }
                 case 2: // Error
                     {
                         var client = ev.HasConn != 0 ? new ClientId(ev.Conn) : ClientId.None;
-                        // The FFI sets the last-error text on the buffer
-                        // immediately before yielding each Error event. Reading
-                        // it (and clearing) here lets handlers surface it.
-                        NetStatus.ConsumeAndIgnoreLastError();
+                        SetLastErrorDetail(DecodeEventDetail(ev), ev.DetailTruncated != 0);
+                        ResetClientRoleAfterError(client);
                         ConnectionError?.Invoke(client, NetError.Transport);
                         break;
                     }
             }
+        }
+    }
+
+    private void ObserveSessionStatus()
+    {
+        if (_backend.Kind != NetworkTransportKind.Quic)
+        {
+            ObserveManagedBackendStatus();
+            return;
+        }
+
+        FfiSessionStatus status = default;
+        unsafe
+        {
+            uint result = NativeMethods.acacia_net_session_status((IntPtr)(&status));
+            if (result != 0)
+            {
+                NetStatus.ConsumeAndIgnoreLastError();
+                return;
+            }
+        }
+
+        ulong newlyDropped;
+        bool refreshConnections;
+        lock (_stateLock)
+        {
+            bool generationChanged = status.Generation != _nativeGeneration;
+            newlyDropped = generationChanged || status.FfiEventsDropped < _managedEventsDropped
+                ? status.FfiEventsDropped
+                : status.FfiEventsDropped - _managedEventsDropped;
+            refreshConnections = newlyDropped != 0;
+            _nativeGeneration = status.Generation;
+            _engineEventsDropped = status.EngineEventsDropped;
+            _managedEventsDropped = status.FfiEventsDropped;
+
+            if (status.State == 0)
+            {
+                _backendActive = false;
+                _isServer = false;
+                _isClient = false;
+                _isHost = false;
+                _serverConnection = ClientId.None;
+                refreshConnections = _connections.Count != 0;
+            }
+        }
+
+        if (refreshConnections)
+            ReconcileConnections(_backend.ConnectionsSnapshot());
+        if (newlyDropped == 0)
+            return;
+
+        string detail = $"Managed network event polling dropped {newlyDropped} oldest lifecycle event(s).";
+        SetLastErrorDetail(detail, truncated: false);
+        ConnectionError?.Invoke(ClientId.None, NetError.Backpressure);
+    }
+
+    private void ObserveManagedBackendStatus()
+    {
+        ulong dropped = _backend.DroppedEventCount;
+        ulong newlyDropped;
+        lock (_stateLock)
+        {
+            newlyDropped = dropped < _managedEventsDropped
+                ? dropped
+                : dropped - _managedEventsDropped;
+            _managedEventsDropped = dropped;
+            _engineEventsDropped = 0;
+        }
+        if (newlyDropped == 0)
+            return;
+
+        ReconcileConnections(_backend.ConnectionsSnapshot());
+        string detail = $"Managed WebSocket event queue dropped {newlyDropped} newest lifecycle event(s); connection state was reconciled.";
+        SetLastErrorDetail(detail, truncated: false);
+        ConnectionError?.Invoke(ClientId.None, NetError.Backpressure);
+    }
+
+    private void ReconcileConnections(IReadOnlyCollection<ClientId> connections)
+    {
+        lock (_stateLock)
+        {
+            _connections.Clear();
+            foreach (ClientId connection in connections)
+                _connections.Add(connection);
+            _connectionsView = null;
+        }
+    }
+
+    private void SetLastErrorDetail(string detail, bool truncated)
+    {
+        lock (_stateLock)
+        {
+            _lastErrorDetail = detail;
+            _lastErrorDetailTruncated = truncated;
+        }
+    }
+
+    private static unsafe string DecodeEventDetail(FfiNetEvent ev)
+    {
+        int length = Math.Min(ev.DetailLen, (ushort)240);
+        if (length == 0)
+            return "";
+        byte* detail = ev.Detail;
+        return Encoding.UTF8.GetString(detail, length);
+    }
+
+    private void ResetClientRoleAfterError(ClientId client)
+    {
+        bool resetLocalId = false;
+        lock (_stateLock)
+        {
+            if (!_isClient || !_serverConnection.IsValid || _serverConnection != client)
+                return;
+            _connections.Remove(client);
+            _connectionsView = null;
+            _serverConnection = ClientId.None;
+            _isClient = false;
+            _isHost = false;
+            resetLocalId = !_isServer;
+        }
+        if (resetLocalId)
+        {
+            SetCachedLocalClientId(-1);
+            StopBackendAfterClientTerminalEvent();
+        }
+    }
+
+    private void StopBackendAfterClientTerminalEvent()
+    {
+        lock (_stateLock)
+            _stopping = true;
+        try
+        {
+            _backend.Stop();
+        }
+        catch
+        {
+            // Keep the backend visible and stopping so the public Stop method
+            // can retry cleanup without obscuring the terminal event.
+            return;
+        }
+        lock (_stateLock)
+        {
+            _backendActive = false;
+            _stopping = false;
         }
     }
 
@@ -616,9 +940,16 @@ public sealed class NetSession : IDisposable
     private void SendBytesToServer(ulong typeId, ChannelKind channel, byte[] payload, int len)
     {
         ClientId target;
+        bool localHost;
         lock (_stateLock)
         {
             target = _serverConnection;
+            localHost = _isHost;
+        }
+        if (localHost)
+        {
+            QueueLocalDelivery(typeId, payload.AsSpan(0, len));
+            return;
         }
         if (!target.IsValid)
         {
@@ -630,12 +961,80 @@ public sealed class NetSession : IDisposable
 
     private void SendBytesUnit(ClientId target, ulong typeId, ChannelKind channel, byte[] payload, int len)
     {
+        if (!target.IsValid && IsHost)
+        {
+            QueueLocalDelivery(typeId, payload.AsSpan(0, len));
+            return;
+        }
         _backend.SendBytes(target, typeId, channel, payload.AsSpan(0, len));
     }
 
     private void BroadcastBytes(ulong typeId, ChannelKind channel, byte[] payload, int len)
     {
-        _backend.BroadcastBytes(typeId, channel, payload.AsSpan(0, len));
+        ReadOnlySpan<byte> encoded = payload.AsSpan(0, len);
+        _backend.BroadcastBytes(typeId, channel, encoded);
+        if (IsHost)
+            QueueLocalDelivery(typeId, encoded);
+    }
+
+    private void QueueLocalDelivery(ulong typeId, ReadOnlySpan<byte> payload)
+    {
+        if (payload.Length > MaxLocalDeliveryBytes)
+            throw new NetException("Local network payload exceeds the application payload limit.", NetError.FrameTooLarge);
+
+        byte[] owned = payload.ToArray();
+        lock (_localDeliveryLock)
+        {
+            if (_localDeliveries.Count >= MaxLocalDeliveryCount
+                || owned.Length > MaxLocalDeliveryBytes - _localDeliveryBytes)
+            {
+                throw new NetException("Host-local network delivery queue is full.", NetError.Backpressure);
+            }
+            _localDeliveries.Enqueue(new LocalIncoming(typeId, owned));
+            _localDeliveryBytes += owned.Length;
+        }
+    }
+
+    private void DrainLocalDeliveries()
+    {
+        LocalIncoming[] pending;
+        lock (_localDeliveryLock)
+        {
+            if (_localDeliveries.Count == 0)
+                return;
+            pending = _localDeliveries.ToArray();
+            _localDeliveries.Clear();
+            _localDeliveryBytes = 0;
+        }
+
+        foreach (LocalIncoming incoming in pending)
+            DispatchLocal(incoming.TypeId, incoming.Payload);
+    }
+
+    private void DispatchLocal(ulong typeId, ReadOnlySpan<byte> payload)
+    {
+        RawInbox? inbox;
+        lock (_inboxes)
+            _inboxes.TryGetValue(typeId, out inbox);
+        inbox?.DispatchLocal(payload);
+    }
+
+    private void ClearLocalDeliveries()
+    {
+        lock (_localDeliveryLock)
+        {
+            _localDeliveries.Clear();
+            _localDeliveryBytes = 0;
+        }
+    }
+
+    internal int PendingLocalDeliveryCount
+    {
+        get
+        {
+            lock (_localDeliveryLock)
+                return _localDeliveries.Count;
+        }
     }
 
     private void EnsureSendRegistered(ulong typeId, ChannelKind channel)
@@ -658,6 +1057,11 @@ public sealed class NetSession : IDisposable
     {
         if (transport == NetworkTransportKind.Unspecified)
             throw new ArgumentException("Network transport must be explicit.", nameof(transport));
+        if (transport == NetworkTransportKind.Quic && !_allowsNativeQuic)
+        {
+            throw new InvalidOperationException(
+                "Native QUIC belongs to the engine world's default session. Use Network.* in a game or NetSession.CreateStandalone() in an isolated harness.");
+        }
 #if ACACIA_BROWSER
         if (transport is NetworkTransportKind.Quic or NetworkTransportKind.Loopback)
             throw new PlatformNotSupportedException($"Browser builds do not support {transport} networking.");
@@ -709,7 +1113,10 @@ public sealed class NetSession : IDisposable
         try
         {
             EnsureSendRegistered(typeId, channel);
-            _backend.SendBytes(targetClient, typeId, channel, payload);
+            if (!targetClient.IsValid && IsHost)
+                QueueLocalDelivery(typeId, payload);
+            else
+                _backend.SendBytes(targetClient, typeId, channel, payload);
             return (uint)NetError.None;
         }
         catch (NetException ex)
@@ -725,6 +1132,8 @@ public sealed class NetSession : IDisposable
         {
             EnsureSendRegistered(typeId, channel);
             _backend.BroadcastBytes(typeId, channel, payload);
+            if (IsHost)
+                QueueLocalDelivery(typeId, payload);
             return (uint)NetError.None;
         }
         catch (NetException ex)
@@ -736,7 +1145,45 @@ public sealed class NetSession : IDisposable
     public uint SendRpcRaw(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload)
     {
         ThrowIfDisposed();
-        return _backend.RpcSend(typeId, targetKind, targetConn, payload);
+        try
+        {
+            bool isHost;
+            bool isClient;
+            ClientId serverConnection;
+            lock (_stateLock)
+            {
+                isHost = _isHost;
+                isClient = _isClient;
+                serverConnection = _serverConnection;
+            }
+
+            switch (targetKind)
+            {
+                case 0: // FFI Single; also the generated ServerRpc route.
+                    if (targetConn == 0)
+                    {
+                        if (isHost)
+                        {
+                            QueueLocalDelivery(typeId, payload);
+                            return (uint)NetError.None;
+                        }
+                        if (isClient && serverConnection.IsValid)
+                            targetConn = serverConnection.Raw;
+                    }
+                    return _backend.RpcSend(typeId, targetKind, targetConn, payload);
+                case 1: // FFI All.
+                    uint status = _backend.RpcSend(typeId, targetKind, targetConn, payload);
+                    if (status == 0 && isHost)
+                        QueueLocalDelivery(typeId, payload);
+                    return status;
+                default:
+                    return 4; // FFI InvalidArgument.
+            }
+        }
+        catch (NetException ex)
+        {
+            return (uint)ex.Error;
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -752,6 +1199,12 @@ public sealed class NetSession : IDisposable
     public void Dispose()
     {
         if (_disposed) return;
+        if (_standaloneHandle != 0
+            && Environment.CurrentManagedThreadId != _standaloneOwnerThreadId)
+        {
+            throw new InvalidOperationException(
+                "Standalone network sessions must be disposed on the thread that created them.");
+        }
         try
         {
             // W8.5 fix A10: drive a graceful close on every known connection
@@ -765,7 +1218,6 @@ public sealed class NetSession : IDisposable
         {
             // Best-effort.
         }
-        _disposed = true;
         // W8.5 fix A2: tear down the standalone runtime if we installed one.
         if (_standaloneHandle != 0)
         {
@@ -780,16 +1232,12 @@ public sealed class NetSession : IDisposable
             // the FFI currently knows about and issue a graceful disconnect
             // on each.
             try { DrainPendingForDispose(); } catch { /* best-effort */ }
-            try
-            {
-                _ = NativeMethods.acacia_net_standalone_destroy(_standaloneHandle);
-            }
-            catch
-            {
-                // Best-effort; ignore loader/teardown errors.
-            }
+            uint status = NativeMethods.acacia_net_standalone_destroy(_standaloneHandle);
+            NetStatus.ThrowIfError(status, "acacia_net_standalone_destroy");
             _standaloneHandle = 0;
+            _standaloneOwnerThreadId = 0;
         }
+        _disposed = true;
         _backend.Dispose();
         NetPump.Unregister(this);
         ClientConnected = null;
@@ -906,6 +1354,8 @@ public sealed class NetSession : IDisposable
     /// Per-type-id inbox. Tracks the registered channel kind and the list of
     /// typed dispatchers waiting to consume frames.
     /// </summary>
+    private readonly record struct LocalIncoming(ulong TypeId, byte[] Payload);
+
     internal sealed class RawInbox
     {
         private readonly NetSession _session;
@@ -945,28 +1395,48 @@ public sealed class NetSession : IDisposable
         public void DrainAndDispatch()
         {
             // Probe length first so we don't allocate when idle.
-            int len = 0;
-            len = _session._backend.InboxLen(_typeId);
+            int len = _session._backend.InboxLen(_typeId);
             if (len <= 0) return;
 
             // Pull up to `len` records. Use a managed buffer; the payload
-            // pool sizes itself to a generous initial allocation and the
-            // FFI partial-drain protocol means we'll never overrun.
+            // pool accounts for the next queued record's exact size. The
+            // retry handles a record arriving between the probes without
+            // allowing an oversized record to remain at the head forever.
             int recordCap = len;
-            int payloadCap = Math.Max(2048, recordCap * 256);
+            int nextPayloadLen = ValidatePayloadLen(
+                _session._backend.InboxNextPayloadLen(_typeId));
+            long estimatedPayloadCap = Math.Max(2048L, (long)recordCap * 256L);
+            int payloadCap = (int)Math.Min(
+                NetworkPayloadLimits.MaxApplicationPayloadBytes,
+                estimatedPayloadCap);
+            payloadCap = Math.Max(payloadCap, nextPayloadLen);
             var records = ArrayPool<FfiRawIncoming>.Shared.Rent(recordCap);
-            var payload = ArrayPool<byte>.Shared.Rent(payloadCap);
+            byte[] payload = ArrayPool<byte>.Shared.Rent(payloadCap);
             try
             {
                 int payloadUsed = 0;
-                int written = _session._backend.DrainInbox(
-                    _typeId,
-                    records,
-                    recordCap,
-                    payload,
-                    payload.Length,
-                    out payloadUsed);
-                if (written <= 0) return;
+                int written;
+                while (true)
+                {
+                    written = _session._backend.DrainInbox(
+                        _typeId,
+                        records,
+                        recordCap,
+                        payload,
+                        payload.Length,
+                        out payloadUsed);
+                    if (written > 0)
+                        break;
+
+                    int required = ValidatePayloadLen(
+                        _session._backend.InboxNextPayloadLen(_typeId));
+                    if (required <= payload.Length)
+                        return;
+
+                    byte[] larger = ArrayPool<byte>.Shared.Rent(required);
+                    ArrayPool<byte>.Shared.Return(payload);
+                    payload = larger;
+                }
 
                 // Snapshot dispatchers under lock; the handlers can mutate
                 // subscriptions while running.
@@ -994,6 +1464,27 @@ public sealed class NetSession : IDisposable
                 ArrayPool<FfiRawIncoming>.Shared.Return(records);
                 ArrayPool<byte>.Shared.Return(payload);
             }
+        }
+
+        private static int ValidatePayloadLen(int payloadLen)
+        {
+            if (payloadLen < 0
+                || payloadLen > NetworkPayloadLimits.MaxApplicationPayloadBytes)
+            {
+                throw new NetException(
+                    "Network inbox payload exceeds the application payload limit.",
+                    NetError.FrameTooLarge);
+            }
+            return payloadLen;
+        }
+
+        public void DispatchLocal(ReadOnlySpan<byte> payload)
+        {
+            IRawDispatcher[] snapshot;
+            lock (_lock)
+                snapshot = _dispatchers.ToArray();
+            for (int i = 0; i < snapshot.Length; i++)
+                snapshot[i].Dispatch(ClientId.None, payload);
         }
     }
 
