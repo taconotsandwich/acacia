@@ -720,6 +720,32 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(180)),
         Step::command(
+            "scripting-ffi 2D-only physics build",
+            "cargo",
+            vec![
+                "build",
+                "-p",
+                "acacia-scripting-ffi",
+                "--no-default-features",
+                "--features",
+                "acacia-physics2d",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "scripting-ffi 3D-only physics build",
+            "cargo",
+            vec![
+                "build",
+                "-p",
+                "acacia-scripting-ffi",
+                "--no-default-features",
+                "--features",
+                "acacia-physics3d",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
             "runtime wasm32 featureless check",
             "cargo",
             vec![

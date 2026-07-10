@@ -524,6 +524,25 @@ fn physics_tier_gates_all_four_backend_crates() {
 }
 
 #[test]
+fn feature_isolation_builds_single_dimension_physics_ffi() {
+    let steps = feature_isolation_steps();
+    for feature in ["acacia-physics2d", "acacia-physics3d"] {
+        assert!(
+            steps.iter().any(|step| step.args
+                == vec![
+                    "build",
+                    "-p",
+                    "acacia-scripting-ffi",
+                    "--no-default-features",
+                    "--features",
+                    feature,
+                ]),
+            "feature isolation missing single-dimension scripting-ffi build for {feature}"
+        );
+    }
+}
+
+#[test]
 fn tilemap_collision_integration_runs_with_physics_feature_enabled() {
     let collision = tilemap_steps()
         .into_iter()
