@@ -514,6 +514,10 @@ impl PhysicsBackend3D for RapierBackend3D {
         }
     }
 
+    fn remove_collider(&mut self, entity: Entity) {
+        RapierBackend3D::remove_collider(self, entity);
+    }
+
     fn cleanup_dead(&mut self, alive: &mut dyn Iterator<Item = Entity>) {
         self.cleanup_dead_with_alive(alive);
     }
@@ -532,6 +536,18 @@ impl PhysicsBackend3D for RapierBackend3D {
 
     fn body_count(&self) -> usize {
         self.entity_to_body.len()
+    }
+
+    fn collider_count(&self) -> usize {
+        RapierBackend3D::collider_count(self)
+    }
+
+    fn joint_count(&self) -> usize {
+        RapierBackend3D::joint_count(self)
+    }
+
+    fn tracked_entities(&self) -> Vec<Entity> {
+        RapierBackend3D::tracked_entities(self)
     }
 
     fn get_velocity(&self, entity: Entity) -> Option<Vec3> {
@@ -718,6 +734,14 @@ impl PhysicsBackend3D for RapierBackend3D {
 
     fn drain_trigger_events(&mut self) -> Vec<TriggerEvent3D> {
         self.drain_trigger_events()
+    }
+
+    fn collision_events(&self) -> &[CollisionEvent3D] {
+        RapierBackend3D::collision_events(self)
+    }
+
+    fn trigger_events(&self) -> &[TriggerEvent3D] {
+        RapierBackend3D::trigger_events(self)
     }
 
     fn raycast(
@@ -1726,6 +1750,22 @@ mod tests {
             !world.pending_collision_events.is_empty(),
             "pending_collision_events should be accessible directly"
         );
+    }
+
+    #[test]
+    fn facade_preserves_neutral_world_observers() {
+        let mut world =
+            acacia_physics3d::PhysicsWorld3D::from_backend(Box::new(RapierBackend3D::new()));
+
+        assert_eq!(world.body_count(), 0);
+        assert_eq!(world.collider_count(), 0);
+        assert_eq!(world.joint_count(), 0);
+        assert!(world.tracked_entities().is_empty());
+        assert!(world.collision_events().is_empty());
+        assert!(world.trigger_events().is_empty());
+
+        world.remove_collider(Entity::new(1, 1));
+        assert_eq!(world.collider_count(), 0);
     }
 
     #[test]

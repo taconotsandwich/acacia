@@ -73,6 +73,9 @@ pub trait PhysicsBackend3D: Send + Sync {
     /// active pairs involving the entity.
     fn remove_body(&mut self, entity: Entity);
 
+    /// Remove a collider without removing its parent body.
+    fn remove_collider(&mut self, entity: Entity);
+
     /// Remove every tracked body whose entity is not present in `alive`.
     fn cleanup_dead(&mut self, alive: &mut dyn Iterator<Item = Entity>);
 
@@ -87,6 +90,15 @@ pub trait PhysicsBackend3D: Send + Sync {
 
     /// Number of tracked rigid bodies.
     fn body_count(&self) -> usize;
+
+    /// Number of tracked colliders.
+    fn collider_count(&self) -> usize;
+
+    /// Number of tracked joints.
+    fn joint_count(&self) -> usize;
+
+    /// Every entity currently tracked as a rigid body.
+    fn tracked_entities(&self) -> Vec<Entity>;
 
     /// Linear velocity of a body.
     fn get_velocity(&self, entity: Entity) -> Option<Vec3>;
@@ -146,6 +158,12 @@ pub trait PhysicsBackend3D: Send + Sync {
 
     /// Drain pending trigger events since the last call.
     fn drain_trigger_events(&mut self) -> Vec<TriggerEvent3D>;
+
+    /// Pending collision events without draining them.
+    fn collision_events(&self) -> &[CollisionEvent3D];
+
+    /// Pending trigger events without draining them.
+    fn trigger_events(&self) -> &[TriggerEvent3D];
 
     /// Cast a ray and return the first hit.
     fn raycast(

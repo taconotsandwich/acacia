@@ -101,6 +101,11 @@ impl PhysicsWorld3D {
         self.backend.remove_body(entity);
     }
 
+    /// Remove a collider without removing its parent body.
+    pub fn remove_collider(&mut self, entity: Entity) {
+        self.backend.remove_collider(entity);
+    }
+
     /// Remove every tracked body whose entity is not present in `alive`.
     pub fn cleanup_dead(&mut self, alive: &mut dyn Iterator<Item = Entity>) {
         self.backend.cleanup_dead(alive);
@@ -124,6 +129,21 @@ impl PhysicsWorld3D {
     /// Number of tracked rigid bodies.
     pub fn body_count(&self) -> usize {
         self.backend.body_count()
+    }
+
+    /// Number of tracked colliders.
+    pub fn collider_count(&self) -> usize {
+        self.backend.collider_count()
+    }
+
+    /// Number of tracked joints.
+    pub fn joint_count(&self) -> usize {
+        self.backend.joint_count()
+    }
+
+    /// Every entity currently tracked as a rigid body.
+    pub fn tracked_entities(&self) -> Vec<Entity> {
+        self.backend.tracked_entities()
     }
 
     /// Linear velocity of a body.
@@ -227,6 +247,16 @@ impl PhysicsWorld3D {
     /// Drain and return all pending trigger events since the last call.
     pub fn drain_trigger_events(&mut self) -> Vec<TriggerEvent3D> {
         self.backend.drain_trigger_events()
+    }
+
+    /// Return pending collision events without draining them.
+    pub fn collision_events(&self) -> &[CollisionEvent3D] {
+        self.backend.collision_events()
+    }
+
+    /// Return pending trigger events without draining them.
+    pub fn trigger_events(&self) -> &[TriggerEvent3D] {
+        self.backend.trigger_events()
     }
 
     /// Drain and return all pending joint broken events since the last call.
