@@ -2,11 +2,13 @@ use acacia_app::App;
 
 #[cfg(feature = "acacia-storage")]
 use crate::persistence::configure_persistence;
+#[cfg(feature = "acacia-render")]
+use crate::world_boot::apply_project_renderer_merge;
 use crate::{
     asset_data::{discover_data_dir, mount_asset_data},
     managed_scripts::{load_managed_scripts, load_native_plugins, register_static_native_plugins},
     pending_scripts::attach_pending_managed_scripts,
-    world_boot::{apply_project_renderer_merge, ensure_visible_world, load_startup_node},
+    world_boot::{ensure_visible_world, load_startup_node},
     RuntimeConfig,
 };
 
@@ -79,6 +81,14 @@ pub(crate) fn boot_project(app: &mut App) {
     // `DataBridge.GetCached`) and before the startup node / first frame. A
     // clean no-op when no renderer is configured for the active camera source;
     // a loud, fatal-looking error on mismatch/unknown feature.
+    //
+    // Only invoked when this binary has a renderer at all. Headless/server
+    // builds compile the render feature -- and with it the
+    // `acacia_render_pipeline_*` FFI exports -- out of the host entirely, so
+    // the managed apply entry would throw EntryPointNotFoundException at its
+    // first native call. There is no pipeline to merge onto; skipping is the
+    // clean no-op the merge already promises for renderer-less runs.
+    #[cfg(feature = "acacia-render")]
     apply_project_renderer_merge(&mut app.world, &config);
     load_startup_node(app, &data_dir, &config);
     attach_pending_managed_scripts(&mut app.world);

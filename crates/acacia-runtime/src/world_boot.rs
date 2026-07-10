@@ -86,7 +86,14 @@ pub(crate) fn load_startup_node_bytes(
 /// non-zero return the merge failed (unloadable renderer, unknown feature id,
 /// rendering-path mismatch, ...); the managed side already wrote the detail to
 /// stderr, and this surfaces it loudly at `error` level.
+///
+/// Boot only calls this when the `acacia-render` feature is compiled in
+/// (see `boot_project`): a renderer-less binary (headless/server) has no
+/// pipeline to merge onto, and the managed apply entry would call
+/// `acacia_render_pipeline_*` natives that were compiled out. The `dead_code`
+/// allowance covers those builds, where only the tests still exercise this.
 #[cfg(not(target_arch = "wasm32"))]
+#[cfg_attr(not(feature = "acacia-render"), allow(dead_code))]
 pub(crate) fn apply_project_renderer_merge(world: &mut acacia_ecs::World, config: &RuntimeConfig) {
     let Some(apply) = world
         .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
