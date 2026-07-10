@@ -47,6 +47,27 @@ internal static partial class NativeMethods
     internal static partial ulong acacia_world_structural_epoch();
 
     /// <summary>
+    /// Read the change stamp of one variable-size (dynamic) serialized field on a
+    /// script instance -- the cheap probe a woven string field polls before it
+    /// re-materialises the field's bytes into a <c>string</c>. Fills
+    /// <paramref name="outVersion"/> and returns <see cref="StatusCode.Ok"/>; an
+    /// attached script with no stored value for the field yields the reserved
+    /// <c>0</c> stamp. A non-Ok status (the node is dead, or the script is not
+    /// attached) leaves <paramref name="outVersion"/> unset and is surfaced as an
+    /// <see cref="EngineAccessException"/> like the blob accessors.
+    /// <paramref name="fieldNamePtr"/> is UTF-8 (not NUL-terminated) of
+    /// <paramref name="fieldNameLen"/> bytes.
+    /// </summary>
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_get_dynamic_field_version(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        out ulong outVersion);
+
+    /// <summary>
     /// Report an engine-access fatal (a script touched engine state it must not)
     /// to the native fatal channel. The native runtime records the violation and
     /// halts the world on the next dispatch step: editor play mode stops; a

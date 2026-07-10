@@ -26,8 +26,8 @@ pub fn retain_managed_pinvoke_exports() {
 }
 
 /// Retain the script field-blob accessor, the structural-epoch probe, the
-/// engine-access fatal channel, and the per-script overlay brackets used by
-/// the managed batched-dispatch loop.
+/// dynamic-field version probe, the engine-access fatal channel, and the
+/// per-script overlay brackets used by the managed batched-dispatch loop.
 ///
 /// These live in the unconditional `script` FFI module but are not yet described
 /// by the bindgen API model, so the generated retention list does not cover them.
@@ -39,6 +39,7 @@ fn retain_script_blob_exports() {
     extern "C" {
         fn acacia_script_get_blob_ptr();
         fn acacia_world_structural_epoch();
+        fn acacia_script_get_dynamic_field_version();
         fn acacia_script_report_engine_access_fatal();
         fn acacia_script_overlay_begin();
         fn acacia_script_overlay_end();
@@ -46,6 +47,9 @@ fn retain_script_blob_exports() {
     }
     retain_ffi_symbol(acacia_script_get_blob_ptr as *const () as usize);
     retain_ffi_symbol(acacia_world_structural_epoch as *const () as usize);
+    // The managed string-field cache polls this stamp before re-materialising a
+    // woven string; like the blob accessors it is not in the bindgen API model.
+    retain_ffi_symbol(acacia_script_get_dynamic_field_version as *const () as usize);
     retain_ffi_symbol(acacia_script_report_engine_access_fatal as *const () as usize);
     retain_ffi_symbol(acacia_script_overlay_begin as *const () as usize);
     retain_ffi_symbol(acacia_script_overlay_end as *const () as usize);

@@ -80,6 +80,17 @@ public class Tier1FieldWeaveTests
                 Assert.True(property!.CanRead, $"{type.Name}.{woven.Name} must be readable");
                 Assert.True(property.CanWrite, $"{type.Name}.{woven.Name} must be writable");
 
+                // A woven dynamic string (tag 13) has no fixed blob width: it is
+                // recorded as 0:0:13 because its value lives in native
+                // DynamicScriptFields keyed by name, so the offset/size width check
+                // below does not apply. The property-existence checks above still do.
+                if (woven.Tag == 13)
+                {
+                    Assert.Equal(0, woven.Size);
+                    Assert.Equal(0, woven.Offset);
+                    continue;
+                }
+
                 // The recorded size is the blob-storage width the accessors move. A
                 // value field's width is its property type. A reference field (asset
                 // tag 17, node/component tag 18) is a fixed 16-byte GUID slot whose
@@ -118,6 +129,14 @@ public class Tier1FieldWeaveTests
 
             foreach (var woven in ParseWovenTable(type))
             {
+                // Dynamic string fields (tag 13) are not fixed-blob fields, so they
+                // carry no repr(C) offset and are absent from the manifest's
+                // fixedFields — the offset reconstruction below is only over those.
+                if (woven.Tag == 13)
+                {
+                    continue;
+                }
+
                 Assert.True(perField!.TryGetValue(woven.Name, out var offset),
                     $"woven field {key}.{woven.Name} is absent from the manifest");
                 Assert.Equal(offset, woven.Offset);

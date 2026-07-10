@@ -2274,12 +2274,22 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>
+        /// Whether a dynamic (variable-size) serialized field is woven into a
+        /// native-storage-backed property rather than copy-synced. At this tier
+        /// that is exactly the scalar strings; arrays, lists, dictionaries and the
+        /// remaining dynamic scalars still round-trip through the sync closures and
+        /// the managed serializer.
+        /// </summary>
+        private static bool IsWovenDynamicField(SerializableFieldInfo field) => field.Category == "string";
+
+        /// <summary>
         /// The inline serializable fields the managed serializer must still persist:
-        /// everything except the fixed fields the weaver blob-backs. Every fixed
-        /// field — value tags 0..12 and the asset/node/component references (17/18) —
-        /// is now woven into a blob-backed property whose value lives in native ECS
-        /// storage and survives an ALC hot-reload there, so persisting it through
-        /// managed reflection would fight the authoritative blob.
+        /// everything except the fields the weaver backs elsewhere. Every fixed field
+        /// — value tags 0..12 and the asset/node/component references (17/18) — is
+        /// woven into a blob-backed property, and every scalar string into a native
+        /// DynamicScriptFields-backed property; both live in native ECS storage and
+        /// survive an ALC hot-reload there, so persisting them through managed
+        /// reflection would fight the authoritative native value.
         /// </summary>
         private static List<SerializableFieldInfo> GetPersistedInlineFields(BehaviourInfo b)
         {
@@ -2287,6 +2297,16 @@ namespace Acacia.SourceGenerator
             foreach (SyncFieldInfo field in b.SyncFields)
             {
                 wovenNames.Add(field.Name);
+            }
+
+            // A woven string field's value lives in native DynamicScriptFields and
+            // survives an ALC hot-reload there, so persisting it through the managed
+            // serializer would both fail to find a backing field and fight the
+            // authoritative native value on restore. Skip it like a fixed field.
+            foreach (SerializableFieldInfo field in b.DynamicFields)
+            {
+                if (IsWovenDynamicField(field))
+                    wovenNames.Add(field.Name);
             }
 
             List<SerializableFieldInfo> persisted = new List<SerializableFieldInfo>();
@@ -2302,15 +2322,28 @@ namespace Acacia.SourceGenerator
         private static string BuildSync(List<BehaviourInfo> behaviours)
         {
             // Every fixed field — value tags 0..12 and the asset/node/component
-            // references (17/18) — is woven into a blob-backed property, so the
-            // managed sync path copies nothing through the ECS blob. Only dynamic
-            // fields (strings and collections) still need the sync closures, and
-            // they are entity-keyed rather than blob-backed. A script with fixed
-            // fields but no dynamic fields therefore needs no sync registration.
+            // references (17/18) — is woven into a blob-backed property, and every
+            // scalar string is woven into a native-storage-backed property, so the
+            // managed sync path copies neither. Re-syncing a woven string every
+            // frame would in fact defeat its read cache: the sync setter would
+            // advance the field's change stamp on every tick. Only the remaining
+            // dynamic fields (collections and non-string scalars) need the sync
+            // closures, so a script whose only dynamic fields are strings needs no
+            // sync registration.
             List<BehaviourInfo> syncBehaviours = new List<BehaviourInfo>();
             foreach (BehaviourInfo b in behaviours)
             {
-                if (b.DynamicFields.Count > 0)
+                bool hasSyncedDynamicField = false;
+                foreach (SerializableFieldInfo field in b.DynamicFields)
+                {
+                    if (!IsWovenDynamicField(field))
+                    {
+                        hasSyncedDynamicField = true;
+                        break;
+                    }
+                }
+
+                if (hasSyncedDynamicField)
                 {
                     syncBehaviours.Add(b);
                 }
@@ -2354,6 +2387,8 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine($"                    var b = ({b.CodeQualifiedName})obj;");
                 foreach (SerializableFieldInfo field in b.DynamicFields)
                 {
+                    if (IsWovenDynamicField(field))
+                        continue;
                     EmitDynamicWriteField(sb, "                    ", "b", b.TypeId, field);
                 }
                 sb.AppendLine("                }},");
@@ -2361,6 +2396,8 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine($"                    var b = ({b.CodeQualifiedName})obj;");
                 foreach (SerializableFieldInfo field in b.DynamicFields)
                 {
+                    if (IsWovenDynamicField(field))
+                        continue;
                     EmitDynamicReadField(sb, "                    ", "b", b.TypeId, field);
                 }
                 sb.AppendLine("                }});");

@@ -66,9 +66,22 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     private const byte AssetRefTypeTag = 17;
     private const byte WorldRefTypeTag = 18;
 
+    /// <summary>
+    /// Dynamic (variable-size) scalar-string tag. A string is not a fixed blob
+    /// field: its authoritative storage is the entity's native
+    /// <c>DynamicScriptFields</c>, keyed by field name, and its woven accessors go
+    /// through the version-stamped string-field cache rather than the blob span.
+    /// </summary>
+    private const byte DynamicStringTypeTag = 13;
+
+    /// <summary>The one dynamic-field kind woven here: a scalar (kind 0), not an array/list/dict.</summary>
+    private const int DynamicScalarKind = 0;
+
     private const string NodeFullName = "Acacia.Engine.Node";
     private const string ComponentFullName = "Acacia.Engine.Component";
     private const string AssetRefOpenTypeName = "Acacia.Engine.AssetRef`1";
+    private const string StringFullName = "System.String";
+    private const string ScriptStringFieldCacheFullName = "Acacia.Engine.ScriptStringFieldCache";
 
     /// <summary>The blob-storage shape of a woven field, driving accessor emission.</summary>
     private enum FieldWeaveKind
@@ -84,6 +97,13 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
 
         /// <summary>Component world ref (tag 18): <c>ReadComponentRefField&lt;T&gt;</c> / <c>WriteComponentRefField</c>.</summary>
         ComponentRef,
+
+        /// <summary>
+        /// Dynamic scalar string (tag 13): native-storage-backed through
+        /// <c>ReadStringField</c>/<c>WriteStringField</c> and a per-field
+        /// version-stamped cache, with no fixed blob offset.
+        /// </summary>
+        StringDynamic,
     }
 
     public string Name => "tier1-field-weave";
@@ -183,7 +203,23 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
                     (byte)fieldElement.GetProperty("typeTag").GetInt32()));
             }
 
-            types.Add(new ManifestType(fullName, fixedFields));
+            // dynamicFields is additive: older manifests (and the synthesized
+            // Tier-1/Tier-2 test fixtures) omit it entirely, so a missing key is a
+            // type with no variable-size fields, not an error.
+            var dynamicFields = new List<ManifestDynamicField>();
+            if (typeElement.TryGetProperty("dynamicFields", out JsonElement dynamicArray))
+            {
+                foreach (JsonElement fieldElement in dynamicArray.EnumerateArray())
+                {
+                    dynamicFields.Add(new ManifestDynamicField(
+                        fieldElement.GetProperty("name").GetString()
+                            ?? throw new WeaverException($"ECS dynamic field in {fullName} is missing name."),
+                        fieldElement.GetProperty("kind").GetInt32(),
+                        (byte)fieldElement.GetProperty("valueTag").GetInt32()));
+                }
+            }
+
+            types.Add(new ManifestType(fullName, fixedFields, dynamicFields));
         }
 
         return types;
@@ -289,6 +325,56 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
                 plan.Add(definition, new WovenField(
                     declaring, definition, offsets[i], field.Size, field.Tag, kind, refElement));
             }
+
+            // Variable-size dynamic fields carry no repr(C) offset; a woven string
+            // is stored by name in native DynamicScriptFields. Only scalar strings
+            // are woven at this tier — arrays, lists, dictionaries and the other
+            // dynamic scalars still sync through the managed path.
+            foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields)
+            {
+                if (dynamicField.Kind != DynamicScalarKind || dynamicField.ValueTag != DynamicStringTypeTag)
+                {
+                    continue;
+                }
+
+                (TypeDefinition declaring, FieldDefinition definition)? locatedString =
+                    LocateField(scriptType, dynamicField.Name);
+                if (locatedString is null)
+                {
+                    throw new WeaverException(
+                        $"ECS field manifest lists dynamic string field '{dynamicField.Name}' on " +
+                        $"'{manifestType.FullName}', but no such instance field exists on the type or its " +
+                        "base chain. The generated manifest and the compiled assembly are out of step; rebuild.");
+                }
+
+                (TypeDefinition declaring, FieldDefinition definition) = locatedString.Value;
+
+                if (definition.FieldType.FullName != StringFullName)
+                {
+                    throw new WeaverException(
+                        $"field '{definition.FullName}' is tagged as a dynamic string (tag {DynamicStringTypeTag}) " +
+                        $"but its type is '{definition.FieldType.FullName}', not System.String. The generated " +
+                        "manifest and the compiled assembly are out of step; rebuild.");
+                }
+
+                if (declaring.Module != module)
+                {
+                    context.Diagnostics.Add(
+                        $"Acacia.Weaver : warning ACACIAWEAVE011 : script '{manifestType.FullName}' inherits " +
+                        $"serialized string field '{dynamicField.Name}' from '{declaring.FullName}' in another " +
+                        "assembly; cross-assembly inherited field weaving is not yet supported, so this " +
+                        "field is not re-woven.");
+                    continue;
+                }
+
+                if (plan.ContainsKey(definition))
+                {
+                    continue;
+                }
+
+                plan.Add(definition, new WovenField(
+                    declaring, definition, 0, 0, DynamicStringTypeTag, FieldWeaveKind.StringDynamic, null));
+            }
         }
 
         return plan;
@@ -390,6 +476,20 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         TypeReference fieldType = field.FieldType;
         MethodAttributes visibility = AccessorVisibility(field);
 
+        if (woven.Kind == FieldWeaveKind.StringDynamic)
+        {
+            // The per-instance read cache backing the woven string. An unspeakable
+            // angle-bracket name never collides with a user identifier, and the
+            // field is added after the rewrite set was captured, so its accessor
+            // ldflda is never scanned and it is not itself a weave target.
+            var cacheField = new FieldDefinition(
+                $"<{field.Name}>k__ScriptStringFieldCache",
+                FieldAttributes.Private,
+                api.ScriptStringFieldCache);
+            woven.DeclaringType.Fields.Add(cacheField);
+            woven.CacheField = cacheField;
+        }
+
         var getter = new MethodDefinition(
             "get_" + field.Name,
             visibility | MethodAttributes.SpecialName | MethodAttributes.HideBySig,
@@ -428,6 +528,18 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     {
         ILProcessor il = getter.Body.GetILProcessor();
 
+        if (woven.Kind == FieldWeaveKind.StringDynamic)
+        {
+            // return this.ReadStringField(ref this.<cache>, "Name");
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldflda, woven.CacheField);
+            il.Emit(OpCodes.Ldstr, woven.Field.Name);
+            il.Emit(OpCodes.Call, api.ReadStringField);
+            il.Emit(OpCodes.Ret);
+            return;
+        }
+
         if (woven.Kind != FieldWeaveKind.Value)
         {
             // Reference read: `return this.Read*RefField<T>(offset);`. The helper
@@ -459,6 +571,19 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     private static void EmitSetterBody(ModuleDefinition module, WeaveApi api, MethodDefinition setter, WovenField woven)
     {
         ILProcessor il = setter.Body.GetILProcessor();
+
+        if (woven.Kind == FieldWeaveKind.StringDynamic)
+        {
+            // this.WriteStringField(ref this.<cache>, "Name", value);
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldflda, woven.CacheField);
+            il.Emit(OpCodes.Ldstr, woven.Field.Name);
+            il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Call, api.WriteStringField);
+            il.Emit(OpCodes.Ret);
+            return;
+        }
 
         if (woven.Kind != FieldWeaveKind.Value)
         {
@@ -662,7 +787,10 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
 
     private sealed record ManifestField(string Name, int Size, int Align, byte Tag);
 
-    private sealed record ManifestType(string FullName, List<ManifestField> FixedFields);
+    private sealed record ManifestDynamicField(string Name, int Kind, byte ValueTag);
+
+    private sealed record ManifestType(
+        string FullName, List<ManifestField> FixedFields, List<ManifestDynamicField> DynamicFields);
 
     private sealed class WovenField
     {
@@ -692,6 +820,12 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         /// for a node/component ref. Null for a value field.
         /// </summary>
         public TypeReference? ReferenceElement { get; }
+
+        /// <summary>
+        /// The private per-instance <c>ScriptStringFieldCache</c> field the string
+        /// accessors read/write by reference. Null for every non-string kind.
+        /// </summary>
+        public FieldDefinition? CacheField { get; set; }
 
         public MethodDefinition Getter { get; set; } = null!;
         public MethodDefinition Setter { get; set; } = null!;
@@ -763,6 +897,15 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             WriteNodeRefField = ResolveScriptMethod(module, "WriteNodeRefField");
             ReadComponentRefField = ResolveScriptMethod(module, "ReadComponentRefField");
             WriteComponentRefField = ResolveScriptMethod(module, "WriteComponentRefField");
+
+            // The string-field accessors and the cache struct that backs them.
+            // Resolved eagerly like the reference helpers; a string weave threads
+            // the cache field by reference through these two calls.
+            ReadStringField = ResolveScriptMethod(module, "ReadStringField");
+            WriteStringField = ResolveScriptMethod(module, "WriteStringField");
+            TypeDefinition cacheType = ResolveEngineType(
+                module, ScriptStringFieldCacheFullName, out bool cacheLocal);
+            ScriptStringFieldCache = cacheLocal ? cacheType : module.ImportReference(cacheType);
         }
 
         public MethodReference GetBlobSpan { get; }
@@ -777,6 +920,9 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         public MethodReference WriteNodeRefField { get; }
         public MethodReference ReadComponentRefField { get; }
         public MethodReference WriteComponentRefField { get; }
+        public MethodReference ReadStringField { get; }
+        public MethodReference WriteStringField { get; }
+        public TypeReference ScriptStringFieldCache { get; }
 
         private static MethodReference ResolveGetBlobSpan(ModuleDefinition module)
             => ResolveScriptMethod(module, GetBlobSpanMethodName);

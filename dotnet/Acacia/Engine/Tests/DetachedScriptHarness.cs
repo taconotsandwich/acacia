@@ -96,6 +96,15 @@ internal static class DetachedScripts
             foreach (var record in attribute.Fields.Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
                 var parts = record.Split(':');
+
+                // A woven dynamic string (tag 13) is recorded as 0:0:13 and lives in
+                // native DynamicScriptFields, not the fixed blob, so it contributes
+                // no width. Skip it so a string-only script yields a zero-size blob.
+                if (parts.Length >= 4 && int.Parse(parts[3]) == 13)
+                {
+                    continue;
+                }
+
                 size = Math.Max(size, int.Parse(parts[1]) + int.Parse(parts[2]));
             }
         }

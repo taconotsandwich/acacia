@@ -928,6 +928,207 @@ public sealed class WeaverTests
         Assert.Null(Weaver.Inspect(dll));
     }
 
+    // ------------------------------------------------------------------
+    // Tier-3 dynamic string weave: variable-size, native-storage-backed
+    // properties driven by a version-stamped read cache
+    // ------------------------------------------------------------------
+
+    private const string GreeterFqn = "Acacia.Weaver.TestFixtures.SynthesizedGreeter";
+
+    [Fact]
+    public void Tier3_weave_rewrites_string_field_to_cached_native_property()
+    {
+        var dll = BuildTier3StringFixtureAssembly(withLdflda: false);
+        var result = Weaver.Run(new WeaveOptions(dll, ReferencePaths));
+        Assert.Contains("tier1-field-weave", result.AppliedPasses);
+
+        using var woven = AssemblyDefinition.ReadAssembly(dll);
+        var type = woven.MainModule.GetType(GreeterFqn);
+
+        // The string field is gone; a same-named readable/writable property took it.
+        Assert.DoesNotContain(type.Fields, f => f.Name == "Message");
+        var property = Assert.Single(type.Properties, p => p.Name == "Message");
+        Assert.NotNull(property.GetMethod);
+        Assert.NotNull(property.SetMethod);
+
+        // The weaver added exactly one private read-cache field, of the engine's
+        // ScriptStringFieldCache type, to back the property.
+        var cacheField = Assert.Single(
+            type.Fields, f => f.FieldType.FullName == "Acacia.Engine.ScriptStringFieldCache");
+        Assert.False(cacheField.IsPublic, "the read cache is a private implementation field");
+
+        // The accessors route through the string helpers (not the blob span or the
+        // Unsafe.Read/Write value path), threading the cache field by reference.
+        Assert.Equal(1, CountCalls(property.GetMethod.Body.Instructions, "ReadStringField"));
+        Assert.Equal(1, CountCalls(property.SetMethod.Body.Instructions, "WriteStringField"));
+        Assert.Equal(0, CountCalls(property.GetMethod.Body.Instructions, "GetScriptFieldBlobSpan"));
+        Assert.Equal(0, CountCalls(property.GetMethod.Body.Instructions, "ReadUnaligned"));
+        Assert.Contains(
+            property.GetMethod.Body.Instructions,
+            i => i.OpCode == OpCodes.Ldflda && i.Operand == cacheField);
+        Assert.Contains(
+            property.SetMethod.Body.Instructions,
+            i => i.OpCode == OpCodes.Ldflda && i.Operand == cacheField);
+
+        // The constructor's string initializer store was discarded like any woven
+        // field: native DynamicScriptFields is authoritative and is not attached
+        // during construction, so a woven string has no managed default.
+        var ctor = type.Methods.Single(m => m.IsConstructor && !m.IsStatic);
+        Assert.DoesNotContain(ctor.Body.Instructions, i => i.OpCode == OpCodes.Stfld);
+        Assert.Equal(0, CountCalls(ctor.Body.Instructions, "set_Message"));
+
+        // Every remaining field access site was rewritten to the accessors.
+        var tick = type.Methods.Single(m => m.Name == "Tick");
+        Assert.DoesNotContain(
+            tick.Body.Instructions,
+            i => i.OpCode == OpCodes.Ldfld || i.OpCode == OpCodes.Stfld);
+        Assert.Equal(1, CountCalls(tick.Body.Instructions, "get_Message"));
+        Assert.Equal(1, CountCalls(tick.Body.Instructions, "set_Message"));
+
+        // A dynamic string has no fixed blob width, so its woven-table record is
+        // name:0:0:13 (offset 0, size 0, dynamic-string tag 13).
+        var attribute = Assert.Single(
+            type.CustomAttributes,
+            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        Assert.Equal("Message:0:0:13", (string)attribute.ConstructorArguments[0].Value);
+    }
+
+    [Fact]
+    public void Tier3_woven_string_fixture_is_ilverify_clean()
+    {
+        var ilverify = FindIlVerify();
+        if (ilverify is null)
+        {
+            Console.WriteLine("ilverify not found on PATH or ~/.dotnet/tools; skipping ILVerify gate.");
+            return;
+        }
+
+        var unwoven = BuildTier3StringFixtureAssembly(withLdflda: false);
+        var woven = BuildTier3StringFixtureAssembly(withLdflda: false);
+        Weaver.Run(new WeaveOptions(woven, ReferencePaths));
+
+        // The synthesized string accessors (a managed-ref ldflda to the cache field
+        // threaded into the helper calls) must be fully verifiable IL.
+        Assert.Empty(RunIlVerify(ilverify, unwoven));
+        Assert.Empty(RunIlVerify(ilverify, woven));
+    }
+
+    [Fact]
+    public void Tier3_weave_errors_loudly_on_ldflda_of_string_field()
+    {
+        var dll = BuildTier3StringFixtureAssembly(withLdflda: true);
+
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        Assert.Contains("ldflda", ex.Message);
+        Assert.Contains(GreeterFqn + ".Message", ex.Message);
+
+        Assert.Null(Weaver.Inspect(dll));
+    }
+
+    /// Synthesize a post-generator game assembly whose one script carries a single
+    /// serialized <c>System.String</c> field (tag 13, dynamic scalar) with a
+    /// constructor initializer and a read+write site, plus the baked manifest naming
+    /// it under <c>dynamicFields</c>. With <paramref name="withLdflda"/> a method
+    /// takes the string field by address — the read-modify-writeback shape this
+    /// stage rejects loudly.
+    private static string BuildTier3StringFixtureAssembly(bool withLdflda)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-tier3-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var dll = Path.Combine(dir, "WeaveGame.dll");
+
+        var resolver = new DefaultAssemblyResolver();
+        resolver.AddSearchDirectory(AppContext.BaseDirectory);
+
+        var name = new AssemblyNameDefinition("WeaveGame", new Version(1, 0, 0, 0));
+        using var assembly = AssemblyDefinition.CreateAssembly(
+            name, "WeaveGame", new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
+        var module = assembly.MainModule;
+
+        using var engine = AssemblyDefinition.ReadAssembly(
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+        var scriptBaseDefinition = engine.MainModule.GetType("Acacia.Engine.AcaciaScript");
+        var scriptBase = module.ImportReference(scriptBaseDefinition);
+        var scriptBaseCtor = module.ImportReference(
+            scriptBaseDefinition.Methods.Single(
+                m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0));
+
+        var greeter = new TypeDefinition(
+            "Acacia.Weaver.TestFixtures",
+            "SynthesizedGreeter",
+            TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
+            scriptBase);
+        module.Types.Add(greeter);
+
+        var message = new FieldDefinition("Message", FieldAttributes.Public, module.TypeSystem.String);
+        greeter.Fields.Add(message);
+
+        // Constructor with a string field initializer (`public string Message = "hi";`)
+        // in the store-before-base-call order the C# compiler emits.
+        var ctor = new MethodDefinition(
+            ".ctor",
+            MethodAttributes.Public | MethodAttributes.HideBySig |
+            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void);
+        var ctorIl = ctor.Body.GetILProcessor();
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Ldstr, "hi");
+        ctorIl.Emit(OpCodes.Stfld, message);
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Call, scriptBaseCtor);
+        ctorIl.Emit(OpCodes.Ret);
+        greeter.Methods.Add(ctor);
+
+        // A read+write site: `Message = Message;`.
+        var tick = new MethodDefinition("Tick", MethodAttributes.Public, module.TypeSystem.Void);
+        var tickIl = tick.Body.GetILProcessor();
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, message);
+        tickIl.Emit(OpCodes.Stfld, message);
+        tickIl.Emit(OpCodes.Ret);
+        greeter.Methods.Add(tick);
+
+        if (withLdflda)
+        {
+            var grab = new MethodDefinition("Grab", MethodAttributes.Public, module.TypeSystem.Void);
+            var grabIl = grab.Body.GetILProcessor();
+            grabIl.Emit(OpCodes.Ldarg_0);
+            grabIl.Emit(OpCodes.Ldflda, message);
+            grabIl.Emit(OpCodes.Pop);
+            grabIl.Emit(OpCodes.Ret);
+            greeter.Methods.Add(grab);
+        }
+
+        // The baked manifest exactly as the source generator emits it: a string is a
+        // dynamic scalar (kind 0) with value tag 13 under dynamicFields, carrying no
+        // fixed blob field of its own.
+        var manifest = new TypeDefinition(
+            "Acacia.Generated",
+            "EcsFieldManifest",
+            TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
+            module.TypeSystem.Object);
+        module.Types.Add(manifest);
+        var json = new FieldDefinition(
+            "Json",
+            FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
+            module.TypeSystem.String)
+        {
+            Constant =
+                "{\"schemaVersion\":1,\"types\":[{\"fullName\":\"" + GreeterFqn + "\",\"fixedFields\":[]," +
+                "\"dynamicFields\":[{\"name\":\"Message\",\"kind\":0,\"elementTag\":0,\"keyTag\":0," +
+                "\"valueTag\":13}]}]}",
+        };
+        manifest.Fields.Add(json);
+
+        assembly.Write(dll);
+
+        File.Copy(
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
+            Path.Combine(dir, "Acacia.Engine.dll"));
+        return dll;
+    }
+
     /// Synthesize a post-generator game assembly whose one script carries the three
     /// reference-field categories — an <c>AssetRef&lt;NodeAsset&gt;</c> (tag 17), a
     /// <c>Node</c> (tag 18), and a <c>Camera3D</c> component (tag 18) — a constructor

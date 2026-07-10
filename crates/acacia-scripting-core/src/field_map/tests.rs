@@ -432,6 +432,50 @@ fn dynamic_null_round_trip_uses_explicit_marker() {
 }
 
 #[test]
+fn dynamic_scalar_string_wire_format_is_length_prefixed_utf8() {
+    // The woven managed string accessors encode/decode this exact wire format
+    // (a little-endian Int32 length prefix, -1 for null, then UTF-8 bytes) so a
+    // string written through the woven setter at runtime and a string authored
+    // in a .node TOML land as identical bytes in native DynamicScriptFields. This
+    // pins that shape byte-for-byte; the string cutover adds a runtime change
+    // stamp but leaves this serialized format unchanged, so existing .node files
+    // still load.
+    let field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Scalar,
+        element_tag: 0,
+        key_tag: 0,
+        value_tag: DYNAMIC_TAG_STRING,
+        name: "Label".to_owned(),
+    };
+
+    let value = toml::Value::String("hello".to_owned());
+    let bytes = dynamic_toml_to_binary(&value, &field).unwrap();
+    assert_eq!(
+        bytes,
+        vec![5, 0, 0, 0, b'h', b'e', b'l', b'l', b'o'],
+        "scalar string is a LE i32 length prefix followed by UTF-8 bytes"
+    );
+    let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+    assert_eq!(restored.as_str(), Some("hello"));
+
+    // An authored empty string stays a present, zero-length value (prefix 0),
+    // distinct from the null marker below.
+    let empty = dynamic_toml_to_binary(&toml::Value::String(String::new()), &field).unwrap();
+    assert_eq!(empty, vec![0, 0, 0, 0]);
+    assert_eq!(
+        dynamic_binary_to_toml(&empty, &field).unwrap().as_str(),
+        Some("")
+    );
+
+    // Null is the -1 (0xFFFFFFFF LE) prefix, matching the managed encoder.
+    let null_bytes = dynamic_toml_to_binary(&null_toml_value(), &field).unwrap();
+    assert_eq!(null_bytes, vec![0xFF, 0xFF, 0xFF, 0xFF]);
+    assert!(is_null_toml_value(
+        &dynamic_binary_to_toml(&null_bytes, &field).unwrap()
+    ));
+}
+
+#[test]
 fn dynamic_u64_values_above_i64_max_round_trip_as_toml_strings() {
     let field = DynamicFieldEntry {
         kind: DynamicFieldKind::Scalar,

@@ -89,7 +89,10 @@ pub(super) fn script_has_dynamic_fields(world: &acacia_ecs::World, type_id: Scri
 }
 
 mod dynamic;
-pub use dynamic::{acacia_script_get_dynamic_field, acacia_script_set_dynamic_field};
+pub use dynamic::{
+    acacia_script_get_dynamic_field, acacia_script_get_dynamic_field_version,
+    acacia_script_set_dynamic_field,
+};
 
 mod loader;
 pub use loader::acacia_field_map_load;

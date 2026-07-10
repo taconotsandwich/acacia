@@ -271,6 +271,216 @@ public abstract class AcaciaScript : Component
     protected void WriteComponentRefField(int offset, Component? component)
         => WriteRefFieldGuid(offset, component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty);
 
+    // -----------------------------------------------------------------
+    // Woven string-field accessors (Tier-3, first variable-size target)
+    //
+    // The IL weaver rewrites each serialized string field into a same-named
+    // property whose accessors call these helpers, so the entity's native
+    // DynamicScriptFields storage is the AUTHORITATIVE home for the string (there
+    // is no managed backing field). Like the reference slots, that value survives
+    // an ALC hot-reload in native ECS storage, so the generated serializer skips
+    // it and the generated per-frame sync no longer copies it.
+    //
+    // A string is variable-size and cannot ride the fixed blob or be read through
+    // a raw span, so each read would otherwise re-marshal UTF-8 bytes into a fresh
+    // managed string. To keep repeated reads within a frame cheap, the getter
+    // consults a per-field cache stamped with the field's native change version:
+    // the version probe is a single u64 FFI read with no allocation, and the bytes
+    // are re-materialised only when the stamp no longer matches. A write stores the
+    // bytes natively (advancing the stamp) and refreshes the cache, so the value it
+    // just wrote reads straight back from the cache on the next access.
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// Read a woven string field, materialising it from native storage only when
+    /// the per-field <paramref name="cache"/> is stale against the field's current
+    /// change stamp. An unassigned field (stamp <c>0</c>) reads as <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// <c>protected</c> for the same reason as <see cref="GetScriptFieldBlobSpan"/>:
+    /// the weaver-generated accessors live on <see cref="AcaciaScript"/> subclasses
+    /// in the game assembly and invoke this through <c>this</c>. Never authored API.
+    /// </remarks>
+    protected string? ReadStringField(ref ScriptStringFieldCache cache, string name)
+    {
+        // Thread check first, cheap and never compiled out — a woven accessor that
+        // runs off the engine's script thread fails loudly before any FFI.
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        ulong version = FetchStringFieldVersion(name);
+        if (cache.HasValue && cache.Version == version)
+            return cache.Value;
+
+        // Stamp 0 is the reserved absent sentinel: an unassigned string field is
+        // null (its C#-default), resolved without a second copy-out call.
+        cache.Value = version == 0 ? null : MaterializeStringField(name);
+        cache.Version = version;
+        cache.HasValue = true;
+        return cache.Value;
+    }
+
+    /// <summary>
+    /// Write a woven string field to native storage and refresh the per-field
+    /// <paramref name="cache"/> so the just-written value reads back without
+    /// re-materialising until native storage changes again.
+    /// </summary>
+    protected void WriteStringField(ref ScriptStringFieldCache cache, string name, string? value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        StoreStringField(name, value);
+        cache.Value = value;
+        cache.Version = FetchStringFieldVersion(name);
+        cache.HasValue = true;
+    }
+
+    /// <summary>
+    /// The field's current native change stamp. A non-Ok status (dead node,
+    /// detached script) is a hard access failure mapped to the same
+    /// <see cref="EngineAccessException"/> the blob accessors raise; an attached
+    /// script with no stored value yields the reserved <c>0</c> stamp.
+    /// </summary>
+    private ulong FetchStringFieldVersion(string name)
+    {
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        StatusCode status;
+        ulong version;
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            {
+                status = NativeMethods.acacia_script_get_dynamic_field_version(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    out version);
+            }
+        }
+
+        if (status != StatusCode.Ok)
+            throw EngineAccessException.ForBlobFailure(
+                GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
+
+        return version;
+    }
+
+    /// <summary>
+    /// Copy the field's stored bytes out of native storage (the two-call
+    /// count-then-fill contract) and decode the length-prefixed string wire
+    /// format. Only called when the stamp is non-zero (the field is present).
+    /// </summary>
+    private string? MaterializeStringField(string name)
+    {
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            byte rawEncoding = 0;
+            int requiredLen = 0;
+            fixed (byte* namePtr = nameBytes)
+            {
+                var status = NativeMethods.acacia_script_get_dynamic_field(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    (IntPtr)(&rawEncoding),
+                    IntPtr.Zero,
+                    0,
+                    (IntPtr)(&requiredLen));
+                if (status != StatusCode.Ok)
+                    throw EngineAccessException.ForBlobFailure(
+                        GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
+
+                // A stored string is always length-prefixed (>= 4 bytes), so a
+                // shorter payload cannot decode to a value; treat it as null.
+                if (requiredLen < 4)
+                    return null;
+
+                byte[] payload = new byte[requiredLen];
+                fixed (byte* outPtr = payload)
+                {
+                    status = NativeMethods.acacia_script_get_dynamic_field(
+                        Entity.Inner,
+                        new ScriptTypeId { Id = ScriptTypeId },
+                        (IntPtr)namePtr,
+                        nameBytes.Length,
+                        (IntPtr)(&rawEncoding),
+                        (IntPtr)outPtr,
+                        payload.Length,
+                        (IntPtr)(&requiredLen));
+                }
+                if (status != StatusCode.Ok)
+                    throw EngineAccessException.ForBlobFailure(
+                        GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
+
+                return DecodeStringPayload(payload);
+            }
+        }
+    }
+
+    /// <summary>Store a string field's bytes in native storage, advancing its stamp.</summary>
+    private void StoreStringField(string name, string? value)
+    {
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        byte[] payload = EncodeStringPayload(value);
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            fixed (byte* dataPtr = payload)
+            {
+                var status = NativeMethods.acacia_script_set_dynamic_field(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    (byte)DynamicFieldEncoding.Binary,
+                    (IntPtr)dataPtr,
+                    payload.Length);
+                if (status != StatusCode.Ok)
+                    throw EngineAccessException.ForBlobFailure(
+                        GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Encode a string to the dynamic scalar-string wire format the native side
+    /// and the generated sync writer share: a little-endian <c>Int32</c> length
+    /// prefix (<c>-1</c> for null) followed by the UTF-8 bytes.
+    /// </summary>
+    private static byte[] EncodeStringPayload(string? value)
+    {
+        if (value == null)
+        {
+            byte[] nullPayload = new byte[4];
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(nullPayload, -1);
+            return nullPayload;
+        }
+
+        byte[] utf8 = System.Text.Encoding.UTF8.GetBytes(value);
+        byte[] payload = new byte[4 + utf8.Length];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, utf8.Length);
+        utf8.CopyTo(payload, 4);
+        return payload;
+    }
+
+    /// <summary>Decode the length-prefixed string wire format; a <c>-1</c> prefix is null.</summary>
+    private static string? DecodeStringPayload(byte[] payload)
+    {
+        if (payload.Length < 4)
+            return null;
+
+        int length = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(payload);
+        if (length < 0)
+            return null;
+        if (length > payload.Length - 4)
+            length = payload.Length - 4;
+        return System.Text.Encoding.UTF8.GetString(payload, 4, length);
+    }
+
     /// <summary>
     /// The script currently executing a lifecycle callback (Awake, Start,
     /// Update, FixedUpdate, LateUpdate). Set by <see cref="ScriptBridge"/>
@@ -354,4 +564,29 @@ public abstract class AcaciaScript3D : AcaciaScript, IComponent3D
 public abstract class AcaciaScript2D : AcaciaScript, IComponent2D
 {
     public Transform2D Transform2D { get; internal set; } = null!;
+}
+
+/// <summary>
+/// Weaver-internal read cache for one woven string field. The IL field weaver
+/// adds a single private field of this type per woven string field and threads
+/// it by reference into <see cref="AcaciaScript.ReadStringField"/> and
+/// <see cref="AcaciaScript.WriteStringField"/>.
+/// </summary>
+/// <remarks>
+/// It is <c>public</c> only because a woven private field on a game-assembly
+/// subclass must name a type the game assembly can reference; it is never part
+/// of the authored API surface and its members are engine-internal. The default
+/// value (<c>HasValue == false</c>) is the correct un-cached initial state, so a
+/// freshly constructed script needs no explicit initialization.
+/// </remarks>
+public struct ScriptStringFieldCache
+{
+    /// <summary>The last materialised value; valid only while <see cref="HasValue"/> is true.</summary>
+    internal string? Value;
+
+    /// <summary>The native change stamp the cached <see cref="Value"/> was materialised at.</summary>
+    internal ulong Version;
+
+    /// <summary>Whether <see cref="Value"/> and <see cref="Version"/> hold a cached read.</summary>
+    internal bool HasValue;
 }

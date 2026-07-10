@@ -84,7 +84,99 @@ pub unsafe extern "C" fn acacia_script_set_dynamic_field(
         let fields = world
             .get_component_mut::<DynamicScriptFields>(e)
             .expect("DynamicScriptFields was just inserted");
-        fields.set(tid.0, field_name, DynamicFieldValue { encoding, bytes });
+        fields.set(
+            tid.0,
+            field_name,
+            DynamicFieldValue {
+                encoding,
+                bytes,
+                // `set` overwrites this with a fresh monotonic stamp.
+                version: 0,
+            },
+        );
+
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read the change stamp of one variable-size serialized field for a script
+/// instance -- a cheap probe the managed string-field cache polls to decide
+/// whether it may return its cached `string` without re-materialising the bytes.
+///
+/// Writes the field's current stamp to `out_version`. A script that is attached
+/// but has no stored value for `field_name` yields the reserved `0` stamp with
+/// [`StatusCode::Ok`], which the managed getter maps to `null`. The script not
+/// being attached ([`StatusCode::ScriptNotFound`]) or the node being dead
+/// ([`StatusCode::EntityDead`]) is a hard access failure -- distinct from an
+/// absent value -- so the managed side raises the same access exception its blob
+/// accessors raise.
+///
+/// # Safety
+///
+/// `field_name_ptr` must point to valid UTF-8 of length `field_name_len`.
+/// `out_version` must be a valid pointer.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_script_get_dynamic_field_version(
+    entity: FfiEntity,
+    type_id: FfiScriptTypeId,
+    field_name_ptr: *const u8,
+    field_name_len: i32,
+    out_version: *mut u64,
+) -> StatusCode {
+    if field_name_ptr.is_null() || field_name_len < 0 || out_version.is_null() {
+        set_last_error("invalid dynamic field version argument");
+        return StatusCode::InvalidArgument;
+    }
+
+    let field_name = match std::str::from_utf8(unsafe {
+        std::slice::from_raw_parts(field_name_ptr, field_name_len as usize)
+    }) {
+        Ok(s) => s,
+        Err(_) => {
+            set_last_error("field name is not valid UTF-8");
+            return StatusCode::InvalidArgument;
+        }
+    };
+
+    match with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+
+        let tid = ScriptTypeId::from(type_id);
+        let script_component_id = match world
+            .get_resource::<ScriptTypeMap>()
+            .and_then(|stm| stm.component_id(tid))
+        {
+            Some(id) => id,
+            None => {
+                set_last_error("script type not registered");
+                return StatusCode::ScriptNotFound;
+            }
+        };
+        if !world.has_component_by_id(e, script_component_id) {
+            set_last_error("script not found on entity");
+            return StatusCode::ScriptNotFound;
+        }
+
+        // Absent-but-attached collapses to the reserved 0 sentinel: the field
+        // simply has no stored value yet, which the managed getter reads as null.
+        let version = world
+            .get_component::<DynamicScriptFields>(e)
+            .and_then(|fields| fields.get_version(tid.0, field_name))
+            .unwrap_or(0);
+
+        unsafe {
+            *out_version = version;
+        }
 
         StatusCode::Ok
     }) {

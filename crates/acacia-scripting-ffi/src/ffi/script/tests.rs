@@ -371,6 +371,184 @@ fn set_get_dynamic_field_round_trips_for_attached_script() {
 }
 
 #[test]
+fn dynamic_field_version_probe_tracks_writes_and_absence() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let field_name = "Label";
+
+    // Attached but never written: the reserved 0 stamp with Ok, which the managed
+    // getter maps to a null string without a copy-out.
+    let mut version = u64::MAX;
+    let status = unsafe {
+        acacia_script_get_dynamic_field_version(
+            entity,
+            TYPE_ID,
+            field_name.as_ptr(),
+            field_name.len() as i32,
+            &mut version,
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(version, 0, "an unwritten field reports the absent sentinel");
+
+    // First write stamps a non-zero version.
+    let payload = b"hi";
+    assert_eq!(
+        unsafe {
+            acacia_script_set_dynamic_field(
+                entity,
+                TYPE_ID,
+                field_name.as_ptr(),
+                field_name.len() as i32,
+                DynamicFieldEncoding::Binary as u8,
+                payload.as_ptr(),
+                payload.len() as i32,
+            )
+        },
+        StatusCode::Ok
+    );
+
+    let mut first = 0u64;
+    assert_eq!(
+        unsafe {
+            acacia_script_get_dynamic_field_version(
+                entity,
+                TYPE_ID,
+                field_name.as_ptr(),
+                field_name.len() as i32,
+                &mut first,
+            )
+        },
+        StatusCode::Ok
+    );
+    assert!(first >= 1, "a stored field must carry a non-zero stamp");
+
+    // Re-reading without a write leaves the stamp unchanged: the managed cache
+    // stays valid and returns its cached string with no re-materialisation.
+    let mut again = 0u64;
+    assert_eq!(
+        unsafe {
+            acacia_script_get_dynamic_field_version(
+                entity,
+                TYPE_ID,
+                field_name.as_ptr(),
+                field_name.len() as i32,
+                &mut again,
+            )
+        },
+        StatusCode::Ok
+    );
+    assert_eq!(again, first, "probing does not advance the stamp");
+
+    // A second write advances the stamp, invalidating any managed cache.
+    let payload2 = b"there";
+    assert_eq!(
+        unsafe {
+            acacia_script_set_dynamic_field(
+                entity,
+                TYPE_ID,
+                field_name.as_ptr(),
+                field_name.len() as i32,
+                DynamicFieldEncoding::Binary as u8,
+                payload2.as_ptr(),
+                payload2.len() as i32,
+            )
+        },
+        StatusCode::Ok
+    );
+    let mut second = 0u64;
+    assert_eq!(
+        unsafe {
+            acacia_script_get_dynamic_field_version(
+                entity,
+                TYPE_ID,
+                field_name.as_ptr(),
+                field_name.len() as i32,
+                &mut second,
+            )
+        },
+        StatusCode::Ok
+    );
+    assert!(second > first, "each write advances the change stamp");
+
+    clear_world_ptr();
+}
+
+#[test]
+fn dynamic_field_version_requires_attached_script() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    let field_name = "Label";
+
+    // Not attached: a hard access failure distinct from the absent-value sentinel,
+    // so the managed side raises its access exception rather than reading null.
+    let mut version = 0u64;
+    let status = unsafe {
+        acacia_script_get_dynamic_field_version(
+            entity,
+            TYPE_ID,
+            field_name.as_ptr(),
+            field_name.len() as i32,
+            &mut version,
+        )
+    };
+    assert_eq!(status, StatusCode::ScriptNotFound);
+
+    // A dead entity reports EntityDead, likewise a hard failure.
+    acacia_entity_destroy(entity);
+    let status = unsafe {
+        acacia_script_get_dynamic_field_version(
+            entity,
+            TYPE_ID,
+            field_name.as_ptr(),
+            field_name.len() as i32,
+            &mut version,
+        )
+    };
+    assert_eq!(status, StatusCode::EntityDead);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn dynamic_field_version_rejects_null_out_pointer() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let field_name = "Label";
+    let status = unsafe {
+        acacia_script_get_dynamic_field_version(
+            entity,
+            TYPE_ID,
+            field_name.as_ptr(),
+            field_name.len() as i32,
+            std::ptr::null_mut(),
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    clear_world_ptr();
+}
+
+#[test]
 fn get_dynamic_field_rejects_small_output_buffer() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);

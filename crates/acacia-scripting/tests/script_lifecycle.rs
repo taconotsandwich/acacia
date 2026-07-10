@@ -207,6 +207,18 @@ fn retain_managed_pinvoke_exports() {
                 *mut acacia_scripting::ffi::script::FfiScriptBlobView,
             ) -> StatusCode,
     );
+    // The managed woven string-field cache polls this stamp on every read and
+    // re-materialises the bytes only when it changes.
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_get_dynamic_field_version
+            as unsafe extern "C" fn(
+                FfiEntity,
+                acacia_scripting_core::FfiScriptTypeId,
+                *const u8,
+                i32,
+                *mut u64,
+            ) -> StatusCode,
+    );
     std::hint::black_box(
         acacia_scripting::ffi::script::acacia_script_report_engine_access_fatal
             as unsafe extern "C" fn(u64, u64, u32, *const u8, i32),

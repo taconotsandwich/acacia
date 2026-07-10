@@ -597,6 +597,82 @@ value = "HandJoint"
     }
 
     [Fact]
+    public void BehaviourRegistrationGenerator_WovenString_SkipsSyncAndSerializerButKeepsManifest()
+    {
+        // A serialized string is woven into a native-storage-backed property (its
+        // value lives in DynamicScriptFields and survives an ALC hot-reload there),
+        // so the generator must (a) keep its manifest entry as a dynamic scalar with
+        // valueTag 13, (b) NOT emit per-frame sync for it — re-syncing would advance
+        // its change stamp every tick and defeat the read cache — and (c) NOT persist
+        // it through the managed serializer, which would fight the authoritative
+        // native value on restore. A sibling List<int> stays fully synced and
+        // serialized, proving the skip is targeted at strings, not blanket.
+        const string userCode = """
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public partial class Greeter : AcaciaScript, IUpdate
+                {
+                    public string Message;
+                    public List<int> Scores;
+                    public void Update() {}
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorWovenStringTest",
+            new[] { tree },
+            references,
+            // The generated collection sync uses unsafe blocks, just like a real
+            // game build (which compiles with /unsafe).
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+
+        // (a) The ECS field manifest keeps the string as a dynamic scalar (kind 0)
+        // with the dynamic-string value tag 13, so the weaver and native side learn
+        // to weave and store it.
+        GeneratedSourceResult manifest = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "GeneratedEcsFieldManifest.g.cs");
+        // The manifest JSON is embedded as a verbatim C# literal (quotes doubled);
+        // un-double them to assert against the plain JSON.
+        string manifestJson = manifest.SourceText.ToString().Replace("\"\"", "\"");
+        Assert.Contains(
+            "\"name\":\"Message\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13",
+            manifestJson);
+        Assert.Contains("\"name\":\"Scores\"", manifestJson);
+
+        // (b) The per-frame sync closures cover the List but never the woven string.
+        GeneratedSourceResult sync = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "ScriptSync.g.cs");
+        string syncSource = sync.SourceText.ToString();
+        Assert.Contains("Scores", syncSource);
+        Assert.DoesNotContain("Message", syncSource);
+
+        // (c) The managed serializer persists the List but never the woven string.
+        GeneratedSourceResult serializer = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "ScriptSerializer.g.cs");
+        string serializerSource = serializer.SourceText.ToString();
+        Assert.Contains("Scores", serializerSource);
+        Assert.DoesNotContain("Message", serializerSource);
+    }
+
+    [Fact]
     public void BehaviourRegistrationGenerator_EmitsBehaviorManifest_ForAllConcreteScripts()
     {
         const string userCode = """
