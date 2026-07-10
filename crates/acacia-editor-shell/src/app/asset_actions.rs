@@ -13,6 +13,8 @@ mod browser;
 mod edit;
 mod world;
 
+pub(super) use world::{asset_drag_id, asset_drag_payload};
+
 pub(super) fn wire_asset_actions(
     window: &MainWindow,
     host: &Rc<RefCell<EditorHost>>,

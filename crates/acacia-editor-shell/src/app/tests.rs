@@ -4640,8 +4640,8 @@ fn dock_out_button_and_callback_are_removed() {
 /// Slint's DragArea has no move stream / avatar / pre-release hover feedback, so
 /// the Unity-style drag-dock is streamed through a TouchArea's synchronous
 /// `moved`/`pointer-event` (mirroring the hierarchy reparent drag). The asset
-/// drag mime ("application/x-acacia-asset", used by hierarchy/inspector/assets)
-/// must stay untouched.
+/// drag marker ("application/x-acacia-asset", used by hierarchy/inspector/assets
+/// through the shell-side payload helpers since Slint 1.17) must stay untouched.
 #[test]
 fn panel_tab_drag_is_touch_area_with_no_mime() {
     let region_src = include_str!("../../ui/dock/region.slint");
@@ -4713,10 +4713,17 @@ fn panel_tab_drag_is_touch_area_with_no_mime() {
             "{name} must not reference the removed panel-drag mime"
         );
     }
-    // The asset-drag mime is untouched (the hierarchy/inspector DropAreas).
+    // The asset-drag marker is untouched. Since Slint 1.17 made drag payloads
+    // opaque `data-transfer` values, the marker lives host-side (the payload
+    // helpers in asset_actions/world.rs) and the hierarchy drop target gates
+    // on it through the bridge's `asset-drag-id` check.
     assert!(
-        include_str!("../../ui/panels/hierarchy.slint").contains("application/x-acacia-asset"),
-        "the asset-drag mime must remain for the hierarchy drop target"
+        include_str!("asset_actions/world.rs").contains("application/x-acacia-asset"),
+        "the asset-drag marker must remain in the shell-side payload helpers"
+    );
+    assert!(
+        include_str!("../../ui/panels/hierarchy.slint").contains("EditorBridge.asset-drag-id"),
+        "the hierarchy drop target must gate on the shell-side asset-drag check"
     );
 }
 

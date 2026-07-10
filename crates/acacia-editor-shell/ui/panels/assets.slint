@@ -610,13 +610,15 @@ export component AssetsPanel inherits Rectangle {
                         // Drag the asset id out to drop targets (e.g. inspector
                         // reference fields). The asset id alone identifies it; the
                         // reference picker lists every asset regardless of sub-kind, so
-                        // a single constant mime is enough. Panel-tab drags use a
-                        // hand-rolled TouchArea (no mime) so the two never collide. The
-                        // inner TouchArea still receives plain clicks: a DragArea only
-                        // intercepts after the pointer crosses its drag threshold.
+                        // the single constant payload marker is enough. Panel-tab drags
+                        // use a hand-rolled TouchArea (no drag payload) so the two never
+                        // collide. The inner TouchArea still receives plain clicks: a
+                        // DragArea only intercepts after the pointer crosses its drag
+                        // threshold. Dropping copies a reference to the asset, so copy
+                        // is the one allowed action.
                         DragArea {
-                            mime-type: "application/x-acacia-asset";
-                            data: tile.id;
+                            allow-copy: true;
+                            data: EditorBridge.asset-drag-payload(tile.id);
                             list-touch := TouchArea {
                                 pointer-event(event) => {
                                     if (event.button == PointerEventButton.left
@@ -821,8 +823,8 @@ export component AssetsPanel inherits Rectangle {
                         // crossing its drag threshold, so plain tile clicks still
                         // reach grid-touch.
                         DragArea {
-                            mime-type: "application/x-acacia-asset";
-                            data: tile.id;
+                            allow-copy: true;
+                            data: EditorBridge.asset-drag-payload(tile.id);
                             grid-touch := TouchArea {
                                 pointer-event(event) => {
                                     if (event.button == PointerEventButton.left

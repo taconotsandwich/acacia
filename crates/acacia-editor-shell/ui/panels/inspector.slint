@@ -510,7 +510,7 @@ component ObjectReferenceField inherits Rectangle {
     property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.current-value;
     // True while an acceptable asset drag hovers the field; tints the border and
     // background with the accent so the drop target reads clearly.
-    property <bool> drop-hover: drop.contains-drag;
+    property <bool> drop-hover: drop.has-drag;
 
     height: root.control-height;
     background: root.drop-hover ? Theme.drop-highlight : (root.enabled ? Theme.field-bg : Theme.panel-bg);
@@ -718,10 +718,11 @@ component ObjectReferenceField inherits Rectangle {
     // Cross-panel drop target: dragging an asset row from the Assets panel onto
     // this field assigns it. A DropArea only reacts to drag events (it never
     // swallows plain clicks), so it overlays the field without disturbing the
-    // picker TouchArea. Only asset mimes are accepted, and only on an enabled
-    // asset field, so dock-tab panel drags and node fields are ignored. The
-    // drop routes through the same `selected` callback as a picker choice, so
-    // script / asset / component field routing stays identical.
+    // picker TouchArea. Only asset drag payloads are accepted (the shell-side
+    // `asset-drag-id` check), and only on an enabled asset field, so dock-tab
+    // panel drags and node fields are ignored. The drop routes through the same
+    // `selected` callback as a picker choice, so script / asset / component
+    // field routing stays identical.
     drop := DropArea {
         x: 0;
         y: 0;
@@ -729,10 +730,12 @@ component ObjectReferenceField inherits Rectangle {
         height: 100%;
         enabled: root.accepts-asset-drop;
         can-drop(event) => {
-            root.accepts-asset-drop && event.mime-type == "application/x-acacia-asset"
+            (root.accepts-asset-drop && EditorBridge.asset-drag-id(event.data) != "")
+                ? DragAction.copy : DragAction.none
         }
         dropped(event) => {
-            root.selected(event.data);
+            root.selected(EditorBridge.asset-drag-id(event.data));
+            DragAction.copy
         }
     }
 }
