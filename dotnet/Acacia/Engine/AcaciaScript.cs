@@ -178,6 +178,99 @@ public abstract class AcaciaScript : Component
         }
     }
 
+    // -----------------------------------------------------------------
+    // Reference-field blob accessors (Tier-2 weaver targets)
+    //
+    // The IL weaver rewrites each AssetRef<T>/Node/Component reference field into
+    // a same-named property whose accessors call one of these helpers, so the
+    // 16-byte GUID slot in the ECS field blob is the AUTHORITATIVE storage for
+    // the reference (there is no managed backing field). A read materializes the
+    // live object from the stored id; a write stores the target's stable id.
+    // Resolution is per-access rather than cached: an AssetRef read is pure value
+    // construction (no lookup), a Node/Component read is a single id->node lookup,
+    // and the stored id always reflects the current blob — so a cache would only
+    // add invalidation surface (setter writes, structural changes, target
+    // despawn) for no material saving. The blob BASE pointer is already
+    // epoch-cached by RefreshScriptFieldBlob, so repeated reads in a frame do not
+    // re-fetch it. Bytes are stored RFC-4122 big-endian, matching the native blob.
+    // -----------------------------------------------------------------
+
+    private unsafe Guid ReadRefFieldGuid(int offset)
+    {
+        Span<byte> span = GetScriptFieldBlobSpan();
+        fixed (byte* p = span)
+        {
+            return UuidConvert.FromBigEndian(p + offset);
+        }
+    }
+
+    private unsafe void WriteRefFieldGuid(int offset, Guid value)
+    {
+        Span<byte> span = GetScriptFieldBlobSpan();
+        fixed (byte* p = span)
+        {
+            UuidConvert.ToBigEndian(value, p + offset);
+        }
+    }
+
+    /// <summary>
+    /// Read an <see cref="AssetRef{T}"/> field from its 16-byte blob slot. An
+    /// all-zero slot resolves to <see cref="AssetRef{T}.Empty"/> (asset ids are
+    /// stable, so no world lookup is involved).
+    /// </summary>
+    protected AssetRef<T> ReadAssetRefField<T>(int offset) where T : Asset
+    {
+        Guid id = ReadRefFieldGuid(offset);
+        return id == Guid.Empty ? AssetRef<T>.Empty : AssetRef<T>.From(id);
+    }
+
+    /// <summary>Write an <see cref="AssetRef{T}"/> field to its 16-byte blob slot.</summary>
+    protected void WriteAssetRefField<T>(int offset, AssetRef<T> value) where T : Asset
+        => WriteRefFieldGuid(offset, value.Id.Value);
+
+    /// <summary>
+    /// Read a node reference field from its 16-byte NodeId slot, resolving the
+    /// live node through <see cref="World.TryGetNode"/>. An empty slot, a
+    /// despawned target, or a dimensional-type mismatch resolves to <c>null</c>.
+    /// </summary>
+    protected T? ReadNodeRefField<T>(int offset) where T : Node
+    {
+        Guid id = ReadRefFieldGuid(offset);
+        if (id == Guid.Empty)
+            return null;
+        return World.TryGetNode(new NodeId(id), out Node? node) ? node as T : null;
+    }
+
+    /// <summary>
+    /// Write a node reference field, storing the target node's NodeId (or
+    /// <see cref="Guid.Empty"/> when the node is null or no longer alive).
+    /// </summary>
+    protected void WriteNodeRefField(int offset, Node? node)
+        => WriteRefFieldGuid(offset, node is { IsAlive: true } ? node.Id.Value : Guid.Empty);
+
+    /// <summary>
+    /// Read a component reference field. The slot stores the OWNING node's NodeId;
+    /// the component is resolved via <c>node.TryGet&lt;T&gt;()</c> after the node is
+    /// found. An empty slot, a despawned node, or a missing component resolves to
+    /// <c>null</c>.
+    /// </summary>
+    protected T? ReadComponentRefField<T>(int offset) where T : Component
+    {
+        Guid id = ReadRefFieldGuid(offset);
+        if (id == Guid.Empty)
+            return null;
+        if (World.TryGetNode(new NodeId(id), out Node? node) && node != null && node.TryGet<T>(out T? component))
+            return component;
+        return null;
+    }
+
+    /// <summary>
+    /// Write a component reference field, storing the OWNING node's NodeId (or
+    /// <see cref="Guid.Empty"/> when the component is null or no longer alive).
+    /// </summary>
+    protected void WriteComponentRefField(int offset, Component? component)
+        => WriteRefFieldGuid(offset, component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty);
+
     /// <summary>
     /// The script currently executing a lifecycle callback (Awake, Start,
     /// Update, FixedUpdate, LateUpdate). Set by <see cref="ScriptBridge"/>

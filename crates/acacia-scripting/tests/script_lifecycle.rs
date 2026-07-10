@@ -532,7 +532,7 @@ dimension = "general"
 
     assert_eq!(
         result, 0,
-        "[SerializeField] AssetRef<NodeAsset> must survive script serialization, load through Assets.Load, and instantiate"
+        "[SerializeField] AssetRef<NodeAsset> woven into the field blob must round-trip through the reference accessors, load through Assets.Load, and instantiate"
     );
 }
 

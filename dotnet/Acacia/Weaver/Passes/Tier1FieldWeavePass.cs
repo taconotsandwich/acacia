@@ -8,21 +8,27 @@ using Mono.Cecil.Cil;
 namespace Acacia.Weaver.Passes;
 
 /// <summary>
-/// Weaves every Tier-1 serialized script field into an ECS-blob-backed property.
+/// Weaves every serialized script field with a fixed blob layout — Tier-1 value
+/// fields AND the asset/node/component reference fields — into an ECS-blob-backed
+/// property.
 /// </summary>
 /// <remarks>
 /// For each <c>AcaciaScript</c> subclass the source generator recorded in the
 /// baked <c>Acacia.Generated.EcsFieldManifest</c>, and for each of that type's
-/// fixed value fields (numeric, bool, enum, or vector — everything except the
-/// asset/node/component reference fields, which stay managed and keep their
-/// generated copy-sync), this pass:
+/// fixed fields, this pass:
 /// <list type="bullet">
 /// <item><description>removes the backing field;</description></item>
 /// <item><description>adds a property with the field's <em>exact</em> name whose
 /// getter and setter read and write the entity's ECS field blob at the field's
-/// baked byte offset through <c>AcaciaScript.GetScriptFieldBlobSpan()</c> and
-/// <c>System.Runtime.CompilerServices.Unsafe.ReadUnaligned/WriteUnaligned</c>, so
-/// the debugger, reflection, and JSON observe the live blob value and a stale
+/// baked byte offset. A <em>value</em> field (numeric, bool, enum, or vector —
+/// type tags 0..12) goes through <c>AcaciaScript.GetScriptFieldBlobSpan()</c> and
+/// <c>System.Runtime.CompilerServices.Unsafe.ReadUnaligned/WriteUnaligned</c>. A
+/// <em>reference</em> field (asset tag 17, node/component tag 18) is stored as a
+/// 16-byte GUID slot and goes through the typed <c>AcaciaScript.Read*RefField</c>/
+/// <c>Write*RefField</c> helpers, which materialize the live object on read
+/// (<c>AssetRef&lt;T&gt;.From</c>, <c>World.TryGetNode</c>, <c>node.TryGet&lt;T&gt;</c>)
+/// and store the target's stable id on write. Either way, the debugger,
+/// reflection, and JSON observe the live blob value and a stale
 /// <c>Type.GetField(name)</c> returns <c>null</c> (the intended loud break);</description></item>
 /// <item><description>rewrites every <c>ldfld</c>/<c>stfld</c> of the field in the
 /// whole module to the property accessors — including the declaring type's own
@@ -33,11 +39,13 @@ namespace Acacia.Weaver.Passes;
 /// field by address is the read-modify-writeback shape a later stage handles).</description></item>
 /// </list>
 /// The field offsets are computed from the same manifest and the same repr(C)
-/// layout the FieldScanner runs, so the woven property offset, the generated
-/// <c>&lt;Type&gt;Fields</c> overlay struct offset, the FieldScanner's
+/// layout the FieldScanner runs, so the woven property offset, the FieldScanner's
 /// <c>field_map.bin</c> offset, and the native blob offset all agree by
-/// construction. The per-type woven table (name, offset, size, tag) is recorded
-/// in an <c>[AcaciaWovenFields]</c> attribute on each rewritten type.
+/// construction. Because reference slots are blob-authoritative, their values
+/// survive an ALC hot-reload in native ECS storage and the native instantiate
+/// pass remaps stored NodeIds directly, with no managed copy-sync. The per-type
+/// woven table (name, offset, size, tag) is recorded in an
+/// <c>[AcaciaWovenFields]</c> attribute on each rewritten type.
 /// </remarks>
 public sealed class Tier1FieldWeavePass : IWeaverPass
 {
@@ -49,11 +57,34 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     private const string WovenFieldsAttributeFullName = "Acacia.Engine.AcaciaWovenFieldsAttribute";
 
     /// <summary>
-    /// ECS value type tags occupy 0..12; reference tags (asset=17, node/component
-    /// =18) sit above. Only value tags are blob-backed properties; reference
-    /// fields stay managed with their generated sync.
+    /// ECS value type tags occupy 0..12; reference tags sit above: asset (17) and
+    /// node/component world references (18). A value field is blob-backed with a
+    /// direct unaligned read/write; a reference field is a 16-byte GUID slot that
+    /// materializes its target through the typed reference helpers. Both are woven.
     /// </summary>
     private const byte MaxValueTypeTag = 12;
+    private const byte AssetRefTypeTag = 17;
+    private const byte WorldRefTypeTag = 18;
+
+    private const string NodeFullName = "Acacia.Engine.Node";
+    private const string ComponentFullName = "Acacia.Engine.Component";
+    private const string AssetRefOpenTypeName = "Acacia.Engine.AssetRef`1";
+
+    /// <summary>The blob-storage shape of a woven field, driving accessor emission.</summary>
+    private enum FieldWeaveKind
+    {
+        /// <summary>Value tag 0..12: direct <c>Unsafe.ReadUnaligned/WriteUnaligned</c>.</summary>
+        Value,
+
+        /// <summary>Asset tag 17: <c>Read/WriteAssetRefField&lt;T&gt;</c>.</summary>
+        AssetRef,
+
+        /// <summary>Node world ref (tag 18): <c>ReadNodeRefField&lt;T&gt;</c> / <c>WriteNodeRefField</c>.</summary>
+        NodeRef,
+
+        /// <summary>Component world ref (tag 18): <c>ReadComponentRefField&lt;T&gt;</c> / <c>WriteComponentRefField</c>.</summary>
+        ComponentRef,
+    }
 
     public string Name => "tier1-field-weave";
 
@@ -210,19 +241,13 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             for (int i = 0; i < manifestType.FixedFields.Count; i++)
             {
                 ManifestField field = manifestType.FixedFields[i];
-                if (field.Tag > MaxValueTypeTag)
-                {
-                    // Reference field (asset/node/component): stays managed with
-                    // its generated copy-sync. Not woven.
-                    continue;
-                }
 
                 (TypeDefinition declaring, FieldDefinition definition)? located =
                     LocateField(scriptType, field.Name);
                 if (located is null)
                 {
                     throw new WeaverException(
-                        $"ECS field manifest lists value field '{field.Name}' on '{manifestType.FullName}', " +
+                        $"ECS field manifest lists field '{field.Name}' on '{manifestType.FullName}', " +
                         "but no such instance field exists on the type or its base chain. The generated " +
                         "manifest and the compiled assembly are out of step; rebuild.");
                 }
@@ -235,15 +260,17 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
                     // which was woven when that assembly was built. Its blob offset
                     // there may differ from this derived type's layout (derived-first
                     // ordering), so re-weaving here is unsound. Cross-assembly
-                    // inherited value fields are a later stage; surface the gap and
+                    // inherited fields are a later stage; surface the gap and
                     // leave the inherited accessor to serve the base's offset.
                     context.Diagnostics.Add(
                         $"Acacia.Weaver : warning ACACIAWEAVE011 : script '{manifestType.FullName}' inherits " +
-                        $"serialized value field '{field.Name}' from '{declaring.FullName}' in another " +
+                        $"serialized field '{field.Name}' from '{declaring.FullName}' in another " +
                         "assembly; cross-assembly inherited field weaving is not yet supported, so this " +
                         "field's ECS-blob offset in the derived type is not re-woven.");
                     continue;
                 }
+
+                (FieldWeaveKind kind, TypeReference? refElement) = ClassifyField(field, definition);
 
                 if (plan.TryGetValue(definition, out WovenField? existing))
                 {
@@ -252,14 +279,15 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
                         throw new WeaverException(
                             $"serialized field '{declaring.FullName}.{field.Name}' resolves to inconsistent " +
                             $"blob offsets ({existing.Offset} vs {offsets[i]}) across the concrete script types " +
-                            "that inherit it. A single baked property offset cannot satisfy a base value field " +
+                            "that inherit it. A single baked property offset cannot satisfy a base field " +
                             "whose subclasses reorder the blob; this inheritance shape is not supported.");
                     }
 
                     continue;
                 }
 
-                plan.Add(definition, new WovenField(declaring, definition, offsets[i], field.Size, field.Tag));
+                plan.Add(definition, new WovenField(
+                    declaring, definition, offsets[i], field.Size, field.Tag, kind, refElement));
             }
         }
 
@@ -280,6 +308,76 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Map a manifest fixed field to its blob-storage kind, cross-checking the
+    /// generator's type tag against the compiled field type. The asset-vs-world
+    /// split comes from the tag (17 vs 18); the node-vs-component split (both tag
+    /// 18) and every generic argument come from Cecil, since the manifest does not
+    /// record it. A tag/type disagreement is a loud generator/assembly skew.
+    /// </summary>
+    private static (FieldWeaveKind, TypeReference?) ClassifyField(ManifestField field, FieldDefinition definition)
+    {
+        if (field.Tag <= MaxValueTypeTag)
+        {
+            return (FieldWeaveKind.Value, null);
+        }
+
+        if (field.Tag == AssetRefTypeTag)
+        {
+            if (definition.FieldType is not GenericInstanceType asset ||
+                asset.ElementType.FullName != AssetRefOpenTypeName ||
+                asset.GenericArguments.Count != 1)
+            {
+                throw new WeaverException(
+                    $"field '{definition.FullName}' is tagged as an asset reference (tag {AssetRefTypeTag}) " +
+                    $"but its type is '{definition.FieldType.FullName}', not an AssetRef<T>. The generated " +
+                    "manifest and the compiled assembly are out of step; rebuild.");
+            }
+
+            return (FieldWeaveKind.AssetRef, asset.GenericArguments[0]);
+        }
+
+        if (field.Tag == WorldRefTypeTag)
+        {
+            if (InheritsFrom(definition.FieldType, NodeFullName))
+            {
+                return (FieldWeaveKind.NodeRef, definition.FieldType);
+            }
+
+            if (InheritsFrom(definition.FieldType, ComponentFullName))
+            {
+                return (FieldWeaveKind.ComponentRef, definition.FieldType);
+            }
+
+            throw new WeaverException(
+                $"field '{definition.FullName}' is tagged as a world reference (tag {WorldRefTypeTag}) but its " +
+                $"type '{definition.FieldType.FullName}' is neither a Node nor a Component. The generated " +
+                "manifest and the compiled assembly are out of step; rebuild.");
+        }
+
+        throw new WeaverException(
+            $"field '{definition.FullName}' carries unknown ECS type tag {field.Tag}; the source generator " +
+            "and the weaver are out of step.");
+    }
+
+    /// <summary>
+    /// True when <paramref name="type"/> is, or derives from, the type named
+    /// <paramref name="baseFullName"/>. Node subtypes (Node2D/Node3D) and every
+    /// Component subclass resolve through their base chain.
+    /// </summary>
+    private static bool InheritsFrom(TypeReference type, string baseFullName)
+    {
+        for (TypeDefinition? current = type.Resolve(); current is not null; current = current.BaseType?.Resolve())
+        {
+            if (current.FullName == baseFullName)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // ------------------------------------------------------------------
@@ -328,11 +426,23 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
 
     private static void EmitGetterBody(ModuleDefinition module, WeaveApi api, MethodDefinition getter, WovenField woven)
     {
+        ILProcessor il = getter.Body.GetILProcessor();
+
+        if (woven.Kind != FieldWeaveKind.Value)
+        {
+            // Reference read: `return this.Read*RefField<T>(offset);`. The helper
+            // reads the 16-byte GUID slot and materializes the live target.
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldc_I4, woven.Offset);
+            il.Emit(OpCodes.Call, ReferenceReadMethod(module, api, woven));
+            il.Emit(OpCodes.Ret);
+            return;
+        }
+
         var span = new VariableDefinition(api.SpanByte);
         getter.Body.Variables.Add(span);
         getter.Body.InitLocals = true;
 
-        ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Call, api.GetBlobSpan);
         il.Emit(OpCodes.Stloc, span);
@@ -348,11 +458,25 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
 
     private static void EmitSetterBody(ModuleDefinition module, WeaveApi api, MethodDefinition setter, WovenField woven)
     {
+        ILProcessor il = setter.Body.GetILProcessor();
+
+        if (woven.Kind != FieldWeaveKind.Value)
+        {
+            // Reference write: `this.Write*RefField(offset, value);`. The node and
+            // component helpers take the base Node/Component (an implicit upcast of
+            // the more-derived field type); the asset helper is generic.
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldc_I4, woven.Offset);
+            il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Call, ReferenceWriteMethod(module, api, woven));
+            il.Emit(OpCodes.Ret);
+            return;
+        }
+
         var span = new VariableDefinition(api.SpanByte);
         setter.Body.Variables.Add(span);
         setter.Body.InitLocals = true;
 
-        ILProcessor il = setter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Call, api.GetBlobSpan);
         il.Emit(OpCodes.Stloc, span);
@@ -365,6 +489,48 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         write.GenericArguments.Add(module.ImportReference(woven.Field.FieldType));
         il.Emit(OpCodes.Call, write);
         il.Emit(OpCodes.Ret);
+    }
+
+    /// <summary>
+    /// The reference-read accessor for a woven ref field. Asset, node, and
+    /// component reads are generic (instantiated with the asset type or the field
+    /// type); the instantiation's return type is exactly the property type.
+    /// </summary>
+    private static MethodReference ReferenceReadMethod(ModuleDefinition module, WeaveApi api, WovenField woven)
+    {
+        MethodReference open = woven.Kind switch
+        {
+            FieldWeaveKind.AssetRef => api.ReadAssetRefField,
+            FieldWeaveKind.NodeRef => api.ReadNodeRefField,
+            FieldWeaveKind.ComponentRef => api.ReadComponentRefField,
+            _ => throw new WeaverException($"non-reference field routed to reference read: {woven.Field.FullName}"),
+        };
+
+        var generic = new GenericInstanceMethod(open);
+        generic.GenericArguments.Add(module.ImportReference(woven.ReferenceElement));
+        return generic;
+    }
+
+    /// <summary>
+    /// The reference-write accessor for a woven ref field. The asset write is
+    /// generic (its parameter is <c>AssetRef&lt;T&gt;</c>); the node and component
+    /// writes are non-generic and take the base <c>Node</c>/<c>Component</c>.
+    /// </summary>
+    private static MethodReference ReferenceWriteMethod(ModuleDefinition module, WeaveApi api, WovenField woven)
+    {
+        switch (woven.Kind)
+        {
+            case FieldWeaveKind.AssetRef:
+                var generic = new GenericInstanceMethod(api.WriteAssetRefField);
+                generic.GenericArguments.Add(module.ImportReference(woven.ReferenceElement));
+                return generic;
+            case FieldWeaveKind.NodeRef:
+                return api.WriteNodeRefField;
+            case FieldWeaveKind.ComponentRef:
+                return api.WriteComponentRefField;
+            default:
+                throw new WeaverException($"non-reference field routed to reference write: {woven.Field.FullName}");
+        }
     }
 
     private static MethodAttributes AccessorVisibility(FieldDefinition field)
@@ -501,13 +667,16 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     private sealed class WovenField
     {
         public WovenField(
-            TypeDefinition declaringType, FieldDefinition field, int offset, int size, byte tag)
+            TypeDefinition declaringType, FieldDefinition field, int offset, int size, byte tag,
+            FieldWeaveKind kind, TypeReference? referenceElement)
         {
             DeclaringType = declaringType;
             Field = field;
             Offset = offset;
             Size = size;
             Tag = tag;
+            Kind = kind;
+            ReferenceElement = referenceElement;
         }
 
         public TypeDefinition DeclaringType { get; }
@@ -515,6 +684,15 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         public int Offset { get; }
         public int Size { get; }
         public byte Tag { get; }
+        public FieldWeaveKind Kind { get; }
+
+        /// <summary>
+        /// The generic argument for a reference accessor: the asset element type
+        /// for an <see cref="FieldWeaveKind.AssetRef"/>, or the field type itself
+        /// for a node/component ref. Null for a value field.
+        /// </summary>
+        public TypeReference? ReferenceElement { get; }
+
         public MethodDefinition Getter { get; set; } = null!;
         public MethodDefinition Setter { get; set; } = null!;
     }
@@ -574,6 +752,17 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             WriteUnaligned = write;
 
             WovenFieldsAttributeCtor = ResolveWovenFieldsAttributeCtor(module);
+
+            // The reference-materialization helpers on AcaciaScript. Resolved
+            // whenever an assembly is woven; a reference field routes its accessors
+            // through the matching helper. Only ever invoked for a ref field, so a
+            // value-only weave never touches these beyond resolving them.
+            ReadAssetRefField = ResolveScriptMethod(module, "ReadAssetRefField");
+            WriteAssetRefField = ResolveScriptMethod(module, "WriteAssetRefField");
+            ReadNodeRefField = ResolveScriptMethod(module, "ReadNodeRefField");
+            WriteNodeRefField = ResolveScriptMethod(module, "WriteNodeRefField");
+            ReadComponentRefField = ResolveScriptMethod(module, "ReadComponentRefField");
+            WriteComponentRefField = ResolveScriptMethod(module, "WriteComponentRefField");
         }
 
         public MethodReference GetBlobSpan { get; }
@@ -582,16 +771,30 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         public MethodReference ReadUnaligned { get; }
         public MethodReference WriteUnaligned { get; }
         public MethodReference WovenFieldsAttributeCtor { get; }
+        public MethodReference ReadAssetRefField { get; }
+        public MethodReference WriteAssetRefField { get; }
+        public MethodReference ReadNodeRefField { get; }
+        public MethodReference WriteNodeRefField { get; }
+        public MethodReference ReadComponentRefField { get; }
+        public MethodReference WriteComponentRefField { get; }
 
         private static MethodReference ResolveGetBlobSpan(ModuleDefinition module)
+            => ResolveScriptMethod(module, GetBlobSpanMethodName);
+
+        /// <summary>
+        /// Resolve a non-static instance method on <c>AcaciaScript</c> by name,
+        /// importing it when the engine is a referenced assembly rather than the
+        /// module being woven. The reference and blob helpers are the only members
+        /// the weaver calls, and each name is unique on the type.
+        /// </summary>
+        private static MethodReference ResolveScriptMethod(ModuleDefinition module, string name)
         {
-            TypeDefinition scriptType = ResolveEngineType(
-                module, AcaciaScriptFullName, out bool local);
+            TypeDefinition scriptType = ResolveEngineType(module, AcaciaScriptFullName, out bool local);
             MethodDefinition method = scriptType.Methods.FirstOrDefault(
-                m => m.Name == GetBlobSpanMethodName && !m.IsStatic && m.Parameters.Count == 0)
+                m => m.Name == name && !m.IsStatic)
                 ?? throw new WeaverException(
-                    $"'{AcaciaScriptFullName}' has no parameterless instance '{GetBlobSpanMethodName}'; the " +
-                    "referenced engine assembly predates the field-weaver's blob accessor.");
+                    $"'{AcaciaScriptFullName}' has no instance method '{name}'; the referenced engine " +
+                    "assembly predates the field weaver's reference-field accessors.");
             return local ? method : module.ImportReference(method);
         }
 

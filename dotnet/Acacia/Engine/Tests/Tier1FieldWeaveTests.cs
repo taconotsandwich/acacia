@@ -11,9 +11,10 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// Equivalence and shape coverage for the IL weaver's Tier-1 field weave, asserted
 /// against the <em>real self-woven engine assembly</em> (the one this test project
-/// references). Every engine script the source generator recorded with fixed value
-/// fields — the Cinemachine virtual cameras and friends — was woven at engine-build
-/// time, so reflection over <c>typeof(AcaciaScript).Assembly</c> observes the woven
+/// references). Every engine script the source generator recorded with fixed fields
+/// — value fields and asset/node/component references alike, on the Cinemachine
+/// virtual cameras and friends — was woven at engine-build time, so reflection over
+/// <c>typeof(AcaciaScript).Assembly</c> observes the woven
 /// shape directly. The blob round-trip itself (a set through a woven property is
 /// visible as blob bytes and vice versa) is proven end-to-end in the scratch-project
 /// harness and by the Rust FFI tests; here we pin the metadata that must line up for
@@ -79,9 +80,19 @@ public class Tier1FieldWeaveTests
                 Assert.True(property!.CanRead, $"{type.Name}.{woven.Name} must be readable");
                 Assert.True(property.CanWrite, $"{type.Name}.{woven.Name} must be writable");
 
-                // The recorded size is the property type's real width, so the blob
-                // read/write of exactly that many bytes stays in bounds.
-                Assert.Equal(WidthOf(property.PropertyType), woven.Size);
+                // The recorded size is the blob-storage width the accessors move. A
+                // value field's width is its property type. A reference field (asset
+                // tag 17, node/component tag 18) is a fixed 16-byte GUID slot whose
+                // property type is the materialized AssetRef<T>/Node/Component — a
+                // non-blittable object or generic struct, not the stored bytes.
+                if (woven.Tag is 17 or 18)
+                {
+                    Assert.Equal(16, woven.Size);
+                }
+                else
+                {
+                    Assert.Equal(WidthOf(property.PropertyType), woven.Size);
+                }
             }
         }
 
@@ -97,7 +108,7 @@ public class Tier1FieldWeaveTests
         // native side consume) is the cross-implementation offset guarantee: the
         // woven property, the FieldScanner's field_map, and the native blob all
         // address the same byte.
-        var expected = ExpectedValueFieldOffsets(ReadManifestJson());
+        var expected = ExpectedFixedFieldOffsets(ReadManifestJson());
 
         foreach (var type in WovenTypes())
         {
@@ -124,7 +135,7 @@ public class Tier1FieldWeaveTests
         return (string)jsonField.GetRawConstantValue()!;
     }
 
-    private static Dictionary<string, Dictionary<string, int>> ExpectedValueFieldOffsets(string json)
+    private static Dictionary<string, Dictionary<string, int>> ExpectedFixedFieldOffsets(string json)
     {
         using var document = JsonDocument.Parse(json);
         var result = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
@@ -134,20 +145,18 @@ public class Tier1FieldWeaveTests
             var fullName = typeElement.GetProperty("fullName").GetString()!;
             var fixedFields = typeElement.GetProperty("fixedFields").EnumerateArray().ToList();
 
+            // Every fixed field is woven now — value tags 0..12 and the reference
+            // slots (17/18) alike — so the repr(C) layout is reproduced over all of
+            // them, and every one must line up with a stamped woven offset.
             int offset = 0;
             var perField = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var field in fixedFields)
             {
                 int align = field.GetProperty("align").GetInt32();
                 int size = field.GetProperty("size").GetInt32();
-                int tag = field.GetProperty("typeTag").GetInt32();
 
                 offset += (align - (offset % align)) % align;
-                if (tag <= 12)
-                {
-                    perField[field.GetProperty("name").GetString()!] = offset;
-                }
-
+                perField[field.GetProperty("name").GetString()!] = offset;
                 offset += size;
             }
 

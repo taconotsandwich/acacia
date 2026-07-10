@@ -140,35 +140,40 @@ public static class TestHelper
         {
             EnsureGeneratedRuntime();
             var assetId = AssetId.From(UuidConvert.FromBigEndian(assetIdPtr));
-            ScriptSerializer.CompleteReload();
 
-            var source = new SerializedNodeSpawner();
-            source.SetPrefab(AssetRef<NodeAsset>.From(assetId));
-            var snapshot = ScriptSerializer.SerializeAll();
+            // The [SerializeField] AssetRef<NodeAsset> _prefab is woven into the
+            // script's 16-byte ECS field-blob slot (tag 17) — the blob is the
+            // authoritative store for the reference, so there is no managed
+            // backing field and the reference no longer travels through the
+            // ScriptSerializer. This detached-instance path pins that slot in
+            // caller-owned memory, the same authority the TOML→blob loader has in
+            // production, and round-trips the reference through the woven
+            // setter/getter: SetPrefab writes the GUID, Prefab materializes the
+            // live AssetRef<NodeAsset> back from it.
+            MarkScriptThread();
+            var spawner = new SerializedNodeSpawner();
+            var storage = GC.AllocateArray<byte>(16, pinned: true);
+            fixed (byte* blob = storage)
+            {
+                spawner.PinScriptFieldBlobForTests((IntPtr)blob, storage.Length);
 
-            ScriptSerializer.CompleteReload();
-            var target = new SerializedNodeSpawner();
-            ScriptSerializer.DeserializeAll(snapshot);
+                spawner.SetPrefab(AssetRef<NodeAsset>.From(assetId));
+                if (spawner.Prefab.Id != assetId)
+                    return -1;
 
-            if (target.Prefab.Id != assetId)
-                return -1;
+                using var handle = Assets.Load(spawner.Prefab);
+                var asset = handle.Ready.GetAwaiter().GetResult();
+                if (asset.Id != assetId)
+                    return -2;
 
-            using var handle = Assets.Load(target.Prefab);
-            var asset = handle.Ready.GetAwaiter().GetResult();
-            if (asset.Id != assetId)
-                return -2;
-
-            var node = asset.Spawn();
-            return node.IsAlive ? 0 : -3;
+                var node = asset.Spawn();
+                return node.IsAlive ? 0 : -3;
+            }
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine(ex);
             return -99;
-        }
-        finally
-        {
-            ScriptSerializer.CompleteReload();
         }
     }
 

@@ -2225,20 +2225,6 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static string GetStructFieldType(string typeName)
-        {
-            if (typeName == "bool")
-            {
-                return "byte";
-            }
-            if (typeName == "assetRef" || typeName == "nodeRef" || typeName == "componentRef")
-            {
-                // All three are a 16-byte Guid blob in the fixed field struct.
-                return "ScriptAssetRefBlob";
-            }
-            return typeName;
-        }
-
         private static string GetFieldAccessorSuffix(string fieldName)
             => SanitizeIdentifier(fieldName);
 
@@ -2248,26 +2234,11 @@ namespace Acacia.SourceGenerator
         private static string GetSetterName(string fieldName)
             => "__acacia_set_" + GetFieldAccessorSuffix(fieldName);
 
-        private static string GetFieldValueExpression(string varName, SyncFieldInfo field)
-        {
-            return field.UseAccessor
-                ? $"{varName}.{GetGetterName(field.Name)}()"
-                : $"{varName}.{field.Name}";
-        }
-
         private static string GetFieldValueExpression(string varName, SerializableFieldInfo field)
         {
             return field.UseAccessor
                 ? $"{varName}.{GetGetterName(field.Name)}()"
                 : $"{varName}.{field.Name}";
-        }
-
-        private static string GetSetFieldStatement(string indent, string varName, SyncFieldInfo field, string valueExpression)
-        {
-            if (field.UseAccessor)
-                return $"{indent}{varName}.{GetSetterName(field.Name)}({valueExpression});";
-
-            return $"{indent}{varName}.{field.Name} = {valueExpression};";
         }
 
         private static string GetSetFieldStatement(string indent, string varName, SerializableFieldInfo field, string valueExpression)
@@ -2303,38 +2274,25 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>
-        /// True for a fixed sync field the IL weaver leaves managed: the asset,
-        /// node, and component reference fields (ECS value tags 17/18). Every other
-        /// fixed field is a Tier-1 value field the weaver rewrites into a
-        /// blob-backed property, so its bytes are no longer copied by dispatch nor
-        /// persisted by the managed serializer (the ECS blob is authoritative).
-        /// </summary>
-        private static bool IsReferenceSyncField(SyncFieldInfo field)
-        {
-            return field.TypeName == "assetRef"
-                || field.TypeName == "nodeRef"
-                || field.TypeName == "componentRef";
-        }
-
-        /// <summary>
         /// The inline serializable fields the managed serializer must still persist:
-        /// everything except the Tier-1 value fields the weaver blob-backs. Those
-        /// woven fields survive an ALC hot-reload in native ECS storage, so saving
-        /// or restoring them through managed reflection would fight the blob.
+        /// everything except the fixed fields the weaver blob-backs. Every fixed
+        /// field — value tags 0..12 and the asset/node/component references (17/18) —
+        /// is now woven into a blob-backed property whose value lives in native ECS
+        /// storage and survives an ALC hot-reload there, so persisting it through
+        /// managed reflection would fight the authoritative blob.
         /// </summary>
         private static List<SerializableFieldInfo> GetPersistedInlineFields(BehaviourInfo b)
         {
-            HashSet<string> wovenValueNames = new HashSet<string>();
+            HashSet<string> wovenNames = new HashSet<string>();
             foreach (SyncFieldInfo field in b.SyncFields)
             {
-                if (!IsReferenceSyncField(field))
-                    wovenValueNames.Add(field.Name);
+                wovenNames.Add(field.Name);
             }
 
             List<SerializableFieldInfo> persisted = new List<SerializableFieldInfo>();
             foreach (SerializableFieldInfo field in GetInlineSerializableFields(b.SerializableFields))
             {
-                if (!wovenValueNames.Contains(field.Name))
+                if (!wovenNames.Contains(field.Name))
                     persisted.Add(field);
             }
 
@@ -2343,10 +2301,16 @@ namespace Acacia.SourceGenerator
 
         private static string BuildSync(List<BehaviourInfo> behaviours)
         {
+            // Every fixed field — value tags 0..12 and the asset/node/component
+            // references (17/18) — is woven into a blob-backed property, so the
+            // managed sync path copies nothing through the ECS blob. Only dynamic
+            // fields (strings and collections) still need the sync closures, and
+            // they are entity-keyed rather than blob-backed. A script with fixed
+            // fields but no dynamic fields therefore needs no sync registration.
             List<BehaviourInfo> syncBehaviours = new List<BehaviourInfo>();
             foreach (BehaviourInfo b in behaviours)
             {
-                if (b.SyncFields.Count > 0 || b.DynamicFields.Count > 0)
+                if (b.DynamicFields.Count > 0)
                 {
                     syncBehaviours.Add(b);
                 }
@@ -2365,70 +2329,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("namespace Acacia.Engine");
             sb.AppendLine("{");
 
-            // The 16-byte Guid blob backs asset refs (tag 17) AND node/component
-            // world refs (tag 18), so emit it when any of those fixed fields exist.
-            bool usesGuidBlob = syncBehaviours.Any(static b => b.SyncFields.Any(
-                static f => f.TypeName == "assetRef" || f.TypeName == "nodeRef" || f.TypeName == "componentRef"));
-            if (usesGuidBlob)
-            {
-                sb.AppendLine("    [StructLayout(LayoutKind.Sequential)]");
-                sb.AppendLine("    internal unsafe struct ScriptAssetRefBlob");
-                sb.AppendLine("    {");
-                sb.AppendLine("        public fixed byte Bytes[16];");
-                sb.AppendLine();
-                sb.AppendLine("        public Guid ToGuid()");
-                sb.AppendLine("        {");
-                sb.AppendLine("            byte[] bytes = new byte[16];");
-                sb.AppendLine("            fixed (byte* ptr = Bytes)");
-                sb.AppendLine("            {");
-                sb.AppendLine("                for (int i = 0; i < 16; i++) bytes[i] = ptr[i];");
-                sb.AppendLine("            }");
-                sb.AppendLine("            if (BitConverter.IsLittleEndian)");
-                sb.AppendLine("            {");
-                sb.AppendLine("                (bytes[0], bytes[3]) = (bytes[3], bytes[0]);");
-                sb.AppendLine("                (bytes[1], bytes[2]) = (bytes[2], bytes[1]);");
-                sb.AppendLine("                (bytes[4], bytes[5]) = (bytes[5], bytes[4]);");
-                sb.AppendLine("                (bytes[6], bytes[7]) = (bytes[7], bytes[6]);");
-                sb.AppendLine("            }");
-                sb.AppendLine("            return new Guid(bytes);");
-                sb.AppendLine("        }");
-                sb.AppendLine();
-                sb.AppendLine("        public static ScriptAssetRefBlob FromGuid(Guid guid)");
-                sb.AppendLine("        {");
-                sb.AppendLine("            var result = new ScriptAssetRefBlob();");
-                sb.AppendLine("            byte[] bytes = guid.ToByteArray();");
-                sb.AppendLine("            if (BitConverter.IsLittleEndian)");
-                sb.AppendLine("            {");
-                sb.AppendLine("                (bytes[0], bytes[3]) = (bytes[3], bytes[0]);");
-                sb.AppendLine("                (bytes[1], bytes[2]) = (bytes[2], bytes[1]);");
-                sb.AppendLine("                (bytes[4], bytes[5]) = (bytes[5], bytes[4]);");
-                sb.AppendLine("                (bytes[6], bytes[7]) = (bytes[7], bytes[6]);");
-                sb.AppendLine("            }");
-                sb.AppendLine("            byte* ptr = result.Bytes;");
-                sb.AppendLine("            for (int i = 0; i < 16; i++) ptr[i] = bytes[i];");
-                sb.AppendLine("            return result;");
-                sb.AppendLine("        }");
-                sb.AppendLine("    }");
-                sb.AppendLine();
-            }
-
-            foreach (BehaviourInfo b in syncBehaviours)
-            {
-                if (b.SyncFields.Count == 0)
-                    continue;
-
-                string structName = GetStructSimpleName(b.CodeQualifiedName) + "Fields";
-                sb.AppendLine("    [StructLayout(LayoutKind.Sequential)]");
-                sb.AppendLine($"    internal struct {structName}");
-                sb.AppendLine("    {");
-                foreach (SyncFieldInfo field in b.SyncFields)
-                {
-                    sb.AppendLine($"        public {GetStructFieldType(field.TypeName)} {field.Name};");
-                }
-                sb.AppendLine("    }");
-                sb.AppendLine();
-            }
-
             sb.AppendLine("    internal static class ScriptSync");
             sb.AppendLine("    {");
             sb.AppendLine("        private static byte[] WriteDynamic(Action<BinaryWriter> writeValue)");
@@ -2445,53 +2345,13 @@ namespace Acacia.SourceGenerator
 
             foreach (BehaviourInfo b in syncBehaviours)
             {
-                string structName = GetStructSimpleName(b.CodeQualifiedName) + "Fields";
-
-                // The overlay struct keeps EVERY fixed field so the blob size and
-                // the reference-field offsets stay byte-identical to the FieldScanner
-                // layout. Dispatch, however, only copies the reference fields: the
-                // Tier-1 value fields are woven into blob-backed properties and are
-                // never copied in or out of the blob here.
-                List<SyncFieldInfo> refSyncFields = b.SyncFields.Where(IsReferenceSyncField).ToList();
-
-                string blobSizeExpr = b.SyncFields.Count > 0 ? $"Unsafe.SizeOf<{structName}>()" : "0";
-                sb.AppendLine($"            SyncRegistry.Register(0x{b.TypeId:X16}UL, {blobSizeExpr},");
+                // A zero-size blob registration: no fixed bytes ride the ECS blob
+                // (every fixed field is woven), so the two closures move only the
+                // entity-keyed dynamic fields. The blob pointer the closures receive
+                // is unused here.
+                sb.AppendLine($"            SyncRegistry.Register(0x{b.TypeId:X16}UL, 0,");
                 sb.AppendLine("                static (obj, ptr) => { unsafe {");
                 sb.AppendLine($"                    var b = ({b.CodeQualifiedName})obj;");
-                if (refSyncFields.Count > 0)
-                {
-                    sb.AppendLine($"                    ref var blob = ref Unsafe.AsRef<{structName}>((void*)ptr);");
-                    foreach (SyncFieldInfo field in refSyncFields)
-                    {
-                        string valueExpr = GetFieldValueExpression("b", field);
-                        if (field.TypeName == "bool")
-                        {
-                            sb.AppendLine($"                    blob.{field.Name} = (byte)({valueExpr} ? 1 : 0);");
-                        }
-                        else if (field.TypeName == "assetRef")
-                        {
-                            sb.AppendLine($"                    blob.{field.Name} = ScriptAssetRefBlob.FromGuid({valueExpr}.Id.Value);");
-                        }
-                        else if (field.TypeName == "nodeRef")
-                        {
-                            // Store the target node's NodeId Guid (Guid.Empty when null/dead).
-                            sb.AppendLine($"                    {{ var __n = {valueExpr}; blob.{field.Name} = ScriptAssetRefBlob.FromGuid((__n != null && __n.IsAlive) ? __n.Id.Value : System.Guid.Empty); }}");
-                        }
-                        else if (field.TypeName == "componentRef")
-                        {
-                            // Store the OWNING node's NodeId Guid (Guid.Empty when null/dead).
-                            sb.AppendLine($"                    {{ var __c = {valueExpr}; blob.{field.Name} = ScriptAssetRefBlob.FromGuid((__c != null && __c.IsAlive) ? __c.Node.Id.Value : System.Guid.Empty); }}");
-                        }
-                        else if (field.IsEnum)
-                        {
-                            sb.AppendLine($"                    blob.{field.Name} = ({field.TypeName}){valueExpr};");
-                        }
-                        else
-                        {
-                            sb.AppendLine($"                    blob.{field.Name} = {valueExpr};");
-                        }
-                    }
-                }
                 foreach (SerializableFieldInfo field in b.DynamicFields)
                 {
                     EmitDynamicWriteField(sb, "                    ", "b", b.TypeId, field);
@@ -2499,41 +2359,6 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("                }},");
                 sb.AppendLine("                static (ptr, obj) => { unsafe {");
                 sb.AppendLine($"                    var b = ({b.CodeQualifiedName})obj;");
-                if (refSyncFields.Count > 0)
-                {
-                    sb.AppendLine($"                    ref readonly var blob = ref Unsafe.AsRef<{structName}>((void*)ptr);");
-                    foreach (SyncFieldInfo field in refSyncFields)
-                    {
-                        if (field.TypeName == "bool")
-                        {
-                            sb.AppendLine(GetSetFieldStatement("                    ", "b", field, $"blob.{field.Name} != 0"));
-                        }
-                        else if (field.TypeName == "assetRef")
-                        {
-                            sb.AppendLine(GetSetFieldStatement("                    ", "b", field, $"{field.AssetRefTypeName}.From(blob.{field.Name}.ToGuid())"));
-                        }
-                        else if (field.TypeName == "nodeRef")
-                        {
-                            // Resolve the stored NodeId via World.TryGetNode (null when empty/dangling).
-                            sb.AppendLine($"                    {{ var __g = blob.{field.Name}.ToGuid(); global::Acacia.Engine.Node? __node = null; if (__g != System.Guid.Empty) global::Acacia.Engine.World.TryGetNode(new global::Acacia.Engine.NodeId(__g), out __node);");
-                            sb.AppendLine(GetSetFieldStatement("                    ", "b", field, "__node") + " }");
-                        }
-                        else if (field.TypeName == "componentRef")
-                        {
-                            // Resolve the owning node, then node.TryGet<T> for the component.
-                            sb.AppendLine($"                    {{ var __g = blob.{field.Name}.ToGuid(); {field.RefComponentTypeName}? __comp = null; if (__g != System.Guid.Empty && global::Acacia.Engine.World.TryGetNode(new global::Acacia.Engine.NodeId(__g), out var __node) && __node != null) __node.TryGet<{field.RefComponentTypeName}>(out __comp);");
-                            sb.AppendLine(GetSetFieldStatement("                    ", "b", field, "__comp") + " }");
-                        }
-                        else if (field.IsEnum)
-                        {
-                            sb.AppendLine(GetSetFieldStatement("                    ", "b", field, $"({field.EnumTypeName})blob.{field.Name}"));
-                        }
-                        else
-                        {
-                            sb.AppendLine(GetSetFieldStatement("                    ", "b", field, $"blob.{field.Name}"));
-                        }
-                    }
-                }
                 foreach (SerializableFieldInfo field in b.DynamicFields)
                 {
                     EmitDynamicReadField(sb, "                    ", "b", b.TypeId, field);

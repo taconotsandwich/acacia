@@ -12,18 +12,20 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Covers type-driven REFERENCE serialization for script fields: a <c>Node</c> world
+/// Covers type-driven REFERENCE handling for script fields: a <c>Node</c> world
 /// reference, a component-typed (<c>Camera3D</c>) world reference, and a bare
 /// <c>NodeAsset</c> library reference.
 ///
-/// Node and component world references are RUST-VISIBLE fixed fields: they occupy a
-/// 16-byte NodeId-UUID slot in the field blob (tag 18) so the native instantiate pass
-/// can remap the stored authoring NodeId to a freshly-spawned node's id. They still
-/// resolve through <c>World.TryGetNode</c> (and, for component refs, <c>node.TryGet&lt;T&gt;</c>)
-/// on read, and the AOT serializer keeps a parallel UTF8-Guid representation for
-/// hot-reload state transfer. A bare <c>NodeAsset</c> reference stays on the opaque AOT
-/// path (its AssetId is stable, so no remap is needed and no native field tag is emitted).
-/// None of the three raise ACACIA002.
+/// Node, component, and <c>AssetRef&lt;T&gt;</c> references are now RUST-VISIBLE fixed
+/// fields woven into the ECS field blob: each occupies a 16-byte GUID slot (tag 18 for
+/// node/component, 17 for asset) that is the AUTHORITATIVE storage, so the native
+/// instantiate pass remaps a stored authoring NodeId to a freshly-spawned node's id and
+/// the value survives an ALC hot-reload in native storage. Because the blob owns them,
+/// the managed AOT serializer no longer persists node/component references — persisting
+/// them would fight the blob on reload. A bare <c>NodeAsset</c> reference (an
+/// <c>Asset</c> subtype, not an <c>AssetRef&lt;T&gt;</c>) is NOT a fixed field: it stays
+/// on the opaque managed serializer path, keyed by its stable AssetId, with no native
+/// field tag. None of the three raise ACACIA002.
 /// </summary>
 public class ReferenceFieldSerializationTests
 {
@@ -283,30 +285,23 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         Assert.Empty(RunForAcacia002(src));
     }
 
-    // ---- Codegen: each category writes a Guid string and eager-resolves on read ----
+    // ---- Codegen: node/component refs are blob-authoritative (excluded from the
+    //      managed serializer); the bare asset ref stays on the managed path. ----
 
     [Fact]
-    public void Serializer_NodeField_WritesNodeIdAndResolvesViaWorld()
+    public void Serializer_NodeAndComponentRefs_ExcludedAsBlobAuthoritative()
     {
         string? generated = RunAndGetSource(DiagnosticStubs + RefScript, "ScriptSerializer.g.cs");
         Assert.NotNull(generated);
-        // Write: guard alive + emit the node's NodeId Guid as a string.
-        Assert.Contains("__n.IsAlive", generated);
-        Assert.Contains("__n.Id.Value.ToString()", generated);
-        // Read: eager-resolve via World.TryGetNode.
-        Assert.Contains("global::Acacia.Engine.World.TryGetNode(new global::Acacia.Engine.NodeId(__g)", generated);
-    }
-
-    [Fact]
-    public void Serializer_ComponentField_WritesOwnerNodeIdAndResolvesComponent()
-    {
-        string? generated = RunAndGetSource(DiagnosticStubs + RefScript, "ScriptSerializer.g.cs");
-        Assert.NotNull(generated);
-        // Write: guard alive + emit the OWNING node's NodeId Guid.
-        Assert.Contains("__c.Node.Id.Value.ToString()", generated);
-        // Read: resolve the node then node.TryGet<Camera3D>.
-        Assert.Contains("global::Acacia.Engine.World.TryGetNode(new global::Acacia.Engine.NodeId(__g)", generated);
-        Assert.Contains("__node.TryGet<global::Acacia.Engine.Camera3D>(out __comp)", generated);
+        // Node and component world references are woven into the ECS field blob and
+        // owned there, surviving hot-reload in native storage. The managed serializer
+        // must not carry them, so neither their fields nor their resolve idioms appear.
+        Assert.DoesNotContain("TargetNode", generated);
+        Assert.DoesNotContain("TargetCamera", generated);
+        Assert.DoesNotContain("global::Acacia.Engine.World.TryGetNode", generated);
+        Assert.DoesNotContain("__node.TryGet<global::Acacia.Engine.Camera3D>", generated);
+        // The bare-asset reference, by contrast, remains on the managed serializer.
+        Assert.Contains("NodeAsset", generated);
     }
 
     [Fact]
@@ -352,7 +347,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
     // ---- Byte-level round-trip through a runnable, compiled serializer (no native) ----
 
     [Fact]
-    public void RoundTrip_AllThreeReferenceCategories_PreserveGuids()
+    public void RoundTrip_BareAssetPersists_NodeAndComponentAreBlobAuthoritative()
     {
         Assembly asm = CompileRunnableSerializer(RefScript);
 
@@ -405,13 +400,15 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
             bytes = ms.ToArray();
         }
 
-        // The serialized form is opaque to native: it carries the Guids as UTF8 strings.
+        // Node and component references are blob-authoritative: the managed serializer
+        // does not carry them, so their guids never appear in the serialized bytes.
+        // Only the bare asset's guid is present.
         string text = System.Text.Encoding.UTF8.GetString(bytes);
-        Assert.Contains(nodeGuid.ToString(), text);
-        Assert.Contains(camOwnerGuid.ToString(), text);
+        Assert.DoesNotContain(nodeGuid.ToString(), text);
+        Assert.DoesNotContain(camOwnerGuid.ToString(), text);
         Assert.Contains(assetGuid.ToString(), text);
 
-        // Deserialize into a fresh instance and confirm each reference resolves back.
+        // Deserialize into a fresh instance.
         object fresh = Activator.CreateInstance(tScript)!;
         using (var ms = new MemoryStream(bytes))
         using (var reader = new BinaryReader(ms))
@@ -421,22 +418,15 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
             Invoke(tSerializer.GetMethod("DeserializeFields", BindingFlags.NonPublic | BindingFlags.Static)!, fresh, reader, fieldCount);
         }
 
-        object? freshNode = tScript.GetField("TargetNode")!.GetValue(fresh);
-        object? freshCam = tScript.GetField("TargetCamera")!.GetValue(fresh);
+        // The node/component fields are not restored by the serializer (they live in
+        // the ECS blob, which this serializer-only harness does not model): default null.
+        Assert.Null(tScript.GetField("TargetNode")!.GetValue(fresh));
+        Assert.Null(tScript.GetField("TargetCamera")!.GetValue(fresh));
+
+        // The bare asset reference still round-trips through the managed serializer and
+        // resolves back to the registered instance's AssetId.
         object? freshAsset = tScript.GetField("NodeAsset")!.GetValue(fresh);
-
-        Assert.NotNull(freshNode);
-        Assert.NotNull(freshCam);
         Assert.NotNull(freshAsset);
-
-        // The resolved Node carries the original NodeId Guid.
-        object freshNodeId = tNode.GetField("Id")!.GetValue(freshNode)!;
-        Assert.Equal(nodeGuid, (Guid)tNodeId.GetProperty("Value")!.GetValue(freshNodeId)!);
-
-        // The resolved component is the exact registered instance.
-        Assert.Same(camera, freshCam);
-
-        // The resolved asset carries the original AssetId Guid.
         object freshAssetId = tAsset.GetProperty("Id")!.GetValue(freshAsset)!;
         Assert.Equal(assetGuid, (Guid)tAssetId.GetProperty("Value")!.GetValue(freshAssetId)!);
     }
