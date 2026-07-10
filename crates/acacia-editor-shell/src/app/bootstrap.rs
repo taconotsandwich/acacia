@@ -199,6 +199,13 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "editor-package-acacia-ui")]
     viewport_preview::wire_asset_preview_input(&window, &asset_preview_renderer);
 
+    // Background auto-import watcher for `<project>/assets`. Built after the
+    // project is loaded so the importer set and import lock come from the open
+    // service; `None` (logged) if the OS watch or importer set can't be
+    // resolved, in which case the editor simply runs without auto-import. The
+    // viewport timer owns and drives it (see the timer closure).
+    let import_watcher = import_watcher::build_import_watcher(&host, project_root.as_path());
+
     let viewport_timer = render_timer::start_viewport_timer(
         &window,
         log_rx,
@@ -225,6 +232,7 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         &managed_editor,
         build_rx,
         platform_build_rx,
+        import_watcher,
     );
 
     let _control_guard = live_server::start_live_control_server(

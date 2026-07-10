@@ -24,6 +24,7 @@ use super::console::{log_entry_to_console, push_console_error, sync_console};
 use super::game_view::{
     game_view_render_metrics, game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
 };
+use super::import_watcher::ImportWatcher;
 use super::play_runtime::{step_play_world, LivePlayFrame};
 use super::play_session::{
     play_should_step_state, viewport_should_consume_play_snapshot, PlaySessionState,
@@ -68,6 +69,7 @@ pub(super) fn start_viewport_timer(
     managed_editor: &Rc<RefCell<crate::managed_editor::ManagedEditorDeclarations>>,
     build_rx: std::sync::mpsc::Receiver<BuildScriptsCompletion>,
     platform_build_rx: std::sync::mpsc::Receiver<PlatformBuildMessage>,
+    import_watcher: Option<ImportWatcher>,
 ) -> slint::Timer {
     let weak = window.as_weak();
     let viewport_timer = slint::Timer::default();
@@ -100,6 +102,10 @@ pub(super) fn start_viewport_timer(
         // Moved (not cloned): this timer is the sole drain of the build channels.
         let build_rx = build_rx;
         let platform_build_rx = platform_build_rx;
+        // Moved (not cloned): this timer solely owns and drives the auto-import
+        // watcher. `None` when the watcher could not be established (logged at
+        // startup); the editor runs without background auto-import.
+        let mut import_watcher = import_watcher;
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
@@ -335,6 +341,11 @@ pub(super) fn start_viewport_timer(
                 },
             );
 
+            // Absorb filesystem events, resolve finished import workers, and spawn
+            // the next debounced batch. Cheap when idle (drains empty channels).
+            if let Some(watcher) = import_watcher.as_mut() {
+                watcher.tick(&window, &host);
+            }
         }
     },
 );

@@ -1,3 +1,5 @@
+use std::sync::{Arc, Mutex};
+
 use crate::{
     project::{self, EditorProjectError},
     state::EditorState,
@@ -148,6 +150,15 @@ pub struct EditorService {
     script_reload_state: ScriptReloadState,
     script_change_policy: ScriptChangePolicy,
     script_reload_lock_count: u32,
+    /// Serializes the registry read-modify-write cycle of asset imports. The
+    /// manual import commands ([`import_asset_with_options`](Self::import_asset_with_options),
+    /// [`reimport_asset`](Self::reimport_asset),
+    /// [`reimport_stale_assets`](Self::reimport_stale_assets)) run on the UI
+    /// thread; the editor shell's background auto-import worker runs the same
+    /// `assets.registry` cycle off-thread. Both take this lock, closing a latent
+    /// last-writer-wins race on the registry/manifest files. The shell obtains
+    /// the shared handle via [`import_lock`](Self::import_lock).
+    import_lock: Arc<Mutex<()>>,
 }
 
 impl Default for EditorService {
@@ -162,6 +173,7 @@ impl Default for EditorService {
             script_reload_state: ScriptReloadState::Idle,
             script_change_policy: ScriptChangePolicy::ReloadAndContinue,
             script_reload_lock_count: 0,
+            import_lock: Arc::new(Mutex::new(())),
         }
     }
 }
@@ -183,6 +195,14 @@ impl EditorService {
             "console",
             vec![EditorRefreshHint::Console],
         )
+    }
+
+    /// The shared handle to the asset-import serialization lock. The editor
+    /// shell hands a clone to its background auto-import worker so the worker's
+    /// off-thread registry cycle serializes against this service's UI-thread
+    /// manual imports. See the [`import_lock`](Self::import_lock) field.
+    pub fn import_lock(&self) -> Arc<Mutex<()>> {
+        Arc::clone(&self.import_lock)
     }
 
     fn report_project_error(

@@ -115,7 +115,14 @@ impl EditorService {
         if let Some(importer_id) = importer_id {
             options = options.with_importer(importer_id);
         }
-        match project::import_project_asset_with_options(&mut self.state, path, options) {
+        // Serialize the registry read-modify-write against the shell's
+        // background auto-import worker. Held only around the registry cycle,
+        // then dropped so the error path can re-borrow `self` mutably.
+        let result = {
+            let _import_guard = self.import_lock.lock().unwrap_or_else(|p| p.into_inner());
+            project::import_project_asset_with_options(&mut self.state, path, options)
+        };
+        match result {
             Ok(outcome) => EditorCommandResult::succeeded(
                 format!(
                     "Imported asset {path} with importer {}.",
@@ -133,7 +140,11 @@ impl EditorService {
     }
 
     pub fn reimport_asset(&mut self, asset_id: &str) -> EditorCommandResult {
-        match project::reimport_project_asset(&mut self.state, asset_id) {
+        let result = {
+            let _import_guard = self.import_lock.lock().unwrap_or_else(|p| p.into_inner());
+            project::reimport_project_asset(&mut self.state, asset_id)
+        };
+        match result {
             Ok(_) => EditorCommandResult::succeeded(
                 format!("Reimported asset {asset_id}."),
                 "assets",
@@ -148,7 +159,11 @@ impl EditorService {
     }
 
     pub fn reimport_stale_assets(&mut self) -> EditorCommandResult {
-        match project::reimport_stale_project_assets(&mut self.state) {
+        let result = {
+            let _import_guard = self.import_lock.lock().unwrap_or_else(|p| p.into_inner());
+            project::reimport_stale_project_assets(&mut self.state)
+        };
+        match result {
             Ok(imported) => {
                 let status = if imported.is_empty() {
                     EditorCommandStatus::NoOp
@@ -168,6 +183,28 @@ impl EditorService {
                 }
             }
             Err(err) => self.report_project_error("Stale asset reimport failed", "assets", err),
+        }
+    }
+
+    /// Fold a completed background auto-import into editor state on the UI
+    /// thread. The shell's worker has already run the import(s) and rewritten
+    /// `assets.registry` off-thread; this reloads the registry (history-
+    /// preservingly) and phrases the console line. No import lock is taken —
+    /// this path only reads the registry the worker already wrote. `outcomes`
+    /// is the debounced batch the worker reimported in one cycle.
+    pub fn apply_background_import(
+        &mut self,
+        outcomes: &[project::ProjectImportOutcome],
+    ) -> EditorCommandResult {
+        match project::apply_background_import_outcome(&mut self.state, outcomes) {
+            Ok(()) => EditorCommandResult::succeeded(
+                "Applied background auto-import.",
+                "assets",
+                vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+            ),
+            Err(err) => {
+                self.report_project_error("Background auto-import apply failed", "assets", err)
+            }
         }
     }
 

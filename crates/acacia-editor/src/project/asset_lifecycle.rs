@@ -209,6 +209,26 @@ pub(crate) fn import_project_file(
     Ok(project_import_outcome(outcome))
 }
 
+/// The lowercased file extensions that have a registered importer for this
+/// project's enabled engine packages. The editor shell's auto-import watcher
+/// queries this once so it fires only for files an importer can actually handle
+/// (models, textures, audio, ...), rather than hardcoding a list that would
+/// drift from the importer registry.
+pub fn project_importable_extensions(
+    project_dir: &Path,
+) -> Result<Vec<String>, EditorProjectError> {
+    let registry = importer_registry_for_project(project_dir, PlatformProfile::default())?;
+    let mut extensions: Vec<String> = registry
+        .descriptors()
+        .into_iter()
+        .flat_map(|descriptor| descriptor.extensions)
+        .map(|extension| extension.to_lowercase())
+        .collect();
+    extensions.sort();
+    extensions.dedup();
+    Ok(extensions)
+}
+
 fn importer_registry_for_project(
     project_dir: &Path,
     profile: PlatformProfile,

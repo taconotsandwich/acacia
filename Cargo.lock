@@ -490,6 +490,7 @@ dependencies = [
  "acacia-gizmos",
  "acacia-gpu",
  "acacia-image",
+ "acacia-import",
  "acacia-input",
  "acacia-loader",
  "acacia-material",

@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use acacia_core::AssetId;
 
 use crate::state::EditorState;
@@ -69,6 +71,21 @@ pub fn import_project_asset_with_options(
         "assets",
     );
     Ok(outcome)
+}
+
+/// Run a single-file import off the UI thread, with no [`EditorState`]: the
+/// entry point the editor shell's background auto-import worker calls. Writes
+/// `assets.registry` + `import.manifest` exactly like the manual path
+/// ([`import_project_asset_with_options`]); the shell then folds the outcome
+/// back on the UI thread via [`apply_background_import_outcome`]. The caller
+/// holds the import lock around this so the registry cycle serializes against
+/// the service's manual imports.
+pub fn import_project_file_headless(
+    project_dir: &Path,
+    source_file: &Path,
+    options: ProjectImportOptions,
+) -> Result<ProjectImportOutcome, EditorProjectError> {
+    import_project_file(project_dir, source_file, options)
 }
 
 pub fn reimport_project_asset(
