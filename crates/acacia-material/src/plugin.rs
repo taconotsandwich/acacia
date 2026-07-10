@@ -18,7 +18,7 @@ use crate::gpu_driven_unlit::{
 use crate::instance_gpu_buffer::prepare_instance_buffer;
 use crate::loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 use crate::material::MaterialStore;
-use crate::pbr_features::{DeferredLightingFeature, GBufferFeature};
+use crate::pbr_features::{DeferredLightingFeature, ForwardOpaquePbrFeature, GBufferFeature};
 use crate::shadow_feature::{prepare_shadows, ShadowFeature};
 use crate::skybox_feature::SkyboxFeature;
 use crate::systems::{
@@ -84,6 +84,13 @@ impl Plugin for UnlitPlugin {
         // `indirect_args` outputs are available to the GPU-driven draw branch.
         pipeline.add_feature(Box::new(UnlitGpuCullFeature));
         pipeline.add_feature(Box::new(OpaqueUnlitFeature));
+        // Forward-extended opaque PBR pass. Registered after deferred lighting
+        // and the opaque forward pass so its lobe shading composites over the
+        // deferred `hdr` result, and before the skybox / transparent passes so
+        // its depth-written geometry occludes them. Materials without extension
+        // lobes never route here, so a scene with none produces a byte-identical
+        // graph (the pass runs empty and returns immediately).
+        pipeline.add_feature(Box::new(ForwardOpaquePbrFeature));
         pipeline.add_feature(Box::new(SkyboxFeature));
         // Forward transparent pass for alpha-blend materials (unlit/lit/pbr/
         // stylized). It reads the depth produced by the opaque passes and blends
@@ -282,11 +289,11 @@ mod tests {
         let _ = app.world.resource::<IndirectDrawBuffer>();
         let _ = app.world.resource::<DrawLists>();
 
-        // Pipeline has 9 features (shadow_csm, gbuffer, deferred_lighting,
-        // unlit_gpu_cull, opaque_unlit, skybox, transparent, tonemap,
-        // composite).
+        // Pipeline has 10 features (shadow_csm, gbuffer, deferred_lighting,
+        // unlit_gpu_cull, opaque_unlit, forward_opaque_pbr, skybox, transparent,
+        // tonemap, composite).
         let pipeline = app.world.resource::<RenderPipeline>();
-        assert_eq!(pipeline.feature_count(), 9);
+        assert_eq!(pipeline.feature_count(), 10);
         assert!(pipeline.validate().is_ok());
 
         // The transparent forward pass must be registered (alpha-blend draws are

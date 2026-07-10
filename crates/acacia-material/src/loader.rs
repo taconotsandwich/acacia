@@ -284,6 +284,9 @@ impl AssetLoader for PbrMaterialLoader {
             offset: def.offset,
             uv_rotation: def.uv_rotation,
             double_sided: def.double_sided,
+            // Extension lobes are not yet authored via `.acaciadata`; a plain
+            // loaded material keeps the deferred G-buffer routing.
+            lobe_flags: 0,
             samplers: [
                 def.base_color_sampler,
                 def.normal_sampler,

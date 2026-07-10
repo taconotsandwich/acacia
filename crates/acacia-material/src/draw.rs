@@ -69,6 +69,7 @@ pub struct MaterialPassBindGroups {
     pub depth: Option<BindGroupHandle>,
     pub gbuffer: Option<BindGroupHandle>,
     pub forward: Option<BindGroupHandle>,
+    pub forward_pbr: Option<BindGroupHandle>,
     pub shadow: Option<BindGroupHandle>,
     pub transparent: Option<BindGroupHandle>,
 }
@@ -84,6 +85,9 @@ impl MaterialPassBindGroups {
                 .then_some(bind_group),
             forward: passes
                 .contains(MaterialPassMask::FORWARD)
+                .then_some(bind_group),
+            forward_pbr: passes
+                .contains(MaterialPassMask::FORWARD_PBR)
                 .then_some(bind_group),
             shadow: passes
                 .contains(MaterialPassMask::SHADOW)
@@ -103,6 +107,9 @@ impl MaterialPassBindGroups {
         }
         if pass == MaterialPassMask::FORWARD {
             return self.forward;
+        }
+        if pass == MaterialPassMask::FORWARD_PBR {
+            return self.forward_pbr;
         }
         if pass == MaterialPassMask::SHADOW {
             return self.shadow;
@@ -719,6 +726,12 @@ pub struct DrawLists {
     pub gbuffer: Vec<DrawCommand>,
     pub stylized: Vec<DrawCommand>,
     pub transparent: Vec<DrawCommand>,
+    /// Opaque PBR draws that declare extension lobes, rendered by the
+    /// forward-extended opaque pass after deferred lighting. Kept out of the
+    /// `gbuffer` bucket (and therefore out of the GPU-driven bindless batches,
+    /// which only consume `unlit`/`lit`) so lobe materials never enter the
+    /// deferred path.
+    pub forward_pbr: Vec<DrawCommand>,
 }
 
 impl Resource for DrawLists {}
@@ -752,6 +765,7 @@ impl DrawLists {
             gbuffer: Vec::new(),
             stylized: Vec::new(),
             transparent: Vec::new(),
+            forward_pbr: Vec::new(),
         }
     }
 
@@ -761,6 +775,7 @@ impl DrawLists {
         self.gbuffer.clear();
         self.stylized.clear();
         self.transparent.clear();
+        self.forward_pbr.clear();
     }
 
     /// Sort each draw list bucket by sort key.
@@ -770,10 +785,14 @@ impl DrawLists {
         self.gbuffer.sort_by_key(|cmd| cmd.sort_key);
         self.stylized.sort_by_key(|cmd| cmd.sort_key);
         self.transparent.sort_by_key(|cmd| cmd.sort_key);
+        self.forward_pbr.sort_by_key(|cmd| cmd.sort_key);
     }
 
     pub fn rebuild_indirect_draws(&mut self, indirect: &mut IndirectDrawBuffer) {
         indirect.clear();
+        // `forward_pbr` is chained last so existing draws keep their indirect
+        // slots and instance indices; adding a lobe material never perturbs the
+        // byte layout of a scene that has none.
         for cmd in self
             .gbuffer
             .iter_mut()
@@ -781,6 +800,7 @@ impl DrawLists {
             .chain(self.lit.iter_mut())
             .chain(self.stylized.iter_mut())
             .chain(self.transparent.iter_mut())
+            .chain(self.forward_pbr.iter_mut())
         {
             cmd.indirect_args_offset = indirect.push_draw(
                 cmd.entity_index,
@@ -804,6 +824,7 @@ impl DrawLists {
             .chain(self.lit.iter())
             .chain(self.stylized.iter())
             .chain(self.transparent.iter())
+            .chain(self.forward_pbr.iter())
             .enumerate()
         {
             if !instances.try_push(instance_data_for_command(instance_index, cmd)) {

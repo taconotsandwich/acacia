@@ -1,0 +1,813 @@
+//! Forward-extended PBR opaque path guards (commit B4).
+//!
+//! Three layers of proof for the new `FORWARD_PBR` route:
+//!
+//!   1. Routing (no GPU): an opaque PBR material with any extension lobe flag
+//!      routes to `FORWARD_PBR` (never `GBUFFER`); a plain opaque PBR material
+//!      keeps the deferred `GBUFFER` route; a transparent PBR material stays on
+//!      `TRANSPARENT` even with lobe flags set.
+//!
+//!   2. Graph ordering (no GPU): the `forward_opaque_pbr` pass compiles after
+//!      `deferred_lighting`, purely from its declared reads (gbuffer `depth`)
+//!      and writes (`hdr` after the deferred write).
+//!
+//!   3. GPU behaviour (Metal readback):
+//!      * the SAME lit sphere rendered deferred vs forced-forward (via a
+//!        reserved SPECULAR lobe bit whose shader branch does not exist yet, so
+//!        both paths shade identical Cook-Torrance) scores MSSIM >= 0.98;
+//!      * two overlapping spheres, one per path, occlude each other correctly
+//!        BOTH ways (deferred-in-front hides the forward draw behind it, and a
+//!        forward draw in front covers the deferred one), proving the forward
+//!        pipeline depth-tests against the loaded G-buffer depth;
+//!      * a deferred-only scene renders byte-identically whether or not the
+//!        (empty) forward pass is in the graph.
+//!
+//! Skips cleanly when no GPU adapter is present.
+
+use std::sync::OnceLock;
+
+use acacia_core::AssetId;
+use acacia_ecs::World;
+use acacia_gpu::{
+    BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
+    TextureHandle, TexturePool, TextureStore,
+};
+use acacia_material::{
+    create_model_bind_group, create_model_bind_group_layout, AlphaMode, CameraUniformBuffer,
+    CameraUniforms, DeferredLightingFeature, DeferredLightingPipelineRes, DrawCommand, DrawLists,
+    ForwardOpaquePbrFeature, GBufferFeature, GpuLight, InstanceGpuBuffer, LightBuffer, Material,
+    MaterialPassBindGroups, MaterialPassMask, MaterialPipelineKind, PbrMaterial, PbrPipelineRes,
+    SortKey, MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN,
+    MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION,
+};
+use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
+use acacia_render::debug::compiled_pass_names;
+use acacia_render::graph::RenderGraph;
+use acacia_render::{GpuMesh, MaterialId, RenderFeature, RenderTargetSettings};
+use glam::{Mat4, Vec3};
+use image::RgbImage;
+use image_compare::Algorithm;
+
+const VIEW: u32 = 128;
+
+// ---------------------------------------------------------------------------
+// 1. Routing (no GPU)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn plain_opaque_pbr_routes_to_gbuffer() {
+    let info = PbrMaterial::default().pass_info();
+    assert!(info.passes.contains(MaterialPassMask::GBUFFER));
+    assert!(!info.passes.contains(MaterialPassMask::FORWARD_PBR));
+    assert!(!info.passes.contains(MaterialPassMask::TRANSPARENT));
+    assert!(info.passes.contains(MaterialPassMask::DEPTH));
+    assert!(info.passes.contains(MaterialPassMask::SHADOW));
+}
+
+#[test]
+fn every_lobe_flag_routes_opaque_pbr_to_forward() {
+    for lobe in [
+        MATERIAL_FLAG_CLEARCOAT,
+        MATERIAL_FLAG_SHEEN,
+        MATERIAL_FLAG_TRANSMISSION,
+        MATERIAL_FLAG_SPECULAR,
+        MATERIAL_FLAG_ANISOTROPY,
+    ] {
+        let material = PbrMaterial {
+            lobe_flags: lobe,
+            ..Default::default()
+        };
+        assert!(material.has_extension_lobes());
+        let info = material.pass_info();
+        assert!(
+            info.passes.contains(MaterialPassMask::FORWARD_PBR),
+            "lobe bit {lobe:#x} must route to FORWARD_PBR"
+        );
+        assert!(
+            !info.passes.contains(MaterialPassMask::GBUFFER),
+            "lobe bit {lobe:#x} must not route to the deferred GBUFFER"
+        );
+        // Depth/shadow participation is unchanged: the material is still opaque.
+        assert!(info.passes.contains(MaterialPassMask::DEPTH));
+        assert!(info.passes.contains(MaterialPassMask::SHADOW));
+    }
+}
+
+#[test]
+fn transparent_pbr_with_lobes_stays_transparent() {
+    let material = PbrMaterial {
+        alpha_mode: AlphaMode::Blend,
+        lobe_flags: MATERIAL_FLAG_CLEARCOAT | MATERIAL_FLAG_SHEEN,
+        ..Default::default()
+    };
+    let info = material.pass_info();
+    assert!(info.passes.contains(MaterialPassMask::TRANSPARENT));
+    assert!(!info.passes.contains(MaterialPassMask::FORWARD_PBR));
+    assert!(!info.passes.contains(MaterialPassMask::GBUFFER));
+}
+
+#[test]
+fn lobe_flags_reach_the_material_flags_uniform_word() {
+    let material = PbrMaterial {
+        double_sided: true,
+        lobe_flags: MATERIAL_FLAG_SPECULAR,
+        ..Default::default()
+    };
+    let uniforms = material.to_uniforms();
+    assert_ne!(uniforms.texture_flags[1] & MATERIAL_FLAG_SPECULAR, 0);
+    // Bit 0 (double-sided) coexists with the lobe bits.
+    assert_ne!(uniforms.texture_flags[1] & 1, 0);
+}
+
+/// The reserved lobe block (bytes 96..176) is all-zero for a default material,
+/// so the grown uniform is byte-compatible with the old 96-byte payload plus
+/// zeros: the deferred shader never reads past byte 96.
+#[test]
+fn reserved_lobe_block_is_zero_for_default_material() {
+    let uniforms = PbrMaterial::default().to_uniforms();
+    let bytes = bytemuck::bytes_of(&uniforms);
+    assert_eq!(bytes.len(), 176);
+    assert!(
+        bytes[96..].iter().all(|&b| b == 0),
+        "reserved lobe block must be zero-initialized"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 2. Graph ordering (no GPU)
+// ---------------------------------------------------------------------------
+
+/// The forward-opaque pass must compile after deferred_lighting: it loads the
+/// G-buffer depth (read edge on `depth`) and appends to the `hdr` writer chain
+/// that deferred_lighting starts. No explicit ordering hints exist; the order
+/// emerges from the declared reads/writes alone.
+#[test]
+fn forward_opaque_pass_orders_after_deferred_lighting() {
+    let world = World::new();
+    let mut graph = RenderGraph::new(VIEW, VIEW);
+    // Register in plugin order (gbuffer, deferred, forward) and compile.
+    GBufferFeature.build(&mut graph, &world);
+    DeferredLightingFeature.build(&mut graph, &world);
+    ForwardOpaquePbrFeature.build(&mut graph, &world);
+    graph.set_output("hdr");
+
+    let compiled = graph.compile().expect("graph should compile");
+    let names = compiled_pass_names(&graph, &compiled);
+    assert_eq!(
+        names,
+        vec!["gbuffer", "deferred_lighting", "forward_opaque_pbr"]
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 3. GPU behaviour
+// ---------------------------------------------------------------------------
+
+fn try_init_gpu() -> Option<&'static GpuDevice> {
+    static GPU: OnceLock<Option<GpuDevice>> = OnceLock::new();
+    GPU.get_or_init(|| match GpuDevice::new(None) {
+        Ok(device) => {
+            extern "C" {
+                fn atexit(f: extern "C" fn()) -> std::ffi::c_int;
+                fn _exit(status: std::ffi::c_int) -> !;
+            }
+            extern "C" fn destroy_gpu() {
+                if let Some(Some(dev)) = GPU.get() {
+                    dev.poll_and_destroy();
+                }
+                unsafe { _exit(0) }
+            }
+            unsafe {
+                atexit(destroy_gpu);
+            }
+            Some(device)
+        }
+        Err(_) => {
+            eprintln!("skipping forward_opaque_pbr test: no adapter available");
+            None
+        }
+    })
+    .as_ref()
+}
+
+/// A CCW-wound (front faces toward the outside) UV sphere.
+fn uv_sphere(radius: f32, segments: u32, rings: u32) -> Mesh {
+    let mut positions = Vec::new();
+    let mut normals = Vec::new();
+    let mut uvs = Vec::new();
+    for r in 0..=rings {
+        let v = r as f32 / rings as f32;
+        let theta = v * std::f32::consts::PI;
+        for s in 0..=segments {
+            let u = s as f32 / segments as f32;
+            let phi = u * std::f32::consts::TAU;
+            let dir = Vec3::new(
+                theta.sin() * phi.cos(),
+                theta.cos(),
+                theta.sin() * phi.sin(),
+            );
+            positions.push((dir * radius).to_array());
+            normals.push(dir.to_array());
+            uvs.push([u, v]);
+        }
+    }
+    let mut indices = Vec::new();
+    for r in 0..rings {
+        for s in 0..segments {
+            let a = r * (segments + 1) + s;
+            let b = a + segments + 1;
+            indices.extend_from_slice(&[a, a + 1, b, a + 1, b + 1, b]);
+        }
+    }
+    Mesh {
+        positions,
+        normals,
+        uvs: uvs.clone(),
+        uv_sets: vec![uvs],
+        colors: Vec::new(),
+        tangents: Vec::new(),
+        indices,
+        bounds: BoundingBox {
+            min: [-radius; 3],
+            max: [radius; 3],
+        },
+        vertex_format: VertexFormat::PositionNormalUv,
+        lods: Vec::new(),
+    }
+}
+
+fn upload_mesh(gpu: &GpuDevice, buffers: &mut BufferStore, mesh: &Mesh) -> GpuMesh {
+    let vertex_data = mesh.interleaved_vertex_data();
+    let index_data = bytemuck::cast_slice::<u32, u8>(&mesh.indices);
+    let vertex_buffer = buffers.create_init(
+        gpu,
+        "sphere_vertex",
+        &vertex_data,
+        wgpu::BufferUsages::VERTEX,
+    );
+    let index_buffer =
+        buffers.create_init(gpu, "sphere_index", index_data, wgpu::BufferUsages::INDEX);
+    GpuMesh {
+        vertex_buffer,
+        index_buffer,
+        vertex_count: mesh.vertex_count() as u32,
+        index_count: mesh.index_count() as u32,
+        vertex_format: mesh.vertex_format,
+    }
+}
+
+fn white_texture(gpu: &GpuDevice, textures: &mut TextureStore) -> TextureHandle {
+    let handle = textures.create(
+        gpu,
+        &TextureDescriptor {
+            label: "fwd_white",
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+        },
+    );
+    textures
+        .write(
+            gpu,
+            handle,
+            &[255u8, 255, 255, 255],
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4),
+                rows_per_image: None,
+            },
+            wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+        )
+        .unwrap();
+    handle
+}
+
+/// Read back an Rgba8Unorm texture into a flat RGBA byte vec (row-major,
+/// unpadded), undoing wgpu's row alignment.
+fn read_rgba8(
+    gpu: &GpuDevice,
+    textures: &TextureStore,
+    handle: TextureHandle,
+    width: u32,
+    height: u32,
+) -> Vec<u8> {
+    let unpadded_bytes_per_row = width * 4;
+    let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+    let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(align) * align;
+    let total_bytes = (padded_bytes_per_row * height) as u64;
+    let staging = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+        label: Some("fwd_readback"),
+        size: total_bytes,
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    let texture = textures.texture(handle).unwrap();
+    let mut encoder = gpu
+        .device()
+        .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+    encoder.copy_texture_to_buffer(
+        wgpu::TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: wgpu::Origin3d::ZERO,
+            aspect: wgpu::TextureAspect::All,
+        },
+        wgpu::TexelCopyBufferInfo {
+            buffer: &staging,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(padded_bytes_per_row),
+                rows_per_image: Some(height),
+            },
+        },
+        wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+    );
+    gpu.submit(encoder.finish());
+
+    let slice = staging.slice(..);
+    let (tx, rx) = std::sync::mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |result| {
+        tx.send(result).unwrap();
+    });
+    gpu.device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
+    rx.recv().unwrap().unwrap();
+
+    let mapped = slice.get_mapped_range();
+    let mut out = vec![0u8; (width * height * 4) as usize];
+    for y in 0..height as usize {
+        let src = y * padded_bytes_per_row as usize;
+        let dst = y * (width * 4) as usize;
+        out[dst..dst + (width * 4) as usize]
+            .copy_from_slice(&mapped[src..src + (width * 4) as usize]);
+    }
+    out
+}
+
+/// Which draw list a scene sphere is routed through.
+#[derive(Clone, Copy, PartialEq)]
+enum Route {
+    Deferred,
+    ForwardPbr,
+}
+
+struct SphereSpec {
+    material: PbrMaterial,
+    position: Vec3,
+    route: Route,
+}
+
+/// Render `spheres` through the real gbuffer + deferred_lighting +
+/// forward_opaque_pbr graph and read back the `hdr` target (Rgba8Unorm).
+/// `include_forward_pass` toggles whether `ForwardOpaquePbrFeature` is built
+/// into the graph at all (for the empty-pass byte-identity guard).
+fn render_spheres(gpu: &GpuDevice, spheres: &[SphereSpec], include_forward_pass: bool) -> Vec<u8> {
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
+    let pipelines = PipelineCache::new();
+    let mut bind_groups = BindGroupStore::new();
+    let mut samplers = SamplerCache::new();
+
+    // Rgba8Unorm hdr keeps the readback + SSIM simple; both paths write the
+    // same format so the comparison is apples-to-apples.
+    let target_settings = RenderTargetSettings {
+        sample_count: 1,
+        hdr_format: wgpu::TextureFormat::Rgba8Unorm,
+        ..RenderTargetSettings::default()
+    };
+
+    let cam_pos = Vec3::new(0.0, 0.0, 5.0);
+    let view = Mat4::look_at_rh(cam_pos, Vec3::ZERO, Vec3::Y);
+    let proj = Mat4::perspective_rh(std::f32::consts::FRAC_PI_3, 1.0, 0.1, 100.0);
+    let view_proj = proj * view;
+
+    let model_bg_layout = create_model_bind_group_layout(gpu, &mut bind_groups);
+    let camera_ub = CameraUniformBuffer::new(gpu, &mut buffers, &mut bind_groups);
+    camera_ub.upload(
+        gpu,
+        &buffers,
+        &CameraUniforms {
+            view: view.to_cols_array_2d(),
+            proj: proj.to_cols_array_2d(),
+            view_proj: view_proj.to_cols_array_2d(),
+            inv_view_proj: view_proj.inverse().to_cols_array_2d(),
+            camera_position: cam_pos.to_array(),
+            near: 0.1,
+            far: 100.0,
+            _pad_before_vec3: [0.0; 3],
+            _padding: [0.0; 4],
+        },
+    );
+
+    let instance_gpu_buffer = InstanceGpuBuffer::new(gpu, &mut buffers, &mut bind_groups);
+    let mut light_buffer = LightBuffer::new(gpu, &mut buffers, &mut bind_groups);
+    // One directional light angled toward the camera-facing hemisphere.
+    // spot_angles.z = -1.0 disables shadow sampling in deferred_lighting; the
+    // forward path has no shadow bindings, so both paths shade shadow-free.
+    let dir = Vec3::new(0.3, -0.4, -1.0).normalize();
+    light_buffer.upload_lights(
+        gpu,
+        &buffers,
+        &[GpuLight {
+            position_range: [0.0, 0.0, 0.0, 0.0],
+            direction_type: [dir.x, dir.y, dir.z, 0.0],
+            color_intensity: [1.0, 0.95, 0.9, 2.5],
+            spot_angles: [0.0, 0.0, -1.0, 0.0],
+        }],
+    );
+
+    let pbr_pipeline = PbrPipelineRes::new(
+        gpu,
+        &mut bind_groups,
+        camera_ub.layout,
+        light_buffer.bind_group_layout,
+        model_bg_layout,
+        instance_gpu_buffer.bind_group_layout,
+        &target_settings,
+    );
+    let deferred_pipeline = DeferredLightingPipelineRes::new(
+        gpu,
+        camera_ub.layout,
+        light_buffer.bind_group_layout,
+        &bind_groups,
+        &target_settings,
+    );
+
+    let mesh = uv_sphere(0.7, 48, 24);
+    let gpu_mesh = upload_mesh(gpu, &mut buffers, &mesh);
+    let white = white_texture(gpu, &mut textures);
+    let sampler = samplers.get_or_create(gpu, &wgpu::SamplerDescriptor::default());
+
+    let mut draw_lists = DrawLists::new();
+    for (index, spec) in spheres.iter().enumerate() {
+        let (_mat_buf, material_bg) = spec.material.create_bind_group(
+            gpu,
+            &mut buffers,
+            &mut bind_groups,
+            &textures,
+            &samplers,
+            pbr_pipeline.material_bg_layout,
+            white,
+            sampler,
+        );
+        let model_matrix = Mat4::from_translation(spec.position);
+        let (_model_buf, model_bg) = create_model_bind_group(
+            gpu,
+            &mut buffers,
+            &mut bind_groups,
+            model_bg_layout,
+            &model_matrix,
+        );
+        let passes = match spec.route {
+            Route::Deferred => MaterialPassMask::GBUFFER,
+            Route::ForwardPbr => MaterialPassMask::FORWARD_PBR,
+        };
+        let command = DrawCommand {
+            entity_index: index as u32,
+            material_id: MaterialId(AssetId::NIL),
+            gpu_mesh: gpu_mesh.clone(),
+            vertex_buffer_override: None,
+            model_matrix,
+            bounds_center: spec.position,
+            bounds_radius: 1.0,
+            material_bind_groups: MaterialPassBindGroups::for_passes(passes, material_bg),
+            model_bind_group: model_bg,
+            alpha_mode: AlphaMode::Opaque,
+            pipeline_kind: MaterialPipelineKind::Pbr,
+            material_passes: passes,
+            casts_shadows: false,
+            indirect_args_offset: None,
+            sort_key: SortKey::default(),
+            crossfade: false,
+            double_sided: false,
+        };
+        match spec.route {
+            Route::Deferred => draw_lists.gbuffer.push(command),
+            Route::ForwardPbr => draw_lists.forward_pbr.push(command),
+        }
+    }
+
+    let hdr_target = textures.create(
+        gpu,
+        &TextureDescriptor {
+            label: "fwd_hdr",
+            size: wgpu::Extent3d {
+                width: VIEW,
+                height: VIEW,
+                depth_or_array_layers: 1,
+            },
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::TEXTURE_BINDING,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+        },
+    );
+
+    let mut world = World::new();
+    world.insert_resource(target_settings);
+    world.insert_resource(camera_ub);
+    world.insert_resource(pbr_pipeline);
+    world.insert_resource(deferred_pipeline);
+    world.insert_resource(instance_gpu_buffer);
+    world.insert_resource(light_buffer);
+    world.insert_resource(draw_lists);
+
+    let mut graph = RenderGraph::new(VIEW, VIEW);
+    graph.import_texture("hdr", hdr_target);
+    graph.set_clear_color(wgpu::Color::BLACK);
+    GBufferFeature.build(&mut graph, &world);
+    DeferredLightingFeature.build(&mut graph, &world);
+    if include_forward_pass {
+        ForwardOpaquePbrFeature.build(&mut graph, &world);
+    }
+    graph.set_output("hdr");
+
+    graph
+        .execute_with_world(
+            gpu,
+            &mut pool,
+            &mut buffer_pool,
+            &mut textures,
+            &mut buffers,
+            &pipelines,
+            &bind_groups,
+            &samplers,
+            &world,
+        )
+        .expect("pbr graph should execute");
+
+    read_rgba8(gpu, &textures, hdr_target, VIEW, VIEW)
+}
+
+fn rgba_to_rgb_image(pixels: &[u8]) -> RgbImage {
+    let mut img = RgbImage::new(VIEW, VIEW);
+    for y in 0..VIEW {
+        for x in 0..VIEW {
+            let i = ((y * VIEW + x) * 4) as usize;
+            img.put_pixel(x, y, image::Rgb([pixels[i], pixels[i + 1], pixels[i + 2]]));
+        }
+    }
+    img
+}
+
+fn rgb_at(pixels: &[u8], x: u32, y: u32) -> [u8; 3] {
+    let i = ((y * VIEW + x) * 4) as usize;
+    [pixels[i], pixels[i + 1], pixels[i + 2]]
+}
+
+/// Project a world position to the pixel it lands on (camera fixed at z=5).
+fn project(world_pos: Vec3) -> (u32, u32) {
+    let view = Mat4::look_at_rh(Vec3::new(0.0, 0.0, 5.0), Vec3::ZERO, Vec3::Y);
+    let proj = Mat4::perspective_rh(std::f32::consts::FRAC_PI_3, 1.0, 0.1, 100.0);
+    let clip = proj * view * world_pos.extend(1.0);
+    let ndc = clip.truncate() / clip.w;
+    let sx = ((ndc.x * 0.5 + 0.5) * VIEW as f32).round() as i32;
+    let sy = ((0.5 - ndc.y * 0.5) * VIEW as f32).round() as i32;
+    (
+        sx.clamp(0, VIEW as i32 - 1) as u32,
+        sy.clamp(0, VIEW as i32 - 1) as u32,
+    )
+}
+
+/// The lit-sphere material both SSIM renders share. No lobe parameters are
+/// authored; the forced-forward variant only flips the reserved SPECULAR flag
+/// bit, whose shader branch does not exist yet, so both paths shade the same
+/// Cook-Torrance BRDF.
+fn ssim_sphere_material(lobe_flags: u32) -> PbrMaterial {
+    PbrMaterial {
+        base_color: [0.75, 0.3, 0.2, 1.0],
+        metallic: 0.1,
+        roughness: 0.5,
+        lobe_flags,
+        ..Default::default()
+    }
+}
+
+/// SSIM guard: the same lit sphere via deferred vs forced-forward must agree
+/// to MSSIM >= 0.98. Differences come only from G-buffer quantization (Rgba8
+/// albedo, fp16 normal, fp16-packed NDC depth for position reconstruction),
+/// not from shading logic.
+#[test]
+fn forward_and_deferred_sphere_shading_match() {
+    let Some(gpu) = try_init_gpu() else {
+        return;
+    };
+
+    let deferred = render_spheres(
+        gpu,
+        &[SphereSpec {
+            material: ssim_sphere_material(0),
+            position: Vec3::ZERO,
+            route: Route::Deferred,
+        }],
+        true,
+    );
+    let forward = render_spheres(
+        gpu,
+        &[SphereSpec {
+            material: ssim_sphere_material(MATERIAL_FLAG_SPECULAR),
+            position: Vec3::ZERO,
+            route: Route::ForwardPbr,
+        }],
+        true,
+    );
+
+    // Sanity: the sphere is actually rendered in both images (not background).
+    let (cx, cy) = project(Vec3::ZERO);
+    assert_ne!(
+        rgb_at(&deferred, cx, cy),
+        [0, 0, 0],
+        "deferred sphere must cover the centre pixel"
+    );
+    assert_ne!(
+        rgb_at(&forward, cx, cy),
+        [0, 0, 0],
+        "forward sphere must cover the centre pixel"
+    );
+
+    let deferred_img = rgba_to_rgb_image(&deferred);
+    let forward_img = rgba_to_rgb_image(&forward);
+    let similarity = image_compare::rgb_similarity_structure(
+        &Algorithm::MSSIMSimple,
+        &deferred_img,
+        &forward_img,
+    )
+    .expect("MSSIM compare on equal-size images");
+    eprintln!(
+        "forward_opaque_pbr SSIM(deferred, forward) = {:.6}",
+        similarity.score
+    );
+    assert!(
+        similarity.score >= 0.98,
+        "deferred vs forced-forward sphere MSSIM {:.6} fell below 0.98",
+        similarity.score
+    );
+}
+
+/// Emissive-dominant materials so the overlap pixel's dominant channel
+/// identifies which sphere won the depth test regardless of shading detail.
+fn emissive_material(emissive: [f32; 3], lobe_flags: u32) -> PbrMaterial {
+    PbrMaterial {
+        base_color: [0.0, 0.0, 0.0, 1.0],
+        metallic: 0.0,
+        roughness: 1.0,
+        emissive_color: emissive,
+        emissive_strength: 4.0,
+        lobe_flags,
+        ..Default::default()
+    }
+}
+
+const FRONT_POS: Vec3 = Vec3::new(0.0, 0.0, 1.0);
+const BACK_POS: Vec3 = Vec3::new(1.0, 0.0, -1.0);
+
+/// A pixel inside BOTH spheres' screen footprints (between the projected
+/// centres, on the shared y=0 row).
+fn overlap_pixel() -> (u32, u32) {
+    let (fx, fy) = project(FRONT_POS);
+    let (bx, _) = project(BACK_POS);
+    ((fx + bx) / 2, fy)
+}
+
+fn assert_red_dominant(px: [u8; 3], label: &str) {
+    assert!(
+        px[0] > 150 && px[2] < 90,
+        "{label}: expected red-dominant pixel, got {px:?}"
+    );
+}
+
+fn assert_blue_dominant(px: [u8; 3], label: &str) {
+    assert!(
+        px[2] > 150 && px[0] < 90,
+        "{label}: expected blue-dominant pixel, got {px:?}"
+    );
+}
+
+/// Depth correctness, way 1: a DEFERRED sphere in front must occlude a FORWARD
+/// sphere behind it in their overlap (the forward pipeline depth-tests against
+/// the loaded G-buffer depth), while the forward sphere still renders in its
+/// exclusive region.
+#[test]
+fn deferred_front_occludes_forward_behind() {
+    let Some(gpu) = try_init_gpu() else {
+        return;
+    };
+
+    let pixels = render_spheres(
+        gpu,
+        &[
+            SphereSpec {
+                material: emissive_material([1.0, 0.0, 0.0], 0),
+                position: FRONT_POS,
+                route: Route::Deferred,
+            },
+            SphereSpec {
+                material: emissive_material([0.0, 0.0, 1.0], MATERIAL_FLAG_SPECULAR),
+                position: BACK_POS,
+                route: Route::ForwardPbr,
+            },
+        ],
+        true,
+    );
+
+    let (ox, oy) = overlap_pixel();
+    assert_red_dominant(
+        rgb_at(&pixels, ox, oy),
+        "overlap: deferred (red) front sphere must occlude the forward (blue) sphere",
+    );
+
+    // The forward sphere's exclusive region (right of the front sphere's
+    // silhouette) proves the forward draw actually rendered.
+    let (bx, by) = project(BACK_POS);
+    let exclusive_x = (bx + 8).min(VIEW - 1);
+    assert_blue_dominant(
+        rgb_at(&pixels, exclusive_x, by),
+        "forward (blue) sphere must render in its exclusive region",
+    );
+}
+
+/// Depth correctness, way 2 (swapped): a FORWARD sphere in front must cover the
+/// DEFERRED sphere behind it in their overlap, while the deferred sphere still
+/// renders in its exclusive region.
+#[test]
+fn forward_front_covers_deferred_behind() {
+    let Some(gpu) = try_init_gpu() else {
+        return;
+    };
+
+    let pixels = render_spheres(
+        gpu,
+        &[
+            SphereSpec {
+                material: emissive_material([0.0, 0.0, 1.0], MATERIAL_FLAG_SPECULAR),
+                position: FRONT_POS,
+                route: Route::ForwardPbr,
+            },
+            SphereSpec {
+                material: emissive_material([1.0, 0.0, 0.0], 0),
+                position: BACK_POS,
+                route: Route::Deferred,
+            },
+        ],
+        true,
+    );
+
+    let (ox, oy) = overlap_pixel();
+    assert_blue_dominant(
+        rgb_at(&pixels, ox, oy),
+        "overlap: forward (blue) front sphere must cover the deferred (red) sphere",
+    );
+
+    let (bx, by) = project(BACK_POS);
+    let exclusive_x = (bx + 8).min(VIEW - 1);
+    assert_red_dominant(
+        rgb_at(&pixels, exclusive_x, by),
+        "deferred (red) sphere must render in its exclusive region",
+    );
+}
+
+/// Byte-identity guard at the renderer level: a deferred-only scene renders
+/// EXACTLY the same bytes whether or not the (empty) forward_opaque_pbr pass is
+/// in the graph. Materials without lobes never enter the forward list, so the
+/// new pass cannot perturb existing scenes.
+#[test]
+fn empty_forward_pass_leaves_deferred_scene_byte_identical() {
+    let Some(gpu) = try_init_gpu() else {
+        return;
+    };
+
+    let spheres = || {
+        vec![SphereSpec {
+            material: ssim_sphere_material(0),
+            position: Vec3::ZERO,
+            route: Route::Deferred,
+        }]
+    };
+    let without_pass = render_spheres(gpu, &spheres(), false);
+    let with_pass = render_spheres(gpu, &spheres(), true);
+    assert_eq!(
+        without_pass, with_pass,
+        "adding the empty forward_opaque_pbr pass must not change a deferred-only scene"
+    );
+}

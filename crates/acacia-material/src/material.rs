@@ -52,6 +52,16 @@ pub const MATERIAL_FLAG_TRANSMISSION: u32 = 1 << 3;
 pub const MATERIAL_FLAG_SPECULAR: u32 = 1 << 4;
 pub const MATERIAL_FLAG_ANISOTROPY: u32 = 1 << 5;
 
+/// Union of every material-extension lobe bit (clearcoat, sheen, transmission,
+/// specular, anisotropy). Excludes `MATERIAL_FLAG_DOUBLE_SIDED`, which is a
+/// rasterizer flag, not a shading lobe. A PBR material with any of these bits
+/// set routes to the forward-extended opaque path instead of the G-buffer.
+pub const MATERIAL_LOBE_FLAGS: u32 = MATERIAL_FLAG_CLEARCOAT
+    | MATERIAL_FLAG_SHEEN
+    | MATERIAL_FLAG_TRANSMISSION
+    | MATERIAL_FLAG_SPECULAR
+    | MATERIAL_FLAG_ANISOTROPY;
+
 /// Per-texture GPU sampler wrap mode for a 3D material texture slot.
 ///
 /// Mirrors the sprite pipeline's `SpriteWrap` serde style but defaults to the
@@ -174,6 +184,10 @@ impl MaterialPassMask {
     pub const FORWARD: Self = Self(1 << 2);
     pub const GBUFFER: Self = Self(1 << 3);
     pub const TRANSPARENT: Self = Self(1 << 4);
+    /// Forward-extended opaque PBR pass. A metallic-roughness opaque material
+    /// declaring one or more extension lobes routes here instead of `GBUFFER`,
+    /// so its lobe shading composites forward over the deferred lighting result.
+    pub const FORWARD_PBR: Self = Self(1 << 5);
 
     pub const fn bits(self) -> u32 {
         self.0
@@ -198,6 +212,23 @@ pub struct MaterialPassInfo {
 
 impl MaterialPassInfo {
     pub fn for_builtin(pipeline: MaterialPipelineKind, alpha_mode: AlphaMode) -> Self {
+        Self::for_builtin_with_lobes(pipeline, alpha_mode, false)
+    }
+
+    /// Routing for a built-in material, accounting for extension lobes.
+    ///
+    /// When `has_extension_lobes` is true, an *opaque* PBR material routes to
+    /// the forward-extended opaque path (`FORWARD_PBR`) instead of the deferred
+    /// `GBUFFER`. Every other case is byte-for-byte the same as the plain
+    /// routing: plain opaque PBR keeps `GBUFFER`, and a transparent PBR material
+    /// stays on `TRANSPARENT` even when it declares lobes (transparent lobe
+    /// shading is handled by the existing forward-transparent pass). Non-PBR
+    /// pipelines never carry lobes, so the flag has no effect on them.
+    pub fn for_builtin_with_lobes(
+        pipeline: MaterialPipelineKind,
+        alpha_mode: AlphaMode,
+        has_extension_lobes: bool,
+    ) -> Self {
         let opaque_depth = MaterialPassMask::DEPTH.union(MaterialPassMask::SHADOW);
         let passes = match (pipeline, alpha_mode) {
             (MaterialPipelineKind::Unlit, AlphaMode::Blend)
@@ -209,6 +240,9 @@ impl MaterialPassInfo {
             | (MaterialPipelineKind::Lit, _)
             | (MaterialPipelineKind::Stylized, _) => opaque_depth.union(MaterialPassMask::FORWARD),
             (MaterialPipelineKind::Pbr, AlphaMode::Blend) => MaterialPassMask::TRANSPARENT,
+            (MaterialPipelineKind::Pbr, _) if has_extension_lobes => {
+                opaque_depth.union(MaterialPassMask::FORWARD_PBR)
+            }
             (MaterialPipelineKind::Pbr, _) => opaque_depth.union(MaterialPassMask::GBUFFER),
         };
 
@@ -372,8 +406,21 @@ pub trait Material: Send + Sync + 'static {
         [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT]
     }
 
+    /// Whether this material declares one or more forward-extended shading
+    /// lobes (clearcoat, sheen, transmission, specular, anisotropy). Materials
+    /// without extensions leave this `false`, so their routing is unchanged; a
+    /// PBR material overrides it to consult its lobe flags, which promotes an
+    /// opaque draw from the deferred G-buffer path to the forward-extended path.
+    fn has_extension_lobes(&self) -> bool {
+        false
+    }
+
     fn pass_info(&self) -> MaterialPassInfo {
-        MaterialPassInfo::for_builtin(self.pipeline_kind(), self.alpha_mode())
+        MaterialPassInfo::for_builtin_with_lobes(
+            self.pipeline_kind(),
+            self.alpha_mode(),
+            self.has_extension_lobes(),
+        )
     }
 
     fn gpu_signature(&self, texture_ready: bool, texture_version: u64) -> MaterialGpuSignature {

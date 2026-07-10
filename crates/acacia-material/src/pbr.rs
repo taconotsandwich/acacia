@@ -43,6 +43,14 @@ pub struct PbrMaterial {
     /// rotate, then translate) with `tiling`/`offset`. Default 0.0 is identity.
     pub uv_rotation: f32,
     pub double_sided: bool,
+    /// Active material-extension lobe bits (subset of `MATERIAL_LOBE_FLAGS`).
+    /// Zero for a plain metallic-roughness material, which keeps the deferred
+    /// G-buffer routing and byte-identical output. Any lobe bit set here routes
+    /// the opaque draw to the forward-extended path and is OR'd into the
+    /// shader's `texture_flags.y` word so the corresponding lobe branch runs.
+    /// The forward extension commits set these bits when their parameters are
+    /// authored; until then the field stays 0.
+    pub lobe_flags: u32,
     /// Authored per-slot GPU samplers, indexed by PBR texture slot
     /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
     /// 5=alpha).
@@ -67,6 +75,9 @@ impl Material for PbrMaterial {
     }
     fn double_sided(&self) -> bool {
         self.double_sided
+    }
+    fn has_extension_lobes(&self) -> bool {
+        self.lobe_flags & crate::material::MATERIAL_LOBE_FLAGS != 0
     }
     fn base_texture(&self) -> Option<&Handle<Image>> {
         self.albedo_texture.as_ref()
@@ -262,6 +273,7 @@ impl Default for PbrMaterial {
             offset: [0.0, 0.0],
             uv_rotation: 0.0,
             double_sided: false,
+            lobe_flags: 0,
             samplers: [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT],
         }
     }
@@ -288,6 +300,36 @@ pub struct PbrMaterialUniforms {
     /// the former `_padding2` slot, so a default 0.0 keeps the bytes identical.
     pub uv_rotation: f32,
     pub texture_flags: [u32; 4],
+    // --- Reserved material-extension lobe block (bytes 96..176) -------------
+    //
+    // Five std140 16-byte slots holding the KHR PBR extension parameters that
+    // the forward-extended lobe passes (clearcoat, sheen, transmission/volume,
+    // specular, anisotropy) fill in. Every field is zero on the deferred path,
+    // so growing the struct leaves the metallic-roughness G-buffer output
+    // byte-identical: `fs_main` never reads past `texture_flags`. The lobe
+    // shader branches that consume these are gated on the `texture_flags.y`
+    // lobe bits and land in later commits; each field below is the slot those
+    // commits write, laid out here as a named zero.
+    //
+    // slot 6: clearcoat + anisotropy scalars.
+    pub clearcoat_factor: f32,
+    pub clearcoat_roughness: f32,
+    pub anisotropy_strength: f32,
+    pub anisotropy_rotation: f32,
+    // slot 7: sheen.
+    pub sheen_color: [f32; 3],
+    pub sheen_roughness: f32,
+    // slot 8: specular.
+    pub specular_color: [f32; 3],
+    pub specular_factor: f32,
+    // slot 9: volume attenuation.
+    pub attenuation_color: [f32; 3],
+    pub attenuation_distance: f32,
+    // slot 10: transmission / volume thickness / ior.
+    pub transmission_factor: f32,
+    pub thickness: f32,
+    pub ior: f32,
+    pub _lobe_pad: f32,
 }
 
 impl PbrMaterial {
@@ -301,12 +343,16 @@ impl PbrMaterial {
             AlphaMode::Cutoff(c) => c,
             _ => 0.0,
         };
-        // texture_flags.y is the material_flags word; bit 0 = double-sided.
-        let material_flags = if self.double_sided {
+        // texture_flags.y is the material_flags word; bit 0 = double-sided, the
+        // upper bits carry the active extension lobe flags (zero for a plain
+        // material, so the default byte layout is unchanged).
+        let double_sided_flag = if self.double_sided {
             crate::material::MATERIAL_FLAG_DOUBLE_SIDED
         } else {
             0
         };
+        let material_flags =
+            double_sided_flag | (self.lobe_flags & crate::material::MATERIAL_LOBE_FLAGS);
         PbrMaterialUniforms {
             base_color: self.base_color,
             metallic: self.metallic,
@@ -322,6 +368,22 @@ impl PbrMaterial {
             emissive_strength: self.emissive_strength,
             uv_rotation: self.uv_rotation,
             texture_flags: [texture_flags, material_flags, 0, 0],
+            // Reserved lobe block: all zero on the deferred path (see struct
+            // definition). Forward extension commits assign authored values here.
+            clearcoat_factor: 0.0,
+            clearcoat_roughness: 0.0,
+            anisotropy_strength: 0.0,
+            anisotropy_rotation: 0.0,
+            sheen_color: [0.0, 0.0, 0.0],
+            sheen_roughness: 0.0,
+            specular_color: [0.0, 0.0, 0.0],
+            specular_factor: 0.0,
+            attenuation_color: [0.0, 0.0, 0.0],
+            attenuation_distance: 0.0,
+            transmission_factor: 0.0,
+            thickness: 0.0,
+            ior: 0.0,
+            _lobe_pad: 0.0,
         }
     }
 
@@ -347,6 +409,22 @@ impl PbrMaterial {
             emissive_strength: 1.0,
             uv_rotation: 0.0,
             texture_flags: [0, 0, 0, 0],
+            // Reserved lobe block: all zero on the deferred path (see struct
+            // definition). Forward extension commits assign authored values here.
+            clearcoat_factor: 0.0,
+            clearcoat_roughness: 0.0,
+            anisotropy_strength: 0.0,
+            anisotropy_rotation: 0.0,
+            sheen_color: [0.0, 0.0, 0.0],
+            sheen_roughness: 0.0,
+            specular_color: [0.0, 0.0, 0.0],
+            specular_factor: 0.0,
+            attenuation_color: [0.0, 0.0, 0.0],
+            attenuation_distance: 0.0,
+            transmission_factor: 0.0,
+            thickness: 0.0,
+            ior: 0.0,
+            _lobe_pad: 0.0,
         }
     }
 
@@ -760,6 +838,19 @@ pub struct PbrPipelineRes {
     pub transparent_pipeline_double_sided: wgpu::RenderPipeline,
     /// Double-sided variant of [`Self::transparent_pipeline_crossfade`].
     pub transparent_pipeline_crossfade_double_sided: wgpu::RenderPipeline,
+    /// Forward-opaque pipeline for extension-lobe PBR materials. Shares the
+    /// forward (lit) pipeline layout and `fs_forward_main`, but writes only the
+    /// `hdr` target with depth-test + depth-write on and no blending, so it
+    /// composites opaque geometry over the deferred lighting result. Routed to
+    /// only when a material declares extension lobe flags; plain
+    /// metallic-roughness PBR still takes the byte-identical G-buffer path.
+    pub forward_opaque_pipeline: wgpu::RenderPipeline,
+    /// Crossfade-enabled variant of [`Self::forward_opaque_pipeline`].
+    pub forward_opaque_pipeline_crossfade: wgpu::RenderPipeline,
+    /// Double-sided variant of [`Self::forward_opaque_pipeline`].
+    pub forward_opaque_pipeline_double_sided: wgpu::RenderPipeline,
+    /// Double-sided variant of [`Self::forward_opaque_pipeline_crossfade`].
+    pub forward_opaque_pipeline_crossfade_double_sided: wgpu::RenderPipeline,
     pub camera_bg_layout: BindGroupLayoutHandle,
     pub light_bg_layout: BindGroupLayoutHandle,
     pub model_bg_layout: BindGroupLayoutHandle,
@@ -983,6 +1074,58 @@ impl PbrPipelineRes {
                     })
             };
 
+        // Forward-opaque: same forward (lit) layout and `fs_forward_main` as the
+        // transparent family, but opaque compositing over the deferred `hdr`
+        // result: no blending, depth-test + depth-write on. The color target
+        // masks alpha (`ColorWrites::COLOR`) so the deferred pass's `hdr.a` (1.0)
+        // survives and the composite stays byte-consistent with pure deferred.
+        // Pipeline objects still multiply only along the existing cull x
+        // crossfade axes; extension lobes are uniform-flag-driven, not new
+        // pipeline permutations.
+        let make_forward_opaque =
+            |label: &'static str, module: &wgpu::ShaderModule, cull_mode: Option<wgpu::Face>| {
+                gpu.device()
+                    .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                        label: Some(label),
+                        layout: Some(&transparent_pipeline_layout),
+                        vertex: wgpu::VertexState {
+                            module,
+                            entry_point: Some("vs_main"),
+                            buffers: std::slice::from_ref(&vertex_layout),
+                            compilation_options: Default::default(),
+                        },
+                        fragment: Some(wgpu::FragmentState {
+                            module,
+                            entry_point: Some("fs_forward_main"),
+                            targets: &[Some(wgpu::ColorTargetState {
+                                format: hdr_format,
+                                blend: None,
+                                write_mask: wgpu::ColorWrites::COLOR,
+                            })],
+                            compilation_options: Default::default(),
+                        }),
+                        primitive: wgpu::PrimitiveState {
+                            topology: wgpu::PrimitiveTopology::TriangleList,
+                            front_face: wgpu::FrontFace::Ccw,
+                            cull_mode,
+                            ..Default::default()
+                        },
+                        depth_stencil: Some(wgpu::DepthStencilState {
+                            format: depth_format,
+                            depth_write_enabled: true,
+                            depth_compare: wgpu::CompareFunction::Less,
+                            stencil: wgpu::StencilState::default(),
+                            bias: wgpu::DepthBiasState::default(),
+                        }),
+                        multisample: wgpu::MultisampleState {
+                            count: sample_count,
+                            ..Default::default()
+                        },
+                        multiview_mask: None,
+                        cache: None,
+                    })
+            };
+
         let cull_back = Some(wgpu::Face::Back);
         let opaque_pipeline = make_opaque("pbr_gbuffer_opaque", &shader_module, cull_back);
         let opaque_pipeline_crossfade = make_opaque(
@@ -1011,6 +1154,20 @@ impl PbrPipelineRes {
             &crossfade_shader_module,
             None,
         );
+        let forward_opaque_pipeline =
+            make_forward_opaque("pbr_forward_opaque", &shader_module, cull_back);
+        let forward_opaque_pipeline_crossfade = make_forward_opaque(
+            "pbr_forward_opaque_crossfade",
+            &crossfade_shader_module,
+            cull_back,
+        );
+        let forward_opaque_pipeline_double_sided =
+            make_forward_opaque("pbr_forward_opaque_double_sided", &shader_module, None);
+        let forward_opaque_pipeline_crossfade_double_sided = make_forward_opaque(
+            "pbr_forward_opaque_crossfade_double_sided",
+            &crossfade_shader_module,
+            None,
+        );
 
         Self {
             opaque_pipeline,
@@ -1021,6 +1178,10 @@ impl PbrPipelineRes {
             opaque_pipeline_crossfade_double_sided,
             transparent_pipeline_double_sided,
             transparent_pipeline_crossfade_double_sided,
+            forward_opaque_pipeline,
+            forward_opaque_pipeline_crossfade,
+            forward_opaque_pipeline_double_sided,
+            forward_opaque_pipeline_crossfade_double_sided,
             camera_bg_layout,
             light_bg_layout,
             model_bg_layout,
@@ -1054,6 +1215,22 @@ impl PbrPipelineRes {
             (true, false) => &self.transparent_pipeline_crossfade,
             (false, true) => &self.transparent_pipeline_double_sided,
             (true, true) => &self.transparent_pipeline_crossfade_double_sided,
+        }
+    }
+
+    /// Return the forward-opaque pipeline for an extension-lobe PBR draw. See
+    /// [`Self::opaque_pipeline`] for the `crossfade` / `double_sided` flag
+    /// semantics.
+    pub fn forward_opaque_pipeline(
+        &self,
+        crossfade: bool,
+        double_sided: bool,
+    ) -> &wgpu::RenderPipeline {
+        match (crossfade, double_sided) {
+            (false, false) => &self.forward_opaque_pipeline,
+            (true, false) => &self.forward_opaque_pipeline_crossfade,
+            (false, true) => &self.forward_opaque_pipeline_double_sided,
+            (true, true) => &self.forward_opaque_pipeline_crossfade_double_sided,
         }
     }
 }
@@ -1532,8 +1709,11 @@ impl DeferredLightingPipelineRes {
     }
 }
 
-// Compile-time size assertion (must match WGSL layout: 96 bytes)
-const _: () = assert!(std::mem::size_of::<PbrMaterialUniforms>() == 96);
+// Compile-time size assertion (must match WGSL layout: 176 bytes).
+// 96-byte metallic-roughness core + a 80-byte reserved lobe block (five 16-byte
+// std140 slots). Growing this in lockstep with `pbr/gbuffer.wgsl` keeps the
+// deferred output byte-identical because the appended bytes are all zero.
+const _: () = assert!(std::mem::size_of::<PbrMaterialUniforms>() == 176);
 
 #[cfg(test)]
 mod tests {
@@ -1562,7 +1742,7 @@ mod tests {
 
     #[test]
     fn uniforms_layout_size() {
-        assert_eq!(std::mem::size_of::<PbrMaterialUniforms>(), 96);
+        assert_eq!(std::mem::size_of::<PbrMaterialUniforms>(), 176);
         assert_eq!(std::mem::align_of::<PbrMaterialUniforms>(), 4);
     }
 

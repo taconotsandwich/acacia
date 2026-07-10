@@ -64,9 +64,11 @@ pub use loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 pub use material::{
     AlphaMode, Material, MaterialGpuSignature, MaterialPassInfo, MaterialPassMask,
     MaterialPipelineKind, MaterialStore, SamplerFilter, SamplerWrap, TextureSampler,
+    MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED,
+    MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS,
 };
 pub use pbr::{DeferredLightingPipelineRes, PbrMaterial, PbrMaterialUniforms, PbrPipelineRes};
-pub use pbr_features::{DeferredLightingFeature, GBufferFeature};
+pub use pbr_features::{DeferredLightingFeature, ForwardOpaquePbrFeature, GBufferFeature};
 pub use pbr_plugin::PbrPlugin;
 pub use plugin::UnlitPlugin;
 pub use shadow_feature::{

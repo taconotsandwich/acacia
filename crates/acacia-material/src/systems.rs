@@ -62,15 +62,24 @@ enum DrawListKind {
     Lit,
     GBuffer,
     Stylized,
+    ForwardPbr,
 }
 
 impl DrawListKind {
-    fn for_material_pipeline(pipeline: MaterialPipelineKind) -> Self {
+    /// Select the opaque draw-list bucket for a material from its pipeline kind
+    /// and resolved pass mask. A PBR material that declares extension lobes
+    /// carries `FORWARD_PBR` (never `GBUFFER`) and lands in the forward-extended
+    /// bucket; every other material keeps its historical bucket, so plain PBR
+    /// still routes to `GBuffer` with byte-identical output.
+    fn for_material(pipeline: MaterialPipelineKind, passes: MaterialPassMask) -> Self {
         match pipeline {
             MaterialPipelineKind::Unlit => Self::Unlit,
             MaterialPipelineKind::Lit => Self::Lit,
-            MaterialPipelineKind::Pbr => Self::GBuffer,
             MaterialPipelineKind::Stylized => Self::Stylized,
+            MaterialPipelineKind::Pbr if passes.contains(MaterialPassMask::FORWARD_PBR) => {
+                Self::ForwardPbr
+            }
+            MaterialPipelineKind::Pbr => Self::GBuffer,
         }
     }
 
@@ -78,6 +87,7 @@ impl DrawListKind {
         match self {
             Self::Unlit | Self::Lit | Self::Stylized => MaterialPassMask::FORWARD,
             Self::GBuffer => MaterialPassMask::GBUFFER,
+            Self::ForwardPbr => MaterialPassMask::FORWARD_PBR,
         }
     }
 }
@@ -117,7 +127,7 @@ fn prepare_material_draw(
         return None;
     };
     let material_info = material.pass_info();
-    let list = DrawListKind::for_material_pipeline(material_info.pipeline);
+    let list = DrawListKind::for_material(material_info.pipeline, material_info.passes);
     let is_transparent = material_info.passes.contains(MaterialPassMask::TRANSPARENT);
     if !is_transparent && !material_info.passes.contains(list.required_pass()) {
         return None;
@@ -259,6 +269,7 @@ fn push_draw_command(draw_lists: &mut DrawLists, command: DrawCommand, list: Dra
         DrawListKind::Lit => draw_lists.lit.push(command),
         DrawListKind::GBuffer => draw_lists.gbuffer.push(command),
         DrawListKind::Stylized => draw_lists.stylized.push(command),
+        DrawListKind::ForwardPbr => draw_lists.forward_pbr.push(command),
     }
 }
 
@@ -417,7 +428,7 @@ pub fn collect_draw_lists(
             continue;
         };
         let material_info = material.pass_info();
-        let list = DrawListKind::for_material_pipeline(material_info.pipeline);
+        let list = DrawListKind::for_material(material_info.pipeline, material_info.passes);
         let is_transparent = material_info.passes.contains(MaterialPassMask::TRANSPARENT);
         if !is_transparent && !material_info.passes.contains(list.required_pass()) {
             continue;
@@ -539,7 +550,7 @@ pub fn collect_draw_lists(
                 continue;
             };
             let material_info = material.pass_info();
-            let list = DrawListKind::for_material_pipeline(material_info.pipeline);
+            let list = DrawListKind::for_material(material_info.pipeline, material_info.passes);
             let is_transparent = material_info.passes.contains(MaterialPassMask::TRANSPARENT);
             if !is_transparent && !material_info.passes.contains(list.required_pass()) {
                 continue;
@@ -981,7 +992,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                 continue;
             };
             let material_info = material.pass_info();
-            let list = DrawListKind::for_material_pipeline(material_info.pipeline);
+            let list = DrawListKind::for_material(material_info.pipeline, material_info.passes);
             let is_transparent = material_info.passes.contains(MaterialPassMask::TRANSPARENT);
             if !is_transparent && !material_info.passes.contains(list.required_pass()) {
                 continue;
@@ -1111,7 +1122,7 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
                     continue;
                 };
                 let material_info = material.pass_info();
-                let list = DrawListKind::for_material_pipeline(material_info.pipeline);
+                let list = DrawListKind::for_material(material_info.pipeline, material_info.passes);
                 let is_transparent = material_info.passes.contains(MaterialPassMask::TRANSPARENT);
                 if !is_transparent && !material_info.passes.contains(list.required_pass()) {
                     continue;

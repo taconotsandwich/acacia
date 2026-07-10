@@ -52,6 +52,26 @@ struct PbrMaterialUniforms {
     emissive_strength:  f32,
     uv_rotation:     f32,
     texture_flags:   vec4<u32>,
+    // Reserved material-extension lobe block (bytes 96..176), five std140
+    // 16-byte slots mirroring the Rust `PbrMaterialUniforms`. Every field is
+    // zero on the deferred path, so `fs_main` never reads them and the G-buffer
+    // output stays byte-identical. The forward lobe passes (clearcoat, sheen,
+    // transmission/volume, specular, anisotropy), gated on `texture_flags.y`
+    // bits, read these in later commits.
+    clearcoat_factor:     f32,
+    clearcoat_roughness:  f32,
+    anisotropy_strength:  f32,
+    anisotropy_rotation:  f32,
+    sheen_color:          vec3<f32>,
+    sheen_roughness:      f32,
+    specular_color:       vec3<f32>,
+    specular_factor:      f32,
+    attenuation_color:    vec3<f32>,
+    attenuation_distance: f32,
+    transmission_factor:  f32,
+    thickness:            f32,
+    ior:                  f32,
+    _lobe_pad:            f32,
 };
 
 struct PbrSurface {
