@@ -772,17 +772,46 @@ fn missing_editor_packages_for_enabled(
 }
 
 pub fn resolve_editor_executable() -> Result<PathBuf, LauncherError> {
-    #[cfg(target_os = "macos")]
-    {
-        let bundle_path = PathBuf::from(NSBundle::mainBundle().bundlePath().to_string());
-        if let Some(editor) = resolve_editor_executable_from_bundle_path(&bundle_path) {
-            return Ok(editor);
+    let invoked_executable = std::env::args_os().next().and_then(|value| {
+        let path = PathBuf::from(value);
+        if path.is_absolute() {
+            Some(path)
+        } else {
+            std::env::current_dir().ok().map(|dir| dir.join(path))
         }
-    }
+    });
+
+    #[cfg(target_os = "macos")]
+    let bundle_path = {
+        let bundle_path = PathBuf::from(NSBundle::mainBundle().bundlePath().to_string());
+        Some(bundle_path)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let bundle_path: Option<PathBuf> = None;
 
     let launcher_exe = std::env::current_exe()
         .map_err(|err| LauncherError::EditorNotFound(format!("current executable: {err}")))?;
-    resolve_editor_executable_from_launcher_path(&launcher_exe)
+    resolve_editor_executable_from_launch_paths(
+        invoked_executable.as_deref(),
+        bundle_path.as_deref(),
+        &launcher_exe,
+    )
+}
+
+fn resolve_editor_executable_from_launch_paths(
+    invoked_executable: Option<&Path>,
+    bundle_path: Option<&Path>,
+    current_executable: &Path,
+) -> Result<PathBuf, LauncherError> {
+    if let Some(editor) =
+        invoked_executable.and_then(|path| resolve_editor_executable_from_launcher_path(path).ok())
+    {
+        return Ok(editor);
+    }
+    if let Some(editor) = bundle_path.and_then(resolve_editor_executable_from_bundle_path) {
+        return Ok(editor);
+    }
+    resolve_editor_executable_from_launcher_path(current_executable)
 }
 
 fn resolve_editor_executable_from_bundle_path(bundle_path: &Path) -> Option<PathBuf> {
@@ -1406,17 +1435,27 @@ mod tests {
     fn resolve_editor_executable_uses_app_bundle_when_current_exe_follows_symlink() {
         let temp = tempfile::tempdir().unwrap();
         let app_dir = temp.path().join("acacia.app");
+        let invoked_launcher = app_dir.join("Contents/MacOS/acacia");
         let editor = app_dir.join("Contents/MacOS/acacia-editor-shell");
         fs::create_dir_all(editor.parent().unwrap()).unwrap();
+        fs::write(&invoked_launcher, b"").unwrap();
         fs::write(&editor, b"").unwrap();
 
+        let canonical_dir = temp.path().join("target/debug");
+        let canonical_launcher = canonical_dir.join("acacia-launcher");
+        let canonical_editor = canonical_dir.join("acacia-editor-shell");
+        fs::create_dir_all(&canonical_dir).unwrap();
+        fs::write(&canonical_launcher, b"").unwrap();
+        fs::write(&canonical_editor, b"").unwrap();
+
         assert_eq!(
-            resolve_editor_executable_from_bundle_path(&app_dir),
-            Some(editor)
-        );
-        assert_eq!(
-            resolve_editor_executable_from_bundle_path(&temp.path().join("target/debug")),
-            None
+            resolve_editor_executable_from_launch_paths(
+                Some(&invoked_launcher),
+                Some(&app_dir),
+                &canonical_launcher,
+            )
+            .unwrap(),
+            editor
         );
     }
 
