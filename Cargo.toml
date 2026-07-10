@@ -107,7 +107,7 @@ base64 = "=0.22.1"
 lz4_flex = "=0.13.1"
 zstd = "=0.13.3"
 tokio = { version = "=1.52.3", default-features = false }
-flume = "=0.11.1"
+flume = "=0.12.0"
 wgpu = { version = "=28.0.0", default-features = false, features = ["wgsl"] }
 pollster = "=1.0.0"
 rapier3d = { version = "=0.32.0", features = ["simd-stable"] }
