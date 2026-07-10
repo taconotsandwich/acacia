@@ -20,6 +20,7 @@ const BUNDLED_EDITOR_BUILD_PROFILES: &[(&str, &str)] = &[
         include_str!("../profiles/editor/editor-core.toml"),
     ),
     ("full", include_str!("../profiles/editor/full.toml")),
+    ("headless", include_str!("../profiles/editor/headless.toml")),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

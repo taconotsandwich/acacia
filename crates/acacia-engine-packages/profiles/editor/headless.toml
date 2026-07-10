@@ -1,0 +1,9 @@
+schema = 1
+id = "headless"
+name = "Headless"
+# The full engine toolchain without the editor GUI: every optional non-editor
+# package, but never `acacia-editor`. With no editor package the resolved
+# bundle artifacts are exactly `cli` + `managed-engine`, producing the CLI-only
+# headless bundle for servers and CI. This is a build-only preset (no
+# `[template]` table), so it is not offered as a new-project template.
+packages = ["*"]

@@ -99,8 +99,18 @@ pub(super) fn print_build_bundle_help() {
     println!();
     println!("Builds the Acacia bundle artifacts required by the selected package profile.");
     println!("Profiles select packages; packages contribute CLI, managed, launcher, or editor-shell artifacts.");
+    println!("The CLI toolchain is always staged; the acacia-editor package adds the editor and launcher.");
     println!("Headed macOS bundles stage target/dev-app/acacia.app.");
     println!("Other bundles stage target/dev-bundle/acacia-<platform>.");
+    println!();
+    println!("Profiles:");
+    println!("  full        Default. Full editor plus every optional package (headed bundle).");
+    println!(
+        "  headless    Full engine toolchain without the editor: CLI-only bundle for servers/CI."
+    );
+    println!("  core        Minimal engine core (CLI-only).");
+    println!("  2d, 3d      Dimension-focused editor bundles.");
+    println!("  editor-core Editor UI plus core.");
     println!();
     println!("Options:");
     println!("  --clean                         Clean bundle build artifacts before building.");
