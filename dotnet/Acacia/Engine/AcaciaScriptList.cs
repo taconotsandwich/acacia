@@ -51,9 +51,21 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
     private readonly bool _isStringElement;
 
     /// <summary>
-    /// Bind a shim to one woven list field. Called only by weaver-generated
-    /// per-field getters, which bake the field name, element tag, and string-vs-
-    /// value discriminant as constants.
+    /// Materialize an element from its stored 16-byte GUID (a reference element:
+    /// <see cref="AssetRef{T}"/>, Node, or Component). Null for value/string lists.
+    /// </summary>
+    private readonly Func<Guid, T>? _refResolve;
+
+    /// <summary>
+    /// Extract a reference element's stored 16-byte GUID from the live object. Null
+    /// for value/string lists. Paired with <see cref="_refResolve"/>.
+    /// </summary>
+    private readonly Func<T, Guid>? _refExtract;
+
+    /// <summary>
+    /// Bind a shim to one woven value/string list field. Called only by weaver-
+    /// generated per-field getters, which bake the field name, element tag, and
+    /// string-vs-value discriminant as constants.
     /// </summary>
     internal AcaciaScriptList(AcaciaScript owner, string name, byte elementTag, bool isStringElement)
     {
@@ -62,6 +74,26 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
         _elementTag = elementTag;
         _isStringElement = isStringElement;
     }
+
+    /// <summary>
+    /// Bind a shim to one woven reference list field (element tag 17/18). The
+    /// resolve/extract pair marshals each element between its stored 16-byte GUID
+    /// and the live object; a constraint-carrying factory on <see cref="AcaciaScript"/>
+    /// builds them closed over the concrete element type, so the shim's element type
+    /// stays unconstrained. Called only by weaver-generated per-field getters.
+    /// </summary>
+    internal AcaciaScriptList(AcaciaScript owner, string name, byte elementTag, Func<Guid, T> refResolve, Func<T, Guid> refExtract)
+    {
+        _owner = owner;
+        _name = name;
+        _elementTag = elementTag;
+        _isStringElement = false;
+        _refResolve = refResolve;
+        _refExtract = refExtract;
+    }
+
+    /// <summary>True when this shim marshals reference elements through a stored GUID.</summary>
+    private bool IsRefElement => _refResolve != null;
 
     /// <summary>The element count, or a <see cref="NullReferenceException"/> for a null list.</summary>
     public int Count => _owner.ListCount(_name);
@@ -194,6 +226,8 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
 
     private T GetAt(int index)
     {
+        if (IsRefElement)
+            return _refResolve!(_owner.ListGetRefElement(_name, index, _elementTag));
         if (_isStringElement)
             return (T)(object?)_owner.ListGetStringElement(_name, index)!;
         return _owner.ListGetValueElement<T>(_name, index, _elementTag);
@@ -201,6 +235,12 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
 
     private void SetAt(int index, T value)
     {
+        if (IsRefElement)
+        {
+            _owner.ListSetRefElement(_name, index, _elementTag, _refExtract!(value));
+            return;
+        }
+
         if (_isStringElement)
         {
             _owner.ListSetStringElement(_name, index, (string?)(object?)value);
@@ -212,6 +252,12 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
 
     private void InsertNative(int index, T item)
     {
+        if (IsRefElement)
+        {
+            _owner.ListInsertRefElement(_name, index, _elementTag, _refExtract!(item));
+            return;
+        }
+
         if (_isStringElement)
         {
             _owner.ListInsertStringElement(_name, index, (string?)(object?)item);
@@ -223,6 +269,15 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
 
     private void ReplaceAll(T[] values)
     {
+        if (IsRefElement)
+        {
+            var guids = new Guid[values.Length];
+            for (int i = 0; i < values.Length; i++)
+                guids[i] = _refExtract!(values[i]);
+            _owner.ListReplaceRefs(_name, guids);
+            return;
+        }
+
         if (_isStringElement)
         {
             var strings = new string[values.Length];

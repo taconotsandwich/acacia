@@ -833,17 +833,25 @@ namespace Acacia.SourceGenerator
                     useAccessor: useAccessor);
             }
 
-            // Array (1D only)
+            // Array (1D only). Element types may be scalars/strings, [Serializable]
+            // aggregates, or the three world/asset reference kinds (AssetRef<T>,
+            // Node, Component) — each stored as a 16-byte UUID element like a fixed
+            // ref field. The ref categories are gated here (not through the shared
+            // IsSerializableElementType, which also gates dictionary key/value types
+            // where refs remain unsupported).
             if (typeSymbol is IArrayTypeSymbol arrayType && arrayType.Rank == 1)
             {
                 string elemCode = arrayType.ElementType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string elemFull = arrayType.ElementType.ToDisplayString(ClrTypeFormat)
                     .Replace("global::", string.Empty);
-                if (IsSerializableElementType(elemFull, arrayType.ElementType))
+                string? refCat = ClassifyRefElementCategory(arrayType.ElementType);
+                if (refCat != null || IsSerializableElementType(elemFull, arrayType.ElementType))
                 {
-                    string? elemCat = ClassifyElementType(elemFull, arrayType.ElementType);
+                    string? elemCat = refCat ?? ClassifyElementType(elemFull, arrayType.ElementType);
                     string? elemEnumUnderlying = GetEnumUnderlyingTypeForSymbol(arrayType.ElementType);
-                    List<SerializableFieldInfo>? elemSub = DiscoverElementSubFieldsIfSerializable(arrayType.ElementType, depth);
+                    List<SerializableFieldInfo>? elemSub = refCat != null
+                        ? null
+                        : DiscoverElementSubFieldsIfSerializable(arrayType.ElementType, depth);
                     return new SerializableFieldInfo(fieldName, codeTypeName, "array",
                         elementTypeName: elemCode, elementCategory: elemCat,
                         elementEnumUnderlyingType: elemEnumUnderlying,
@@ -863,11 +871,14 @@ namespace Acacia.SourceGenerator
                 string elemCode = elemType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string elemFull = elemType.ToDisplayString(ClrTypeFormat)
                     .Replace("global::", string.Empty);
-                if (IsSerializableElementType(elemFull, elemType))
+                string? refCat = ClassifyRefElementCategory(elemType);
+                if (refCat != null || IsSerializableElementType(elemFull, elemType))
                 {
-                    string? elemCat = ClassifyElementType(elemFull, elemType);
+                    string? elemCat = refCat ?? ClassifyElementType(elemFull, elemType);
                     string? elemEnumUnderlying = GetEnumUnderlyingTypeForSymbol(elemType);
-                    List<SerializableFieldInfo>? elemSub = DiscoverElementSubFieldsIfSerializable(elemType, depth);
+                    List<SerializableFieldInfo>? elemSub = refCat != null
+                        ? null
+                        : DiscoverElementSubFieldsIfSerializable(elemType, depth);
                     return new SerializableFieldInfo(fieldName, codeTypeName, "list",
                         elementTypeName: elemCode, elementCategory: elemCat,
                         elementEnumUnderlyingType: elemEnumUnderlying,
@@ -1029,6 +1040,43 @@ namespace Acacia.SourceGenerator
             return null;
         }
 
+        /// <summary>
+        /// Classify a collection element type as one of the three world/asset
+        /// reference kinds, or <c>null</c> when it is not a reference. Mirrors the
+        /// fixed-field ref classification: <c>AssetRef&lt;T&gt;</c> → <c>assetRef</c>
+        /// (element tag 17), the engine <c>Node</c> → <c>nodeRef</c>, and any
+        /// <c>Component</c> subclass → <c>componentRef</c> (both element tag 18). The
+        /// weaver re-derives node-vs-component from Cecil, so both map to tag 18 here.
+        /// </summary>
+        private static string? ClassifyRefElementCategory(ITypeSymbol typeSymbol)
+        {
+            if (TryGetAssetRefType(typeSymbol, out _, out _))
+                return "assetRef";
+            if (IsNodeType(typeSymbol))
+                return "nodeRef";
+            if (typeSymbol is INamedTypeSymbol named && InheritsFrom(named, "Component"))
+                return "componentRef";
+            return null;
+        }
+
+        /// <summary>
+        /// True for the collection element categories that store a 16-byte UUID per
+        /// element (a woven reference element): <c>assetRef</c>, <c>nodeRef</c>,
+        /// <c>componentRef</c>.
+        /// </summary>
+        private static bool IsRefElementCategory(string? category)
+        {
+            switch (category)
+            {
+                case "assetRef":
+                case "nodeRef":
+                case "componentRef":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         private static string? GetEnumUnderlyingTypeForSymbol(ITypeSymbol typeSymbol)
         {
             if (typeSymbol.TypeKind == TypeKind.Enum && typeSymbol is INamedTypeSymbol enumType)
@@ -1146,7 +1194,8 @@ namespace Acacia.SourceGenerator
                 return true;
 
             if ((field.Category == "array" || field.Category == "list") &&
-                IsSupportedDynamicScalarCategory(field.ElementCategory))
+                (IsSupportedDynamicScalarCategory(field.ElementCategory) ||
+                    IsRefElementCategory(field.ElementCategory)))
                 return true;
 
             if (field.Category == "dictionary" &&
@@ -1281,9 +1330,9 @@ namespace Acacia.SourceGenerator
                 case "string":
                     return new EcsDynamicFieldManifest(0, 0, 0, DynamicTagForCategory(field.Category, field.EnumUnderlyingType));
                 case "array":
-                    return new EcsDynamicFieldManifest(1, DynamicTagForCategory(field.ElementCategory, field.ElementEnumUnderlyingType), 0, 0);
+                    return new EcsDynamicFieldManifest(1, DynamicElementTag(field.ElementCategory, field.ElementEnumUnderlyingType), 0, 0);
                 case "list":
-                    return new EcsDynamicFieldManifest(2, DynamicTagForCategory(field.ElementCategory, field.ElementEnumUnderlyingType), 0, 0);
+                    return new EcsDynamicFieldManifest(2, DynamicElementTag(field.ElementCategory, field.ElementEnumUnderlyingType), 0, 0);
                 case "dictionary":
                     return new EcsDynamicFieldManifest(
                         3,
@@ -1292,6 +1341,24 @@ namespace Acacia.SourceGenerator
                         DynamicTagForCategory(field.ValueCategory, field.ValueEnumUnderlyingType));
                 default:
                     throw new InvalidOperationException("Unsupported ECS dynamic field category: " + field.Category);
+            }
+        }
+
+        /// <summary>
+        /// The dynamic element tag for an array/list element category. Reference
+        /// elements map to the fixed ref tags (<c>assetRef</c> → 17, <c>nodeRef</c>
+        /// and <c>componentRef</c> → 18); everything else is a scalar/string tag.
+        /// Kept distinct from <see cref="DynamicTagForCategory"/> so that dictionary
+        /// key/value tags (which forbid references) never resolve to a ref tag.
+        /// </summary>
+        private static byte DynamicElementTag(string? category, string? enumUnderlyingType)
+        {
+            switch (category)
+            {
+                case "assetRef": return 17;
+                case "nodeRef":
+                case "componentRef": return 18;
+                default: return DynamicTagForCategory(category, enumUnderlyingType);
             }
         }
 
@@ -2288,14 +2355,16 @@ namespace Acacia.SourceGenerator
                 return true;
 
             // A single-dimension array or a List<T> whose element is a woven scalar
-            // (numeric, bool, enum, char, or string) is woven into native-storage-
-            // backed accessors: the field weaver rewrites its element loads/stores,
-            // length/count reads, member calls, foreach, and whole-collection
-            // assignments to go straight through the entity's DynamicScriptFields
-            // payload. Dictionaries and reference-element collections are not yet
-            // woven and still sync through the managed path.
+            // (numeric, bool, enum, char, or string) OR a world/asset reference
+            // (AssetRef<T>, Node, Component — each a 16-byte UUID element) is woven
+            // into native-storage-backed accessors: the field weaver rewrites its
+            // element loads/stores, length/count reads, member calls, foreach, and
+            // whole-collection assignments to go straight through the entity's
+            // DynamicScriptFields payload. Dictionaries are not yet woven and still
+            // sync through the managed path.
             if ((field.Category == "array" || field.Category == "list") &&
-                IsSupportedDynamicScalarCategory(field.ElementCategory))
+                (IsSupportedDynamicScalarCategory(field.ElementCategory) ||
+                    IsRefElementCategory(field.ElementCategory)))
                 return true;
 
             return false;

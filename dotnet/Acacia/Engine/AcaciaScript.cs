@@ -842,6 +842,197 @@ public abstract class AcaciaScript : Component
     }
 
     // -----------------------------------------------------------------
+    // Woven reference-element array/list accessors (Tier-4 ref elements)
+    //
+    // A collection element typed AssetRef<T>, Node, or a Component subclass is
+    // stored as a 16-byte RFC-4122 big-endian GUID element -- the same slot shape
+    // a fixed reference field uses -- so the native array/list codec (which treats
+    // element tags 17/18 as fixed 16-byte elements) needs no change. These helpers
+    // marshal one element between that stored GUID and the live object exactly like
+    // the fixed ref-field accessors: an AssetRef is pure value construction, a Node
+    // is one id->node lookup, a Component is an id->node lookup then a typed
+    // component fetch, and a write stores the target's stable id (Guid.Empty for a
+    // null or no-longer-alive target). The array forwarders call the typed helpers
+    // (protected, emitted onto game-assembly subclasses); the list shim calls the
+    // raw-GUID entry points (internal, the shim lives in this assembly).
+    // -----------------------------------------------------------------
+
+    /// <summary>Asset-reference element tag (a 16-byte GUID element).</summary>
+    private const byte ArrayElementAssetRefTag = 17;
+
+    /// <summary>Node/Component reference element tag (a 16-byte GUID element).</summary>
+    private const byte ArrayElementNodeRefTag = 18;
+
+    /// <summary>Read one 16-byte GUID element out of native storage (RFC-4122 big-endian).</summary>
+    private Guid ReadArrayElementGuid(string name, int index, byte tag)
+    {
+        Span<byte> buffer = stackalloc byte[16];
+        GetArrayElement(name, index, tag, buffer);
+        unsafe
+        {
+            fixed (byte* p = buffer)
+                return UuidConvert.FromBigEndian(p);
+        }
+    }
+
+    /// <summary>Overwrite one 16-byte GUID element in native storage, restamping the field.</summary>
+    private void WriteArrayElementGuid(string name, int index, byte tag, Guid value)
+    {
+        Span<byte> buffer = stackalloc byte[16];
+        unsafe
+        {
+            fixed (byte* p = buffer)
+                UuidConvert.ToBigEndian(value, p);
+        }
+        SetArrayElement(name, index, tag, buffer);
+    }
+
+    /// <summary>Read one <see cref="AssetRef{T}"/> element; an all-zero slot is <see cref="AssetRef{T}.Empty"/>.</summary>
+    protected AssetRef<T> ReadArrayElementAssetRef<T>(string name, int index) where T : Asset
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        Guid id = ReadArrayElementGuid(name, index, ArrayElementAssetRefTag);
+        return id == Guid.Empty ? AssetRef<T>.Empty : AssetRef<T>.From(id);
+    }
+
+    /// <summary>Overwrite one <see cref="AssetRef{T}"/> element, restamping the field.</summary>
+    protected void WriteArrayElementAssetRef<T>(string name, int index, AssetRef<T> value) where T : Asset
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        WriteArrayElementGuid(name, index, ArrayElementAssetRefTag, value.Id.Value);
+    }
+
+    /// <summary>Read one node-reference element, resolving the live node; empty/dead/mismatch is <c>null</c>.</summary>
+    protected T? ReadArrayElementNode<T>(string name, int index) where T : Node
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        Guid id = ReadArrayElementGuid(name, index, ArrayElementNodeRefTag);
+        if (id == Guid.Empty)
+            return null;
+        return World.TryGetNode(new NodeId(id), out Node? node) ? node as T : null;
+    }
+
+    /// <summary>Overwrite one node-reference element, storing the node's id (empty for null/dead).</summary>
+    protected void WriteArrayElementNodeRef(string name, int index, Node? node)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        WriteArrayElementGuid(
+            name, index, ArrayElementNodeRefTag, node is { IsAlive: true } ? node.Id.Value : Guid.Empty);
+    }
+
+    /// <summary>Read one component-reference element via the owning node; empty/dead/missing is <c>null</c>.</summary>
+    protected T? ReadArrayElementComponent<T>(string name, int index) where T : Component
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        Guid id = ReadArrayElementGuid(name, index, ArrayElementNodeRefTag);
+        if (id == Guid.Empty)
+            return null;
+        if (World.TryGetNode(new NodeId(id), out Node? node) && node != null && node.TryGet<T>(out T? component))
+            return component;
+        return null;
+    }
+
+    /// <summary>Overwrite one component-reference element, storing the OWNING node's id (empty for null/dead).</summary>
+    protected void WriteArrayElementComponentRef(string name, int index, Component? component)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        WriteArrayElementGuid(
+            name, index, ArrayElementNodeRefTag, component is { IsAlive: true } ? component.Node.Id.Value : Guid.Empty);
+    }
+
+    /// <summary>Replace a whole <see cref="AssetRef{T}"/> array field, restamping the field.</summary>
+    protected void WriteArrayAssetRefValue<T>(string name, AssetRef<T>[]? value) where T : Asset
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        Guid[]? guids = null;
+        if (value != null)
+        {
+            guids = new Guid[value.Length];
+            for (int i = 0; i < value.Length; i++)
+                guids[i] = value[i].Id.Value;
+        }
+
+        StoreDynamicFieldPayload(name, EncodeGuidArrayPayload(guids));
+    }
+
+    /// <summary>Replace a whole node-reference array field, restamping the field.</summary>
+    protected void WriteArrayNodeRefValue(string name, Node[]? value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        Guid[]? guids = null;
+        if (value != null)
+        {
+            guids = new Guid[value.Length];
+            for (int i = 0; i < value.Length; i++)
+                guids[i] = value[i] is { IsAlive: true } node ? node.Id.Value : Guid.Empty;
+        }
+
+        StoreDynamicFieldPayload(name, EncodeGuidArrayPayload(guids));
+    }
+
+    /// <summary>Replace a whole component-reference array field, restamping the field.</summary>
+    protected void WriteArrayComponentRefValue(string name, Component[]? value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        Guid[]? guids = null;
+        if (value != null)
+        {
+            guids = new Guid[value.Length];
+            for (int i = 0; i < value.Length; i++)
+                guids[i] = value[i] is { IsAlive: true } component ? component.Node.Id.Value : Guid.Empty;
+        }
+
+        StoreDynamicFieldPayload(name, EncodeGuidArrayPayload(guids));
+    }
+
+    /// <summary>
+    /// Encode the fixed-width reference-collection wire format: a little-endian
+    /// <c>Int32</c> element count (<c>-1</c> for a null collection) followed by each
+    /// element's 16 RFC-4122 big-endian GUID bytes. Shared by the whole-array/whole-
+    /// list reference writers and the list shim's bulk replace.
+    /// </summary>
+    private static byte[] EncodeGuidArrayPayload(Guid[]? guids)
+    {
+        if (guids == null)
+        {
+            byte[] nullPayload = new byte[4];
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(nullPayload, -1);
+            return nullPayload;
+        }
+
+        byte[] payload = new byte[4 + (16 * guids.Length)];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, guids.Length);
+        unsafe
+        {
+            fixed (byte* p = payload)
+            {
+                for (int i = 0; i < guids.Length; i++)
+                    UuidConvert.ToBigEndian(guids[i], p + 4 + (16 * i));
+            }
+        }
+
+        return payload;
+    }
+
+    // -----------------------------------------------------------------
     // Woven List<T> shim entry points (Tier-4)
     //
     // A woven List<T> field shares the array element layer above for element
@@ -918,6 +1109,144 @@ public abstract class AcaciaScript : Component
     /// </summary>
     protected AcaciaScriptList<T> CreateListShim<T>(string name, byte elementTag, bool isStringElement)
         => new AcaciaScriptList<T>(this, name, elementTag, isStringElement);
+
+    // ------------------------------------------------------------------
+    // List reference-element entry points (Tier-4 ref elements)
+    //
+    // A reference-element list marshals through a 16-byte GUID per element (the
+    // same slot the fixed ref fields use). The shim reads/writes one element as a
+    // raw GUID through the entry points below, and materializes the live object
+    // through a pair of resolve/extract delegates that the ref factories bake in.
+    // The delegates are built inside a constraint-carrying factory (so the Node and
+    // Component lookups compile) and closed over the concrete element type, which is
+    // why the shim itself keeps its element type unconstrained.
+    // ------------------------------------------------------------------
+
+    /// <summary>Read one 16-byte GUID list element out of native storage.</summary>
+    internal Guid ListGetRefElement(string name, int index, byte tag)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        return ReadArrayElementGuid(name, index, tag);
+    }
+
+    /// <summary>Overwrite one 16-byte GUID list element in place, restamping the field.</summary>
+    internal void ListSetRefElement(string name, int index, byte tag, Guid value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        WriteArrayElementGuid(name, index, tag, value);
+    }
+
+    /// <summary>Grow a woven reference list by one 16-byte GUID element.</summary>
+    internal void ListInsertRefElement(string name, int index, byte tag, Guid value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        Span<byte> buffer = stackalloc byte[16];
+        unsafe
+        {
+            fixed (byte* p = buffer)
+                UuidConvert.ToBigEndian(value, p);
+            fixed (byte* dataPtr = buffer)
+                ListInsertRaw(name, index, tag, (IntPtr)dataPtr, 16);
+        }
+    }
+
+    /// <summary>Replace a woven reference list's entire payload from the shim's bulk paths.</summary>
+    internal void ListReplaceRefs(string name, Guid[]? values)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        StoreDynamicFieldPayload(name, EncodeGuidArrayPayload(values));
+    }
+
+    /// <summary>Bind a live view over a woven <c>List&lt;AssetRef&lt;T&gt;&gt;</c> field.</summary>
+    protected AcaciaScriptList<T> CreateAssetRefListShim<T>(string name)
+        => new AcaciaScriptList<T>(this, name, ArrayElementAssetRefTag, GuidToAssetRef<T>, AssetRefToGuid<T>);
+
+    /// <summary>Bind a live view over a woven <c>List&lt;T&gt;</c> field of node references.</summary>
+    protected AcaciaScriptList<T> CreateNodeRefListShim<T>(string name) where T : Node
+        => new AcaciaScriptList<T>(this, name, ArrayElementNodeRefTag, ResolveNodeElement<T>, ExtractNodeElement);
+
+    /// <summary>Bind a live view over a woven <c>List&lt;T&gt;</c> field of component references.</summary>
+    protected AcaciaScriptList<T> CreateComponentRefListShim<T>(string name) where T : Component
+        => new AcaciaScriptList<T>(this, name, ArrayElementNodeRefTag, ResolveComponentElement<T>, ExtractComponentElement);
+
+    /// <summary>Reinterpret a stored GUID as an <see cref="AssetRef{T}"/> (layout-identical to <see cref="Guid"/>).</summary>
+    private static T GuidToAssetRef<T>(Guid id) => Unsafe.As<Guid, T>(ref id);
+
+    /// <summary>Reinterpret an <see cref="AssetRef{T}"/> element as its stored GUID.</summary>
+    private static Guid AssetRefToGuid<T>(T value) => Unsafe.As<T, Guid>(ref value);
+
+    /// <summary>Resolve a node-reference list element; empty/dead/mismatch is <c>null</c>.</summary>
+    private static T ResolveNodeElement<T>(Guid id) where T : Node
+    {
+        if (id == Guid.Empty)
+            return null!;
+        return World.TryGetNode(new NodeId(id), out Node? node) ? (node as T)! : null!;
+    }
+
+    /// <summary>Extract a node-reference list element's stored id (empty for null/dead).</summary>
+    private static Guid ExtractNodeElement<T>(T value) where T : Node
+        => value is { IsAlive: true } node ? node.Id.Value : Guid.Empty;
+
+    /// <summary>Resolve a component-reference list element via the owning node; empty/dead/missing is <c>null</c>.</summary>
+    private static T ResolveComponentElement<T>(Guid id) where T : Component
+    {
+        if (id == Guid.Empty)
+            return null!;
+        return World.TryGetNode(new NodeId(id), out Node? node) && node != null && node.TryGet<T>(out T? component)
+            ? component!
+            : null!;
+    }
+
+    /// <summary>Extract a component-reference list element's OWNING node id (empty for null/dead).</summary>
+    private static Guid ExtractComponentElement<T>(T value) where T : Component
+        => value is { IsAlive: true } component ? component.Node.Id.Value : Guid.Empty;
+
+    /// <summary>Replace a woven <c>List&lt;AssetRef&lt;T&gt;&gt;</c> field from a whole-list assignment.</summary>
+    protected void WriteWholeListAssetRefs<T>(string name, System.Collections.Generic.List<T>? value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        StoreDynamicFieldPayload(name, EncodeGuidListPayload(value, AssetRefToGuid<T>));
+    }
+
+    /// <summary>Replace a woven node-reference list field from a whole-list assignment.</summary>
+    protected void WriteWholeListNodeRefs<T>(string name, System.Collections.Generic.List<T>? value) where T : Node
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        StoreDynamicFieldPayload(name, EncodeGuidListPayload(value, ExtractNodeElement));
+    }
+
+    /// <summary>Replace a woven component-reference list field from a whole-list assignment.</summary>
+    protected void WriteWholeListComponentRefs<T>(string name, System.Collections.Generic.List<T>? value) where T : Component
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        StoreDynamicFieldPayload(name, EncodeGuidListPayload(value, ExtractComponentElement));
+    }
+
+    /// <summary>Encode a whole reference list to the shared GUID-collection wire format (<c>null</c> list is <c>-1</c>).</summary>
+    private static byte[] EncodeGuidListPayload<T>(System.Collections.Generic.List<T>? value, Func<T, Guid> extract)
+    {
+        if (value == null)
+            return EncodeGuidArrayPayload(null);
+
+        Guid[] guids = new Guid[value.Count];
+        for (int i = 0; i < value.Count; i++)
+            guids[i] = extract(value[i]);
+        return EncodeGuidArrayPayload(guids);
+    }
 
     /// <summary>
     /// Replace a woven value-element list's entire payload from a whole-list

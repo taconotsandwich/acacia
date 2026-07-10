@@ -155,6 +155,80 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         StringDynamic,
     }
 
+    /// <summary>
+    /// How one woven array/list element is marshaled: a fixed-width value, a string,
+    /// or one of the three reference kinds (each a 16-byte GUID element). The
+    /// asset-vs-world split comes from the element tag (17 vs 18); the node-vs-
+    /// component split (both tag 18) comes from the element type through Cecil, just
+    /// as it does for a fixed reference field.
+    /// </summary>
+    private enum ElementMarshalKind
+    {
+        Value,
+        String,
+        AssetRef,
+        NodeRef,
+        ComponentRef,
+    }
+
+    /// <summary>
+    /// Classify a collection element from its dynamic tag and compiled type. Value
+    /// and string elements keep the existing scalar path; tags 17/18 are reference
+    /// elements whose kind and generic argument are re-derived from the element type
+    /// (the asset argument of an <c>AssetRef&lt;T&gt;</c>, or the Node/Component type
+    /// itself), exactly like <see cref="ClassifyField"/> does for a fixed ref field.
+    /// </summary>
+    private static (ElementMarshalKind Kind, TypeReference RefTypeArg) ClassifyElement(
+        byte elementTag, TypeReference elementType, FieldReference field)
+    {
+        if (elementTag == DynamicStringTypeTag)
+        {
+            return (ElementMarshalKind.String, elementType);
+        }
+
+        if (elementTag <= MaxDynamicScalarTag)
+        {
+            return (ElementMarshalKind.Value, elementType);
+        }
+
+        if (elementTag == AssetRefTypeTag)
+        {
+            if (elementType is not GenericInstanceType asset ||
+                asset.ElementType.FullName != AssetRefOpenTypeName ||
+                asset.GenericArguments.Count != 1)
+            {
+                throw new WeaverException(
+                    $"field '{field.FullName}' has a collection element tagged as an asset reference " +
+                    $"(tag {AssetRefTypeTag}) but its element type is '{elementType.FullName}', not an " +
+                    "AssetRef<T>. The generated manifest and the compiled assembly are out of step; rebuild.");
+            }
+
+            return (ElementMarshalKind.AssetRef, asset.GenericArguments[0]);
+        }
+
+        if (elementTag == WorldRefTypeTag)
+        {
+            if (InheritsFrom(elementType, NodeFullName))
+            {
+                return (ElementMarshalKind.NodeRef, elementType);
+            }
+
+            if (InheritsFrom(elementType, ComponentFullName))
+            {
+                return (ElementMarshalKind.ComponentRef, elementType);
+            }
+
+            throw new WeaverException(
+                $"field '{field.FullName}' has a collection element tagged as a world reference " +
+                $"(tag {WorldRefTypeTag}) but its element type '{elementType.FullName}' is neither a Node " +
+                "nor a Component. The generated manifest and the compiled assembly are out of step; rebuild.");
+        }
+
+        throw new WeaverException(
+            $"field '{field.FullName}' carries unknown collection element tag {elementTag}; the source " +
+            "generator and the weaver are out of step.");
+    }
+
     public string Name => "tier1-field-weave";
 
     public bool Apply(WeaveContext context)
@@ -546,10 +620,13 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields)
             {
                 if (dynamicField.Kind != DynamicArrayKind ||
-                    dynamicField.ElementTag > MaxDynamicScalarTag)
+                    (dynamicField.ElementTag > MaxDynamicScalarTag &&
+                        dynamicField.ElementTag != AssetRefTypeTag &&
+                        dynamicField.ElementTag != WorldRefTypeTag))
                 {
-                    // Not an array, or a reference-element array (tags 17/18) that is
-                    // not yet woven; leave it on the managed sync path.
+                    // Not an array, or an array whose element tag is neither a woven
+                    // scalar/string (0..16) nor a reference (17/18); leave it on the
+                    // managed sync path.
                     continue;
                 }
 
@@ -588,13 +665,16 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
                     continue;
                 }
 
-                bool isStringElement = dynamicField.ElementTag == DynamicStringTypeTag;
+                TypeReference elementType = module.ImportReference(arrayType.ElementType);
+                (ElementMarshalKind elementKind, TypeReference refTypeArg) =
+                    ClassifyElement(dynamicField.ElementTag, elementType, definition);
                 plan.Add(definition, new WovenArrayField(
                     declaring,
                     definition,
                     dynamicField.ElementTag,
-                    module.ImportReference(arrayType.ElementType),
-                    isStringElement));
+                    elementType,
+                    elementKind,
+                    module.ImportReference(refTypeArg)));
             }
         }
 
@@ -631,10 +711,13 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields)
             {
                 if (dynamicField.Kind != DynamicListKind ||
-                    dynamicField.ElementTag > MaxDynamicScalarTag)
+                    (dynamicField.ElementTag > MaxDynamicScalarTag &&
+                        dynamicField.ElementTag != AssetRefTypeTag &&
+                        dynamicField.ElementTag != WorldRefTypeTag))
                 {
-                    // Not a list, or a reference-element list (tags 17/18) that is not
-                    // yet woven; leave it on the managed sync path.
+                    // Not a list, or a list whose element tag is neither a woven
+                    // scalar/string (0..16) nor a reference (17/18); leave it on the
+                    // managed sync path.
                     continue;
                 }
 
@@ -675,13 +758,15 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
                     continue;
                 }
 
-                bool isStringElement = dynamicField.ElementTag == DynamicStringTypeTag;
+                TypeReference elementType = module.ImportReference(listType.GenericArguments[0]);
+                (ElementMarshalKind elementKind, TypeReference _) =
+                    ClassifyElement(dynamicField.ElementTag, elementType, definition);
                 plan.Add(definition, new WovenListField(
                     declaring,
                     definition,
                     dynamicField.ElementTag,
-                    module.ImportReference(listType.GenericArguments[0]),
-                    isStringElement));
+                    elementType,
+                    elementKind));
             }
         }
 
@@ -1043,14 +1128,24 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
         il.Emit(OpCodes.Ldarg_1);
-        if (woven.IsStringElement)
+        switch (woven.ElementKind)
         {
-            il.Emit(OpCodes.Call, api.ReadArrayElementString);
-        }
-        else
-        {
-            il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
-            il.Emit(OpCodes.Call, GenericArrayHelper(module, api.ReadArrayElementValue, woven));
+            case ElementMarshalKind.String:
+                il.Emit(OpCodes.Call, api.ReadArrayElementString);
+                break;
+            case ElementMarshalKind.AssetRef:
+                il.Emit(OpCodes.Call, GenericMethodOver(api.ReadArrayElementAssetRef, woven.RefTypeArg));
+                break;
+            case ElementMarshalKind.NodeRef:
+                il.Emit(OpCodes.Call, GenericMethodOver(api.ReadArrayElementNode, woven.RefTypeArg));
+                break;
+            case ElementMarshalKind.ComponentRef:
+                il.Emit(OpCodes.Call, GenericMethodOver(api.ReadArrayElementComponent, woven.RefTypeArg));
+                break;
+            default:
+                il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
+                il.Emit(OpCodes.Call, GenericArrayHelper(module, api.ReadArrayElementValue, woven));
+                break;
         }
 
         il.Emit(OpCodes.Ret);
@@ -1062,16 +1157,29 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
         il.Emit(OpCodes.Ldarg_1);
-        if (woven.IsStringElement)
+        switch (woven.ElementKind)
         {
-            il.Emit(OpCodes.Ldarg_2);
-            il.Emit(OpCodes.Call, api.WriteArrayElementString);
-        }
-        else
-        {
-            il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
-            il.Emit(OpCodes.Ldarg_2);
-            il.Emit(OpCodes.Call, GenericArrayHelper(module, api.WriteArrayElementValue, woven));
+            case ElementMarshalKind.String:
+                il.Emit(OpCodes.Ldarg_2);
+                il.Emit(OpCodes.Call, api.WriteArrayElementString);
+                break;
+            case ElementMarshalKind.AssetRef:
+                il.Emit(OpCodes.Ldarg_2);
+                il.Emit(OpCodes.Call, GenericMethodOver(api.WriteArrayElementAssetRef, woven.RefTypeArg));
+                break;
+            case ElementMarshalKind.NodeRef:
+                il.Emit(OpCodes.Ldarg_2);
+                il.Emit(OpCodes.Call, api.WriteArrayElementNodeRef);
+                break;
+            case ElementMarshalKind.ComponentRef:
+                il.Emit(OpCodes.Ldarg_2);
+                il.Emit(OpCodes.Call, api.WriteArrayElementComponentRef);
+                break;
+            default:
+                il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
+                il.Emit(OpCodes.Ldarg_2);
+                il.Emit(OpCodes.Call, GenericArrayHelper(module, api.WriteArrayElementValue, woven));
+                break;
         }
 
         il.Emit(OpCodes.Ret);
@@ -1091,16 +1199,29 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         ILProcessor il = setAll.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
-        if (woven.IsStringElement)
+        switch (woven.ElementKind)
         {
-            il.Emit(OpCodes.Ldarg_1);
-            il.Emit(OpCodes.Call, api.WriteArrayStringValue);
-        }
-        else
-        {
-            il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
-            il.Emit(OpCodes.Ldarg_1);
-            il.Emit(OpCodes.Call, GenericArrayHelper(module, api.WriteArrayValue, woven));
+            case ElementMarshalKind.String:
+                il.Emit(OpCodes.Ldarg_1);
+                il.Emit(OpCodes.Call, api.WriteArrayStringValue);
+                break;
+            case ElementMarshalKind.AssetRef:
+                il.Emit(OpCodes.Ldarg_1);
+                il.Emit(OpCodes.Call, GenericMethodOver(api.WriteArrayAssetRefValue, woven.RefTypeArg));
+                break;
+            case ElementMarshalKind.NodeRef:
+                il.Emit(OpCodes.Ldarg_1);
+                il.Emit(OpCodes.Call, api.WriteArrayNodeRefValue);
+                break;
+            case ElementMarshalKind.ComponentRef:
+                il.Emit(OpCodes.Ldarg_1);
+                il.Emit(OpCodes.Call, api.WriteArrayComponentRefValue);
+                break;
+            default:
+                il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
+                il.Emit(OpCodes.Ldarg_1);
+                il.Emit(OpCodes.Call, GenericArrayHelper(module, api.WriteArrayValue, woven));
+                break;
         }
 
         il.Emit(OpCodes.Ret);
@@ -1111,9 +1232,13 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     /// and friends) at the field's element type.
     /// </summary>
     private static MethodReference GenericArrayHelper(ModuleDefinition module, MethodReference open, WovenArrayField woven)
+        => GenericMethodOver(open, woven.ElementType);
+
+    /// <summary>Instantiate an open generic method at a single explicit type argument.</summary>
+    private static MethodReference GenericMethodOver(MethodReference open, TypeReference typeArg)
     {
         var generic = new GenericInstanceMethod(open);
-        generic.GenericArguments.Add(woven.ElementType);
+        generic.GenericArguments.Add(typeArg);
         return generic;
     }
 
@@ -1163,10 +1288,21 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     private static void EmitListShimGetterBody(
         ModuleDefinition module, WeaveApi api, MethodDefinition getter, WovenListField woven, FieldDefinition cache)
     {
-        // if (this.<cache> is null) this.<cache> = this.CreateListShim<T>(name, tag, isString);
-        // return this.<cache>;
-        var create = new GenericInstanceMethod(api.CreateListShim);
-        create.GenericArguments.Add(woven.ElementType);
+        // A value/string shim binds through CreateListShim<T>(name, tag, isString); a
+        // reference shim binds through the matching ref factory (which bakes the tag
+        // and the resolve/extract marshaling), taking only (name):
+        //   if (this.<cache> is null) this.<cache> = this.Create*ListShim<T>(name[, tag, isString]);
+        //   return this.<cache>;
+        bool isRef = woven.ElementKind is
+            ElementMarshalKind.AssetRef or ElementMarshalKind.NodeRef or ElementMarshalKind.ComponentRef;
+        MethodReference open = woven.ElementKind switch
+        {
+            ElementMarshalKind.AssetRef => api.CreateAssetRefListShim,
+            ElementMarshalKind.NodeRef => api.CreateNodeRefListShim,
+            ElementMarshalKind.ComponentRef => api.CreateComponentRefListShim,
+            _ => api.CreateListShim,
+        };
+        MethodReference create = GenericMethodOver(open, woven.ElementType);
 
         ILProcessor il = getter.Body.GetILProcessor();
         var reload = Instruction.Create(OpCodes.Ldarg_0);
@@ -1174,10 +1310,14 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         il.Append(Instruction.Create(OpCodes.Ldfld, cache));
         il.Append(Instruction.Create(OpCodes.Brtrue_S, reload));
         il.Append(Instruction.Create(OpCodes.Ldarg_0));   // stfld target
-        il.Append(Instruction.Create(OpCodes.Ldarg_0));   // CreateListShim receiver
+        il.Append(Instruction.Create(OpCodes.Ldarg_0));   // factory receiver
         il.Append(Instruction.Create(OpCodes.Ldstr, woven.Field.Name));
-        il.Append(Instruction.Create(OpCodes.Ldc_I4, (int)woven.ElementTag));
-        il.Append(Instruction.Create(OpCodes.Ldc_I4, woven.IsStringElement ? 1 : 0));
+        if (!isRef)
+        {
+            il.Append(Instruction.Create(OpCodes.Ldc_I4, (int)woven.ElementTag));
+            il.Append(Instruction.Create(OpCodes.Ldc_I4, woven.IsStringElement ? 1 : 0));
+        }
+
         il.Append(Instruction.Create(OpCodes.Call, create));
         il.Append(Instruction.Create(OpCodes.Stfld, cache));
         il.Append(reload);
@@ -1191,18 +1331,29 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         ILProcessor il = setAll.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Ldstr, woven.Field.Name);
-        if (woven.IsStringElement)
+        switch (woven.ElementKind)
         {
-            il.Emit(OpCodes.Ldarg_1);
-            il.Emit(OpCodes.Call, api.WriteWholeListStrings);
-        }
-        else
-        {
-            il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
-            il.Emit(OpCodes.Ldarg_1);
-            var write = new GenericInstanceMethod(api.WriteWholeListValue);
-            write.GenericArguments.Add(woven.ElementType);
-            il.Emit(OpCodes.Call, write);
+            case ElementMarshalKind.String:
+                il.Emit(OpCodes.Ldarg_1);
+                il.Emit(OpCodes.Call, api.WriteWholeListStrings);
+                break;
+            case ElementMarshalKind.AssetRef:
+                il.Emit(OpCodes.Ldarg_1);
+                il.Emit(OpCodes.Call, GenericMethodOver(api.WriteWholeListAssetRefs, woven.ElementType));
+                break;
+            case ElementMarshalKind.NodeRef:
+                il.Emit(OpCodes.Ldarg_1);
+                il.Emit(OpCodes.Call, GenericMethodOver(api.WriteWholeListNodeRefs, woven.ElementType));
+                break;
+            case ElementMarshalKind.ComponentRef:
+                il.Emit(OpCodes.Ldarg_1);
+                il.Emit(OpCodes.Call, GenericMethodOver(api.WriteWholeListComponentRefs, woven.ElementType));
+                break;
+            default:
+                il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
+                il.Emit(OpCodes.Ldarg_1);
+                il.Emit(OpCodes.Call, GenericMethodOver(api.WriteWholeListValue, woven.ElementType));
+                break;
         }
 
         il.Emit(OpCodes.Ret);
@@ -2238,26 +2389,37 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     {
         public WovenArrayField(
             TypeDefinition declaringType, FieldDefinition field, byte elementTag,
-            TypeReference elementType, bool isStringElement)
+            TypeReference elementType, ElementMarshalKind elementKind, TypeReference refTypeArg)
         {
             DeclaringType = declaringType;
             Field = field;
             ElementTag = elementTag;
             ElementType = elementType;
-            IsStringElement = isStringElement;
+            ElementKind = elementKind;
+            RefTypeArg = refTypeArg;
         }
 
         public TypeDefinition DeclaringType { get; }
         public FieldDefinition Field { get; }
 
-        /// <summary>The dynamic tag of one element (0..12 value, 13 string, 14..16 scalars).</summary>
+        /// <summary>The dynamic tag of one element (0..12/14..16 value, 13 string, 17/18 ref).</summary>
         public byte ElementTag { get; }
 
         /// <summary>The imported element type; the generic argument of the value helpers.</summary>
         public TypeReference ElementType { get; }
 
+        /// <summary>How one element is marshaled (value/string/asset-ref/node-ref/component-ref).</summary>
+        public ElementMarshalKind ElementKind { get; }
+
+        /// <summary>
+        /// The generic argument for a reference read helper: the asset type of an
+        /// <c>AssetRef&lt;T&gt;</c> element, or the element type itself for a node/
+        /// component element. Equal to the element type for value/string elements.
+        /// </summary>
+        public TypeReference RefTypeArg { get; }
+
         /// <summary>Whether the element is a string (routed through the string element helpers).</summary>
-        public bool IsStringElement { get; }
+        public bool IsStringElement => ElementKind == ElementMarshalKind.String;
 
         public MethodDefinition Getter { get; set; } = null!;
         public MethodDefinition Setter { get; set; } = null!;
@@ -2274,26 +2436,29 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     {
         public WovenListField(
             TypeDefinition declaringType, FieldDefinition field, byte elementTag,
-            TypeReference elementType, bool isStringElement)
+            TypeReference elementType, ElementMarshalKind elementKind)
         {
             DeclaringType = declaringType;
             Field = field;
             ElementTag = elementTag;
             ElementType = elementType;
-            IsStringElement = isStringElement;
+            ElementKind = elementKind;
         }
 
         public TypeDefinition DeclaringType { get; }
         public FieldDefinition Field { get; }
 
-        /// <summary>The dynamic tag of one element (0..12 value, 13 string, 14..16 scalars).</summary>
+        /// <summary>The dynamic tag of one element (0..12/14..16 value, 13 string, 17/18 ref).</summary>
         public byte ElementTag { get; }
 
         /// <summary>The imported element type; the generic argument of the view and its members.</summary>
         public TypeReference ElementType { get; }
 
+        /// <summary>How one element is marshaled (value/string/asset-ref/node-ref/component-ref).</summary>
+        public ElementMarshalKind ElementKind { get; }
+
         /// <summary>Whether the element is a string (routed through the string element path).</summary>
-        public bool IsStringElement { get; }
+        public bool IsStringElement => ElementKind == ElementMarshalKind.String;
 
         public FieldDefinition ShimCache { get; set; } = null!;
         public MethodDefinition ShimGetter { get; set; } = null!;
@@ -2427,6 +2592,21 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             WriteArrayValue = ResolveScriptMethod(module, "WriteArrayValue");
             WriteArrayStringValue = ResolveScriptMethod(module, "WriteArrayStringValue");
 
+            // Reference-element array accessors. The AssetRef reads/writes and the
+            // per-element AssetRef write are generic over the element's asset type; the
+            // Node/Component per-element writes are non-generic (assignability covers the
+            // element), while the reads are generic over the element type. The whole-array
+            // ref writers take the strongly-typed source array (covariance carries refs).
+            ReadArrayElementAssetRef = ResolveScriptMethod(module, "ReadArrayElementAssetRef");
+            WriteArrayElementAssetRef = ResolveScriptMethod(module, "WriteArrayElementAssetRef");
+            ReadArrayElementNode = ResolveScriptMethod(module, "ReadArrayElementNode");
+            WriteArrayElementNodeRef = ResolveScriptMethod(module, "WriteArrayElementNodeRef");
+            ReadArrayElementComponent = ResolveScriptMethod(module, "ReadArrayElementComponent");
+            WriteArrayElementComponentRef = ResolveScriptMethod(module, "WriteArrayElementComponentRef");
+            WriteArrayAssetRefValue = ResolveScriptMethod(module, "WriteArrayAssetRefValue");
+            WriteArrayNodeRefValue = ResolveScriptMethod(module, "WriteArrayNodeRefValue");
+            WriteArrayComponentRefValue = ResolveScriptMethod(module, "WriteArrayComponentRefValue");
+
             // The woven List<T> live view (AcaciaScriptList`1) and the AcaciaScript
             // helpers its shim getters and set-all forwarders call. The view type
             // definition drives member lookup, the interface closure, and the nested
@@ -2434,6 +2614,17 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             CreateListShim = ResolveScriptMethod(module, "CreateListShim");
             WriteWholeListValue = ResolveScriptMethod(module, "WriteWholeListValue");
             WriteWholeListStrings = ResolveScriptMethod(module, "WriteWholeListStrings");
+
+            // Reference-element list shims. Each ref factory is generic over the element
+            // type and bakes the tag plus the resolve/extract marshaling delegates, so its
+            // getter emission passes only the field name. The whole-list ref writers are
+            // generic over the element type and take (name, List<E>).
+            CreateAssetRefListShim = ResolveScriptMethod(module, "CreateAssetRefListShim");
+            CreateNodeRefListShim = ResolveScriptMethod(module, "CreateNodeRefListShim");
+            CreateComponentRefListShim = ResolveScriptMethod(module, "CreateComponentRefListShim");
+            WriteWholeListAssetRefs = ResolveScriptMethod(module, "WriteWholeListAssetRefs");
+            WriteWholeListNodeRefs = ResolveScriptMethod(module, "WriteWholeListNodeRefs");
+            WriteWholeListComponentRefs = ResolveScriptMethod(module, "WriteWholeListComponentRefs");
             TypeDefinition listViewDef = ResolveEngineType(module, AcaciaScriptListOpenTypeName, out _);
             AcaciaScriptListDef = listViewDef;
             AcaciaScriptListEnumeratorDef = listViewDef.NestedTypes.First(t => t.Name == "Enumerator");
@@ -2467,9 +2658,24 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         public MethodReference WriteArrayElementString { get; }
         public MethodReference WriteArrayValue { get; }
         public MethodReference WriteArrayStringValue { get; }
+        public MethodReference ReadArrayElementAssetRef { get; }
+        public MethodReference WriteArrayElementAssetRef { get; }
+        public MethodReference ReadArrayElementNode { get; }
+        public MethodReference WriteArrayElementNodeRef { get; }
+        public MethodReference ReadArrayElementComponent { get; }
+        public MethodReference WriteArrayElementComponentRef { get; }
+        public MethodReference WriteArrayAssetRefValue { get; }
+        public MethodReference WriteArrayNodeRefValue { get; }
+        public MethodReference WriteArrayComponentRefValue { get; }
         public MethodReference CreateListShim { get; }
         public MethodReference WriteWholeListValue { get; }
         public MethodReference WriteWholeListStrings { get; }
+        public MethodReference CreateAssetRefListShim { get; }
+        public MethodReference CreateNodeRefListShim { get; }
+        public MethodReference CreateComponentRefListShim { get; }
+        public MethodReference WriteWholeListAssetRefs { get; }
+        public MethodReference WriteWholeListNodeRefs { get; }
+        public MethodReference WriteWholeListComponentRefs { get; }
 
         /// <summary>The open <c>AcaciaScriptList`1</c> view definition (member lookup source).</summary>
         public TypeDefinition AcaciaScriptListDef { get; }

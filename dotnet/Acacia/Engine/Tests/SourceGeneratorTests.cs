@@ -825,6 +825,160 @@ value = "HandJoint"
     }
 
     [Fact]
+    public void BehaviourRegistrationGenerator_WovenRefElementArrays_KeepManifestTagsAndSkipSyncAndSerializer()
+    {
+        // An array whose element is an AssetRef<T> (tag 17), a Node, or a Component
+        // (tag 18) is a reference-element collection: each element is a 16-byte GUID
+        // stored in DynamicScriptFields and resolved per access through the woven
+        // accessors, exactly like a fixed reference field. The generator must (a) keep
+        // each manifest entry as a dynamic array (kind 1) carrying the reference element
+        // tag, and (b)/(c) NOT sync or serialize them -- native storage is authoritative.
+        // A sibling Dictionary<string,int> stays fully synced and serialized.
+        const string userCode = """
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public partial class RefWaypoints : AcaciaScript, IUpdate
+                {
+                    public AssetRef<NodeAsset>[] Assets;
+                    public Node[] Nodes;
+                    public Camera3D[] Cameras;
+                    public Dictionary<string, int> Scores;
+                    public void Update() {}
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorWovenRefArrayTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+
+        GeneratedSourceResult manifest = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "GeneratedEcsFieldManifest.g.cs");
+        string manifestJson = manifest.SourceText.ToString().Replace("\"\"", "\"");
+        Assert.Contains(
+            "\"name\":\"Assets\",\"kind\":1,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0",
+            manifestJson);
+        Assert.Contains(
+            "\"name\":\"Nodes\",\"kind\":1,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0",
+            manifestJson);
+        Assert.Contains(
+            "\"name\":\"Cameras\",\"kind\":1,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0",
+            manifestJson);
+        Assert.Contains("\"name\":\"Scores\"", manifestJson);
+
+        GeneratedSourceResult sync = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "ScriptSync.g.cs");
+        string syncSource = sync.SourceText.ToString();
+        Assert.Contains("Scores", syncSource);
+        Assert.DoesNotContain("Assets", syncSource);
+        Assert.DoesNotContain("Nodes", syncSource);
+        Assert.DoesNotContain("Cameras", syncSource);
+
+        GeneratedSourceResult serializer = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "ScriptSerializer.g.cs");
+        string serializerSource = serializer.SourceText.ToString();
+        Assert.Contains("Scores", serializerSource);
+        Assert.DoesNotContain("Assets", serializerSource);
+        Assert.DoesNotContain("Nodes", serializerSource);
+        Assert.DoesNotContain("Cameras", serializerSource);
+    }
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_WovenRefElementLists_KeepManifestTagsAndSkipSyncAndSerializer()
+    {
+        // The List<T> counterpart of the reference-element array case: a
+        // List<AssetRef<T>> (tag 17), List<Node>, or List<Component> (tag 18) is a woven
+        // reference-element collection. The generator keeps each manifest entry as a
+        // dynamic list (kind 2) carrying the reference element tag, and skips both sync
+        // and serialization; a sibling Dictionary stays fully synced and serialized.
+        const string userCode = """
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public partial class RefWaypoints : AcaciaScript, IUpdate
+                {
+                    public List<AssetRef<NodeAsset>> Assets;
+                    public List<Node> Nodes;
+                    public List<Camera3D> Cameras;
+                    public Dictionary<string, int> Scores;
+                    public void Update() {}
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorWovenRefListTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+
+        GeneratedSourceResult manifest = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "GeneratedEcsFieldManifest.g.cs");
+        string manifestJson = manifest.SourceText.ToString().Replace("\"\"", "\"");
+        Assert.Contains(
+            "\"name\":\"Assets\",\"kind\":2,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0",
+            manifestJson);
+        Assert.Contains(
+            "\"name\":\"Nodes\",\"kind\":2,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0",
+            manifestJson);
+        Assert.Contains(
+            "\"name\":\"Cameras\",\"kind\":2,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0",
+            manifestJson);
+        Assert.Contains("\"name\":\"Scores\"", manifestJson);
+
+        GeneratedSourceResult sync = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "ScriptSync.g.cs");
+        string syncSource = sync.SourceText.ToString();
+        Assert.Contains("Scores", syncSource);
+        Assert.DoesNotContain("Assets", syncSource);
+        Assert.DoesNotContain("Nodes", syncSource);
+        Assert.DoesNotContain("Cameras", syncSource);
+
+        GeneratedSourceResult serializer = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "ScriptSerializer.g.cs");
+        string serializerSource = serializer.SourceText.ToString();
+        Assert.Contains("Scores", serializerSource);
+        Assert.DoesNotContain("Assets", serializerSource);
+        Assert.DoesNotContain("Nodes", serializerSource);
+        Assert.DoesNotContain("Cameras", serializerSource);
+    }
+
+    [Fact]
     public void BehaviourRegistrationGenerator_EmitsBehaviorManifest_ForAllConcreteScripts()
     {
         const string userCode = """
