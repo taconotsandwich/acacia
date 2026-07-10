@@ -22,7 +22,7 @@ pub fn build_editor_viewport_app() -> App {
     #[cfg(feature = "editor-package-acacia-render2d")]
     render2d::add_plugins(&mut app);
     #[cfg(feature = "editor-package-acacia-physics2d")]
-    app.add_plugin(acacia_physics2d::Physics2DPlugin);
+    app.add_plugin(acacia_physics2d_rapier::Physics2DPlugin);
     #[cfg(feature = "editor-package-acacia-render2d")]
     tilemap::add_plugins(&mut app);
     // In-world video registers the authoring component and data systems. The

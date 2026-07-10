@@ -12,7 +12,14 @@ fn setup_world() -> World {
     world.register_component::<Collider2D>("Collider2D");
     world.register_component::<Layers2D>("Layers2D");
     world.insert_resource(ForceBuffer2D::default());
-    world.insert_resource(PhysicsWorlds2D::default());
+    world.insert_resource(PhysicsWorlds2D::from_backend_factory(
+        std::sync::Arc::new(
+            |_gravity: glam::Vec2| -> Box<dyn acacia_physics2d::PhysicsBackend2D> {
+                Box::new(acacia_physics2d_rapier::RapierBackend2D::new())
+            },
+        ),
+        glam::Vec2::new(0.0, -9.81),
+    ));
     world.insert_resource(CollisionMatrix2D::default());
     world.insert_resource(Physics2DConfig::default());
     world

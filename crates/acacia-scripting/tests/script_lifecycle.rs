@@ -725,10 +725,10 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
     let mut world = World::new();
     world.insert_resource(dispatcher);
     world.insert_resource(ScriptTypeMap::new());
-    world.register_component::<acacia_physics::Rigidbody3D>("Rigidbody3D");
+    world.register_component::<acacia_physics3d::Rigidbody3D>("Rigidbody3D");
 
     let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
-    world.insert(entity, acacia_physics::Rigidbody3D::default());
+    world.insert(entity, acacia_physics3d::Rigidbody3D::default());
 
     let target_handle = create_target_fn();
     let probe_handle = create_probe_fn();

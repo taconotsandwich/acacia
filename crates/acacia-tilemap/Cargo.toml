@@ -32,6 +32,16 @@ wgpu.workspace = true
 
 [dev-dependencies]
 acacia-import = { path = "../acacia-import" }
+acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
 image.workspace = true
 naga = { version = "=28.0.0", features = ["wgsl-in"] }
 proptest.workspace = true
+
+# The whole file is `#![cfg(feature = "physics-2d")]`, so without the feature it
+# builds to zero tests and a default `cargo test -p acacia-tilemap` silently
+# exercises nothing here. Declaring the requirement makes cargo skip the target
+# unless the feature is on, and the verifier's "tilemap collision integration
+# tests" step passes `--features physics-2d` so the tests actually run.
+[[test]]
+name = "collision_integration"
+required-features = ["physics-2d"]

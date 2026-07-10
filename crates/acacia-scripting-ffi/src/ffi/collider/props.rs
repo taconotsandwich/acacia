@@ -1,4 +1,4 @@
-use acacia_physics::ColliderProps;
+use acacia_physics3d::ColliderProps3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
@@ -7,7 +7,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 use super::helpers::{collider_props_from_ffi, COLLIDER_PROPS_KEY};
 use super::types::FfiColliderProps;
 
-/// Copy the entity's `ColliderProps` into `out`.
+/// Copy the entity's `ColliderProps3D` into `out`.
 ///
 /// # Safety
 ///
@@ -32,7 +32,7 @@ pub unsafe extern "C" fn acacia_collider_props_get(
             unsafe { *out = props };
             return StatusCode::Ok;
         }
-        match world.get_component::<ColliderProps>(e) {
+        match world.get_component::<ColliderProps3D>(e) {
             Some(props) => {
                 unsafe { *out = FfiColliderProps::from(props.clone()) };
                 StatusCode::Ok
@@ -51,8 +51,8 @@ pub unsafe extern "C" fn acacia_collider_props_get(
     }
 }
 
-/// Overwrite the entity's `ColliderProps` with the value at `data`.
-/// If the entity does not have `ColliderProps`, one is added.
+/// Overwrite the entity's `ColliderProps3D` with the value at `data`.
+/// If the entity does not have `ColliderProps3D`, one is added.
 ///
 /// # Safety
 ///

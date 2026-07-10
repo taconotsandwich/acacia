@@ -25,7 +25,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Physics2dCommand) {
                         world.get_resource_mut::<acacia_physics2d::resources::PhysicsWorlds2D>()
                     {
                         if let Some(pw) = worlds.get_mut(prev_world) {
-                            if pw.lookup_body(entity).is_some() {
+                            if pw.has_body(entity) {
                                 pw.remove_body(entity);
                             }
                         }
@@ -41,7 +41,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Physics2dCommand) {
                     world.get_resource_mut::<acacia_physics2d::resources::PhysicsWorlds2D>()
                 {
                     if let Some(pw) = worlds.get_mut(world_id) {
-                        if pw.lookup_body(entity).is_some() {
+                        if pw.has_body(entity) {
                             pw.set_linear_velocity(entity, Vec2::new(velocity[0], velocity[1]));
                         }
                     }
@@ -55,7 +55,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Physics2dCommand) {
                     world.get_resource_mut::<acacia_physics2d::resources::PhysicsWorlds2D>()
                 {
                     if let Some(pw) = worlds.get_mut(world_id) {
-                        if pw.lookup_body(entity).is_some() {
+                        if pw.has_body(entity) {
                             pw.set_angular_velocity(entity, velocity);
                         }
                     }
@@ -134,7 +134,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Physics2dCommand) {
                     world.get_resource_mut::<acacia_physics2d::resources::PhysicsWorlds2D>()
                 {
                     if let Some(pw) = worlds.get_mut(world_id) {
-                        if pw.lookup_body(entity).is_some() {
+                        if pw.has_body(entity) {
                             pw.wake_up(entity);
                         }
                     }

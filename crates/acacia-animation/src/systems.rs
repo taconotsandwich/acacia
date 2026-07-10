@@ -18,7 +18,7 @@ use glam::Mat4;
 use crate::clip::AnimationClip3D;
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef, SocketAttachment};
 use crate::graph::eval::{
-    evaluate_detailed_with_instance, ActiveMontageSample, EvalContext, PhysicsWorld,
+    evaluate_detailed_with_instance, ActiveMontageSample, EvalContext, PhysicsWorld3D,
     SampledClipRange,
 };
 use crate::graph::node::CompiledAnimationGraph;
@@ -183,7 +183,7 @@ fn evaluate_single_entity_with_runtime(
     targets: AnimationEvalTargets<'_>,
     options: AnimationEvalOptions<'_>,
     entity: Entity,
-    physics_world: Option<&PhysicsWorld>,
+    physics_world: Option<&PhysicsWorld3D>,
     entity_global: Option<Mat4>,
     tag_events: Option<&mut EventWriter<'_, AnimationTagEvent>>,
     motion_match_lod_level: u8,
@@ -490,7 +490,7 @@ pub fn animation_evaluate(
     mut query: Query<AnimationEvaluateItem<'_>>,
     time: Res<Time>,
     server: Res<AssetServer>,
-    physics_world: Option<Res<PhysicsWorld>>,
+    physics_world: Option<Res<PhysicsWorld3D>>,
     motion_lod: Res<MotionMatchLodConfig>,
     motion_async_queries: Res<MotionMatchAsyncQueries>,
     mut tag_events: EventWriter<AnimationTagEvent>,

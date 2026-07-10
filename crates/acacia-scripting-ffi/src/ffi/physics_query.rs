@@ -1,6 +1,6 @@
 use acacia_ecs::World;
-use acacia_physics::queries::{PhysicsQueryFilter, QueryTriggerMode};
-use acacia_physics::{PhysicsConfig, PhysicsHit};
+use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
+use acacia_physics3d::{Physics3DConfig, PhysicsHit3D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode};
@@ -84,12 +84,12 @@ fn require_positive_vec3(value: FfiVec3, name: &str) -> Result<Vec3, StatusCode>
     Ok(value)
 }
 
-fn trigger_mode_from_ffi(value: u8) -> Result<QueryTriggerMode, StatusCode> {
+fn trigger_mode_from_ffi(value: u8) -> Result<QueryTriggerMode3D, StatusCode> {
     match value {
-        0 => Ok(QueryTriggerMode::UseGlobal),
-        1 => Ok(QueryTriggerMode::Ignore),
-        2 => Ok(QueryTriggerMode::Collide),
-        3 => Ok(QueryTriggerMode::Only),
+        0 => Ok(QueryTriggerMode3D::UseGlobal),
+        1 => Ok(QueryTriggerMode3D::Ignore),
+        2 => Ok(QueryTriggerMode3D::Collide),
+        3 => Ok(QueryTriggerMode3D::Only),
         _ => invalid_query("invalid QueryTriggerMode"),
     }
 }
@@ -101,13 +101,13 @@ fn validate_query(query: FfiPhysicsQuery) -> Result<(), StatusCode> {
 fn physics_query_filter(
     world: &World,
     query: FfiPhysicsQuery,
-) -> Result<PhysicsQueryFilter, StatusCode> {
+) -> Result<PhysicsQueryFilter3D, StatusCode> {
     let queries_hit_triggers = world
-        .get_resource::<PhysicsConfig>()
+        .get_resource::<Physics3DConfig>()
         .map(|config| config.queries_hit_triggers)
         .unwrap_or(true);
 
-    Ok(PhysicsQueryFilter {
+    Ok(PhysicsQueryFilter3D {
         layer_mask: query.layer_mask,
         trigger_mode: trigger_mode_from_ffi(query.trigger_mode)?,
         hit_backfaces: query.hit_backfaces != 0,
@@ -116,7 +116,7 @@ fn physics_query_filter(
     .resolve_global_triggers(queries_hit_triggers))
 }
 
-fn write_hit(out_hit: *mut FfiRaycastHit, hit: PhysicsHit) {
+fn write_hit(out_hit: *mut FfiRaycastHit, hit: PhysicsHit3D) {
     unsafe {
         *out_hit = FfiRaycastHit {
             point: hit.point.into(),
@@ -127,7 +127,7 @@ fn write_hit(out_hit: *mut FfiRaycastHit, hit: PhysicsHit) {
     }
 }
 
-fn copy_hits_to_buf(hits: Vec<PhysicsHit>, out_buf: *mut FfiRaycastHit, buf_len: i32) -> i32 {
+fn copy_hits_to_buf(hits: Vec<PhysicsHit3D>, out_buf: *mut FfiRaycastHit, buf_len: i32) -> i32 {
     let count = hits.len().min(buf_len as usize);
     for (i, hit) in hits.into_iter().take(count).enumerate() {
         unsafe {
@@ -169,7 +169,7 @@ pub unsafe extern "C" fn acacia_physics_get_gravity(out_gravity: *mut FfiVec3) -
 
     match with_world(|world| {
         world
-            .get_resource::<PhysicsConfig>()
+            .get_resource::<Physics3DConfig>()
             .map(|config| config.gravity)
     }) {
         Some(Some(gravity)) => {
@@ -188,7 +188,7 @@ pub extern "C" fn acacia_physics_set_gravity(gravity: FfiVec3) -> StatusCode {
         Err(status) => return status,
     };
     match with_world_mut(|world| {
-        if let Some(config) = world.get_resource_mut::<PhysicsConfig>() {
+        if let Some(config) = world.get_resource_mut::<Physics3DConfig>() {
             config.gravity = gravity;
             StatusCode::Ok
         } else {

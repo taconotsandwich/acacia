@@ -18,7 +18,8 @@ use acacia_app::App;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
-use acacia_physics2d::{BodyType, Collider2D, Physics2DPlugin, Rigidbody2D};
+use acacia_physics2d::{BodyType, Collider2D, Rigidbody2D};
+use acacia_physics2d_rapier::Physics2DPlugin;
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
     generate_tilemap_colliders_system, TileCollision, TileData, TileDef, Tilemap,

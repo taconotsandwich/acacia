@@ -42,7 +42,7 @@ acacia-ui = [
     "dep:acacia-ui-paint",
     "internal-window",
 ]
-internal-physics = ["dep:acacia-physics"]
+internal-physics = []
 acacia-physics2d = [
     "acacia-core",
     "dep:acacia-physics2d",
@@ -53,6 +53,7 @@ acacia-physics2d = [
 ]
 acacia-physics3d = [
     "acacia-core",
+    "dep:acacia-physics3d",
     "internal-physics",
     "internal-core3d",
     "acacia-vfx?/physics-3d",
@@ -123,10 +124,6 @@ acacia-cloth = [
     "dep:acacia-cloth",
     "acacia-cloth/runtime-render",
 ]
-acacia-physics-rapier = [
-    "acacia-core",
-    "internal-physics",
-]
 acacia-light2d = [
     "acacia-render2d",
     "dep:acacia-light2d",
@@ -145,7 +142,7 @@ acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }
 acacia-collections = { path = "../acacia-collections", optional = true }
 acacia-input = { path = "../acacia-input", optional = true }
-acacia-physics = { path = "../acacia-physics", optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
@@ -189,6 +186,7 @@ tokio = { workspace = true, default-features = false, features = ["rt-multi-thre
 tokio = { workspace = true, default-features = false, features = ["rt", "sync", "macros", "time"] }
 
 [dev-dependencies]
+acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
+acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
 crossbeam-channel.workspace = true
-rapier3d.workspace = true
 tempfile.workspace = true

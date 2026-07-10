@@ -13,10 +13,10 @@ pub(crate) fn write_joint(
 }
 
 pub(crate) fn remove_joint(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
-    world.remove_component::<acacia_physics::Joint>(entity);
+    world.remove_component::<acacia_physics3d::Joint3D>(entity);
 }
 
-/// Copy the entity's `Joint` into `out`.
+/// Copy the entity's `Joint3D` into `out`.
 ///
 /// # Safety
 ///
@@ -48,7 +48,7 @@ pub unsafe extern "C" fn acacia_joint_get(entity: FfiEntity, out: *mut FfiJoint)
                 };
             }
         }
-        match world.get_component::<acacia_physics::Joint>(e) {
+        match world.get_component::<acacia_physics3d::Joint3D>(e) {
             Some(joint) => {
                 unsafe { *out = joint_to_ffi(joint) };
                 StatusCode::Ok
@@ -67,8 +67,8 @@ pub unsafe extern "C" fn acacia_joint_get(entity: FfiEntity, out: *mut FfiJoint)
     }
 }
 
-/// Overwrite the entity's `Joint` with the value at `data`.
-/// If the entity does not have a `Joint`, one is added.
+/// Overwrite the entity's `Joint3D` with the value at `data`.
+/// If the entity does not have a `Joint3D`, one is added.
 ///
 /// # Safety
 ///
@@ -122,7 +122,7 @@ pub unsafe extern "C" fn acacia_joint_set(entity: FfiEntity, data: *const FfiJoi
     }
 }
 
-/// Remove the `Joint` component from an entity.
+/// Remove the `Joint3D` component from an entity.
 ///
 /// # Safety
 ///
@@ -167,19 +167,19 @@ pub unsafe extern "C" fn acacia_joint_remove(entity: FfiEntity) -> StatusCode {
     }
 }
 
-fn joint_type_to_ffi(jt: &acacia_physics::JointType) -> FfiJointType {
+fn joint_type_to_ffi(jt: &acacia_physics3d::JointType3D) -> FfiJointType {
     match jt {
-        acacia_physics::JointType::Fixed => FfiJointType::FIXED,
-        acacia_physics::JointType::Revolute { .. } => FfiJointType::REVOLUTE,
-        acacia_physics::JointType::Prismatic { .. } => FfiJointType::PRISMATIC,
-        acacia_physics::JointType::Spherical { .. } => FfiJointType::SPHERICAL,
-        acacia_physics::JointType::Generic { .. } => FfiJointType::GENERIC,
-        acacia_physics::JointType::Rope { .. } => FfiJointType::ROPE,
-        acacia_physics::JointType::Spring { .. } => FfiJointType::SPRING,
+        acacia_physics3d::JointType3D::Fixed => FfiJointType::FIXED,
+        acacia_physics3d::JointType3D::Revolute { .. } => FfiJointType::REVOLUTE,
+        acacia_physics3d::JointType3D::Prismatic { .. } => FfiJointType::PRISMATIC,
+        acacia_physics3d::JointType3D::Spherical { .. } => FfiJointType::SPHERICAL,
+        acacia_physics3d::JointType3D::Generic { .. } => FfiJointType::GENERIC,
+        acacia_physics3d::JointType3D::Rope { .. } => FfiJointType::ROPE,
+        acacia_physics3d::JointType3D::Spring { .. } => FfiJointType::SPRING,
     }
 }
 
-fn joint_to_ffi(joint: &acacia_physics::Joint) -> FfiJoint {
+fn joint_to_ffi(joint: &acacia_physics3d::Joint3D) -> FfiJoint {
     let mut ffi = FfiJoint {
         connected_entity: FfiEntity::from(joint.body_b).0,
         joint_type: joint_type_to_ffi(&joint.joint_type),
@@ -205,8 +205,8 @@ fn joint_to_ffi(joint: &acacia_physics::Joint) -> FfiJoint {
     };
 
     match &joint.joint_type {
-        acacia_physics::JointType::Fixed => {}
-        acacia_physics::JointType::Revolute {
+        acacia_physics3d::JointType3D::Fixed => {}
+        acacia_physics3d::JointType3D::Revolute {
             axis,
             limits,
             motor,
@@ -226,7 +226,7 @@ fn joint_to_ffi(joint: &acacia_physics::Joint) -> FfiJoint {
                 ffi.max_force = m.max_force;
             }
         }
-        acacia_physics::JointType::Prismatic {
+        acacia_physics3d::JointType3D::Prismatic {
             axis,
             limits,
             motor,
@@ -246,7 +246,7 @@ fn joint_to_ffi(joint: &acacia_physics::Joint) -> FfiJoint {
                 ffi.max_force = m.max_force;
             }
         }
-        acacia_physics::JointType::Spherical {
+        acacia_physics3d::JointType3D::Spherical {
             swing_limit,
             twist_limits: _,
         } => {
@@ -255,17 +255,17 @@ fn joint_to_ffi(joint: &acacia_physics::Joint) -> FfiJoint {
                 ffi.max_limit = *limit;
             }
         }
-        acacia_physics::JointType::Generic { .. } => {
+        acacia_physics3d::JointType3D::Generic { .. } => {
             // Generic joints are complex; expose only the type discriminant for now.
         }
-        acacia_physics::JointType::Rope {
+        acacia_physics3d::JointType3D::Rope {
             min_distance,
             max_distance,
         } => {
             ffi.min_limit = *min_distance;
             ffi.max_limit = *max_distance;
         }
-        acacia_physics::JointType::Spring {
+        acacia_physics3d::JointType3D::Spring {
             rest_length,
             stiffness,
             damping,
@@ -279,9 +279,9 @@ fn joint_to_ffi(joint: &acacia_physics::Joint) -> FfiJoint {
     ffi
 }
 
-fn ffi_to_joint(ffi: FfiJoint) -> acacia_physics::Joint {
+fn ffi_to_joint(ffi: FfiJoint) -> acacia_physics3d::Joint3D {
     let joint_type = if ffi.joint_type == FfiJointType::REVOLUTE {
-        acacia_physics::JointType::Revolute {
+        acacia_physics3d::JointType3D::Revolute {
             axis: glam::Vec3::new(ffi.axis_x, ffi.axis_y, ffi.axis_z),
             limits: if ffi.has_limits != 0 {
                 Some((ffi.min_limit, ffi.max_limit))
@@ -289,7 +289,7 @@ fn ffi_to_joint(ffi: FfiJoint) -> acacia_physics::Joint {
                 None
             },
             motor: if ffi.has_motor != 0 {
-                Some(acacia_physics::JointMotor {
+                Some(acacia_physics3d::JointMotor3D {
                     stiffness: ffi.stiffness,
                     damping: ffi.damping,
                     max_force: ffi.max_force,
@@ -300,7 +300,7 @@ fn ffi_to_joint(ffi: FfiJoint) -> acacia_physics::Joint {
             },
         }
     } else if ffi.joint_type == FfiJointType::PRISMATIC {
-        acacia_physics::JointType::Prismatic {
+        acacia_physics3d::JointType3D::Prismatic {
             axis: glam::Vec3::new(ffi.axis_x, ffi.axis_y, ffi.axis_z),
             limits: if ffi.has_limits != 0 {
                 Some((ffi.min_limit, ffi.max_limit))
@@ -308,7 +308,7 @@ fn ffi_to_joint(ffi: FfiJoint) -> acacia_physics::Joint {
                 None
             },
             motor: if ffi.has_motor != 0 {
-                Some(acacia_physics::JointMotor {
+                Some(acacia_physics3d::JointMotor3D {
                     stiffness: ffi.stiffness,
                     damping: ffi.damping,
                     max_force: ffi.max_force,
@@ -319,7 +319,7 @@ fn ffi_to_joint(ffi: FfiJoint) -> acacia_physics::Joint {
             },
         }
     } else if ffi.joint_type == FfiJointType::SPHERICAL {
-        acacia_physics::JointType::Spherical {
+        acacia_physics3d::JointType3D::Spherical {
             swing_limit: if ffi.has_limits != 0 {
                 Some(ffi.max_limit)
             } else {
@@ -328,28 +328,28 @@ fn ffi_to_joint(ffi: FfiJoint) -> acacia_physics::Joint {
             twist_limits: None,
         }
     } else if ffi.joint_type == FfiJointType::GENERIC {
-        acacia_physics::JointType::Generic {
-            locked_axes: acacia_physics::JointAxesMask::empty(),
+        acacia_physics3d::JointType3D::Generic {
+            locked_axes: acacia_physics3d::JointAxesMask3D::empty(),
             linear_limits: [None; 3],
             angular_limits: [None; 3],
             motors: [None, None, None, None, None, None],
         }
     } else if ffi.joint_type == FfiJointType::ROPE {
-        acacia_physics::JointType::Rope {
+        acacia_physics3d::JointType3D::Rope {
             min_distance: ffi.min_limit,
             max_distance: ffi.max_limit,
         }
     } else if ffi.joint_type == FfiJointType::SPRING {
-        acacia_physics::JointType::Spring {
+        acacia_physics3d::JointType3D::Spring {
             rest_length: ffi.min_limit,
             stiffness: ffi.stiffness,
             damping: ffi.damping,
         }
     } else {
-        acacia_physics::JointType::Fixed
+        acacia_physics3d::JointType3D::Fixed
     };
 
-    acacia_physics::Joint {
+    acacia_physics3d::Joint3D {
         body_a: acacia_core::Entity::new(0, 0),
         body_b: acacia_core::Entity::from(FfiEntity(ffi.connected_entity)),
         joint_type,

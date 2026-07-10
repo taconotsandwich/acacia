@@ -1,6 +1,6 @@
 //! Engine-layer debug-draw scaffolding for the navigation overlay. Mirrors
-//! the `acacia-physics` debug convention (`PhysicsDebugConfig` +
-//! `DebugDrawBuffer` + `physics_debug_draw` system) so the future editor
+//! the `acacia-physics3d` debug convention (`PhysicsDebugConfig3D` +
+//! `DebugDrawBuffer3D` + `physics_debug_draw` system) so the future editor
 //! framework can render both overlays through the same pattern.
 //!
 //! The editor host itself is intentionally not built here -- the editor

@@ -110,7 +110,6 @@ editor-package-acacia-particles3d = [
 editor-package-acacia-net = ["acacia-import/acacia-net"]
 editor-package-acacia-collections = ["acacia-import/acacia-collections"]
 editor-package-acacia-editor = []
-editor-package-acacia-physics-rapier = ["acacia-import/acacia-physics-rapier"]
 editor-package-acacia-light2d = [
     "editor-package-acacia-render2d",
     "acacia-import/acacia-light2d",

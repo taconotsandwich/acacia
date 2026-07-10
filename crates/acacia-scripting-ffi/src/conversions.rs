@@ -2,7 +2,7 @@
 mod animation;
 #[cfg(feature = "acacia-input")]
 mod input;
-#[cfg(feature = "internal-physics")]
+#[cfg(feature = "acacia-physics3d")]
 mod physics3d;
 
 #[cfg(feature = "acacia-animation")]
@@ -14,7 +14,7 @@ pub use input::{
     action_phase_from_ffi, action_phase_to_ffi, gamepad_model_from_ffi, gamepad_model_to_ffi,
     intent_to_ffi_entry, intent_to_ffi_event,
 };
-#[cfg(feature = "internal-physics")]
+#[cfg(feature = "acacia-physics3d")]
 pub use physics3d::{body_type_from_ffi, body_type_to_ffi};
 #[cfg(feature = "acacia-physics3d")]
 pub use physics3d::{rigidbody_from_ffi, rigidbody_to_ffi};

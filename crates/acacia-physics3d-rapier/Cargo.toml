@@ -1,0 +1,21 @@
+[package]
+name = "acacia-physics3d-rapier"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-app = { path = "../acacia-app" }
+acacia-node = { path = "../acacia-node" }
+acacia-physics3d = { path = "../acacia-physics3d" }
+glam.workspace = true
+smallvec.workspace = true
+tracing.workspace = true
+rapier3d.workspace = true
+hashbrown.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+insta.workspace = true
+uuid.workspace = true

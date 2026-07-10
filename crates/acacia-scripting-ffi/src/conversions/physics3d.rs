@@ -1,11 +1,11 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::*;
 
-pub fn body_type_to_ffi(bt: acacia_physics::BodyType) -> FfiBodyType {
+pub fn body_type_to_ffi(bt: acacia_physics3d::BodyType) -> FfiBodyType {
     match bt {
-        acacia_physics::BodyType::Dynamic => FfiBodyType::DYNAMIC,
-        acacia_physics::BodyType::Kinematic => FfiBodyType::KINEMATIC,
-        acacia_physics::BodyType::Static => FfiBodyType::STATIC,
+        acacia_physics3d::BodyType::Dynamic => FfiBodyType::DYNAMIC,
+        acacia_physics3d::BodyType::Kinematic => FfiBodyType::KINEMATIC,
+        acacia_physics3d::BodyType::Static => FfiBodyType::STATIC,
     }
 }
 
@@ -30,17 +30,17 @@ fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
     Ok(value)
 }
 
-pub fn body_type_from_ffi(bt: FfiBodyType) -> Result<acacia_physics::BodyType, StatusCode> {
+pub fn body_type_from_ffi(bt: FfiBodyType) -> Result<acacia_physics3d::BodyType, StatusCode> {
     match bt {
-        FfiBodyType::DYNAMIC => Ok(acacia_physics::BodyType::Dynamic),
-        FfiBodyType::KINEMATIC => Ok(acacia_physics::BodyType::Kinematic),
-        FfiBodyType::STATIC => Ok(acacia_physics::BodyType::Static),
+        FfiBodyType::DYNAMIC => Ok(acacia_physics3d::BodyType::Dynamic),
+        FfiBodyType::KINEMATIC => Ok(acacia_physics3d::BodyType::Kinematic),
+        FfiBodyType::STATIC => Ok(acacia_physics3d::BodyType::Static),
         _ => invalid_conversion("invalid BodyType"),
     }
 }
 
 #[cfg(feature = "acacia-physics3d")]
-pub fn rigidbody_to_ffi(rb: acacia_physics::Rigidbody3D) -> FfiRigidbody3D {
+pub fn rigidbody_to_ffi(rb: acacia_physics3d::Rigidbody3D) -> FfiRigidbody3D {
     let (has_mass_override, mass_override) = match rb.mass_override {
         Some(m) => (1u8, m),
         None => (0u8, 0.0),
@@ -67,8 +67,10 @@ pub fn rigidbody_to_ffi(rb: acacia_physics::Rigidbody3D) -> FfiRigidbody3D {
 }
 
 #[cfg(feature = "acacia-physics3d")]
-pub fn rigidbody_from_ffi(ffi: FfiRigidbody3D) -> Result<acacia_physics::Rigidbody3D, StatusCode> {
-    Ok(acacia_physics::Rigidbody3D {
+pub fn rigidbody_from_ffi(
+    ffi: FfiRigidbody3D,
+) -> Result<acacia_physics3d::Rigidbody3D, StatusCode> {
+    Ok(acacia_physics3d::Rigidbody3D {
         gravity_scale: require_non_negative(ffi.gravity_scale, "rigidbody gravity scale")?,
         linear_damping: require_non_negative(ffi.linear_damping, "rigidbody linear damping")?,
         angular_damping: require_non_negative(ffi.angular_damping, "rigidbody angular damping")?,
@@ -102,9 +104,9 @@ mod tests {
     #[test]
     fn body_type_round_trip() {
         for bt in [
-            acacia_physics::BodyType::Dynamic,
-            acacia_physics::BodyType::Kinematic,
-            acacia_physics::BodyType::Static,
+            acacia_physics3d::BodyType::Dynamic,
+            acacia_physics3d::BodyType::Kinematic,
+            acacia_physics3d::BodyType::Static,
         ] {
             let ffi = body_type_to_ffi(bt);
             let back = body_type_from_ffi(ffi).unwrap();
@@ -123,8 +125,8 @@ mod tests {
     #[test]
     #[cfg(feature = "acacia-physics3d")]
     fn rigidbody_round_trip() {
-        let rb = acacia_physics::Rigidbody3D {
-            body_type: acacia_physics::BodyType::Kinematic,
+        let rb = acacia_physics3d::Rigidbody3D {
+            body_type: acacia_physics3d::BodyType::Kinematic,
             gravity_scale: 2.5,
             linear_damping: 0.1,
             angular_damping: 0.05,
@@ -141,7 +143,7 @@ mod tests {
     #[test]
     #[cfg(feature = "acacia-physics3d")]
     fn rigidbody_no_mass_override_round_trip() {
-        let rb = acacia_physics::Rigidbody3D {
+        let rb = acacia_physics3d::Rigidbody3D {
             mass_override: None,
             ..Default::default()
         };
@@ -154,14 +156,14 @@ mod tests {
     #[test]
     #[cfg(feature = "acacia-physics3d")]
     fn rigidbody_rejects_invalid_ffi_values() {
-        let mut ffi = rigidbody_to_ffi(acacia_physics::Rigidbody3D::default());
+        let mut ffi = rigidbody_to_ffi(acacia_physics3d::Rigidbody3D::default());
         ffi.gravity_scale = f32::NAN;
         assert_eq!(
             rigidbody_from_ffi(ffi).unwrap_err(),
             StatusCode::InvalidArgument
         );
 
-        ffi = rigidbody_to_ffi(acacia_physics::Rigidbody3D::default());
+        ffi = rigidbody_to_ffi(acacia_physics3d::Rigidbody3D::default());
         ffi.has_mass_override = 1;
         ffi.mass_override = 0.0;
         assert_eq!(
@@ -169,7 +171,7 @@ mod tests {
             StatusCode::InvalidArgument
         );
 
-        ffi = rigidbody_to_ffi(acacia_physics::Rigidbody3D::default());
+        ffi = rigidbody_to_ffi(acacia_physics3d::Rigidbody3D::default());
         ffi.body_type = FfiBodyType(255);
         assert_eq!(
             rigidbody_from_ffi(ffi).unwrap_err(),

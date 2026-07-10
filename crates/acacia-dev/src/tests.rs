@@ -16,6 +16,9 @@ fn parses_verify_tiers() {
     assert_eq!(VerifyTier::parse("viewport").unwrap(), VerifyTier::Viewport);
     assert_eq!(VerifyTier::parse("canvas").unwrap(), VerifyTier::Viewport);
     assert_eq!(VerifyTier::parse("tilemap").unwrap(), VerifyTier::Tilemap);
+    assert_eq!(VerifyTier::parse("physics").unwrap(), VerifyTier::Physics);
+    assert_eq!(VerifyTier::parse("physics2d").unwrap(), VerifyTier::Physics);
+    assert_eq!(VerifyTier::parse("physics3d").unwrap(), VerifyTier::Physics);
     assert_eq!(
         VerifyTier::parse("gpu-runtime").unwrap(),
         VerifyTier::GpuRuntime
@@ -266,6 +269,9 @@ fn fast_tier_is_a_baseline_repository_gate() {
     assert!(steps
         .iter()
         .any(|step| step.name == "generated FFI binding consistency"));
+    assert!(steps
+        .iter()
+        .any(|step| step.name == "engine package catalog consistency"));
 }
 
 #[test]
@@ -492,6 +498,83 @@ fn tilemap_tier_covers_viewport_prep_collision_and_shader_contracts() {
         .iter()
         .any(|step| step.args.contains(&"collision_integration")));
     assert!(steps.iter().any(|step| step.args.contains(&"shader_parse")));
+}
+
+#[test]
+fn physics_tier_gates_all_four_backend_crates() {
+    let steps = physics_steps();
+    assert_eq!(steps.len(), 4);
+    for crate_name in [
+        "acacia-physics3d",
+        "acacia-physics2d",
+        "acacia-physics3d-rapier",
+        "acacia-physics2d-rapier",
+    ] {
+        assert!(
+            steps
+                .iter()
+                .any(|step| step.args == vec!["test", "-p", crate_name]),
+            "physics tier missing test step for {crate_name}"
+        );
+    }
+    assert_eq!(VerifyTier::Physics.steps(), physics_steps());
+    assert!(headless_validation_steps()
+        .iter()
+        .any(|step| step.args == vec!["test", "-p", "acacia-physics3d-rapier"]));
+}
+
+#[test]
+fn feature_isolation_builds_single_dimension_physics_ffi() {
+    let steps = feature_isolation_steps();
+    for feature in ["acacia-physics2d", "acacia-physics3d"] {
+        assert!(
+            steps.iter().any(|step| step.args
+                == vec![
+                    "build",
+                    "-p",
+                    "acacia-scripting-ffi",
+                    "--no-default-features",
+                    "--features",
+                    feature,
+                ]),
+            "feature isolation missing single-dimension scripting-ffi build for {feature}"
+        );
+    }
+}
+
+#[test]
+fn feature_isolation_checks_single_dimension_editor_runtime() {
+    let steps = feature_isolation_steps();
+    for features in [
+        "editor-package-acacia-editor,editor-package-acacia-physics2d",
+        "editor-package-acacia-editor,editor-package-acacia-physics3d",
+    ] {
+        assert!(
+            steps.iter().any(|step| step.args
+                == vec![
+                    "check",
+                    "-p",
+                    "acacia-editor-runtime",
+                    "--no-default-features",
+                    "--features",
+                    features,
+                ]),
+            "feature isolation missing single-dimension editor-runtime check for {features}"
+        );
+    }
+}
+
+#[test]
+fn tilemap_collision_integration_runs_with_physics_feature_enabled() {
+    let collision = tilemap_steps()
+        .into_iter()
+        .find(|step| step.name == "tilemap collision integration tests")
+        .expect("tilemap tier must gate collision_integration");
+    assert!(collision.args.contains(&"collision_integration"));
+    assert!(
+        collision.args.contains(&"--features") && collision.args.contains(&"physics-2d"),
+        "collision_integration must run with physics-2d so the #![cfg]-gated tests execute"
+    );
 }
 
 #[test]

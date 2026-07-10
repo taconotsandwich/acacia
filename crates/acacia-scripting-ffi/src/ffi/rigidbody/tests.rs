@@ -4,21 +4,85 @@ use super::*;
 mod tests {
     use super::*;
     use acacia_ecs::world::World;
+    use acacia_ecs::GlobalTransform3D;
+    use acacia_physics3d::{
+        BodyType, Collider3D, ColliderProps3D, CollisionMatrix3D, Physics3DConfig, PhysicsWorld3D,
+        Rigidbody3D,
+    };
+    use acacia_physics3d_rapier::RapierBackend3D;
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
     use acacia_scripting_core::{FfiBVec3, FfiBodyType};
-    use rapier3d::prelude::{ColliderBuilder, RigidBodyBuilder, Vector};
+    use glam::{Quat, Vec3};
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<acacia_physics::Rigidbody3D>("Rigidbody3D");
+        world.register_component::<acacia_physics3d::Rigidbody3D>("Rigidbody3D");
         world
     }
 
     fn setup_world_with_physics() -> World {
         let mut world = setup_world();
-        world.insert_resource(acacia_physics::PhysicsWorld::new());
+        world.insert_resource(PhysicsWorld3D::from_backend(Box::new(
+            RapierBackend3D::new(),
+        )));
         world
+    }
+
+    fn make_global(pos: Vec3) -> GlobalTransform3D {
+        GlobalTransform3D {
+            position: pos,
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        }
+    }
+
+    /// Register a live physics body for `e` from neutral components -- the same
+    /// path `physics_sync` uses -- so these tests never touch rapier types.
+    fn sync_body(
+        world: &mut World,
+        e: acacia_core::Entity,
+        rb: Rigidbody3D,
+        pos: Vec3,
+        collider: Option<Collider3D>,
+        props: Option<ColliderProps3D>,
+    ) {
+        let matrix = CollisionMatrix3D::all();
+        let config = Physics3DConfig::default();
+        world.resource_mut::<PhysicsWorld3D>().sync_entity(
+            e,
+            &rb,
+            &make_global(pos),
+            collider.as_ref(),
+            props.as_ref(),
+            None,
+            &matrix,
+            &config,
+        );
+    }
+
+    fn sync_kinematic(world: &mut World, e: acacia_core::Entity) {
+        sync_body(
+            world,
+            e,
+            Rigidbody3D {
+                body_type: BodyType::Kinematic,
+                ..Rigidbody3D::default()
+            },
+            Vec3::ZERO,
+            None,
+            None,
+        );
+    }
+
+    /// Advance the sim one fixed step so a kinematic body's queued next pose
+    /// becomes its current pose, then read that pose back through the neutral
+    /// facade (the facade exposes the current pose, not the queued one).
+    fn stepped_pose(world: &mut World, e: acacia_core::Entity) -> (Vec3, Quat) {
+        world
+            .resource_mut::<PhysicsWorld3D>()
+            .step(&Physics3DConfig::default());
+        world.resource::<PhysicsWorld3D>().body_pose(e).unwrap()
     }
 
     #[test]
@@ -201,19 +265,24 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let body_handle = world
-            .resource_mut::<acacia_physics::PhysicsWorld>()
-            .insert_body(e, RigidBodyBuilder::dynamic().build());
-        world
-            .resource_mut::<acacia_physics::PhysicsWorld>()
-            .insert_collider(
-                e,
-                ColliderBuilder::ball(1.0).density(2.0).build(),
-                body_handle,
-            );
+        // A live body whose mass comes from collider density (~8.38 for a unit
+        // sphere at density 2.0), deliberately larger than the component's
+        // mass_override so the FFI must be reading the live body, not the
+        // component.
+        sync_body(
+            &mut world,
+            e,
+            Rigidbody3D::default(),
+            Vec3::ZERO,
+            Some(Collider3D::sphere(1.0)),
+            Some(ColliderProps3D {
+                density: 2.0,
+                ..ColliderProps3D::default()
+            }),
+        );
         world.add_component(
             e,
-            acacia_physics::Rigidbody3D {
+            acacia_physics3d::Rigidbody3D {
                 mass_override: Some(2.0),
                 ..Default::default()
             },
@@ -232,17 +301,14 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        let body_handle = world
-            .resource_mut::<acacia_physics::PhysicsWorld>()
-            .insert_body(
-                e,
-                RigidBodyBuilder::dynamic()
-                    .translation(Vector::new(2.0, 3.0, 4.0))
-                    .build(),
-            );
-        world
-            .resource_mut::<acacia_physics::PhysicsWorld>()
-            .insert_collider(e, ColliderBuilder::ball(1.0).build(), body_handle);
+        sync_body(
+            &mut world,
+            e,
+            Rigidbody3D::default(),
+            Vec3::new(2.0, 3.0, 4.0),
+            Some(Collider3D::sphere(1.0)),
+            None,
+        );
 
         let mut out = FfiVec3 {
             x: 0.0,
@@ -263,9 +329,14 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world
-            .resource_mut::<acacia_physics::PhysicsWorld>()
-            .insert_body(e, RigidBodyBuilder::dynamic().can_sleep(true).build());
+        sync_body(
+            &mut world,
+            e,
+            Rigidbody3D::default(),
+            Vec3::ZERO,
+            None,
+            None,
+        );
 
         let sleep_status = unsafe { acacia_rigidbody3d_sleep(entity) };
         assert_eq!(sleep_status, StatusCode::Ok);
@@ -285,9 +356,7 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world
-            .resource_mut::<acacia_physics::PhysicsWorld>()
-            .insert_body(e, RigidBodyBuilder::kinematic_position_based().build());
+        sync_kinematic(&mut world, e);
 
         let target = FfiVec3 {
             x: 4.0,
@@ -297,13 +366,8 @@ mod tests {
         let status = unsafe { acacia_rigidbody3d_move_position(entity, &target) };
         assert_eq!(status, StatusCode::Ok);
 
-        let next = world
-            .resource::<acacia_physics::PhysicsWorld>()
-            .get_body(e)
-            .unwrap()
-            .next_position()
-            .translation;
-        assert_eq!((next.x, next.y, next.z), (4.0, 5.0, 6.0));
+        let (pos, _rot) = stepped_pose(&mut world, e);
+        assert_eq!((pos.x, pos.y, pos.z), (4.0, 5.0, 6.0));
 
         clear_world_ptr();
     }
@@ -315,26 +379,19 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world
-            .resource_mut::<acacia_physics::PhysicsWorld>()
-            .insert_body(e, RigidBodyBuilder::kinematic_position_based().build());
+        sync_kinematic(&mut world, e);
 
         let target_quat = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         let target = FfiQuat::from(target_quat);
         let status = unsafe { acacia_rigidbody3d_move_rotation(entity, &target) };
         assert_eq!(status, StatusCode::Ok);
 
-        let next = world
-            .resource::<acacia_physics::PhysicsWorld>()
-            .get_body(e)
-            .unwrap()
-            .next_position()
-            .rotation;
+        let (_pos, rot) = stepped_pose(&mut world, e);
         assert!(
-            (next.x - target_quat.x).abs() < 1e-5
-                && (next.y - target_quat.y).abs() < 1e-5
-                && (next.z - target_quat.z).abs() < 1e-5
-                && (next.w - target_quat.w).abs() < 1e-5
+            (rot.x - target_quat.x).abs() < 1e-5
+                && (rot.y - target_quat.y).abs() < 1e-5
+                && (rot.z - target_quat.z).abs() < 1e-5
+                && (rot.w - target_quat.w).abs() < 1e-5
         );
 
         clear_world_ptr();
@@ -347,9 +404,7 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world
-            .resource_mut::<acacia_physics::PhysicsWorld>()
-            .insert_body(e, RigidBodyBuilder::kinematic_position_based().build());
+        sync_kinematic(&mut world, e);
 
         let target_position = FfiVec3 {
             x: 4.0,
@@ -367,20 +422,13 @@ mod tests {
             StatusCode::Ok
         );
 
-        let next = world
-            .resource::<acacia_physics::PhysicsWorld>()
-            .get_body(e)
-            .unwrap()
-            .next_position();
-        assert_eq!(
-            (next.translation.x, next.translation.y, next.translation.z),
-            (4.0, 5.0, 6.0)
-        );
+        let (pos, rot) = stepped_pose(&mut world, e);
+        assert_eq!((pos.x, pos.y, pos.z), (4.0, 5.0, 6.0));
         assert!(
-            (next.rotation.x - target_quat.x).abs() < 1e-5
-                && (next.rotation.y - target_quat.y).abs() < 1e-5
-                && (next.rotation.z - target_quat.z).abs() < 1e-5
-                && (next.rotation.w - target_quat.w).abs() < 1e-5
+            (rot.x - target_quat.x).abs() < 1e-5
+                && (rot.y - target_quat.y).abs() < 1e-5
+                && (rot.z - target_quat.z).abs() < 1e-5
+                && (rot.w - target_quat.w).abs() < 1e-5
         );
 
         clear_world_ptr();
@@ -395,9 +443,7 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world
-            .resource_mut::<acacia_physics::PhysicsWorld>()
-            .insert_body(e, RigidBodyBuilder::kinematic_position_based().build());
+        sync_kinematic(&mut world, e);
 
         let target_position = FfiVec3 {
             x: 7.0,
@@ -418,20 +464,13 @@ mod tests {
         acacia_scripting_core::script_commands::exit_deferred();
 
         crate::domain_commands::flush_domain_commands(&mut world);
-        let next = world
-            .resource::<acacia_physics::PhysicsWorld>()
-            .get_body(e)
-            .unwrap()
-            .next_position();
-        assert_eq!(
-            (next.translation.x, next.translation.y, next.translation.z),
-            (7.0, 8.0, 9.0)
-        );
+        let (pos, rot) = stepped_pose(&mut world, e);
+        assert_eq!((pos.x, pos.y, pos.z), (7.0, 8.0, 9.0));
         assert!(
-            (next.rotation.x - target_quat.x).abs() < 1e-5
-                && (next.rotation.y - target_quat.y).abs() < 1e-5
-                && (next.rotation.z - target_quat.z).abs() < 1e-5
-                && (next.rotation.w - target_quat.w).abs() < 1e-5
+            (rot.x - target_quat.x).abs() < 1e-5
+                && (rot.y - target_quat.y).abs() < 1e-5
+                && (rot.z - target_quat.z).abs() < 1e-5
+                && (rot.w - target_quat.w).abs() < 1e-5
         );
 
         clear_world_ptr();
@@ -708,7 +747,7 @@ mod tests {
     #[test]
     fn add_force_at_point_dead_entity_returns_entity_dead() {
         let mut world = setup_world();
-        world.insert_resource(acacia_physics::ForceBuffer::default());
+        world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
@@ -735,7 +774,7 @@ mod tests {
     #[test]
     fn add_impulse_at_point_dead_entity_returns_entity_dead() {
         let mut world = setup_world();
-        world.insert_resource(acacia_physics::ForceBuffer::default());
+        world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
@@ -762,7 +801,7 @@ mod tests {
     #[test]
     fn add_force_at_point_immediate_writes_to_buffer() {
         let mut world = setup_world();
-        world.insert_resource(acacia_physics::ForceBuffer::default());
+        world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
@@ -779,7 +818,9 @@ mod tests {
         let status = unsafe { acacia_rigidbody3d_add_force_at_point(entity, &force, &point) };
         assert_eq!(status, StatusCode::Ok);
 
-        let buf = world.get_resource::<acacia_physics::ForceBuffer>().unwrap();
+        let buf = world
+            .get_resource::<acacia_physics3d::ForceBuffer3D>()
+            .unwrap();
         assert_eq!(buf.len(), 1);
 
         clear_world_ptr();
@@ -788,7 +829,7 @@ mod tests {
     #[test]
     fn add_impulse_at_point_immediate_writes_to_buffer() {
         let mut world = setup_world();
-        world.insert_resource(acacia_physics::ForceBuffer::default());
+        world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
         set_world_ptr(&mut world as *mut World);
 
         let entity = acacia_entity_create();
@@ -805,7 +846,9 @@ mod tests {
         let status = unsafe { acacia_rigidbody3d_add_impulse_at_point(entity, &impulse, &point) };
         assert_eq!(status, StatusCode::Ok);
 
-        let buf = world.get_resource::<acacia_physics::ForceBuffer>().unwrap();
+        let buf = world
+            .get_resource::<acacia_physics3d::ForceBuffer3D>()
+            .unwrap();
         assert_eq!(buf.len(), 1);
 
         clear_world_ptr();
@@ -814,7 +857,7 @@ mod tests {
     #[test]
     fn deferred_add_force_at_point_enqueues_command() {
         let mut world = setup_world();
-        world.insert_resource(acacia_physics::ForceBuffer::default());
+        world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
         set_world_ptr(&mut world as *mut World);
         acacia_scripting_core::script_commands::exit_deferred();
         let _ = crate::domain_commands::take_domain_commands();
@@ -839,7 +882,7 @@ mod tests {
         // Nothing in the buffer yet.
         assert_eq!(
             world
-                .get_resource::<acacia_physics::ForceBuffer>()
+                .get_resource::<acacia_physics3d::ForceBuffer3D>()
                 .unwrap()
                 .len(),
             0
@@ -848,7 +891,7 @@ mod tests {
         crate::domain_commands::flush_domain_commands(&mut world);
         assert_eq!(
             world
-                .get_resource::<acacia_physics::ForceBuffer>()
+                .get_resource::<acacia_physics3d::ForceBuffer3D>()
                 .unwrap()
                 .len(),
             1
@@ -860,7 +903,7 @@ mod tests {
     #[test]
     fn deferred_add_impulse_at_point_enqueues_command() {
         let mut world = setup_world();
-        world.insert_resource(acacia_physics::ForceBuffer::default());
+        world.insert_resource(acacia_physics3d::ForceBuffer3D::default());
         set_world_ptr(&mut world as *mut World);
         acacia_scripting_core::script_commands::exit_deferred();
         let _ = crate::domain_commands::take_domain_commands();
@@ -885,7 +928,7 @@ mod tests {
         // Nothing in the buffer yet.
         assert_eq!(
             world
-                .get_resource::<acacia_physics::ForceBuffer>()
+                .get_resource::<acacia_physics3d::ForceBuffer3D>()
                 .unwrap()
                 .len(),
             0
@@ -894,7 +937,7 @@ mod tests {
         crate::domain_commands::flush_domain_commands(&mut world);
         assert_eq!(
             world
-                .get_resource::<acacia_physics::ForceBuffer>()
+                .get_resource::<acacia_physics3d::ForceBuffer3D>()
                 .unwrap()
                 .len(),
             1
@@ -1095,7 +1138,7 @@ mod tests {
 
         // Live component is untouched (write was only deferred + overlaid).
         let live = world
-            .get_component::<acacia_physics::Rigidbody3D>(e)
+            .get_component::<acacia_physics3d::Rigidbody3D>(e)
             .unwrap();
         assert_eq!(live.gravity_scale, 1.0, "live world must not be mutated");
 
@@ -1212,7 +1255,7 @@ mod tests {
         );
         assert_eq!(
             world
-                .get_component::<acacia_physics::Rigidbody3D>(e)
+                .get_component::<acacia_physics3d::Rigidbody3D>(e)
                 .unwrap()
                 .gravity_scale,
             1.0,
@@ -1224,7 +1267,7 @@ mod tests {
 
         assert_eq!(
             world
-                .get_component::<acacia_physics::Rigidbody3D>(e)
+                .get_component::<acacia_physics3d::Rigidbody3D>(e)
                 .unwrap()
                 .gravity_scale,
             9.0,
@@ -1251,7 +1294,7 @@ mod tests {
         assert_eq!(get_rb(entity).gravity_scale, 6.0);
 
         let live = world
-            .get_component::<acacia_physics::Rigidbody3D>(acacia_core::Entity::from(entity))
+            .get_component::<acacia_physics3d::Rigidbody3D>(acacia_core::Entity::from(entity))
             .unwrap();
         assert_eq!(
             live.gravity_scale, 6.0,

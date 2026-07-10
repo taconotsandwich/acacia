@@ -1,18 +1,18 @@
-//! Integration test verifying `PhysicsPlugin` (3D) and `Physics2DPlugin` can
+//! Integration test verifying `Physics3DPlugin` (3D) and `Physics2DPlugin` can
 //! coexist in the same `App` with disjoint archetypes. The spec phase-gate at
 //! the design notes calls
 //! this out as a top-level slice A invariant.
 
 use acacia::app::App;
 use acacia::ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D};
-use acacia::physics::{Collider, PhysicsPlugin, Rigidbody3D};
+use acacia::physics::{Collider3D, Physics3DPlugin, Rigidbody3D};
 use acacia::physics2d::{Collider2D, Physics2DPlugin, Rigidbody2D};
 use glam::{Quat, Vec2, Vec3};
 
 #[test]
 fn physics_2d_and_3d_step_independently_in_one_app() {
     let mut app = App::new();
-    app.add_plugin(PhysicsPlugin);
+    app.add_plugin(Physics3DPlugin);
     app.add_plugin(Physics2DPlugin);
     app.world
         .register_component::<LocalTransform2D>("LocalTransform2D");
@@ -22,7 +22,7 @@ fn physics_2d_and_3d_step_independently_in_one_app() {
     // 3D ball at world (0, 10, 0).
     let e3d = app.world.spawn();
     app.world.insert(e3d, Rigidbody3D::default());
-    app.world.insert(e3d, Collider::sphere(0.5));
+    app.world.insert(e3d, Collider3D::sphere(0.5));
     app.world.insert(
         e3d,
         LocalTransform3D {

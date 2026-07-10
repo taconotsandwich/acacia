@@ -9,9 +9,9 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-input") {
         app.add_plugin(acacia_input::InputPlugin);
     }
-    #[cfg(feature = "internal-physics")]
+    #[cfg(feature = "acacia-physics3d")]
     if config.has_physics() {
-        app.add_plugin(acacia_physics::PhysicsPlugin);
+        app.add_plugin(acacia_physics3d_rapier::Physics3DPlugin);
     }
     #[cfg(feature = "acacia-terrain")]
     if config.has_package("acacia-terrain") {

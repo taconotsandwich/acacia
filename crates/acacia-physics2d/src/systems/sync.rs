@@ -1,4 +1,4 @@
-//! Sync ECS data → rapier2d. Per-world routing via `Rigidbody2D.world`.
+//! Sync ECS data → physics backend. Per-world routing via `Rigidbody2D.world`.
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
@@ -179,10 +179,10 @@ pub fn physics_sync_2d(
         );
     }
 
-    // Rebuild rapier colliders whose ECS `Collider2D` changed shape.
+    // Rebuild backend colliders whose ECS `Collider2D` changed shape.
     for (entity, rb, collider, props, layers) in changed_colliders.iter() {
         let w = worlds.get_or_default(rb.world);
-        if w.lookup_collider(entity).is_some() {
+        if w.has_collider(entity) {
             w.rebuild_collider(entity, collider, props, layers, Some(matrix_ref));
         }
     }
@@ -234,15 +234,15 @@ pub fn physics_sync_2d(
         // truth — a child collider always belongs to the same world as its
         // owning body, never the registry's `default_gravity` world.
         let w = worlds.get_or_default(body_world);
-        let Some(body_handle) = w.lookup_body(body_entity) else {
-            // Body's rapier insertion hasn't happened yet (e.g. body entity
+        if !w.has_body(body_entity) {
+            // Body's backend insertion hasn't happened yet (e.g. body entity
             // appeared this same tick but routing missed it). Re-try next tick.
             continue;
-        };
+        }
 
         w.sync_child_collider(
             *entity,
-            body_handle,
+            body_entity,
             collider,
             props.as_ref(),
             layers.as_ref(),
@@ -325,12 +325,12 @@ pub fn sync_2d_exclusive(world: &mut World) {
                 continue;
             };
             let w = worlds.get_or_default(body_world);
-            let Some(body_handle) = w.lookup_body(body_entity) else {
+            if !w.has_body(body_entity) {
                 continue;
-            };
+            }
             w.sync_child_collider(
                 *entity,
-                body_handle,
+                body_entity,
                 collider,
                 props.as_ref(),
                 layers.as_ref(),

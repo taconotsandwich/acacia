@@ -14,7 +14,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
-use acacia_physics::{Collider, ColliderProps, Layers};
+use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D};
 use acacia_terrain::{
     sync_terrain_colliders_system, terrain_streaming_system, HeightmapFormat, StreamingConfig,
     Terrain, TerrainCollider, TerrainData, TerrainTile, TerrainTileData, TileState,
@@ -78,9 +78,9 @@ fn register_components(world: &mut World) {
     world.register_component::<Terrain>("Terrain");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
-    world.register_component::<Collider>("Collider");
-    world.register_component::<ColliderProps>("ColliderProps");
-    world.register_component::<Layers>("Layers");
+    world.register_component::<Collider3D>("Collider");
+    world.register_component::<ColliderProps3D>("ColliderProps");
+    world.register_component::<Layers3D>("Layers");
     world.register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");
@@ -163,7 +163,7 @@ fn two_by_two_grid_reaches_four_active_colliders() {
     }
 
     // Run the collider sync — should produce one TerrainCollider
-    // marker + one Collider on every Active tile.
+    // marker + one Collider3D on every Active tile.
     sync_terrain_colliders_system(&mut world);
     for child in &children {
         let collider = world.get_component::<TerrainCollider>(*child);
@@ -172,7 +172,7 @@ fn two_by_two_grid_reaches_four_active_colliders() {
             "tile {:?} missing TerrainCollider after sync",
             world.get_component::<TerrainTile>(*child).unwrap().coord,
         );
-        let rapier_collider = world.get_component::<Collider>(*child);
+        let rapier_collider = world.get_component::<Collider3D>(*child);
         assert!(
             rapier_collider.is_some(),
             "tile {:?} missing Rapier Collider after sync",
@@ -257,7 +257,7 @@ fn camera_move_past_unload_removes_collider_for_far_tile() {
 
 /// After an in-place heightmap edit + stroke-end latch, the collider
 /// is rebuilt with the new heights. Verified by checking the underlying
-/// `Collider::Heightfield` payload changed.
+/// `Collider3D::Heightfield` payload changed.
 #[test]
 fn stroke_end_rebuilds_collider_with_new_heights() {
     let mut world = World::new();
@@ -283,8 +283,8 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
     let tile_entity = children[0];
 
     // Snapshot the initial collider heights.
-    let initial_heights = match world.get_component::<Collider>(tile_entity).cloned() {
-        Some(Collider::Heightfield { heights, .. }) => heights,
+    let initial_heights = match world.get_component::<Collider3D>(tile_entity).cloned() {
+        Some(Collider3D::Heightfield { heights, .. }) => heights,
         other => panic!("expected initial Heightfield collider, got {other:?}"),
     };
     // All heights start at the height-range minimum (heightmap bytes
@@ -325,8 +325,8 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
     sync_terrain_colliders_system(&mut world);
 
     // The collider's heights must reflect the edit.
-    let updated_heights = match world.get_component::<Collider>(tile_entity).cloned() {
-        Some(Collider::Heightfield { heights, .. }) => heights,
+    let updated_heights = match world.get_component::<Collider3D>(tile_entity).cloned() {
+        Some(Collider3D::Heightfield { heights, .. }) => heights,
         other => panic!("expected rebuilt Heightfield collider, got {other:?}"),
     };
     assert_ne!(
@@ -382,8 +382,8 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
     // Snapshot both initial colliders.
     let initial: Vec<_> = children
         .iter()
-        .map(|c| match world.get_component::<Collider>(*c).cloned() {
-            Some(Collider::Heightfield { heights, .. }) => heights,
+        .map(|c| match world.get_component::<Collider3D>(*c).cloned() {
+            Some(Collider3D::Heightfield { heights, .. }) => heights,
             other => panic!("expected Heightfield collider, got {other:?}"),
         })
         .collect();
@@ -417,8 +417,8 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
     // Every collider was rebuilt and the per-tile heights differ as
     // expected.
     for (child, initial_heights) in children.iter().zip(initial.iter()) {
-        let updated_heights = match world.get_component::<Collider>(*child).cloned() {
-            Some(Collider::Heightfield { heights, .. }) => heights,
+        let updated_heights = match world.get_component::<Collider3D>(*child).cloned() {
+            Some(Collider3D::Heightfield { heights, .. }) => heights,
             other => panic!("expected rebuilt Heightfield collider, got {other:?}"),
         };
         assert_ne!(
@@ -530,8 +530,8 @@ fn scripted_tile_gets_a_rebuilt_collider_from_supplied_heights() {
             .is_some(),
         "scripted tile must get a TerrainCollider marker",
     );
-    let heights = match world.get_component::<Collider>(tile_entity).cloned() {
-        Some(Collider::Heightfield { heights, .. }) => heights,
+    let heights = match world.get_component::<Collider3D>(tile_entity).cloned() {
+        Some(Collider3D::Heightfield { heights, .. }) => heights,
         other => panic!("expected Heightfield collider for scripted tile, got {other:?}"),
     };
     assert!(

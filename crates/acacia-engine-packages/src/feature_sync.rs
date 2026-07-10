@@ -523,29 +523,35 @@ mod tests {
     }
 
     #[test]
-    fn activated_engine_dependencies_attributes_weak_forward_to_shared_crate() {
+    fn activated_engine_dependencies_attributes_weak_forward_to_owned_crate() {
         // Regression shape for the gap the activation walk used to miss
         // entirely: acacia-vfx's real `physics-3d` feature is
-        // `["dep:acacia-physics"]`, and acacia-physics is a
-        // ALLOWED_SHARED_CRATES crate owned by both acacia-physics2d and
-        // acacia-physics3d — never equal to a single package id. Before the
-        // fix, `package_ids.contains("acacia-physics")` was false, so this
-        // walk silently attributed nothing and a catalog edit could attach
-        // the forward under an unrelated package without ever being
-        // checked.
+        // `["dep:acacia-physics3d"]`, and the acacia-physics3d crate is owned
+        // solely by the acacia-physics3d package. Its crate name also
+        // coincides with the acacia-physics3d package id, so the walk can
+        // attribute it through either the package-id branch or the owned-crate
+        // branch. Before the fix, an attribution to an owned crate could
+        // silently vanish and a catalog edit could attach the forward under an
+        // unrelated package without ever being checked.
         let package_ids = catalog()
             .iter()
             .map(|spec| spec.id)
             .collect::<BTreeSet<_>>();
-        assert!(!package_ids.contains("acacia-physics"));
+        let owners = crate_ownership_map();
+        assert!(package_ids.contains("acacia-physics3d"));
+        assert_eq!(
+            owners.get("acacia-physics3d").map(Vec::as_slice),
+            Some(["acacia-physics3d"].as_slice()),
+            "the acacia-physics3d crate is owned solely by the acacia-physics3d package"
+        );
 
         let vfx_manifest = CargoManifestInfo {
             features: BTreeMap::from([(
                 "physics-3d".to_string(),
-                vec!["dep:acacia-physics".to_string()],
+                vec!["dep:acacia-physics3d".to_string()],
             )]),
             dependencies: BTreeMap::from([(
-                "acacia-physics".to_string(),
+                "acacia-physics3d".to_string(),
                 CargoDependencyInfo {
                     optional: true,
                     default_features: true,
@@ -560,28 +566,27 @@ mod tests {
         );
         assert_eq!(
             activated.into_iter().collect::<Vec<_>>(),
-            vec!["acacia-physics".to_string()],
-            "a weak forward to a shared crate must attribute the crate, not vanish"
+            vec!["acacia-physics3d".to_string()],
+            "a forward to an owned crate must attribute the crate, not vanish"
         );
 
-        let owners = crate_ownership_map();
-
-        // (a) Declared under a package whose closure reaches an owner of
-        // acacia-physics (acacia-physics3d owns it directly) must pass.
+        // (a) Declared under a package whose closure reaches an owner of the
+        // acacia-physics3d crate (the acacia-physics3d package owns it
+        // directly) must pass.
         let mut physics3d_allowed = package_dependency_closure("acacia-physics3d");
         physics3d_allowed.insert("acacia-physics3d");
         assert!(
-            engine_dependency_reachable("acacia-physics", &physics3d_allowed, &owners),
-            "acacia-physics3d owns acacia-physics directly, so the forward is reachable"
+            engine_dependency_reachable("acacia-physics3d", &physics3d_allowed, &owners),
+            "the acacia-physics3d package owns the acacia-physics3d crate directly, so the forward is reachable"
         );
 
-        // (b) Declared under a package whose closure reaches neither owner
-        // (acacia-physics2d nor acacia-physics3d) must be flagged.
+        // (b) Declared under a package whose closure does not reach the sole
+        // owner (acacia-physics3d) must be flagged.
         let mut audio_allowed = package_dependency_closure("acacia-audio");
         audio_allowed.insert("acacia-audio");
         assert!(
-            !engine_dependency_reachable("acacia-physics", &audio_allowed, &owners),
-            "acacia-audio's closure reaches neither owner of acacia-physics"
+            !engine_dependency_reachable("acacia-physics3d", &audio_allowed, &owners),
+            "acacia-audio's closure does not reach the owner of the acacia-physics3d crate"
         );
     }
 

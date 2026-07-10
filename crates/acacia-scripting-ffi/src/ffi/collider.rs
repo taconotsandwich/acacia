@@ -1,7 +1,7 @@
 #[cfg(test)]
-use acacia_physics::Collider;
+use acacia_physics3d::Collider3D;
 #[cfg(test)]
-use acacia_physics::ColliderProps;
+use acacia_physics3d::ColliderProps3D;
 #[cfg(test)]
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
@@ -43,8 +43,8 @@ mod tests {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<Collider>("Collider3D");
-        world.register_component::<ColliderProps>("ColliderProps");
+        world.register_component::<Collider3D>("Collider3D");
+        world.register_component::<ColliderProps3D>("ColliderProps");
         world
     }
 
@@ -194,7 +194,7 @@ mod tests {
 
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world.add_component(e, Collider::Sphere { radius: 1.0 });
+        world.add_component(e, Collider3D::Sphere { radius: 1.0 });
 
         enter_deferred();
         begin_script_overlay();
@@ -231,8 +231,8 @@ mod tests {
 
         assert!(
             matches!(
-                world.get_component::<Collider>(e),
-                Some(Collider::Sphere { .. })
+                world.get_component::<Collider3D>(e),
+                Some(Collider3D::Sphere { .. })
             ),
             "deferred collider write must not touch the live world before flush"
         );
@@ -241,8 +241,8 @@ mod tests {
         exit_deferred();
         flush_world_commands(&mut world);
 
-        match world.get_component::<Collider>(e) {
-            Some(Collider::Box { half_extents }) => assert_eq!(half_extents.x, 2.0),
+        match world.get_component::<Collider3D>(e) {
+            Some(Collider3D::Box { half_extents }) => assert_eq!(half_extents.x, 2.0),
             other => panic!("expected flushed box collider, got {other:?}"),
         }
 

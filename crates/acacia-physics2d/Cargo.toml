@@ -11,7 +11,6 @@ acacia-app = { path = "../acacia-app" }
 acacia-node = { path = "../acacia-node" }
 acacia-derive = { path = "../acacia-derive" }
 glam.workspace = true
-rapier2d.workspace = true
 serde = { workspace = true, features = ["derive"] }
 hashbrown = { workspace = true }
 smallvec = { workspace = true }

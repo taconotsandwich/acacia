@@ -1,4 +1,4 @@
-use acacia_physics::Collider;
+use acacia_physics3d::Collider3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
@@ -7,7 +7,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 use super::helpers::defer_collider_kind;
 use super::types::{COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_TRIMESH};
 
-/// Replace the entity's `Collider` with `Collider::TriMesh`.
+/// Replace the entity's `Collider3D` with `Collider3D::TriMesh`.
 ///
 /// # Safety
 ///
@@ -56,7 +56,7 @@ pub unsafe extern "C" fn acacia_trimesh_collider_set(
             defer_collider_kind(e, COLLIDER_TYPE_TRIMESH);
             script_commands::push_world_command(move |world| {
                 if world.is_alive(e) {
-                    world.add_component(e, Collider::TriMesh { vertices, indices });
+                    world.add_component(e, Collider3D::TriMesh { vertices, indices });
                 }
             });
             StatusCode::Ok
@@ -75,7 +75,7 @@ pub unsafe extern "C" fn acacia_trimesh_collider_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let collider = Collider::TriMesh { vertices, indices };
+        let collider = Collider3D::TriMesh { vertices, indices };
         world.add_component(e, collider);
         StatusCode::Ok
     }) {
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn acacia_trimesh_collider_set(
     }
 }
 
-/// Replace the entity's `Collider` with `Collider::Heightfield`.
+/// Replace the entity's `Collider3D` with `Collider3D::Heightfield`.
 ///
 /// # Safety
 ///
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn acacia_heightfield_collider_set(
             defer_collider_kind(e, COLLIDER_TYPE_HEIGHTFIELD);
             script_commands::push_world_command(move |world| {
                 if world.is_alive(e) {
-                    world.add_component(e, Collider::Heightfield { heights, scale });
+                    world.add_component(e, Collider3D::Heightfield { heights, scale });
                 }
             });
             StatusCode::Ok
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn acacia_heightfield_collider_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let collider = Collider::Heightfield { heights, scale };
+        let collider = Collider3D::Heightfield { heights, scale };
         world.add_component(e, collider);
         StatusCode::Ok
     }) {

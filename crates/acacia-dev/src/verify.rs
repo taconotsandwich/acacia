@@ -132,6 +132,7 @@ pub(super) enum VerifyTier {
     Input,
     Viewport,
     Tilemap,
+    Physics,
     CoreClr,
     Gpu,
     GpuRuntime,
@@ -161,6 +162,7 @@ impl VerifyTier {
         Self::Input,
         Self::Viewport,
         Self::Tilemap,
+        Self::Physics,
         Self::CoreClr,
         Self::Gpu,
         Self::GpuRuntime,
@@ -190,6 +192,7 @@ impl VerifyTier {
             "input" | "play-input" | "input-routes" => Ok(Self::Input),
             "viewport" | "viewport-model" | "canvas" => Ok(Self::Viewport),
             "tilemap" | "tilemaps" | "tiles" => Ok(Self::Tilemap),
+            "physics" | "physics2d" | "physics3d" => Ok(Self::Physics),
             "coreclr" => Ok(Self::CoreClr),
             "gpu" => Ok(Self::Gpu),
             "gpu-runtime" | "runtime-gpu" => Ok(Self::GpuRuntime),
@@ -211,7 +214,7 @@ impl VerifyTier {
             "all" | "all-available" => Ok(Self::AllAvailable),
             "all-strict" => Ok(Self::AllStrict),
             other => Err(format!(
-                "unknown verify tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, build-matrix, device-smoke, mac, linux, android, all-available, all-strict, or all)"
+                "unknown verify tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, build-matrix, device-smoke, mac, linux, android, all-available, all-strict, or all)"
             )),
         }
     }
@@ -225,6 +228,7 @@ impl VerifyTier {
             Self::Input => "input",
             Self::Viewport => "viewport",
             Self::Tilemap => "tilemap",
+            Self::Physics => "physics",
             Self::CoreClr => "coreclr",
             Self::Gpu => "gpu",
             Self::GpuRuntime => "gpu-runtime",
@@ -255,6 +259,7 @@ impl VerifyTier {
             Self::Input => input_steps(),
             Self::Viewport => viewport_steps(),
             Self::Tilemap => tilemap_steps(),
+            Self::Physics => physics_steps(),
             Self::CoreClr => coreclr_steps(),
             Self::Gpu => gpu_steps(),
             Self::GpuRuntime => gpu_runtime_steps(),

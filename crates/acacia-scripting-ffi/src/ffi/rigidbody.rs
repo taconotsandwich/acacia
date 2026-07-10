@@ -49,7 +49,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component::<acacia_physics::Rigidbody3D>(e) {
+        match world.get_component::<acacia_physics3d::Rigidbody3D>(e) {
             Some(rb) => {
                 // Read-through overlay: during deferred dispatch, return this
                 // script's own pending whole-rigidbody write so it observes its
@@ -117,8 +117,8 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if let Some(pw) = world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
-            if pw.lookup_body(e).is_some() {
+        if let Some(pw) = world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
+            if pw.has_body(e) {
                 pw.remove_body(e);
             }
         }
@@ -161,13 +161,13 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
             return 0.0;
         }
         if let Some(mass) = world
-            .get_resource::<acacia_physics::PhysicsWorld>()
+            .get_resource::<acacia_physics3d::PhysicsWorld3D>()
             .and_then(|pw| pw.get_mass(e))
         {
             return mass;
         }
         world
-            .get_component::<acacia_physics::Rigidbody3D>(e)
+            .get_component::<acacia_physics3d::Rigidbody3D>(e)
             .map(|rb| rb.mass_override.unwrap_or(1.0))
             .unwrap_or(0.0)
     })
@@ -195,7 +195,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_get_center_of_mass(
             return StatusCode::EntityDead;
         }
         if let Some(center) = world
-            .get_resource::<acacia_physics::PhysicsWorld>()
+            .get_resource::<acacia_physics3d::PhysicsWorld3D>()
             .and_then(|pw| pw.center_of_mass(e))
         {
             unsafe { *out = FfiVec3::from(center) };
@@ -243,7 +243,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_is_sleeping(entity: FfiEntity) -> u8
             return 0;
         }
         world
-            .get_resource::<acacia_physics::PhysicsWorld>()
+            .get_resource::<acacia_physics3d::PhysicsWorld3D>()
             .and_then(|pw| pw.is_sleeping(e))
             .map(u8::from)
             .unwrap_or(0)
@@ -264,9 +264,9 @@ pub unsafe extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> Status
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
+        match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
             Some(pw) => {
-                if pw.lookup_body(e).is_none() {
+                if !pw.has_body(e) {
                     set_last_error("entity has no physics body");
                     return StatusCode::ComponentNotFound;
                 }
@@ -300,9 +300,9 @@ pub unsafe extern "C" fn acacia_rigidbody3d_sleep(entity: FfiEntity) -> StatusCo
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
+        match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
             Some(pw) => {
-                if pw.lookup_body(e).is_none() {
+                if !pw.has_body(e) {
                     set_last_error("entity has no physics body");
                     return StatusCode::ComponentNotFound;
                 }

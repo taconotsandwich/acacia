@@ -1,4 +1,4 @@
-//! Rapier → ECS writeback. Mirrors the 3D pattern at
+//! Backend → ECS writeback. Mirrors the 3D pattern at
 //! crates/acacia-physics/src/systems/writeback.rs:10-51 — writes BOTH
 //! `GlobalTransform2D` (so next sync sees the latest position) AND
 //! `LocalTransform2D` (so propagation renders consistently), plus the
@@ -11,19 +11,24 @@ use acacia_ecs::{Active, Commands, GlobalTransform2D, LocalTransform2D, World};
 use glam::Vec2;
 
 use crate::components::{BodyType, PrevGlobalTransform2D, Rigidbody2D};
-use crate::conversions::pos_angle_from_pose;
 use crate::resources::{PhysicsParentTransformCache2D, PhysicsWorld2D, PhysicsWorlds2D};
 
-type WritebackSnapshot2D = (
+/// One entity's writeback payload: its post-step global / local transforms plus
+/// the previous-global shadow. `pub` so the backend crate's live-world tests can
+/// drive `collect_writeback_data_into`.
+pub type WritebackSnapshot2D = (
     Entity,
     GlobalTransform2D,
     LocalTransform2D,
     PrevGlobalTransform2D,
 );
 
+/// Reusable scratch buffer for the exclusive writeback path. `pub` so the
+/// backend crate's live-world tests can exercise capacity reuse.
 #[derive(Default)]
-pub(crate) struct PhysicsWritebackScratch2D {
-    snapshots: Vec<WritebackSnapshot2D>,
+pub struct PhysicsWritebackScratch2D {
+    /// Collected per-entity writeback snapshots; reused across ticks.
+    pub snapshots: Vec<WritebackSnapshot2D>,
 }
 
 impl Resource for PhysicsWritebackScratch2D {}
@@ -54,18 +59,13 @@ pub fn physics_writeback_2d(
         let Some(w) = worlds.get(rb.world) else {
             continue;
         };
-        let Some(body_handle) = w.lookup_body(entity) else {
-            continue;
-        };
-        let Some(body) = w.rigid_body_set.get(body_handle) else {
+        let Some((world_pos, world_angle)) = w.body_pose(entity) else {
             continue;
         };
 
         let prev_pos = global_transform.position;
         let prev_rot = global_transform.rotation;
         let prev_scale = global_transform.scale;
-
-        let (world_pos, world_angle) = pos_angle_from_pose(body.position());
 
         // Update GlobalTransform2D so the next FixedUpdate's sync reads the
         // current rapier-driven position.
@@ -76,11 +76,7 @@ pub fn physics_writeback_2d(
         // ECS parent. Prefer the parent rapier body when available, otherwise
         // use the transform snapshot captured before writeback.
         if let Some(parent) = maybe_parent {
-            if let Some(parent_body) = w
-                .lookup_body(parent.0)
-                .and_then(|h| w.rigid_body_set.get(h))
-            {
-                let (parent_pos, parent_rot) = pos_angle_from_pose(parent_body.position());
+            if let Some((parent_pos, parent_rot)) = w.body_pose(parent.0) {
                 let (local_pos, local_rot) =
                     local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle);
                 transform.position = local_pos;
@@ -196,7 +192,10 @@ pub fn writeback_2d_exclusive(world: &mut World) {
     world.insert_resource(scratch);
 }
 
-fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapshot2D>) {
+/// Collect per-entity writeback snapshots for the exclusive path. `pub`
+/// (doc-hidden) so the backend crate's live-world tests can drive it directly.
+#[doc(hidden)]
+pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapshot2D>) {
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
     let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
@@ -221,10 +220,7 @@ fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapshot2D>
             let Some(w) = worlds.get(rb.world) else {
                 continue;
             };
-            let Some(body_handle) = w.lookup_body(entity) else {
-                continue;
-            };
-            let Some(body) = w.rigid_body_set.get(body_handle) else {
+            let Some((world_pos, world_angle)) = w.body_pose(entity) else {
                 continue;
             };
 
@@ -232,8 +228,6 @@ fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapshot2D>
                 .get_component::<GlobalTransform2D>(entity)
                 .copied()
                 .unwrap_or(GlobalTransform2D::identity());
-
-            let (world_pos, world_angle) = pos_angle_from_pose(body.position());
             let new_global = GlobalTransform2D {
                 position: world_pos,
                 rotation: world_angle,
@@ -242,8 +236,7 @@ fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapshot2D>
 
             let parent_entity = world.get_component::<Parent>(entity).map(|p| p.0);
             let new_local = if let Some(pe) = parent_entity {
-                if let Some(parent_body) = w.lookup_body(pe).and_then(|h| w.rigid_body_set.get(h)) {
-                    let (parent_pos, parent_rot) = pos_angle_from_pose(parent_body.position());
+                if let Some((parent_pos, parent_rot)) = w.body_pose(pe) {
                     let (position, rotation) =
                         local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle);
                     LocalTransform2D {
@@ -282,58 +275,6 @@ fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapshot2D>
 
             out.push((entity, new_global, new_local, new_prev));
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::layers::CollisionMatrix2D;
-    use crate::resources::PhysicsWorlds2D;
-    use glam::Vec2;
-
-    #[test]
-    fn writeback_scratch_reuses_snapshot_capacity() {
-        let mut world = World::new();
-        world.register_component::<Rigidbody2D>("Rigidbody2D");
-        world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-        world.register_component::<LocalTransform2D>("LocalTransform2D");
-        world.register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
-        world.insert_resource(PhysicsWorlds2D::default());
-
-        let entity = world.spawn();
-        let rb = Rigidbody2D::default();
-        world.add_component(entity, rb);
-        world.add_component(entity, GlobalTransform2D::identity());
-        world.add_component(entity, LocalTransform2D::identity());
-
-        let worlds = world.resource_mut::<PhysicsWorlds2D>();
-        worlds.get_or_default(rb.world).sync_entity(
-            entity,
-            &rb,
-            Vec2::ZERO,
-            0.0,
-            None,
-            None,
-            None,
-            Some(&CollisionMatrix2D::default()),
-        );
-        worlds
-            .get_mut(rb.world)
-            .unwrap()
-            .set_linear_velocity(entity, Vec2::X);
-
-        let mut scratch = PhysicsWritebackScratch2D::default();
-        scratch.snapshots.reserve(4);
-        let capacity = scratch.snapshots.capacity();
-
-        collect_writeback_data_into(&world, &mut scratch.snapshots);
-        assert_eq!(scratch.snapshots.len(), 1);
-        assert_eq!(scratch.snapshots.capacity(), capacity);
-
-        collect_writeback_data_into(&world, &mut scratch.snapshots);
-        assert_eq!(scratch.snapshots.len(), 1);
-        assert_eq!(scratch.snapshots.capacity(), capacity);
     }
 }
 

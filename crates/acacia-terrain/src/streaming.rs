@@ -57,7 +57,7 @@
 //! release on [`TerrainGpuReleaseQueue`] (when the parent entity
 //! itself is still alive) and despawns the tile entity. Despawning
 //! the entity drops its [`crate::physics::TerrainCollider`] marker
-//! plus [`acacia_physics::Collider`] so the physics-side cleanup
+//! plus [`acacia_physics3d::Collider3D`] so the physics-side cleanup
 //! system removes the Rapier handle on the same frame.
 //!
 //! ## GPU slot release is deferred, not direct
@@ -316,9 +316,9 @@ pub fn terrain_streaming_system(world: &mut World, camera_world: Vec3) {
 /// parent entity.
 ///
 /// Despawning the tile drops its [`crate::physics::TerrainCollider`]
-/// marker and any [`acacia_physics::Collider`] in the same step;
+/// marker and any [`acacia_physics3d::Collider3D`] in the same step;
 /// `acacia-physics`'s own cleanup system removes the Rapier handle
-/// on the same frame by observing the missing `Rigidbody`/`Collider`.
+/// on the same frame by observing the missing `Rigidbody`/`Collider3D`.
 ///
 /// Scheduled in `Phase::EarlyUpdate` ahead of
 /// [`terrain_streaming_system`] by [`crate::TerrainPlugin`].
@@ -376,7 +376,7 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
             world.remove_parent(tile_entity);
         }
         // Despawn the tile entity. This drops every component
-        // (TerrainTile, TerrainCollider, Collider, LocalTransform3D,
+        // (TerrainTile, TerrainCollider, Collider3D, LocalTransform3D,
         // ...). When the parent was dead, its `Children` row was
         // dropped with it, so no extra hierarchy cleanup is needed.
         world.despawn(tile_entity);

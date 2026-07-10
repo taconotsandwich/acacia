@@ -21,55 +21,55 @@ id = 3
 name = "BoxCollider3D"
 csharp_type = "BoxCollider3D"
 csharp_bases = ["Collider3D"]
-rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::Box { .. }))"
+rust_probe = "matches!(world.get_component::<acacia_physics3d::Collider3D>(entity), Some(acacia_physics3d::Collider3D::Box { .. }))"
 
 [[managed_components]]
 id = 4
 name = "SphereCollider3D"
 csharp_type = "SphereCollider3D"
 csharp_bases = ["Collider3D"]
-rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::Sphere { .. }))"
+rust_probe = "matches!(world.get_component::<acacia_physics3d::Collider3D>(entity), Some(acacia_physics3d::Collider3D::Sphere { .. }))"
 
 [[managed_components]]
 id = 5
 name = "CapsuleCollider3D"
 csharp_type = "CapsuleCollider3D"
 csharp_bases = ["Collider3D"]
-rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::Capsule { .. }))"
+rust_probe = "matches!(world.get_component::<acacia_physics3d::Collider3D>(entity), Some(acacia_physics3d::Collider3D::Capsule { .. }))"
 
 [[managed_components]]
 id = 6
 name = "CylinderCollider3D"
 csharp_type = "CylinderCollider3D"
 csharp_bases = ["Collider3D"]
-rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::Cylinder { .. }))"
+rust_probe = "matches!(world.get_component::<acacia_physics3d::Collider3D>(entity), Some(acacia_physics3d::Collider3D::Cylinder { .. }))"
 
 [[managed_components]]
 id = 7
 name = "ConeCollider3D"
 csharp_type = "ConeCollider3D"
 csharp_bases = ["Collider3D"]
-rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::Cone { .. }))"
+rust_probe = "matches!(world.get_component::<acacia_physics3d::Collider3D>(entity), Some(acacia_physics3d::Collider3D::Cone { .. }))"
 
 [[managed_components]]
 id = 8
 name = "MeshCollider3D"
 csharp_type = "MeshCollider3D"
 csharp_bases = ["Collider3D"]
-rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::ConvexHull { .. } | acacia_physics::Collider::TriMesh { .. }))"
+rust_probe = "matches!(world.get_component::<acacia_physics3d::Collider3D>(entity), Some(acacia_physics3d::Collider3D::ConvexHull { .. } | acacia_physics3d::Collider3D::TriMesh { .. }))"
 
 [[managed_components]]
 id = 9
 name = "HeightfieldCollider3D"
 csharp_type = "HeightfieldCollider3D"
 csharp_bases = ["Collider3D"]
-rust_probe = "matches!(world.get_component::<acacia_physics::Collider>(entity), Some(acacia_physics::Collider::Heightfield { .. }))"
+rust_probe = "matches!(world.get_component::<acacia_physics3d::Collider3D>(entity), Some(acacia_physics3d::Collider3D::Heightfield { .. }))"
 
 [[managed_components]]
 id = 10
 name = "CharacterController3D"
 csharp_type = "CharacterController3D"
-rust_probe = "world.get_component::<acacia_physics::CharacterController3D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_physics3d::CharacterController3D>(entity).is_some()"
 
 [[managed_components]]
 id = 11
@@ -308,7 +308,7 @@ rust_probe = "world.get_component::<acacia_render::BillboardRenderer>(entity).is
 id = 19
 name = "Rigidbody3D"
 csharp_type = "Rigidbody3D"
-rust_probe = "world.get_component::<acacia_physics::Rigidbody3D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_physics3d::Rigidbody3D>(entity).is_some()"
 
 [[managed_components]]
 id = 20
@@ -321,42 +321,42 @@ id = 21
 name = "FixedJoint3D"
 csharp_type = "FixedJoint3D"
 csharp_bases = ["Joint3D"]
-rust_probe = "matches!(world.get_component::<acacia_physics::Joint>(entity), Some(acacia_physics::Joint { joint_type: acacia_physics::JointType::Fixed, .. }))"
+rust_probe = "matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Fixed, .. }))"
 
 [[managed_components]]
 id = 22
 name = "RevoluteJoint3D"
 csharp_type = "RevoluteJoint3D"
 csharp_bases = ["Joint3D"]
-rust_probe = "matches!(world.get_component::<acacia_physics::Joint>(entity), Some(acacia_physics::Joint { joint_type: acacia_physics::JointType::Revolute { .. }, .. }))"
+rust_probe = "matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Revolute { .. }, .. }))"
 
 [[managed_components]]
 id = 23
 name = "PrismaticJoint3D"
 csharp_type = "PrismaticJoint3D"
 csharp_bases = ["Joint3D"]
-rust_probe = "matches!(world.get_component::<acacia_physics::Joint>(entity), Some(acacia_physics::Joint { joint_type: acacia_physics::JointType::Prismatic { .. }, .. }))"
+rust_probe = "matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Prismatic { .. }, .. }))"
 
 [[managed_components]]
 id = 24
 name = "SphericalJoint3D"
 csharp_type = "SphericalJoint3D"
 csharp_bases = ["Joint3D"]
-rust_probe = "matches!(world.get_component::<acacia_physics::Joint>(entity), Some(acacia_physics::Joint { joint_type: acacia_physics::JointType::Spherical { .. }, .. }))"
+rust_probe = "matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Spherical { .. }, .. }))"
 
 [[managed_components]]
 id = 25
 name = "RopeJoint3D"
 csharp_type = "RopeJoint3D"
 csharp_bases = ["Joint3D"]
-rust_probe = "matches!(world.get_component::<acacia_physics::Joint>(entity), Some(acacia_physics::Joint { joint_type: acacia_physics::JointType::Rope { .. }, .. }))"
+rust_probe = "matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Rope { .. }, .. }))"
 
 [[managed_components]]
 id = 26
 name = "SpringJoint3D"
 csharp_type = "SpringJoint3D"
 csharp_bases = ["Joint3D"]
-rust_probe = "matches!(world.get_component::<acacia_physics::Joint>(entity), Some(acacia_physics::Joint { joint_type: acacia_physics::JointType::Spring { .. }, .. }))"
+rust_probe = "matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Spring { .. }, .. }))"
 
 [[managed_components]]
 id = 53

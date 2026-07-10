@@ -1,11 +1,11 @@
 use acacia_core::{AssetId, Entity};
 use acacia_loader::AssetServer;
 #[cfg(feature = "physics")]
-pub use acacia_physics::PhysicsWorld;
+pub use acacia_physics3d::PhysicsWorld3D;
 #[cfg(not(feature = "physics"))]
-pub struct PhysicsWorld;
+pub struct PhysicsWorld3D;
 #[cfg(not(feature = "physics"))]
-impl acacia_core::Resource for PhysicsWorld {}
+impl acacia_core::Resource for PhysicsWorld3D {}
 use glam::Mat4;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -46,7 +46,7 @@ pub struct EvalContext<'a> {
     pub delta_time: f32,
     pub skeleton: &'a Skeleton,
     pub asset_server: Option<&'a AssetServer>,
-    pub physics_world: Option<&'a PhysicsWorld>,
+    pub physics_world: Option<&'a PhysicsWorld3D>,
     pub entity_global: Option<Mat4>,
     pub active_montages: Option<&'a HashMap<String, ActiveMontageSample>>,
     pub motion_match_lod_config: Option<&'a MotionMatchLodConfig>,

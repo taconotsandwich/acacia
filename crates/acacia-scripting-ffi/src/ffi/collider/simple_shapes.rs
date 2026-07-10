@@ -1,4 +1,4 @@
-use acacia_physics::Collider;
+use acacia_physics3d::Collider3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
@@ -14,7 +14,7 @@ use super::{
     COLLIDER_TYPE_SPHERE,
 };
 
-/// Copy the entity's `Collider::Box` data into `out`.
+/// Copy the entity's `Collider3D::Box` data into `out`.
 /// Returns `ComponentNotFound` if the collider is a different variant.
 ///
 /// # Safety
@@ -46,8 +46,8 @@ pub unsafe extern "C" fn acacia_box_collider_get(
             set_last_error("collider is not a Box");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider>(e) {
-            Some(Collider::Box { half_extents }) => {
+        match world.get_component::<Collider3D>(e) {
+            Some(Collider3D::Box { half_extents }) => {
                 unsafe {
                     *out = FfiBoxCollider {
                         half_extents: FfiVec3 {
@@ -77,7 +77,7 @@ pub unsafe extern "C" fn acacia_box_collider_get(
     }
 }
 
-/// Replace the entity's `Collider` with `Collider::Box`.
+/// Replace the entity's `Collider3D` with `Collider3D::Box`.
 ///
 /// # Safety
 ///
@@ -106,7 +106,7 @@ pub unsafe extern "C" fn acacia_box_collider_set(
                 if world.is_alive(e) {
                     world.add_component(
                         e,
-                        Collider::Box {
+                        Collider3D::Box {
                             half_extents: glam::Vec3::new(
                                 ffi.half_extents.x,
                                 ffi.half_extents.y,
@@ -132,7 +132,7 @@ pub unsafe extern "C" fn acacia_box_collider_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let collider = Collider::Box {
+        let collider = Collider3D::Box {
             half_extents: glam::Vec3::new(
                 ffi.half_extents.x,
                 ffi.half_extents.y,
@@ -150,7 +150,7 @@ pub unsafe extern "C" fn acacia_box_collider_set(
     }
 }
 
-/// Copy the entity's `Collider::Sphere` data into `out`.
+/// Copy the entity's `Collider3D::Sphere` data into `out`.
 /// Returns `ComponentNotFound` if the collider is a different variant.
 ///
 /// # Safety
@@ -182,8 +182,8 @@ pub unsafe extern "C" fn acacia_sphere_collider_get(
             set_last_error("collider is not a Sphere");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider>(e) {
-            Some(Collider::Sphere { radius }) => {
+        match world.get_component::<Collider3D>(e) {
+            Some(Collider3D::Sphere { radius }) => {
                 unsafe { *out = FfiSphereCollider { radius: *radius } };
                 StatusCode::Ok
             }
@@ -205,7 +205,7 @@ pub unsafe extern "C" fn acacia_sphere_collider_get(
     }
 }
 
-/// Replace the entity's `Collider` with `Collider::Sphere`.
+/// Replace the entity's `Collider3D` with `Collider3D::Sphere`.
 ///
 /// # Safety
 ///
@@ -232,7 +232,7 @@ pub unsafe extern "C" fn acacia_sphere_collider_set(
             script_commands::overlay_record_value(e, COLLIDER_SPHERE_KEY, ffi);
             script_commands::push_world_command(move |world| {
                 if world.is_alive(e) {
-                    world.add_component(e, Collider::Sphere { radius: ffi.radius });
+                    world.add_component(e, Collider3D::Sphere { radius: ffi.radius });
                 }
             });
             StatusCode::Ok
@@ -251,7 +251,7 @@ pub unsafe extern "C" fn acacia_sphere_collider_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let collider = Collider::Sphere { radius: ffi.radius };
+        let collider = Collider3D::Sphere { radius: ffi.radius };
         world.add_component(e, collider);
         StatusCode::Ok
     }) {
@@ -263,7 +263,7 @@ pub unsafe extern "C" fn acacia_sphere_collider_set(
     }
 }
 
-/// Copy the entity's `Collider::Capsule` data into `out`.
+/// Copy the entity's `Collider3D::Capsule` data into `out`.
 /// Returns `ComponentNotFound` if the collider is a different variant.
 ///
 /// # Safety
@@ -295,8 +295,8 @@ pub unsafe extern "C" fn acacia_capsule_collider_get(
             set_last_error("collider is not a Capsule");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider>(e) {
-            Some(Collider::Capsule {
+        match world.get_component::<Collider3D>(e) {
+            Some(Collider3D::Capsule {
                 half_height,
                 radius,
             }) => {
@@ -326,7 +326,7 @@ pub unsafe extern "C" fn acacia_capsule_collider_get(
     }
 }
 
-/// Replace the entity's `Collider` with `Collider::Capsule`.
+/// Replace the entity's `Collider3D` with `Collider3D::Capsule`.
 ///
 /// # Safety
 ///
@@ -355,7 +355,7 @@ pub unsafe extern "C" fn acacia_capsule_collider_set(
                 if world.is_alive(e) {
                     world.add_component(
                         e,
-                        Collider::Capsule {
+                        Collider3D::Capsule {
                             half_height: ffi.half_height,
                             radius: ffi.radius,
                         },
@@ -378,7 +378,7 @@ pub unsafe extern "C" fn acacia_capsule_collider_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let collider = Collider::Capsule {
+        let collider = Collider3D::Capsule {
             half_height: ffi.half_height,
             radius: ffi.radius,
         };
@@ -393,7 +393,7 @@ pub unsafe extern "C" fn acacia_capsule_collider_set(
     }
 }
 
-/// Copy the entity's `Collider::Cylinder` data into `out`.
+/// Copy the entity's `Collider3D::Cylinder` data into `out`.
 /// Returns `ComponentNotFound` if the collider is a different variant.
 ///
 /// # Safety
@@ -425,8 +425,8 @@ pub unsafe extern "C" fn acacia_cylinder_collider_get(
             set_last_error("collider is not a Cylinder");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider>(e) {
-            Some(Collider::Cylinder {
+        match world.get_component::<Collider3D>(e) {
+            Some(Collider3D::Cylinder {
                 half_height,
                 radius,
             }) => {
@@ -456,7 +456,7 @@ pub unsafe extern "C" fn acacia_cylinder_collider_get(
     }
 }
 
-/// Replace the entity's `Collider` with `Collider::Cylinder`.
+/// Replace the entity's `Collider3D` with `Collider3D::Cylinder`.
 ///
 /// # Safety
 ///
@@ -485,7 +485,7 @@ pub unsafe extern "C" fn acacia_cylinder_collider_set(
                 if world.is_alive(e) {
                     world.add_component(
                         e,
-                        Collider::Cylinder {
+                        Collider3D::Cylinder {
                             half_height: ffi.half_height,
                             radius: ffi.radius,
                         },
@@ -508,7 +508,7 @@ pub unsafe extern "C" fn acacia_cylinder_collider_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let collider = Collider::Cylinder {
+        let collider = Collider3D::Cylinder {
             half_height: ffi.half_height,
             radius: ffi.radius,
         };

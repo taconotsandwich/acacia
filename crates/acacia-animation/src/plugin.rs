@@ -130,7 +130,7 @@ impl Plugin for AnimationPlugin {
         app.schedule.configure_set_order(
             Phase::PreRender,
             "SocketChildTransforms",
-            "PhysicsDebugDraw",
+            "PhysicsDebugDraw3D",
         );
         app.schedule.configure_set_order(
             Phase::PreRender,

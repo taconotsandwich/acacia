@@ -38,8 +38,9 @@ acacia-material = { path = "../acacia-material", features = ["profiler-gpu"], op
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-node = { path = "../acacia-node" }
-acacia-physics = { path = "../acacia-physics", optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-render = { path = "../acacia-render", features = ["profiler-gpu"], optional = true }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-project = { path = "../acacia-project" }
@@ -172,13 +173,14 @@ editor-package-acacia-video = [
 ]
 editor-package-acacia-physics2d = [
     "dep:acacia-physics2d",
+    "dep:acacia-physics2d-rapier",
     "acacia-editor?/editor-package-acacia-physics2d",
     "acacia-editor-manifest/editor-package-acacia-physics2d",
     "acacia-editor-runtime/editor-package-acacia-physics2d",
     "acacia-tilemap?/physics-2d",
 ]
 editor-package-acacia-physics3d = [
-    "dep:acacia-physics",
+    "dep:acacia-physics3d",
     "acacia-editor?/editor-package-acacia-physics3d",
     "acacia-editor-manifest/editor-package-acacia-physics3d",
     "acacia-editor-runtime/editor-package-acacia-physics3d",
@@ -255,12 +257,6 @@ editor-package-acacia-editor = [
     "dep:acacia-editor",
     "acacia-editor-manifest/editor-package-acacia-editor",
     "acacia-editor-runtime/editor-package-acacia-editor",
-]
-editor-package-acacia-physics-rapier = [
-    "dep:acacia-physics",
-    "acacia-editor?/editor-package-acacia-physics-rapier",
-    "acacia-editor-manifest/editor-package-acacia-physics-rapier",
-    "acacia-editor-runtime/editor-package-acacia-physics-rapier",
 ]
 editor-package-acacia-light2d = [
     "editor-package-acacia-render2d",

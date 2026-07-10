@@ -6,7 +6,7 @@ mod animation;
 #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
 #[path = "domain_commands/animation2d.rs"]
 mod animation2d;
-#[cfg(feature = "internal-physics")]
+#[cfg(feature = "acacia-physics3d")]
 #[path = "domain_commands/joints.rs"]
 mod joints;
 #[cfg(feature = "acacia-physics2d")]
@@ -31,7 +31,7 @@ pub use types::Animation2dCommand;
 #[cfg(feature = "acacia-animation")]
 pub use types::AnimationCommand;
 pub use types::DomainCommand;
-#[cfg(feature = "internal-physics")]
+#[cfg(feature = "acacia-physics3d")]
 pub use types::JointCommand;
 #[cfg(feature = "acacia-physics2d")]
 pub use types::Physics2dCommand;

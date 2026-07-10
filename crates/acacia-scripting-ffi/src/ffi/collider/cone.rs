@@ -1,6 +1,6 @@
 use super::*;
 
-/// Copy the entity's `Collider::Cone` data into `out`.
+/// Copy the entity's `Collider3D::Cone` data into `out`.
 /// Returns `ComponentNotFound` if the collider is a different variant.
 ///
 /// # Safety
@@ -32,8 +32,8 @@ pub unsafe extern "C" fn acacia_cone_collider_get(
             set_last_error("collider is not a Cone");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider>(e) {
-            Some(Collider::Cone {
+        match world.get_component::<Collider3D>(e) {
+            Some(Collider3D::Cone {
                 half_height,
                 radius,
             }) => {
@@ -63,7 +63,7 @@ pub unsafe extern "C" fn acacia_cone_collider_get(
     }
 }
 
-/// Replace the entity's `Collider` with `Collider::Cone`.
+/// Replace the entity's `Collider3D` with `Collider3D::Cone`.
 ///
 /// # Safety
 ///
@@ -92,7 +92,7 @@ pub unsafe extern "C" fn acacia_cone_collider_set(
                 if world.is_alive(e) {
                     world.add_component(
                         e,
-                        Collider::Cone {
+                        Collider3D::Cone {
                             half_height: ffi.half_height,
                             radius: ffi.radius,
                         },
@@ -115,7 +115,7 @@ pub unsafe extern "C" fn acacia_cone_collider_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let collider = Collider::Cone {
+        let collider = Collider3D::Cone {
             half_height: ffi.half_height,
             radius: ffi.radius,
         };

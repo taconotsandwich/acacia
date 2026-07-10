@@ -67,7 +67,8 @@ fn aggregate_character_motions_2d(buffer: &mut CharacterMotionBuffer2D) {
     }
 }
 
-fn shape_to_query(shape: &CharacterShape2D) -> QueryShape2D {
+#[doc(hidden)]
+pub fn shape_to_query(shape: &CharacterShape2D) -> QueryShape2D {
     match shape {
         CharacterShape2D::Capsule {
             half_height,
@@ -96,9 +97,10 @@ const MAX_DEPENETRATION_PER_FRAME: f32 = 2.0;
 ///
 /// `self_entity` is excluded from every shapecast via `PhysicsQuery2D.ignore`
 /// so a character with its own collider does not self-hit at t = 0. The 3D
-/// analogue doesn't need this because 3D characters typically lack a rapier
+/// analogue doesn't need this because 3D characters typically lack a physics
 /// body; in 2D the controller is happy to coexist with a Kinematic body.
-fn resolve_motion(
+#[doc(hidden)]
+pub fn resolve_motion(
     controller: &CharacterController2D,
     start_position: Vec2,
     motion: Vec2,
@@ -240,10 +242,10 @@ use acacia_ecs::LocalTransform2D;
 use crate::resources::PhysicsWorlds2D;
 
 /// Drain `CharacterMotionBuffer2D`, fold per-entity displacements, and resolve
-/// each character's motion against the rapier world it belongs to (via
+/// each character's motion against the physics world it belongs to (via
 /// `Rigidbody2D.world`). The corrected position is written back into the
 /// entity's `LocalTransform2D` — the next FixedUpdate's `physics_sync_2d`
-/// then pushes that position into the rapier body. Mirrors the 3D
+/// then pushes that position into the physics body. Mirrors the 3D
 /// `character_move` system.
 pub fn character_move_2d(
     mut query: Query<
@@ -397,107 +399,5 @@ mod tests {
         };
         let query = shape_to_query(&shape);
         assert!(matches!(query, QueryShape2D::Box { half_extents } if half_extents == Vec2::ONE));
-    }
-
-    #[test]
-    fn resolve_motion_no_obstacles() {
-        let controller = CharacterController2D::default();
-        let physics_world = PhysicsWorld2D::new(Vec2::new(0.0, -9.81));
-        let motion = Vec2::new(1.0, 0.0);
-        let start = Vec2::ZERO;
-
-        let (new_pos, flags, ground_entity, _ground_normal) =
-            resolve_motion(&controller, start, motion, &physics_world, None);
-
-        assert!(
-            (new_pos.x - 1.0).abs() < 1e-5,
-            "x should be 1.0, was {}",
-            new_pos.x
-        );
-        assert!(!flags.contains(CollisionFlags2D::BELOW));
-        assert!(ground_entity.is_none());
-    }
-
-    /// A flat box floor whose top edge is at y = 0.
-    fn make_floor_world() -> (PhysicsWorld2D, Entity) {
-        use rapier2d::prelude::*;
-
-        let mut world = PhysicsWorld2D::new(Vec2::ZERO);
-        let entity = Entity::new(5, 1);
-        let body = RigidBodyBuilder::fixed()
-            .translation(Vec2::new(0.0, -1.0))
-            .build();
-        let body_handle = world.rigid_body_set.insert(body);
-        // Half-extents 10 x 1, centered at y = -1, so the top edge is at y = 0.
-        let collider = ColliderBuilder::cuboid(10.0, 1.0).build();
-        let ch =
-            world
-                .collider_set
-                .insert_with_parent(collider, body_handle, &mut world.rigid_body_set);
-        world.collider_to_entity.insert(ch, entity);
-        world.step(1.0 / 60.0);
-        (world, entity)
-    }
-
-    /// 2D mirror of the 3D `penetrating_box_escapes_and_walks`: a box that starts
-    /// the frame penetrating the floor by 0.45 m escapes and then walks at full
-    /// speed, instead of freezing in place (finding #52 in 2D).
-    #[test]
-    fn penetrating_box_escapes_and_walks_2d() {
-        let (world, _floor) = make_floor_world();
-        let half = Vec2::new(0.4, 0.9);
-        let controller = CharacterController2D {
-            shape: CharacterShape2D::Box { half_extents: half },
-            step_height: 0.0,
-            ..CharacterController2D::default()
-        };
-        let rest_y = half.y; // bottom edge rests on the floor at y = 0.
-        let mut position = Vec2::new(0.0, rest_y - 0.45);
-        let walk = Vec2::new(0.2, 0.0);
-
-        let mut total_x = 0.0;
-        let mut escaped = false;
-        for _ in 0..16 {
-            let (new_pos, _flags, _ge, _gn) =
-                resolve_motion(&controller, position, walk, &world, None);
-            total_x += new_pos.x - position.x;
-            if new_pos.y - half.y >= -1e-4 {
-                escaped = true;
-            }
-            position = new_pos;
-        }
-
-        assert!(escaped, "box never escaped the floor overlap");
-        assert!(
-            total_x > 3.0,
-            "box should walk at full speed after escaping, advanced only {total_x}"
-        );
-    }
-
-    /// 2D mirror of `resting_contact_does_not_jitter`: a character resting on the
-    /// floor (within the skin) is not nudged vertically while walking laterally.
-    #[test]
-    fn resting_contact_does_not_jitter_2d() {
-        let (world, _floor) = make_floor_world();
-        let controller = CharacterController2D::default();
-        let rest_y = 0.8;
-        let mut position = Vec2::new(0.0, rest_y + controller.skin_width);
-        let walk = Vec2::new(0.05, 0.0);
-
-        let mut min_y = f32::MAX;
-        let mut max_y = f32::MIN;
-        for _ in 0..32 {
-            let (new_pos, _flags, _ge, _gn) =
-                resolve_motion(&controller, position, walk, &world, None);
-            min_y = min_y.min(new_pos.y);
-            max_y = max_y.max(new_pos.y);
-            position = new_pos;
-        }
-
-        assert!(
-            max_y - min_y < 1e-3,
-            "resting character pumped vertically: y span {}",
-            max_y - min_y
-        );
     }
 }

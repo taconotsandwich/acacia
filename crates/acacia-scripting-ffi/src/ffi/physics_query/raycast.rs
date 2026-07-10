@@ -1,4 +1,4 @@
-use acacia_physics::PhysicsWorld;
+use acacia_physics3d::PhysicsWorld3D;
 use acacia_scripting_core::{FfiBool, FfiVec3};
 
 use super::{
@@ -48,7 +48,7 @@ pub unsafe extern "C" fn acacia_physics_raycast(
             Err(_) => return None,
         };
         world
-            .get_resource::<PhysicsWorld>()?
+            .get_resource::<PhysicsWorld3D>()?
             .raycast_query(origin, direction, max_dist, query)
     });
 
@@ -104,7 +104,7 @@ pub unsafe extern "C" fn acacia_physics_raycast_all(
             Err(_) => return None,
         };
         world
-            .get_resource::<PhysicsWorld>()
+            .get_resource::<PhysicsWorld3D>()
             .map(|pw| pw.raycast_all_query(origin, direction, max_dist, query))
     });
 

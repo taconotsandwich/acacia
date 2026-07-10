@@ -22,7 +22,7 @@ runtime-render = [
     "dep:acacia-mesh",
     "dep:acacia-render",
 ]
-physics = ["dep:acacia-physics"]
+physics = ["dep:acacia-physics3d"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
@@ -34,7 +34,7 @@ acacia-gpu = { path = "../acacia-gpu", optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", optional = true }
-acacia-physics = { path = "../acacia-physics", optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-reflect = { path = "../acacia-reflect", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 glam = { workspace = true }

@@ -102,7 +102,7 @@ fn install_collision_event_dispatch(_app: &mut App) {}
 fn configure_collision_event_dispatch_order(app: &mut App) {
     app.schedule.configure_set_order(
         Phase::FixedUpdate,
-        "PhysicsWriteback",
+        "PhysicsWriteback3D",
         "ScriptCollisionEvents3D",
     );
     app.schedule.configure_set_order(

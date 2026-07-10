@@ -38,7 +38,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_force(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource_mut::<acacia_physics::ForceBuffer>() {
+        match world.get_resource_mut::<acacia_physics3d::ForceBuffer3D>() {
             Some(buf) => {
                 buf.add_force(e, f);
                 StatusCode::Ok
@@ -91,7 +91,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_impulse(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource_mut::<acacia_physics::ForceBuffer>() {
+        match world.get_resource_mut::<acacia_physics3d::ForceBuffer3D>() {
             Some(buf) => {
                 buf.add_impulse(e, i);
                 StatusCode::Ok
@@ -144,7 +144,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_torque(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource_mut::<acacia_physics::ForceBuffer>() {
+        match world.get_resource_mut::<acacia_physics3d::ForceBuffer3D>() {
             Some(buf) => {
                 buf.add_torque(e, t);
                 StatusCode::Ok
@@ -197,7 +197,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_torque_impulse(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource_mut::<acacia_physics::ForceBuffer>() {
+        match world.get_resource_mut::<acacia_physics3d::ForceBuffer3D>() {
             Some(buf) => {
                 buf.add_torque_impulse(e, i);
                 StatusCode::Ok
@@ -262,7 +262,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_force_at_point(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource_mut::<acacia_physics::ForceBuffer>() {
+        match world.get_resource_mut::<acacia_physics3d::ForceBuffer3D>() {
             Some(buf) => {
                 buf.add_force_at_point(e, f, p);
                 StatusCode::Ok
@@ -327,7 +327,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_impulse_at_point(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_resource_mut::<acacia_physics::ForceBuffer>() {
+        match world.get_resource_mut::<acacia_physics3d::ForceBuffer3D>() {
             Some(buf) => {
                 buf.add_impulse_at_point(e, i, p);
                 StatusCode::Ok

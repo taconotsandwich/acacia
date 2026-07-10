@@ -10,6 +10,7 @@ pub(crate) fn headless_validation_steps() -> Vec<Step> {
     steps.extend(input_steps());
     steps.extend(viewport_steps());
     steps.extend(tilemap_steps());
+    steps.extend(physics_steps());
     steps.extend(coreclr_steps());
     steps.extend(gpu_steps());
     steps.extend(dogfood_steps());
@@ -147,6 +148,19 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             "generated FFI binding consistency",
             "cargo",
             vec!["run", "-p", "acacia-dev", "--", "check-bindgen"],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "engine package catalog consistency",
+            "cargo",
+            vec![
+                "run",
+                "-p",
+                "acacia-dev",
+                "--",
+                "engine-package-sync",
+                "--check",
+            ],
         )
         .with_timeout(Duration::from_secs(300)),
     ]
@@ -333,6 +347,8 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
                 "acacia-tilemap",
                 "--test",
                 "collision_integration",
+                "--features",
+                "physics-2d",
             ],
         )
         .with_timeout(Duration::from_secs(240)),
@@ -342,6 +358,35 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             vec!["test", "-p", "acacia-tilemap", "--test", "shader_parse"],
         )
         .with_timeout(Duration::from_secs(180)),
+    ]
+}
+
+pub(crate) fn physics_steps() -> Vec<Step> {
+    vec![
+        Step::command(
+            "physics 3D API tests",
+            "cargo",
+            vec!["test", "-p", "acacia-physics3d"],
+        )
+        .with_timeout(Duration::from_secs(240)),
+        Step::command(
+            "physics 2D API tests",
+            "cargo",
+            vec!["test", "-p", "acacia-physics2d"],
+        )
+        .with_timeout(Duration::from_secs(240)),
+        Step::command(
+            "physics 3D rapier backend phase-gate tests",
+            "cargo",
+            vec!["test", "-p", "acacia-physics3d-rapier"],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "physics 2D rapier backend phase-gate tests",
+            "cargo",
+            vec!["test", "-p", "acacia-physics2d-rapier"],
+        )
+        .with_timeout(Duration::from_secs(300)),
     ]
 }
 
@@ -674,6 +719,58 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
             ],
         )
         .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "scripting-ffi 2D-only physics build",
+            "cargo",
+            vec![
+                "build",
+                "-p",
+                "acacia-scripting-ffi",
+                "--no-default-features",
+                "--features",
+                "acacia-physics2d",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "scripting-ffi 3D-only physics build",
+            "cargo",
+            vec![
+                "build",
+                "-p",
+                "acacia-scripting-ffi",
+                "--no-default-features",
+                "--features",
+                "acacia-physics3d",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "editor-runtime 2D-only physics check",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia-editor-runtime",
+                "--no-default-features",
+                "--features",
+                "editor-package-acacia-editor,editor-package-acacia-physics2d",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "editor-runtime 3D-only physics check",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia-editor-runtime",
+                "--no-default-features",
+                "--features",
+                "editor-package-acacia-editor,editor-package-acacia-physics3d",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
         Step::command(
             "runtime wasm32 featureless check",
             "cargo",

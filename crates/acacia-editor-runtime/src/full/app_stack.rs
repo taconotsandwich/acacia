@@ -9,11 +9,10 @@ use acacia_gpu::GpuPlugin;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_material::UnlitPlugin;
 use acacia_node::NodePlugin;
-#[cfg(any(
-    feature = "editor-package-acacia-physics2d",
-    feature = "editor-package-acacia-physics3d"
-))]
-use acacia_physics::PhysicsPlugin;
+#[cfg(feature = "editor-package-acacia-physics2d")]
+use acacia_physics2d_rapier::Physics2DPlugin;
+#[cfg(feature = "editor-package-acacia-physics3d")]
+use acacia_physics3d_rapier::Physics3DPlugin;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::RenderGraphPlugin;
 use acacia_scripting::ScriptingPlugin;
@@ -26,11 +25,10 @@ use super::session::ScriptingState;
 pub(super) fn build_physics_app() -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    #[cfg(any(
-        feature = "editor-package-acacia-physics2d",
-        feature = "editor-package-acacia-physics3d"
-    ))]
-    app.add_plugin(PhysicsPlugin);
+    #[cfg(feature = "editor-package-acacia-physics3d")]
+    app.add_plugin(Physics3DPlugin);
+    #[cfg(feature = "editor-package-acacia-physics2d")]
+    app.add_plugin(Physics2DPlugin);
     #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(acacia_ui::UiPlugin);
     // Register the VideoPlayer component/descriptor so a non-scripted world

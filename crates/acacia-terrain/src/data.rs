@@ -86,7 +86,7 @@ pub struct TerrainData {
     /// `heightmap_resolution / 2` per spec §7 ("Physics Integration").
     pub collision_resolution: u32,
     /// Per-terrain friction coefficient written onto the
-    /// [`acacia_physics::ColliderProps`] component when the
+    /// [`acacia_physics3d::ColliderProps3D`] component when the
     /// streaming/physics sync system inserts the collider. Spec §7
     /// `[physics]` block; default `1.0` (higher than the generic
     /// physics-material default `0.5` because terrain surfaces grip
@@ -97,10 +97,10 @@ pub struct TerrainData {
     /// should not visibly bounce off a flat ground without
     /// explicit author opt-in).
     pub restitution: f32,
-    /// Membership bitmask written onto the [`acacia_physics::Layers`]
+    /// Membership bitmask written onto the [`acacia_physics3d::Layers3D`]
     /// component when the collider is inserted. Each bit `i` flags
     /// terrain as a member of collision layer `i`; the
-    /// project-wide [`acacia_physics::CollisionMatrix`] then
+    /// project-wide [`acacia_physics3d::CollisionMatrix3D`] then
     /// determines which other layers can interact with terrain.
     /// Default `0xFFFFFFFF` (member of every layer — the spec's
     /// "everything collides" fallback used until a project sets
@@ -111,7 +111,7 @@ pub struct TerrainData {
     /// layers terrain WILL collide with; persisted on the asset so
     /// tooling can round-trip the spec's `[physics]` table even when
     /// the runtime ultimately routes the filter through the
-    /// project-wide [`acacia_physics::CollisionMatrix`]. Default
+    /// project-wide [`acacia_physics3d::CollisionMatrix3D`]. Default
     /// `0xFFFFFFFF`.
     ///
     /// [`collision_groups_membership`]: TerrainData::collision_groups_membership

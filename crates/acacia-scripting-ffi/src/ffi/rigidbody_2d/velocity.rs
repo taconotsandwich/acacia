@@ -98,7 +98,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_set_linear_velocity(
             set_last_error("entity's physics world has not been created");
             return StatusCode::ComponentNotFound;
         };
-        if pw.lookup_body(e).is_none() {
+        if !pw.has_body(e) {
             set_last_error("entity has no 2D physics body");
             return StatusCode::ComponentNotFound;
         }
@@ -195,7 +195,7 @@ pub extern "C" fn acacia_rigidbody2d_set_angular_velocity(
             set_last_error("entity's physics world has not been created");
             return StatusCode::ComponentNotFound;
         };
-        if pw.lookup_body(e).is_none() {
+        if !pw.has_body(e) {
             set_last_error("entity has no 2D physics body");
             return StatusCode::ComponentNotFound;
         }
