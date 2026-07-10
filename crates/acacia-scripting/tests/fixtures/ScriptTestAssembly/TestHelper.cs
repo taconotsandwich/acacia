@@ -251,7 +251,6 @@ public static class TestHelper
         if (behaviour == null) return;
         Bind(behaviour, entityBits);
         if (behaviour is IOnDestroy d) d.OnDestroy();
-        Acacia.Engine.ManagedComponentStore.Untrack(behaviour);
         MarshalHelper.Free(gcHandle);
     }
 
@@ -343,7 +342,6 @@ public static class TestHelper
         var entity = new Acacia.Engine.Entity { Bits = entityBits };
         behaviour.Entity = new Acacia.Engine.EntityRef(entity);
         behaviour.BindDimensionalTransform(entity);
-        Acacia.Engine.ManagedComponentStore.Track(behaviour);
     }
 
     // --- Hot-reload serialize/deserialize round-trip helpers ---

@@ -219,6 +219,13 @@ fn retain_managed_pinvoke_exports() {
     std::hint::black_box(
         acacia_scripting::ffi::script::acacia_script_overlay_end as extern "C" fn(),
     );
+    // Managed `ScriptLookup` (Get/TryGet/Require<TScript>) resolves sibling
+    // scripts by reading their GC handles out of native ScriptSlot storage
+    // through this export.
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_collect_handles
+            as unsafe extern "C" fn(FfiEntity, *mut u64, i32, *mut i32) -> StatusCode,
+    );
 }
 
 /// Register a script type in ScriptTypeMap and the component registry.

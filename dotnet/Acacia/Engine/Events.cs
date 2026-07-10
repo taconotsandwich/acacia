@@ -99,7 +99,6 @@ public static class Events
             _scripts.Clear();
             _registrationGeneration++;
         }
-        ManagedComponentStore.ClearForTests();
     }
 
     private static class EventTypeSlot<T>

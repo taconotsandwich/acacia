@@ -42,10 +42,12 @@ fn retain_script_blob_exports() {
         fn acacia_script_report_engine_access_fatal();
         fn acacia_script_overlay_begin();
         fn acacia_script_overlay_end();
+        fn acacia_script_collect_handles();
     }
     retain_ffi_symbol(acacia_script_get_blob_ptr as *const () as usize);
     retain_ffi_symbol(acacia_world_structural_epoch as *const () as usize);
     retain_ffi_symbol(acacia_script_report_engine_access_fatal as *const () as usize);
     retain_ffi_symbol(acacia_script_overlay_begin as *const () as usize);
     retain_ffi_symbol(acacia_script_overlay_end as *const () as usize);
+    retain_ffi_symbol(acacia_script_collect_handles as *const () as usize);
 }

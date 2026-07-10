@@ -227,7 +227,6 @@ internal static class BrainTestHarness
         {
             Entity = new EntityRef(entity),
         };
-        ManagedComponentStore.Track(brain);
 
         brain.Graph = graphRef;
         return brain;
@@ -508,8 +507,6 @@ public class AgentBrainIndependenceTests
         {
             Entity = new EntityRef(entity),
         };
-        ManagedComponentStore.Track(enemy);
-        ManagedComponentStore.Track(patrol);
 
         enemy.Graph = BrainTestHarness.CacheAsset(EnemyBrain.BuildGraph());
         patrol.Graph = BrainTestHarness.CacheAsset(PatrolBrain.BuildGraph());
@@ -581,7 +578,6 @@ public class AgentBrainValidatorTests
         {
             Entity = new EntityRef(entity),
         };
-        ManagedComponentStore.Track(brain);
 
         var ex = Assert.Throws<InvalidOperationException>(() => brain.EnsureInitialized());
         Assert.Contains("no behavior graph", ex.Message, StringComparison.OrdinalIgnoreCase);

@@ -83,4 +83,28 @@ internal static partial class NativeMethods
     [LibraryImport(BindgenLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial void acacia_script_overlay_end();
+
+    /// <summary>
+    /// Collect the managed GC handles of every live script instance attached to
+    /// <paramref name="entity"/>, in dispatch order (<c>(execution_order,
+    /// registration index)</c>). This is the authoritative "which scripts are on
+    /// this entity" query: each handle is read straight from the script's
+    /// ECS-backed <c>ScriptSlot</c>, the same binding dispatch and teardown use,
+    /// so there is no parallel managed map that can go stale.
+    ///
+    /// Two-call contract: pass <paramref name="outHandles"/> = <see cref="IntPtr.Zero"/>
+    /// (or a too-small <paramref name="capacity"/>) to learn the count via
+    /// <paramref name="outCount"/>, then re-call with a buffer of at least that
+    /// many <c>ulong</c> slots. On success the first <c>min(count, capacity)</c>
+    /// handles are written and the total is returned in <paramref name="outCount"/>.
+    /// Any failure (dead entity, or no world bound on the current thread) leaves
+    /// <paramref name="outCount"/> zeroed and returns a non-Ok status.
+    /// </summary>
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_collect_handles(
+        Entity entity,
+        IntPtr outHandles,
+        int capacity,
+        out int outCount);
 }

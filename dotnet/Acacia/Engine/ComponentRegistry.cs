@@ -7,7 +7,7 @@ internal static partial class ComponentRegistry
         if (TryCreateNative(entity, out component))
             return true;
 
-        return ManagedComponentStore.TryGet(entity, out component);
+        return ScriptLookup.TryGet(entity, out component);
     }
 
     private static bool TryCreateNative<T>(Entity entity, out T? component) where T : Component

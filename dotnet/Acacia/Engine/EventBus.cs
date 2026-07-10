@@ -80,7 +80,7 @@ internal static class EventBus<T>
         {
             if (targeted.HasEntityTarget)
             {
-                foreach (var nodeScript in ManagedComponentStore.GetScripts(new Entity { Bits = targeted.TargetEntityBits }))
+                foreach (var nodeScript in ScriptLookup.GetScripts(new Entity { Bits = targeted.TargetEntityBits }))
                     DispatchTo(nodeScript, targeted.Value);
                 continue;
             }

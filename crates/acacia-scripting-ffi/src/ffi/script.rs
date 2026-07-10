@@ -2,6 +2,7 @@ mod attach;
 mod blob;
 mod fatal;
 mod fields;
+mod lookup;
 mod overlay;
 mod registry;
 
@@ -17,6 +18,7 @@ pub use fields::{
 };
 #[cfg(test)]
 use fields::{align_up, pending_script_blob};
+pub use lookup::acacia_script_collect_handles;
 pub use overlay::{acacia_script_overlay_begin, acacia_script_overlay_end};
 pub use registry::{
     acacia_script_register_type, acacia_script_set_disallow_multiple,
