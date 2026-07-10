@@ -121,15 +121,19 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
 fn importer_versions_are_bumped_and_participate_in_fingerprint() {
     assert_eq!(
         FbxImporter.version(),
-        "2",
-        "FBX version bumped at ufbx cutover"
+        "3",
+        "FBX version bumped at the node dimension-key fix"
     );
     assert_eq!(
         GltfImporter.version(),
-        "2",
-        "glTF version bumped at full-import cutover"
+        "3",
+        "glTF version bumped at the node dimension-key fix"
     );
-    assert_eq!(ObjImporter.version(), "1", "OBJ shipped new at version 1");
+    assert_eq!(
+        ObjImporter.version(),
+        "2",
+        "OBJ version bumped at the node dimension-key fix"
+    );
 
     // Two fingerprints over the same source differ only by importer version,
     // proving a version bump alone invalidates the cache.

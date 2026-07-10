@@ -20,8 +20,10 @@ use crate::settings::{fbx_import_settings_path, ResolvedSettings};
 /// Importer logic version for FBX, participating in the input fingerprint.
 /// Bumped `1` -> `2` at the ufbx cutover (the fbxcel-era importer emitted a
 /// different asset shape), so caches fingerprinted under the old backend
-/// reimport instead of being served stale.
-pub const FBX_IMPORTER_VERSION: &str = "2";
+/// reimport instead of being served stale. Bumped `2` -> `3` when the shared
+/// model emitter started writing the strict-v1 `dimension` key on generated
+/// nodes, so dimension-less cached fragments reimport.
+pub const FBX_IMPORTER_VERSION: &str = "3";
 
 /// Imports `.fbx` models (all versions and both ASCII and binary encodings, via
 /// ufbx) into the Acacia asset set.

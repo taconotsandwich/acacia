@@ -23,7 +23,10 @@ use crate::settings::{obj_import_settings_path, ResolvedSettings};
 
 /// Importer logic version for OBJ. OBJ import shipped new with the ufbx
 /// frontend, so it starts at `1`; bump on any change to the emitted asset shape.
-pub const OBJ_IMPORTER_VERSION: &str = "1";
+/// Bumped `1` -> `2` when the shared model emitter started writing the
+/// strict-v1 `dimension` key on generated nodes, so dimension-less cached
+/// fragments reimport.
+pub const OBJ_IMPORTER_VERSION: &str = "2";
 
 /// Imports Wavefront `.obj` models (with their `.mtl` material library) into the
 /// Acacia asset set.
