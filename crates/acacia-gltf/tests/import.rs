@@ -258,6 +258,98 @@ fn cc0_fixtures_all_import() {
     }
 }
 
+// -- dirty-tracking: external buffers and images feed the input fingerprint --
+
+/// Write a text `.gltf` whose geometry lives in an external `.bin` and whose
+/// base-color texture is an external image, next to those sibling files.
+/// Returns the temp dir plus the resolved buffer/image paths.
+fn stage_external_gltf() -> (TempDir, PathBuf, PathBuf, PathBuf) {
+    // A single textured triangle: indices, positions, and UVs in one buffer.
+    let mut bin: Vec<u8> = Vec::new();
+    push_indices(&mut bin, &[0, 1, 2]);
+    pad_to_four(&mut bin);
+    let pos_off = bin.len();
+    push_positions(
+        &mut bin,
+        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+    );
+    let uv_off = bin.len();
+    for uv in [[0.0f32, 0.0], [1.0, 0.0], [0.0, 1.0]] {
+        for component in uv {
+            bin.extend_from_slice(&component.to_le_bytes());
+        }
+    }
+    let bin_len = bin.len();
+
+    let json = format!(
+        r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],
+"nodes":[{{"mesh":0}}],
+"meshes":[{{"primitives":[{{"attributes":{{"POSITION":1,"TEXCOORD_0":2}},"indices":0,"material":0}}]}}],
+"materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0}}}}}}],
+"textures":[{{"source":0}}],
+"images":[{{"uri":"textures/wood.png"}}],
+"accessors":[
+ {{"bufferView":0,"componentType":5123,"type":"SCALAR","count":3}},
+ {{"bufferView":1,"componentType":5126,"type":"VEC3","count":3,"min":[0.0,0.0,0.0],"max":[1.0,1.0,0.0]}},
+ {{"bufferView":2,"componentType":5126,"type":"VEC2","count":3}}],
+"bufferViews":[
+ {{"buffer":0,"byteOffset":0,"byteLength":6}},
+ {{"buffer":0,"byteOffset":{pos_off},"byteLength":36}},
+ {{"buffer":0,"byteOffset":{uv_off},"byteLength":24}}],
+"buffers":[{{"uri":"geometry.bin","byteLength":{bin_len}}}]}}"#
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let gltf = dir.path().join("scene.gltf");
+    fs::write(&gltf, json).unwrap();
+    let buffer = dir.path().join("geometry.bin");
+    fs::write(&buffer, &bin).unwrap();
+    let textures = dir.path().join("textures");
+    fs::create_dir_all(&textures).unwrap();
+    let image = textures.join("wood.png");
+    // Passthrough emission writes bytes verbatim (no decode), so a stub PNG is
+    // enough to exercise the external-image resolution and input-tracking path.
+    fs::write(&image, b"\x89PNG\r\n\x1a\nstub-image-bytes").unwrap();
+    (dir, gltf, buffer, image)
+}
+
+/// The external `.bin` buffer and external image a `.gltf` references are both
+/// registered as import inputs, and that set is exactly what `input_files_for`
+/// reports up front (via `gltf_model_input_files`), so the pre-flight and
+/// post-import fingerprints agree and the importer does not re-run every pass.
+#[test]
+fn external_buffer_and_image_are_tracked_and_match_input_files_for() {
+    let (_dir, gltf, buffer, image) = stage_external_gltf();
+
+    let cache = tempfile::tempdir().unwrap();
+    let mut ctx = ImportContext::new(
+        AssetId::new(),
+        gltf.to_string_lossy().into_owned(),
+        cache.path().to_string_lossy().into_owned(),
+    );
+    GltfImporter
+        .import(&mut ctx)
+        .expect("external-file glTF import should succeed");
+
+    let mut registered = ctx.input_files.clone();
+    registered.sort();
+    assert!(
+        registered.contains(&buffer),
+        "external buffer must be a registered input: {registered:?}"
+    );
+    assert!(
+        registered.contains(&image),
+        "external image must be a registered input: {registered:?}"
+    );
+
+    let mut declared = acacia_gltf::gltf_model_input_files(&gltf);
+    declared.sort();
+    assert_eq!(
+        declared, registered,
+        "input_files_for must equal the set import registers"
+    );
+}
+
 /// Set `ACACIA_TEST_GLTF` to a real `.gltf`/`.glb` path to exercise the importer
 /// against a production file. No-ops (and stays green) when unset.
 #[test]

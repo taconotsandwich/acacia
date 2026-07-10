@@ -19,6 +19,12 @@ use base64::Engine;
 use crate::frontend::{self, ResolvedImage};
 use crate::settings::{gltf_import_settings_path, normalize_texture_reference, ResolvedSettings};
 
+/// Importer logic version for glTF, participating in the input fingerprint.
+/// Bumped `1` -> `2` at the full-import cutover (the earlier importer emitted a
+/// first-primitive geometry stub), so caches fingerprinted under the stub
+/// importer reimport instead of being served stale.
+pub const GLTF_IMPORTER_VERSION: &str = "2";
+
 /// Imports `.gltf` and `.glb` models (glTF 2.0, text and binary) into the
 /// Acacia asset set.
 pub struct GltfImporter;
@@ -38,9 +44,12 @@ impl GltfImporter {
         let raw = load_sidecar(&source)?;
         let resolved = ResolvedSettings::resolve(&raw, ctx)?;
 
-        let sidecar = gltf_import_settings_path(&source);
-        if sidecar.exists() {
-            ctx.add_input_file(sidecar);
+        // Register every file the import reads through the same discovery
+        // `input_files_for` uses, so the pre-flight and post-import fingerprints
+        // agree and editing the sidecar or any external buffer/image (or creating
+        // a currently-missing one) triggers a reimport.
+        for input in model_input_files(&source) {
+            ctx.add_input_file(input);
         }
 
         let bytes = fs::read(&source)?;
@@ -50,23 +59,12 @@ impl GltfImporter {
         let document = gltf.document;
         let base = source.parent();
 
-        // External buffer files feed the composite input fingerprint.
-        for buffer in document.buffers() {
-            if let gltf::buffer::Source::Uri(uri) = buffer.source() {
-                if let Some(path) = uri_to_path(base, uri) {
-                    if path.exists() {
-                        ctx.add_input_file(path);
-                    }
-                }
-            }
-        }
-
         // `import_buffers` resolves external `.bin` files and the `.glb` blob
         // without touching image data, so encoded image bytes stay intact.
         let buffers = gltf::import_buffers(&document, base, blob)
             .map_err(|err| AssetRegistryError::Import(format!("glTF buffer load error: {err}")))?;
 
-        let images = resolve_images(ctx, &document, &buffers, base);
+        let images = resolve_images(&document, &buffers, base);
 
         let doc = frontend::build_document(&document, &buffers, &images, &resolved);
 
@@ -96,6 +94,55 @@ impl Importer for GltfImporter {
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
+
+    fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
+        model_input_files(source)
+    }
+
+    fn version(&self) -> &'static str {
+        GLTF_IMPORTER_VERSION
+    }
+}
+
+/// Every external file a glTF import depends on, resolved to filesystem paths:
+/// the `.gltfimport` sidecar (when present), each external buffer URI, and each
+/// external image URI. Data URIs and remote (`http(s)://`) URIs name no local
+/// file and are excluded, matching what `import` reads. Shared by
+/// [`GltfImporter::import_with_encoder`] and [`GltfImporter::input_files_for`]
+/// so the registered input set never drifts from what the import reads.
+///
+/// This parses only the glTF JSON header (`Gltf::from_slice` does not import
+/// external buffers), so it is cheap to run on every discovery/stale pass.
+/// Missing-but-named files are still listed so their later creation triggers a
+/// reimport.
+pub fn model_input_files(source: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let sidecar = gltf_import_settings_path(source);
+    if sidecar.exists() {
+        files.push(sidecar);
+    }
+    if let Ok(bytes) = fs::read(source) {
+        if let Ok(gltf) = gltf::Gltf::from_slice(&bytes) {
+            let base = source.parent();
+            for buffer in gltf.document.buffers() {
+                if let gltf::buffer::Source::Uri(uri) = buffer.source() {
+                    if let Some(path) = uri_to_path(base, uri) {
+                        files.push(path);
+                    }
+                }
+            }
+            for image in gltf.document.images() {
+                if let gltf::image::Source::Uri { uri, .. } = image.source() {
+                    if let Some(path) = uri_to_path(base, uri) {
+                        files.push(path);
+                    }
+                }
+            }
+        }
+    }
+    files.sort();
+    files.dedup();
+    files
 }
 
 fn load_sidecar(source: &Path) -> Result<ModelImportSettings, AssetRegistryError> {
@@ -118,25 +165,24 @@ fn requires_unsupported_compression(document: &gltf::Document) -> bool {
         .any(|ext| ext == "KHR_draco_mesh_compression" || ext == "EXT_meshopt_compression")
 }
 
-/// Resolve every glTF image to raw encoded bytes, registering external image
-/// files as import inputs. Buffer-view and data-URI images are embedded; the
-/// bytes are never decoded, so the emitter's texture encoder transcodes from
-/// the original source.
+/// Resolve every glTF image to raw encoded bytes. Buffer-view and data-URI
+/// images are embedded; external-URI images are read from disk. The bytes are
+/// never decoded, so the emitter's texture encoder transcodes from the original
+/// source. Input-file registration is handled up front via [`model_input_files`],
+/// so this no longer touches the context.
 fn resolve_images(
-    ctx: &mut ImportContext,
     document: &gltf::Document,
     buffers: &[gltf::buffer::Data],
     base: Option<&Path>,
 ) -> Vec<ResolvedImage> {
     let mut images = Vec::new();
     for image in document.images() {
-        images.push(resolve_image(ctx, &image, buffers, base));
+        images.push(resolve_image(&image, buffers, base));
     }
     images
 }
 
 fn resolve_image(
-    ctx: &mut ImportContext,
     image: &gltf::Image,
     buffers: &[gltf::buffer::Data],
     base: Option<&Path>,
@@ -169,28 +215,19 @@ fn resolve_image(
                 };
             }
             let reference = normalize_texture_reference(uri);
-            match uri_to_path(base, uri) {
-                Some(path) => match fs::read(&path) {
-                    Ok(bytes) => {
-                        ctx.add_input_file(path.clone());
-                        let suggested_name = path
-                            .file_name()
-                            .and_then(|name| name.to_str())
-                            .map(str::to_string);
-                        ResolvedImage {
-                            reference,
-                            bytes,
-                            suggested_name,
-                            resolved: true,
-                        }
-                    }
-                    Err(_) => ResolvedImage {
+            match uri_to_path(base, uri).and_then(|path| fs::read(&path).ok().map(|b| (path, b))) {
+                Some((path, bytes)) => {
+                    let suggested_name = path
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .map(str::to_string);
+                    ResolvedImage {
                         reference,
-                        bytes: Vec::new(),
-                        suggested_name: file_name_of(uri),
-                        resolved: false,
-                    },
-                },
+                        bytes,
+                        suggested_name,
+                        resolved: true,
+                    }
+                }
                 None => ResolvedImage {
                     reference,
                     bytes: Vec::new(),
@@ -302,5 +339,70 @@ mod tests {
         );
         assert!(uri_to_path(Some(base), "data:foo").is_none());
         assert!(uri_to_path(Some(base), "https://example.com/x.png").is_none());
+    }
+
+    /// A `.gltf` naming an external `.bin` buffer and an external image reports
+    /// both as filesystem inputs, while a data-URI image contributes no external
+    /// file (its bytes live in the source and are covered by the source hash).
+    #[test]
+    fn model_input_files_lists_external_buffer_and_image_not_data_uri() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let gltf = dir.path().join("scene.gltf");
+        // Minimal valid glTF: one external buffer, one external-URI image, one
+        // data-URI image. `Gltf::from_slice` parses this header without importing
+        // the buffer, so the (absent) `.bin`/`.png` need not exist on disk.
+        let json = r#"{
+            "asset": {"version": "2.0"},
+            "buffers": [{"uri": "geometry.bin", "byteLength": 4}],
+            "images": [
+                {"uri": "textures/color.png"},
+                {"uri": "data:image/png;base64,AQID"}
+            ]
+        }"#;
+        fs::write(&gltf, json).expect("write gltf");
+
+        let inputs = model_input_files(&gltf);
+        assert!(
+            inputs.contains(&dir.path().join("geometry.bin")),
+            "external buffer must be listed: {inputs:?}"
+        );
+        assert!(
+            inputs.contains(&dir.path().join("textures/color.png")),
+            "external image must be listed: {inputs:?}"
+        );
+        assert!(
+            !inputs.iter().any(|p| p.to_string_lossy().contains("data:")),
+            "data-URI image must not be listed as a file: {inputs:?}"
+        );
+    }
+
+    /// The sidecar is listed only when it exists, and a missing external
+    /// reference is still listed so its later creation triggers a reimport.
+    #[test]
+    fn model_input_files_lists_sidecar_when_present() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let gltf = dir.path().join("scene.gltf");
+        fs::write(
+            &gltf,
+            r#"{"asset": {"version": "2.0"}, "buffers": [{"uri": "missing.bin", "byteLength": 4}]}"#,
+        )
+        .expect("write gltf");
+
+        let without_sidecar = model_input_files(&gltf);
+        assert!(
+            !without_sidecar.contains(&gltf_import_settings_path(&gltf)),
+            "absent sidecar must not be listed: {without_sidecar:?}"
+        );
+        assert!(
+            without_sidecar.contains(&dir.path().join("missing.bin")),
+            "missing buffer must still be listed: {without_sidecar:?}"
+        );
+
+        fs::write(gltf_import_settings_path(&gltf), "scale = 1.0\n").expect("write sidecar");
+        let with_sidecar = model_input_files(&gltf);
+        assert!(
+            with_sidecar.contains(&gltf_import_settings_path(&gltf)),
+            "present sidecar must be listed: {with_sidecar:?}"
+        );
     }
 }

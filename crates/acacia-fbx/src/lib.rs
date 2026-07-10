@@ -12,6 +12,11 @@ mod frontend;
 mod obj_importer;
 mod settings;
 
-pub use fbx_importer::{referenced_external_files, FbxImporter};
-pub use obj_importer::ObjImporter;
+pub use fbx_importer::{
+    model_input_files as fbx_model_input_files, referenced_external_files, FbxImporter,
+    FBX_IMPORTER_VERSION,
+};
+pub use obj_importer::{
+    model_input_files as obj_model_input_files, ObjImporter, OBJ_IMPORTER_VERSION,
+};
 pub use settings::{fbx_import_settings_path, obj_import_settings_path};

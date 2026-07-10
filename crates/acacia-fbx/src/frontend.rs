@@ -13,6 +13,7 @@
 //! deltas are copied through unchanged.
 
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
 use acacia_model_import::{
@@ -78,6 +79,44 @@ pub(crate) fn referenced_texture_files(scene: &Scene) -> Vec<String> {
     files.sort();
     files.dedup();
     files
+}
+
+/// The subset of [`referenced_texture_files`] whose bytes are not embedded in
+/// the source. Only these name a real file on disk the import depends on, so
+/// they are the ones the dirty-tracking fingerprint must hash. Textures ufbx
+/// embeds (non-empty `content`, e.g. binary FBX with baked media) carry no
+/// external file and are skipped.
+pub(crate) fn referenced_external_texture_files(scene: &Scene) -> Vec<String> {
+    let mut files: Vec<String> = Vec::new();
+    for texture in &scene.textures {
+        if !texture.content.is_empty() {
+            continue;
+        }
+        let reference = texture_reference(texture);
+        if !reference.trim().is_empty() {
+            files.push(reference);
+        }
+    }
+    files.sort();
+    files.dedup();
+    files
+}
+
+/// Join a (possibly backslash-separated) reference against `base`, passing
+/// absolute references through unchanged. Empty references yield `None`. Shared
+/// by the OBJ and FBX frontends so texture references resolve to filesystem
+/// paths the same way in `import` and in dirty-tracking discovery.
+pub(crate) fn resolve_relative(base: Option<&Path>, reference: &str) -> Option<PathBuf> {
+    let reference = reference.trim().replace('\\', "/");
+    if reference.is_empty() {
+        return None;
+    }
+    let path = Path::new(&reference);
+    if path.is_absolute() {
+        Some(path.to_path_buf())
+    } else {
+        base.map(|base| base.join(path))
+    }
 }
 
 struct Builder<'a> {

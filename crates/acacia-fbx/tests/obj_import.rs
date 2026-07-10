@@ -159,6 +159,18 @@ fn obj_materials_texture_and_inputs() {
         input_files_has(&input_files, "red_diffuse.png"),
         "texture must be registered as an input file: {input_files:?}"
     );
+
+    // The set `import` registers must equal what `input_files_for` reports up
+    // front (via `obj_model_input_files`), so the pre-flight and post-import
+    // fingerprints agree and the importer does not re-run on every pass.
+    let mut registered = input_files.clone();
+    registered.sort();
+    let mut declared = acacia_fbx::obj_model_input_files(&fixtures_dir().join("cube.obj"));
+    declared.sort();
+    assert_eq!(
+        declared, registered,
+        "input_files_for must equal the set import registers"
+    );
 }
 
 // -- object/group structure -> node hierarchy --------------------------------

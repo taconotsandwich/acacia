@@ -263,6 +263,93 @@ fn skinned_two_clips_and_graph_wiring() {
     assert_eq!(graph.dependencies[1], clip0);
 }
 
+// -- dirty-tracking: external textures feed the input fingerprint ------------
+
+/// Import `source`, returning the emitted result together with the input files
+/// the importer registered for the dependency fingerprint.
+fn import_capturing_inputs(source: &Path) -> (ImportResult, Vec<PathBuf>, TempDir) {
+    let cache = tempfile::tempdir().unwrap();
+    let mut ctx = ImportContext::new(
+        AssetId::new(),
+        source.to_string_lossy().into_owned(),
+        cache.path().to_string_lossy().into_owned(),
+    );
+    let result = FbxImporter.import(&mut ctx).expect("import should succeed");
+    (result, ctx.input_files.clone(), cache)
+}
+
+/// Stage `textured.fbx` next to a real external texture so the reference
+/// resolves to a readable sibling file.
+fn stage_textured_fbx() -> (TempDir, PathBuf, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let model = dir.path().join("model.fbx");
+    fs::copy(fixtures_dir().join("textured.fbx"), &model).unwrap();
+    let textures = dir.path().join("textures");
+    fs::create_dir_all(&textures).unwrap();
+    let texture = textures.join("wood.png");
+    fs::copy(fixtures_dir().join("red_diffuse.png"), &texture).unwrap();
+    (dir, model, texture)
+}
+
+/// The external texture an FBX references is registered as an import input, and
+/// the set `import` registers is exactly what `input_files_for` reports up front
+/// (via `fbx_model_input_files`), so the pre-flight and post-import fingerprints
+/// agree and the importer does not re-run on every pass.
+#[test]
+fn fbx_external_texture_is_tracked_and_matches_input_files_for() {
+    let (_dir, model, texture) = stage_textured_fbx();
+
+    let (_result, mut registered, _cache) = import_capturing_inputs(&model);
+    registered.sort();
+    assert!(
+        registered.contains(&texture),
+        "external texture must be a registered input: {registered:?}"
+    );
+
+    let mut declared = acacia_fbx::fbx_model_input_files(&model);
+    declared.sort();
+    assert_eq!(
+        declared, registered,
+        "input_files_for must equal the set import registers"
+    );
+}
+
+/// `referenced_external_files` surfaces the external texture reference as the
+/// import-cli staging path sees it (the raw, source-relative reference string).
+#[test]
+fn fbx_referenced_external_files_lists_the_texture() {
+    let refs = acacia_fbx::referenced_external_files(&fixtures_dir().join("textured.fbx"))
+        .expect("scan external files");
+    assert!(
+        refs.iter().any(|r| r == "textures/wood.png"),
+        "external texture reference must be listed: {refs:?}"
+    );
+}
+
+/// The `.fbximport` sidecar is tracked as an input when present, so editing it
+/// re-imports. A missing sidecar contributes nothing.
+#[test]
+fn fbx_sidecar_is_tracked_when_present() {
+    let (dir, model, texture) = stage_textured_fbx();
+
+    let without = acacia_fbx::fbx_model_input_files(&model);
+    let sidecar = acacia_fbx::fbx_import_settings_path(&model);
+    assert!(
+        !without.contains(&sidecar),
+        "absent sidecar must not be listed: {without:?}"
+    );
+
+    fs::write(&sidecar, "scale = 1.0\n").unwrap();
+    let with = acacia_fbx::fbx_model_input_files(&model);
+    assert!(
+        with.contains(&sidecar),
+        "present sidecar must be listed: {with:?}"
+    );
+    // The external texture stays tracked alongside the sidecar.
+    assert!(with.contains(&texture), "texture still tracked: {with:?}");
+    let _ = &dir;
+}
+
 // -- opt-in real-file smoke test ---------------------------------------------
 
 /// Set `ACACIA_TEST_FBX` to a real `.fbx` path to exercise the importer against

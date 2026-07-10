@@ -9,13 +9,19 @@
 //! FBX-specific decisions live in [`crate::frontend`].
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
 use acacia_model_import::{emit_model, ModelImportSettings, PassthroughEncoder, TextureEncoder};
 
 use crate::frontend;
 use crate::settings::{fbx_import_settings_path, ResolvedSettings};
+
+/// Importer logic version for FBX, participating in the input fingerprint.
+/// Bumped `1` -> `2` at the ufbx cutover (the fbxcel-era importer emitted a
+/// different asset shape), so caches fingerprinted under the old backend
+/// reimport instead of being served stale.
+pub const FBX_IMPORTER_VERSION: &str = "2";
 
 /// Imports `.fbx` models (all versions and both ASCII and binary encodings, via
 /// ufbx) into the Acacia asset set.
@@ -32,11 +38,19 @@ impl FbxImporter {
         ctx: &mut ImportContext,
         texture_encoder: &dyn TextureEncoder,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let source = Path::new(&ctx.source_path);
-        let raw = load_sidecar(source)?;
-        let resolved = ResolvedSettings::resolve(&raw, ctx)?;
+        let source = PathBuf::from(&ctx.source_path);
+        let raw = load_sidecar(&source)?;
+        let resolved = ResolvedSettings::resolve(&raw, ctx, "FBX")?;
 
-        let bytes = fs::read(source)?;
+        // Register every file the import reads through the same discovery
+        // `input_files_for` uses, so the pre-flight and post-import fingerprints
+        // agree and editing the sidecar or any external texture (or creating a
+        // currently-missing one) triggers a reimport.
+        for input in model_input_files(&source) {
+            ctx.add_input_file(input);
+        }
+
+        let bytes = fs::read(&source)?;
         let scene = load_scene(&bytes, resolved.scale)?;
         // ufbx embeds FBX textures, so no externally-resolved bytes are needed.
         let document = frontend::build_document(
@@ -58,6 +72,47 @@ impl Importer for FbxImporter {
     fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
         self.import_with_encoder(ctx, &PassthroughEncoder)
     }
+
+    fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
+        model_input_files(source)
+    }
+
+    fn version(&self) -> &'static str {
+        FBX_IMPORTER_VERSION
+    }
+}
+
+/// Every external file an FBX import depends on, resolved to filesystem paths:
+/// the `.fbximport` sidecar (when present) and each external texture the scene
+/// references (ufbx-embedded textures carry no external file and are excluded).
+/// Shared by [`FbxImporter::import_with_encoder`] and
+/// [`FbxImporter::input_files_for`] so the registered input set never drifts
+/// from what the import reads.
+///
+/// Texture discovery needs a full ufbx parse, so this runs on every
+/// discovery/stale pass, not just on reimport; ufbx is fast enough that the
+/// no-drift guarantee is worth the cost. References that cannot be resolved to a
+/// path (empty or base-less relative) are skipped; missing-but-named files are
+/// still listed so their later creation triggers a reimport.
+pub fn model_input_files(source: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let sidecar = fbx_import_settings_path(source);
+    if sidecar.exists() {
+        files.push(sidecar);
+    }
+    if let Ok(bytes) = fs::read(source) {
+        if let Ok(scene) = load_scene(&bytes, 1.0) {
+            let base = source.parent();
+            for reference in frontend::referenced_external_texture_files(&scene) {
+                if let Some(path) = frontend::resolve_relative(base, &reference) {
+                    files.push(path);
+                }
+            }
+        }
+    }
+    files.sort();
+    files.dedup();
+    files
 }
 
 /// The external files (textures) an FBX source references, for the import

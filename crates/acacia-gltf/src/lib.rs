@@ -10,5 +10,7 @@ mod frontend;
 mod gltf_importer;
 mod settings;
 
-pub use gltf_importer::GltfImporter;
+pub use gltf_importer::{
+    model_input_files as gltf_model_input_files, GltfImporter, GLTF_IMPORTER_VERSION,
+};
 pub use settings::gltf_import_settings_path;

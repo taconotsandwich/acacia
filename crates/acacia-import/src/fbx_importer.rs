@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use acacia_asset::{AssetRegistryError, ImportContext, ImportResult, Importer};
 
 /// Importer for FBX files.
@@ -22,6 +24,14 @@ impl Importer for FbxImporter {
         let encoder =
             crate::atex_texture_encoder::AtexTextureEncoder::from_profile(&ctx.active_profile);
         acacia_fbx::FbxImporter.import_with_encoder(ctx, &encoder)
+    }
+
+    fn input_files_for(&self, source: &Path, _asset_dir: &Path) -> Vec<PathBuf> {
+        acacia_fbx::fbx_model_input_files(source)
+    }
+
+    fn version(&self) -> &'static str {
+        acacia_fbx::FBX_IMPORTER_VERSION
     }
 }
 

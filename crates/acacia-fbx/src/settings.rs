@@ -79,15 +79,18 @@ pub(crate) struct ResolvedMaterialOverride {
 }
 
 impl ResolvedSettings {
+    /// `format` names the source format (`"FBX"`, `"OBJ"`, ...) purely for error
+    /// messages; the resolution logic is format-independent.
     pub(crate) fn resolve(
         raw: &ModelImportSettings,
         ctx: &ImportContext,
+        format: &str,
     ) -> Result<Self, AssetRegistryError> {
         let scale = if raw.scale.is_finite() && raw.scale > 0.0 {
             raw.scale
         } else {
             return Err(AssetRegistryError::Import(format!(
-                "FBX import scale must be positive and finite: {}",
+                "{format} import scale must be positive and finite: {}",
                 raw.scale
             )));
         };
@@ -96,16 +99,16 @@ impl ResolvedSettings {
                 raw.animation_sample_rate
             } else {
                 return Err(AssetRegistryError::Import(format!(
-                    "FBX animation_sample_rate must be positive and finite: {}",
+                    "{format} animation_sample_rate must be positive and finite: {}",
                     raw.animation_sample_rate
                 )));
             };
-        let pipeline = parse_material_pipeline(&raw.material_pipeline)?;
+        let pipeline = parse_material_pipeline(format, &raw.material_pipeline)?;
 
         let mut textures = HashMap::new();
         for (key, value) in &raw.textures {
             let asset_id =
-                resolve_reference(ctx, &format!("FBX texture reference '{key}'"), value)?;
+                resolve_reference(ctx, &format!("{format} texture reference '{key}'"), value)?;
             let normalized = normalize_texture_reference(key);
             textures.insert(normalized.clone(), asset_id);
             if let Some(file_name) = Path::new(&normalized)
@@ -118,7 +121,7 @@ impl ResolvedSettings {
 
         let mut materials = HashMap::new();
         for (key, value) in &raw.materials {
-            validate_material_override(key, value)?;
+            validate_material_override(format, key, value)?;
             let resolved = ResolvedMaterialOverride {
                 base_color: value.base_color,
                 alpha_mode: value.alpha_mode.clone(),
@@ -241,38 +244,71 @@ fn resolve_reference(
     })
 }
 
-fn parse_material_pipeline(value: &str) -> Result<MaterialPipeline, AssetRegistryError> {
+fn parse_material_pipeline(
+    format: &str,
+    value: &str,
+) -> Result<MaterialPipeline, AssetRegistryError> {
     match value.trim().to_ascii_lowercase().as_str() {
         "" | "pbr" => Ok(MaterialPipeline::Pbr),
         "unlit" => Ok(MaterialPipeline::Unlit),
         "stylized" | "toon" => Ok(MaterialPipeline::Stylized),
         other => Err(AssetRegistryError::Import(format!(
-            "FBX material_pipeline must be 'pbr', 'unlit', or 'stylized', got '{other}'"
+            "{format} material_pipeline must be 'pbr', 'unlit', or 'stylized', got '{other}'"
         ))),
     }
 }
 
 fn validate_material_override(
+    format: &str,
     material_name: &str,
     value: &MaterialSettingsFile,
 ) -> Result<(), AssetRegistryError> {
     if let Some(base_color) = value.base_color {
-        validate_range(material_name, "base_color", &base_color, 0.0, 1.0)?;
+        validate_range(format, material_name, "base_color", &base_color, 0.0, 1.0)?;
     }
     if let Some(color) = value.emissive_color {
-        validate_range(material_name, "emissive_color", &color, 0.0, f32::INFINITY)?;
+        validate_range(
+            format,
+            material_name,
+            "emissive_color",
+            &color,
+            0.0,
+            f32::INFINITY,
+        )?;
     }
     if let Some(color) = value.shade_color {
-        validate_range(material_name, "shade_color", &color, 0.0, f32::INFINITY)?;
+        validate_range(
+            format,
+            material_name,
+            "shade_color",
+            &color,
+            0.0,
+            f32::INFINITY,
+        )?;
     }
     if let Some(color) = value.rim_color {
-        validate_range(material_name, "rim_color", &color, 0.0, f32::INFINITY)?;
+        validate_range(
+            format,
+            material_name,
+            "rim_color",
+            &color,
+            0.0,
+            f32::INFINITY,
+        )?;
     }
     if let Some(color) = value.outline_color {
-        validate_range(material_name, "outline_color", &color, 0.0, f32::INFINITY)?;
+        validate_range(
+            format,
+            material_name,
+            "outline_color",
+            &color,
+            0.0,
+            f32::INFINITY,
+        )?;
     }
     if let Some(tiling) = value.tiling {
         validate_range(
+            format,
             material_name,
             "tiling",
             &tiling,
@@ -282,6 +318,7 @@ fn validate_material_override(
     }
     if let Some(offset) = value.offset {
         validate_range(
+            format,
             material_name,
             "offset",
             &offset,
@@ -290,13 +327,14 @@ fn validate_material_override(
         )?;
     }
     if let Some(metallic) = value.metallic {
-        validate_scalar(material_name, "metallic", metallic, 0.0, 1.0)?;
+        validate_scalar(format, material_name, "metallic", metallic, 0.0, 1.0)?;
     }
     if let Some(roughness) = value.roughness {
-        validate_scalar(material_name, "roughness", roughness, 0.04, 1.0)?;
+        validate_scalar(format, material_name, "roughness", roughness, 0.04, 1.0)?;
     }
     if let Some(strength) = value.emissive_strength {
         validate_scalar(
+            format,
             material_name,
             "emissive_strength",
             strength,
@@ -305,33 +343,55 @@ fn validate_material_override(
         )?;
     }
     if let Some(v) = value.shadow_strength {
-        validate_scalar(material_name, "shadow_strength", v, 0.0, f32::INFINITY)?;
+        validate_scalar(
+            format,
+            material_name,
+            "shadow_strength",
+            v,
+            0.0,
+            f32::INFINITY,
+        )?;
     }
     if let Some(v) = value.shadow_threshold {
-        validate_scalar(material_name, "shadow_threshold", v, 0.0, 1.0)?;
+        validate_scalar(format, material_name, "shadow_threshold", v, 0.0, 1.0)?;
     }
     if let Some(v) = value.shadow_softness {
-        validate_scalar(material_name, "shadow_softness", v, 0.001, 1.0)?;
+        validate_scalar(format, material_name, "shadow_softness", v, 0.001, 1.0)?;
     }
     if let Some(v) = value.matcap_strength {
-        validate_scalar(material_name, "matcap_strength", v, 0.0, f32::INFINITY)?;
+        validate_scalar(
+            format,
+            material_name,
+            "matcap_strength",
+            v,
+            0.0,
+            f32::INFINITY,
+        )?;
     }
     if let Some(v) = value.rim_strength {
-        validate_scalar(material_name, "rim_strength", v, 0.0, f32::INFINITY)?;
+        validate_scalar(format, material_name, "rim_strength", v, 0.0, f32::INFINITY)?;
     }
     if let Some(v) = value.rim_width {
-        validate_scalar(material_name, "rim_width", v, 0.001, f32::INFINITY)?;
+        validate_scalar(format, material_name, "rim_width", v, 0.001, f32::INFINITY)?;
     }
     if let Some(v) = value.outline_width {
-        validate_scalar(material_name, "outline_width", v, 0.0, f32::INFINITY)?;
+        validate_scalar(
+            format,
+            material_name,
+            "outline_width",
+            v,
+            0.0,
+            f32::INFINITY,
+        )?;
     }
     if let Some(alpha_mode) = &value.alpha_mode {
-        validate_alpha_mode(material_name, alpha_mode)?;
+        validate_alpha_mode(format, material_name, alpha_mode)?;
     }
     Ok(())
 }
 
 fn validate_range<const N: usize>(
+    format: &str,
     material_name: &str,
     field_name: &str,
     values: &[f32; N],
@@ -339,12 +399,13 @@ fn validate_range<const N: usize>(
     max: f32,
 ) -> Result<(), AssetRegistryError> {
     for value in values {
-        validate_scalar(material_name, field_name, *value, min, max)?;
+        validate_scalar(format, material_name, field_name, *value, min, max)?;
     }
     Ok(())
 }
 
 fn validate_scalar(
+    format: &str,
     material_name: &str,
     field_name: &str,
     value: f32,
@@ -355,11 +416,15 @@ fn validate_scalar(
         return Ok(());
     }
     Err(AssetRegistryError::Import(format!(
-        "invalid {field_name} for FBX material '{material_name}': {value}"
+        "invalid {field_name} for {format} material '{material_name}': {value}"
     )))
 }
 
-fn validate_alpha_mode(material_name: &str, value: &str) -> Result<(), AssetRegistryError> {
+fn validate_alpha_mode(
+    format: &str,
+    material_name: &str,
+    value: &str,
+) -> Result<(), AssetRegistryError> {
     if value.is_empty() || value == "opaque" || value == "blend" {
         return Ok(());
     }
@@ -368,13 +433,20 @@ fn validate_alpha_mode(material_name: &str, value: &str) -> Result<(), AssetRegi
             .parse()
             .map_err(|err: std::num::ParseFloatError| {
                 AssetRegistryError::Import(format!(
-                    "invalid alpha_mode for FBX material '{material_name}': {err}"
+                    "invalid alpha_mode for {format} material '{material_name}': {err}"
                 ))
             })?;
-        return validate_scalar(material_name, "alpha_mode cutoff", threshold, 0.0, 1.0);
+        return validate_scalar(
+            format,
+            material_name,
+            "alpha_mode cutoff",
+            threshold,
+            0.0,
+            1.0,
+        );
     }
     Err(AssetRegistryError::Import(format!(
-        "invalid alpha_mode for FBX material '{material_name}': {value}"
+        "invalid alpha_mode for {format} material '{material_name}': {value}"
     )))
 }
 
