@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_ecs::{Resource, World};
-use acacia_loader::AssetServer;
+use acacia_loader::{AssetEvent, AssetServer};
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
 use acacia_ui_paint::PaintList;
 use acacia_window::WindowId;
@@ -28,6 +28,12 @@ impl Resource for UiCanvasSyncScratch {}
 // ---------------------------------------------------------------------------
 
 pub fn ui_canvas_sync_system(world: &mut World) {
+    // Snapshot the asset ids that reloaded this frame. A mounted canvas whose
+    // bound document asset appears here rebuilds its state from the reloaded
+    // content so the running world reflects on-disk edits (hot reload).
+    // Collected up front as an owned set so it does not alias the store borrow.
+    let reloaded_assets = reloaded_asset_ids(world);
+
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
         return;
     };
@@ -92,6 +98,18 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 || old_world_placement != state.world_placement
             {
                 mark_canvas_layout_dirty(state);
+            }
+
+            // Hot reload: the bound document asset changed on disk this frame.
+            // Rebuild the canvas state from the reloaded content, keeping the
+            // just-synced canvas component settings above. This is a no-op when
+            // the reloaded document is byte-identical, so unchanged reloads
+            // preserve the shaped-text and geometry caches
+            // (see `replace_canvas_state_document`).
+            if !reloaded_assets.is_empty() && reloaded_assets.contains(&canvas.document.id()) {
+                if let Some(document) = canvas.document.get() {
+                    replace_canvas_state_document(state, &document);
+                }
             }
             return;
         }
@@ -184,6 +202,27 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     }
 
     world.insert_resource(scratch);
+}
+
+/// Snapshot the asset ids that emitted an `AssetEvent::Reloaded` this frame.
+///
+/// Returned as an owned set so it does not alias the borrows the sync pass
+/// relies on. Empty when the asset-event type is unregistered (e.g. a UI world
+/// assembled without the asset loader plugin), in which case hot reload is a
+/// no-op rather than a panic.
+fn reloaded_asset_ids(world: &World) -> HashSet<acacia_core::AssetId> {
+    world
+        .read_events::<AssetEvent>()
+        .map(|events| {
+            events
+                .iter()
+                .filter_map(|event| match event {
+                    AssetEvent::Reloaded { id } => Some(*id),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 pub(super) fn mark_canvas_layout_dirty(state: &mut UICanvasState) {

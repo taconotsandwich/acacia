@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_loader::{AssetServer, Handle};
+use acacia_loader::{AssetEvent, AssetServer, Handle};
 use acacia_node::{
     load_node, save_world_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
 };
@@ -21,7 +21,8 @@ use crate::geometry_cache::NodeGeometry;
 use crate::html_parser::parse_html;
 use crate::plugin::UiPlugin;
 use crate::systems::{
-    build_canvas_state_from_doc, ui_layout_system, ui_paint_system, ui_style_resolution_system,
+    build_canvas_state_from_doc, ui_canvas_sync_system, ui_layout_system, ui_paint_system,
+    ui_style_resolution_system,
 };
 
 #[test]
@@ -1222,4 +1223,162 @@ fn style_dirty_propagates_wide_tree() {
             "leaf node {leaf} should have STYLE_DIRTY propagated from root"
         );
     }
+}
+
+// -----------------------------------------------------------------------
+// Live document hot reload: canvas_sync rebuilds a mounted canvas when its
+// bound document asset emits `AssetEvent::Reloaded`. The asset watcher that
+// emits those events from file changes is wired separately; here the event is
+// injected to prove the sync system responds correctly when one arrives.
+// -----------------------------------------------------------------------
+
+fn loaded_document_handle(markup: &str) -> Handle<UIDocument> {
+    let handle = Handle::<UIDocument>::new(AssetId::new());
+    assert!(handle.set_loading());
+    assert!(handle.set_loaded(crate::parse_ui_document(markup)));
+    handle
+}
+
+fn overlay_canvas(handle: Handle<UIDocument>) -> UICanvas {
+    UICanvas {
+        document: handle,
+        mode: RenderMode::ScreenSpaceOverlay,
+        scale_mode: CanvasScaleMode::ConstantPixelSize,
+        target_window: PRIMARY_WINDOW_ID,
+        sort_order: 0,
+        target_camera: None,
+        world_placement: None,
+        reference_resolution: [960.0, 540.0],
+        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+        match_width_or_height: 0.5,
+        pixels_per_unit: 100.0,
+        world_size: [1.0, 1.0],
+        depth_test: false,
+        face_camera: false,
+    }
+}
+
+/// Build a world with one overlay canvas mounted from `markup`, with the
+/// `AssetEvent` queue registered so reload events can be delivered. Returns the
+/// world, the canvas entity, and the document handle (for `reload_with`).
+fn world_with_mounted_canvas(
+    markup: &str,
+) -> (acacia_ecs::World, acacia_core::Entity, Handle<UIDocument>) {
+    let mut world = acacia_ecs::World::new();
+    world.register_event::<AssetEvent>();
+    world.register_component::<UICanvas>("UICanvas");
+    world.insert_resource(UiDocumentStore::new());
+
+    let handle = loaded_document_handle(markup);
+    let entity = world.spawn();
+    world.add_component(entity, overlay_canvas(handle.clone()));
+
+    // First pass mounts the canvas: state is built from the loaded document.
+    ui_canvas_sync_system(&mut world);
+    (world, entity, handle)
+}
+
+/// Queue a reload event and swap it into the front buffer so the next sync pass
+/// reads it this frame, mirroring the runtime's double-buffered event flow.
+fn deliver_reload_event(world: &mut acacia_ecs::World, id: AssetId) {
+    world.send_event(AssetEvent::Reloaded { id });
+    world.swap_events();
+}
+
+fn canvas_element_text(
+    world: &acacia_ecs::World,
+    entity: acacia_core::Entity,
+    selector: &str,
+) -> Option<String> {
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity)?;
+    let idx = state.dom.query_selector(selector)?;
+    state.dom.node(idx).text_content.clone()
+}
+
+fn seed_geometry_cache(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
+    let store = world.resource_mut::<UiDocumentStore>();
+    let state = store.get_mut(entity).expect("canvas should be mounted");
+    state.geometry_cache.insert(0, NodeGeometry::default());
+}
+
+#[test]
+fn bound_document_reload_rebuilds_canvas_from_new_content() {
+    let (mut world, entity, handle) = world_with_mounted_canvas(r#"<div id="label">old</div>"#);
+    assert_eq!(
+        canvas_element_text(&world, entity, "#label").as_deref(),
+        Some("old"),
+        "canvas mounts with the initial document content"
+    );
+
+    // A rebuild clears cached geometry; seed an entry so we can prove it ran.
+    seed_geometry_cache(&mut world, entity);
+
+    assert!(handle.reload_with(crate::parse_ui_document(r#"<div id="label">new</div>"#)));
+    deliver_reload_event(&mut world, handle.id());
+    ui_canvas_sync_system(&mut world);
+
+    assert_eq!(
+        canvas_element_text(&world, entity, "#label").as_deref(),
+        Some("new"),
+        "reloading the bound document rebuilds the canvas DOM from the new file content"
+    );
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    assert!(
+        state.geometry_cache.get(0).is_none(),
+        "a content change rebuilds the canvas and clears stale cached geometry"
+    );
+}
+
+#[test]
+fn unrelated_asset_reload_leaves_canvas_untouched() {
+    let (mut world, entity, handle) = world_with_mounted_canvas(r#"<div id="label">stable</div>"#);
+    seed_geometry_cache(&mut world, entity);
+
+    // Swap genuinely different content onto the handle, then fire a reload for a
+    // DIFFERENT asset id. The canvas binds a different id, so it must ignore it.
+    assert!(handle.reload_with(crate::parse_ui_document(r#"<div id="label">changed</div>"#)));
+    let unrelated = AssetId::new();
+    assert_ne!(unrelated, handle.id());
+    deliver_reload_event(&mut world, unrelated);
+    ui_canvas_sync_system(&mut world);
+
+    assert_eq!(
+        canvas_element_text(&world, entity, "#label").as_deref(),
+        Some("stable"),
+        "an unrelated asset reload must not rebuild the canvas"
+    );
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    assert!(
+        state.geometry_cache.get(0).is_some(),
+        "an unrelated asset reload must not churn the canvas or clear its caches"
+    );
+}
+
+#[test]
+fn identical_document_reload_preserves_canvas_caches() {
+    let markup = r#"<div id="label">same</div>"#;
+    let (mut world, entity, handle) = world_with_mounted_canvas(markup);
+    seed_geometry_cache(&mut world, entity);
+
+    // Reload the bound document with byte-identical content and fire its reload
+    // event. Per `replace_canvas_state_document`'s contract, identical content
+    // is a no-op that preserves caches rather than churning the DOM arena.
+    assert!(handle.reload_with(crate::parse_ui_document(markup)));
+    deliver_reload_event(&mut world, handle.id());
+    ui_canvas_sync_system(&mut world);
+
+    assert_eq!(
+        canvas_element_text(&world, entity, "#label").as_deref(),
+        Some("same"),
+        "identical reload keeps the same content"
+    );
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    assert!(
+        state.geometry_cache.get(0).is_some(),
+        "an identical document reload must preserve cached geometry (no rebuild)"
+    );
 }
