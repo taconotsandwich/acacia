@@ -34,6 +34,18 @@ pub struct ImportContext {
     pub active_profile: PlatformProfile,
 }
 
+/// Cache file path for `asset_id` under `cache_dir`, keyed by `profile_name`:
+/// `{cache_dir}/{profile_name}/{asset_id}.bin`.
+///
+/// This is the single canonical join for per-profile import-cache artifacts.
+/// [`ImportContext::cache_path`] routes through it, and out-of-pipeline readers
+/// that need to locate a cached import output by id (for example the editor's
+/// node-instance resolver, which reads an imported model's `node.acacia`
+/// sub-asset) call it directly rather than re-deriving the layout.
+pub fn profile_cache_path(cache_dir: &Path, profile_name: &str, asset_id: AssetId) -> PathBuf {
+    cache_dir.join(profile_name).join(format!("{asset_id}.bin"))
+}
+
 impl ImportContext {
     /// Construct an `ImportContext` with the new fields defaulted to empty
     /// inputs and the `desktop` platform profile. Useful for tests and
@@ -69,11 +81,13 @@ impl ImportContext {
     /// `desktop` and `mobile` builds do not collide. Subassets resolve to
     /// the same per-profile directory.
     pub fn cache_path(&self, asset_id: AssetId) -> String {
-        std::path::Path::new(&self.cache_dir)
-            .join(&self.active_profile.name)
-            .join(format!("{asset_id}.bin"))
-            .to_string_lossy()
-            .to_string()
+        profile_cache_path(
+            Path::new(&self.cache_dir),
+            &self.active_profile.name,
+            asset_id,
+        )
+        .to_string_lossy()
+        .to_string()
     }
 
     pub fn subasset_id(&self, fragment: &str) -> AssetId {
@@ -372,6 +386,30 @@ mod tests {
         assert!(
             path.contains("/desktop/"),
             "cache path must contain the profile name: {path}"
+        );
+    }
+
+    #[test]
+    fn profile_cache_path_joins_dir_profile_and_id() {
+        let id = AssetId::new();
+        let path = profile_cache_path(Path::new("/tmp/cache"), "mobile", id);
+        assert_eq!(
+            path,
+            PathBuf::from(format!("/tmp/cache/mobile/{id}.bin")),
+            "helper must join {{cache_dir}}/{{profile}}/{{id}}.bin"
+        );
+    }
+
+    #[test]
+    fn import_context_cache_path_delegates_to_helper() {
+        let id = AssetId::new();
+        let ctx = ImportContext::new(id, "src.bin", "/tmp/cache");
+        assert_eq!(
+            ctx.cache_path(id),
+            profile_cache_path(Path::new("/tmp/cache"), &ctx.active_profile.name, id)
+                .to_string_lossy()
+                .to_string(),
+            "cache_path must be identical to the shared join"
         );
     }
 

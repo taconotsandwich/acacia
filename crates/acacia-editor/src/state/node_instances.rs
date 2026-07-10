@@ -1,13 +1,15 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use acacia_asset::{profile_cache_path, PlatformProfile};
+use acacia_core::AssetId;
 use acacia_node::{
     canonicalize_node_data_script_aliases, canonicalize_node_file_script_aliases, expand_instance,
     NodeDimension, NodeError, NodeFile, NodeInstanceResolver, Transform2DData,
 };
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 
-use super::{Node, NODE_FILE_FORMAT_VERSION};
+use super::{AssetEntry, Node, NODE_FILE_FORMAT_VERSION};
 
 /// Provenance for one expanded node_asset-instance node, keyed by the expanded
 /// node id. Used by the inspector to compute per-field override status and by
@@ -48,9 +50,19 @@ pub(super) fn node_instance_name(node_asset_path: &str) -> String {
 }
 
 /// Resolves node asset `instance` paths to `NodeFile`s for the editor. Consults an
-/// in-memory cache first, then reads from the project directory.
+/// in-memory cache first, then reads the node file's source.
+///
+/// A plain path (`world/hero.acacia`) is a literal project-relative file. A
+/// `#`-fragment path (`assets/hero.fbx#node.acacia`) names a sub-asset the model
+/// importer emitted: its TOML bytes do not live at any literal path but in the
+/// import cache at `.acacia-cache/imports/{profile}/{asset_id}.bin`. Such paths
+/// are resolved by looking the fragment up in the asset entries for its
+/// `AssetId`, then reading the per-profile cache file.
 struct EditorResolver<'a> {
     project_path: &'a str,
+    /// The editor's asset entries, used to map a `#`-fragment sub-asset path to
+    /// the `AssetId` under which the importer cached its bytes.
+    assets: &'a [AssetEntry],
     cache: &'a mut HashMap<String, NodeFile>,
     field_map: Option<&'a FieldMapResource>,
 }
@@ -58,15 +70,58 @@ struct EditorResolver<'a> {
 pub(super) fn resolve_node_asset(
     project_path: &str,
     cache: &mut HashMap<String, NodeFile>,
+    assets: &[AssetEntry],
     source_path: &str,
 ) -> Result<NodeFile, NodeError> {
     let field_map = load_editor_field_map(project_path)?;
     let mut resolver = EditorResolver {
         project_path,
+        assets,
         cache,
         field_map: field_map.as_ref(),
     };
     resolver.resolve(source_path)
+}
+
+impl EditorResolver<'_> {
+    /// Read the TOML bytes of an imported `#`-fragment sub-asset from the import
+    /// cache. `relative` is the fragment path (e.g. `assets/hero.fbx#node.acacia`);
+    /// it is matched against the asset entries to recover the sub-asset's
+    /// `AssetId`, then the per-profile cache file is read via the canonical
+    /// acacia-asset path helper. Fails (never panics) when the fragment is not a
+    /// known asset or its cache file is absent (unimported / wrong profile).
+    fn read_imported_subasset(&self, relative: &str) -> Result<String, NodeError> {
+        let asset_id = self.lookup_subasset_id(relative).ok_or_else(|| {
+            NodeError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("no registered asset for imported node file '{relative}'"),
+            ))
+        })?;
+        // The editor imports under the default (desktop) profile, matching
+        // `import_project_file`; the cache dir mirrors that pipeline's layout.
+        let profile = PlatformProfile::default();
+        let cache_dir = Path::new(self.project_path).join(".acacia-cache/imports");
+        let cache_path = profile_cache_path(&cache_dir, &profile.name, asset_id);
+        std::fs::read_to_string(&cache_path).map_err(|err| {
+            NodeError::Io(std::io::Error::new(
+                err.kind(),
+                format!(
+                    "imported node file '{relative}' is not in the import cache at {} ({err})",
+                    cache_path.display()
+                ),
+            ))
+        })
+    }
+
+    /// Map a `#`-fragment sub-asset path to its `AssetId` by matching the asset
+    /// entries' `path`, tolerating an `assets/` prefix difference the way the
+    /// import pipeline's own key resolution does.
+    fn lookup_subasset_id(&self, relative: &str) -> Option<AssetId> {
+        self.assets
+            .iter()
+            .find(|entry| paths_match(&entry.path, relative))
+            .and_then(|entry| entry.id.parse::<AssetId>().ok())
+    }
 }
 
 impl NodeInstanceResolver for EditorResolver<'_> {
@@ -80,8 +135,12 @@ impl NodeInstanceResolver for EditorResolver<'_> {
             )));
         } else {
             let relative = strip_instance_scheme(source_path);
-            let path = Path::new(self.project_path).join(relative);
-            let content = std::fs::read_to_string(&path).map_err(NodeError::Io)?;
+            let content = if relative.contains('#') {
+                self.read_imported_subasset(&relative)?
+            } else {
+                let path = Path::new(self.project_path).join(&relative);
+                std::fs::read_to_string(&path).map_err(NodeError::Io)?
+            };
             toml::from_str(&content)?
         };
         if let Some(field_map) = self.field_map {
@@ -127,6 +186,15 @@ pub(super) fn canonicalized_authored_nodes(
         .collect()
 }
 
+/// Whether an asset entry `path` denotes the same asset as `candidate`, treating
+/// a leading `assets/` on either side as optional (registry sub-asset paths carry
+/// it; some callers pass the asset-dir-relative form without it).
+fn paths_match(path: &str, candidate: &str) -> bool {
+    path == candidate
+        || path.strip_prefix("assets/") == Some(candidate)
+        || candidate.strip_prefix("assets/") == Some(path)
+}
+
 fn strip_instance_scheme(path: &str) -> String {
     path.split_once("://")
         .map(|(_, rest)| rest)
@@ -140,6 +208,7 @@ fn strip_instance_scheme(path: &str) -> String {
 pub(super) fn build_expansion(
     authored: &[Node],
     project_path: &str,
+    assets: &[AssetEntry],
     cache: &mut HashMap<String, NodeFile>,
 ) -> Result<(Vec<Node>, HashMap<String, ExpansionMeta>), NodeError> {
     if authored.iter().all(|node| node.instance.is_none()) {
@@ -165,6 +234,7 @@ pub(super) fn build_expansion(
         let node_asset = {
             let mut resolver = EditorResolver {
                 project_path,
+                assets,
                 cache: &mut *cache,
                 field_map: field_map.as_ref(),
             };
@@ -181,6 +251,7 @@ pub(super) fn build_expansion(
         let subtree = {
             let mut resolver = EditorResolver {
                 project_path,
+                assets,
                 cache: &mut *cache,
                 field_map: field_map.as_ref(),
             };
@@ -263,4 +334,147 @@ pub(super) fn build_expansion(
     }
 
     Ok((expanded, expansion))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
+    use uuid::Uuid;
+
+    /// Serialize a minimal single-root `NodeFile` to TOML the exact way the model
+    /// importer's `build_node_file` does (`toml::to_string_pretty`), so the bytes
+    /// this test plants in the cache are format-identical to real emitter output.
+    /// The editor resolver parses them via `toml::from_str::<NodeFile>`, matching
+    /// `crates/acacia-model-import/tests/emit.rs::node_file_parses_with_hierarchy_and_component_refs`,
+    /// which proves the same `toml::from_str` accepts the actual emitter bytes.
+    fn emitter_node_toml(root_name: &str) -> String {
+        let file = NodeFile {
+            header: NodeHeader {
+                id: Uuid::new_v4(),
+                name: root_name.to_string(),
+                format_version: 1,
+                settings: NodeSettings::default(),
+            },
+            nodes: vec![NodeData {
+                id: Uuid::new_v4(),
+                name: root_name.to_string(),
+                order: 0,
+                parent: None,
+                dimension: Some("3d".to_string()),
+                transform_3d: Some(Transform3DData::default()),
+                transform_2d: None,
+                components: toml::Table::new(),
+                scripts: toml::Table::new(),
+                refs: Default::default(),
+                instance: None,
+                overrides: None,
+            }],
+        };
+        toml::to_string_pretty(&file).expect("serialize node file")
+    }
+
+    fn node_entry(id: &AssetId, path: &str) -> AssetEntry {
+        AssetEntry::new(id.to_string(), "node", "Node", path)
+    }
+
+    #[test]
+    fn resolves_literal_project_relative_path() {
+        let project = tempfile::tempdir().unwrap();
+        let node_dir = project.path().join("world");
+        std::fs::create_dir_all(&node_dir).unwrap();
+        std::fs::write(node_dir.join("hero.acacia"), emitter_node_toml("Hero")).unwrap();
+
+        let mut cache = HashMap::new();
+        let resolved = resolve_node_asset(
+            &project.path().to_string_lossy(),
+            &mut cache,
+            &[],
+            "world/hero.acacia",
+        )
+        .expect("literal path resolves");
+        assert_eq!(resolved.header.name, "Hero");
+        assert_eq!(resolved.nodes.len(), 1);
+    }
+
+    #[test]
+    fn resolves_fragment_path_from_import_cache() {
+        let project = tempfile::tempdir().unwrap();
+        let id = AssetId::new();
+        let cache_dir = project.path().join(".acacia-cache/imports");
+        let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
+        std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
+        std::fs::write(&cache_path, emitter_node_toml("ImportedHero")).unwrap();
+
+        let assets = vec![node_entry(&id, "assets/hero.fbx#node.acacia")];
+        let mut cache = HashMap::new();
+        let resolved = resolve_node_asset(
+            &project.path().to_string_lossy(),
+            &mut cache,
+            &assets,
+            "assets/hero.fbx#node.acacia",
+        )
+        .expect("fragment path resolves from cache");
+        assert_eq!(resolved.header.name, "ImportedHero");
+        assert_eq!(resolved.nodes[0].name, "ImportedHero");
+    }
+
+    #[test]
+    fn fragment_path_matches_entry_without_assets_prefix() {
+        let project = tempfile::tempdir().unwrap();
+        let id = AssetId::new();
+        let cache_dir = project.path().join(".acacia-cache/imports");
+        let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
+        std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
+        std::fs::write(&cache_path, emitter_node_toml("Hero")).unwrap();
+
+        // Entry stored with the `assets/` prefix, instance path without it.
+        let assets = vec![node_entry(&id, "assets/hero.fbx#node.acacia")];
+        let mut cache = HashMap::new();
+        let resolved = resolve_node_asset(
+            &project.path().to_string_lossy(),
+            &mut cache,
+            &assets,
+            "hero.fbx#node.acacia",
+        )
+        .expect("prefix-tolerant match resolves");
+        assert_eq!(resolved.header.name, "Hero");
+    }
+
+    #[test]
+    fn fragment_path_missing_cache_file_errors_without_panic() {
+        let project = tempfile::tempdir().unwrap();
+        let id = AssetId::new();
+        // Registered, but its bytes were never imported (no cache file written).
+        let assets = vec![node_entry(&id, "assets/hero.fbx#node.acacia")];
+        let mut cache = HashMap::new();
+        let err = resolve_node_asset(
+            &project.path().to_string_lossy(),
+            &mut cache,
+            &assets,
+            "assets/hero.fbx#node.acacia",
+        )
+        .expect_err("missing cache file must error");
+        assert!(
+            err.to_string().contains("import cache"),
+            "error should name the missing cache file: {err}"
+        );
+    }
+
+    #[test]
+    fn fragment_path_unknown_subasset_errors() {
+        let project = tempfile::tempdir().unwrap();
+        let mut cache = HashMap::new();
+        let err = resolve_node_asset(
+            &project.path().to_string_lossy(),
+            &mut cache,
+            &[],
+            "assets/ghost.fbx#node.acacia",
+        )
+        .expect_err("unknown sub-asset must error");
+        assert!(
+            err.to_string().contains("no registered asset"),
+            "error should report the unknown sub-asset: {err}"
+        );
+    }
 }

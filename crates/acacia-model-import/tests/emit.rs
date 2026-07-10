@@ -155,21 +155,27 @@ fn no_lod_settings() -> ModelImportSettings {
 
 struct Emitted {
     asset_id: AssetId,
+    cache_dir: std::path::PathBuf,
     result: ImportResult,
 }
 
 fn emit(doc: &ModelDocument, settings: &ModelImportSettings) -> Emitted {
     let cache = tempfile::tempdir().unwrap();
+    let cache_dir = cache.path().to_path_buf();
     let asset_id = AssetId::new();
     let mut ctx = ImportContext::new(
         asset_id,
         "/models/Hero.fbx".to_string(),
-        cache.path().to_string_lossy().into_owned(),
+        cache_dir.to_string_lossy().into_owned(),
     );
     let result = emit_model(&mut ctx, doc, settings, &PassthroughEncoder).unwrap();
     // Keep the cache dir alive for the duration of the assertions.
     std::mem::forget(cache);
-    Emitted { asset_id, result }
+    Emitted {
+        asset_id,
+        cache_dir,
+        result,
+    }
 }
 
 fn by_subasset(result: &ImportResult) -> HashMap<String, &ImportOutput> {
@@ -183,7 +189,9 @@ fn by_subasset(result: &ImportResult) -> HashMap<String, &ImportOutput> {
 #[test]
 fn fragment_strings_and_ids_and_primary_rule() {
     let doc = rigged_document();
-    let Emitted { asset_id, result } = emit(&doc, &no_lod_settings());
+    let Emitted {
+        asset_id, result, ..
+    } = emit(&doc, &no_lod_settings());
 
     // Primary: mesh 0 owns the base asset id with no subasset label.
     let primary = &result.outputs[0];
@@ -276,7 +284,9 @@ fn lod_ids_derive_from_each_mesh_own_id() {
     };
 
     // LOD generation on by default.
-    let Emitted { asset_id, result } = emit(&doc, &ModelImportSettings::default());
+    let Emitted {
+        asset_id, result, ..
+    } = emit(&doc, &ModelImportSettings::default());
 
     let lod_outputs: Vec<&ImportOutput> = result
         .outputs
@@ -359,13 +369,32 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
 #[test]
 fn node_file_parses_with_hierarchy_and_component_refs() {
     let doc = rigged_document();
-    let Emitted { asset_id, result } = emit(&doc, &no_lod_settings());
+    let Emitted {
+        asset_id,
+        cache_dir,
+        result,
+    } = emit(&doc, &no_lod_settings());
 
     let node_output = result
         .outputs
         .iter()
         .find(|output| output.subasset.as_deref() == Some("node.acacia"))
         .expect("node output");
+
+    // Location contract with the editor's node-instance resolver: the emitter
+    // must land the node bytes exactly where `profile_cache_path` (the canonical
+    // `{cache_dir}/{profile}/{asset_id}.bin` join, which the resolver reads for
+    // `#node.acacia` fragment paths) says they live.
+    let node_id = AssetId::subasset(asset_id, "node.acacia");
+    assert_eq!(node_output.asset_id, node_id);
+    assert_eq!(
+        std::path::Path::new(&node_output.output_path),
+        acacia_asset::profile_cache_path(&cache_dir, "desktop", node_id),
+        "node.acacia bytes must be written at the canonical per-profile cache path"
+    );
+
+    // Format contract: the bytes are standard NodeFile TOML, parsed with the
+    // exact deserialization the editor resolver uses (`toml::from_str`).
     let bytes = std::fs::read(&node_output.output_path).unwrap();
     let file: NodeFile = toml::from_str(std::str::from_utf8(&bytes).unwrap()).unwrap();
 

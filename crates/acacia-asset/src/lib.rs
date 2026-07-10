@@ -16,7 +16,7 @@ pub use acaciadata::{
 pub use error::AssetRegistryError;
 pub use group::{AssetRecord, GroupCompression, GroupFile, GroupPacker};
 pub use hash::{hash_bytes, hash_file};
-pub use importer::{ImportContext, ImportOutput, ImportResult, Importer};
+pub use importer::{profile_cache_path, ImportContext, ImportOutput, ImportResult, Importer};
 pub use kind::{asset_kind_for_extension, model_source_extensions};
 pub use manifest::{ImportManifest, ManifestEntry, ManifestKey};
 pub use profile::{PlatformProfile, TextureFormatOverride};

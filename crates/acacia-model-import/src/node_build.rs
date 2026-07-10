@@ -57,6 +57,7 @@ pub(crate) fn build_node_file(
         transform_2d: None,
         components: toml::Table::new(),
         scripts: toml::Table::new(),
+        refs: Default::default(),
         instance: None,
         overrides: None,
     }];
@@ -77,6 +78,7 @@ pub(crate) fn build_node_file(
             transform_2d: None,
             components: toml::Table::new(),
             scripts: toml::Table::new(),
+            refs: Default::default(),
             instance: None,
             overrides: None,
         };
