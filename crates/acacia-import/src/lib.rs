@@ -18,6 +18,7 @@ pub mod image_importer;
 pub mod mesh_importer;
 pub mod node_importer;
 pub mod pipeline;
+pub mod plugin;
 pub mod profile;
 pub mod registry;
 pub mod rename_detect;
@@ -71,6 +72,7 @@ pub use gltf_importer::GltfImporter;
 pub use image_importer::ImageImporter;
 pub use node_importer::{NodeImporter, NODE_IMPORTER_VERSION};
 pub use pipeline::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImportPipeline};
+pub use plugin::AssetWatcherPlugin;
 pub use registry::{ImporterDescriptor, ImporterRegistry};
 #[cfg(feature = "acacia-render")]
 pub use shader_importer::ShaderImporter;
