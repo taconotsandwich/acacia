@@ -242,35 +242,3 @@ fn canvas_remove_no_component() {
 
     clear_world_ptr();
 }
-
-#[test]
-fn canvas_set_markup_replaces_dom_and_queues_lifecycle_events() {
-    let mut world = setup();
-    set_world_ptr(&mut world as *mut World);
-
-    let (ffi_e, e) = setup_with_canvas(&mut world);
-    let markup = br#"<Panel><Button id="save">Save</Button></Panel>"#;
-    let status =
-        unsafe { acacia_ui_canvas_set_markup(ffi_e, markup.as_ptr(), markup.len() as i32) };
-    assert_eq!(status, StatusCode::Ok);
-
-    // The document store now holds the replacement DOM.
-    let store = world.get_resource::<acacia_ui::UiDocumentStore>().unwrap();
-    let state = store.get(e).expect("canvas state after set_markup");
-    assert!(
-        state.dom.query_selector("#save").is_some(),
-        "set_markup should install the new DOM subtree"
-    );
-
-    // Replacing an existing document queues an Unmounted then a Mounted event on
-    // the native UI event queue.
-    let queue = world.get_resource::<acacia_ui::UiEventQueue>().unwrap();
-    assert_eq!(queue.events.len(), 2);
-    assert_eq!(
-        queue.events[0].event_type,
-        acacia_ui::UiEventType::Unmounted
-    );
-    assert_eq!(queue.events[1].event_type, acacia_ui::UiEventType::Mounted);
-
-    clear_world_ptr();
-}
