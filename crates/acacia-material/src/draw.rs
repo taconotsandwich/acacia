@@ -19,7 +19,7 @@ use glam::{Mat4, Vec3};
 
 use crate::material::{
     AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialPipelineKind,
-    MaterialTextureBindings, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_CLEARCOAT,
+    MaterialTextureBindings, PBR_TEXTURE_ANISOTROPY, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_CLEARCOAT,
     PBR_TEXTURE_CLEARCOAT_NORMAL, PBR_TEXTURE_CLEARCOAT_ROUGHNESS, PBR_TEXTURE_EMISSIVE,
     PBR_TEXTURE_METALLIC_ROUGHNESS, PBR_TEXTURE_NORMAL, PBR_TEXTURE_OCCLUSION,
     PBR_TEXTURE_SHEEN_COLOR, PBR_TEXTURE_SHEEN_ROUGHNESS, PBR_TEXTURE_SLOT_COUNT,
@@ -444,6 +444,17 @@ impl MaterialBindGroupStore {
             versions[13] = thickness_version;
         }
 
+        let (anisotropy, anisotropy_ready, anisotropy_version) = self.texture_for_asset_material(
+            material.anisotropy_texture(),
+            gpu,
+            textures,
+            white_texture,
+        );
+        if anisotropy_ready {
+            ready_mask |= PBR_TEXTURE_ANISOTROPY;
+            versions[14] = anisotropy_version;
+        }
+
         let sampler_defs = material.texture_samplers();
         let resolved_samplers = std::array::from_fn(|slot| {
             samplers.get_or_create(gpu, &sampler_defs[slot].descriptor())
@@ -464,6 +475,7 @@ impl MaterialBindGroupStore {
             specular,
             transmission,
             thickness,
+            anisotropy,
             samplers: resolved_samplers,
             ready_mask,
             versions,

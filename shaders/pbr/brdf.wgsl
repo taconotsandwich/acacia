@@ -100,3 +100,38 @@ fn sheen_directional_albedo(n_dot_v: f32, roughness: f32) -> f32 {
     let grazing = pow(saturate(1.0 - n_dot_v), 3.0);
     return saturate(roughness * (0.20 + 0.80 * grazing));
 }
+
+// Anisotropic GGX normal distribution (Filament, "Material System /
+// Anisotropic model"). `at`/`ab` are the tangent- and bitangent-aligned GGX
+// alphas (roughness^2 stretched by +/- the anisotropy strength). `t_dot_h`,
+// `b_dot_h` and `n_dot_h` are the half-vector projected onto the surface
+// tangent, bitangent and normal. With at == ab == alpha (alpha = roughness^2)
+// this reduces exactly to `distribution_ggx`, so an isotropic material shaded
+// through this function matches the standard lobe.
+fn d_ggx_anisotropic(at: f32, ab: f32, t_dot_h: f32, b_dot_h: f32, n_dot_h: f32) -> f32 {
+    let a2 = at * ab;
+    let v = vec3<f32>(ab * t_dot_h, at * b_dot_h, a2 * n_dot_h);
+    let v2 = dot(v, v);
+    let w2 = a2 / max(v2, EPSILON);
+    return a2 * w2 * w2 / PI;
+}
+
+// Height-correlated Smith visibility for the anisotropic GGX lobe (Filament).
+// Returns the visibility term V = G / (4 * NoV * NoL), i.e. the 1 / (4 NoV NoL)
+// denominator is folded in, so the caller multiplies D * V * F with no extra
+// divide. `t_dot_*`/`b_dot_*` are the view/light vectors projected onto the
+// tangent frame.
+fn v_smith_ggx_correlated_anisotropic(
+    at: f32,
+    ab: f32,
+    t_dot_v: f32,
+    b_dot_v: f32,
+    n_dot_v: f32,
+    t_dot_l: f32,
+    b_dot_l: f32,
+    n_dot_l: f32,
+) -> f32 {
+    let lambda_v = n_dot_l * length(vec3<f32>(at * t_dot_v, ab * b_dot_v, n_dot_v));
+    let lambda_l = n_dot_v * length(vec3<f32>(at * t_dot_l, ab * b_dot_l, n_dot_l));
+    return 0.5 / max(lambda_v + lambda_l, EPSILON);
+}

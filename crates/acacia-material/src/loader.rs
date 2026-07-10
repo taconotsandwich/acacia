@@ -121,6 +121,15 @@ struct PbrMaterialDef {
     attenuation_color: [f32; 3],
     #[serde(default)]
     attenuation_distance: f32,
+    // Anisotropy lobe (glTF KHR_materials_anisotropy / Filament convention).
+    // Absent keys default to an isotropic material. `anisotropy_strength` is
+    // clamped to [-1, 1] (sign selects the stretch axis); `anisotropy_rotation`
+    // is in radians.
+    #[serde(default)]
+    anisotropy_strength: f32,
+    #[serde(default)]
+    anisotropy_rotation: f32,
+    anisotropy_texture: Option<String>,
     #[serde(default)]
     base_color_sampler: TextureSampler,
     #[serde(default)]
@@ -388,6 +397,16 @@ impl AssetLoader for PbrMaterialLoader {
             lobe_flags |= crate::material::MATERIAL_FLAG_TRANSMISSION;
         }
 
+        let anisotropy_strength = def.anisotropy_strength.clamp(-1.0, 1.0);
+        let anisotropy_texture = parse_texture_handle(def.anisotropy_texture.as_deref(), ctx)?;
+        // A material "uses" anisotropy when the (clamped) strength is non-zero
+        // or a direction/strength texture is bound. A rotation on its own does
+        // not stretch an isotropic highlight, so it never sets the flag; the
+        // material stays isotropic and keeps deferred G-buffer routing.
+        if anisotropy_strength != 0.0 || anisotropy_texture.is_some() {
+            lobe_flags |= crate::material::MATERIAL_FLAG_ANISOTROPY;
+        }
+
         Ok(PbrMaterial {
             base_color: def.base_color,
             metallic: def.metallic.clamp(0.0, 1.0),
@@ -443,6 +462,9 @@ impl AssetLoader for PbrMaterialLoader {
                 def.attenuation_color[2].max(0.0),
             ],
             attenuation_distance: def.attenuation_distance.max(0.0),
+            anisotropy_strength,
+            anisotropy_rotation: def.anisotropy_rotation,
+            anisotropy_texture,
             lobe_flags,
             samplers: [
                 def.base_color_sampler,
@@ -451,10 +473,11 @@ impl AssetLoader for PbrMaterialLoader {
                 def.occlusion_sampler,
                 def.emissive_sampler,
                 def.alpha_sampler,
-                // Extension lobe slots (clearcoat, sheen, specular,
-                // transmission, thickness) reuse the repeat+linear default
-                // sampler; the emitter does not author per-slot samplers for
-                // the extension lobes.
+                // Extension lobe slots (clearcoat x3, sheen x2, specular,
+                // transmission, thickness, anisotropy) reuse the repeat+linear
+                // default sampler; the emitter does not author per-slot samplers
+                // for the extension lobes.
+                TextureSampler::default(),
                 TextureSampler::default(),
                 TextureSampler::default(),
                 TextureSampler::default(),
@@ -521,8 +544,9 @@ impl AssetLoader for StylizedMaterialLoader {
 mod tests {
     use super::*;
     use crate::material::{
-        Material, MaterialPassMask, SamplerFilter, SamplerWrap, MATERIAL_FLAG_CLEARCOAT,
-        MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION,
+        Material, MaterialPassMask, SamplerFilter, SamplerWrap, MATERIAL_FLAG_ANISOTROPY,
+        MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR,
+        MATERIAL_FLAG_TRANSMISSION,
     };
 
     #[test]
@@ -1021,6 +1045,88 @@ attenuation_distance = 2.0
         let mut ctx = LoadContext::new(AssetId::new());
         let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
         assert_eq!(mat.thickness, 1.0);
+        assert_eq!(mat.lobe_flags, 0);
+        assert!(mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
+    }
+
+    #[test]
+    fn anisotropy_defaults_absent_and_round_trips() {
+        // Old .acaciadata files never wrote anisotropy keys; they must keep
+        // loading isotropic (strength 0, rotation 0, no texture, no lobe flag,
+        // deferred routing).
+        let mut ctx = LoadContext::new(AssetId::new());
+        let pbr_default = PbrMaterialLoader.load(b"", &mut ctx).unwrap();
+        assert_eq!(pbr_default.anisotropy_strength, 0.0);
+        assert_eq!(pbr_default.anisotropy_rotation, 0.0);
+        assert!(pbr_default.anisotropy_texture.is_none());
+        assert_eq!(pbr_default.lobe_flags, 0);
+        assert!(pbr_default
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::GBUFFER));
+
+        // Authored anisotropy round-trips its contract keys and sets the
+        // anisotropy lobe flag, routing the opaque draw to the forward path.
+        let toml = br#"
+anisotropy_strength = 0.75
+anisotropy_rotation = 1.2
+anisotropy_texture = "550e8400-e29b-41d4-a716-446655440050"
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.anisotropy_strength, 0.75);
+        assert_eq!(mat.anisotropy_rotation, 1.2);
+        assert!(mat.anisotropy_texture.is_some());
+        assert_eq!(mat.lobe_flags, MATERIAL_FLAG_ANISOTROPY);
+        assert!(mat
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::FORWARD_PBR));
+        assert!(!mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
+    }
+
+    #[test]
+    fn anisotropy_strength_clamps_to_signed_unit_range() {
+        // The Filament/glTF strength is in [-1, 1]; the sign selects the
+        // stretch axis. Out-of-range authored values clamp rather than reject.
+        let toml = br#"
+anisotropy_strength = -2.5
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.anisotropy_strength, -1.0);
+        assert_eq!(mat.lobe_flags, MATERIAL_FLAG_ANISOTROPY);
+    }
+
+    #[test]
+    fn anisotropy_texture_alone_sets_lobe_flag() {
+        // A direction/strength texture with a zero scalar still uses
+        // anisotropy (the texture's B channel drives strength per texel), so
+        // the lobe flag and forward routing must engage.
+        let toml = br#"
+anisotropy_texture = "550e8400-e29b-41d4-a716-446655440050"
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.anisotropy_strength, 0.0);
+        assert!(mat.anisotropy_texture.is_some());
+        assert_eq!(mat.lobe_flags, MATERIAL_FLAG_ANISOTROPY);
+    }
+
+    #[test]
+    fn anisotropy_rotation_alone_stays_isotropic() {
+        // A rotation with no strength and no texture does not stretch an
+        // isotropic highlight, so it must not flip the lobe flag or leave the
+        // deferred path. The rotation value still round-trips for the case
+        // where a later edit adds strength.
+        let toml = br#"
+anisotropy_rotation = 0.9
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.anisotropy_rotation, 0.9);
+        assert_eq!(mat.anisotropy_strength, 0.0);
+        assert!(mat.anisotropy_texture.is_none());
         assert_eq!(mat.lobe_flags, 0);
         assert!(mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
     }

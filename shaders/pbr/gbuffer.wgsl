@@ -23,18 +23,19 @@ const PBR_TEXTURE_CLEARCOAT_NORMAL: u32 = 256u;
 // constants in crates/acacia-material/src/material.rs.
 const PBR_TEXTURE_SHEEN_COLOR: u32 = 512u;
 const PBR_TEXTURE_SHEEN_ROUGHNESS: u32 = 1024u;
-// Specular / transmission / volume texture-ready bits (slots 11-13). Mirror
-// the PBR_TEXTURE_SPECULAR / _TRANSMISSION / _THICKNESS constants in
-// crates/acacia-material/src/material.rs. These three slots share the single
-// `ext_sampler` binding (26) to stay inside the 16-sampler fragment budget.
+// Specular / transmission / volume / anisotropy texture-ready bits (slots
+// 11-14). Mirror the PBR_TEXTURE_SPECULAR / _TRANSMISSION / _THICKNESS /
+// _ANISOTROPY constants in crates/acacia-material/src/material.rs. These four
+// slots share the single `ext_sampler` binding (26) to stay inside the
+// 16-sampler fragment budget.
 const PBR_TEXTURE_SPECULAR: u32 = 2048u;
 const PBR_TEXTURE_TRANSMISSION: u32 = 4096u;
 const PBR_TEXTURE_THICKNESS: u32 = 8192u;
+const PBR_TEXTURE_ANISOTROPY: u32 = 16384u;
 
 // Material flag bits live in texture_flags.y (the material_flags word),
 // distinct from the texture-ready bits in texture_flags.x. Clearcoat, sheen,
-// transmission, and specular are live forward lobes; anisotropy is still
-// reserved for an upcoming commit and is not read yet.
+// transmission, specular, and anisotropy are all live forward lobes.
 // This list MUST stay in lockstep with the MATERIAL_FLAG_* constants in
 // crates/acacia-material/src/material.rs (identical bit values).
 const MATERIAL_DOUBLE_SIDED: u32 = 1u;
@@ -71,10 +72,9 @@ struct PbrMaterialUniforms {
     texture_flags:   vec4<u32>,
     // Material-extension lobe block (bytes 96..176), five std140 16-byte
     // slots mirroring the Rust `PbrMaterialUniforms`. Clearcoat, sheen,
-    // specular, and transmission/volume are live, each gated on its
-    // `texture_flags.y` bit so materials without the lobe never read the
-    // fields and the deferred G-buffer output stays byte-identical. Only the
-    // anisotropy pair is still reserved (written but unread).
+    // specular, transmission/volume, and anisotropy are all live, each gated on
+    // its `texture_flags.y` bit so materials without the lobe never read the
+    // fields and the deferred G-buffer output stays byte-identical.
     clearcoat_factor:     f32,
     clearcoat_roughness:  f32,
     anisotropy_strength:  f32,
@@ -123,6 +123,13 @@ struct PbrSurface {
     // fragment. Both rest at 0.0 (opaque, thin-walled).
     transmission:        f32,
     thickness:           f32,
+    // Anisotropy (KHR_materials_anisotropy). `anisotropy` is the signed
+    // strength in [-1, 1] (0 = isotropic, so the deferred/standard path is
+    // unchanged). `aniso_t` is the world-space anisotropy tangent direction,
+    // already rotated and Gram-Schmidt orthogonalized against the shading
+    // normal; it rests at (0,0,0) when the frame is isotropic or degenerate.
+    anisotropy:          f32,
+    aniso_t:             vec3<f32>,
 };
 
 @group(3) @binding(0) var<uniform> material: PbrMaterialUniforms;
@@ -148,15 +155,16 @@ struct PbrSurface {
 @group(3) @binding(20) var sheen_color_sampler: sampler;
 @group(3) @binding(21) var sheen_roughness_texture: texture_2d<f32>;
 @group(3) @binding(22) var sheen_roughness_sampler: sampler;
-// Specular / transmission / volume maps (slots 11-13). These three textures
-// deliberately share one sampler (`ext_sampler`, binding 26) instead of the
-// per-slot pairing above: the fragment sampler budget is 16 and per-slot
-// samplers would exhaust it, and all three maps are low-frequency masks that
+// Specular / transmission / volume / anisotropy maps (slots 11-14). These four
+// textures deliberately share one sampler (`ext_sampler`, binding 26) instead
+// of the per-slot pairing above: the fragment sampler budget is 16 and per-slot
+// samplers would exhaust it, and all four maps are low-frequency masks that
 // are always sampled with default linear/repeat state.
 @group(3) @binding(23) var specular_texture: texture_2d<f32>;
 @group(3) @binding(24) var transmission_texture: texture_2d<f32>;
 @group(3) @binding(25) var thickness_texture: texture_2d<f32>;
 @group(3) @binding(26) var ext_sampler: sampler;
+@group(3) @binding(27) var anisotropy_texture: texture_2d<f32>;
 
 fn has_texture(flag: u32) -> bool {
     return (material.texture_flags.x & flag) != 0u;
@@ -211,6 +219,34 @@ fn clearcoat_normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
     let bitangent = normalize((dp2 * duv1.x - dp1 * duv2.x) * inv_det);
     let n = normalize(in.world_normal);
     return normalize(tangent * tangent_normal.x + bitangent * tangent_normal.y + n * tangent_normal.z);
+}
+
+// Screen-space derivative tangent frame for the anisotropy lobe. The forward
+// vertex layout carries no tangent attribute, so the tangent and bitangent are
+// reconstructed from the world-position / uv derivatives -- the same frame
+// `normal_from_map` uses, factored out here so the anisotropy direction can be
+// lifted into world space. `t`/`b` are individually normalized; `valid` is
+// false when the uv gradient is degenerate (a mirrored seam, a zero-area
+// projected triangle) and the caller must fall back to the isotropic path.
+struct UvTangentBasis {
+    t:     vec3<f32>,
+    b:     vec3<f32>,
+    valid: bool,
+};
+
+fn uv_tangent_basis(in: VertexOutput, uv: vec2<f32>) -> UvTangentBasis {
+    let dp1 = dpdx(in.world_position);
+    let dp2 = dpdy(in.world_position);
+    let duv1 = dpdx(uv);
+    let duv2 = dpdy(uv);
+    let det = duv1.x * duv2.y - duv1.y * duv2.x;
+    let inv_det = 1.0 / max(abs(det), 1e-6) * sign(det);
+    let t_raw = (dp1 * duv2.y - dp2 * duv1.y) * inv_det;
+    let b_raw = (dp2 * duv1.x - dp1 * duv2.x) * inv_det;
+    let t_len = length(t_raw);
+    let b_len = length(b_raw);
+    let valid = abs(det) > 1e-8 && t_len > 1e-6 && b_len > 1e-6;
+    return UvTangentBasis(t_raw / max(t_len, 1e-6), b_raw / max(b_len, 1e-6), valid);
 }
 
 fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
@@ -325,6 +361,42 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         }
     }
 
+    // Anisotropy lobe (KHR_materials_anisotropy). Gated on the material flag so
+    // isotropic materials (flag clear) never build the tangent frame, leave
+    // these fields at rest and shade through the standard specular path
+    // bit-for-bit. The direction defaults to the surface tangent (1, 0); an
+    // authored texture overrides it (RG = tangent-space direction, B = per-texel
+    // strength) and `anisotropy_rotation` rotates it within the tangent plane
+    // (KHR rotation matrix). The world tangent is lifted from the screen-space
+    // derivative frame and Gram-Schmidt orthogonalized against the shading
+    // normal; a degenerate frame falls back to isotropic (anisotropy 0).
+    var anisotropy = 0.0;
+    var aniso_t = vec3<f32>(0.0);
+    if ((material.texture_flags.y & MATERIAL_ANISOTROPY) != 0u) {
+        var strength = material.anisotropy_strength;
+        var direction = vec2<f32>(1.0, 0.0);
+        if (has_texture(PBR_TEXTURE_ANISOTROPY)) {
+            let aniso_sample = textureSample(anisotropy_texture, ext_sampler, uv);
+            direction = aniso_sample.rg * 2.0 - 1.0;
+            strength = strength * aniso_sample.b;
+        }
+        let c = cos(material.anisotropy_rotation);
+        let sn = sin(material.anisotropy_rotation);
+        direction = vec2<f32>(c * direction.x - sn * direction.y, sn * direction.x + c * direction.y);
+        let basis = uv_tangent_basis(in, uv);
+        if (basis.valid) {
+            var t_world = basis.t * direction.x + basis.b * direction.y;
+            // Gram-Schmidt against the shading normal so the anisotropy tangent
+            // lies in the tangent plane of the (possibly normal-mapped) normal.
+            t_world = t_world - normal * dot(normal, t_world);
+            let t_len = length(t_world);
+            if (t_len > 1e-4) {
+                aniso_t = t_world / t_len;
+                anisotropy = clamp(strength, -1.0, 1.0);
+            }
+        }
+    }
+
     return PbrSurface(
         base,
         normal,
@@ -341,6 +413,8 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         specular_f90,
         saturate(transmission),
         max(thickness, 0.0),
+        anisotropy,
+        aniso_t,
     );
 }
 
@@ -412,13 +486,42 @@ fn pbr_light(surface: PbrSurface, light: GpuLight, view_dir: vec3<f32>, world_po
     let f0 = mix(surface.specular_f0, surface.base_color.rgb, surface.metallic);
     let f90 = surface.specular_f90 + (1.0 - surface.specular_f90) * surface.metallic;
 
-    let d = distribution_ggx(n_dot_h, surface.roughness);
     let f = fresnel_schlick_color_f90(h_dot_v, f0, f90);
-    let g = geometry_smith(n_dot_v, n_dot_l, surface.roughness);
 
-    let numerator = d * f * g;
-    let denominator = 4.0 * n_dot_v * n_dot_l;
-    let specular = numerator / max(denominator, EPSILON);
+    // Specular microfacet term. Anisotropic materials (KHR_materials_anisotropy)
+    // stretch the highlight along the surface tangent frame via the Filament
+    // anisotropic GGX D + height-correlated Smith V; the visibility term folds
+    // in the 1/(4 NoV NoL) denominator, so no extra divide is applied. Isotropic
+    // materials keep `surface.anisotropy == 0` (the flag never wrote the field,
+    // or the tangent frame was degenerate) and take the standard Cook-Torrance
+    // path bit-for-bit.
+    var specular: vec3<f32>;
+    if (surface.anisotropy != 0.0) {
+        let alpha = surface.roughness * surface.roughness;
+        let at = max(alpha * (1.0 + surface.anisotropy), 1e-4);
+        let ab = max(alpha * (1.0 - surface.anisotropy), 1e-4);
+        let aniso_t = surface.aniso_t;
+        // aniso_t is unit-length and orthogonal to the normal, so {aniso_t,
+        // aniso_b, normal} is an orthonormal frame -- exactly what the Filament
+        // anisotropic lobe expects.
+        let aniso_b = cross(normal, aniso_t);
+        let da = d_ggx_anisotropic(at, ab, dot(aniso_t, half_vec), dot(aniso_b, half_vec), n_dot_h);
+        let va = v_smith_ggx_correlated_anisotropic(
+            at,
+            ab,
+            dot(aniso_t, view_dir),
+            dot(aniso_b, view_dir),
+            n_dot_v,
+            dot(aniso_t, light_dir),
+            dot(aniso_b, light_dir),
+            n_dot_l,
+        );
+        specular = da * va * f;
+    } else {
+        let d = distribution_ggx(n_dot_h, surface.roughness);
+        let g = geometry_smith(n_dot_v, n_dot_l, surface.roughness);
+        specular = d * f * g / max(4.0 * n_dot_v * n_dot_l, EPSILON);
+    }
 
     let ks = f;
     let kd = (vec3<f32>(1.0) - ks) * (1.0 - surface.metallic);

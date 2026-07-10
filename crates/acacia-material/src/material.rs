@@ -58,27 +58,37 @@ pub const PBR_TEXTURE_SHEEN_ROUGHNESS: u32 = 1 << 10;
 pub const PBR_TEXTURE_SPECULAR: u32 = 1 << 11;
 pub const PBR_TEXTURE_TRANSMISSION: u32 = 1 << 12;
 pub const PBR_TEXTURE_THICKNESS: u32 = 1 << 13;
+/// Anisotropy lobe texture-ready bit (slot 14): the KHR_materials_anisotropy
+/// direction/strength map (RG = tangent-space direction, B = strength
+/// multiplier). Lives in the same `texture_flags.x` word as the core slots
+/// above and MUST stay in lockstep with the mirrored `PBR_TEXTURE_ANISOTROPY`
+/// constant in `shaders/pbr/gbuffer.wgsl`. Shares the `ext_sampler` binding
+/// (26) with the specular/transmission/thickness slots.
+pub const PBR_TEXTURE_ANISOTROPY: u32 = 1 << 14;
 /// Number of GPU texture slots a PBR material binds. Core PBR uses 6
 /// (base, normal, metallic-roughness, occlusion, emissive, alpha); the
 /// clearcoat lobe adds 3 (strength, roughness, coat normal), the sheen lobe
-/// adds 2 (sheen color, sheen roughness) and the specular/transmission/volume
-/// lobes add 3 (specular, transmission, thickness) for 14 total. Slots 0-10
-/// each bind their own sampler; slots 11-13 share one sampler binding, so the
-/// material bind group uses 14 of the device's 16-sampled-textures-per-stage
-/// budget and 12 of its 16-samplers-per-stage budget. The transmissive forward
-/// pass adds one more sampled texture + sampler (the scene-color snapshot) in
-/// its own bind group, and the anisotropy lobe (B8) will take one more texture
-/// slot, landing exactly on the 16-texture limit.
-pub const PBR_TEXTURE_SLOT_COUNT: usize = 14;
+/// adds 2 (sheen color, sheen roughness), the specular/transmission/volume
+/// lobes add 3 (specular, transmission, thickness) and the anisotropy lobe adds
+/// 1 (direction/strength map) for 15 total. Slots 0-10 each bind their own
+/// sampler; slots 11-14 (specular, transmission, thickness, anisotropy) share
+/// one sampler binding, so the material bind group uses 15 of the device's
+/// 16-sampled-textures-per-stage budget and 12 of its 16-samplers-per-stage
+/// budget. The transmissive forward pass adds one more sampled texture +
+/// sampler (the scene-color snapshot) in its own bind group, landing at exactly
+/// 16 sampled textures + 13 samplers for that fragment stage.
+pub const PBR_TEXTURE_SLOT_COUNT: usize = 15;
 
 /// Material flag bits packed into the `texture_flags.y` word (the shader's
 /// material_flags slot). Bit 0 marks a double-sided material so the geometry
 /// shader flips the shading normal on back faces.
 ///
-/// The lobe bits below are reserved for upcoming forward material extension
-/// passes and are not set by any material yet. This list MUST stay in lockstep
-/// with the mirrored `MATERIAL_*` constants in `shaders/pbr/gbuffer.wgsl`
-/// (identical bit values).
+/// The lobe bits below drive the forward material extension passes (clearcoat,
+/// sheen, transmission, specular, anisotropy); each is set only when its
+/// parameters are authored, promoting an opaque draw from the deferred G-buffer
+/// to the forward path. Every lobe bit now has a live shader branch. This list
+/// MUST stay in lockstep with the mirrored `MATERIAL_*` constants in
+/// `shaders/pbr/gbuffer.wgsl` (identical bit values).
 pub const MATERIAL_FLAG_DOUBLE_SIDED: u32 = 1 << 0;
 pub const MATERIAL_FLAG_CLEARCOAT: u32 = 1 << 1;
 pub const MATERIAL_FLAG_SHEEN: u32 = 1 << 2;
@@ -211,12 +221,16 @@ pub struct MaterialTextureBindings {
     pub specular: TextureHandle,
     pub transmission: TextureHandle,
     pub thickness: TextureHandle,
+    /// Anisotropy lobe direction/strength map (slot 14): RG = tangent-space
+    /// direction, B = strength multiplier (KHR_materials_anisotropy). Resolves
+    /// to the base/white fallback when the material declares no such texture.
+    pub anisotropy: TextureHandle,
     /// Resolved GPU sampler per texture slot, indexed by PBR slot order
     /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
     /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal,
     /// 9=sheen_color, 10=sheen_roughness, 11=specular, 12=transmission,
-    /// 13=thickness). Slots 11-13 share one GPU sampler binding, so only
-    /// `samplers[11]` of the last three is bound.
+    /// 13=thickness, 14=anisotropy). Slots 11-14 share one GPU sampler binding,
+    /// so only `samplers[11]` of the last four is bound.
     pub samplers: [SamplerHandle; PBR_TEXTURE_SLOT_COUNT],
     pub ready_mask: u32,
     pub versions: [u64; PBR_TEXTURE_SLOT_COUNT],
@@ -343,12 +357,13 @@ pub struct MaterialGpuSignature {
     // Change-detection payload of the material's scalar parameters. PBR fills
     // all 16 texture/color/tiling/offset scalars, `uv_rotation`, the two
     // clearcoat scalars (coat strength + coat roughness), the four sheen
-    // scalars (sheen color RGB + sheen roughness), and the eleven
+    // scalars (sheen color RGB + sheen roughness), the eleven
     // specular/transmission/volume scalars (specular strength + specular color
     // RGB + transmission + thickness + ior + attenuation color RGB +
-    // attenuation distance) for 34 total, so this must stay >= that count or
-    // an edit to the last value would not rebuild the bind group.
-    pub values: [u32; 34],
+    // attenuation distance), and the two anisotropy scalars (strength +
+    // rotation) for 36 total, so this must stay >= that count or an edit to
+    // the last value would not rebuild the bind group.
+    pub values: [u32; 36],
 }
 
 impl MaterialGpuSignature {
@@ -408,7 +423,7 @@ impl MaterialGpuSignature {
             AlphaMode::Cutoff(cutoff) => (1, cutoff.to_bits()),
             AlphaMode::Blend => (2, 0),
         };
-        let mut packed = [0; 34];
+        let mut packed = [0; 36];
         for (index, value) in values.iter().take(packed.len()).enumerate() {
             packed[index] = value.to_bits();
         }
@@ -509,12 +524,18 @@ pub trait Material: Send + Sync + 'static {
     fn thickness_texture(&self) -> Option<&Handle<Image>> {
         None
     }
+    /// Anisotropy direction/strength texture (RG=direction vector, B=strength).
+    /// Only PBR materials with an authored anisotropy lobe expose this; every
+    /// other material leaves it `None`.
+    fn anisotropy_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
 
     /// Authored per-slot GPU samplers, indexed by PBR texture slot
     /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
     /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal,
     /// 9=sheen_color, 10=sheen_roughness, 11=specular, 12=transmission,
-    /// 13=thickness).
+    /// 13=thickness, 14=anisotropy).
     /// Defaults to the repeat+linear sampler for every slot; concrete
     /// materials override to expose per-slot authored samplers.
     fn texture_samplers(&self) -> [TextureSampler; PBR_TEXTURE_SLOT_COUNT] {

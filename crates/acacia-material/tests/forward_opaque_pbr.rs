@@ -13,8 +13,9 @@
 //!
 //!   3. GPU behaviour (Metal readback):
 //!      * the SAME lit sphere rendered deferred vs forced-forward (via the
-//!        reserved ANISOTROPY lobe bit, whose shader branch does not exist yet,
-//!        so both paths shade identical Cook-Torrance) scores MSSIM >= 0.98;
+//!        SPECULAR lobe bit at its neutral KHR defaults -- F0 0.04, f90 1.0,
+//!        the exact standard dielectric reflectance -- so both paths shade
+//!        identical Cook-Torrance) scores MSSIM >= 0.98;
 //!      * two overlapping spheres, one per path, occlude each other correctly
 //!        BOTH ways (deferred-in-front hides the forward draw behind it, and a
 //!        forward draw in front covers the deferred one), proving the forward
@@ -282,6 +283,49 @@ fn sheen_free_material_stays_deferred_byte_compatible() {
     assert_eq!(uniforms.texture_flags[1], 0);
     assert_eq!(uniforms.sheen_color, [0.0; 3]);
     assert_eq!(uniforms.sheen_roughness, 0.0);
+}
+
+/// Routing + uniform packing for an authored anisotropy material: the opaque
+/// draw promotes to FORWARD_PBR, the ANISOTROPY flag reaches the material_flags
+/// word, and the strength + rotation scalars land in the lobe block (filling
+/// the pair reserved by the earlier lobe commits).
+#[test]
+fn anisotropy_material_routes_forward_and_fills_uniforms() {
+    let material = PbrMaterial {
+        anisotropy_strength: 0.6,
+        anisotropy_rotation: 1.25,
+        lobe_flags: MATERIAL_FLAG_ANISOTROPY,
+        ..Default::default()
+    };
+    let info = material.pass_info();
+    assert!(info.passes.contains(MaterialPassMask::FORWARD_PBR));
+    assert!(!info.passes.contains(MaterialPassMask::GBUFFER));
+
+    let uniforms = material.to_uniforms();
+    assert_ne!(uniforms.texture_flags[1] & MATERIAL_FLAG_ANISOTROPY, 0);
+    assert_eq!(uniforms.anisotropy_strength, 0.6);
+    assert_eq!(uniforms.anisotropy_rotation, 1.25);
+}
+
+/// An isotropic material (anisotropy 0, no lobe flag) keeps the deferred
+/// G-buffer route with the anisotropy fields at rest and the lobe-flag word
+/// clear, so the deferred output stays byte-compatible and, even were the flag
+/// forced on, `pbr_light` keys the anisotropic branch on a non-zero strength.
+#[test]
+fn anisotropy_zero_material_stays_deferred_byte_compatible() {
+    let material = PbrMaterial {
+        anisotropy_strength: 0.0,
+        anisotropy_rotation: 0.0,
+        lobe_flags: 0,
+        ..Default::default()
+    };
+    let info = material.pass_info();
+    assert!(info.passes.contains(MaterialPassMask::GBUFFER));
+    assert!(!info.passes.contains(MaterialPassMask::FORWARD_PBR));
+    let uniforms = material.to_uniforms();
+    assert_eq!(uniforms.texture_flags[1], 0);
+    assert_eq!(uniforms.anisotropy_strength, 0.0);
+    assert_eq!(uniforms.anisotropy_rotation, 0.0);
 }
 
 // ---------------------------------------------------------------------------
@@ -742,10 +786,12 @@ fn project(world_pos: Vec3) -> (u32, u32) {
 }
 
 /// The lit-sphere material both SSIM renders share. No lobe parameters are
-/// authored; the forced-forward variant only flips the reserved ANISOTROPY
-/// flag bit, whose shader branch does not exist yet (specular gained a real,
-/// neutral-at-defaults branch in B7), so both paths shade the same
-/// Cook-Torrance BRDF.
+/// authored; the forced-forward variant only flips the SPECULAR flag bit to
+/// promote the draw onto the forward path. The specular lobe at its neutral
+/// KHR defaults (specular 1.0 / white, ior 1.5) resolves to F0 0.04 and f90
+/// 1.0 -- exactly the standard dielectric reflectance -- so both paths shade
+/// the same Cook-Torrance BRDF. (ANISOTROPY, which is a live stretch lobe as
+/// of B8, is deliberately not used as the neutral forward marker.)
 fn ssim_sphere_material(lobe_flags: u32) -> PbrMaterial {
     PbrMaterial {
         base_color: [0.75, 0.3, 0.2, 1.0],
@@ -778,7 +824,7 @@ fn forward_and_deferred_sphere_shading_match() {
     let forward = render_spheres(
         gpu,
         &[SphereSpec {
-            material: ssim_sphere_material(MATERIAL_FLAG_ANISOTROPY),
+            material: ssim_sphere_material(MATERIAL_FLAG_SPECULAR),
             position: Vec3::ZERO,
             route: Route::ForwardPbr,
         }],
@@ -1106,7 +1152,7 @@ fn deferred_front_occludes_forward_behind() {
                 route: Route::Deferred,
             },
             SphereSpec {
-                material: emissive_material([0.0, 0.0, 1.0], MATERIAL_FLAG_ANISOTROPY),
+                material: emissive_material([0.0, 0.0, 1.0], MATERIAL_FLAG_SPECULAR),
                 position: BACK_POS,
                 route: Route::ForwardPbr,
             },
@@ -1143,7 +1189,7 @@ fn forward_front_covers_deferred_behind() {
         gpu,
         &[
             SphereSpec {
-                material: emissive_material([0.0, 0.0, 1.0], MATERIAL_FLAG_ANISOTROPY),
+                material: emissive_material([0.0, 0.0, 1.0], MATERIAL_FLAG_SPECULAR),
                 position: FRONT_POS,
                 route: Route::ForwardPbr,
             },
@@ -1192,5 +1238,174 @@ fn empty_forward_pass_leaves_deferred_scene_byte_identical() {
     assert_eq!(
         without_pass, with_pass,
         "adding the empty forward_opaque_pbr pass must not change a deferred-only scene"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 3b. Anisotropic specular lobe (B8) GPU behaviour
+// ---------------------------------------------------------------------------
+
+/// A pure-metallic sphere whose only lit response is the specular lobe (no
+/// diffuse, no emissive, no ambient), so a luminance threshold isolates the
+/// specular highlight. The ANISOTROPY flag is set; a strength of 0 keeps
+/// `pbr_light` on the standard isotropic branch (round highlight) while a
+/// non-zero strength stretches it along the (rotated) surface tangent.
+fn aniso_sphere_material(strength: f32, rotation: f32) -> PbrMaterial {
+    PbrMaterial {
+        base_color: [0.85, 0.85, 0.85, 1.0],
+        metallic: 1.0,
+        roughness: 0.45,
+        anisotropy_strength: strength,
+        anisotropy_rotation: rotation,
+        lobe_flags: MATERIAL_FLAG_ANISOTROPY,
+        ..Default::default()
+    }
+}
+
+/// Bounding box (min_x, min_y, max_x, max_y inclusive) of the pixels whose
+/// Rec.709 luminance is at least `frac` of the image's peak luminance. Returns
+/// `None` when the image is entirely black.
+fn bright_bbox(pixels: &[u8], frac: f32) -> Option<(u32, u32, u32, u32)> {
+    let lum = |p: [u8; 3]| 0.2126 * p[0] as f32 + 0.7152 * p[1] as f32 + 0.0722 * p[2] as f32;
+    let mut peak = 0.0f32;
+    for y in 0..VIEW {
+        for x in 0..VIEW {
+            peak = peak.max(lum(rgb_at(pixels, x, y)));
+        }
+    }
+    if peak <= 0.0 {
+        return None;
+    }
+    let thresh = peak * frac;
+    let mut bbox: Option<(u32, u32, u32, u32)> = None;
+    for y in 0..VIEW {
+        for x in 0..VIEW {
+            if lum(rgb_at(pixels, x, y)) >= thresh {
+                bbox = Some(match bbox {
+                    None => (x, y, x, y),
+                    Some((minx, miny, maxx, maxy)) => {
+                        (minx.min(x), miny.min(y), maxx.max(x), maxy.max(y))
+                    }
+                });
+            }
+        }
+    }
+    bbox
+}
+
+/// Highlight extent as (width, height) in pixels from the thresholded bounding
+/// box, and the signed elongation `width / height` (> 1 = wider than tall).
+fn highlight_dims(pixels: &[u8]) -> (f32, f32) {
+    let (x0, y0, x1, y1) = bright_bbox(pixels, 0.5).expect("a specular highlight must be present");
+    ((x1 - x0 + 1) as f32, (y1 - y0 + 1) as f32)
+}
+
+/// A strongly anisotropic highlight is measurably more elongated than the
+/// isotropic one rendered from the same material with strength 0. Both share
+/// the forward path and every other parameter, so the only difference is the
+/// anisotropic GGX lobe stretching the highlight along the surface tangent.
+#[test]
+fn anisotropic_highlight_stretches_vs_isotropic() {
+    let Some(gpu) = try_init_gpu() else {
+        return;
+    };
+
+    let iso = render_spheres(
+        gpu,
+        &[SphereSpec {
+            material: aniso_sphere_material(0.0, 0.0),
+            position: Vec3::ZERO,
+            route: Route::ForwardPbr,
+        }],
+        true,
+    );
+    let aniso = render_spheres(
+        gpu,
+        &[SphereSpec {
+            material: aniso_sphere_material(0.9, 0.0),
+            position: Vec3::ZERO,
+            route: Route::ForwardPbr,
+        }],
+        true,
+    );
+
+    let (iw, ih) = highlight_dims(&iso);
+    let (aw, ah) = highlight_dims(&aniso);
+    // Elongation measured as the aspect ratio of the longer over the shorter
+    // side, so the assertion is agnostic to which screen axis the tangent maps
+    // onto.
+    let iso_elong = iw.max(ih) / iw.min(ih);
+    let aniso_elong = aw.max(ah) / aw.min(ah);
+    eprintln!(
+        "anisotropy stretch: iso bbox {iw}x{ih} (elong {iso_elong:.3}), \
+         aniso bbox {aw}x{ah} (elong {aniso_elong:.3})"
+    );
+    // The isotropic highlight is close to round; the anisotropic one is clearly
+    // stretched. A comfortable margin keeps the guard robust to the ~31px
+    // sphere's integer-pixel bounding-box quantization.
+    assert!(
+        iso_elong < 1.35,
+        "isotropic highlight should be roughly round (elong {iso_elong:.3})"
+    );
+    assert!(
+        aniso_elong > iso_elong + 0.4,
+        "anisotropic highlight ({aniso_elong:.3}) should be clearly more elongated \
+         than the isotropic one ({iso_elong:.3})"
+    );
+}
+
+/// Rotating the anisotropy direction by pi/2 swaps the stretch axis: whichever
+/// screen dimension the highlight was longer along at rotation 0, it becomes
+/// longer along the perpendicular dimension at rotation pi/2.
+#[test]
+fn anisotropy_rotation_swaps_stretch_axis() {
+    let Some(gpu) = try_init_gpu() else {
+        return;
+    };
+
+    let rot0 = render_spheres(
+        gpu,
+        &[SphereSpec {
+            material: aniso_sphere_material(0.9, 0.0),
+            position: Vec3::ZERO,
+            route: Route::ForwardPbr,
+        }],
+        true,
+    );
+    let rot90 = render_spheres(
+        gpu,
+        &[SphereSpec {
+            material: aniso_sphere_material(0.9, std::f32::consts::FRAC_PI_2),
+            position: Vec3::ZERO,
+            route: Route::ForwardPbr,
+        }],
+        true,
+    );
+
+    let (w0, h0) = highlight_dims(&rot0);
+    let (w90, h90) = highlight_dims(&rot90);
+    // Signed aspect (width / height): > 1 means the highlight is wider than
+    // tall. A pi/2 rotation must flip which side of 1.0 the aspect lands on.
+    let aspect0 = w0 / h0;
+    let aspect90 = w90 / h90;
+    eprintln!(
+        "anisotropy rotation: rot0 bbox {w0}x{h0} (aspect {aspect0:.3}), \
+         rot90 bbox {w90}x{h90} (aspect {aspect90:.3})"
+    );
+    // Both must be visibly elongated (not near-square, which would make the
+    // axis ambiguous).
+    assert!(
+        (aspect0 - 1.0).abs() > 0.25,
+        "rot0 highlight should be clearly elongated (aspect {aspect0:.3})"
+    );
+    assert!(
+        (aspect90 - 1.0).abs() > 0.25,
+        "rot90 highlight should be clearly elongated (aspect {aspect90:.3})"
+    );
+    // The stretch axis swaps: the aspect crosses 1.0 between the two rotations.
+    assert!(
+        (aspect0 > 1.0) != (aspect90 > 1.0),
+        "pi/2 rotation must swap the stretch axis: rot0 aspect {aspect0:.3}, \
+         rot90 aspect {aspect90:.3}"
     );
 }

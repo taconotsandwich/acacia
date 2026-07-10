@@ -108,6 +108,19 @@ pub struct PbrMaterial {
     pub thickness_texture: Option<Handle<Image>>,
     pub attenuation_color: [f32; 3],
     pub attenuation_distance: f32,
+    /// Anisotropy extension (glTF `KHR_materials_anisotropy`, Filament
+    /// convention): `anisotropy_strength` in [-1, 1] stretches the specular
+    /// highlight along the surface tangent frame (0 = isotropic; positive
+    /// stretches along the tangent, negative along the bitangent).
+    /// `anisotropy_rotation` (radians) rotates the anisotropy direction within
+    /// the tangent plane. `anisotropy_texture` supplies a per-texel direction
+    /// (RG) and strength multiplier (B). Authoring a non-zero strength or a
+    /// texture sets `MATERIAL_FLAG_ANISOTROPY` in `lobe_flags`, routing the
+    /// opaque draw to the forward-extended path; a rotation alone (strength 0,
+    /// no texture) stays isotropic and keeps deferred routing.
+    pub anisotropy_strength: f32,
+    pub anisotropy_rotation: f32,
+    pub anisotropy_texture: Option<Handle<Image>>,
     /// Active material-extension lobe bits (subset of `MATERIAL_LOBE_FLAGS`).
     /// Zero for a plain metallic-roughness material, which keeps the deferred
     /// G-buffer routing and byte-identical output. Any lobe bit set here routes
@@ -195,6 +208,9 @@ impl Material for PbrMaterial {
     fn thickness_texture(&self) -> Option<&Handle<Image>> {
         self.thickness_texture.as_ref()
     }
+    fn anisotropy_texture(&self) -> Option<&Handle<Image>> {
+        self.anisotropy_texture.as_ref()
+    }
     fn texture_samplers(&self) -> [TextureSampler; PBR_TEXTURE_SLOT_COUNT] {
         self.samplers
     }
@@ -255,6 +271,8 @@ impl Material for PbrMaterial {
                 self.attenuation_color[1],
                 self.attenuation_color[2],
                 self.attenuation_distance,
+                self.anisotropy_strength,
+                self.anisotropy_rotation,
             ],
         )
     }
@@ -311,6 +329,8 @@ impl Material for PbrMaterial {
                 self.attenuation_color[1],
                 self.attenuation_color[2],
                 self.attenuation_distance,
+                self.anisotropy_strength,
+                self.anisotropy_rotation,
             ],
         )
     }
@@ -353,6 +373,7 @@ impl Material for PbrMaterial {
             None, // specular
             None, // transmission
             None, // thickness
+            None, // anisotropy
         ))
     }
     fn create_gpu_bind_group_with_textures(
@@ -389,6 +410,7 @@ impl Material for PbrMaterial {
             Some(texture_bindings.specular),
             Some(texture_bindings.transmission),
             Some(texture_bindings.thickness),
+            Some(texture_bindings.anisotropy),
         ))
     }
 }
@@ -434,6 +456,9 @@ impl Default for PbrMaterial {
             thickness_texture: None,
             attenuation_color: [1.0, 1.0, 1.0],
             attenuation_distance: 0.0,
+            anisotropy_strength: 0.0,
+            anisotropy_rotation: 0.0,
+            anisotropy_texture: None,
             lobe_flags: 0,
             samplers: [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT],
         }
@@ -468,8 +493,8 @@ pub struct PbrMaterialUniforms {
     // specular, anisotropy) consume. `fs_main` (deferred G-buffer) never reads
     // past `texture_flags`, so filling these leaves the deferred output
     // byte-identical. The lobe shader branches that consume them are gated on
-    // the `texture_flags.y` lobe bits; only anisotropy (B8) is still a
-    // reserved zero.
+    // the `texture_flags.y` lobe bits, so authored-neutral values here never
+    // change the shading of materials without the corresponding lobe.
     //
     // slot 6: clearcoat + anisotropy scalars.
     pub clearcoat_factor: f32,
@@ -534,8 +559,13 @@ impl PbrMaterial {
             // the deferred G-buffer output is byte-identical.
             clearcoat_factor: self.clearcoat,
             clearcoat_roughness: self.clearcoat_roughness,
-            anisotropy_strength: 0.0,
-            anisotropy_rotation: 0.0,
+            // Anisotropy lobe scalars: the highlight-stretch strength (in
+            // [-1, 1]) and in-plane rotation the forward BRDF reads when
+            // `MATERIAL_FLAG_ANISOTROPY` is set. Strength is 0.0 for a plain
+            // material, so the reserved block stays all-zero and the deferred
+            // G-buffer output is byte-identical.
+            anisotropy_strength: self.anisotropy_strength,
+            anisotropy_rotation: self.anisotropy_rotation,
             // Sheen lobe scalars: the sheen tint and sheen roughness the forward
             // BRDF reads when `MATERIAL_FLAG_SHEEN` is set. The tint is black for
             // a plain material, so the reserved block stays all-zero and the
@@ -617,16 +647,17 @@ impl PbrMaterial {
     /// binding 23 = specular texture (F0 color RGB, strength A) (optional)
     /// binding 24 = transmission texture (optional)
     /// binding 25 = thickness texture (optional)
-    /// binding 26 = shared sampler for the specular/transmission/thickness slots
+    /// binding 26 = shared sampler for the specular/transmission/thickness/anisotropy slots
+    /// binding 27 = anisotropy direction/strength texture (optional)
     ///
-    /// 14 sampled textures + 12 samplers total. Slots 11-13 (specular,
-    /// transmission, thickness) share the single sampler at binding 26 to
-    /// conserve the device's 16-samplers-per-stage budget; nothing authors
+    /// 15 sampled textures + 12 samplers total. Slots 11-14 (specular,
+    /// transmission, thickness, anisotropy) share the single sampler at binding
+    /// 26 to conserve the device's 16-samplers-per-stage budget; nothing authors
     /// per-slot samplers for those maps, so they always resolve to the same
     /// default (repeat + linear) sampler anyway. The forward transmissive pass
     /// binds one more texture + sampler (the scene-color snapshot in its own
-    /// group), landing at 15/13 per fragment stage, and the anisotropy lobe
-    /// (B8) will add one more texture slot for exactly 16.
+    /// group), landing at exactly 16 sampled textures + 13 samplers for that
+    /// fragment stage.
     pub fn bind_group_layout(
         gpu: &GpuDevice,
         bind_groups: &mut BindGroupStore,
@@ -878,11 +909,22 @@ impl PbrMaterial {
                         },
                         count: None,
                     },
-                    // binding 26: shared specular/transmission/thickness sampler
+                    // binding 26: shared specular/transmission/thickness/anisotropy sampler
                     wgpu::BindGroupLayoutEntry {
                         binding: 26,
                         visibility: wgpu::ShaderStages::FRAGMENT,
                         ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                    // binding 27: anisotropy direction/strength texture
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 27,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
                         count: None,
                     },
                 ],
@@ -964,6 +1006,7 @@ impl PbrMaterial {
             None, // specular
             None, // transmission
             None, // thickness
+            None, // anisotropy
         )
     }
 
@@ -994,6 +1037,7 @@ impl PbrMaterial {
         specular_texture: Option<TextureHandle>,
         transmission_texture: Option<TextureHandle>,
         thickness_texture: Option<TextureHandle>,
+        anisotropy_texture: Option<TextureHandle>,
     ) -> (BufferHandle, BindGroupHandle) {
         let data = bytemuck::bytes_of(uniforms);
         let buffer = buffers.create_init(gpu, "pbr_material", data, wgpu::BufferUsages::UNIFORM);
@@ -1011,6 +1055,7 @@ impl PbrMaterial {
         let specular_tex = specular_texture.unwrap_or(albedo_texture);
         let transmission_tex = transmission_texture.unwrap_or(albedo_texture);
         let thickness_tex = thickness_texture.unwrap_or(albedo_texture);
+        let anisotropy_tex = anisotropy_texture.unwrap_or(albedo_texture);
 
         let bind_group = bind_groups
             .create_group(
@@ -1121,13 +1166,17 @@ impl PbrMaterial {
                         binding: 25,
                         handle: thickness_tex,
                     },
-                    // Shared sampler for slots 11-13. Nothing authors per-slot
-                    // samplers for these maps, so samplers_per_slot[11..14] are
+                    // Shared sampler for slots 11-14. Nothing authors per-slot
+                    // samplers for these maps, so samplers_per_slot[11..15] are
                     // always the same cached default handle; binding slot 11's
                     // is representative.
                     BindGroupEntry::Sampler {
                         binding: 26,
                         handle: samplers_per_slot[11],
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 27,
+                        handle: anisotropy_tex,
                     },
                 ],
                 buffers,
@@ -1369,8 +1418,8 @@ impl PbrPipelineRes {
         // pipeline): the mip-pyramided opaque scene texture + trilinear
         // sampler + SceneColorParams uniform, all fragment-stage. This is the
         // transmissive fragment stage's only addition over the forward
-        // budget: 15 sampled textures + 13 samplers total (material group is
-        // 14 + 12), leaving exactly one texture slot for B8 anisotropy.
+        // budget: 16 sampled textures + 13 samplers total (material group is
+        // 15 + 12), landing at exactly the device's 16-sampled-textures limit.
         let scene_color_bg_layout =
             gpu.device()
                 .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
