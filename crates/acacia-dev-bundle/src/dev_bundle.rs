@@ -8,6 +8,8 @@ mod dotnet;
 mod file_ops;
 #[path = "dev_bundle/options.rs"]
 mod options;
+#[path = "dev_bundle/package.rs"]
+mod package;
 #[path = "dev_bundle/plan.rs"]
 mod plan;
 #[path = "dev_bundle/process.rs"]
@@ -23,9 +25,25 @@ use cargo::{binary_name, build_bundle_bins, cargo_target_dir};
 use dotnet::{build_dotnet, clean_dotnet};
 use file_ops::remove_dir_if_exists;
 use options::{print_build_bundle_help, BuildBundleOptions, DesktopTargetPlatform};
+use package::{package_macos_app, package_tarball, MacosPackageOptions};
 use plan::prepare_bundle_plan;
 use process::{require_tool_in_path, run_status};
 use stage::{stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle};
+
+/// What a staging pass produced, so the optional packaging pass knows whether to
+/// build a signed DMG (a macOS `.app`) or a `.tar.gz` (any directory tree).
+enum StagedBundle {
+    MacosApp(PathBuf),
+    Tree(PathBuf),
+}
+
+impl StagedBundle {
+    fn path(&self) -> &std::path::Path {
+        match self {
+            Self::MacosApp(path) | Self::Tree(path) => path,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum HostPlatform {
@@ -130,7 +148,7 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
 
     let profile_dir = cargo_target_dir(&root).join(profile);
     let cli_bin = profile_dir.join(binary_name("acacia"));
-    if requires_headed_app(&plan.artifacts) {
+    let staged = if requires_headed_app(&plan.artifacts) {
         let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
         let launcher_bin = profile_dir.join(binary_name("acacia-launcher"));
         match target {
@@ -145,7 +163,7 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
                     &plan.manifest_path,
                     &plan.artifacts,
                 )?;
-                println!("bundle: {}", app_dir.display());
+                StagedBundle::MacosApp(app_dir)
             }
             target if target.is_linux() => {
                 let bundle_dir = target_bundle_dir(&root, target);
@@ -159,14 +177,30 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
                     &plan.manifest_path,
                     &plan.artifacts,
                 )?;
-                println!("bundle: {}", bundle_dir.display());
+                StagedBundle::Tree(bundle_dir)
             }
             _ => unreachable!("target was validated before staging"),
         }
     } else {
         let bundle_dir = target_bundle_dir(&root, target);
         stage_cli_bundle(&root, &bundle_dir, &cli_bin, dotnet_config, &plan.artifacts)?;
-        println!("bundle: {}", bundle_dir.display());
+        StagedBundle::Tree(bundle_dir)
+    };
+    println!("bundle: {}", staged.path().display());
+
+    if options.package {
+        let artifact = match &staged {
+            StagedBundle::MacosApp(app) => package_macos_app(
+                &root,
+                app,
+                &MacosPackageOptions {
+                    signing_identity: options.signing_identity(),
+                    notarize_profile: options.notarize_profile.as_deref(),
+                },
+            )?,
+            StagedBundle::Tree(bundle_dir) => package_tarball(&root, bundle_dir, target)?,
+        };
+        println!("package: {}", artifact.display());
     }
     Ok(())
 }
@@ -258,6 +292,35 @@ mod tests {
             options.target_platform,
             Some(DesktopTargetPlatform::SteamOs)
         );
+    }
+
+    #[test]
+    fn build_bundle_options_default_to_staging_only_no_packaging() {
+        let options = BuildBundleOptions::parse(Vec::new()).unwrap();
+
+        assert!(!options.package);
+        assert_eq!(options.signing_identity, None);
+        assert_eq!(options.notarize_profile, None);
+        // With no identity, packaging falls back to ad-hoc signing.
+        assert_eq!(options.signing_identity(), "-");
+    }
+
+    #[test]
+    fn build_bundle_options_parse_packaging_flags() {
+        let options = BuildBundleOptions::parse(vec![
+            "--package".to_string(),
+            "--signing-identity".to_string(),
+            "Developer ID Application: Acacia".to_string(),
+            "--notarize-profile=acacia-notary".to_string(),
+        ])
+        .unwrap();
+
+        assert!(options.package);
+        assert_eq!(
+            options.signing_identity(),
+            "Developer ID Application: Acacia"
+        );
+        assert_eq!(options.notarize_profile.as_deref(), Some("acacia-notary"));
     }
 
     #[test]

@@ -39,6 +39,9 @@ pub(super) struct BuildBundleOptions {
     pub(super) release: bool,
     pub(super) engine_profile: String,
     pub(super) target_platform: Option<DesktopTargetPlatform>,
+    pub(super) package: bool,
+    pub(super) signing_identity: Option<String>,
+    pub(super) notarize_profile: Option<String>,
     pub(super) help: bool,
 }
 
@@ -49,12 +52,22 @@ impl Default for BuildBundleOptions {
             release: false,
             engine_profile: "full".to_string(),
             target_platform: None,
+            package: false,
+            signing_identity: None,
+            notarize_profile: None,
             help: false,
         }
     }
 }
 
 impl BuildBundleOptions {
+    /// The codesign identity to sign the packaged macOS bundle with. When no
+    /// `--signing-identity` is given, packaging falls back to ad-hoc signing
+    /// (`-`), a fully exercised path that needs no Developer ID.
+    pub(super) fn signing_identity(&self) -> &str {
+        self.signing_identity.as_deref().unwrap_or("-")
+    }
+
     pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
         let mut options = Self::default();
         let mut index = 0;
@@ -63,7 +76,30 @@ impl BuildBundleOptions {
             match arg.as_str() {
                 "--clean" => options.clean = true,
                 "--release" => options.release = true,
+                "--package" => options.package = true,
                 "-h" | "--help" | "help" => options.help = true,
+                "--signing-identity" => {
+                    index += 1;
+                    let value = args
+                        .get(index)
+                        .ok_or_else(|| "--signing-identity requires a value".to_string())?;
+                    options.signing_identity = Some(value.clone());
+                }
+                value if value.starts_with("--signing-identity=") => {
+                    options.signing_identity =
+                        Some(value["--signing-identity=".len()..].to_string());
+                }
+                "--notarize-profile" => {
+                    index += 1;
+                    let value = args
+                        .get(index)
+                        .ok_or_else(|| "--notarize-profile requires a value".to_string())?;
+                    options.notarize_profile = Some(value.clone());
+                }
+                value if value.starts_with("--notarize-profile=") => {
+                    options.notarize_profile =
+                        Some(value["--notarize-profile=".len()..].to_string());
+                }
                 "--engine-profile" => {
                     index += 1;
                     let value = args
@@ -117,5 +153,17 @@ pub(super) fn print_build_bundle_help() {
     println!("  --release                       Build release artifacts.");
     println!("  --target-platform <platform>    fedora, steamos, ubuntu, or macos. Required.");
     println!("  --engine-profile <profile>      Built-in profile id or TOML profile path. Defaults to full.");
+    println!();
+    println!("Packaging (staging-only by default):");
+    println!(
+        "  --package                       After staging, produce the distributable artifact:"
+    );
+    println!(
+        "                                  a signed .app in a DMG on macOS, a .tar.gz elsewhere."
+    );
+    println!("  --signing-identity <id>         codesign identity for the macOS package.");
+    println!("                                  Defaults to ad-hoc signing (-) when omitted.");
+    println!("  --notarize-profile <profile>    notarytool keychain profile. When set, the DMG is");
+    println!("                                  submitted for notarization and stapled; skipped otherwise.");
     println!("  -h, --help                      Show this help.");
 }

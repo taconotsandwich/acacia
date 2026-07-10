@@ -82,7 +82,7 @@ pub(super) fn stage_macos_acacia_bundle(
     )?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     stage_sample_templates(root, &resources_dir)?;
-    write_text_file(&app_dir.join("Contents/Info.plist"), BUNDLE_INFO_PLIST)?;
+    write_text_file(&app_dir.join("Contents/Info.plist"), &bundle_info_plist())?;
     write_text_file(&app_dir.join("Contents/PkgInfo"), "APPL????\n")
 }
 
@@ -157,7 +157,16 @@ pub(super) fn stage_cli_bundle(
     stage_sample_templates(root, &resources_dir)
 }
 
-const BUNDLE_INFO_PLIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+/// The product marketing version, the single source of truth shared by the
+/// bundle's `CFBundleShortVersionString` and the packaged artifact names
+/// (`acacia-<version>-macos.dmg`, `acacia-<version>-<platform>.tar.gz`).
+pub(super) const BUNDLE_SHORT_VERSION: &str = "0.1.0";
+/// The build (technical) version, the bundle's `CFBundleVersion`.
+const BUNDLE_VERSION: &str = "1";
+
+fn bundle_info_plist() -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -172,9 +181,9 @@ const BUNDLE_INFO_PLIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.0</string>
+	<string>{BUNDLE_SHORT_VERSION}</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>{BUNDLE_VERSION}</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>NSDesktopFolderUsageDescription</key>
@@ -187,4 +196,6 @@ const BUNDLE_INFO_PLIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 	<string>Acacia opens and manages local project folders.</string>
 </dict>
 </plist>
-"#;
+"#
+    )
+}
