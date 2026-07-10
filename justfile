@@ -98,9 +98,14 @@ _install-profile platform prefix:
                 exit 1; \
             fi; \
             mkdir -p "$install_root" "$bin_dir"; \
+            legacy_link="$bin_dir/acacia-editor"; \
+            legacy_target="$(readlink "$legacy_link" 2>/dev/null || true)"; \
+            if [ "$legacy_target" = "$install_dir/bin/acacia-editor" ]; then \
+                rm -f "$legacy_link"; \
+            fi; \
             rm -rf "$install_dir"; \
-            cp -a "$bundle" "$install_dir"; \
-            for name in acacia acacia-editor acacia-launcher acacia-editor-shell; do \
+            cp -aL "$bundle" "$install_dir"; \
+            for name in acacia acacia-launcher acacia-editor-shell; do \
                 if [ -e "$install_dir/bin/$name" ]; then \
                     ln -sfn "$install_dir/bin/$name" "$bin_dir/$name"; \
                 fi; \
@@ -120,7 +125,7 @@ _install-profile platform prefix:
             fi; \
             mkdir -p "$install_root"; \
             rm -rf "$install_dir"; \
-            cp -a "$app" "$install_dir"; \
+            cp -aL "$app" "$install_dir"; \
             echo "installed $install_dir"; \
             ;; \
         *) \

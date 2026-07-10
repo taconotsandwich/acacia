@@ -109,6 +109,8 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
     })?;
     let platform = HostPlatform::detect()?;
     platform.validate_target(target)?;
+    let headed = requires_headed_app(&plan.artifacts);
+    validate_packaging_options(&options, platform, headed)?;
     let app_dir = root.join("target/dev-app/acacia.app");
 
     if options.clean {
@@ -148,7 +150,8 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
 
     let profile_dir = cargo_target_dir(&root).join(profile);
     let cli_bin = profile_dir.join(binary_name("acacia"));
-    let staged = if requires_headed_app(&plan.artifacts) {
+    remove_alternate_macos_stage(&root, &app_dir, target, headed)?;
+    let staged = if headed {
         let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
         let launcher_bin = profile_dir.join(binary_name("acacia-launcher"));
         match target {
@@ -208,6 +211,50 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
 fn target_bundle_dir(root: &std::path::Path, target: DesktopTargetPlatform) -> PathBuf {
     root.join("target/dev-bundle")
         .join(format!("acacia-{}", target.id()))
+}
+
+fn remove_alternate_macos_stage(
+    root: &std::path::Path,
+    app_dir: &std::path::Path,
+    target: DesktopTargetPlatform,
+    headed: bool,
+) -> Result<(), String> {
+    if target != DesktopTargetPlatform::MacOs {
+        return Ok(());
+    }
+    if headed {
+        remove_dir_if_exists(&target_bundle_dir(root, target))
+    } else {
+        remove_dir_if_exists(app_dir)
+    }
+}
+
+fn validate_packaging_options(
+    options: &BuildBundleOptions,
+    platform: HostPlatform,
+    headed: bool,
+) -> Result<(), String> {
+    let has_macos_options =
+        options.signing_identity.is_some() || options.notarize_profile.is_some();
+    if has_macos_options && !options.package {
+        return Err("--signing-identity and --notarize-profile require --package".to_string());
+    }
+    if options.package && platform == HostPlatform::MacOs && !headed {
+        return Err(
+            "--package is not supported for headless macOS bundles; stage without --package or build a headed .app"
+                .to_string(),
+        );
+    }
+    if has_macos_options && platform != HostPlatform::MacOs {
+        return Err(
+            "--signing-identity and --notarize-profile are only valid for headed macOS .app packages"
+                .to_string(),
+        );
+    }
+    if options.notarize_profile.is_some() && options.signing_identity() == "-" {
+        return Err("--notarize-profile requires a non-ad-hoc --signing-identity".to_string());
+    }
+    Ok(())
 }
 
 fn requires_dotnet(artifacts: &[BundleArtifact]) -> bool {
@@ -316,11 +363,92 @@ mod tests {
         .unwrap();
 
         assert!(options.package);
+        assert!(
+            options.release,
+            "packaging must always use release artifacts"
+        );
         assert_eq!(
             options.signing_identity(),
             "Developer ID Application: Acacia"
         );
         assert_eq!(options.notarize_profile.as_deref(), Some("acacia-notary"));
+    }
+
+    #[test]
+    fn packaging_options_reject_ignored_signing_flags() {
+        let without_package = BuildBundleOptions::parse(vec![
+            "--signing-identity=Developer ID Application: Acacia".to_string(),
+        ])
+        .unwrap();
+        assert!(
+            validate_packaging_options(&without_package, HostPlatform::MacOs, true)
+                .unwrap_err()
+                .contains("require --package")
+        );
+
+        let linux = BuildBundleOptions::parse(vec![
+            "--package".to_string(),
+            "--signing-identity=Developer ID Application: Acacia".to_string(),
+        ])
+        .unwrap();
+        assert!(
+            validate_packaging_options(&linux, HostPlatform::Linux, true)
+                .unwrap_err()
+                .contains("only valid for headed macOS")
+        );
+    }
+
+    #[test]
+    fn packaging_options_reject_unsupported_macos_headless_package() {
+        let options = BuildBundleOptions::parse(vec!["--package".to_string()]).unwrap();
+
+        assert!(
+            validate_packaging_options(&options, HostPlatform::MacOs, false)
+                .unwrap_err()
+                .contains("not supported for headless macOS")
+        );
+    }
+
+    #[test]
+    fn packaging_options_require_real_identity_for_notarization() {
+        let options = BuildBundleOptions::parse(vec![
+            "--package".to_string(),
+            "--notarize-profile=acacia-notary".to_string(),
+        ])
+        .unwrap();
+
+        assert!(
+            validate_packaging_options(&options, HostPlatform::MacOs, true)
+                .unwrap_err()
+                .contains("non-ad-hoc --signing-identity")
+        );
+    }
+
+    #[test]
+    fn packaging_options_accept_supported_targets() {
+        let options = BuildBundleOptions::parse(vec!["--package".to_string()]).unwrap();
+
+        validate_packaging_options(&options, HostPlatform::MacOs, true).unwrap();
+        validate_packaging_options(&options, HostPlatform::Linux, false).unwrap();
+    }
+
+    #[test]
+    fn macos_profile_transition_removes_the_alternate_stage_shape() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let app_dir = root.join("target/dev-app/acacia.app");
+        let tree_dir = target_bundle_dir(root, DesktopTargetPlatform::MacOs);
+        std::fs::create_dir_all(&app_dir).unwrap();
+        std::fs::create_dir_all(&tree_dir).unwrap();
+
+        remove_alternate_macos_stage(root, &app_dir, DesktopTargetPlatform::MacOs, true).unwrap();
+        assert!(app_dir.is_dir());
+        assert!(!tree_dir.exists());
+
+        std::fs::create_dir_all(&tree_dir).unwrap();
+        remove_alternate_macos_stage(root, &app_dir, DesktopTargetPlatform::MacOs, false).unwrap();
+        assert!(!app_dir.exists());
+        assert!(tree_dir.is_dir());
     }
 
     #[test]
@@ -489,6 +617,14 @@ mod tests {
         let manifest_path = root.join("editor-package-build.json");
         std::fs::write(&manifest_path, b"{}").unwrap();
         let app_dir = root.join("target/dev-app/acacia.app");
+        let stale_macos_dir = app_dir.join("Contents/MacOS");
+        std::fs::create_dir_all(&stale_macos_dir).unwrap();
+        std::fs::write(stale_macos_dir.join("acacia-editor"), b"OLD-DISPATCHER").unwrap();
+        std::fs::write(
+            stale_macos_dir.join("acacia-launcher-bin"),
+            b"OLD-WRAPPER-TARGET",
+        )
+        .unwrap();
 
         stage_macos_acacia_bundle(
             root,
@@ -582,6 +718,9 @@ mod tests {
         let manifest_path = root.join("editor-package-build.json");
         std::fs::write(&manifest_path, b"{}").unwrap();
         let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
+        let stale_bin = bundle_dir.join("bin");
+        std::fs::create_dir_all(&stale_bin).unwrap();
+        std::fs::write(stale_bin.join("acacia-editor"), b"OLD-DISPATCHER").unwrap();
 
         stage_linux_acacia_bundle(
             root,
@@ -740,9 +879,10 @@ mod tests {
     }
 
     /// CLI-staging invariant, staging layer (headless profile, both platforms):
-    /// the headless `stage_cli_bundle` path always stages the full CLI as
-    /// `bin/acacia` and stages no editor, launcher, or dispatcher artifacts and
-    /// no macOS `.app` — the headless bundle is CLI-only by construction.
+    /// the headless `stage_cli_bundle` path always stages a build-capable CLI as
+    /// `bin/acacia` and stages no editor, launcher, dispatcher, or stale headed
+    /// manifest artifacts. This also exercises an incremental full-to-headless
+    /// transition without `--clean`.
     #[cfg(unix)]
     #[test]
     fn headless_profile_bundle_stages_the_cli_and_no_editor_artifacts() {
@@ -754,6 +894,23 @@ mod tests {
         std::fs::write(&cli_bin, b"CLI").unwrap();
         std::fs::create_dir_all(root.join("samples")).unwrap();
         let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
+        let stale_bin = bundle_dir.join("bin");
+        let stale_resources = bundle_dir.join("resources");
+        std::fs::create_dir_all(&stale_bin).unwrap();
+        std::fs::create_dir_all(&stale_resources).unwrap();
+        for stale in ["acacia-launcher", "acacia-editor-shell", "acacia-editor"] {
+            std::fs::write(stale_bin.join(stale), b"STALE-HEADED-ARTIFACT").unwrap();
+        }
+        std::fs::write(
+            stale_bin.join("editor-package-build.json"),
+            b"STALE-MANIFEST",
+        )
+        .unwrap();
+        std::fs::write(
+            stale_resources.join("editor-package-build.json"),
+            b"STALE-MANIFEST",
+        )
+        .unwrap();
 
         stage_cli_bundle(root, &bundle_dir, &cli_bin, "Debug", &[BundleArtifact::Cli]).unwrap();
 
@@ -775,6 +932,10 @@ mod tests {
                 "the headless bundle must not stage the `{absent}` artifact"
             );
         }
+        assert!(!staged_bin.join("editor-package-build.json").exists());
+        assert!(!bundle_dir
+            .join("resources/editor-package-build.json")
+            .exists());
         assert!(
             !root.join("target/dev-app/acacia.app").exists(),
             "the headless bundle must not produce a macOS .app"

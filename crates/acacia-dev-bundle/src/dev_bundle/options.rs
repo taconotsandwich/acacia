@@ -126,6 +126,9 @@ impl BuildBundleOptions {
             }
             index += 1;
         }
+        if options.package {
+            options.release = true;
+        }
         Ok(options)
     }
 }
@@ -150,20 +153,24 @@ pub(super) fn print_build_bundle_help() {
     println!();
     println!("Options:");
     println!("  --clean                         Clean bundle build artifacts before building.");
-    println!("  --release                       Build release artifacts.");
+    println!("  --release                       Build release artifacts (implied by --package).");
     println!("  --target-platform <platform>    fedora, steamos, ubuntu, or macos. Required.");
     println!("  --engine-profile <profile>      Built-in profile id or TOML profile path. Defaults to full.");
     println!();
     println!("Packaging (staging-only by default):");
     println!(
-        "  --package                       After staging, produce the distributable artifact:"
+        "  --package                       Build release artifacts, then produce the distributable:"
     );
     println!(
         "                                  a signed .app in a DMG on macOS, a .tar.gz elsewhere."
     );
-    println!("  --signing-identity <id>         codesign identity for the macOS package.");
+    println!("                                  Headless macOS packaging is not supported.");
+    println!("  --signing-identity <id>         codesign identity for a headed macOS package.");
     println!("                                  Defaults to ad-hoc signing (-) when omitted.");
     println!("  --notarize-profile <profile>    notarytool keychain profile. When set, the DMG is");
-    println!("                                  submitted for notarization and stapled; skipped otherwise.");
+    println!(
+        "                                  submitted for notarization and stapled; requires a"
+    );
+    println!("                                  non-ad-hoc signing identity.");
     println!("  -h, --help                      Show this help.");
 }

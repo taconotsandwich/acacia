@@ -102,6 +102,16 @@ pub(super) fn package_macos_app(
         codesign(root, options, Some(&entitlements), macho)?;
     }
     codesign(root, options, Some(&entitlements), &signed_app)?;
+    run_status(
+        root,
+        "codesign",
+        &[
+            "--verify".to_string(),
+            "--deep".to_string(),
+            "--strict".to_string(),
+            signed_app.display().to_string(),
+        ],
+    )?;
 
     // A drag-to-install `/Applications` affordance, the standard DMG layout.
     symlink_applications(&dmg_root.join("Applications"))?;
@@ -128,6 +138,20 @@ pub(super) fn package_macos_app(
     // Sign the DMG itself so Gatekeeper trusts the container, not just its
     // payload. A DMG is not code, so it takes neither runtime nor entitlements.
     codesign(root, options, None, &dmg)?;
+    run_status(
+        root,
+        "codesign",
+        &[
+            "--verify".to_string(),
+            "--strict".to_string(),
+            dmg.display().to_string(),
+        ],
+    )?;
+    run_status(
+        root,
+        "hdiutil",
+        &["verify".to_string(), dmg.display().to_string()],
+    )?;
 
     notarize(root, options, &dmg)?;
 
@@ -235,6 +259,15 @@ fn notarize(root: &Path, options: &MacosPackageOptions, dmg: &Path) -> Result<()
             dmg.display().to_string(),
         ],
     )?;
+    run_status(
+        root,
+        "xcrun",
+        &[
+            "stapler".to_string(),
+            "validate".to_string(),
+            dmg.display().to_string(),
+        ],
+    )?;
     println!("notarized: {}", dmg.display());
     Ok(())
 }
@@ -280,6 +313,8 @@ fn is_macho_magic(magic: [u8; 4]) -> bool {
         | [0xFE, 0xED, 0xFA, 0xCF] | [0xCF, 0xFA, 0xED, 0xFE]
         // FAT_MAGIC / FAT_CIGAM (universal, both byte orders).
         | [0xCA, 0xFE, 0xBA, 0xBE] | [0xBE, 0xBA, 0xFE, 0xCA]
+        // FAT_MAGIC_64 / FAT_CIGAM_64 (64-bit universal headers).
+        | [0xCA, 0xFE, 0xBA, 0xBF] | [0xBF, 0xBA, 0xFE, 0xCA]
     )
 }
 
@@ -307,6 +342,7 @@ mod tests {
         // binary (FAT_MAGIC) are Mach-O.
         assert!(is_macho_magic([0xCF, 0xFA, 0xED, 0xFE]));
         assert!(is_macho_magic([0xCA, 0xFE, 0xBA, 0xBE]));
+        assert!(is_macho_magic([0xCA, 0xFE, 0xBA, 0xBF]));
         // A managed PE assembly (`MZ…`) and plain text are not.
         assert!(!is_macho_magic([b'M', b'Z', 0x90, 0x00]));
         assert!(!is_macho_magic([b'{', b'\n', b' ', b' ']));
@@ -347,7 +383,7 @@ mod tests {
     ///   - deep-copies the staged tree into real files (no symlinks survive), so
     ///     the shippable `.app` is signable and archivable;
     ///   - deep-signs it such that `codesign --verify --deep --strict` passes;
-    ///   - produces a DMG that `hdiutil verify` accepts.
+    ///   - produces a signed DMG that both `codesign` and `hdiutil` verify.
     #[cfg(target_os = "macos")]
     #[test]
     fn ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg() {
@@ -432,6 +468,12 @@ mod tests {
         // The DMG exists, is named from the shared version, and verifies.
         assert_eq!(dmg, root.join("target/dev-package/acacia-0.1.0-macos.dmg"));
         assert!(dmg.is_file());
+        let dmg_signature = Command::new("codesign")
+            .args(["--verify", "--strict", "--verbose=2"])
+            .arg(&dmg)
+            .status()
+            .expect("run codesign --verify on DMG");
+        assert!(dmg_signature.success(), "DMG codesign verification failed");
         let dmg_verify = Command::new("hdiutil")
             .arg("verify")
             .arg(&dmg)

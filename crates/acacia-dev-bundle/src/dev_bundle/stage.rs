@@ -51,6 +51,7 @@ pub(super) fn stage_macos_acacia_bundle(
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
     }
+    remove_dir_if_exists(app_dir)?;
     let macos_dir = app_dir.join("Contents/MacOS");
     let resources_dir = app_dir.join("Contents/Resources");
     std::fs::create_dir_all(&macos_dir)
@@ -108,6 +109,7 @@ pub(super) fn stage_linux_acacia_bundle(
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
     }
+    remove_dir_if_exists(bundle_dir)?;
     let bin_dir = bundle_dir.join("bin");
     let resources_dir = bundle_dir.join("resources");
     std::fs::create_dir_all(&bin_dir)
@@ -141,6 +143,7 @@ pub(super) fn stage_cli_bundle(
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
     }
+    remove_dir_if_exists(bundle_dir)?;
     let bin_dir = bundle_dir.join("bin");
     let resources_dir = bundle_dir.join("resources");
     std::fs::create_dir_all(&bin_dir)
