@@ -70,8 +70,13 @@ impl Hostfxr {
         // Safety: We are loading a known platform library. The library must
         // export the standard hostfxr ABI symbols resolved below.
         let library = unsafe {
-            libloading::Library::new(path)
-                .map_err(|e| HostfxrError::LoadFailed(format!("{}: {}", path.display(), e)))?
+            libloading::Library::new(path).map_err(|e| {
+                HostfxrError::LoadFailed(format!(
+                    "{}: {}",
+                    path.display(),
+                    acacia_dylib::format_error_chain(&e)
+                ))
+            })?
         };
 
         // Safety: Each symbol name is a valid null-terminated byte string matching
@@ -84,7 +89,7 @@ impl Hostfxr {
                 .get(b"hostfxr_initialize_for_runtime_config\0")
                 .map_err(|e| HostfxrError::SymbolNotFound {
                     symbol: "hostfxr_initialize_for_runtime_config".to_owned(),
-                    reason: e.to_string(),
+                    reason: acacia_dylib::format_error_chain(&e),
                 })?
         };
 
@@ -93,7 +98,7 @@ impl Hostfxr {
                 .get(b"hostfxr_initialize_for_dotnet_command_line\0")
                 .map_err(|e| HostfxrError::SymbolNotFound {
                     symbol: "hostfxr_initialize_for_dotnet_command_line".to_owned(),
-                    reason: e.to_string(),
+                    reason: acacia_dylib::format_error_chain(&e),
                 })?
         };
 
@@ -102,7 +107,7 @@ impl Hostfxr {
                 .get(b"hostfxr_get_runtime_delegate\0")
                 .map_err(|e| HostfxrError::SymbolNotFound {
                     symbol: "hostfxr_get_runtime_delegate".to_owned(),
-                    reason: e.to_string(),
+                    reason: acacia_dylib::format_error_chain(&e),
                 })?
         };
 
@@ -111,7 +116,7 @@ impl Hostfxr {
                 .get(b"hostfxr_close\0")
                 .map_err(|e| HostfxrError::SymbolNotFound {
                     symbol: "hostfxr_close".to_owned(),
-                    reason: e.to_string(),
+                    reason: acacia_dylib::format_error_chain(&e),
                 })?
         };
 

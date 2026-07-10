@@ -8,7 +8,7 @@ pub mod watcher;
 
 pub use abi::{ExportEntry, LibManifest, LibMeta, NativePluginEntry, ABI_VERSION};
 pub use dynamic::DynamicLibrary;
-pub use error::DylibError;
+pub use error::{format_error_chain, DylibError};
 pub use last_error::{get_last_error, set_last_error};
 pub use registry::FunctionRegistry;
 pub use watcher::{LibWatcher, WatchEvent};
