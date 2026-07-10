@@ -161,6 +161,82 @@ impl EditorService {
         }
     }
 
+    /// Create a MeshFilter3D + MeshRenderer3D node that references an
+    /// ALREADY-EXISTING mesh/model asset id, as one undoable command. Unlike
+    /// [`Self::create_primitive_mesh_node`] this creates NO asset -- the dropped
+    /// asset already lives on disk. Drag-to-instantiate uses it as the mesh-only
+    /// fallback when an imported model emitted no `<source>#node.acacia` sibling
+    /// (importer ran with generate_node=false, or a bare mesh asset). The node it
+    /// seeds is the single undoable step, so Undo removes the node and leaves the
+    /// existing asset untouched.
+    pub fn create_mesh_node_for_existing_asset(
+        &mut self,
+        base_name: &str,
+        mesh_asset_id: &str,
+    ) -> (EditorCommandResult, Option<String>) {
+        match self
+            .state
+            .create_mesh_node_for_existing_asset(base_name, mesh_asset_id)
+        {
+            Ok(node_id) => self.mesh_node_created_result(base_name, node_id),
+            Err(err) => self.mesh_node_failed_result(err),
+        }
+    }
+
+    /// [`Self::create_mesh_node_for_existing_asset`] seeded at a viewport drop
+    /// `position`.
+    pub fn create_mesh_node_for_existing_asset_at(
+        &mut self,
+        base_name: &str,
+        mesh_asset_id: &str,
+        position: [f32; 3],
+    ) -> (EditorCommandResult, Option<String>) {
+        match self
+            .state
+            .create_mesh_node_for_existing_asset_at(base_name, mesh_asset_id, position)
+        {
+            Ok(node_id) => self.mesh_node_created_result(base_name, node_id),
+            Err(err) => self.mesh_node_failed_result(err),
+        }
+    }
+
+    fn mesh_node_created_result(
+        &self,
+        base_name: &str,
+        node_id: String,
+    ) -> (EditorCommandResult, Option<String>) {
+        (
+            EditorCommandResult::succeeded(
+                format!("Instantiated {base_name}."),
+                "world nodes",
+                vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Some(node_id),
+        )
+    }
+
+    fn mesh_node_failed_result(
+        &mut self,
+        err: crate::state::EditorStateError,
+    ) -> (EditorCommandResult, Option<String>) {
+        let message = format!("Create node failed: {err}");
+        self.state.report_error(&message, "world nodes");
+        (
+            EditorCommandResult::failed(
+                message,
+                "world nodes",
+                EditorCommandErrorKind::State,
+                vec![EditorRefreshHint::Console],
+            ),
+            None,
+        )
+    }
+
     pub fn duplicate_selected_node(&mut self) -> EditorCommandResult {
         self.state.duplicate_selected_node();
         EditorCommandResult::succeeded(

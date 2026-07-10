@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use acacia_editor::host::EditorHost;
 use acacia_editor::service::{EditorCommandResult, EditorRefreshHint};
-use acacia_editor::state::ConsoleEntry;
+use acacia_editor::state::{AssetEntry, ConsoleEntry};
 use slint::ComponentHandle;
 
 use crate::viewport_contract::ViewportRenderer;
@@ -37,6 +37,55 @@ pub(in crate::app) fn asset_drag_id(data: &slint::DataTransfer) -> slint::Shared
                 .map(slint::SharedString::from)
         })
         .unwrap_or_default()
+}
+
+/// The world action a dropped asset resolves to, derived purely from the project
+/// asset entries so the three-way dispatch is unit-testable without a live
+/// window. Missing-asset and `Script` handling stay in the drop callers: a script
+/// drop needs the compiled behavior table and only applies to hierarchy drops,
+/// and a vanished asset keeps its own "no longer in the project" warning.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum WorldAssetDrop {
+    /// Instantiate a node asset at this path. For a `Node` asset it is the asset's
+    /// own path; for a model whose importer emitted a `<source>#node.acacia`
+    /// sibling (the default after import) it is that fragment path, which the
+    /// resolver reads from the import cache.
+    InstantiateNode(String),
+    /// A `Mesh`/`Model` asset with no `node.acacia` sibling (importer ran with
+    /// generate_node=false, or a bare mesh asset): build a MeshFilter3D +
+    /// MeshRenderer3D node referencing the dropped asset's own id. `base_name` is
+    /// the asset's display name, auto-uniquified when the node is created.
+    MeshNode { asset_id: String, base_name: String },
+    /// The dropped asset is not droppable into the world. The caller emits its
+    /// existing warning.
+    Unsupported,
+}
+
+/// Classify a hierarchy/viewport asset drop for the world from the project asset
+/// entries. Locked decision 6: the unified importer classifier reports `"Model"`
+/// for fbx/gltf/glb/obj, but a stale build-layer entry may still say `"Mesh"`, so
+/// both are accepted. A model normally carries a `<source>#node.acacia` sibling
+/// (both FBX and glTF emit it by default) and is instantiated as that node file;
+/// only when the sibling is absent does it fall back to a bare mesh node.
+pub(super) fn classify_world_asset_drop(assets: &[AssetEntry], asset_id: &str) -> WorldAssetDrop {
+    let Some(entry) = assets.iter().find(|asset| asset.id == asset_id) else {
+        return WorldAssetDrop::Unsupported;
+    };
+    match entry.kind.as_str() {
+        "Node" => WorldAssetDrop::InstantiateNode(entry.path.clone()),
+        "Mesh" | "Model" => {
+            let sibling = format!("{}#node.acacia", entry.path);
+            if assets.iter().any(|asset| asset.path == sibling) {
+                WorldAssetDrop::InstantiateNode(sibling)
+            } else {
+                WorldAssetDrop::MeshNode {
+                    asset_id: entry.id.clone(),
+                    base_name: entry.name.clone(),
+                }
+            }
+        }
+        _ => WorldAssetDrop::Unsupported,
+    }
 }
 
 pub(super) fn wire_asset_world_actions(
@@ -96,14 +145,16 @@ pub(super) fn wire_asset_world_actions(
             };
             let asset_id = asset_id.to_string();
             let target_node_id = target_node_id.to_string();
-            let (asset_path, asset_kind) = {
+            let (asset_path, asset_kind, drop) = {
                 let snapshot = host.borrow().service().snapshot();
-                snapshot
+                let (path, kind) = snapshot
                     .assets
                     .iter()
                     .find(|asset| asset.id == asset_id)
                     .map(|asset| (asset.path.clone(), asset.kind.clone()))
-                    .unwrap_or_default()
+                    .unwrap_or_default();
+                let drop = classify_world_asset_drop(&snapshot.assets, &asset_id);
+                (path, kind, drop)
             };
             if asset_path.is_empty() {
                 push_console_entry_synced(
@@ -155,32 +206,45 @@ pub(super) fn wire_asset_world_actions(
                 });
                 return;
             }
-            if asset_kind != "Node" {
-                push_console_entry_synced(
-                    &window,
-                    &host,
-                    ConsoleEntry::warn(
-                        "Only node assets can be dropped into the hierarchy.",
-                        "world",
-                    ),
-                );
-                return;
-            }
-            let parent = (!target_node_id.is_empty()).then_some(target_node_id);
-            run_command(&host, &window, move |service| {
-                match service.instantiate_node_asset(&asset_path, parent) {
-                    Ok(new_node_id) => {
-                        let mut result = EditorCommandResult::succeeded(
-                            format!("Instantiated node asset {asset_path}."),
-                            "world",
-                            vec![EditorRefreshHint::World, EditorRefreshHint::Console],
-                        );
-                        merge_command_hints(&mut result, service.select_node(&new_node_id));
-                        result
-                    }
-                    Err(result) => result,
+            match drop {
+                WorldAssetDrop::InstantiateNode(node_path) => {
+                    let parent = (!target_node_id.is_empty()).then_some(target_node_id);
+                    run_command(&host, &window, move |service| {
+                        match service.instantiate_node_asset(&node_path, parent) {
+                            Ok(new_node_id) => {
+                                let mut result = EditorCommandResult::succeeded(
+                                    format!("Instantiated node asset {node_path}."),
+                                    "world",
+                                    vec![EditorRefreshHint::World, EditorRefreshHint::Console],
+                                );
+                                merge_command_hints(&mut result, service.select_node(&new_node_id));
+                                result
+                            }
+                            Err(result) => result,
+                        }
+                    });
                 }
-            });
+                WorldAssetDrop::MeshNode {
+                    asset_id: mesh_asset_id,
+                    base_name,
+                } => {
+                    run_command(&host, &window, move |service| {
+                        let (result, _) =
+                            service.create_mesh_node_for_existing_asset(&base_name, &mesh_asset_id);
+                        result
+                    });
+                }
+                WorldAssetDrop::Unsupported => {
+                    push_console_entry_synced(
+                        &window,
+                        &host,
+                        ConsoleEntry::warn(
+                            "Only node or model assets can be dropped into the hierarchy.",
+                            "world",
+                        ),
+                    );
+                }
+            }
         }
     });
 
@@ -193,14 +257,16 @@ pub(super) fn wire_asset_world_actions(
                 return;
             };
             let asset_id = asset_id.to_string();
-            let (asset_path, asset_kind) = {
+            let (asset_path, drop) = {
                 let snapshot = host.borrow().service().snapshot();
-                snapshot
+                let path = snapshot
                     .assets
                     .iter()
                     .find(|asset| asset.id == asset_id)
-                    .map(|asset| (asset.path.clone(), asset.kind.clone()))
-                    .unwrap_or_default()
+                    .map(|asset| asset.path.clone())
+                    .unwrap_or_default();
+                let drop = classify_world_asset_drop(&snapshot.assets, &asset_id);
+                (path, drop)
             };
             if asset_path.is_empty() {
                 push_console_entry_synced(
@@ -210,39 +276,58 @@ pub(super) fn wire_asset_world_actions(
                 );
                 return;
             }
-            if asset_kind != "Node" {
-                push_console_entry_synced(
-                    &window,
-                    &host,
-                    ConsoleEntry::warn(
-                        "Only node assets can be dropped into the viewport.",
-                        "world",
-                    ),
-                );
-                return;
-            }
             let position = renderer.borrow().drop_position_at(x as f32, y as f32);
-            run_command(&host, &window, move |service| {
-                match service.instantiate_node_asset_at(&asset_path, None, position) {
-                    Ok(new_node_id) => {
-                        let mut result = EditorCommandResult::succeeded(
-                            format!("Instantiated node asset {asset_path}."),
-                            "world",
-                            vec![EditorRefreshHint::World, EditorRefreshHint::Console],
-                        );
-                        merge_command_hints(&mut result, service.select_node(&new_node_id));
-                        result
-                    }
-                    Err(result) => result,
+            match drop {
+                WorldAssetDrop::InstantiateNode(node_path) => {
+                    run_command(&host, &window, move |service| {
+                        match service.instantiate_node_asset_at(&node_path, None, position) {
+                            Ok(new_node_id) => {
+                                let mut result = EditorCommandResult::succeeded(
+                                    format!("Instantiated node asset {node_path}."),
+                                    "world",
+                                    vec![EditorRefreshHint::World, EditorRefreshHint::Console],
+                                );
+                                merge_command_hints(&mut result, service.select_node(&new_node_id));
+                                result
+                            }
+                            Err(result) => result,
+                        }
+                    });
                 }
-            });
+                WorldAssetDrop::MeshNode {
+                    asset_id: mesh_asset_id,
+                    base_name,
+                } => {
+                    run_command(&host, &window, move |service| {
+                        let (result, _) = service.create_mesh_node_for_existing_asset_at(
+                            &base_name,
+                            &mesh_asset_id,
+                            position,
+                        );
+                        result
+                    });
+                }
+                WorldAssetDrop::Unsupported => {
+                    push_console_entry_synced(
+                        &window,
+                        &host,
+                        ConsoleEntry::warn(
+                            "Only node or model assets can be dropped into the viewport.",
+                            "world",
+                        ),
+                    );
+                }
+            }
         }
     });
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        asset_drag_id, asset_drag_payload, classify_world_asset_drop, WorldAssetDrop,
+    };
+    use acacia_editor::state::AssetEntry;
 
     #[test]
     fn asset_drag_payload_round_trips_through_slint_data_transfer() {
@@ -256,5 +341,96 @@ mod tests {
         let payload = slint::DataTransfer::from(slint::SharedString::from("asset-123"));
 
         assert!(asset_drag_id(&payload).is_empty());
+    }
+
+    #[test]
+    fn node_asset_drops_instantiate_its_own_path() {
+        let assets = vec![AssetEntry::new(
+            "node-1",
+            "hero",
+            "Node",
+            "world/hero.acacia",
+        )];
+        assert_eq!(
+            classify_world_asset_drop(&assets, "node-1"),
+            WorldAssetDrop::InstantiateNode("world/hero.acacia".to_string()),
+        );
+    }
+
+    #[test]
+    fn model_with_node_sibling_instantiates_the_fragment_path() {
+        // Post-A3 both FBX and glTF emit a `#node.acacia` sibling by default, so
+        // this is the common drag-to-instantiate path: the model drop resolves to
+        // its node file (read from the import cache by the resolver).
+        let assets = vec![
+            AssetEntry::new("model-1", "hero", "Model", "assets/hero.fbx"),
+            AssetEntry::new("node-1", "hero", "Node", "assets/hero.fbx#node.acacia"),
+        ];
+        assert_eq!(
+            classify_world_asset_drop(&assets, "model-1"),
+            WorldAssetDrop::InstantiateNode("assets/hero.fbx#node.acacia".to_string()),
+        );
+    }
+
+    #[test]
+    fn model_without_node_sibling_falls_back_to_a_mesh_node() {
+        let assets = vec![AssetEntry::new(
+            "model-1",
+            "hero",
+            "Model",
+            "assets/hero.fbx",
+        )];
+        assert_eq!(
+            classify_world_asset_drop(&assets, "model-1"),
+            WorldAssetDrop::MeshNode {
+                asset_id: "model-1".to_string(),
+                base_name: "hero".to_string(),
+            },
+        );
+    }
+
+    #[test]
+    fn mesh_and_model_kinds_dispatch_identically() {
+        // Locked decision 6: the unified classifier says "Model", but a stale
+        // build-layer entry may say "Mesh"; both must dispatch the same way.
+        let with_sibling = |kind: &str| {
+            vec![
+                AssetEntry::new("m", "hero", kind, "assets/hero.fbx"),
+                AssetEntry::new("n", "hero", "Node", "assets/hero.fbx#node.acacia"),
+            ]
+        };
+        assert_eq!(
+            classify_world_asset_drop(&with_sibling("Model"), "m"),
+            classify_world_asset_drop(&with_sibling("Mesh"), "m"),
+        );
+
+        let bare = |kind: &str| vec![AssetEntry::new("m", "hero", kind, "assets/hero.fbx")];
+        assert_eq!(
+            classify_world_asset_drop(&bare("Model"), "m"),
+            classify_world_asset_drop(&bare("Mesh"), "m"),
+        );
+    }
+
+    #[test]
+    fn unknown_kind_is_unsupported() {
+        let assets = vec![AssetEntry::new(
+            "tex-1",
+            "albedo",
+            "Texture",
+            "assets/albedo.png",
+        )];
+        assert_eq!(
+            classify_world_asset_drop(&assets, "tex-1"),
+            WorldAssetDrop::Unsupported,
+        );
+    }
+
+    #[test]
+    fn missing_asset_is_unsupported() {
+        let assets: Vec<AssetEntry> = Vec::new();
+        assert_eq!(
+            classify_world_asset_drop(&assets, "ghost"),
+            WorldAssetDrop::Unsupported,
+        );
     }
 }

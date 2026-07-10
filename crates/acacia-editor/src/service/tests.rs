@@ -1129,6 +1129,63 @@ fn service_create_primitive_mesh_node_fails_without_a_node_when_the_asset_write_
     assert_eq!(service.snapshot().nodes.len(), before);
 }
 
+#[test]
+fn service_create_mesh_node_for_existing_asset_references_the_asset_without_authoring_one() {
+    // Drag-to-instantiate fallback (C4): the dropped mesh/model asset already
+    // lives on disk, so the service builds ONLY the referencing node -- unlike
+    // `create_primitive_mesh_node`, it must not author a new asset.
+    let (_temp, mut service, before) = preset_service_with_temp_dir();
+    let before_assets = service.snapshot().assets.len();
+
+    let (result, node_id) =
+        service.create_mesh_node_for_existing_asset("Hero", "already-imported-mesh");
+
+    assert_eq!(result.status, EditorCommandStatus::Succeeded);
+    let node_id = node_id.expect("fallback create returns the new node id");
+    assert_eq!(service.snapshot().nodes.len(), before + 1);
+    // No asset was created -- the referenced id is the dropped asset's own.
+    assert_eq!(service.snapshot().assets.len(), before_assets);
+
+    let node = service
+        .snapshot()
+        .nodes
+        .into_iter()
+        .find(|node| node.id == node_id)
+        .unwrap();
+    let filter = node
+        .components
+        .get("MeshFilter3D")
+        .and_then(toml::Value::as_table)
+        .expect("mesh filter component table");
+    assert_eq!(
+        filter.get("Mesh").and_then(toml::Value::as_str),
+        Some("already-imported-mesh"),
+    );
+}
+
+#[test]
+fn service_create_mesh_node_for_existing_asset_at_seeds_the_drop_position() {
+    let (_temp, mut service, before) = preset_service_with_temp_dir();
+
+    let (result, node_id) = service.create_mesh_node_for_existing_asset_at(
+        "Hero",
+        "already-imported-mesh",
+        [4.0, 5.0, 6.0],
+    );
+
+    assert_eq!(result.status, EditorCommandStatus::Succeeded);
+    let node_id = node_id.expect("fallback create returns the new node id");
+    assert_eq!(service.snapshot().nodes.len(), before + 1);
+
+    let node = service
+        .snapshot()
+        .nodes
+        .into_iter()
+        .find(|node| node.id == node_id)
+        .unwrap();
+    assert_eq!(node.position, [4.0, 5.0, 6.0]);
+}
+
 // -- Project-settings service surface ---------------------------------
 
 fn player_settings_categories() -> Vec<crate::settings_fields::SettingsCategory> {

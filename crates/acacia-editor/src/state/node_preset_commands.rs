@@ -25,7 +25,7 @@ impl EditorState {
         components: &[&str],
         dimension: NodeDimension,
     ) -> Result<String, EditorStateError> {
-        self.create_node_with_preset_and_field(base_name, components, dimension, None)
+        self.create_node_with_preset_and_field(base_name, components, dimension, None, None)
     }
 
     /// Create a MeshFilter3D + MeshRenderer3D node in ONE undoable command,
@@ -49,6 +49,47 @@ impl EditorState {
             &["MeshFilter3D", "MeshRenderer3D"],
             NodeDimension::D3,
             Some(("MeshFilter3D", "Mesh", mesh_asset_id)),
+            None,
+        )
+    }
+
+    /// Create a MeshFilter3D + MeshRenderer3D node referencing an ALREADY-EXISTING
+    /// mesh/model asset, seeding `MeshFilter3D.Mesh` with `mesh_asset_id`, as ONE
+    /// undoable command. Unlike [`Self::create_primitive_mesh_node`] this writes
+    /// NO asset -- the dropped asset already lives on disk (drag-to-instantiate
+    /// fallback for an imported model that emitted no `node.acacia` sibling, or a
+    /// bare mesh asset). Otherwise identical to the primitive path: the same
+    /// two-component preset with the mesh field pre-seeded so the node renders
+    /// instead of showing an empty MeshFilter3D.
+    pub fn create_mesh_node_for_existing_asset(
+        &mut self,
+        base_name: &str,
+        mesh_asset_id: &str,
+    ) -> Result<String, EditorStateError> {
+        self.create_node_with_preset_and_field(
+            base_name,
+            &["MeshFilter3D", "MeshRenderer3D"],
+            NodeDimension::D3,
+            Some(("MeshFilter3D", "Mesh", mesh_asset_id)),
+            None,
+        )
+    }
+
+    /// [`Self::create_mesh_node_for_existing_asset`] seeded at a drop `position`
+    /// (viewport drop). Sets the new 3D node's position the same way
+    /// `instantiate_node_asset_at` places an instanced node at the drop point.
+    pub fn create_mesh_node_for_existing_asset_at(
+        &mut self,
+        base_name: &str,
+        mesh_asset_id: &str,
+        position: [f32; 3],
+    ) -> Result<String, EditorStateError> {
+        self.create_node_with_preset_and_field(
+            base_name,
+            &["MeshFilter3D", "MeshRenderer3D"],
+            NodeDimension::D3,
+            Some(("MeshFilter3D", "Mesh", mesh_asset_id)),
+            Some(position),
         )
     }
 
@@ -58,6 +99,7 @@ impl EditorState {
         components: &[&str],
         dimension: NodeDimension,
         field_seed: Option<(&str, &str, &str)>,
+        position: Option<[f32; 3]>,
     ) -> Result<String, EditorStateError> {
         if self.world_document.is_none() {
             self.console_entries.push(ConsoleEntry::warn(
@@ -110,10 +152,17 @@ impl EditorState {
         let node_name = self.next_node_name(base_name);
         validate_node_name(&node_id, &node_name)?;
 
+        // A drop position only applies to a 3D node's `position` field; every
+        // other kind (and the un-positioned callers) stay at the origin, keeping
+        // the existing preset paths byte-identical.
+        let seed_position = match (dimension, position) {
+            (NodeDimension::D3, Some(position)) => position,
+            _ => [0.0, 0.0, 0.0],
+        };
         let mut node = Node::new_with_dimension(node_id.clone(), node_name.clone(), dimension)
             .with_parent_id(parent_id)
             .with_order(order)
-            .with_transform([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]);
+            .with_transform(seed_position, [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]);
         if dimension == NodeDimension::D2 {
             node = node.with_transform_2d(Transform2DData::default());
         }
