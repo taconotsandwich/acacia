@@ -213,8 +213,13 @@ pub extern "C" fn acacia_tween_complete(index: u32, generation: u32) -> StatusCo
 
 /// Fill `out_buffer` with debug snapshots for up to `buffer_capacity` live
 /// tweens. The actual number written is stored at `out_count`.
+///
+/// # Safety
+///
+/// `out_count` must be null or point to writable `u32` storage. `out_buffer`
+/// must be null or point to at least `buffer_capacity` writable entries.
 #[no_mangle]
-pub extern "C" fn acacia_tween_debug_list(
+pub unsafe extern "C" fn acacia_tween_debug_list(
     out_buffer: *mut TweenDebugInfoFfi,
     buffer_capacity: u32,
     out_count: *mut u32,

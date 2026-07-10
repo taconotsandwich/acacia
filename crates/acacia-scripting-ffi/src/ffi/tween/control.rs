@@ -43,8 +43,12 @@ pub extern "C" fn acacia_tween_kill(index: u32, generation: u32) -> StatusCode {
 
 /// Return whether a slot is currently allocated, regardless of paused or
 /// delayed state. A `0` write means the slot is free or the handle is stale.
+///
+/// # Safety
+///
+/// `out_active` must be null or point to writable `u8` storage.
 #[no_mangle]
-pub extern "C" fn acacia_tween_is_active(
+pub unsafe extern "C" fn acacia_tween_is_active(
     index: u32,
     generation: u32,
     out_active: *mut u8,
@@ -89,8 +93,12 @@ pub extern "C" fn acacia_tween_kill_all_for_entity(entity: FfiEntity) -> StatusC
 }
 
 /// Write the number of currently-live tweens into `out_count`.
+///
+/// # Safety
+///
+/// `out_count` must be null or point to writable `u32` storage.
 #[no_mangle]
-pub extern "C" fn acacia_tween_active_count(out_count: *mut u32) -> StatusCode {
+pub unsafe extern "C" fn acacia_tween_active_count(out_count: *mut u32) -> StatusCode {
     if out_count.is_null() {
         return StatusCode::InvalidArgument;
     }

@@ -206,7 +206,7 @@ fn pause_resume_kill_round_trip() {
     assert_eq!(acacia_tween_pause(index, generation), StatusCode::Ok);
     let mut active = 99u8;
     assert_eq!(
-        acacia_tween_is_active(index, generation, &mut active),
+        unsafe { acacia_tween_is_active(index, generation, &mut active) },
         StatusCode::Ok
     );
     assert_eq!(active, 1);
@@ -239,7 +239,7 @@ fn pause_resume_kill_round_trip() {
     assert_eq!(acacia_tween_kill(index, generation), StatusCode::Ok);
     let mut active = 99u8;
     assert_eq!(
-        acacia_tween_is_active(index, generation, &mut active),
+        unsafe { acacia_tween_is_active(index, generation, &mut active) },
         StatusCode::Ok
     );
     assert_eq!(active, 0);
@@ -281,7 +281,7 @@ fn complete_jumps_to_target() {
     // Slot is freed.
     let mut active = 99u8;
     assert_eq!(
-        acacia_tween_is_active(index, generation, &mut active),
+        unsafe { acacia_tween_is_active(index, generation, &mut active) },
         StatusCode::Ok
     );
     assert_eq!(active, 0);
@@ -325,7 +325,7 @@ fn drain_completions_after_tick() {
         callback_id: 0,
     }; 4];
     let mut count = 0u32;
-    let status = acacia_tween_drain_completions(buf.as_mut_ptr(), 4, &mut count);
+    let status = unsafe { acacia_tween_drain_completions(buf.as_mut_ptr(), 4, &mut count) };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(count, 1);
     assert_eq!(buf[0].callback_id, 42);
@@ -404,7 +404,10 @@ fn active_count_matches_live() {
     }
 
     let mut count = 0u32;
-    assert_eq!(acacia_tween_active_count(&mut count), StatusCode::Ok);
+    assert_eq!(
+        unsafe { acacia_tween_active_count(&mut count) },
+        StatusCode::Ok
+    );
     assert_eq!(count, 5);
 }
 
@@ -445,7 +448,7 @@ fn debug_list_round_trip() {
         progress: 0.0,
     }; 4];
     let mut count = 0u32;
-    let status = acacia_tween_debug_list(buf.as_mut_ptr(), 4, &mut count);
+    let status = unsafe { acacia_tween_debug_list(buf.as_mut_ptr(), 4, &mut count) };
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(count, 2);
 

@@ -60,8 +60,13 @@ pub extern "C" fn acacia_tween_set_on_complete(
 /// number actually written is stored at `out_count`. A null `out_count` is
 /// rejected; a null `out_buffer` with `buffer_capacity > 0` is also rejected.
 /// A zero-capacity drain still returns the current queue length.
+///
+/// # Safety
+///
+/// `out_count` must be null or point to writable `u32` storage. `out_buffer`
+/// must be null or point to at least `buffer_capacity` writable entries.
 #[no_mangle]
-pub extern "C" fn acacia_tween_drain_completions(
+pub unsafe extern "C" fn acacia_tween_drain_completions(
     out_buffer: *mut TweenCompletedFfi,
     buffer_capacity: u32,
     out_count: *mut u32,

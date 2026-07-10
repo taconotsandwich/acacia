@@ -83,8 +83,12 @@ pub extern "C" fn acacia_node_asset_unload(handle: u64) -> StatusCode {
 /// Get the single reusable-node-asset root dimension.
 ///
 /// Writes the native `NodeDimension` wire code to `out_dimension`.
+///
+/// # Safety
+///
+/// `out_dimension` must be null or point to writable `u8` storage.
 #[no_mangle]
-pub extern "C" fn acacia_node_asset_root_dimension(
+pub unsafe extern "C" fn acacia_node_asset_root_dimension(
     handle: u64,
     out_dimension: *mut u8,
 ) -> StatusCode {

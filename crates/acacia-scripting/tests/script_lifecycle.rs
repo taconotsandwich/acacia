@@ -176,7 +176,7 @@ fn retain_managed_pinvoke_exports() {
     );
     std::hint::black_box(
         acacia_scripting::ffi::node_asset::acacia_node_asset_root_dimension
-            as extern "C" fn(u64, *mut u8) -> StatusCode,
+            as unsafe extern "C" fn(u64, *mut u8) -> StatusCode,
     );
     std::hint::black_box(
         acacia_scripting::ffi::node_asset::acacia_node_asset_instantiate

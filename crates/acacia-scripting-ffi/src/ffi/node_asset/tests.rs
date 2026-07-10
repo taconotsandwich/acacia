@@ -95,7 +95,7 @@ fn node_asset_load_ref_no_world_returns_zero() {
 
 #[test]
 fn node_asset_root_dimension_rejects_null_output() {
-    let status = acacia_node_asset_root_dimension(1, std::ptr::null_mut());
+    let status = unsafe { acacia_node_asset_root_dimension(1, std::ptr::null_mut()) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
@@ -112,7 +112,7 @@ fn node_asset_root_dimension_reads_loaded_asset_root_kind() {
     );
 
     let mut dimension = 255u8;
-    let status = acacia_node_asset_root_dimension(handle, &mut dimension as *mut u8);
+    let status = unsafe { acacia_node_asset_root_dimension(handle, &mut dimension as *mut u8) };
     clear_world_ptr();
 
     assert_eq!(status, StatusCode::Ok);

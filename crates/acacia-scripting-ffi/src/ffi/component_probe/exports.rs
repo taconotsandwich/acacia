@@ -48,8 +48,12 @@ pub extern "C" fn acacia_component_exists(entity: FfiEntity, kind: u32) -> Statu
 ///
 /// Category IDs are generated from managed component metadata:
 /// 0 = Component, followed by generated base categories such as Renderer, Collider, and Joint.
+///
+/// # Safety
+///
+/// `out_kind` must be null or point to writable `u32` storage.
 #[no_mangle]
-pub extern "C" fn acacia_component_first(
+pub unsafe extern "C" fn acacia_component_first(
     entity: FfiEntity,
     category: u32,
     out_kind: *mut u32,
@@ -90,8 +94,12 @@ pub extern "C" fn acacia_component_first(
 }
 
 /// Count native managed-component wrapper kinds on an entity within a category.
+///
+/// # Safety
+///
+/// `out_count` must be null or point to writable `u32` storage.
 #[no_mangle]
-pub extern "C" fn acacia_component_count(
+pub unsafe extern "C" fn acacia_component_count(
     entity: FfiEntity,
     category: u32,
     out_count: *mut u32,
@@ -128,8 +136,12 @@ pub extern "C" fn acacia_component_count(
 }
 
 /// Return one native managed-component wrapper kind by category-local index.
+///
+/// # Safety
+///
+/// `out_kind` must be null or point to writable `u32` storage.
 #[no_mangle]
-pub extern "C" fn acacia_component_at(
+pub unsafe extern "C" fn acacia_component_at(
     entity: FfiEntity,
     category: u32,
     index: u32,
