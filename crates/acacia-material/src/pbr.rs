@@ -57,6 +57,20 @@ pub struct PbrMaterial {
     pub clearcoat_texture: Option<Handle<Image>>,
     pub clearcoat_roughness_texture: Option<Handle<Image>>,
     pub clearcoat_normal_texture: Option<Handle<Image>>,
+    /// Sheen lobe (Charlie distribution + Ashikhmin visibility, following the
+    /// Filament / glTF `KHR_materials_sheen` model): a retroreflective grazing
+    /// lobe for cloth and fabric. `sheen_color` is the RGB sheen tint (default
+    /// black = disabled, the glTF-neutral default) and `sheen_roughness` is the
+    /// sheen lobe's perceptual roughness. Authoring a sheen (any color component
+    /// > 0 or a sheen color texture) sets `MATERIAL_FLAG_SHEEN` in `lobe_flags`,
+    /// which routes the opaque draw to the forward path.
+    pub sheen_color: [f32; 3],
+    pub sheen_roughness: f32,
+    /// Optional sheen textures. `sheen_color_texture` modulates the sheen tint
+    /// (RGB) and `sheen_roughness_texture` the sheen roughness (A channel, glTF
+    /// convention).
+    pub sheen_color_texture: Option<Handle<Image>>,
+    pub sheen_roughness_texture: Option<Handle<Image>>,
     /// Active material-extension lobe bits (subset of `MATERIAL_LOBE_FLAGS`).
     /// Zero for a plain metallic-roughness material, which keeps the deferred
     /// G-buffer routing and byte-identical output. Any lobe bit set here routes
@@ -126,6 +140,12 @@ impl Material for PbrMaterial {
     fn clearcoat_normal_texture(&self) -> Option<&Handle<Image>> {
         self.clearcoat_normal_texture.as_ref()
     }
+    fn sheen_color_texture(&self) -> Option<&Handle<Image>> {
+        self.sheen_color_texture.as_ref()
+    }
+    fn sheen_roughness_texture(&self) -> Option<&Handle<Image>> {
+        self.sheen_roughness_texture.as_ref()
+    }
     fn texture_samplers(&self) -> [TextureSampler; PBR_TEXTURE_SLOT_COUNT] {
         self.samplers
     }
@@ -171,6 +191,10 @@ impl Material for PbrMaterial {
                 self.uv_rotation,
                 self.clearcoat,
                 self.clearcoat_roughness,
+                self.sheen_color[0],
+                self.sheen_color[1],
+                self.sheen_color[2],
+                self.sheen_roughness,
             ],
         )
     }
@@ -212,6 +236,10 @@ impl Material for PbrMaterial {
                 self.uv_rotation,
                 self.clearcoat,
                 self.clearcoat_roughness,
+                self.sheen_color[0],
+                self.sheen_color[1],
+                self.sheen_color[2],
+                self.sheen_roughness,
             ],
         )
     }
@@ -249,6 +277,8 @@ impl Material for PbrMaterial {
             None, // clearcoat
             None, // clearcoat roughness
             None, // clearcoat normal
+            None, // sheen color
+            None, // sheen roughness
         ))
     }
     fn create_gpu_bind_group_with_textures(
@@ -280,6 +310,8 @@ impl Material for PbrMaterial {
             Some(texture_bindings.clearcoat),
             Some(texture_bindings.clearcoat_roughness),
             Some(texture_bindings.clearcoat_normal),
+            Some(texture_bindings.sheen_color),
+            Some(texture_bindings.sheen_roughness),
         ))
     }
 }
@@ -311,6 +343,10 @@ impl Default for PbrMaterial {
             clearcoat_texture: None,
             clearcoat_roughness_texture: None,
             clearcoat_normal_texture: None,
+            sheen_color: [0.0, 0.0, 0.0],
+            sheen_roughness: 0.0,
+            sheen_color_texture: None,
+            sheen_roughness_texture: None,
             lobe_flags: 0,
             samplers: [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT],
         }
@@ -414,8 +450,12 @@ impl PbrMaterial {
             clearcoat_roughness: self.clearcoat_roughness,
             anisotropy_strength: 0.0,
             anisotropy_rotation: 0.0,
-            sheen_color: [0.0, 0.0, 0.0],
-            sheen_roughness: 0.0,
+            // Sheen lobe scalars: the sheen tint and sheen roughness the forward
+            // BRDF reads when `MATERIAL_FLAG_SHEEN` is set. The tint is black for
+            // a plain material, so the reserved block stays all-zero and the
+            // deferred G-buffer output is byte-identical.
+            sheen_color: self.sheen_color,
+            sheen_roughness: self.sheen_roughness,
             specular_color: [0.0, 0.0, 0.0],
             specular_factor: 0.0,
             attenuation_color: [0.0, 0.0, 0.0],
@@ -479,8 +519,10 @@ impl PbrMaterial {
     /// binding 13-14 = clearcoat strength texture + sampler (optional)
     /// binding 15-16 = clearcoat roughness texture + sampler (optional)
     /// binding 17-18 = clearcoat normal texture + sampler (optional)
+    /// binding 19-20 = sheen color texture + sampler (optional)
+    /// binding 21-22 = sheen roughness texture + sampler (optional)
     ///
-    /// 9 sampled textures + 9 samplers total, well within the device's
+    /// 11 sampled textures + 11 samplers total, well within the device's
     /// 16-sampled-textures-per-fragment-stage limit.
     pub fn bind_group_layout(
         gpu: &GpuDevice,
@@ -664,6 +706,42 @@ impl PbrMaterial {
                         ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                         count: None,
                     },
+                    // binding 19: sheen color texture
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 19,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 20: sheen color sampler
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 20,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                    // binding 21: sheen roughness texture
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 21,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 22: sheen roughness sampler
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 22,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
                 ],
             },
         )
@@ -738,6 +816,8 @@ impl PbrMaterial {
             None, // clearcoat
             None, // clearcoat roughness
             None, // clearcoat normal
+            None, // sheen color
+            None, // sheen roughness
         )
     }
 
@@ -763,6 +843,8 @@ impl PbrMaterial {
         clearcoat_texture: Option<TextureHandle>,
         clearcoat_roughness_texture: Option<TextureHandle>,
         clearcoat_normal_texture: Option<TextureHandle>,
+        sheen_color_texture: Option<TextureHandle>,
+        sheen_roughness_texture: Option<TextureHandle>,
     ) -> (BufferHandle, BindGroupHandle) {
         let data = bytemuck::bytes_of(uniforms);
         let buffer = buffers.create_init(gpu, "pbr_material", data, wgpu::BufferUsages::UNIFORM);
@@ -775,6 +857,8 @@ impl PbrMaterial {
         let clearcoat_tex = clearcoat_texture.unwrap_or(albedo_texture);
         let clearcoat_roughness_tex = clearcoat_roughness_texture.unwrap_or(albedo_texture);
         let clearcoat_normal_tex = clearcoat_normal_texture.unwrap_or(albedo_texture);
+        let sheen_color_tex = sheen_color_texture.unwrap_or(albedo_texture);
+        let sheen_roughness_tex = sheen_roughness_texture.unwrap_or(albedo_texture);
 
         let bind_group = bind_groups
             .create_group(
@@ -856,6 +940,22 @@ impl PbrMaterial {
                     BindGroupEntry::Sampler {
                         binding: 18,
                         handle: samplers_per_slot[8],
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 19,
+                        handle: sheen_color_tex,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 20,
+                        handle: samplers_per_slot[9],
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 21,
+                        handle: sheen_roughness_tex,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 22,
+                        handle: samplers_per_slot[10],
                     },
                 ],
                 buffers,

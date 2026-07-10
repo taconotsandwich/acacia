@@ -32,3 +32,40 @@ fn fresnel_schlick_f90(cos_theta: f32, f0: f32, f90: f32) -> f32 {
 fn v_kelemen(l_dot_h: f32) -> f32 {
     return 0.25 / max(l_dot_h * l_dot_h, EPSILON);
 }
+
+// Charlie distribution for the sheen lobe (Estevez & Kulla, "Production
+// Friendly Microfacet Sheen BRDF"; the model Filament and glTF
+// KHR_materials_sheen use). A broad retroreflective grazing lobe suited to
+// cloth and fabric. `roughness` is used directly (NOT squared into an alpha
+// like GGX). The sin^2 floor (2^-7) keeps pow() finite at grazing incidence.
+fn d_charlie(n_dot_h: f32, roughness: f32) -> f32 {
+    let inv_alpha = 1.0 / max(roughness, 1e-3);
+    let cos2h = n_dot_h * n_dot_h;
+    let sin2h = max(1.0 - cos2h, 0.0078125);
+    return (2.0 + inv_alpha) * pow(sin2h, inv_alpha * 0.5) / (2.0 * PI);
+}
+
+// Ashikhmin visibility term for the sheen lobe ("Distribution-based BRDFs",
+// Ashikhmin & Premoze; used by Filament for cloth). Cheap and unbounded as the
+// denominator approaches zero, so it is floored by EPSILON here.
+fn v_ashikhmin(n_dot_v: f32, n_dot_l: f32) -> f32 {
+    return 1.0 / max(4.0 * (n_dot_l + n_dot_v - n_dot_l * n_dot_v), EPSILON);
+}
+
+// Cheap analytic stand-in for the Charlie-sheen directional albedo
+// E(NoV, roughness) that the KHR reference reads from a precomputed DFG LUT
+// (which this forward path deliberately cuts, per the model-import campaign
+// plan). The Charlie lobe reflects most strongly at grazing incidence and its
+// total reflectance grows with sheen roughness, so E is modelled as a
+// roughness-scaled Schlick grazing term with a small constant floor:
+//
+//     E ~= roughness * (0.20 + 0.80 * (1 - NoV)^3)
+//
+// bounded to [0,1]. It drives the albedo scaling that dims the base layer where
+// the sheen rim brightens, keeping the layered material roughly energy-
+// conserving in a couple of ALU ops. This is a heuristic fit, not a tabulated
+// one.
+fn sheen_directional_albedo(n_dot_v: f32, roughness: f32) -> f32 {
+    let grazing = pow(saturate(1.0 - n_dot_v), 3.0);
+    return saturate(roughness * (0.20 + 0.80 * grazing));
+}

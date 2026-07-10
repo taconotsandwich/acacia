@@ -19,6 +19,10 @@ const PBR_TEXTURE_ALPHA: u32 = 32u;
 const PBR_TEXTURE_CLEARCOAT: u32 = 64u;
 const PBR_TEXTURE_CLEARCOAT_ROUGHNESS: u32 = 128u;
 const PBR_TEXTURE_CLEARCOAT_NORMAL: u32 = 256u;
+// Sheen lobe texture-ready bits (slots 9-10). Mirror the PBR_TEXTURE_SHEEN_*
+// constants in crates/acacia-material/src/material.rs.
+const PBR_TEXTURE_SHEEN_COLOR: u32 = 512u;
+const PBR_TEXTURE_SHEEN_ROUGHNESS: u32 = 1024u;
 
 // Material flag bits live in texture_flags.y (the material_flags word),
 // distinct from the texture-ready bits in texture_flags.x. The lobe bits below
@@ -92,6 +96,11 @@ struct PbrSurface {
     clearcoat:           f32,
     clearcoat_roughness: f32,
     clearcoat_normal:    vec3<f32>,
+    // Sheen lobe. `sheen_color` is the sheen tint (black = no sheen, so the
+    // deferred path leaves these at rest). `sheen_roughness` controls the
+    // Charlie lobe width.
+    sheen_color:         vec3<f32>,
+    sheen_roughness:     f32,
 };
 
 @group(3) @binding(0) var<uniform> material: PbrMaterialUniforms;
@@ -113,6 +122,10 @@ struct PbrSurface {
 @group(3) @binding(16) var clearcoat_roughness_sampler: sampler;
 @group(3) @binding(17) var clearcoat_normal_texture: texture_2d<f32>;
 @group(3) @binding(18) var clearcoat_normal_sampler: sampler;
+@group(3) @binding(19) var sheen_color_texture: texture_2d<f32>;
+@group(3) @binding(20) var sheen_color_sampler: sampler;
+@group(3) @binding(21) var sheen_roughness_texture: texture_2d<f32>;
+@group(3) @binding(22) var sheen_roughness_sampler: sampler;
 
 fn has_texture(flag: u32) -> bool {
     return (material.texture_flags.x & flag) != 0u;
@@ -227,6 +240,24 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         }
     }
 
+    // Sheen lobe. Gated on the material flag so the deferred path (flag clear)
+    // never samples the sheen textures and leaves these fields at rest, keeping
+    // the G-buffer output byte-identical. glTF KHR_materials_sheen packs the
+    // sheen tint in the color texture's RGB and the sheen roughness in the
+    // roughness texture's A channel.
+    var sheen_color = vec3<f32>(0.0);
+    var sheen_roughness = 0.0;
+    if ((material.texture_flags.y & MATERIAL_SHEEN) != 0u) {
+        sheen_color = material.sheen_color;
+        sheen_roughness = material.sheen_roughness;
+        if (has_texture(PBR_TEXTURE_SHEEN_COLOR)) {
+            sheen_color = sheen_color * textureSample(sheen_color_texture, sheen_color_sampler, uv).rgb;
+        }
+        if (has_texture(PBR_TEXTURE_SHEEN_ROUGHNESS)) {
+            sheen_roughness = sheen_roughness * textureSample(sheen_roughness_texture, sheen_roughness_sampler, uv).a;
+        }
+    }
+
     return PbrSurface(
         base,
         normal,
@@ -237,6 +268,8 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         saturate(clearcoat),
         clearcoat_roughness,
         clearcoat_normal,
+        max(sheen_color, vec3<f32>(0.0)),
+        saturate(sheen_roughness),
     );
 }
 
@@ -317,7 +350,25 @@ fn pbr_light(surface: PbrSurface, light: GpuLight, view_dir: vec3<f32>, world_po
 
     // Base layer radiance (Cook-Torrance). `n_dot_l` clamps the back hemisphere
     // to zero, so a coat-only lit fragment contributes nothing here.
-    let base = (diffuse + specular) * light_color * attenuation * n_dot_l;
+    var base = (diffuse + specular) * light_color * attenuation * n_dot_l;
+
+    // Sheen lobe (Charlie D + Ashikhmin V, Filament / glTF KHR_materials_sheen)
+    // over the base layer, for cloth and fabric. It uses the base surface normal
+    // (no independent sheen normal). Scalar energy compensation, no DFG LUT: the
+    // base layer is attenuated by `1 - max(sheen_color) * E(NoV, roughness)`
+    // with a cheap analytic E (see `sheen_directional_albedo`), then the sheen
+    // radiance is added on top. A black tint (deferred / sheen-free path) skips
+    // the whole term and leaves the base untouched.
+    let sheen_max = max(surface.sheen_color.r, max(surface.sheen_color.g, surface.sheen_color.b));
+    if (sheen_max > 0.0) {
+        let sheen_alpha = max(surface.sheen_roughness, 0.04);
+        let sheen_d = d_charlie(n_dot_h, sheen_alpha);
+        let sheen_v = v_ashikhmin(n_dot_v, n_dot_l);
+        let sheen_radiance = surface.sheen_color * sheen_d * sheen_v
+            * light_color * attenuation * n_dot_l;
+        let albedo_scale = 1.0 - sheen_max * sheen_directional_albedo(n_dot_v, sheen_alpha);
+        base = base * albedo_scale + sheen_radiance;
+    }
 
     if (surface.clearcoat <= 0.0) {
         return base;

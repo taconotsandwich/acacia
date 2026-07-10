@@ -43,13 +43,20 @@ pub const PBR_TEXTURE_ALPHA: u32 = 1 << 5;
 pub const PBR_TEXTURE_CLEARCOAT: u32 = 1 << 6;
 pub const PBR_TEXTURE_CLEARCOAT_ROUGHNESS: u32 = 1 << 7;
 pub const PBR_TEXTURE_CLEARCOAT_NORMAL: u32 = 1 << 8;
+/// Sheen lobe texture-ready bits (slots 9-10): sheen color (RGB) and sheen
+/// roughness (single channel). These live in the same `texture_flags.x` word as
+/// the core slots above and MUST stay in lockstep with the mirrored
+/// `PBR_TEXTURE_SHEEN_*` constants in `shaders/pbr/gbuffer.wgsl`.
+pub const PBR_TEXTURE_SHEEN_COLOR: u32 = 1 << 9;
+pub const PBR_TEXTURE_SHEEN_ROUGHNESS: u32 = 1 << 10;
 /// Number of GPU texture/sampler slots a PBR material binds. Core PBR uses 6
 /// (base, normal, metallic-roughness, occlusion, emissive, alpha); the
-/// clearcoat lobe adds 3 (strength, roughness, coat normal) for 9 total. Each
-/// slot is one sampled texture in the fragment stage, so a clearcoat material
-/// uses 9 of the device's 16-sampled-textures-per-stage budget, leaving 7 of
-/// headroom for later extension lobes.
-pub const PBR_TEXTURE_SLOT_COUNT: usize = 9;
+/// clearcoat lobe adds 3 (strength, roughness, coat normal) and the sheen lobe
+/// adds 2 (sheen color, sheen roughness) for 11 total. Each slot is one sampled
+/// texture in the fragment stage, so a clearcoat+sheen material uses 11 of the
+/// device's 16-sampled-textures-per-stage budget, leaving 5 of headroom for
+/// later extension lobes.
+pub const PBR_TEXTURE_SLOT_COUNT: usize = 11;
 
 /// Material flag bits packed into the `texture_flags.y` word (the shader's
 /// material_flags slot). Bit 0 marks a double-sided material so the geometry
@@ -179,9 +186,15 @@ pub struct MaterialTextureBindings {
     pub clearcoat: TextureHandle,
     pub clearcoat_roughness: TextureHandle,
     pub clearcoat_normal: TextureHandle,
+    /// Sheen lobe textures (slots 9-10): sheen color (RGB) and sheen roughness.
+    /// Resolve to the base/white fallback when the material declares no sheen
+    /// texture.
+    pub sheen_color: TextureHandle,
+    pub sheen_roughness: TextureHandle,
     /// Resolved GPU sampler per texture slot, indexed by PBR slot order
     /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
-    /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal).
+    /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal,
+    /// 9=sheen_color, 10=sheen_roughness).
     pub samplers: [SamplerHandle; PBR_TEXTURE_SLOT_COUNT],
     pub ready_mask: u32,
     pub versions: [u64; PBR_TEXTURE_SLOT_COUNT],
@@ -291,11 +304,12 @@ pub struct MaterialGpuSignature {
     pub texture_ready_mask: u32,
     pub texture_versions: [u64; PBR_TEXTURE_SLOT_COUNT],
     // Change-detection payload of the material's scalar parameters. PBR fills
-    // all 16 texture/color/tiling/offset scalars, `uv_rotation`, and the two
-    // clearcoat scalars (coat strength + coat roughness) for 19 total, so this
-    // must stay >= that count or an edit to the last value would not rebuild
-    // the bind group.
-    pub values: [u32; 19],
+    // all 16 texture/color/tiling/offset scalars, `uv_rotation`, the two
+    // clearcoat scalars (coat strength + coat roughness), and the four sheen
+    // scalars (sheen color RGB + sheen roughness) for 23 total, so this must
+    // stay >= that count or an edit to the last value would not rebuild the
+    // bind group.
+    pub values: [u32; 23],
 }
 
 impl MaterialGpuSignature {
@@ -355,7 +369,7 @@ impl MaterialGpuSignature {
             AlphaMode::Cutoff(cutoff) => (1, cutoff.to_bits()),
             AlphaMode::Blend => (2, 0),
         };
-        let mut packed = [0; 19];
+        let mut packed = [0; 23];
         for (index, value) in values.iter().take(packed.len()).enumerate() {
             packed[index] = value.to_bits();
         }
@@ -430,10 +444,20 @@ pub trait Material: Send + Sync + 'static {
     fn clearcoat_normal_texture(&self) -> Option<&Handle<Image>> {
         None
     }
+    /// Sheen lobe textures (sheen color / sheen roughness). Only PBR materials
+    /// with an authored sheen expose these; every other material leaves them
+    /// `None`.
+    fn sheen_color_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
+    fn sheen_roughness_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
 
     /// Authored per-slot GPU samplers, indexed by PBR texture slot
     /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
-    /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal).
+    /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal,
+    /// 9=sheen_color, 10=sheen_roughness).
     /// Defaults to the repeat+linear sampler for every slot; concrete
     /// materials override to expose per-slot authored samplers.
     fn texture_samplers(&self) -> [TextureSampler; PBR_TEXTURE_SLOT_COUNT] {

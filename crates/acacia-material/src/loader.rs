@@ -83,6 +83,15 @@ struct PbrMaterialDef {
     clearcoat_texture: Option<String>,
     clearcoat_roughness_texture: Option<String>,
     clearcoat_normal_texture: Option<String>,
+    // Sheen lobe (glTF KHR_materials_sheen / FBX sheen). Absent keys default to
+    // a sheen-free material (black tint), so old `.acaciadata` files load
+    // unchanged. The key names mirror the model-import emitter exactly.
+    #[serde(default)]
+    sheen_color: [f32; 3],
+    #[serde(default)]
+    sheen_roughness: f32,
+    sheen_color_texture: Option<String>,
+    sheen_roughness_texture: Option<String>,
     #[serde(default)]
     base_color_sampler: TextureSampler,
     #[serde(default)]
@@ -276,12 +285,28 @@ impl AssetLoader for PbrMaterialLoader {
         // A material "uses" clearcoat when the coat strength is non-zero or a
         // coat strength texture is bound; only then does it set the lobe flag
         // that promotes the opaque draw to the forward path. A coat-free
-        // material keeps `lobe_flags = 0` and the deferred G-buffer routing.
-        let lobe_flags = if clearcoat > 0.0 || clearcoat_texture.is_some() {
+        // material keeps the clearcoat bit clear.
+        let mut lobe_flags = if clearcoat > 0.0 || clearcoat_texture.is_some() {
             crate::material::MATERIAL_FLAG_CLEARCOAT
         } else {
             0
         };
+
+        let sheen_color = [
+            def.sheen_color[0].max(0.0),
+            def.sheen_color[1].max(0.0),
+            def.sheen_color[2].max(0.0),
+        ];
+        let sheen_color_texture = parse_texture_handle(def.sheen_color_texture.as_deref(), ctx)?;
+        // A material "uses" sheen when any sheen color component is non-zero or a
+        // sheen color texture is bound (a black tint with no texture contributes
+        // nothing). Only then does it set the sheen lobe flag; a sheen-free
+        // material keeps the bit clear and, absent any other lobe, the deferred
+        // G-buffer routing. Old `.acaciadata` files (no sheen keys) load with a
+        // black tint and no flag.
+        if sheen_color.iter().any(|&c| c > 0.0) || sheen_color_texture.is_some() {
+            lobe_flags |= crate::material::MATERIAL_FLAG_SHEEN;
+        }
 
         Ok(PbrMaterial {
             base_color: def.base_color,
@@ -317,6 +342,13 @@ impl AssetLoader for PbrMaterialLoader {
                 def.clearcoat_normal_texture.as_deref(),
                 ctx,
             )?,
+            sheen_color,
+            sheen_roughness: def.sheen_roughness.clamp(0.0, 1.0),
+            sheen_color_texture,
+            sheen_roughness_texture: parse_texture_handle(
+                def.sheen_roughness_texture.as_deref(),
+                ctx,
+            )?,
             lobe_flags,
             samplers: [
                 def.base_color_sampler,
@@ -325,8 +357,11 @@ impl AssetLoader for PbrMaterialLoader {
                 def.occlusion_sampler,
                 def.emissive_sampler,
                 def.alpha_sampler,
-                // Clearcoat slots reuse the repeat+linear default sampler; the
-                // emitter does not author per-slot clearcoat samplers.
+                // Clearcoat and sheen slots reuse the repeat+linear default
+                // sampler; the emitter does not author per-slot samplers for
+                // the extension lobes.
+                TextureSampler::default(),
+                TextureSampler::default(),
                 TextureSampler::default(),
                 TextureSampler::default(),
                 TextureSampler::default(),
@@ -389,6 +424,7 @@ mod tests {
     use super::*;
     use crate::material::{
         Material, MaterialPassMask, SamplerFilter, SamplerWrap, MATERIAL_FLAG_CLEARCOAT,
+        MATERIAL_FLAG_SHEEN,
     };
 
     #[test]
@@ -650,6 +686,82 @@ clearcoat_texture = "550e8400-e29b-41d4-a716-446655440010"
         assert_eq!(mat.clearcoat, 0.0);
         assert!(mat.clearcoat_texture.is_some());
         assert_eq!(mat.lobe_flags, MATERIAL_FLAG_CLEARCOAT);
+    }
+
+    #[test]
+    fn sheen_defaults_absent_and_round_trips() {
+        // Old .acaciadata files never wrote sheen keys; they must keep loading
+        // sheen-free (black tint, no lobe flag, deferred routing).
+        let mut ctx = LoadContext::new(AssetId::new());
+        let pbr_default = PbrMaterialLoader.load(b"", &mut ctx).unwrap();
+        assert_eq!(pbr_default.sheen_color, [0.0, 0.0, 0.0]);
+        assert_eq!(pbr_default.sheen_roughness, 0.0);
+        assert!(pbr_default.sheen_color_texture.is_none());
+        assert!(pbr_default.sheen_roughness_texture.is_none());
+        assert_eq!(pbr_default.lobe_flags, 0);
+        assert!(!pbr_default.has_extension_lobes());
+        assert!(pbr_default
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::GBUFFER));
+
+        // Authoring sheen parses the emitter's keys verbatim and flips the sheen
+        // lobe flag, which promotes the opaque draw to the forward path.
+        let toml = br#"
+sheen_color = [0.9, 0.4, 0.1]
+sheen_roughness = 0.3
+sheen_color_texture = "550e8400-e29b-41d4-a716-446655440020"
+sheen_roughness_texture = "550e8400-e29b-41d4-a716-446655440021"
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.sheen_color, [0.9, 0.4, 0.1]);
+        assert_eq!(mat.sheen_roughness, 0.3);
+        assert!(mat.sheen_color_texture.is_some());
+        assert!(mat.sheen_roughness_texture.is_some());
+        assert_eq!(ctx.dependencies.len(), 2);
+        assert_eq!(mat.lobe_flags, MATERIAL_FLAG_SHEEN);
+        assert!(mat.has_extension_lobes());
+        assert!(mat
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::FORWARD_PBR));
+        assert!(!mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
+    }
+
+    #[test]
+    fn sheen_color_texture_alone_sets_lobe_flag() {
+        // A sheen color texture with a black scalar tint still uses sheen, so the
+        // lobe flag (and forward routing) must engage.
+        let toml = br#"
+sheen_color_texture = "550e8400-e29b-41d4-a716-446655440020"
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.sheen_color, [0.0, 0.0, 0.0]);
+        assert!(mat.sheen_color_texture.is_some());
+        assert_eq!(mat.lobe_flags, MATERIAL_FLAG_SHEEN);
+    }
+
+    #[test]
+    fn sheen_and_clearcoat_coexist_in_lobe_flags() {
+        // Both lobes authored together must OR their flags; the material routes
+        // forward and both scalar blocks reach the uniforms.
+        let toml = br#"
+clearcoat = 0.5
+sheen_color = [0.2, 0.2, 0.8]
+sheen_roughness = 0.4
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(
+            mat.lobe_flags,
+            MATERIAL_FLAG_CLEARCOAT | MATERIAL_FLAG_SHEEN
+        );
+        assert!(mat
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::FORWARD_PBR));
     }
 
     #[test]

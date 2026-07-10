@@ -22,7 +22,7 @@ use crate::material::{
     MaterialTextureBindings, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_CLEARCOAT,
     PBR_TEXTURE_CLEARCOAT_NORMAL, PBR_TEXTURE_CLEARCOAT_ROUGHNESS, PBR_TEXTURE_EMISSIVE,
     PBR_TEXTURE_METALLIC_ROUGHNESS, PBR_TEXTURE_NORMAL, PBR_TEXTURE_OCCLUSION,
-    PBR_TEXTURE_SLOT_COUNT,
+    PBR_TEXTURE_SHEEN_COLOR, PBR_TEXTURE_SHEEN_ROUGHNESS, PBR_TEXTURE_SLOT_COUNT,
 };
 use crate::sort_key::SortKey;
 
@@ -378,6 +378,30 @@ impl MaterialBindGroupStore {
             versions[8] = clearcoat_normal_version;
         }
 
+        let (sheen_color, sheen_color_ready, sheen_color_version) = self
+            .texture_for_asset_material(
+                material.sheen_color_texture(),
+                gpu,
+                textures,
+                white_texture,
+            );
+        if sheen_color_ready {
+            ready_mask |= PBR_TEXTURE_SHEEN_COLOR;
+            versions[9] = sheen_color_version;
+        }
+
+        let (sheen_roughness, sheen_roughness_ready, sheen_roughness_version) = self
+            .texture_for_asset_material(
+                material.sheen_roughness_texture(),
+                gpu,
+                textures,
+                white_texture,
+            );
+        if sheen_roughness_ready {
+            ready_mask |= PBR_TEXTURE_SHEEN_ROUGHNESS;
+            versions[10] = sheen_roughness_version;
+        }
+
         let sampler_defs = material.texture_samplers();
         let resolved_samplers = std::array::from_fn(|slot| {
             samplers.get_or_create(gpu, &sampler_defs[slot].descriptor())
@@ -393,6 +417,8 @@ impl MaterialBindGroupStore {
             clearcoat,
             clearcoat_roughness,
             clearcoat_normal,
+            sheen_color,
+            sheen_roughness,
             samplers: resolved_samplers,
             ready_mask,
             versions,
