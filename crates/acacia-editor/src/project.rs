@@ -92,8 +92,9 @@ pub use asset_create::{create_data_asset, create_material_asset, create_primitiv
 pub use asset_field_dispatch::set_project_asset_field_journaled;
 use asset_import::import_project_asset_sources;
 pub use asset_import::{
-    import_project_asset, import_project_asset_with_options, reimport_project_asset,
-    reimport_stale_project_assets, ProjectImportOptions, ProjectImportOutcome,
+    apply_background_import_outcome, import_project_asset, import_project_asset_with_options,
+    reimport_project_asset, reimport_stale_project_assets, ProjectImportOptions,
+    ProjectImportOutcome,
 };
 pub(super) use asset_lifecycle::{
     asset_entries_from_registry, asset_entry_from_registry_entry, import_project_file,

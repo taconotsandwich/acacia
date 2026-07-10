@@ -97,6 +97,45 @@ pub fn reimport_project_asset(
     Ok(outcome.asset_id)
 }
 
+/// Apply a completed background import to editor state — the entry point the
+/// auto-import watcher (Workstream C, C1+C2) calls from the shell tick once its
+/// worker has run the import(s) and rewritten `assets.registry` off-thread.
+///
+/// Mirrors the manual-import completion tail ([`import_project_asset_with_options`]
+/// / [`reimport_project_asset`]): reload the registry, refresh the editor's
+/// in-memory asset list, and log to the console — but applies the new list
+/// through [`EditorState::set_assets_preserving_history`] instead of
+/// [`EditorState::set_assets`], so the user's undo stack survives. Manual,
+/// user-invoked imports keep clearing history (today's accepted behavior); only
+/// this background path preserves it.
+///
+/// The registry reload happens here on the main thread with a `Fast` scan,
+/// exactly like the manual path — the worker already wrote the registry, so this
+/// only refreshes the editor's view of it. `outcomes` is the batch the debounced
+/// worker reimported in one cycle; it is used only to phrase the console line.
+pub fn apply_background_import_outcome(
+    state: &mut EditorState,
+    outcomes: &[ProjectImportOutcome],
+) -> Result<(), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    state.set_assets_preserving_history(load_asset_registry(&project_dir)?);
+    match outcomes {
+        [] => {}
+        [outcome] => state.report_info(
+            format!(
+                "Reimported asset {} with importer {} in the background.",
+                outcome.source_path, outcome.importer_id
+            ),
+            "assets",
+        ),
+        many => state.report_info(
+            format!("Reimported {} assets in the background.", many.len()),
+            "assets",
+        ),
+    }
+    Ok(())
+}
+
 pub fn reimport_stale_project_assets(
     state: &mut EditorState,
 ) -> Result<Vec<AssetId>, EditorProjectError> {
