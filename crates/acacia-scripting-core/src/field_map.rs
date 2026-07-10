@@ -11,9 +11,12 @@
 //! - [`container`]: the `ACSF` header + blob-table parser (`load`/`parse_field_map`).
 //! - [`fixed_blob`]: fixed-layout blob <-> TOML (`blob_to_toml`/`toml_to_blob`).
 //! - [`dynamic_field`]: variable-size field wire format <-> TOML.
+//! - [`array_element`]: in-place element access over the array/list payload.
 //! - [`cursor`]: little-endian byte-cursor primitives.
 //! - [`resource`]: the ECS `FieldMapResource` world resource.
 
+#[path = "field_map/array_element.rs"]
+mod array_element;
 #[path = "field_map/container.rs"]
 mod container;
 #[path = "field_map/cursor.rs"]
@@ -43,5 +46,7 @@ pub use container::{load_field_map, parse_field_map};
 pub use fixed_blob::{blob_to_toml, toml_to_blob};
 
 pub use dynamic_field::{dynamic_binary_to_toml, dynamic_toml_to_binary};
+
+pub use array_element::{array_get_element, array_len, array_set_element, element_fixed_size};
 
 pub use resource::FieldMapResource;

@@ -40,6 +40,9 @@ fn retain_script_blob_exports() {
         fn acacia_script_get_blob_ptr();
         fn acacia_world_structural_epoch();
         fn acacia_script_get_dynamic_field_version();
+        fn acacia_script_get_array_length();
+        fn acacia_script_get_array_element();
+        fn acacia_script_set_array_element();
         fn acacia_script_report_engine_access_fatal();
         fn acacia_script_overlay_begin();
         fn acacia_script_overlay_end();
@@ -50,6 +53,11 @@ fn retain_script_blob_exports() {
     // The managed string-field cache polls this stamp before re-materialising a
     // woven string; like the blob accessors it is not in the bindgen API model.
     retain_ffi_symbol(acacia_script_get_dynamic_field_version as *const () as usize);
+    // The woven single-dimension array element/length accessors, likewise outside
+    // the bindgen API model, back `arr[i]` / `arr[i] = v` / `arr.Length`.
+    retain_ffi_symbol(acacia_script_get_array_length as *const () as usize);
+    retain_ffi_symbol(acacia_script_get_array_element as *const () as usize);
+    retain_ffi_symbol(acacia_script_set_array_element as *const () as usize);
     retain_ffi_symbol(acacia_script_report_engine_access_fatal as *const () as usize);
     retain_ffi_symbol(acacia_script_overlay_begin as *const () as usize);
     retain_ffi_symbol(acacia_script_overlay_end as *const () as usize);

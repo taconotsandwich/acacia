@@ -476,6 +476,66 @@ fn dynamic_scalar_string_wire_format_is_length_prefixed_utf8() {
 }
 
 #[test]
+fn dynamic_int_array_wire_format_is_unchanged_and_additive() {
+    // Adding the reference element tags (17/18) is additive: no existing element
+    // encoding changed, so an `int[]` — the shape already found in shipped .node
+    // files — still serializes to the exact same `[i32 count][i32 elem]…` bytes.
+    // This byte-pins that existing arrays load unchanged after the cutover.
+    let field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Array,
+        element_tag: DYNAMIC_TAG_I32,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Scores".to_owned(),
+    };
+    let value = toml::Value::Array(vec![toml::Value::Integer(7), toml::Value::Integer(8)]);
+
+    let bytes = dynamic_toml_to_binary(&value, &field).unwrap();
+    assert_eq!(
+        bytes,
+        vec![2, 0, 0, 0, 7, 0, 0, 0, 8, 0, 0, 0],
+        "int[] is a LE i32 count followed by LE i32 elements, unchanged by the ref-tag addition"
+    );
+    let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+    assert_eq!(restored, value);
+}
+
+#[test]
+fn dynamic_node_ref_array_round_trips_as_uuid_strings() {
+    // A single-dimension array of node/component references serializes each
+    // element as the same 16-byte UUID slot the fixed ref field uses, with an
+    // empty string for the null (all-zero) element. Asset-ref element arrays share
+    // this shape via FIELD_TAG_ASSET_REF.
+    for element_tag in [FIELD_TAG_NODE_REF, FIELD_TAG_ASSET_REF] {
+        let field = DynamicFieldEntry {
+            kind: DynamicFieldKind::Array,
+            element_tag,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Targets".to_owned(),
+        };
+        let a = uuid::Uuid::from_u128(0x0123_4567_89ab_cdef_0123_4567_89ab_cdef);
+        let b = uuid::Uuid::from_u128(0xfeed_face_dead_beef_0000_1111_2222_3333);
+        let value = toml::Value::Array(vec![
+            toml::Value::String(a.to_string()),
+            // An empty string is the null reference; it round-trips as all-zero.
+            toml::Value::String(String::new()),
+            toml::Value::String(b.to_string()),
+        ]);
+
+        let bytes = dynamic_toml_to_binary(&value, &field).unwrap();
+        // Leading count then three fixed 16-byte slots.
+        assert_eq!(bytes.len(), 4 + 3 * 16);
+        assert_eq!(bytes[4..20], *a.as_bytes());
+        assert_eq!(bytes[20..36], [0u8; 16]);
+        assert_eq!(bytes[36..52], *b.as_bytes());
+
+        let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+        assert_eq!(restored, value);
+    }
+}
+
+#[test]
 fn dynamic_u64_values_above_i64_max_round_trip_as_toml_strings() {
     let field = DynamicFieldEntry {
         kind: DynamicFieldKind::Scalar,
@@ -530,6 +590,7 @@ fn field_map_module_is_split() {
     assert!(parent.contains("mod container;"));
     assert!(parent.contains("mod fixed_blob;"));
     assert!(parent.contains("mod dynamic_field;"));
+    assert!(parent.contains("mod array_element;"));
     assert!(parent.contains("mod cursor;"));
     assert!(parent.contains("mod resource;"));
     assert!(!parent.contains("pub fn parse_field_map"));

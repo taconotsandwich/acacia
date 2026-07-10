@@ -88,6 +88,12 @@ pub(super) fn script_has_dynamic_fields(world: &acacia_ecs::World, type_id: Scri
         .is_some_and(|entry| !entry.dynamic_fields.is_empty())
 }
 
+mod array;
+pub use array::{
+    acacia_script_get_array_element, acacia_script_get_array_length,
+    acacia_script_set_array_element,
+};
+
 mod dynamic;
 pub use dynamic::{
     acacia_script_get_dynamic_field, acacia_script_get_dynamic_field_version,

@@ -219,6 +219,45 @@ fn retain_managed_pinvoke_exports() {
                 *mut u64,
             ) -> StatusCode,
     );
+    // The woven single-dimension array element/length accessors that back
+    // `arr[i]` / `arr[i] = v` / `arr.Length` on the managed hot path.
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_get_array_length
+            as unsafe extern "C" fn(
+                FfiEntity,
+                acacia_scripting_core::FfiScriptTypeId,
+                *const u8,
+                i32,
+                *mut i32,
+            ) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_get_array_element
+            as unsafe extern "C" fn(
+                FfiEntity,
+                acacia_scripting_core::FfiScriptTypeId,
+                *const u8,
+                i32,
+                i32,
+                u8,
+                *mut u8,
+                i32,
+                *mut i32,
+            ) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_set_array_element
+            as unsafe extern "C" fn(
+                FfiEntity,
+                acacia_scripting_core::FfiScriptTypeId,
+                *const u8,
+                i32,
+                i32,
+                u8,
+                *const u8,
+                i32,
+            ) -> StatusCode,
+    );
     std::hint::black_box(
         acacia_scripting::ffi::script::acacia_script_report_engine_access_fatal
             as unsafe extern "C" fn(u64, u64, u32, *const u8, i32),

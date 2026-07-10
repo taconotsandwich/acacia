@@ -11,7 +11,7 @@ use acacia_scripting_core::ffi::entity::{acacia_entity_create, acacia_entity_des
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::field_map::{
     dynamic_binary_to_toml, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
-    FieldMapResource, DYNAMIC_TAG_STRING, VERSION,
+    FieldMapResource, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, VERSION,
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
@@ -2656,6 +2656,289 @@ fn collect_handles_skips_detached_script() {
     assert!(
         handles.is_empty(),
         "a detached script is no longer findable, though its entity lives on"
+    );
+
+    clear_world_ptr();
+}
+
+// --- Woven single-dimension array element FFI --------------------------------
+
+fn i32_array_payload(values: &[i32]) -> Vec<u8> {
+    let mut payload = (values.len() as i32).to_le_bytes().to_vec();
+    for v in values {
+        payload.extend_from_slice(&v.to_le_bytes());
+    }
+    payload
+}
+
+/// Store a raw dynamic-field payload the way the whole-array setter (or TOML
+/// seeding) would, so the element accessors can operate on it.
+fn seed_dynamic_payload(entity: FfiEntity, field: &str, payload: &[u8]) {
+    let status = unsafe {
+        acacia_script_set_dynamic_field(
+            entity,
+            TYPE_ID,
+            field.as_ptr(),
+            field.len() as i32,
+            DynamicFieldEncoding::Binary as u8,
+            payload.as_ptr(),
+            payload.len() as i32,
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
+}
+
+fn get_array_length(entity: FfiEntity, field: &str) -> (StatusCode, i32) {
+    let mut len = i32::MIN;
+    let status = unsafe {
+        acacia_script_get_array_length(
+            entity,
+            TYPE_ID,
+            field.as_ptr(),
+            field.len() as i32,
+            &mut len,
+        )
+    };
+    (status, len)
+}
+
+/// Two-call get of one element's raw bytes.
+fn get_array_element(
+    entity: FfiEntity,
+    field: &str,
+    index: i32,
+    element_tag: u8,
+) -> (StatusCode, Vec<u8>) {
+    let mut required = 0i32;
+    let status = unsafe {
+        acacia_script_get_array_element(
+            entity,
+            TYPE_ID,
+            field.as_ptr(),
+            field.len() as i32,
+            index,
+            element_tag,
+            std::ptr::null_mut(),
+            0,
+            &mut required,
+        )
+    };
+    if status != StatusCode::Ok {
+        return (status, Vec::new());
+    }
+    let mut out = vec![0u8; required as usize];
+    let status = unsafe {
+        acacia_script_get_array_element(
+            entity,
+            TYPE_ID,
+            field.as_ptr(),
+            field.len() as i32,
+            index,
+            element_tag,
+            out.as_mut_ptr(),
+            out.len() as i32,
+            &mut required,
+        )
+    };
+    (status, out)
+}
+
+#[test]
+fn array_element_get_set_length_round_trip_for_attached_script() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    // Seed a three-element int[] the way a whole-array write / TOML seed would.
+    seed_dynamic_payload(entity, "Scores", &i32_array_payload(&[10, 20, 30]));
+
+    // Length reads through the native payload.
+    assert_eq!(get_array_length(entity, "Scores"), (StatusCode::Ok, 3));
+
+    // Element read returns the raw LE bytes of the element.
+    let (status, bytes) = get_array_element(entity, "Scores", 1, DYNAMIC_TAG_I32);
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(bytes, 20i32.to_le_bytes().to_vec());
+
+    // Element write replaces just that element; the count is unchanged and the
+    // change stamp advances.
+    let before = world
+        .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
+        .and_then(|f| f.get_version(TYPE_ID.0, "Scores"))
+        .unwrap();
+    let new_value = 99i32.to_le_bytes();
+    let status = unsafe {
+        acacia_script_set_array_element(
+            entity,
+            TYPE_ID,
+            "Scores".as_ptr(),
+            "Scores".len() as i32,
+            1,
+            DYNAMIC_TAG_I32,
+            new_value.as_ptr(),
+            new_value.len() as i32,
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
+
+    assert_eq!(get_array_length(entity, "Scores"), (StatusCode::Ok, 3));
+    let (status, bytes) = get_array_element(entity, "Scores", 1, DYNAMIC_TAG_I32);
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(bytes, 99i32.to_le_bytes().to_vec());
+    // Neighbours are untouched.
+    assert_eq!(
+        get_array_element(entity, "Scores", 0, DYNAMIC_TAG_I32).1,
+        10i32.to_le_bytes().to_vec()
+    );
+    assert_eq!(
+        get_array_element(entity, "Scores", 2, DYNAMIC_TAG_I32).1,
+        30i32.to_le_bytes().to_vec()
+    );
+
+    let after = world
+        .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
+        .and_then(|f| f.get_version(TYPE_ID.0, "Scores"))
+        .unwrap();
+    assert!(after > before, "an element write must restamp the field");
+
+    clear_world_ptr();
+}
+
+#[test]
+fn array_length_is_negative_one_for_absent_or_null_array() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    // Absent field: attached but never assigned -> null reference (-1 length).
+    assert_eq!(get_array_length(entity, "Scores"), (StatusCode::Ok, -1));
+    // Reading an element of a null array is a null reference, not an OOR.
+    let (status, _) = get_array_element(entity, "Scores", 0, DYNAMIC_TAG_I32);
+    assert_eq!(status, StatusCode::ComponentNotFound);
+
+    // Explicit stored null collection (count -1) reads the same way.
+    seed_dynamic_payload(entity, "Scores", &(-1i32).to_le_bytes());
+    assert_eq!(get_array_length(entity, "Scores"), (StatusCode::Ok, -1));
+    let (status, _) = get_array_element(entity, "Scores", 0, DYNAMIC_TAG_I32);
+    assert_eq!(status, StatusCode::ComponentNotFound);
+
+    // An empty (non-null) array is length 0 and distinct from null.
+    seed_dynamic_payload(entity, "Scores", &i32_array_payload(&[]));
+    assert_eq!(get_array_length(entity, "Scores"), (StatusCode::Ok, 0));
+
+    clear_world_ptr();
+}
+
+#[test]
+fn array_element_out_of_range_is_invalid_argument() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    seed_dynamic_payload(entity, "Scores", &i32_array_payload(&[10, 20]));
+
+    // Past the end -> IndexOutOfRange signal.
+    assert_eq!(
+        get_array_element(entity, "Scores", 2, DYNAMIC_TAG_I32).0,
+        StatusCode::InvalidArgument
+    );
+    let new_value = 0i32.to_le_bytes();
+    let status = unsafe {
+        acacia_script_set_array_element(
+            entity,
+            TYPE_ID,
+            "Scores".as_ptr(),
+            "Scores".len() as i32,
+            2,
+            DYNAMIC_TAG_I32,
+            new_value.as_ptr(),
+            new_value.len() as i32,
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn array_element_access_requires_attached_script() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    // No attach: a hard access failure, distinct from a null array.
+    assert_eq!(
+        get_array_length(entity, "Scores"),
+        (StatusCode::ScriptNotFound, i32::MIN)
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_hydrates_and_reads_int_array_elements() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let scores_field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Array,
+        element_tag: DYNAMIC_TAG_I32,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Scores".to_string(),
+    };
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![scores_field],
+    }]));
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    let mut pending = PendingScriptFields::default();
+    pending
+        .scripts
+        .insert("TestScript".to_string(), b"Scores = [4, 5, 6]\n".to_vec());
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    world.add_component(acacia_core::Entity::from(entity), pending);
+
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    // The TOML-authored array seeds and reads back element-wise through the same
+    // native path a runtime write uses.
+    assert_eq!(get_array_length(entity, "Scores"), (StatusCode::Ok, 3));
+    assert_eq!(
+        get_array_element(entity, "Scores", 0, DYNAMIC_TAG_I32).1,
+        4i32.to_le_bytes().to_vec()
+    );
+    assert_eq!(
+        get_array_element(entity, "Scores", 2, DYNAMIC_TAG_I32).1,
+        6i32.to_le_bytes().to_vec()
     );
 
     clear_world_ptr();

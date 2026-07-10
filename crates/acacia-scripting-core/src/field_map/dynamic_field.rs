@@ -6,14 +6,14 @@
 use std::io::Cursor;
 
 use super::cursor::{
-    read_f32, read_f64, read_i16, read_i32, read_i64, read_i8, read_u16, read_u32, read_u64,
-    read_u8, write_i32,
+    read_exact, read_f32, read_f64, read_i16, read_i32, read_i64, read_i8, read_u16, read_u32,
+    read_u64, read_u8, write_i32,
 };
 use super::types::{
     toml_to_u64, u64_to_toml, DynamicFieldEntry, DynamicFieldKind, DYNAMIC_TAG_BOOL,
     DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32,
     DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32,
-    DYNAMIC_TAG_U64, DYNAMIC_TAG_U8,
+    DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
 };
 
 pub(crate) const NULL_MARKER_KEY: &str = "__acacia_null";
@@ -184,6 +184,14 @@ fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Opti
             let v = u16::try_from(ch as u32).ok()?;
             out.extend_from_slice(&v.to_le_bytes());
         }
+        // Asset refs and node/component refs are a 16-byte UUID, all-zero for an
+        // empty (null) reference. This mirrors the fixed-blob ref slot exactly
+        // (see `fixed_blob`), so a reference authored as an array element and one
+        // stored in a fixed field share a byte-for-byte representation and both
+        // flow through the same instantiate-time node-ref remap.
+        FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => {
+            write_dynamic_ref(out, value);
+        }
         _ => return None,
     }
     Some(())
@@ -210,7 +218,35 @@ fn read_dynamic_scalar(cursor: &mut Cursor<&[u8]>, tag: u8) -> Option<toml::Valu
             let code = read_u16(cursor)? as u32;
             char::from_u32(code).map(|ch| toml::Value::String(ch.to_string()))
         }
+        FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => read_dynamic_ref(cursor),
         _ => None,
+    }
+}
+
+/// Write one 16-byte world/asset reference element: the raw UUID bytes, or all
+/// zero for an empty (null) reference. Any non-UUID TOML value (including the
+/// explicit null marker table) is treated as the empty reference, matching the
+/// fixed-blob slot behaviour.
+fn write_dynamic_ref(out: &mut Vec<u8>, value: &toml::Value) {
+    let mut bytes = [0u8; 16];
+    if let Some(text) = value.as_str() {
+        if let Ok(uuid) = uuid::Uuid::parse_str(text) {
+            bytes.copy_from_slice(uuid.as_bytes());
+        }
+    }
+    out.extend_from_slice(&bytes);
+}
+
+/// Read one 16-byte world/asset reference element back into a UUID string, or an
+/// empty string when the slot is all zero (the null reference).
+fn read_dynamic_ref(cursor: &mut Cursor<&[u8]>) -> Option<toml::Value> {
+    let bytes = read_exact::<16>(cursor)?;
+    if bytes.iter().all(|byte| *byte == 0) {
+        Some(toml::Value::String(String::new()))
+    } else {
+        Some(toml::Value::String(
+            uuid::Uuid::from_bytes(bytes).to_string(),
+        ))
     }
 }
 
