@@ -155,7 +155,7 @@ fn make_server_config() -> Result<ServerConfig, TransportError> {
         .map_err(|e| TransportError::Other(format!("rcgen: {e}")))?;
     let cert_der = certified.cert.der().clone();
     let key_der: PrivateKeyDer<'static> =
-        PrivateKeyDer::try_from(certified.key_pair.serialize_der())
+        PrivateKeyDer::try_from(certified.signing_key.serialize_der())
             .map_err(|e| TransportError::Other(format!("private key: {e:?}")))?;
     let mut server_cfg = ServerConfig::with_single_cert(vec![cert_der], key_der)
         .map_err(|e| TransportError::Other(format!("server cfg: {e}")))?;
