@@ -47,6 +47,11 @@ internal-server-cloth = [
     "acacia-cloth-runtime/runtime",
     "internal-core3d",
 ]
+internal-server-http = [
+    "acacia-http",
+    "dep:acacia-http",
+    "acacia-http/ffi",
+]
 acacia-render = [
     "acacia-core",
     "dep:acacia-gpu",
@@ -179,6 +184,10 @@ acacia-net = [
     "acacia-net/ffi",
     "acacia-scripting/acacia-net",
 ]
+acacia-http = [
+    "acacia-core",
+    "acacia-scripting/acacia-http",
+]
 acacia-cloth = [
     "acacia-render3d",
     "acacia-physics3d",
@@ -223,6 +232,7 @@ acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-net = { path = "../acacia-net", default-features = false, optional = true }
+acacia-http = { path = "../acacia-http", default-features = false, optional = true }
 acacia-node = { path = "../acacia-node" }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }

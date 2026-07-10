@@ -1931,6 +1931,18 @@ fn server_runtime_features_replace_presentation_with_simulation_data() {
 }
 
 #[test]
+fn http_package_keeps_native_server_code_out_of_client_builds() {
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-http"]).unwrap();
+
+    let client = runtime_cargo_features_for_build(&packages, false, TargetPlatform::Linux);
+    let server = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
+
+    assert!(client.contains(&"acacia-http".to_string()));
+    assert!(!client.contains(&"internal-server-http".to_string()));
+    assert!(server.contains(&"internal-server-http".to_string()));
+}
+
+#[test]
 fn server_runtime_features_keep_terrain_and_cloth_simulation() {
     let packages =
         acacia_engine_packages::resolve_engine_packages(["acacia-terrain", "acacia-cloth"])

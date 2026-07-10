@@ -25,7 +25,10 @@ using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Net.WebSockets;
+using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using Acacia.Engine;
 using Acacia.SourceGenerator;
@@ -146,6 +149,10 @@ public sealed class RpcRoutingFixture : AcaciaScript
 
 public sealed class NetworkingIntegrationTests : IDisposable
 {
+    private const string TestJoinAudience = "acacia-network-tests";
+    private readonly JoinTicketSigningKey _joinTicketKey;
+    private readonly JoinTicketIssuer _joinTicketIssuer;
+    private readonly List<IDisposable> _authenticationResources = new();
     // -----------------------------------------------------------------------
     // Native-library probe. Returns true iff `acacia_net` is loadable from
     // this process; used as the gate for any test that crosses the FFI.
@@ -168,14 +175,6 @@ public sealed class NetworkingIntegrationTests : IDisposable
         // the symbols reached by ungated managed smoke tests so a missing
         // entry-point fails the probe rather than the test body.
         //
-        // W7: the probe additionally requires that a representative FFI
-        // call succeed -- a status code of `WorldUnavailable` (111) or
-        // `NetMissing` (110) means the cdylib loaded but the test
-        // process never installed the `Net` resource or set the
-        // thread-local world pointer, so the network-touching tests
-        // would crash on first use. The wire-compat / pure-managed
-        // tests still run unconditionally; the FFI-touching tests skip
-        // until a test fixture stands up an App + world pointer.
         try
         {
             unsafe
@@ -194,25 +193,6 @@ public sealed class NetworkingIntegrationTests : IDisposable
                         return false;
                     }
                 }
-                // register_send needs a `Net` resource on the world; if we
-                // get `WorldUnavailable` (111) or `NetMissing` (110), the
-                // test process has no world set up and the live tests
-                // cannot drive the FFI. Skip as if the cdylib were absent.
-                uint regStatus = NativeMethods.acacia_net_register_send(0, 0);
-                if (regStatus == 110 || regStatus == 111)
-                {
-                    return false;
-                }
-                int count = 0;
-                _ = NativeMethods.acacia_net_drain_events(IntPtr.Zero, 0, (IntPtr)(&count));
-                int nextPayloadLen = 0;
-                _ = NativeMethods.acacia_net_inbox_next_payload_len(
-                    0,
-                    (IntPtr)(&nextPayloadLen));
-
-                ulong localClientId = 0;
-                _ = NativeMethods.acacia_net_local_client_id((IntPtr)(&localClientId));
-                _ = NativeMethods.acacia_net_broadcast_bytes(0, 0, IntPtr.Zero, 0);
             }
             return true;
         }
@@ -234,6 +214,12 @@ public sealed class NetworkingIntegrationTests : IDisposable
 
     public NetworkingIntegrationTests()
     {
+        byte[] secret = Enumerable.Range(1, JoinTicketSigningKey.SecretSize)
+            .Select(static value => (byte)value)
+            .ToArray();
+        _joinTicketKey = JoinTicketSigningKey.FromBytes(7, secret);
+        System.Security.Cryptography.CryptographicOperations.ZeroMemory(secret);
+        _joinTicketIssuer = JoinTicketIssuer.Create(_joinTicketKey, TestJoinAudience);
         EnsureTestMessagesRegistered();
     }
 
@@ -241,7 +227,53 @@ public sealed class NetworkingIntegrationTests : IDisposable
     {
         // Tear down the default session if a network-touching test created one.
         SessionManager.ResetDefault(null);
+        for (int i = _authenticationResources.Count - 1; i >= 0; i--)
+            _authenticationResources[i].Dispose();
+        _joinTicketIssuer.Dispose();
+        _joinTicketKey.Dispose();
     }
+
+    private JoinTicketAuthenticator NewAuthenticator()
+    {
+        JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
+            _joinTicketKey,
+            new JoinTicketValidationOptions { Audience = TestJoinAudience });
+        _authenticationResources.Add(authenticator);
+        return authenticator;
+    }
+
+    private NetworkCredentials NewCredentials()
+    {
+        using IssuedJoinTicket ticket = _joinTicketIssuer.Issue(
+            Guid.NewGuid(),
+            TimeSpan.FromSeconds(30));
+        NetworkCredentials credentials = ticket.CreateCredentials();
+        _authenticationResources.Add(credentials);
+        return credentials;
+    }
+
+    private NetworkServerOptions WebSocketServer(
+        ushort port,
+        string host = "127.0.0.1",
+        string path = "/",
+        bool secure = false) =>
+        NetworkServerOptions.WebSocket(
+            port,
+            NewAuthenticator(),
+            host,
+            path,
+            secure,
+            secure
+                ? NetworkCredentialTransportPolicy.RequireEncryption
+                : NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment);
+
+    private NetworkClientOptions WebSocketClient(NetworkEndpoint endpoint) =>
+        NetworkClientOptions.WebSocket(
+            endpoint,
+            NewCredentials(),
+            endpoint.Secure
+                ? NetworkCredentialTransportPolicy.RequireEncryption
+                : NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment);
 
     private static int _registered;
 
@@ -530,6 +562,11 @@ public sealed class NetworkingIntegrationTests : IDisposable
         Assert.Equal((byte)0, (byte)NetworkTransportKind.Unspecified);
         Assert.Throws<ArgumentException>(() =>
             new NetworkEndpoint(NetworkTransportKind.Unspecified, "127.0.0.1", 7777));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new NetworkEndpoint((NetworkTransportKind)byte.MaxValue, "127.0.0.1", 7777));
+        Assert.Equal(
+            ["Unspecified", "Quic", "WebSocket"],
+            Enum.GetNames<NetworkTransportKind>());
     }
 
     [Fact]
@@ -586,7 +623,7 @@ public sealed class NetworkingIntegrationTests : IDisposable
     {
         NetworkEndpoint endpoint = NetworkEndpoint.Quic("global-lb.example", 443);
         QuicClientTrust trust = QuicClientTrust.WebPki("game-origin.example");
-        NetworkClientOptions options = NetworkClientOptions.Quic(endpoint, trust);
+        NetworkClientOptions options = NetworkClientOptions.Quic(endpoint, trust, NewCredentials());
 
         Assert.Equal("global-lb.example", options.Endpoint.Host);
         Assert.Equal("game-origin.example", options.QuicTrust!.ServerName);
@@ -696,11 +733,9 @@ public sealed class NetworkingIntegrationTests : IDisposable
         });
         client.OnMessage<Pong>((_, pong) => received.Add(pong.Seq));
 
-        server.StartServer(NetworkServerOptions.WebSocket((ushort)port, "127.0.0.1", path));
-        client.StartClient(new NetworkClientOptions
-        {
-            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path),
-        });
+        server.StartServer(WebSocketServer((ushort)port, "127.0.0.1", path));
+        client.StartClient(WebSocketClient(
+            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path)));
 
         bool sent = false;
         for (int i = 0; i < 200 && received.Count == 0; i++)
@@ -731,11 +766,9 @@ public sealed class NetworkingIntegrationTests : IDisposable
         var received = new List<uint>();
 
         server.OnMessage<Ping>((_, ping) => received.Add(ping.Seq));
-        server.StartServer(NetworkServerOptions.WebSocket((ushort)port, "127.0.0.1", path));
-        client.StartClient(new NetworkClientOptions
-        {
-            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path),
-        });
+        server.StartServer(WebSocketServer((ushort)port, "127.0.0.1", path));
+        client.StartClient(WebSocketClient(
+            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path)));
 
         bool sent = false;
         const uint Expected = 0xA11CE;
@@ -786,6 +819,285 @@ public sealed class NetworkingIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void ManagedWebSocketTransport_RejectsEveryNonOrderedChannel()
+    {
+        using var backend = new ManagedWebSocketNetBackend();
+        foreach (ChannelKind channel in new[]
+                 {
+                     ChannelKind.ReliableUnordered,
+                     ChannelKind.Unreliable,
+                     (ChannelKind)byte.MaxValue,
+                 })
+        {
+            NetException sendRegistration = Assert.Throws<NetException>(() =>
+                backend.RegisterSend(11, channel));
+            NetException receiveRegistration = Assert.Throws<NetException>(() =>
+                backend.RegisterRecv(11, channel));
+            NetException send = Assert.Throws<NetException>(() =>
+                backend.SendBytes(new ClientId(1), 11, channel, new byte[] { 1 }));
+            NetException encode = Assert.Throws<NetException>(() =>
+                ManagedNetWire.Encode(11, channel, new byte[] { 1 }));
+
+            Assert.Equal(NetError.Conflict, sendRegistration.Error);
+            Assert.Equal(NetError.Conflict, receiveRegistration.Error);
+            Assert.Equal(NetError.Conflict, send.Error);
+            Assert.Equal(NetError.Conflict, encode.Error);
+        }
+
+        byte[] malformed = ManagedNetWire.Encode(
+            11,
+            ChannelKind.ReliableOrdered,
+            new byte[] { 1 });
+        malformed[5] = (byte)ChannelKind.ReliableUnordered;
+
+        Assert.False(ManagedNetWire.TryDecode(
+            malformed,
+            out _,
+            out _,
+            out _));
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketTransport_ClosesPeerThatSendsInvalidChannelByte()
+    {
+        int port = PickFreePort();
+        string path = "/acacia-net-invalid-channel";
+        using NetSession server = NetSession.Create();
+        using var socket = new ClientWebSocket();
+        NetworkCredentials credentials = NewCredentials();
+        byte[] credentialSnapshot = credentials.CreateSnapshot();
+        try
+        {
+            server.StartServer(WebSocketServer((ushort)port, "127.0.0.1", path));
+            await socket.ConnectAsync(
+                NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path).ToUri(),
+                CancellationToken.None);
+            byte[] authentication = ManagedNetWire.EncodeAuthentication(credentialSnapshot);
+            try
+            {
+                await socket.SendAsync(
+                    authentication.AsMemory(),
+                    WebSocketMessageType.Binary,
+                    true,
+                    CancellationToken.None);
+            }
+            finally
+            {
+                System.Security.Cryptography.CryptographicOperations.ZeroMemory(authentication);
+            }
+
+            byte[] identityFrame = new byte[ManagedNetWire.HeaderSize + sizeof(ulong)];
+            WebSocketReceiveResult identityResult = await socket.ReceiveAsync(
+                identityFrame,
+                CancellationToken.None);
+            Assert.Equal(WebSocketMessageType.Binary, identityResult.MessageType);
+            Assert.True(identityResult.EndOfMessage);
+            Assert.True(ManagedNetWire.TryDecodeClientIdentityAssignment(
+                identityFrame.AsSpan(0, identityResult.Count),
+                out _));
+
+            byte[] invalidFrame = ManagedNetWire.Encode(
+                31,
+                ChannelKind.ReliableOrdered,
+                new byte[] { 1 });
+            invalidFrame[5] = byte.MaxValue;
+            await socket.SendAsync(
+                invalidFrame.AsMemory(),
+                WebSocketMessageType.Binary,
+                true,
+                CancellationToken.None);
+
+            byte[] closeBuffer = new byte[128];
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            WebSocketReceiveResult close = await socket.ReceiveAsync(closeBuffer, timeout.Token);
+
+            Assert.Equal(WebSocketMessageType.Close, close.MessageType);
+            Assert.Equal(WebSocketCloseStatus.PolicyViolation, close.CloseStatus);
+        }
+        finally
+        {
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(credentialSnapshot);
+        }
+    }
+
+    [Fact]
+    public void ManagedWebSocketTransport_DefaultFactoriesAllowOnlyLoopbackPlaintext()
+    {
+        NetworkServerOptions localServer = NetworkServerOptions.WebSocket(
+            7777,
+            NewAuthenticator());
+        NetworkServerOptions remoteServer = NetworkServerOptions.WebSocket(
+            7777,
+            NewAuthenticator(),
+            host: "game.example.test");
+        NetworkClientOptions localClient = NetworkClientOptions.WebSocket(
+            NetworkEndpoint.WebSocket("localhost", 7777),
+            NewCredentials());
+        NetworkClientOptions remoteClient = NetworkClientOptions.WebSocket(
+            NetworkEndpoint.WebSocket("game.example.test", 7777),
+            NewCredentials());
+        NetworkClientOptions encryptedClient = NetworkClientOptions.WebSocket(
+            NetworkEndpoint.WebSocket("game.example.test", 443, secure: true),
+            NewCredentials());
+
+        Assert.Equal(
+            NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
+            localServer.CredentialTransportPolicy);
+        Assert.Equal(
+            NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
+            localClient.CredentialTransportPolicy);
+        Assert.Equal(
+            NetworkCredentialTransportPolicy.RequireEncryption,
+            remoteServer.CredentialTransportPolicy);
+        Assert.Equal(
+            NetworkCredentialTransportPolicy.RequireEncryption,
+            remoteClient.CredentialTransportPolicy);
+        Assert.Equal(
+            NetworkCredentialTransportPolicy.RequireEncryption,
+            encryptedClient.CredentialTransportPolicy);
+    }
+
+    [Fact]
+    public void ManagedWebSocketBudget_EnforcesGlobalCountBytesAndFragmentMemory()
+    {
+        var budget = new ManagedWebSocketBudget(
+            maximumOutboundCount: 2,
+            maximumOutboundBytes: 10,
+            maximumFragmentedReceiveBytes: 8);
+
+        Assert.True(budget.TryReserveOutbound(recipientCount: 2, frameBytes: 10));
+        Assert.False(budget.TryReserveOutbound(recipientCount: 1, frameBytes: 1));
+        Assert.Equal(2, budget.OutboundCount);
+        Assert.Equal(10, budget.OutboundBytes);
+
+        budget.ReleaseOutboundRecipient(frameBytes: 10, releaseFrame: false);
+        Assert.Equal(1, budget.OutboundCount);
+        Assert.Equal(10, budget.OutboundBytes);
+        budget.ReleaseOutboundRecipient(frameBytes: 10, releaseFrame: true);
+        Assert.Equal(0, budget.OutboundCount);
+        Assert.Equal(0, budget.OutboundBytes);
+
+        Assert.True(budget.TryReserveFragmentedReceive(8));
+        Assert.False(budget.TryReserveFragmentedReceive(1));
+        Assert.Equal(8, budget.FragmentedReceiveBytes);
+        budget.ReleaseFragmentedReceive(8);
+        Assert.Equal(0, budget.FragmentedReceiveBytes);
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketBackend_SendPumpIsFifoAndKeepsCurrentSendCharged()
+    {
+        using var backend = new ManagedWebSocketNetBackend();
+        using var socket = new ControlledSendWebSocket();
+        var peer = new ClientId(41);
+        backend.AttachPeerForTesting(peer, socket);
+
+        backend.SendBytes(peer, 17, ChannelKind.ReliableOrdered, new byte[] { 1 });
+        backend.SendBytes(peer, 17, ChannelKind.ReliableOrdered, new byte[] { 2 });
+        backend.SendBytes(peer, 17, ChannelKind.ReliableOrdered, new byte[] { 3 });
+
+        ControlledSend first = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.False(socket.TryReadSend(out _));
+        Assert.Equal(3, backend.PendingOutboundSendCount);
+        first.Complete();
+
+        ControlledSend second = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.False(socket.TryReadSend(out _));
+        Assert.Equal(2, backend.PendingOutboundSendCount);
+        second.Complete();
+
+        ControlledSend third = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.False(socket.TryReadSend(out _));
+        Assert.Equal(1, backend.PendingOutboundSendCount);
+        third.Complete();
+
+        await WaitForAsync(() => backend.PendingOutboundSendCount == 0);
+        Assert.Equal(new byte[] { 1 }, DecodeManagedPayload(first));
+        Assert.Equal(new byte[] { 2 }, DecodeManagedPayload(second));
+        Assert.Equal(new byte[] { 3 }, DecodeManagedPayload(third));
+        Assert.Equal(0, backend.PendingOutboundFrameBytes);
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketBackend_BroadcastSharesFrameAndStopDrainsReservations()
+    {
+        using var backend = new ManagedWebSocketNetBackend();
+        using var firstSocket = new ControlledSendWebSocket();
+        using var secondSocket = new ControlledSendWebSocket();
+        backend.AttachPeerForTesting(new ClientId(51), firstSocket);
+        backend.AttachPeerForTesting(new ClientId(52), secondSocket);
+
+        backend.BroadcastBytes(29, ChannelKind.ReliableOrdered, new byte[] { 7, 8, 9 });
+        ControlledSend first = await firstSocket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+        ControlledSend second = await secondSocket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.Same(first.Buffer, second.Buffer);
+        Assert.Equal(2, backend.PendingOutboundSendCount);
+        Assert.Equal(first.Count, backend.PendingOutboundFrameBytes);
+
+        backend.Stop();
+
+        Assert.Equal(0, backend.PendingOutboundSendCount);
+        Assert.Equal(0, backend.PendingOutboundFrameBytes);
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketBackend_GlobalByteBudgetAppliesAcrossPeers()
+    {
+        using var backend = new ManagedWebSocketNetBackend();
+        using var firstSocket = new ControlledSendWebSocket();
+        using var secondSocket = new ControlledSendWebSocket();
+        var firstPeer = new ClientId(61);
+        var secondPeer = new ClientId(62);
+        backend.AttachPeerForTesting(firstPeer, firstSocket);
+        backend.AttachPeerForTesting(secondPeer, secondSocket);
+
+        backend.SendBytes(
+            firstPeer,
+            37,
+            ChannelKind.ReliableOrdered,
+            new byte[NetworkPayloadLimits.MaxApplicationPayloadBytes]);
+        _ = await firstSocket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+
+        NetException backpressure = Assert.Throws<NetException>(() =>
+            backend.SendBytes(
+                secondPeer,
+                37,
+                ChannelKind.ReliableOrdered,
+                ReadOnlySpan<byte>.Empty));
+
+        Assert.Equal(NetError.Backpressure, backpressure.Error);
+        Assert.Equal(1, backend.PendingOutboundSendCount);
+        Assert.Equal(
+            ManagedWebSocketNetBackend.MaxGlobalPendingSendBytes,
+            backend.PendingOutboundFrameBytes);
+
+        backend.Stop();
+        Assert.Equal(0, backend.PendingOutboundSendCount);
+        Assert.Equal(0, backend.PendingOutboundFrameBytes);
+    }
+
+    [Fact]
+    public async Task ManagedWebSocketBackend_RejectionCloseIsBoundedAndAbortsSocket()
+    {
+        using var socket = new HangingCloseWebSocket();
+        var elapsed = Stopwatch.StartNew();
+
+        await ManagedWebSocketNetBackend.RejectSocketAsync(
+            socket,
+            WebSocketCloseStatus.PolicyViolation,
+            "rejected").WaitAsync(TimeSpan.FromSeconds(2));
+
+        elapsed.Stop();
+        Assert.True(socket.CloseCancellationObserved);
+        Assert.True(socket.AbortCalled);
+        Assert.InRange(
+            elapsed.ElapsedMilliseconds,
+            ManagedWebSocketNetBackend.RejectionCloseTimeoutMilliseconds / 2,
+            1500);
+    }
+
+    [Fact]
     public async Task ManagedWebSocketTransport_AssignsAuthoritativeIdentityToSecondClient()
     {
         int port = PickFreePort();
@@ -793,11 +1105,9 @@ public sealed class NetworkingIntegrationTests : IDisposable
         using NetSession server = NetSession.Create();
         using NetSession first = NetSession.Create();
 
-        server.StartServer(NetworkServerOptions.WebSocket((ushort)port, "127.0.0.1", path));
-        first.StartClient(new NetworkClientOptions
-        {
-            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path),
-        });
+        server.StartServer(WebSocketServer((ushort)port, "127.0.0.1", path));
+        first.StartClient(WebSocketClient(
+            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path)));
 
         for (int i = 0; i < 300; i++)
         {
@@ -813,10 +1123,8 @@ public sealed class NetworkingIntegrationTests : IDisposable
 
         try
         {
-            Network.StartClient(new NetworkClientOptions
-            {
-                Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path),
-            });
+            Network.StartClient(WebSocketClient(
+                NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path)));
 
             for (int i = 0; i < 300; i++)
             {
@@ -857,12 +1165,10 @@ public sealed class NetworkingIntegrationTests : IDisposable
         string path = "/acacia-net-restart-test";
         using NetSession server = NetSession.Create();
         using NetSession client = NetSession.Create();
-        NetworkClientOptions options = new()
-        {
-            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path),
-        };
-        server.StartServer(NetworkServerOptions.WebSocket((ushort)port, "127.0.0.1", path));
-        client.StartClient(options);
+        NetworkEndpoint endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path);
+        NetworkClientOptions options = WebSocketClient(endpoint);
+        server.StartServer(WebSocketServer((ushort)port, "127.0.0.1", path));
+        client.StartClient(WebSocketClient(endpoint));
 
         for (int i = 0; i < 300; i++)
         {
@@ -920,7 +1226,7 @@ public sealed class NetworkingIntegrationTests : IDisposable
             received.Add(ping.Seq);
         });
 
-        host.StartHost(NetworkServerOptions.WebSocket((ushort)port));
+        host.StartHost(WebSocketServer((ushort)port));
         host.Send(new Ping { Seq = 10 }, SendTarget.Server, ChannelKind.ReliableOrdered);
         host.Broadcast(new Ping { Seq = 20 }, ChannelKind.ReliableOrdered);
         byte[] encoded = new byte[4];
@@ -954,7 +1260,7 @@ public sealed class NetworkingIntegrationTests : IDisposable
             if (ping.Seq == 1)
                 host.Send(new Ping { Seq = 2 }, SendTarget.Server);
         });
-        host.StartHost(NetworkServerOptions.WebSocket((ushort)port));
+        host.StartHost(WebSocketServer((ushort)port));
 
         host.Send(new Ping { Seq = 1 }, SendTarget.Server);
         host.Tick();
@@ -972,7 +1278,7 @@ public sealed class NetworkingIntegrationTests : IDisposable
     {
         int port = PickFreePort();
         using NetSession host = NetSession.Create();
-        host.StartHost(NetworkServerOptions.WebSocket((ushort)port));
+        host.StartHost(WebSocketServer((ushort)port));
 
         for (int i = 0; i < NetSession.MaxLocalDeliveryCount; i++)
             host.Send(new Ping { Seq = (uint)i }, SendTarget.Server);
@@ -1062,7 +1368,7 @@ public sealed class NetworkingIntegrationTests : IDisposable
     public void ManagedHost_GeneratedRpcRoutesQueueLocallyWithoutSelfConnection()
     {
         int port = PickFreePort();
-        Network.StartHost(NetworkServerOptions.WebSocket((ushort)port));
+        Network.StartHost(WebSocketServer((ushort)port));
 
         uint serverStatus = global::Acacia.Engine.Generated.NetworkRegistration
             .Rpc_Acacia_Engine_Tests_RpcRoutingFixture_ServerCommand(1);
@@ -1088,7 +1394,7 @@ public sealed class NetworkingIntegrationTests : IDisposable
         using NetSession session = NetSession.Create();
 
         Assert.Throws<ArgumentException>(() => session.StartHost(
-            NetworkServerOptions.WebSocket(0)));
+            WebSocketServer(0)));
 
         Assert.False(session.IsServer);
         Assert.False(session.IsClient);
@@ -1106,6 +1412,9 @@ public sealed class NetworkingIntegrationTests : IDisposable
         var options = new NetworkClientOptions
         {
             Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", 7777),
+            Credentials = NewCredentials(),
+            CredentialTransportPolicy =
+                NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
         };
 
         session.StartClient(options);
@@ -1134,10 +1443,8 @@ public sealed class NetworkingIntegrationTests : IDisposable
         bool sawError = false;
         session.ConnectionError += (_, error) => sawError = error == NetError.Transport;
 
-        session.StartClient(new NetworkClientOptions
-        {
-            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)unusedPort),
-        });
+        session.StartClient(WebSocketClient(
+            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)unusedPort)));
 
         for (int i = 0; i < 200 && !sawError; i++)
         {
@@ -1161,11 +1468,9 @@ public sealed class NetworkingIntegrationTests : IDisposable
         bool disconnected = false;
         client.ClientDisconnected += (_, _) => disconnected = true;
 
-        server.StartServer(NetworkServerOptions.WebSocket((ushort)port));
-        client.StartClient(new NetworkClientOptions
-        {
-            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
-        });
+        server.StartServer(WebSocketServer((ushort)port));
+        client.StartClient(WebSocketClient(
+            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port)));
 
         for (int i = 0; i < 200 && client.Connections.Count == 0; i++)
         {
@@ -1195,11 +1500,9 @@ public sealed class NetworkingIntegrationTests : IDisposable
         int port = PickFreePort();
         using NetSession server = NetSession.Create();
         using NetSession client = NetSession.Create();
-        server.StartServer(NetworkServerOptions.WebSocket((ushort)port));
-        client.StartClient(new NetworkClientOptions
-        {
-            Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port),
-        });
+        server.StartServer(WebSocketServer((ushort)port));
+        client.StartClient(WebSocketClient(
+            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port)));
 
         for (int i = 0; i < 200 && server.Connections.Count == 0; i++)
         {
@@ -1339,11 +1642,12 @@ public sealed class NetworkingIntegrationTests : IDisposable
             new byte[] { 2 });
 
         Assert.Throws<InvalidOperationException>(() => session.StartServer(
-            NetworkServerOptions.Quic(7443, identity, "127.0.0.1")));
+            NetworkServerOptions.Quic(7443, identity, NewAuthenticator(), "127.0.0.1")));
         Assert.Throws<InvalidOperationException>(() => session.StartClient(
             NetworkClientOptions.Quic(
                 NetworkEndpoint.Quic("127.0.0.1", 7443),
-                QuicClientTrust.WebPki("localhost"))));
+                QuicClientTrust.WebPki("localhost"),
+                NewCredentials())));
 
         Assert.False(session.IsServer);
         Assert.False(session.IsClient);
@@ -1370,6 +1674,7 @@ public sealed class NetworkingIntegrationTests : IDisposable
         host.StartHost(NetworkServerOptions.Quic(
             port,
             developmentIdentity.ServerIdentity,
+            NewAuthenticator(),
             "127.0.0.1"));
         host.Send(new Ping { Seq = 10 }, SendTarget.Server, ChannelKind.ReliableOrdered);
         host.Broadcast(new Ping { Seq = 20 }, ChannelKind.ReliableOrdered);
@@ -1424,7 +1729,7 @@ public sealed class NetworkingIntegrationTests : IDisposable
     {
         int port = PickFreePort();
         using NetSession host = NetSession.Create();
-        host.StartHost(NetworkServerOptions.WebSocket((ushort)port));
+        host.StartHost(WebSocketServer((ushort)port));
         ReadOnlySpan<byte> payload = new byte[] { 1 };
 
         for (int i = 0; i < NetSession.MaxLocalDeliveryCount; i++)
@@ -1782,6 +2087,191 @@ public sealed class NetworkingIntegrationTests : IDisposable
     // Helpers.
     // -----------------------------------------------------------------------
 
+    private static byte[] DecodeManagedPayload(ControlledSend send)
+    {
+        Assert.True(ManagedNetWire.TryDecode(
+            send.Buffer.AsSpan(send.Offset, send.Count),
+            out _,
+            out ChannelKind channel,
+            out byte[] payload));
+        Assert.Equal(ChannelKind.ReliableOrdered, channel);
+        return payload;
+    }
+
+    private static async Task WaitForAsync(Func<bool> predicate)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        while (!predicate())
+            await Task.Delay(5, timeout.Token);
+    }
+
+    private sealed class ControlledSend
+    {
+        private readonly TaskCompletionSource _completion =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal ControlledSend(byte[] buffer, int offset, int count)
+        {
+            Buffer = buffer;
+            Offset = offset;
+            Count = count;
+        }
+
+        internal byte[] Buffer { get; }
+        internal int Offset { get; }
+        internal int Count { get; }
+        internal Task Completion => _completion.Task;
+
+        internal void Complete() => _completion.TrySetResult();
+    }
+
+    private sealed class ControlledSendWebSocket : WebSocket
+    {
+        private readonly Channel<ControlledSend> _sends = Channel.CreateUnbounded<ControlledSend>(
+            new UnboundedChannelOptions
+            {
+                SingleReader = true,
+                SingleWriter = true,
+                AllowSynchronousContinuations = false,
+            });
+        private WebSocketState _state = WebSocketState.Open;
+
+        public override WebSocketCloseStatus? CloseStatus => null;
+        public override string? CloseStatusDescription => null;
+        public override WebSocketState State => _state;
+        public override string? SubProtocol => null;
+
+        internal ValueTask<ControlledSend> NextSendAsync() => _sends.Reader.ReadAsync();
+
+        internal bool TryReadSend(out ControlledSend? send) => _sends.Reader.TryRead(out send);
+
+        public override void Abort() => _state = WebSocketState.Aborted;
+
+        public override Task CloseAsync(
+            WebSocketCloseStatus closeStatus,
+            string? statusDescription,
+            CancellationToken cancellationToken)
+        {
+            _state = WebSocketState.Closed;
+            return Task.CompletedTask;
+        }
+
+        public override Task CloseOutputAsync(
+            WebSocketCloseStatus closeStatus,
+            string? statusDescription,
+            CancellationToken cancellationToken)
+        {
+            _state = WebSocketState.CloseSent;
+            return Task.CompletedTask;
+        }
+
+        public override void Dispose()
+        {
+            _state = WebSocketState.Closed;
+            _sends.Writer.TryComplete();
+        }
+
+        public override Task<WebSocketReceiveResult> ReceiveAsync(
+            ArraySegment<byte> buffer,
+            CancellationToken cancellationToken) =>
+            Task.FromException<WebSocketReceiveResult>(new NotSupportedException());
+
+        public override Task SendAsync(
+            ArraySegment<byte> buffer,
+            WebSocketMessageType messageType,
+            bool endOfMessage,
+            CancellationToken cancellationToken)
+        {
+            if (buffer.Array is null)
+                return Task.FromException(new ArgumentException("Send buffer has no backing array."));
+            return EnqueueSendAsync(buffer.Array, buffer.Offset, buffer.Count, cancellationToken);
+        }
+
+        public override ValueTask SendAsync(
+            ReadOnlyMemory<byte> buffer,
+            WebSocketMessageType messageType,
+            bool endOfMessage,
+            CancellationToken cancellationToken)
+        {
+            if (!MemoryMarshal.TryGetArray(buffer, out ArraySegment<byte> segment)
+                || segment.Array is null)
+            {
+                return ValueTask.FromException(
+                    new ArgumentException("Send buffer has no backing array."));
+            }
+            return new ValueTask(EnqueueSendAsync(
+                segment.Array,
+                segment.Offset,
+                segment.Count,
+                cancellationToken));
+        }
+
+        private Task EnqueueSendAsync(
+            byte[] buffer,
+            int offset,
+            int count,
+            CancellationToken cancellationToken)
+        {
+            var send = new ControlledSend(buffer, offset, count);
+            if (!_sends.Writer.TryWrite(send))
+                return Task.FromException(new WebSocketException("Test send channel is closed."));
+            return send.Completion.WaitAsync(cancellationToken);
+        }
+    }
+
+    private sealed class HangingCloseWebSocket : WebSocket
+    {
+        private WebSocketState _state = WebSocketState.Open;
+
+        public override WebSocketCloseStatus? CloseStatus => null;
+        public override string? CloseStatusDescription => null;
+        public override WebSocketState State => _state;
+        public override string? SubProtocol => null;
+        internal bool AbortCalled { get; private set; }
+        internal bool CloseCancellationObserved { get; private set; }
+
+        public override void Abort()
+        {
+            AbortCalled = true;
+            _state = WebSocketState.Aborted;
+        }
+
+        public override Task CloseAsync(
+            WebSocketCloseStatus closeStatus,
+            string? statusDescription,
+            CancellationToken cancellationToken) =>
+            CloseOutputAsync(closeStatus, statusDescription, cancellationToken);
+
+        public override async Task CloseOutputAsync(
+            WebSocketCloseStatus closeStatus,
+            string? statusDescription,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            finally
+            {
+                CloseCancellationObserved = cancellationToken.IsCancellationRequested;
+            }
+        }
+
+        public override void Dispose() => _state = WebSocketState.Closed;
+
+        public override Task<WebSocketReceiveResult> ReceiveAsync(
+            ArraySegment<byte> buffer,
+            CancellationToken cancellationToken) =>
+            Task.FromException<WebSocketReceiveResult>(new NotSupportedException());
+
+        public override Task SendAsync(
+            ArraySegment<byte> buffer,
+            WebSocketMessageType messageType,
+            bool endOfMessage,
+            CancellationToken cancellationToken) =>
+            Task.FromException(new NotSupportedException());
+    }
+
     private sealed class StopFailsOnceBackend : INetBackend
     {
         private readonly byte _eventKind;
@@ -1803,6 +2293,13 @@ public sealed class NetworkingIntegrationTests : IDisposable
         public ClientId Connect(NetworkClientOptions options) => new(1);
         public void Disconnect(ClientId conn) { }
         public IReadOnlyCollection<ClientId> ConnectionsSnapshot() => Array.Empty<ClientId>();
+        public bool TryGetAuthenticatedIdentity(
+            ClientId client,
+            out JoinTicketIdentity? identity)
+        {
+            identity = null;
+            return false;
+        }
 
         public void Stop()
         {

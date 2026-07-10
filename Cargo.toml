@@ -82,6 +82,7 @@ members = [
     "crates/acacia-terrain",
     "crates/acacia-terrain-import",
     "crates/acacia-video",
+    "crates/acacia-http",
     "crates/acacia-net",
     "crates/acacia-net-derive",
 ]
@@ -141,8 +142,8 @@ rayon = "=1.12.0"
 libloading = "=0.9.0"
 arc-swap = "=1.9.2"
 aes-gcm = { version = "=0.11.0", default-features = false, features = ["aes", "alloc"] }
-hmac = "=0.13.0"
-sha2 = "=0.11.0"
+hmac = { version = "=0.13.0", features = ["zeroize"] }
+sha2 = { version = "=0.11.0", features = ["zeroize"] }
 zeroize = "=1.9.0"
 winit = "=0.30.13"
 semver = { version = "=1.0.28", features = ["serde"] }
@@ -170,6 +171,10 @@ quinn = { version = "=0.11.11", default-features = false, features = ["runtime-t
 rcgen = "=0.14.8"
 rustls = { version = "=0.23.41", default-features = false, features = ["ring", "std"] }
 bytes = "=1.12.1"
+http = "=1.4.2"
+http-body-util = "=0.1.3"
+hyper = "=1.10.1"
+hyper-util = "=0.1.20"
 image-compare = "=0.5.0"
 wasm-bindgen = "=0.2.126"
 wasm-bindgen-futures = "=0.4.76"

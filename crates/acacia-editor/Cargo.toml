@@ -42,6 +42,7 @@ default = [
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
     "editor-package-acacia-net",
+    "editor-package-acacia-http",
     "editor-package-acacia-storage",
     "editor-package-acacia-behavior",
     "editor-package-acacia-collections",
@@ -119,6 +120,7 @@ editor-package-acacia-window = [
     "editor-package-acacia-render",
     "acacia-import/acacia-window",
 ]
+editor-package-acacia-http = ["acacia-import/acacia-http"]
 
 [dependencies]
 acacia-animation = { path = "../acacia-animation", optional = true }

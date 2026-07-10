@@ -436,7 +436,7 @@ impl Transport for FaultyLoopbackTransport {
         if self
             .faults
             .drop_every_nth_send
-            .map(|n| self.send_count % n == 0)
+            .map(|n| self.send_count.is_multiple_of(n))
             .unwrap_or(false)
         {
             return Ok(());
@@ -445,7 +445,7 @@ impl Transport for FaultyLoopbackTransport {
         let deliveries = if self
             .faults
             .duplicate_every_nth_send
-            .map(|n| self.send_count % n == 0)
+            .map(|n| self.send_count.is_multiple_of(n))
             .unwrap_or(false)
         {
             2

@@ -151,6 +151,14 @@ mod tests {
             server_runtime_cargo_features_for_package("acacia-cloth"),
             &["internal-server-cloth"]
         );
+        assert_eq!(
+            runtime_cargo_features_for_package("acacia-http"),
+            &["acacia-http"]
+        );
+        assert_eq!(
+            server_runtime_cargo_features_for_package("acacia-http"),
+            &["internal-server-http"]
+        );
         for presentation in [
             "acacia-input",
             "acacia-render",
@@ -718,6 +726,24 @@ mod tests {
         assert_eq!(
             managed_engine_package_define("acacia-particles2d"),
             "ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D"
+        );
+    }
+
+    #[test]
+    fn http_package_has_one_managed_surface_and_a_server_only_native_slice() {
+        let resolved = resolve_engine_packages(["acacia-http"]).unwrap();
+        let defines = managed_engine_package_defines(&resolved);
+
+        assert!(resolved.contains("acacia-core"));
+        assert!(resolved.contains("acacia-http"));
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_HTTP"));
+        assert_eq!(
+            runtime_cargo_features_for_package("acacia-http"),
+            &["acacia-http"]
+        );
+        assert_eq!(
+            server_runtime_cargo_features_for_package("acacia-http"),
+            &["internal-server-http"]
         );
     }
 

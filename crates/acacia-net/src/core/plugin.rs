@@ -146,7 +146,7 @@ impl NetPlugin {
         f(st)
     }
 
-    /// Configure the endpoint factory. Default is secure native QUIC.
+    /// Configure the endpoint factory. Unconfigured sessions fail closed.
     /// Endpoint construction is deferred until the session starts.
     pub fn transport(self, choice: impl Into<TransportChoice>) -> Self {
         let choice = choice.into();
@@ -242,11 +242,6 @@ fn do_build(app: &mut App, state: PluginState) {
         app.world.get_resource::<Net>().is_none(),
         "NetPlugin can install only one NetworkSession per World"
     );
-    #[cfg(feature = "quic")]
-    let legacy_listen = match state.transport.as_ref() {
-        Some(TransportChoice::QuicListen(addr)) => Some(*addr),
-        _ => None,
-    };
     let factory = EndpointFactory::new(state.transport, state.auth);
     let (handle, owner) = runtime::create(factory, state.same_thread);
     let net = Net::new(handle.clone(), owner.clone());
@@ -262,12 +257,6 @@ fn do_build(app: &mut App, state: PluginState) {
         let tap = RawTap::new();
         handle.attach_tap(tap.handle());
         app.add_resource(tap);
-    }
-
-    #[cfg(feature = "quic")]
-    if let Some(addr) = legacy_listen {
-        net.start_server(addr)
-            .expect("legacy QuicListen failed to schedule server start");
     }
 
     app.add_resource(net);

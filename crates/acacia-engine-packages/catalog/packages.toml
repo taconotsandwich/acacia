@@ -440,6 +440,23 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-net"]
 editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-net", "acacia-editor-manifest/editor-package-acacia-net", "acacia-editor-runtime/editor-package-acacia-net"]
 
 [[packages]]
+id = "acacia-http"
+display_name = "HTTP"
+description = "Typed outgoing HTTP, dedicated-server routes, operational endpoints, and backend service integration."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-http"]
+runtime_features = ["acacia-http"]
+server_runtime_features = ["internal-server-http"]
+editor_features = ["editor-package-acacia-http"]
+runtime_feature_entries = ["acacia-scripting/acacia-http"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-http"]
+editor_feature_entries = ["acacia-import/acacia-http"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-http"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-http", "acacia-editor-manifest/editor-package-acacia-http", "acacia-editor-runtime/editor-package-acacia-http"]
+
+[[packages]]
 id = "acacia-storage"
 display_name = "Storage"
 description = "Save/load, persistence policies, save slots, and project/user data paths."

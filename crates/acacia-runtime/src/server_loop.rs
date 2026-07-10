@@ -194,7 +194,16 @@ fn advance_tick(app: &mut App, timing: ServerLoopTiming) -> Result<(), ServerLoo
         time.advance_seconds_before_schedule(timing.fixed_delta_secs);
     }
     app.world.resource_mut::<FixedTimestep>().delta_secs = timing.fixed_delta_secs;
-    app.update_guarded().map_err(ServerLoopError::Tick)
+    app.update_guarded().map_err(ServerLoopError::Tick)?;
+    #[cfg(feature = "internal-server-http")]
+    if let Some(error) = app
+        .world
+        .get_resource::<acacia_http::HttpServer>()
+        .and_then(acacia_http::HttpServer::fatal_error)
+    {
+        return Err(ServerLoopError::Startup(error));
+    }
+    Ok(())
 }
 
 fn ticks_due(overdue: Duration, tick_delta: Duration) -> u64 {
@@ -274,6 +283,28 @@ mod tests {
         if count.0 == 5 {
             exit.request();
         }
+    }
+
+    #[cfg(feature = "internal-server-http")]
+    #[test]
+    fn fatal_http_service_error_stops_the_dedicated_server_loop() {
+        let mut app = App::new();
+        app.add_plugin(acacia_http::HttpPlugin::new());
+        app.world.insert_resource(FixedTimestep::default());
+        app.world
+            .resource::<acacia_http::HttpServer>()
+            .report_fatal_error("required HTTP bind failed");
+        let timing = ServerLoopTiming {
+            tick_delta: Duration::from_millis(16),
+            fixed_delta_secs: 0.016,
+            max_catch_up_ticks: 1,
+        };
+
+        let error = advance_tick(&mut app, timing).unwrap_err();
+        assert!(matches!(
+            error,
+            ServerLoopError::Startup(message) if message == "required HTTP bind failed"
+        ));
     }
 
     #[test]

@@ -20,8 +20,8 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_ecs::{LocalTransform3D, World};
 use acacia_net::{
-    AuthHandler, AuthResult, Net, NetEvent, NetPlugin, QuicLocalDevelopmentIdentity, RejectReason,
-    TransportConfig,
+    AuthHandler, AuthResult, ClientData, JoinTicketIdentity, Net, NetEvent, NetPlugin,
+    NetworkCredentials, QuicLocalDevelopmentIdentity, RejectReason, TransportConfig,
 };
 use acacia_net::{
     ConnectionId, Health, NetworkOwner, ValidationBaseline, ValidatorRegistry, Velocity,
@@ -211,6 +211,36 @@ impl AuthHandler for AlwaysReject {
     }
 }
 
+const TEST_JOIN_TICKET: [u8; 93] = [0x5A; 93];
+
+struct AcceptTestTicket;
+
+fn accepted_client_data() -> ClientData {
+    ClientData {
+        join_ticket: Some(JoinTicketIdentity {
+            nonce: [0x31; 16],
+            subject: [0x42; 16],
+            issued_at: 100,
+            expires_at: 200,
+            claims: b"tier=gold".to_vec(),
+        }),
+    }
+}
+
+impl AuthHandler for AcceptTestTicket {
+    fn authorize(&self, _addr: SocketAddr, token: &[u8]) -> AuthResult {
+        if token == TEST_JOIN_TICKET {
+            AuthResult::Accept(accepted_client_data())
+        } else {
+            AuthResult::Reject(RejectReason::new("invalid test join ticket"))
+        }
+    }
+}
+
+fn test_credentials() -> NetworkCredentials {
+    NetworkCredentials::join_ticket(TEST_JOIN_TICKET.to_vec()).expect("test credentials")
+}
+
 fn addr(port: u16) -> SocketAddr {
     format!("127.0.0.1:{port}").parse().unwrap()
 }
@@ -229,7 +259,10 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     let mut server = App::new();
     server.add_plugin(
         NetPlugin::new()
-            .transport(TransportConfig::quic_server(development.server_identity()))
+            .transport(TransportConfig::quic_server_authenticated(
+                development.server_identity(),
+                Arc::new(AcceptTestTicket),
+            ))
             .same_thread(),
     );
     server
@@ -242,7 +275,10 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     let mut first = App::new();
     first.add_plugin(
         NetPlugin::new()
-            .transport(TransportConfig::quic_client(development.client_trust()))
+            .transport(TransportConfig::quic_client_authenticated(
+                development.client_trust(),
+                test_credentials(),
+            ))
             .same_thread(),
     );
     first.run_once();
@@ -256,6 +292,20 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     while Instant::now() < first_deadline {
         server.update();
         first.update();
+        if first.world.read_events::<NetEvent>().is_some_and(|events| {
+            events
+                .iter()
+                .any(|event| matches!(event, NetEvent::Connected { .. }))
+        }) {
+            assert!(
+                first
+                    .world
+                    .resource::<Net>()
+                    .authoritative_client_id()
+                    .is_some(),
+                "client Connected must not publish before authoritative identity assignment"
+            );
+        }
         if first
             .world
             .resource::<Net>()
@@ -276,7 +326,10 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     let mut second = App::new();
     second.add_plugin(
         NetPlugin::new()
-            .transport(TransportConfig::quic_client(development.client_trust()))
+            .transport(TransportConfig::quic_client_authenticated(
+                development.client_trust(),
+                test_credentials(),
+            ))
             .same_thread(),
     );
     second.run_once();
@@ -314,9 +367,55 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     assert_ne!(first_authoritative, second_authoritative);
     assert!(server_connections.contains(&first_authoritative));
     assert!(server_connections.contains(&second_authoritative));
+    for connection in [first_authoritative, second_authoritative] {
+        let identity = server
+            .world
+            .resource::<Net>()
+            .authenticated_identity(connection)
+            .and_then(|data| data.join_ticket)
+            .expect("authenticated principal must precede Connected");
+        assert_eq!(identity.subject, [0x42; 16]);
+        assert_eq!(identity.claims, b"tier=gold");
+    }
     assert_ne!(
         second_authoritative, second_local_link,
         "the second client's ownership id must not use its endpoint-local upstream handle"
+    );
+
+    server
+        .world
+        .resource::<Net>()
+        .disconnect(first_authoritative);
+    let disconnect_deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < disconnect_deadline {
+        server.update();
+        first.update();
+        second.update();
+        if server
+            .world
+            .resource::<Net>()
+            .authenticated_identity(first_authoritative)
+            .is_none()
+        {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        server
+            .world
+            .resource::<Net>()
+            .authenticated_identity(first_authoritative)
+            .is_none(),
+        "disconnected principals must be removed from the server map"
+    );
+    assert!(
+        server
+            .world
+            .resource::<Net>()
+            .authenticated_identity(second_authoritative)
+            .is_some(),
+        "disconnecting one client must preserve every other principal"
     );
 }
 
@@ -328,8 +427,10 @@ fn auth_reject_closes_connection_before_connected_event() {
     let server_addr = addr(34568);
     let mut server = App::new();
     let server_plugin = NetPlugin::new()
-        .transport(TransportConfig::quic_server(development.server_identity()))
-        .auth(Arc::new(AlwaysReject))
+        .transport(TransportConfig::quic_server_authenticated(
+            development.server_identity(),
+            Arc::new(AlwaysReject),
+        ))
         .same_thread();
     server.add_plugin(server_plugin);
     server
@@ -341,7 +442,10 @@ fn auth_reject_closes_connection_before_connected_event() {
 
     let mut client = App::new();
     let client_plugin = NetPlugin::new()
-        .transport(TransportConfig::quic_client(development.client_trust()))
+        .transport(TransportConfig::quic_client_authenticated(
+            development.client_trust(),
+            test_credentials(),
+        ))
         .same_thread();
     client.add_plugin(client_plugin);
     client.run_once();

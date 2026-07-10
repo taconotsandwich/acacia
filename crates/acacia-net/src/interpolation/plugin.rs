@@ -4,7 +4,6 @@
 //!
 //! ```ignore
 //! let net = NetPlugin::new()
-//!     .transport(TransportChoice::QuicClient)
 //!     .same_thread();
 //! // Client needs to receive the replication wire type so the
 //! // interpolation ingest can drain it.

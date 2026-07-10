@@ -39,8 +39,6 @@ public enum NetworkTransportKind : byte
     Unspecified = 0,
     Quic = 1,
     WebSocket = 2,
-    HttpPolling = 3,
-    Loopback = 4,
 }
 
 /// <summary>Network endpoint with an explicit transport kind.</summary>
@@ -55,6 +53,13 @@ public readonly record struct NetworkEndpoint
     {
         if (transport == NetworkTransportKind.Unspecified)
             throw new ArgumentException("Network endpoint transport must be explicit.", nameof(transport));
+        if (transport is not NetworkTransportKind.Quic and not NetworkTransportKind.WebSocket)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(transport),
+                transport,
+                "Network endpoint transport must be QUIC or WebSocket.");
+        }
         if (string.IsNullOrWhiteSpace(host))
             throw new ArgumentException("Network endpoint host must not be empty.", nameof(host));
 
@@ -137,19 +142,11 @@ public readonly record struct NetworkEndpoint
         return WebSocket(uri.Host, (ushort)port, uri.AbsolutePath, uri.Scheme == "wss");
     }
 
-    public static NetworkEndpoint HttpPolling(
-        string host,
-        ushort port,
-        string path = "/",
-        bool secure = false) =>
-        new(NetworkTransportKind.HttpPolling, host, port, path, secure);
-
     public Uri ToUri()
     {
         return Transport switch
         {
             NetworkTransportKind.WebSocket => new UriBuilder(Secure ? "wss" : "ws", Host, Port, Path).Uri,
-            NetworkTransportKind.HttpPolling => new UriBuilder(Secure ? "https" : "http", Host, Port, Path).Uri,
             _ => throw new InvalidOperationException($"Network transport {Transport} does not have a URI form."),
         };
     }
@@ -175,22 +172,74 @@ public readonly record struct NetworkEndpoint
                 ? $"[{trimmed}]:{port}"
                 : $"{trimmed}:{port}";
     }
+
+    internal static bool IsLoopbackHost(string host)
+    {
+        string normalized = host.Trim().TrimStart('[').TrimEnd(']');
+        return string.Equals(normalized, "localhost", StringComparison.OrdinalIgnoreCase)
+            || System.Net.IPAddress.TryParse(normalized, out System.Net.IPAddress? address)
+                && System.Net.IPAddress.IsLoopback(address);
+    }
+}
+
+internal static class NetworkCredentialPolicyDefaults
+{
+    internal static NetworkCredentialTransportPolicy ForWebSocket(
+        bool secure,
+        string host,
+        NetworkCredentialTransportPolicy? requested)
+    {
+        if (requested.HasValue)
+            return requested.Value;
+        return !secure && NetworkEndpoint.IsLoopbackHost(host)
+            ? NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment
+            : NetworkCredentialTransportPolicy.RequireEncryption;
+    }
 }
 
 /// <summary>Explicit client startup options.</summary>
 public sealed class NetworkClientOptions
 {
     public required NetworkEndpoint Endpoint { get; init; }
+    public required NetworkCredentials Credentials { get; init; }
     public QuicClientTrust? QuicTrust { get; init; }
+    public NetworkCredentialTransportPolicy CredentialTransportPolicy { get; init; } =
+        NetworkCredentialTransportPolicy.RequireEncryption;
 
     public static NetworkClientOptions Quic(
         NetworkEndpoint endpoint,
-        QuicClientTrust trust)
+        QuicClientTrust trust,
+        NetworkCredentials credentials)
     {
         ArgumentNullException.ThrowIfNull(trust);
+        ArgumentNullException.ThrowIfNull(credentials);
         if (endpoint.Transport != NetworkTransportKind.Quic)
             throw new ArgumentException("Endpoint must use QUIC.", nameof(endpoint));
-        return new NetworkClientOptions { Endpoint = endpoint, QuicTrust = trust };
+        return new NetworkClientOptions
+        {
+            Endpoint = endpoint,
+            QuicTrust = trust,
+            Credentials = credentials,
+        };
+    }
+
+    public static NetworkClientOptions WebSocket(
+        NetworkEndpoint endpoint,
+        NetworkCredentials credentials,
+        NetworkCredentialTransportPolicy? credentialTransportPolicy = null)
+    {
+        ArgumentNullException.ThrowIfNull(credentials);
+        if (endpoint.Transport != NetworkTransportKind.WebSocket)
+            throw new ArgumentException("Endpoint must use WebSocket.", nameof(endpoint));
+        return new NetworkClientOptions
+        {
+            Endpoint = endpoint,
+            Credentials = credentials,
+            CredentialTransportPolicy = NetworkCredentialPolicyDefaults.ForWebSocket(
+                endpoint.Secure,
+                endpoint.Host,
+                credentialTransportPolicy),
+        };
     }
 }
 
@@ -203,30 +252,47 @@ public sealed class NetworkServerOptions
     public string Path { get; init; } = "/";
     public bool Secure { get; init; }
     public QuicServerIdentity? QuicIdentity { get; init; }
+    public required JoinTicketAuthenticator Authenticator { get; init; }
+    public NetworkCredentialTransportPolicy CredentialTransportPolicy { get; init; } =
+        NetworkCredentialTransportPolicy.RequireEncryption;
 
     public static NetworkServerOptions Quic(
         ushort port,
         QuicServerIdentity identity,
+        JoinTicketAuthenticator authenticator,
         string host = "[::]") => new()
         {
             Transport = NetworkTransportKind.Quic,
             Host = host,
             Port = port,
             QuicIdentity = identity ?? throw new ArgumentNullException(nameof(identity)),
+            Authenticator = authenticator ?? throw new ArgumentNullException(nameof(authenticator)),
         };
 
     public static NetworkServerOptions WebSocket(
         ushort port,
+        JoinTicketAuthenticator authenticator,
         string host = "127.0.0.1",
         string path = "/",
-        bool secure = false) => new()
+        bool secure = false,
+        NetworkCredentialTransportPolicy? credentialTransportPolicy = null)
+    {
+        ArgumentNullException.ThrowIfNull(authenticator);
+        string resolvedHost = string.IsNullOrWhiteSpace(host) ? "127.0.0.1" : host.Trim();
+        return new NetworkServerOptions
         {
             Transport = NetworkTransportKind.WebSocket,
-            Host = host,
+            Host = resolvedHost,
             Port = port,
             Path = path,
             Secure = secure,
+            Authenticator = authenticator,
+            CredentialTransportPolicy = NetworkCredentialPolicyDefaults.ForWebSocket(
+                secure,
+                resolvedHost,
+                credentialTransportPolicy),
         };
+    }
 }
 
 /// <summary>
@@ -309,7 +375,7 @@ public interface INetMessage
 /// <see cref="NetSession"/> exposed by <see cref="SessionManager.Default"/>.
 /// <see cref="NetSession.Create"/> creates independent managed-transport peers;
 /// native QUIC state belongs to an engine world, with isolated native peers in
-/// the explicit <see cref="NetSession.CreateStandalone(string)"/> harness.
+/// the explicit <see cref="NetSession.CreateStandalone()"/> harness.
 /// </summary>
 public static class Network
 {
@@ -336,6 +402,12 @@ public static class Network
 
     /// <summary>Snapshot of currently-known connection ids in the default session.</summary>
     public static IReadOnlyCollection<ClientId> Connections => SessionManager.Default.Connections;
+
+    /// <summary>Retrieves the validated join-ticket principal for an accepted client.</summary>
+    public static bool TryGetAuthenticatedIdentity(
+        ClientId client,
+        out JoinTicketIdentity? identity) =>
+        SessionManager.Default.TryGetAuthenticatedIdentity(client, out identity);
 
     /// <summary>Detail carried by the most recently observed transport error.</summary>
     public static string LastErrorDetail => SessionManager.Default.LastErrorDetail;

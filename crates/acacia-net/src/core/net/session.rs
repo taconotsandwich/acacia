@@ -1,6 +1,7 @@
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
+use crate::core::auth::ClientData;
 use crate::core::error::NetError;
 use crate::core::transport::TransportConfig;
 
@@ -219,6 +220,13 @@ impl NetworkSession {
     /// cleared on disconnect, stop, and restart.
     pub fn authoritative_client_id(&self) -> Option<ConnectionId> {
         self.runtime.authoritative_client_id()
+    }
+
+    /// Validated server-side admission metadata for a connected client.
+    /// The snapshot is installed before `NetEvent::Connected` is published
+    /// and is removed before its matching disconnect becomes visible.
+    pub fn authenticated_identity(&self, conn: ConnectionId) -> Option<ClientData> {
+        self.runtime.authenticated_identity(conn)
     }
 
     /// Generation-scoped counts of lifecycle records discarded because the

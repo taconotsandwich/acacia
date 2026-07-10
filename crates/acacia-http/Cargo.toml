@@ -1,0 +1,28 @@
+[package]
+name = "acacia-http"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "acacia_http"
+crate-type = ["rlib", "cdylib"]
+
+[features]
+default = []
+ffi = ["dep:acacia-scripting-core"]
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
+bytes = { workspace = true }
+http = { workspace = true }
+http-body-util = { workspace = true }
+hyper = { workspace = true, features = ["server", "http1", "http2"] }
+hyper-util = { workspace = true, features = ["server-auto", "server-graceful", "tokio"] }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+acacia-scripting-core = { path = "../acacia-scripting-core" }

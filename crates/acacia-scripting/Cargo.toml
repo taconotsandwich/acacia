@@ -113,6 +113,10 @@ acacia-window = [
     "acacia-render",
     "acacia-scripting-ffi/acacia-window",
 ]
+acacia-http = [
+    "acacia-core",
+    "acacia-scripting-ffi/acacia-http",
+]
 
 [dependencies]
 acacia-dylib = { path = "../acacia-dylib", optional = true }

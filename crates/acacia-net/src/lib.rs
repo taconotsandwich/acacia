@@ -89,9 +89,16 @@ pub mod rpc;
 
 // -- Re-exports for the common surface --------------------------------------
 
-pub use crate::core::auth::{AuthHandler, AuthResult, ClientData, RejectReason};
+pub use crate::core::auth::{
+    AuthHandler, AuthResult, ClientData, NetworkCredentials, NetworkCredentialsError, RejectReason,
+};
 pub use crate::core::channel::ChannelKind;
 pub use crate::core::error::{DisconnectReason, NetError};
+pub use crate::core::join_ticket::{
+    JoinTicketAuthenticator, JoinTicketConfigError, JoinTicketIdentity, JoinTicketSigningKey,
+    JoinTicketValidationError, JoinTicketValidationOptions, MAX_JOIN_TICKET_AUDIENCE_BYTES,
+    MAX_JOIN_TICKET_BYTES, MAX_JOIN_TICKET_CLAIMS_BYTES, MAX_JOIN_TICKET_REPLAY_CAPACITY,
+};
 pub use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 pub use crate::core::message::{MessageTypeId, NetInbox, NetIncoming, NetMessage};
 pub use crate::core::net::{

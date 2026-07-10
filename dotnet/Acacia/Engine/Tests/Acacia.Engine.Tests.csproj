@@ -74,6 +74,30 @@
           SkipUnchangedFiles="true"
           Condition="'@(_AcaciaNetCdylibFiles)' != ''" />
   </Target>
+  <Target Name="BuildAcaciaHttpCdylib" BeforeTargets="StageAcaciaHttpCdylib" Condition="'$(AcaciaSkipNativeBuild)' != 'true'">
+    <Exec Command="cargo build -p acacia-http --features ffi"
+          WorkingDirectory="$(MSBuildThisFileDirectory)../../../.." />
+  </Target>
+  <Target Name="StageAcaciaHttpCdylib" AfterTargets="CopyFilesToOutputDirectory">
+    <ItemGroup>
+      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_http.so')"
+                             Include="$(AcaciaWorkspaceTargetDir)/libacacia_http.so" />
+      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_http.so')"
+                             Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_http.so" />
+      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_http.dylib')"
+                             Include="$(AcaciaWorkspaceTargetDir)/libacacia_http.dylib" />
+      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/libacacia_http.dylib')"
+                             Include="$(AcaciaWorkspaceTargetDir)/deps/libacacia_http.dylib" />
+      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/acacia_http.dll')"
+                             Include="$(AcaciaWorkspaceTargetDir)/acacia_http.dll" />
+      <_AcaciaHttpCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/deps/acacia_http.dll')"
+                             Include="$(AcaciaWorkspaceTargetDir)/deps/acacia_http.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_AcaciaHttpCdylibFiles)"
+          DestinationFolder="$(OutputPath)"
+          SkipUnchangedFiles="true"
+          Condition="'@(_AcaciaHttpCdylibFiles)' != ''" />
+  </Target>
 
   <!--
     Build the acacia-runtime cdylib before the test assembly so the FFI test host can find

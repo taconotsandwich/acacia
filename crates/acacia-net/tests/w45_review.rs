@@ -27,8 +27,8 @@ use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::interest::{InterestConfig, InterestTracker, NetworkRelevancy, TeamId};
 use acacia_net::replication::{ReplicationAcks, ReplicationPlugin};
 use acacia_net::{
-    ConnectionId, Net, NetPlugin, NetworkOwner, QuicLocalDevelopmentIdentity, Replicated,
-    TransportConfig, ValidationBaseline, ValidatorRegistry,
+    ConnectionId, Net, NetPlugin, NetworkCredentials, NetworkOwner, QuicLocalDevelopmentIdentity,
+    Replicated, TransportConfig, ValidationBaseline, ValidatorRegistry,
 };
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -406,8 +406,10 @@ fn auth_reject_reason_surfaces_on_client_disconnect() {
 
     let mut server = App::new();
     let server_plugin = NetPlugin::new()
-        .transport(TransportConfig::quic_server(development.server_identity()))
-        .auth(Arc::new(RejectWithReason(reason_msg)))
+        .transport(TransportConfig::quic_server_authenticated(
+            development.server_identity(),
+            Arc::new(RejectWithReason(reason_msg)),
+        ))
         .same_thread();
     server.add_plugin(server_plugin);
     server
@@ -419,7 +421,10 @@ fn auth_reject_reason_surfaces_on_client_disconnect() {
 
     let mut client = App::new();
     let client_plugin = NetPlugin::new()
-        .transport(TransportConfig::quic_client(development.client_trust()))
+        .transport(TransportConfig::quic_client_authenticated(
+            development.client_trust(),
+            NetworkCredentials::join_ticket(vec![0xA5; 93]).expect("test credentials"),
+        ))
         .same_thread();
     client.add_plugin(client_plugin);
     client.run_once();

@@ -9,6 +9,10 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-net") {
         app.add_plugin(acacia_net::NetPlugin::new());
     }
+    #[cfg(feature = "internal-server-http")]
+    if config.has_package("acacia-http") {
+        app.add_plugin(acacia_http::HttpPlugin::new());
+    }
     #[cfg(all(feature = "acacia-input", not(feature = "server")))]
     if config.has_package("acacia-input") {
         app.add_plugin(acacia_input::InputPlugin);

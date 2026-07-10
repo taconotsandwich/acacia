@@ -14,8 +14,10 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Loader;
 using Acacia.Engine;
 using Xunit;
 
@@ -81,6 +83,33 @@ public partial class NativePluginPInvokeTests
         // EnsureInstalledFor must guard against that.
         NativeLibraryResolver.EnsureInstalledFor(assembly);
         NativeLibraryResolver.EnsureInstalledFor(assembly);
+    }
+
+    [Fact]
+    public void EnsureInstalledFor_DoesNotRootCollectibleAssemblies()
+    {
+        WeakReference assembly = InstallResolverOnCollectibleAssembly();
+        for (int attempt = 0; attempt < 10 && assembly.IsAlive; attempt++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+        Assert.False(assembly.IsAlive);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference InstallResolverOnCollectibleAssembly()
+    {
+        var context = new AssemblyLoadContext(
+            $"AcaciaResolverCollectibleTest{Guid.NewGuid():N}",
+            isCollectible: true);
+        Assembly assembly = context.LoadFromAssemblyPath(
+            typeof(NativePluginPInvokeTests).Assembly.Location);
+        NativeLibraryResolver.EnsureInstalledFor(assembly);
+        var weakContext = new WeakReference(context);
+        context.Unload();
+        return weakContext;
     }
 
     // Walks up from the test output directory until it finds the workspace

@@ -29,6 +29,7 @@ default = [
     "acacia-navigation2d",
     "acacia-navigation3d",
     "acacia-net",
+    "acacia-http",
     "acacia-storage",
     "acacia-behavior",
     "acacia-collections",
@@ -124,6 +125,7 @@ acacia-import-obj = [
     "dep:acacia-model-import",
     "acacia-obj/mesh",
 ]
+acacia-http = ["acacia-core"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }

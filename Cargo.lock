@@ -610,6 +610,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-http"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-ecs",
+ "acacia-scripting-core",
+ "bytes",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "acacia-image"
 version = "0.1.0"
 dependencies = [
@@ -896,12 +913,14 @@ dependencies = [
  "criterion",
  "flume",
  "glam 0.30.10",
+ "hmac",
  "lz4_flex",
  "proptest",
  "quinn",
  "rcgen",
  "rustls",
  "serde",
+ "sha2",
  "thiserror 2.0.18",
  "tokio",
  "tracing",
@@ -1197,6 +1216,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-http",
  "acacia-image",
  "acacia-input",
  "acacia-light2d",
@@ -2539,6 +2559,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
+ "zeroize",
 ]
 
 [[package]]
@@ -3615,6 +3636,7 @@ dependencies = [
  "const-oid",
  "crypto-common",
  "ctutils",
+ "zeroize",
 ]
 
 [[package]]

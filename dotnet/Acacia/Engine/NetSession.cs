@@ -23,7 +23,7 @@ namespace Acacia.Engine;
 /// A managed networking session. Most games use the world-owned default view
 /// through <see cref="Network"/>. Sessions from <see cref="Create"/> own
 /// independent managed transports and reject native QUIC; use
-/// <see cref="CreateStandalone(string)"/> for an isolated native harness world.
+/// <see cref="CreateStandalone()"/> for an isolated native harness world.
 /// </summary>
 public sealed class NetSession : IDisposable
 {
@@ -45,6 +45,7 @@ public sealed class NetSession : IDisposable
     private bool _backendActive;
     private bool _stopping;
     private ClientId _serverConnection = ClientId.None;
+    private ClientId _pendingServerConnection = ClientId.None;
     private string _lastErrorDetail = "";
     private bool _lastErrorDetailTruncated;
     private ulong _nativeGeneration;
@@ -111,7 +112,7 @@ public sealed class NetSession : IDisposable
     /// </summary>
     /// <remarks>
     /// For isolated native QUIC peers in a harness, use
-    /// <see cref="CreateStandalone(string)"/> and drive each standalone world
+    /// <see cref="CreateStandalone()"/> and drive each standalone world
     /// on its owning engine thread.
     /// </remarks>
     public static NetSession Create()
@@ -144,23 +145,18 @@ public sealed class NetSession : IDisposable
     /// <para>The returned session must be driven with <see cref="Tick"/> each
     /// frame (the FFI is single-threaded same-thread). <see cref="Dispose"/>
     /// tears down the standalone App and clears the world pointer.</para>
-    /// <para>Pass <paramref name="listenAddress"/> to start a server; pass
-    /// <c>null</c> for a client-only build (call <see cref="StartClient(NetworkClientOptions)"/>
-    /// to dial after construction).</para>
+    /// <para>Call <see cref="StartClient(NetworkClientOptions)"/> after construction
+    /// to dial an authenticated server. Use <see cref="CreateStandalone(NetworkServerOptions)"/>
+    /// to create an authenticated standalone server.</para>
     /// </remarks>
-    public static NetSession CreateStandalone(string? listenAddress = null)
+    public static NetSession CreateStandalone()
     {
-        if (listenAddress != null)
-            throw new ArgumentException(
-                "Standalone QUIC servers require NetworkServerOptions with an explicit identity.",
-                nameof(listenAddress));
         var session = new NetSession(allowsNativeQuic: true);
         ulong handle = 0;
         unsafe
         {
             uint status;
-            status = NativeMethods.acacia_net_standalone_create(
-                mode: 0, addr_ptr: IntPtr.Zero, addr_len: 0, out_handle: (IntPtr)(&handle));
+            status = NativeMethods.acacia_net_standalone_create((IntPtr)(&handle));
             NetStatus.ThrowIfError(status, "acacia_net_standalone_create");
         }
         session._standaloneHandle = handle;
@@ -252,7 +248,8 @@ public sealed class NetSession : IDisposable
             lock (_stateLock)
             {
                 _backendActive = true;
-                _serverConnection = upstream;
+                _pendingServerConnection = upstream;
+                _serverConnection = ClientId.None;
                 _isClient = true;
             }
         }
@@ -300,6 +297,7 @@ public sealed class NetSession : IDisposable
                 _isClient = true;
                 _isHost = true;
                 _serverConnection = ClientId.None;
+                _pendingServerConnection = ClientId.None;
             }
             SetCachedLocalClientId(0);
         }
@@ -337,6 +335,7 @@ public sealed class NetSession : IDisposable
             _connections.Clear();
             _connectionsView = null;
             _serverConnection = ClientId.None;
+            _pendingServerConnection = ClientId.None;
             _backendActive = false;
             _isServer = false;
             _isClient = false;
@@ -374,6 +373,7 @@ public sealed class NetSession : IDisposable
             _connections.Clear();
             _connectionsView = null;
             _serverConnection = ClientId.None;
+            _pendingServerConnection = ClientId.None;
             _backendActive = !stopped;
             _stopping = !stopped;
             _isServer = false;
@@ -467,6 +467,24 @@ public sealed class NetSession : IDisposable
                 return _connectionsView;
             }
         }
+    }
+
+    /// <summary>
+    /// Retrieves the validated join-ticket principal bound to an accepted
+    /// client connection. The identity is available before
+    /// <see cref="ClientConnected"/> runs and disappears on disconnect.
+    /// </summary>
+    public bool TryGetAuthenticatedIdentity(
+        ClientId client,
+        out JoinTicketIdentity? identity)
+    {
+        ThrowIfDisposed();
+        if (!client.IsValid)
+        {
+            identity = null;
+            return false;
+        }
+        return _backend.TryGetAuthenticatedIdentity(client, out identity);
     }
 
     // -----------------------------------------------------------------------
@@ -727,15 +745,27 @@ public sealed class NetSession : IDisposable
                             _connections.Add(client);
                             _connectionsView = null;
                             isClientRole = _isClient && !_isServer;
+                            if (isClientRole)
+                            {
+                                if (!_pendingServerConnection.IsValid
+                                    || _pendingServerConnection != client)
+                                {
+                                    throw new InvalidOperationException(
+                                        "Authenticated server connection did not match the pending dial.");
+                                }
+                                _pendingServerConnection = ClientId.None;
+                                _serverConnection = client;
+                            }
                         }
-                        // The connected id is an endpoint-local transport
-                        // handle, not the identity allocated by the server.
-                        // Keep the client cache unknown until the backend's
-                        // authority handshake supplies that separate id.
                         if (isClientRole)
                         {
-                            _serverConnection = client;
-                            SetCachedLocalClientId(-1);
+                            ClientId local = _backend.LocalClientId;
+                            if (!local.IsValid)
+                            {
+                                throw new InvalidOperationException(
+                                    "Authenticated client connection became visible before its authoritative identity.");
+                            }
+                            SetCachedLocalClientId((long)local.Raw);
                         }
                         ClientConnected?.Invoke(client);
                         break;
@@ -751,6 +781,11 @@ public sealed class NetSession : IDisposable
                             _connectionsView = null;
                             clearLocal = _isClient && !_isServer;
                             upstreamDisconnected = clearLocal && _serverConnection == client;
+                            if (clearLocal && _pendingServerConnection == client)
+                            {
+                                _pendingServerConnection = ClientId.None;
+                                upstreamDisconnected = true;
+                            }
                             if (_serverConnection == client)
                                 _serverConnection = ClientId.None;
                             if (upstreamDisconnected)
@@ -822,6 +857,7 @@ public sealed class NetSession : IDisposable
                 _isClient = false;
                 _isHost = false;
                 _serverConnection = ClientId.None;
+                _pendingServerConnection = ClientId.None;
                 refreshConnections = _connections.Count != 0;
             }
         }
@@ -891,11 +927,13 @@ public sealed class NetSession : IDisposable
         bool resetLocalId = false;
         lock (_stateLock)
         {
-            if (!_isClient || !_serverConnection.IsValid || _serverConnection != client)
+            if (!_isClient
+                || (_serverConnection != client && _pendingServerConnection != client))
                 return;
             _connections.Remove(client);
             _connectionsView = null;
             _serverConnection = ClientId.None;
+            _pendingServerConnection = ClientId.None;
             _isClient = false;
             _isHost = false;
             resetLocalId = !_isServer;
@@ -1063,14 +1101,9 @@ public sealed class NetSession : IDisposable
                 "Native QUIC belongs to the engine world's default session. Use Network.* in a game or NetSession.CreateStandalone() in an isolated harness.");
         }
 #if ACACIA_BROWSER
-        if (transport is NetworkTransportKind.Quic or NetworkTransportKind.Loopback)
+        if (transport == NetworkTransportKind.Quic)
             throw new PlatformNotSupportedException($"Browser builds do not support {transport} networking.");
 #endif
-        if (transport == NetworkTransportKind.HttpPolling)
-            throw new NotSupportedException("HttpPolling transport is explicit but not implemented yet.");
-        if (transport == NetworkTransportKind.Loopback)
-            throw new NotSupportedException("Loopback transport is not exposed through the managed Network API yet.");
-
         if (_backend.Kind == transport)
             return;
 
@@ -1721,12 +1754,7 @@ public static class NetTypeRegistry
     public delegate bool DecodeDelegate<T>(ReadOnlySpan<byte> payload, out T value)
         where T : struct, INetMessage;
 
-    private static class PerType<T> where T : struct, INetMessage
-    {
-        public static Entry? Entry;
-    }
-
-    private static readonly Dictionary<ulong, Entry> _byId = new();
+    private static readonly ConditionalWeakTable<Type, Entry> _byType = new();
     private static readonly object _lock = new();
 
     /// <summary>
@@ -1752,9 +1780,10 @@ public static class NetTypeRegistry
         };
         lock (_lock)
         {
-            _byId[typeId] = entry;
+            Type messageType = typeof(T);
+            _byType.Remove(messageType);
+            _byType.Add(messageType, entry);
         }
-        PerType<T>.Entry = entry;
 
         // Native send registration requires an active runtime/world pointer,
         // so it is performed by NetSession at send time rather than from this
@@ -1763,7 +1792,7 @@ public static class NetTypeRegistry
 
     public static ulong GetTypeId<T>() where T : struct, INetMessage
     {
-        var entry = PerType<T>.Entry
+        Entry? entry = GetEntry<T>()
             ?? throw new InvalidOperationException(
                 $"{typeof(T).FullName} was not registered with the network type registry. " +
                 "Mark the type [NetMessage] and rebuild so the source generator emits its registration.");
@@ -1772,7 +1801,7 @@ public static class NetTypeRegistry
 
     public static ChannelKind GetChannel<T>() where T : struct, INetMessage
     {
-        var entry = PerType<T>.Entry
+        Entry? entry = GetEntry<T>()
             ?? throw new InvalidOperationException(
                 $"{typeof(T).FullName} was not registered with the network type registry.");
         return entry.Channel;
@@ -1780,14 +1809,14 @@ public static class NetTypeRegistry
 
     public static int EncodeBufferHint<T>() where T : struct, INetMessage
     {
-        var entry = PerType<T>.Entry;
+        Entry? entry = GetEntry<T>();
         return entry?.EncodeBufferHint ?? 256;
     }
 
     public static int Encode<T>(in T value, Span<byte> destination)
         where T : struct, INetMessage
     {
-        var entry = PerType<T>.Entry
+        Entry? entry = GetEntry<T>()
             ?? throw new InvalidOperationException(
                 $"{typeof(T).FullName} was not registered with the network type registry.");
         if (entry.EncodeFn is not EncodeDelegate<T> typed)
@@ -1799,7 +1828,7 @@ public static class NetTypeRegistry
     public static bool TryDecode<T>(ReadOnlySpan<byte> payload, out T value)
         where T : struct, INetMessage
     {
-        var entry = PerType<T>.Entry;
+        Entry? entry = GetEntry<T>();
         if (entry?.DecodeFn is DecodeDelegate<T> typed)
         {
             try
@@ -1814,5 +1843,10 @@ public static class NetTypeRegistry
         }
         value = default;
         return false;
+    }
+
+    private static Entry? GetEntry<T>() where T : struct, INetMessage
+    {
+        return _byType.TryGetValue(typeof(T), out Entry? entry) ? entry : null;
     }
 }

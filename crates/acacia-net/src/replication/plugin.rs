@@ -5,7 +5,6 @@
 //!
 //! ```ignore
 //! let mut plugin = NetPlugin::new()
-//!     .transport(TransportChoice::QuicListen(addr))
 //!     .same_thread();
 //! let rep = ReplicationPlugin::server(&plugin);
 //! rep.replicate::<Health>();

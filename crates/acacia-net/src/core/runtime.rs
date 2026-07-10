@@ -19,6 +19,7 @@ use std::time::Duration;
 use bytes::Bytes;
 use flume::{Receiver, Sender as FlumeSender};
 
+use crate::core::auth::ClientData;
 use crate::core::channel::ChannelKind;
 use crate::core::codec::{self, FrameHeader};
 use crate::core::error::{DisconnectReason, NetError};
@@ -329,6 +330,10 @@ pub(crate) struct RuntimeShared {
     /// connection-id namespace. Zero means the assignment handshake has not
     /// completed or this endpoint is not a client.
     pub(crate) authoritative_client_id: AtomicU64,
+    /// Server-side authenticated principal metadata keyed by the public
+    /// engine connection id. Entries are installed before Connected is
+    /// published and removed before Disconnected is published.
+    pub(crate) authenticated_clients: Mutex<HashMap<ConnectionId, ClientData>>,
     /// Atomic engine-side connection-id allocator. Shared with the driver
     /// so `Net::connect` can return a `ConnectionId` synchronously.
     pub(crate) next_engine_id: std::sync::atomic::AtomicU64,
@@ -737,6 +742,15 @@ impl NetRuntimeHandle {
         self.inner.engine_events_dropped.load(Ordering::Relaxed)
     }
 
+    pub(crate) fn authenticated_identity(&self, conn: ConnectionId) -> Option<ClientData> {
+        self.inner
+            .authenticated_clients
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .get(&conn)
+            .cloned()
+    }
+
     pub(crate) fn stats(&self) -> NetStats {
         self.inner
             .stats
@@ -765,6 +779,9 @@ pub(crate) struct NetDriver {
     /// Initial upstream link for a client session. Only this authenticated
     /// authority may assign the local authoritative client identity.
     client_authority_conn: Option<ConnectionId>,
+    /// A client transport has completed TLS and application authentication,
+    /// but is not public until the authority's identity assignment arrives.
+    pending_client_connected: Option<(ConnectionId, std::net::SocketAddr)>,
     /// W8.5 fix A5: engine-side connection ids that have been issued by
     /// `Connect` but not yet established. If `CancelConnect` arrives
     /// before the transport completes the handshake, the entry is
@@ -804,6 +821,7 @@ impl NetDriver {
             shared,
             active_generation: None,
             client_authority_conn: None,
+            pending_client_connected: None,
             pending_connects: std::collections::HashSet::new(),
             cancelled_connects: HashMap::new(),
         }
@@ -831,6 +849,7 @@ impl NetDriver {
                     acknowledgement,
                 } => {
                     self.client_authority_conn = None;
+                    self.pending_client_connected = None;
                     self.shared
                         .authoritative_client_id
                         .store(0, Ordering::Release);
@@ -988,8 +1007,7 @@ impl NetDriver {
                 }
                 NetCommand::Disconnect(conn) => {
                     self.record_stats(|stats| stats.disconnect_commands += 1);
-                    if let Some(tp) = self.eng_to_tport.remove(&conn) {
-                        self.tport_to_eng.remove(&tp);
+                    if let Some(tp) = self.eng_to_tport.get(&conn).copied() {
                         if let Some(transport) = self.transport.as_mut() {
                             transport.disconnect(tp);
                         }
@@ -1001,6 +1019,17 @@ impl NetDriver {
                     bytes,
                 } => {
                     self.record_stats(|stats| stats.send_commands += 1);
+                    if self.client_authority_conn == Some(conn)
+                        && self.shared.authoritative_client_id.load(Ordering::Acquire) == 0
+                    {
+                        self.report_error(
+                            Some(conn),
+                            TransportError::Other(
+                                "connection is awaiting authoritative identity assignment".into(),
+                            ),
+                        );
+                        continue;
+                    }
                     if let Some(tp) = self.eng_to_tport.get(&conn).copied() {
                         let len = bytes.len() as u64;
                         match self.transport.as_mut() {
@@ -1025,6 +1054,10 @@ impl NetDriver {
                     let targets: Vec<(ConnectionId, u64)> = self
                         .eng_to_tport
                         .iter()
+                        .filter(|(eng, _)| {
+                            self.client_authority_conn != Some(**eng)
+                                || self.shared.authoritative_client_id.load(Ordering::Acquire) != 0
+                        })
                         .map(|(eng, tp)| (*eng, *tp))
                         .collect();
                     for (eng, tp) in targets {
@@ -1055,6 +1088,10 @@ impl NetDriver {
         for ev in events {
             match ev {
                 TransportEvent::Connected { conn: tp, addr } => {
+                    let client_data = self
+                        .transport
+                        .as_mut()
+                        .and_then(|transport| transport.take_client_data(tp));
                     // If this transport id already maps to an engine id
                     // (we initiated the connect), reuse it; otherwise
                     // allocate a fresh one (we accepted).
@@ -1097,10 +1134,23 @@ impl NetDriver {
                             );
                             continue;
                         }
+                        if let Some(client_data) = client_data {
+                            self.shared
+                                .authenticated_clients
+                                .lock()
+                                .unwrap_or_else(|error| error.into_inner())
+                                .insert(eng, client_data);
+                        }
                     }
-                    self.push_event(NetEvent::Connected { conn: eng, addr });
-                    self.record_stats(|stats| stats.connections_opened += 1);
-                    if status.role == SessionRole::Client {
+                    if status.role == SessionRole::Client && self.client_authority_conn == Some(eng)
+                    {
+                        self.pending_client_connected = Some((eng, addr));
+                    } else {
+                        self.push_event(NetEvent::Connected { conn: eng, addr });
+                        self.record_stats(|stats| stats.connections_opened += 1);
+                    }
+                    if status.role == SessionRole::Client && self.client_authority_conn != Some(eng)
+                    {
                         self.set_session_state(
                             status.generation,
                             SessionRole::Client,
@@ -1111,9 +1161,15 @@ impl NetDriver {
                 TransportEvent::Disconnected { conn: tp, reason } => {
                     if let Some(eng) = self.tport_to_eng.remove(&tp) {
                         self.eng_to_tport.remove(&eng);
+                        self.shared
+                            .authenticated_clients
+                            .lock()
+                            .unwrap_or_else(|error| error.into_inner())
+                            .remove(&eng);
                         self.pending_connects.remove(&eng);
                         if self.client_authority_conn == Some(eng) {
                             self.client_authority_conn = None;
+                            self.pending_client_connected = None;
                             self.shared
                                 .authoritative_client_id
                                 .store(0, Ordering::Release);
@@ -1148,9 +1204,15 @@ impl NetDriver {
             self.transport = None;
             self.active_generation = None;
             self.client_authority_conn = None;
+            self.pending_client_connected = None;
             self.shared
                 .authoritative_client_id
                 .store(0, Ordering::Release);
+            self.shared
+                .authenticated_clients
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .clear();
             self.set_session_stopped_if(status.generation);
         }
 
@@ -1181,9 +1243,15 @@ impl NetDriver {
         self.transport = None;
         self.active_generation = None;
         self.client_authority_conn = None;
+        self.pending_client_connected = None;
         self.shared
             .authoritative_client_id
             .store(0, Ordering::Release);
+        self.shared
+            .authenticated_clients
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .clear();
         self.eng_to_tport.clear();
         self.tport_to_eng.clear();
         self.pending_connects.clear();
@@ -1214,9 +1282,15 @@ impl NetDriver {
         self.transport = None;
         self.active_generation = None;
         self.client_authority_conn = None;
+        self.pending_client_connected = None;
         self.shared
             .authoritative_client_id
             .store(0, Ordering::Release);
+        self.shared
+            .authenticated_clients
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .clear();
         self.eng_to_tport.clear();
         self.tport_to_eng.clear();
         self.pending_connects.clear();
@@ -1321,6 +1395,18 @@ impl NetDriver {
                             );
                             return;
                         }
+                    }
+                    if self
+                        .pending_client_connected
+                        .as_ref()
+                        .is_some_and(|(pending, _)| *pending == from)
+                    {
+                        self.disconnect_protocol_violation(
+                            from,
+                            "gameplay frame arrived before authoritative identity assignment"
+                                .into(),
+                        );
+                        return;
                     }
                     // Tap (always logs the raw frame regardless of typed
                     // registration).
@@ -1455,7 +1541,7 @@ impl NetDriver {
     }
 
     fn apply_internal_control(
-        &self,
+        &mut self,
         from: ConnectionId,
         transport_channel: ChannelKind,
         control: codec::InternalControlFrame,
@@ -1474,7 +1560,21 @@ impl NetDriver {
             Ordering::AcqRel,
             Ordering::Acquire,
         ) {
-            Ok(_) => Ok(()),
+            Ok(_) => {
+                if let Some((conn, addr)) = self.pending_client_connected.take() {
+                    if conn != from {
+                        return Err("identity assignment did not match the pending authority".into());
+                    }
+                    self.push_event(NetEvent::Connected { conn, addr });
+                    self.record_stats(|stats| stats.connections_opened += 1);
+                    self.set_session_state(
+                        status.generation,
+                        SessionRole::Client,
+                        SessionState::Running,
+                    );
+                }
+                Ok(())
+            }
             Err(existing) if existing == authoritative_id => Ok(()),
             Err(existing) => Err(format!(
                 "authority changed the assigned client identity from {existing} to {authoritative_id}"
@@ -1497,9 +1597,15 @@ impl NetDriver {
             return;
         };
         self.tport_to_eng.remove(&transport_conn);
+        self.shared
+            .authenticated_clients
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .remove(&from);
         self.pending_connects.remove(&from);
         if self.client_authority_conn == Some(from) {
             self.client_authority_conn = None;
+            self.pending_client_connected = None;
             self.shared
                 .authoritative_client_id
                 .store(0, Ordering::Release);
@@ -1769,6 +1875,7 @@ pub(crate) fn create(
         stats: Mutex::new(NetStats::default()),
         session: Mutex::new(SessionStatus::default()),
         authoritative_client_id: AtomicU64::new(0),
+        authenticated_clients: Mutex::new(HashMap::new()),
         next_engine_id: std::sync::atomic::AtomicU64::new(1),
         #[cfg(feature = "tap")]
         tap: Mutex::new(None),

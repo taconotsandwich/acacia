@@ -6,13 +6,15 @@
 //! exits 0 when 10 round-trips have completed.
 
 use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_net::{
-    ChannelKind, NetEvent, NetInbox, NetMessage, NetPlugin, QuicClientTrust,
-    QuicLocalDevelopmentIdentity, QuicServerIdentity, TransportConfig,
+    AuthHandler, AuthResult, ChannelKind, ClientData, NetEvent, NetInbox, NetMessage, NetPlugin,
+    NetworkCredentials, QuicClientTrust, QuicLocalDevelopmentIdentity, QuicServerIdentity,
+    RejectReason, TransportConfig,
 };
 use serde::{Deserialize, Serialize};
 
@@ -26,10 +28,27 @@ struct Pong {
     seq: u32,
 }
 
+const SMOKE_TICKET: [u8; 93] = [0x5A; 93];
+
+struct SmokeAuthenticator;
+
+impl AuthHandler for SmokeAuthenticator {
+    fn authorize(&self, _addr: SocketAddr, token: &[u8]) -> AuthResult {
+        if token == SMOKE_TICKET {
+            AuthResult::Accept(ClientData::default())
+        } else {
+            AuthResult::Reject(RejectReason::new("invalid smoke ticket"))
+        }
+    }
+}
+
 fn server_app(addr: SocketAddr, identity: QuicServerIdentity) -> App {
     let mut app = App::new();
     let plugin = NetPlugin::new()
-        .transport(TransportConfig::quic_server(identity))
+        .transport(TransportConfig::quic_server_authenticated(
+            identity,
+            Arc::new(SmokeAuthenticator),
+        ))
         .same_thread();
     let pong_tx_handle = plugin.send::<Pong>(ChannelKind::ReliableOrdered);
     plugin.recv::<Ping>(ChannelKind::ReliableOrdered);
@@ -62,7 +81,10 @@ fn server_app(addr: SocketAddr, identity: QuicServerIdentity) -> App {
 fn client_app(server: SocketAddr, trust: QuicClientTrust) -> (App, acacia_net::Sender<Ping>) {
     let mut app = App::new();
     let plugin = NetPlugin::new()
-        .transport(TransportConfig::quic_client(trust))
+        .transport(TransportConfig::quic_client_authenticated(
+            trust,
+            NetworkCredentials::join_ticket(SMOKE_TICKET.to_vec()).expect("smoke credentials"),
+        ))
         .same_thread();
     let ping_tx_handle = plugin.send::<Ping>(ChannelKind::ReliableOrdered);
     plugin.recv::<Pong>(ChannelKind::ReliableOrdered);
