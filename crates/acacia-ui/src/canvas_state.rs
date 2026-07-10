@@ -190,6 +190,18 @@ pub struct UICanvasState {
     pub geometry_cache: GeometryCache,
     pub hovered_node: Option<u32>,
     pub pressed_node: Option<u32>,
+    /// DOM node index of the control that currently holds keyboard focus (a
+    /// focused `<input>`), or `None`. This is *runtime* state -- like a
+    /// transform, it lives only on the in-memory canvas instance and is never
+    /// written back to the authored `.html`. It mirrors onto the focused node's
+    /// `PseudoState::FOCUS` so the selector engine keeps resolving `:focus`, and
+    /// a canvas reload rebuilds the DOM from the authored document, resetting
+    /// focus to none.
+    pub focused_node: Option<u32>,
+    /// Caret position within the focused input's text, as a char index in
+    /// `0..=text.chars().count()`. Only meaningful while `focused_node` is
+    /// `Some`. Runtime-only, reset on reload.
+    pub caret: usize,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
     ///
     /// When a node has an active opacity transition it is promoted to a

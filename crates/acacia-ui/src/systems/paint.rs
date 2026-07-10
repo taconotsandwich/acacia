@@ -70,13 +70,18 @@ pub fn ui_paint_system(world: &mut World) {
         let batch_start = overlay_builder.batch_len();
 
         let mut painter = UiPainter::new();
+        let root = state.dom.root;
+        let focused_node = state.focused_node;
+        let caret = state.caret;
         paint_node_cached(
             &state.dom,
             &state.layout_tree,
             &state.shaped_text,
             &mut state.geometry_cache,
             &state.compositor_opacity,
-            state.dom.root,
+            focused_node,
+            caret,
+            root,
             0.0,
             0.0,
             &mut painter,
@@ -214,6 +219,8 @@ fn paint_node_cached(
     shaped_text: &HashMap<u32, ShapedText>,
     cache: &mut GeometryCache,
     compositor_opacity: &HashMap<u32, f32>,
+    focused_node: Option<u32>,
+    caret: usize,
     idx: u32,
     origin_x: f32,
     origin_y: f32,
@@ -257,16 +264,34 @@ fn paint_node_cached(
             // Compositor layer promotion: emit geometry at opacity=1.0 so the
             // cache stores opacity-neutral instances. Then replay with the
             // current interpolated opacity applied.
-            let geo = emit_node_geometry_with_opacity(
+            let mut geo = emit_node_geometry_with_opacity(
                 style,
                 &absolute_layout,
                 shaped_text.get(&idx),
                 1.0,
             );
+            super::controls::append_control_parts(
+                &mut geo,
+                node,
+                &absolute_layout,
+                shaped_text.get(&idx),
+                focused_node == Some(idx),
+                caret,
+                1.0,
+            );
             replay_geometry_with_opacity(&geo, builder, opacity);
             cache.insert(idx, geo);
         } else {
-            let geo = emit_node_geometry(style, &absolute_layout, shaped_text.get(&idx));
+            let mut geo = emit_node_geometry(style, &absolute_layout, shaped_text.get(&idx));
+            super::controls::append_control_parts(
+                &mut geo,
+                node,
+                &absolute_layout,
+                shaped_text.get(&idx),
+                focused_node == Some(idx),
+                caret,
+                style.opacity,
+            );
             replay_geometry(&geo, builder);
             cache.insert(idx, geo);
         }
@@ -290,6 +315,8 @@ fn paint_node_cached(
             shaped_text,
             cache,
             compositor_opacity,
+            focused_node,
+            caret,
             child_idx,
             absolute_layout.x,
             absolute_layout.y,

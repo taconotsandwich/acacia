@@ -7,6 +7,7 @@ use acacia_window::WindowId;
 use crate::canvas_state::{UiEvent, UiEventQueue, UiEventType};
 
 mod canvas_sync;
+mod controls;
 mod gpu_upload;
 mod input;
 mod layout;

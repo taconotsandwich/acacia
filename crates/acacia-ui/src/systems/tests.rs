@@ -71,6 +71,8 @@ fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_core::
         geometry_cache: GeometryCache::new(),
         hovered_node: None,
         pressed_node: None,
+        focused_node: None,
+        caret: 0,
         compositor_opacity: HashMap::new(),
     };
 
@@ -1358,4 +1360,370 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
             .contains(DirtyFlags::STYLE_DIRTY),
         "root should be marked STYLE_DIRTY so styles re-resolve"
     );
+}
+
+// -----------------------------------------------------------------------
+// Native control interaction (W14): toggle, slider, text input, button.
+// -----------------------------------------------------------------------
+
+/// Build a headless world hosting a single overlay canvas from `html`, with the
+/// input/window resources native controls need, then resolve styles, lay out,
+/// and shape text so hit-testing and control geometry are ready.
+fn input_canvas(html: &str, width: u32, height: u32) -> (World, acacia_core::Entity) {
+    let doc = crate::parse_ui_document(html);
+    let state = build_canvas_state_from_doc(
+        &doc,
+        None,
+        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        CanvasScaleMode::ConstantPixelSize,
+        PRIMARY_WINDOW_ID,
+        0,
+        None,
+        None,
+        [width as f32, height as f32],
+        CanvasScreenMatchMode::MatchWidthOrHeight,
+        0.5,
+        100.0,
+        [1.0, 1.0],
+        true,
+        false,
+    );
+
+    let mut world = World::new();
+    world.insert_resource(WindowState {
+        width,
+        height,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+    world.insert_resource(acacia_window::WindowCommands::default());
+    world.insert_resource(UiFrameContext::default());
+    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UiEventQueue::new());
+    world.insert_resource(acacia_input::InputResource::new());
+    world.insert_resource(FontSystem::new());
+    world.insert_resource(GlyphAtlas::new());
+    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UiOverlayDrawList::new());
+    world.insert_resource(UiScreenCameraDrawList::new());
+    world.insert_resource(UiWorldSpaceDrawList::new());
+    let entity = world.spawn();
+    world
+        .resource_mut::<UiDocumentStore>()
+        .insert(entity, state);
+
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_text_shaping_system(&mut world);
+    (world, entity)
+}
+
+fn node_index(world: &World, entity: acacia_core::Entity, selector: &str) -> u32 {
+    world
+        .get_resource::<UiDocumentStore>()
+        .unwrap()
+        .get(entity)
+        .unwrap()
+        .dom
+        .query_selector(selector)
+        .unwrap_or_else(|| panic!("selector {selector} should resolve"))
+}
+
+fn pointer_frame(world: &mut World, position: [f32; 2], buttons: &[&str]) {
+    world
+        .resource_mut::<acacia_input::InputResource>()
+        .drive_pointer(position, buttons);
+    ui_input_system(world);
+}
+
+fn type_frame(world: &mut World, position: [f32; 2], typed: &str) {
+    {
+        let input = world.resource_mut::<acacia_input::InputResource>();
+        input.drive_pointer(position, &[] as &[&str]);
+        input.raw_state.keyboard.begin_frame();
+        input.raw_state.keyboard.push_text(typed);
+    }
+    ui_input_system(world);
+}
+
+fn key_frame(world: &mut World, position: [f32; 2], keys: &[&str]) {
+    {
+        let input = world.resource_mut::<acacia_input::InputResource>();
+        input.drive_pointer(position, &[] as &[&str]);
+        input.drive_keyboard_held(keys);
+    }
+    ui_input_system(world);
+}
+
+fn canvas(world: &World, entity: acacia_core::Entity) -> &UICanvasState {
+    world
+        .get_resource::<UiDocumentStore>()
+        .unwrap()
+        .get(entity)
+        .unwrap()
+}
+
+const TOGGLE_DOC: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#t { width: 20px; height: 20px; }
+</style></head><body><toggle id="t"></toggle></body></html>"#;
+
+#[test]
+fn native_toggle_click_flips_checked_state() {
+    let (mut world, entity) = input_canvas(TOGGLE_DOC, 200, 200);
+    let t = node_index(&world, entity, "#t");
+    assert!(!canvas(&world, entity).dom.node(t).is_checked());
+
+    // A click is press then release on the same node.
+    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &[]);
+    assert!(
+        canvas(&world, entity).dom.node(t).is_checked(),
+        "click should flip the toggle on"
+    );
+    assert!(
+        canvas(&world, entity)
+            .dom
+            .node(t)
+            .dirty
+            .contains(DirtyFlags::PAINT_DIRTY),
+        "flipping the toggle should repaint it"
+    );
+
+    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &[]);
+    assert!(
+        !canvas(&world, entity).dom.node(t).is_checked(),
+        "a second click should flip the toggle back off"
+    );
+}
+
+#[test]
+fn native_checked_toggle_paints_a_checkmark() {
+    let (mut world, _entity) = input_canvas(TOGGLE_DOC, 200, 200);
+    // Baseline paint with the toggle unchecked.
+    ui_paint_system(&mut world);
+    let unchecked_rects = world.resource::<UiDrawList>().rect_instances.len();
+
+    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &[]);
+    ui_paint_system(&mut world);
+    let checked_rects = world.resource::<UiDrawList>().rect_instances.len();
+    assert!(
+        checked_rects > unchecked_rects,
+        "a checked toggle should emit an extra checkmark rect ({unchecked_rects} -> {checked_rects})"
+    );
+}
+
+#[test]
+fn native_disabled_toggle_ignores_click() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#t { width: 20px; height: 20px; }
+</style></head><body><toggle id="t" disabled="true"></toggle></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let t = node_index(&world, entity, "#t");
+
+    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &[]);
+    assert!(
+        !canvas(&world, entity).dom.node(t).is_checked(),
+        "a disabled toggle must not respond to clicks"
+    );
+}
+
+#[test]
+fn native_slider_click_on_track_sets_value() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#s { width: 100px; height: 10px; }
+</style></head><body><slider id="s"></slider></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let s = node_index(&world, entity, "#s");
+
+    pointer_frame(&mut world, [75.0, 5.0], &["Left"]);
+    let value: f32 = canvas(&world, entity)
+        .dom
+        .node(s)
+        .attribute("value")
+        .expect("value written")
+        .parse()
+        .unwrap();
+    assert!(
+        (value - 0.75).abs() < 1e-3,
+        "click at 75% of the track should set value ~0.75, got {value}"
+    );
+}
+
+#[test]
+fn native_slider_drag_clamps_to_range() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#s { width: 100px; height: 10px; }
+</style></head><body><slider id="s" min="10" max="20"></slider></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let s = node_index(&world, entity, "#s");
+
+    // Press inside the track at 50%...
+    pointer_frame(&mut world, [50.0, 5.0], &["Left"]);
+    let mid: f32 = canvas(&world, entity)
+        .dom
+        .node(s)
+        .attribute("value")
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(
+        (mid - 15.0).abs() < 1e-3,
+        "midpoint should be 15, got {mid}"
+    );
+
+    // ...then drag far past the right edge while held: value clamps to max.
+    pointer_frame(&mut world, [500.0, 5.0], &["Left"]);
+    let clamped: f32 = canvas(&world, entity)
+        .dom
+        .node(s)
+        .attribute("value")
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(
+        (clamped - 20.0).abs() < 1e-3,
+        "dragging past the end should clamp to max 20, got {clamped}"
+    );
+}
+
+#[test]
+fn native_text_input_focus_type_edit_and_blur() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#f { width: 160px; height: 28px; }
+#other { width: 40px; height: 28px; }
+</style></head><body><input id="f"></input><panel id="other"></panel></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 300, 200);
+    let f = node_index(&world, entity, "#f");
+
+    // Click focuses the input.
+    pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
+    assert_eq!(
+        canvas(&world, entity).focused_node,
+        Some(f),
+        "clicking the input should focus it"
+    );
+
+    // Typing inserts characters and advances the caret.
+    type_frame(&mut world, [20.0, 14.0], "hi");
+    assert_eq!(
+        canvas(&world, entity).dom.node(f).text_content.as_deref(),
+        Some("hi")
+    );
+    assert_eq!(canvas(&world, entity).caret, 2);
+
+    // Backspace deletes before the caret.
+    key_frame(&mut world, [20.0, 14.0], &["Backspace"]);
+    assert_eq!(
+        canvas(&world, entity).dom.node(f).text_content.as_deref(),
+        Some("h")
+    );
+    assert_eq!(canvas(&world, entity).caret, 1);
+
+    // Home moves the caret to the start without changing text.
+    key_frame(&mut world, [20.0, 14.0], &["Home"]);
+    assert_eq!(canvas(&world, entity).caret, 0);
+    assert_eq!(
+        canvas(&world, entity).dom.node(f).text_content.as_deref(),
+        Some("h")
+    );
+
+    // Clicking outside the input blurs it.
+    pointer_frame(&mut world, [180.0, 14.0], &["Left"]);
+    assert_eq!(
+        canvas(&world, entity).focused_node,
+        None,
+        "clicking outside the input should blur it"
+    );
+}
+
+#[test]
+fn native_focus_requests_window_text_input() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#f { width: 160px; height: 28px; }
+</style></head><body><input id="f"></input></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 300, 200);
+
+    pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
+    let enabled = world
+        .resource::<acacia_window::WindowCommands>()
+        .queue
+        .iter()
+        .any(|command| {
+            matches!(
+                command,
+                acacia_window::WindowCommand::SetTextInputEnabled { enabled: true, .. }
+            )
+        });
+    assert!(
+        enabled,
+        "focusing a text input should request window text input"
+    );
+}
+
+#[test]
+fn native_button_click_still_dispatches_click_event() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#b { width: 96px; height: 32px; }
+</style></head><body><button id="b">Go</button></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let b = node_index(&world, entity, "#b");
+
+    pointer_frame(&mut world, [40.0, 16.0], &["Left"]);
+    pointer_frame(&mut world, [40.0, 16.0], &[]);
+    let clicked = world.resource::<UiEventQueue>().events.iter().any(|event| {
+        event.event_type == crate::canvas_state::UiEventType::Click && event.dom_index == b
+    });
+    assert!(
+        clicked,
+        "a native button click should dispatch a Click event"
+    );
+}
+
+#[test]
+fn native_control_state_resets_on_document_reload() {
+    let doc = crate::parse_ui_document(TOGGLE_DOC);
+    let mut state = build_canvas_state_from_doc(
+        &doc,
+        None,
+        crate::canvas::RenderMode::ScreenSpaceOverlay,
+        CanvasScaleMode::ConstantPixelSize,
+        PRIMARY_WINDOW_ID,
+        0,
+        None,
+        None,
+        [200.0, 200.0],
+        CanvasScreenMatchMode::MatchWidthOrHeight,
+        0.5,
+        100.0,
+        [1.0, 1.0],
+        true,
+        false,
+    );
+
+    // Simulate runtime interaction: the toggle is checked, an input focused.
+    let t = state.dom.query_selector("#t").unwrap();
+    state.dom.node_mut(t).set_attribute("checked", "true");
+    state.focused_node = Some(t);
+    state.caret = 3;
+
+    // Reloading from the authored document resets to the authored baseline.
+    replace_canvas_state_document(&mut state, &doc);
+    let t = state.dom.query_selector("#t").unwrap();
+    assert!(
+        !state.dom.node(t).is_checked(),
+        "reload should reset runtime checked state to authored"
+    );
+    assert_eq!(state.focused_node, None, "reload should clear focus");
+    assert_eq!(state.caret, 0, "reload should reset the caret");
 }

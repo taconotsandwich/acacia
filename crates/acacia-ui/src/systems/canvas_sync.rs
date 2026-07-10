@@ -342,6 +342,12 @@ pub fn build_canvas_state_from_doc(
         geometry_cache: GeometryCache::new(),
         hovered_node: None,
         pressed_node: None,
+        // Runtime control state starts cleared: a freshly built (or reloaded)
+        // canvas resets focus/caret to the authored baseline. `checked`/`value`
+        // control state rides on DOM attributes, which the document rebuild
+        // above already reset to their authored values.
+        focused_node: None,
+        caret: 0,
         compositor_opacity: HashMap::new(),
     }
 }

@@ -35,6 +35,55 @@ impl DomNode {
             scroll_offset: [0.0, 0.0],
         }
     }
+
+    /// Read an attribute's value by name, or `None` when the attribute is
+    /// absent. Attributes are the on-node store for authored *and* runtime
+    /// control state (`checked`, `value`, `min`, `max`, `disabled`), mirroring
+    /// how the `<video>` control rides its playback state on attributes: the
+    /// authored markup seeds the initial value and native interaction mutates
+    /// only this in-memory runtime instance, never the `.html` on disk.
+    pub fn attribute(&self, name: &str) -> Option<&str> {
+        self.attributes
+            .iter()
+            .find(|(attr_name, _)| attr_name == name)
+            .map(|(_, value)| value.as_str())
+    }
+
+    /// Set an attribute on the runtime node, replacing any existing value.
+    /// This mutates only the runtime DOM instance; it is never written back to
+    /// the authored document (the engine forbids runtime document authoring).
+    pub fn set_attribute(&mut self, name: &str, value: &str) {
+        if let Some(slot) = self
+            .attributes
+            .iter_mut()
+            .find(|(attr_name, _)| attr_name == name)
+        {
+            slot.1 = value.to_owned();
+        } else {
+            self.attributes.push((name.to_owned(), value.to_owned()));
+        }
+    }
+
+    /// Whether this control is checked. A `checked` attribute counts as checked
+    /// unless its value is exactly `"false"`, so authored `checked`,
+    /// `checked="true"`, and `checked="checked"` are all on while the native
+    /// toggle path writes an explicit `"true"`/`"false"`.
+    ///
+    /// This is the queryable accessor the `:checked` style-resolution wave (W16)
+    /// builds on; it deliberately lives on the node so a future `DomAccess`
+    /// method can surface it to the selector engine.
+    pub fn is_checked(&self) -> bool {
+        matches!(self.attribute("checked"), Some(value) if value != "false")
+    }
+
+    /// Whether this control is disabled and must not respond to input. A
+    /// `disabled` attribute disables the control unless its value is exactly
+    /// `"false"`. Disabled is authored-only — native interaction never toggles
+    /// it — and is the queryable accessor the `:disabled` style wave (W16)
+    /// builds on.
+    pub fn is_disabled(&self) -> bool {
+        matches!(self.attribute("disabled"), Some(value) if value != "false")
+    }
 }
 
 #[derive(Clone)]

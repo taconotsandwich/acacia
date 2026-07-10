@@ -65,6 +65,8 @@ fn setup_with_canvas(world: &mut World) -> (FfiEntity, acacia_core::Entity) {
         geometry_cache: acacia_ui::geometry_cache::GeometryCache::new(),
         hovered_node: None,
         pressed_node: None,
+        focused_node: None,
+        caret: 0,
         compositor_opacity: std::collections::HashMap::new(),
     };
     let div_idx = state.dom.add_node(0, "div");
