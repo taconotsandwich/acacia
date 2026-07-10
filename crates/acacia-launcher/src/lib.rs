@@ -774,17 +774,15 @@ pub fn resolve_editor_executable() -> Result<PathBuf, LauncherError> {
 fn resolve_editor_executable_from_launcher_path(
     launcher_exe: &Path,
 ) -> Result<PathBuf, LauncherError> {
+    // The launcher binary is the bundle entry (the `.app`'s CFBundleExecutable
+    // on macOS, `bin/acacia-launcher` on Linux), so the editor shell it spawns
+    // is always its immediate sibling. There is no separate `acacia-editor`
+    // dispatcher to fall back to, and the old sibling-`.app` fallback resolved
+    // to the launcher itself -- spawning it would open a second launcher.
     let mut checked = Vec::new();
 
     if let Some(parent) = launcher_exe.parent() {
         let editor = parent.join(editor_binary_name());
-        checked.push(editor.clone());
-        if editor.exists() {
-            return Ok(editor);
-        }
-    }
-
-    if let Some(editor) = sibling_macos_editor_app_executable(launcher_exe) {
         checked.push(editor.clone());
         if editor.exists() {
             return Ok(editor);
@@ -797,19 +795,6 @@ fn resolve_editor_executable_from_launcher_path(
         .collect::<Vec<_>>()
         .join(", ");
     Err(LauncherError::EditorNotFound(searched))
-}
-
-fn sibling_macos_editor_app_executable(launcher_exe: &Path) -> Option<PathBuf> {
-    let mut current = launcher_exe.parent();
-    while let Some(path) = current {
-        if path.extension().and_then(|ext| ext.to_str()) == Some("app") {
-            return path
-                .parent()
-                .map(|parent| parent.join("acacia.app/Contents/MacOS/acacia"));
-        }
-        current = path.parent();
-    }
-    None
 }
 
 fn editor_binary_name() -> &'static str {
@@ -1364,22 +1349,6 @@ mod tests {
         let launcher = macos_dir.join("acacia");
         let editor = macos_dir.join("acacia-editor-shell");
         fs::create_dir_all(&macos_dir).unwrap();
-        fs::write(&launcher, b"").unwrap();
-        fs::write(&editor, b"").unwrap();
-
-        let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
-
-        assert_eq!(resolved, editor);
-    }
-
-    #[test]
-    fn resolve_editor_executable_prefers_sibling_macos_app() {
-        let temp = tempfile::tempdir().unwrap();
-        let dev_app = temp.path().join("target/dev-app");
-        let launcher = dev_app.join("acacia-launcher.app/Contents/MacOS/acacia-launcher-bin");
-        let editor = dev_app.join("acacia.app/Contents/MacOS/acacia");
-        fs::create_dir_all(launcher.parent().unwrap()).unwrap();
-        fs::create_dir_all(editor.parent().unwrap()).unwrap();
         fs::write(&launcher, b"").unwrap();
         fs::write(&editor, b"").unwrap();
 

@@ -133,7 +133,6 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
     if requires_headed_app(&plan.artifacts) {
         let editor_bin = profile_dir.join(binary_name("acacia-editor-shell"));
         let launcher_bin = profile_dir.join(binary_name("acacia-launcher"));
-        let editor_cli_bin = profile_dir.join(binary_name("acacia-editor"));
         match target {
             DesktopTargetPlatform::MacOs => {
                 stage_macos_acacia_bundle(
@@ -141,7 +140,6 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
                     &app_dir,
                     &launcher_bin,
                     &editor_bin,
-                    &editor_cli_bin,
                     &cli_bin,
                     dotnet_config,
                     &plan.manifest_path,
@@ -156,7 +154,6 @@ pub fn cmd_build_bundle(args: Vec<String>) -> Result<(), String> {
                     &bundle_dir,
                     &launcher_bin,
                     &editor_bin,
-                    &editor_cli_bin,
                     &cli_bin,
                     dotnet_config,
                     &plan.manifest_path,
@@ -196,9 +193,6 @@ fn cargo_packages_for_artifacts(artifacts: &[BundleArtifact]) -> Vec<&'static st
     }
     if artifacts.contains(&BundleArtifact::Launcher) {
         packages.push("acacia-launcher");
-    }
-    if requires_headed_app(artifacts) {
-        packages.push("acacia-editor");
     }
     if artifacts.contains(&BundleArtifact::Cli) {
         packages.push("acacia-cli");
@@ -399,8 +393,6 @@ mod tests {
                 "-p",
                 "acacia-launcher",
                 "-p",
-                "acacia-editor",
-                "-p",
                 "acacia-cli",
                 "--no-default-features",
                 "--release",
@@ -426,11 +418,9 @@ mod tests {
         std::fs::create_dir_all(&bin_dir).unwrap();
         let launcher_bin = bin_dir.join("acacia-launcher");
         let editor_bin = bin_dir.join("acacia-editor-shell");
-        let editor_cli_bin = bin_dir.join("acacia-editor");
         let cli_bin = bin_dir.join("acacia");
         std::fs::write(&launcher_bin, b"LAUNCHER-MACHO").unwrap();
         std::fs::write(&editor_bin, b"EDITOR-SHELL").unwrap();
-        std::fs::write(&editor_cli_bin, b"EDITOR-CLI").unwrap();
         std::fs::write(&cli_bin, b"CLI").unwrap();
         std::fs::create_dir_all(root.join("samples")).unwrap();
         let manifest_path = root.join("editor-package-build.json");
@@ -442,7 +432,6 @@ mod tests {
             &app_dir,
             &launcher_bin,
             &editor_bin,
-            &editor_cli_bin,
             &cli_bin,
             "Debug",
             &manifest_path,
@@ -474,8 +463,16 @@ mod tests {
             "the wrapper's `acacia-launcher-bin` exec target must no longer be staged"
         );
 
-        // The editor shell, its CLI, the launcher alias, and the full CLI all
-        // resolve as siblings of the entry (exe-relative resolution).
+        // The redundant `acacia-editor` dispatcher binary must no longer be
+        // staged: the launcher is the sole front door and spawns the editor
+        // shell directly.
+        assert!(
+            !macos_dir.join("acacia-editor").exists(),
+            "the removed `acacia-editor` dispatcher binary must not be staged"
+        );
+
+        // The editor shell, the launcher alias, and the full CLI all resolve as
+        // siblings of the entry (exe-relative resolution).
         assert_eq!(
             std::fs::read_link(macos_dir.join("acacia-launcher")).unwrap(),
             launcher_bin
@@ -483,10 +480,6 @@ mod tests {
         assert_eq!(
             std::fs::read_link(macos_dir.join("acacia-editor-shell")).unwrap(),
             editor_bin
-        );
-        assert_eq!(
-            std::fs::read_link(macos_dir.join("acacia-editor")).unwrap(),
-            editor_cli_bin
         );
         assert_eq!(
             std::fs::read_link(macos_dir.join("acacia-cli")).unwrap(),
@@ -504,5 +497,59 @@ mod tests {
         let plist = std::fs::read_to_string(app_dir.join("Contents/Info.plist")).unwrap();
         assert!(plist.contains("<key>CFBundleExecutable</key>"));
         assert!(plist.contains("<string>acacia</string>"));
+    }
+
+    /// The Linux `bin/` layout stages the real CLI (`acacia`), the launcher
+    /// (`acacia-launcher`), and the editor shell (`acacia-editor-shell`) as
+    /// siblings, but never the removed `acacia-editor` dispatcher binary.
+    #[cfg(unix)]
+    #[test]
+    fn linux_bundle_stages_no_editor_dispatcher_binary() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let bin_dir = root.join("target/release");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        let launcher_bin = bin_dir.join("acacia-launcher");
+        let editor_bin = bin_dir.join("acacia-editor-shell");
+        let cli_bin = bin_dir.join("acacia");
+        std::fs::write(&launcher_bin, b"LAUNCHER").unwrap();
+        std::fs::write(&editor_bin, b"EDITOR-SHELL").unwrap();
+        std::fs::write(&cli_bin, b"CLI").unwrap();
+        std::fs::create_dir_all(root.join("samples")).unwrap();
+        let manifest_path = root.join("editor-package-build.json");
+        std::fs::write(&manifest_path, b"{}").unwrap();
+        let bundle_dir = root.join("target/dev-bundle/acacia-fedora");
+
+        stage_linux_acacia_bundle(
+            root,
+            &bundle_dir,
+            &launcher_bin,
+            &editor_bin,
+            &cli_bin,
+            "Debug",
+            &manifest_path,
+            &[],
+        )
+        .unwrap();
+
+        let staged_bin = bundle_dir.join("bin");
+        assert_eq!(
+            std::fs::read_link(staged_bin.join("acacia")).unwrap(),
+            cli_bin
+        );
+        assert_eq!(
+            std::fs::read_link(staged_bin.join("acacia-launcher")).unwrap(),
+            launcher_bin
+        );
+        assert_eq!(
+            std::fs::read_link(staged_bin.join("acacia-editor-shell")).unwrap(),
+            editor_bin
+        );
+
+        // The removed dispatcher binary must not be staged.
+        assert!(
+            !staged_bin.join("acacia-editor").exists(),
+            "the removed `acacia-editor` dispatcher binary must not be staged"
+        );
     }
 }

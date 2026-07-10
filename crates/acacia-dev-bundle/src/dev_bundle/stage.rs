@@ -34,7 +34,6 @@ pub(super) fn stage_macos_acacia_bundle(
     app_dir: &Path,
     launcher_bin: &Path,
     editor_bin: &Path,
-    editor_cli_bin: &Path,
     cli_bin: &Path,
     dotnet_config: &str,
     manifest_path: &Path,
@@ -48,12 +47,6 @@ pub(super) fn stage_macos_acacia_bundle(
     }
     if !editor_bin.is_file() {
         return Err(format!("missing editor binary: {}", editor_bin.display()));
-    }
-    if !editor_cli_bin.is_file() {
-        return Err(format!(
-            "missing editor CLI binary: {}",
-            editor_cli_bin.display()
-        ));
     }
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
@@ -74,11 +67,12 @@ pub(super) fn stage_macos_acacia_bundle(
     // package manifest) resolves relative to `std::env::current_exe()`, which on
     // an app-bundle run reports the in-`.app` entry path, so no working-directory
     // is assumed. `acacia-launcher` stays as a sibling alias for parity with the
-    // Linux `bin/acacia-launcher` layout.
+    // Linux `bin/acacia-launcher` layout. `acacia-cli` is the bundled full CLI
+    // the editor's File>Build resolves; the launcher is the sole front door, so
+    // no `acacia-editor` dispatcher binary is staged.
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia"))?;
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher"))?;
     symlink_file_replace(editor_bin, &macos_dir.join("acacia-editor-shell"))?;
-    symlink_file_replace(editor_cli_bin, &macos_dir.join("acacia-editor"))?;
     symlink_file_replace(cli_bin, &macos_dir.join("acacia-cli"))?;
     copy_dotnet_bundle(
         root,
@@ -97,7 +91,6 @@ pub(super) fn stage_linux_acacia_bundle(
     bundle_dir: &Path,
     launcher_bin: &Path,
     editor_bin: &Path,
-    editor_cli_bin: &Path,
     cli_bin: &Path,
     dotnet_config: &str,
     manifest_path: &Path,
@@ -112,12 +105,6 @@ pub(super) fn stage_linux_acacia_bundle(
     if !editor_bin.is_file() {
         return Err(format!("missing editor binary: {}", editor_bin.display()));
     }
-    if !editor_cli_bin.is_file() {
-        return Err(format!(
-            "missing editor CLI binary: {}",
-            editor_cli_bin.display()
-        ));
-    }
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
     }
@@ -127,9 +114,11 @@ pub(super) fn stage_linux_acacia_bundle(
         .map_err(|err| format!("create {}: {err}", bin_dir.display()))?;
     std::fs::create_dir_all(&resources_dir)
         .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
+    // `bin/acacia` is the real CLI and `bin/acacia-launcher` the sole front
+    // door; the editor shell is spawned by the launcher. No `acacia-editor`
+    // dispatcher binary is staged.
     symlink_file_replace(launcher_bin, &bin_dir.join("acacia-launcher"))?;
     symlink_file_replace(editor_bin, &bin_dir.join("acacia-editor-shell"))?;
-    symlink_file_replace(editor_cli_bin, &bin_dir.join("acacia-editor"))?;
     symlink_file_replace(cli_bin, &bin_dir.join("acacia"))?;
     copy_dotnet_bundle(
         root,

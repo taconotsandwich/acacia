@@ -21,12 +21,6 @@ pub(super) fn bundle_cargo_args(
         args.push("-p".to_string());
         args.push("acacia-launcher".to_string());
     }
-    if artifacts.contains(&BundleArtifact::EditorShell)
-        || artifacts.contains(&BundleArtifact::Launcher)
-    {
-        args.push("-p".to_string());
-        args.push("acacia-editor".to_string());
-    }
     if artifacts.contains(&BundleArtifact::Cli) {
         args.push("-p".to_string());
         args.push("acacia-cli".to_string());
