@@ -23,7 +23,7 @@ use crate::camera2d::{
 use crate::camera2d_serde::register_camera2d_descriptor;
 #[cfg(feature = "lighting-2d")]
 use crate::light2d_viewport::register_light2d_viewport_system;
-use crate::loader::{AnimationClip2DLoader, SpriteLoader, TextureAtlasLoader};
+use crate::loader::{AnimationClip2DLoader, SpriteLoader};
 use crate::parallax::{parallax_offset_system, ParallaxOffset, ParallaxOffsetScratch};
 use crate::renderer::SpriteRenderer2D;
 use crate::sort::{
@@ -122,7 +122,7 @@ impl Plugin for SpritePlugin {
         {
             let server = app.world.resource_mut::<AssetServer>();
             server.register_loader(SpriteLoader);
-            server.register_loader(TextureAtlasLoader);
+            crate::register_texture_atlas_data_loaders(server);
             server.register_loader(AnimationClip2DLoader);
         }
 

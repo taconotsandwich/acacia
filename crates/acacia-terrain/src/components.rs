@@ -12,8 +12,11 @@
 //! - [`TexelRect`]: half-open `[x, x+width) × [y, y+height)` rectangle
 //!   in vertex coordinates used to describe dirty regions and undo
 //!   snapshots.
-//! - [`StreamingConfig`]: load/unload distances, hysteresis margin, and
-//!   GPU memory budget. Inputs to the streaming system.
+//! - [`TerrainStreamingSource`]: an enabled 3D entity whose world position
+//!   contributes to terrain residency. Dedicated servers attach one to each
+//!   authoritative player/pawn instead of relying on a render camera.
+//! - [`StreamingConfig`]: load/unload distances, hysteresis margin, and GPU
+//!   memory budget. Inputs to the streaming system.
 //! - [`TileState`]: per-tile lifecycle enum, driven by
 //!   [`crate::streaming::terrain_streaming_system`].
 
@@ -23,6 +26,26 @@ use glam::UVec2;
 use serde::{Deserialize, Serialize};
 
 use crate::data::{TerrainData, TerrainTileData};
+
+/// Marks a 3D entity as a terrain-streaming reference point.
+///
+/// Every enabled source contributes its world-space XZ position. A tile uses
+/// the nearest source for load/unload transitions, mip selection, load
+/// throttling, and residency-budget priority. Entity lifecycle owns source
+/// lifecycle, so despawning a network player cannot leave stale streaming
+/// state behind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Component)]
+pub struct TerrainStreamingSource {
+    /// Disabled sources are ignored without requiring the component to be
+    /// removed from an authored or network-spawned prefab.
+    pub enabled: bool,
+}
+
+impl Default for TerrainStreamingSource {
+    fn default() -> Self {
+        Self { enabled: true }
+    }
+}
 
 /// Root component placed on the terrain's parent entity. Tile children
 /// are spawned dynamically by the streaming system in a later slice.

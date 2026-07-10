@@ -1,7 +1,7 @@
 use super::*;
 use acacia_app::App;
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::{FixedTimestep, GlobalTransform2D, LocalTransform2D, DEFAULT_FIXED_DELTA_SECS};
 use acacia_node::{NodeDimension, NodePlugin};
 use glam::{BVec2, Vec2};
 
@@ -962,6 +962,7 @@ fn simulate_with_variable_dt_scales_motion() {
     // then a single simulate step. The one stepped at 4× dt should travel
     // ~4× as far (displacement is linear in dt for constant velocity).
     let mut app_small = make_app();
+    app_small.add_resource(FixedTimestep::with_fixed_delta(0.1));
     app_small
         .world
         .resource_mut::<Physics2DConfig>()
@@ -985,6 +986,7 @@ fn simulate_with_variable_dt_scales_motion() {
     let dx_small = body_pos(&app_small, e_small).x;
 
     let mut app_large = make_app();
+    app_large.add_resource(FixedTimestep::with_fixed_delta(0.1));
     app_large
         .world
         .resource_mut::<Physics2DConfig>()
@@ -1031,6 +1033,57 @@ fn engine_drives_simulation_in_fixed_update_mode() {
         app.update();
     }
     assert!(body_pos(&app, e).y < 10.0, "engine must drive physics");
+}
+
+#[test]
+fn fixed_update_uses_the_authoritative_clock_for_one_second() {
+    let mut app = make_app();
+    app.add_resource(FixedTimestep {
+        fixed_delta_secs: DEFAULT_FIXED_DELTA_SECS,
+        delta_secs: DEFAULT_FIXED_DELTA_SECS,
+        max_iterations: 1,
+        ..FixedTimestep::new()
+    });
+    app.world.resource_mut::<Physics2DConfig>().fixed_timestep = 1.0 / 120.0;
+
+    let entity = app.world.spawn();
+    app.world.insert(
+        entity,
+        Rigidbody2D {
+            gravity_scale: 0.0,
+            ..Rigidbody2D::default()
+        },
+    );
+    app.world.insert(entity, Collider2D::circle(0.5));
+    app.world.insert(entity, local(Vec2::ZERO));
+    app.world.insert(entity, global(Vec2::ZERO));
+
+    app.update();
+    app.world
+        .resource_mut::<PhysicsWorlds2D>()
+        .get_mut(World2DId(0))
+        .expect("the default 2D world should exist")
+        .get_body_mut(entity)
+        .expect("the first fixed tick should create the body")
+        .set_linvel(rapier2d::prelude::Vector::new(1.0, 0.0), true);
+
+    for _ in 0..60 {
+        app.update();
+    }
+
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let world = worlds
+        .get(World2DId(0))
+        .expect("the default 2D world should remain available");
+    let body = world
+        .get_body(entity)
+        .expect("body should remain in the 2D physics world");
+    let simulated_x = body.position().translation.x;
+    assert!(
+        (simulated_x - 1.0).abs() < 1e-3,
+        "60 canonical ticks should simulate one second, got x={simulated_x}"
+    );
+    assert_eq!(world.integration_parameters.dt, DEFAULT_FIXED_DELTA_SECS);
 }
 
 // -------------------------------------------------------------------

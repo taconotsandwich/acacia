@@ -4,6 +4,19 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
+default = ["render"]
+# Presentation is the default client surface. Dedicated servers disable
+# defaults and retain only assets, hydration, descriptors, and optional
+# collider generation.
+render = [
+    "dep:acacia-gpu",
+    "dep:acacia-image",
+    "dep:acacia-render",
+    "acacia-render2d/render",
+    "dep:bytemuck",
+    "dep:tracing",
+    "dep:wgpu",
+]
 # 2D physics collider generation from tile collision shapes. Off by default so
 # enabling only the `acacia-render2d` engine package (2D rendering) does not drag
 # in `acacia-physics2d`; the `acacia-physics2d` engine package weakly re-enables
@@ -16,22 +29,22 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-gpu = { path = "../acacia-gpu" }
-acacia-image = { path = "../acacia-image" }
+acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-image = { path = "../acacia-image", optional = true }
 acacia-loader = { path = "../acacia-loader" }
 acacia-node = { path = "../acacia-node" }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
-acacia-render = { path = "../acacia-render" }
-acacia-render2d = { path = "../acacia-render2d" }
-bytemuck.workspace = true
+acacia-render = { path = "../acacia-render", optional = true }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
+bytemuck = { workspace = true, optional = true }
 glam.workspace = true
 serde.workspace = true
 toml.workspace = true
-tracing.workspace = true
-wgpu.workspace = true
+tracing = { workspace = true, optional = true }
+wgpu = { workspace = true, optional = true }
 
 [dev-dependencies]
-acacia-import = { path = "../acacia-import" }
+acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-render2d"] }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
 image.workspace = true
 naga = { version = "=28.0.0", features = ["wgsl-in"] }
@@ -45,3 +58,19 @@ proptest.workspace = true
 [[test]]
 name = "collision_integration"
 required-features = ["physics-2d"]
+
+[[example]]
+name = "render_tmx"
+required-features = ["render"]
+
+[[test]]
+name = "end_to_end"
+required-features = ["render"]
+
+[[test]]
+name = "pixel_snapshot"
+required-features = ["render"]
+
+[[test]]
+name = "shader_parse"
+required-features = ["render"]

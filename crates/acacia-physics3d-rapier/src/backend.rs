@@ -2664,7 +2664,10 @@ mod tests {
         let live_capacity = world.cleanup_live_entities.capacity();
         let tracked_capacity = world.cleanup_tracked_entities.capacity();
         assert!(live_capacity >= 32);
-        assert!(tracked_capacity >= 32);
+        assert!(
+            tracked_capacity > 0,
+            "removing scratch entries may consume hash-table growth slots, but must retain the allocation"
+        );
         assert!(world.cleanup_live_entities.is_empty());
         assert!(world.cleanup_tracked_entities.is_empty());
 

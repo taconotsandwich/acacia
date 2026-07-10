@@ -73,6 +73,7 @@ impl Plugin for TilemapPlugin {
         }
         {
             let server = app.world.resource_mut::<AssetServer>();
+            acacia_render2d::register_texture_atlas_data_loaders(server);
             server.register_loader(TilesetLoader);
             server.register_loader(TileDataLoader);
         }

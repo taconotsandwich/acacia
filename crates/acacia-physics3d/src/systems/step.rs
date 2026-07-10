@@ -1,4 +1,5 @@
 use acacia_ecs::system::param::{Res, ResMut};
+use acacia_ecs::FixedTimestep;
 
 use crate::resources::{ForceBuffer3D, Physics3DConfig, PhysicsWorld3D};
 
@@ -6,12 +7,15 @@ pub fn physics_step(
     mut physics_world: ResMut<PhysicsWorld3D>,
     config: Res<Physics3DConfig>,
     mut force_buffer: ResMut<ForceBuffer3D>,
+    fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
     for entry in force_buffer.drain_entries() {
         physics_world.apply_force_entry(&entry);
     }
 
-    physics_world.step(&config);
+    let mut step_config = config.validated();
+    step_config.fixed_timestep = config.fixed_update_delta(fixed_timestep.as_deref());
+    physics_world.step(&step_config);
 }
 
 #[cfg(test)]

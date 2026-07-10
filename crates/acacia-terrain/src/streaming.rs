@@ -1,8 +1,8 @@
-//! Camera-distance-driven streaming for terrain tiles.
+//! Multi-source distance-driven streaming for terrain tiles.
 //!
 //! Spec the design notes section 6 ("Streaming"). The system walks every
-//! [`TerrainTile`] entity child of a [`Terrain`], computes its
-//! XZ-plane distance to the camera, and pushes it through the
+//! [`TerrainTile`] entity child of a [`Terrain`], computes its XZ-plane
+//! distance to the nearest streaming source, and pushes it through the
 //! [`TileState`] machine:
 //!
 //! - Within `load_distance` and `Unloaded` → `Loading`. When an
@@ -22,7 +22,7 @@
 //!   candidates stay `Unloaded` and are re-evaluated next tick.
 //! - Past `load_distance + hysteresis_margin` → `Unloaded`
 //!   (handle dropped). The asymmetric band prevents oscillation when
-//!   the camera sits on the boundary.
+//!   the nearest source sits on the boundary.
 //! - `Loading` whose handle reports `HandleState::Loaded` → `Loaded`.
 //! - `Loading` whose handle reports `HandleState::Failed` or
 //!   `HandleState::Missing` → `Unloaded` (the handle is dropped). The
@@ -44,7 +44,7 @@
 //! The system is split into a pure decision function
 //! ([`evaluate_tile_transition`]) and a thin ECS shim
 //! ([`terrain_streaming_system`]). The pure function takes the
-//! camera/tile geometry as scalars so it can be exhaustively unit-tested
+//! source/tile geometry as scalars so it can be exhaustively unit-tested
 //! (and proptested) without standing up a `World`.
 //!
 //! Tile entity lifecycle: the system spawns one [`TerrainTile`] child
@@ -63,15 +63,13 @@
 //! ## GPU slot release is deferred, not direct
 //!
 //! This module (`runtime`) has no dependency on `TerrainGpuStorage`
-//! (`runtime-render`) — a `runtime`-only build has no GPU storage to
-//! release a slot from in the first place. So instead of calling
-//! `TerrainGpuStorage::release_slot` here, eviction records a
-//! `(parent, coord)` pair on [`TerrainGpuReleaseQueue`], a plain
-//! resource with no render-crate dependency. Under `runtime-render`,
-//! `gpu_storage::drain_terrain_gpu_release_queue_system` drains the
-//! queue every `Phase::PreRender` tick and performs the actual
-//! release — see that function's docs for why this cannot grow
-//! unboundedly once `runtime-render` is enabled.
+//! (`runtime-render`). When rendering is enabled, eviction records a
+//! `(parent, coord)` pair on [`TerrainGpuReleaseQueue`] and
+//! `gpu_storage::drain_terrain_gpu_release_queue_system` drains it every
+//! `Phase::PreRender` tick. Runtime-only servers do not install the queue,
+//! because they have no GPU slots to release.
+
+use std::collections::HashMap;
 
 use acacia_core::Entity;
 use acacia_ecs::world::World;
@@ -87,14 +85,8 @@ use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
 /// direct" section for why this exists instead of a direct call into
 /// `TerrainGpuStorage`.
 ///
-/// Inert by design when only `runtime` is enabled: nothing drains the
-/// queue (there is no `TerrainGpuStorage` to release a slot from), so
-/// entries accumulate for the process lifetime. That costs an
-/// `Entity` + `UVec2` (~12 bytes) per evicted tile — an accepted,
-/// documented cost for a pure-CPU build that has no GPU storage to
-/// leak in the first place. Under `runtime-render`,
-/// `gpu_storage::drain_terrain_gpu_release_queue_system` empties this
-/// every frame, so it cannot grow unboundedly there.
+/// Installed by the runtime-render plugin only. Runtime-only servers omit the
+/// resource, and eviction simply skips GPU release bookkeeping.
 #[derive(Debug, Default)]
 pub struct TerrainGpuReleaseQueue(Vec<(Entity, UVec2)>);
 
@@ -191,12 +183,94 @@ pub fn evaluate_tile_transition(
     }
 }
 
-/// XZ-plane distance from a camera to a tile's centre. The streaming
-/// decision ignores the camera's Y coordinate per spec sec 6.
+/// XZ-plane distance from a source to a tile's centre. The streaming
+/// decision ignores the source's Y coordinate per spec sec 6.
 pub fn camera_tile_xz_distance(camera: Vec3, tile_centre_xz: (f32, f32)) -> f32 {
     let dx = camera.x - tile_centre_xz.0;
     let dz = camera.z - tile_centre_xz.1;
     (dx * dx + dz * dz).sqrt()
+}
+
+/// Distance from a tile centre to the nearest finite streaming source.
+///
+/// Returns `None` when no valid source exists. Streaming maps that state to
+/// infinity, keeping unloaded tiles inert and unloading streamed tiles instead
+/// of silently treating the world origin as an authority source.
+pub fn nearest_source_xz_distance(sources: &[Vec3], tile_centre_xz: (f32, f32)) -> Option<f32> {
+    let mut nearest_squared = f32::INFINITY;
+    for source in sources.iter().copied().filter(|source| source.is_finite()) {
+        let dx = source.x - tile_centre_xz.0;
+        let dz = source.z - tile_centre_xz.1;
+        nearest_squared = nearest_squared.min(dx * dx + dz * dz);
+    }
+    nearest_squared.is_finite().then(|| nearest_squared.sqrt())
+}
+
+/// Per-terrain source index rebuilt once per streaming tick.
+///
+/// Cells match the terrain's unload radius. Therefore any source capable of
+/// affecting a tile lies in the tile's own cell or one of its eight neighbors.
+/// Sources farther away are intentionally indistinguishable from infinity: no
+/// transition, mip, throttle, or budget decision needs their exact distance.
+struct TerrainStreamingSourceIndex {
+    cell_size: f32,
+    max_distance_squared: f32,
+    cells: HashMap<(i32, i32), Vec<(f32, f32)>>,
+}
+
+impl TerrainStreamingSourceIndex {
+    fn new(sources: &[Vec3], max_distance: f32) -> Self {
+        let max_distance = if max_distance.is_finite() && max_distance > 0.0 {
+            max_distance
+        } else {
+            0.0
+        };
+        let cell_size = max_distance.max(1.0);
+        let mut cells = HashMap::<(i32, i32), Vec<(f32, f32)>>::new();
+        if max_distance > 0.0 {
+            for source in sources.iter().copied().filter(|source| source.is_finite()) {
+                cells
+                    .entry(Self::cell_for((source.x, source.z), cell_size))
+                    .or_default()
+                    .push((source.x, source.z));
+            }
+        }
+        Self {
+            cell_size,
+            max_distance_squared: max_distance * max_distance,
+            cells,
+        }
+    }
+
+    fn distance_or_infinity(&self, point: (f32, f32)) -> f32 {
+        if !point.0.is_finite() || !point.1.is_finite() || self.cells.is_empty() {
+            return f32::INFINITY;
+        }
+        let (cell_x, cell_z) = Self::cell_for(point, self.cell_size);
+        let mut nearest_squared = f32::INFINITY;
+        for z in cell_z.saturating_sub(1)..=cell_z.saturating_add(1) {
+            for x in cell_x.saturating_sub(1)..=cell_x.saturating_add(1) {
+                let Some(sources) = self.cells.get(&(x, z)) else {
+                    continue;
+                };
+                for &(source_x, source_z) in sources {
+                    let dx = source_x - point.0;
+                    let dz = source_z - point.1;
+                    nearest_squared = nearest_squared.min(dx * dx + dz * dz);
+                }
+            }
+        }
+        (nearest_squared <= self.max_distance_squared)
+            .then(|| nearest_squared.sqrt())
+            .unwrap_or(f32::INFINITY)
+    }
+
+    fn cell_for(point: (f32, f32), cell_size: f32) -> (i32, i32) {
+        (
+            (point.0 / cell_size).floor() as i32,
+            (point.1 / cell_size).floor() as i32,
+        )
+    }
 }
 
 /// Spawn one [`TerrainTile`] child for every coordinate in the parent
@@ -238,11 +312,18 @@ fn existing_tile_coords(world: &World, terrain_entity: Entity) -> Vec<UVec2> {
         .collect()
 }
 
-/// Streaming system entry point. For every `(Terrain, TerrainTile)`
-/// pair, computes the camera-distance transition and applies it.
+/// Single-source streaming entry point retained for direct callers.
 ///
-/// `camera_world_xz` is the camera's XZ-plane position in world
-/// coordinates. The y component is ignored per spec sec 6.
+/// Engine plugins use [`terrain_streaming_system_with_sources`] so a
+/// dedicated server can stream around every authoritative player.
+pub fn terrain_streaming_system(world: &mut World, source_world: Vec3) {
+    terrain_streaming_system_with_sources(world, std::slice::from_ref(&source_world));
+}
+
+/// Multi-source streaming entry point. For every `(Terrain, TerrainTile)`
+/// pair, computes the transition from the nearest finite source and applies
+/// it. Empty or entirely invalid source slices load nothing and unload
+/// previously streamed tiles.
 ///
 /// When the world carries an [`AssetServer`] resource (the production
 /// configuration), the system uses it to issue real `load_key` calls
@@ -258,8 +339,8 @@ fn existing_tile_coords(world: &World, terrain_entity: Entity) -> Vec<UVec2> {
 /// the most-distant `Active` tiles are demoted to `Loaded` until the
 /// total fits. This satisfies spec §15 Phase Gate "GPU memory budget
 /// exceeded": the system never panics or overshoots the limit, even
-/// when the camera is parked next to a high-resolution grid.
-pub fn terrain_streaming_system(world: &mut World, camera_world: Vec3) {
+/// when sources are parked next to a high-resolution grid.
+pub fn terrain_streaming_system_with_sources(world: &mut World, sources: &[Vec3]) {
     // The asset server is interior-mutable (`DashMap` + atomic
     // handles), so a `&AssetServer` borrow does not need to outlive
     // the world mutations that follow. We capture it once via a raw
@@ -280,12 +361,14 @@ pub fn terrain_streaming_system(world: &mut World, camera_world: Vec3) {
         let Some(terrain) = world.get_component::<Terrain>(terrain_entity).cloned() else {
             continue;
         };
+        let source_index =
+            TerrainStreamingSourceIndex::new(sources, terrain.streaming_config.unload_distance());
         // SAFETY: see the module-level comment on the raw pointer
         // hand-off above. The dereference is bounded to the inner
         // function's scope and never escapes into a stored reference.
         let asset_server: Option<&AssetServer> = asset_server_ptr.map(|p| unsafe { &*p });
-        apply_transitions_for_terrain(world, terrain_entity, &terrain, camera_world, asset_server);
-        enforce_memory_budget(world, terrain_entity, &terrain, camera_world);
+        apply_transitions_for_terrain(world, terrain_entity, &terrain, &source_index, asset_server);
+        enforce_memory_budget(world, terrain_entity, &terrain, &source_index);
     }
 }
 
@@ -411,7 +494,7 @@ fn enforce_memory_budget(
     world: &mut World,
     terrain_entity: Entity,
     terrain: &Terrain,
-    camera_world: Vec3,
+    source_index: &TerrainStreamingSourceIndex,
 ) {
     use acacia_ecs::hierarchy::Children;
 
@@ -447,7 +530,7 @@ fn enforce_memory_budget(
         return;
     }
 
-    // Collect all Active tiles with their distance from the camera.
+    // Collect all Active tiles with their distance from the nearest source.
     // Script-created tiles are caller-owned and excluded entirely: the
     // budget evictor must never demote them, and they do not even count
     // toward the residency total (the script accepts responsibility for
@@ -461,7 +544,7 @@ fn enforce_memory_budget(
             continue;
         }
         let centre = tile_centre_xz(tile.coord, terrain.tile_world_size, terrain.world_origin_xz);
-        let distance = camera_tile_xz_distance(camera_world, centre);
+        let distance = source_index.distance_or_infinity(centre);
         active.push((*child, distance));
     }
 
@@ -477,7 +560,7 @@ fn enforce_memory_budget(
     let to_evict = active.len().saturating_sub(max_active);
     for (entity, _) in active.into_iter().take(to_evict) {
         // Active -> Loaded keeps the asset in CPU memory; the next
-        // tick can re-promote when the camera moves closer.
+        // tick can re-promote when a source moves closer.
         if let Some(mut tile) = world.get_component::<TerrainTile>(entity).cloned() {
             if tile.state.can_transition_to(TileState::Loaded) {
                 tile.state = TileState::Loaded;
@@ -503,7 +586,7 @@ fn apply_transitions_for_terrain(
     world: &mut World,
     terrain_entity: Entity,
     terrain: &Terrain,
-    camera_world: Vec3,
+    source_index: &TerrainStreamingSourceIndex,
     asset_server: Option<&AssetServer>,
 ) {
     use acacia_ecs::hierarchy::Children;
@@ -517,7 +600,7 @@ fn apply_transitions_for_terrain(
     let config = terrain.streaming_config;
 
     // Collect every pending transition along with the tile's current
-    // state and camera distance so we can throttle `BeginLoading`
+    // state and nearest-source distance so we can throttle `BeginLoading`
     // requests below.
     //
     // The tuple is `(entity, current_state, distance, transition)`.
@@ -528,7 +611,7 @@ fn apply_transitions_for_terrain(
     // when the budget is tight).
     let mut pending: Vec<(Entity, TileState, f32, TileTransition)> = Vec::new();
     // Tiles currently in `Loading` whose handle is NOT yet done and
-    // whose camera has NOT moved past the unload band: those keep
+    // whose nearest source has NOT moved past the unload band: those keep
     // their load slot this tick because `evaluate_tile_transition`
     // returned `None` for them.
     let mut loading_kept = 0u32;
@@ -536,14 +619,14 @@ fn apply_transitions_for_terrain(
         let Some(tile) = world.get_component::<TerrainTile>(*child) else {
             continue;
         };
-        // Script-created tiles are caller-owned: the camera-distance
+        // Script-created tiles are caller-owned: the source-distance
         // streaming machine never loads, unloads, or otherwise mutates
         // their state. Only `acacia_terrain_release_tile` evicts them.
         if tile.scripted {
             continue;
         }
         let centre = tile_centre_xz(tile.coord, tile_world_size, world_origin_xz);
-        let distance = camera_tile_xz_distance(camera_world, centre);
+        let distance = source_index.distance_or_infinity(centre);
         let handle_state = tile
             .tile_data
             .as_ref()
@@ -618,7 +701,7 @@ fn apply_transitions_for_terrain(
         );
     }
 
-    // Refresh every tile's `target_mip` from the camera distance so
+    // Refresh every tile's `target_mip` from the nearest-source distance so
     // the upload system has fresh data to make per-tick mip choices.
     // The work is small (a multiply + a few compares per tile) and
     // mirrors the distance computations we already do above; doing
@@ -629,13 +712,13 @@ fn apply_transitions_for_terrain(
             continue;
         };
         // Script-created tiles keep the mip the script uploaded; the
-        // camera-distance mip staircase does not apply to caller-owned
+        // source-distance mip staircase does not apply to caller-owned
         // content (it has no precomputed mip chain to fall back to).
         if tile.scripted {
             continue;
         }
         let centre = tile_centre_xz(tile.coord, tile_world_size, world_origin_xz);
-        let distance = camera_tile_xz_distance(camera_world, centre);
+        let distance = source_index.distance_or_infinity(centre);
         let new_target = config.target_mip_for_distance(distance);
         if tile.target_mip != new_target {
             let mut updated = tile;
@@ -896,6 +979,50 @@ mod tests {
         assert_eq!(t, Some(TileTransition::Unload));
     }
 
+    #[test]
+    fn nearest_source_ignores_invalid_positions_and_selects_closest() {
+        let sources = [
+            Vec3::new(f32::NAN, 0.0, 0.0),
+            Vec3::new(100.0, 40.0, 100.0),
+            Vec3::new(13.0, -500.0, 14.0),
+        ];
+        let distance = nearest_source_xz_distance(&sources, (10.0, 10.0)).unwrap();
+        assert!((distance - 5.0).abs() < f32::EPSILON);
+        assert_eq!(nearest_source_xz_distance(&[], (10.0, 10.0)), None);
+    }
+
+    #[test]
+    fn source_index_matches_linear_nearest_across_cell_boundaries() {
+        let sources = [
+            Vec3::new(-100.1, 0.0, -0.1),
+            Vec3::new(0.1, 0.0, 0.1),
+            Vec3::new(100.1, 0.0, 99.9),
+            Vec3::new(200.1, 0.0, 100.1),
+        ];
+        let max_distance = 100.0;
+        let index = TerrainStreamingSourceIndex::new(&sources, max_distance);
+        let points = [
+            (-0.1, -0.1),
+            (99.9, 99.9),
+            (100.0, 100.0),
+            (199.9, 100.0),
+            (300.2, 100.1),
+        ];
+
+        for point in points {
+            let linear = nearest_source_xz_distance(&sources, point).unwrap();
+            let indexed = index.distance_or_infinity(point);
+            if linear <= max_distance {
+                assert!(
+                    (indexed - linear).abs() < 1.0e-4,
+                    "indexed {indexed} != linear {linear} at {point:?}"
+                );
+            } else {
+                assert!(indexed.is_infinite(), "{point:?} should be out of range");
+            }
+        }
+    }
+
     /// Phase Gate property: hysteresis prevents oscillation. Walk a
     /// camera across the boundary in 3 steps and assert the tile
     /// transitions in/out only at the spec-defined radii.
@@ -989,6 +1116,70 @@ mod tests {
             .expect("tile");
         assert_eq!(tile.state, TileState::Loading);
         assert!(tile.tile_data.is_some());
+    }
+
+    #[test]
+    fn multi_source_streaming_loads_disjoint_regions() {
+        let mut world = World::new();
+        register(&mut world);
+        let terrain_entity = world.spawn();
+        world.add_component(
+            terrain_entity,
+            terrain_with(UVec2::new(3, 1), 100.0, config_at(25.0, 10.0)),
+        );
+
+        terrain_streaming_system_with_sources(
+            &mut world,
+            &[Vec3::new(50.0, 0.0, 50.0), Vec3::new(250.0, 0.0, 50.0)],
+        );
+
+        let children = world.get_component::<Children>(terrain_entity).unwrap();
+        let mut states = children
+            .0
+            .iter()
+            .map(|entity| {
+                let tile = world.get_component::<TerrainTile>(*entity).unwrap();
+                (tile.coord.x, tile.state, tile.target_mip)
+            })
+            .collect::<Vec<_>>();
+        states.sort_by_key(|(x, _, _)| *x);
+        assert_eq!(
+            states,
+            vec![
+                (0, TileState::Loading, 0),
+                (1, TileState::Unloaded, 2),
+                (2, TileState::Loading, 0),
+            ]
+        );
+    }
+
+    #[test]
+    fn empty_source_set_unloads_streamed_tiles() {
+        let mut world = World::new();
+        register(&mut world);
+        let terrain_entity = world.spawn();
+        world.add_component(
+            terrain_entity,
+            terrain_with(UVec2::ONE, 100.0, config_at(100.0, 20.0)),
+        );
+        spawn_tiles_for_terrain(&mut world, terrain_entity);
+        let tile_entity = world.get_component::<Children>(terrain_entity).unwrap().0[0];
+        let mut tile = world
+            .get_component::<TerrainTile>(tile_entity)
+            .cloned()
+            .unwrap();
+        tile.state = TileState::Active;
+        let handle = Handle::<TerrainTileData>::new(AssetId::new());
+        handle.set_loading();
+        tile.tile_data = Some(handle);
+        world.add_component(tile_entity, tile);
+
+        terrain_streaming_system_with_sources(&mut world, &[]);
+
+        let tile = world.get_component::<TerrainTile>(tile_entity).unwrap();
+        assert_eq!(tile.state, TileState::Unloaded);
+        assert!(tile.tile_data.is_none());
+        assert_eq!(tile.target_mip, 2);
     }
 
     #[test]
@@ -1320,7 +1511,7 @@ mod tests {
     }
 
     #[test]
-    fn memory_budget_keeps_closest_tiles_active() {
+    fn memory_budget_keeps_tiles_closest_to_any_source_active() {
         let mut world = World::new();
         register(&mut world);
         let terrain_entity = world.spawn();
@@ -1332,50 +1523,63 @@ mod tests {
         spawn_tiles_for_terrain(&mut world, terrain_entity);
         force_all_active(&mut world, terrain_entity);
 
-        // Camera at tile (0, 0) centre. The far corner is tile (3, 3)
-        // which must be the first eviction candidate.
-        terrain_streaming_system(&mut world, Vec3::new(128.0, 0.0, 128.0));
+        // Sources at opposite corners. With room for two tiles, both source
+        // tiles must survive; using only the first source would evict (3,3).
+        terrain_streaming_system_with_sources(
+            &mut world,
+            &[Vec3::new(128.0, 0.0, 128.0), Vec3::new(896.0, 0.0, 896.0)],
+        );
 
         let children: Vec<Entity> = world
             .get_component::<Children>(terrain_entity)
             .map(|c| c.0.iter().copied().collect())
             .unwrap_or_default();
-        // Find the closest tile (0, 0) and farthest tile (3, 3).
-        let mut closest: Option<Entity> = None;
-        let mut farthest: Option<Entity> = None;
+        let mut first_source_tile: Option<Entity> = None;
+        let mut second_source_tile: Option<Entity> = None;
+        let mut far_from_both: Option<Entity> = None;
         for child in &children {
             let tile = world.get_component::<TerrainTile>(*child).unwrap();
             if tile.coord == UVec2::new(0, 0) {
-                closest = Some(*child);
+                first_source_tile = Some(*child);
             }
             if tile.coord == UVec2::new(3, 3) {
-                farthest = Some(*child);
+                second_source_tile = Some(*child);
+            }
+            if tile.coord == UVec2::new(0, 3) {
+                far_from_both = Some(*child);
             }
         }
-        let closest = closest.unwrap();
-        let farthest = farthest.unwrap();
+        let first_source_tile = first_source_tile.unwrap();
+        let second_source_tile = second_source_tile.unwrap();
+        let far_from_both = far_from_both.unwrap();
         let per_tile = estimated_tile_memory_bytes(257, HeightmapFormat::R16Unorm, 1);
         let budget = 1024 * 1024u64;
         let max_active = (budget / per_tile) as usize;
         if max_active < 16 {
-            // Eviction had to kick in — the farthest tile should be
-            // evicted before the closest.
-            let closest_state = world.get_component::<TerrainTile>(closest).unwrap().state;
-            let farthest_state = world.get_component::<TerrainTile>(farthest).unwrap().state;
             assert_eq!(
-                closest_state,
+                world
+                    .get_component::<TerrainTile>(first_source_tile)
+                    .unwrap()
+                    .state,
                 TileState::Active,
-                "closest tile (0, 0) should remain Active under memory pressure"
+                "first source tile should remain Active under memory pressure"
             );
-            // The farthest tile is at the back of the distance-sorted
-            // queue, so it should be among the first evictees.
-            if max_active < 15 {
-                assert_eq!(
-                    farthest_state,
-                    TileState::Loaded,
-                    "farthest tile (3, 3) should be evicted first"
-                );
-            }
+            assert_eq!(
+                world
+                    .get_component::<TerrainTile>(second_source_tile)
+                    .unwrap()
+                    .state,
+                TileState::Active,
+                "second source tile should remain Active under memory pressure"
+            );
+            assert_eq!(
+                world
+                    .get_component::<TerrainTile>(far_from_both)
+                    .unwrap()
+                    .state,
+                TileState::Loaded,
+                "a tile far from both sources should be evicted first"
+            );
         }
     }
 
@@ -1530,7 +1734,7 @@ mod tests {
     /// the single load slot must go to the closest candidate, not
     /// whichever tile happens to be first in the children vector.
     #[test]
-    fn max_concurrent_loads_prefers_nearest_tile() {
+    fn max_concurrent_loads_prefers_nearest_tile_across_all_sources() {
         let mut world = World::new();
         register(&mut world);
         let cfg = StreamingConfig {
@@ -1542,9 +1746,13 @@ mod tests {
             auto_save: false,
         };
         let terrain_entity = world.spawn();
-        // 4x1 grid; camera planted at the far end so (3,0) is closest.
+        // 4x1 grid. The first source is far left and would select tile (0,0)
+        // by itself; the second source makes tile (3,0) globally closest.
         world.add_component(terrain_entity, terrain_with(UVec2::new(4, 1), 100.0, cfg));
-        terrain_streaming_system(&mut world, Vec3::new(350.0, 0.0, 50.0));
+        terrain_streaming_system_with_sources(
+            &mut world,
+            &[Vec3::new(-9_500.0, 0.0, 50.0), Vec3::new(350.0, 0.0, 50.0)],
+        );
 
         let children: Vec<Entity> = world
             .get_component::<Children>(terrain_entity)
@@ -1836,27 +2044,19 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // Deferred GPU-slot release queue (runtime-only accumulation)
+    // Deferred GPU-slot release queue
     // -----------------------------------------------------------------
 
-    /// Runtime-only build note (see this module's "GPU slot release is
-    /// deferred, not direct" docs): with no `runtime-render` drain
-    /// system installed, an evicted tile's release has nowhere to go
-    /// except [`TerrainGpuReleaseQueue`] — entries accumulate for the
-    /// process lifetime. That is an accepted, documented cost (a
-    /// `runtime`-only build has no `TerrainGpuStorage` to leak a slot
-    /// from in the first place).
-    ///
-    /// This test proves the accumulation path is actually inert: two
-    /// separate live-parent eviction events, with nothing ever
-    /// draining the queue in between, grow it by exactly the enqueued
-    /// count each time and never panic. (The GPU-backed counterpart —
+    /// This low-level test installs the optional queue explicitly and proves
+    /// that eviction records releases until the render-side drain consumes
+    /// them. Runtime-only `TerrainPlugin` installations intentionally omit the
+    /// queue. (The GPU-backed counterpart —
     /// assigning a real slot and proving `drain_terrain_gpu_release_queue_system`
     /// actually frees and reuses it — lives in
     /// `tests/terrain_despawn_cleanup.rs`, which has the `runtime-render`
     /// feature this pure-`runtime` test deliberately does not need.)
     #[test]
-    fn release_queue_accumulates_without_a_drain_system_and_never_panics() {
+    fn explicitly_installed_release_queue_records_evictions() {
         let mut world = World::new();
         register(&mut world);
         world.insert_resource(TerrainGpuReleaseQueue::default());
@@ -1879,10 +2079,7 @@ mod tests {
             .len();
         assert_eq!(after_first, 2, "terrain_a's 2 tiles must be queued");
 
-        // Terrain B: 3 tiles, orphaned the same way, with NOTHING
-        // having drained the queue in between — this is exactly the
-        // "runtime-only, no drain system" scenario from the module
-        // docs.
+        // Terrain B: 3 tiles, orphaned before a render-side drain.
         let terrain_b = world.spawn();
         world.add_component(terrain_b, terrain_with(UVec2::new(3, 1), 64.0, cfg));
         spawn_tiles_for_terrain(&mut world, terrain_b);
@@ -1895,8 +2092,7 @@ mod tests {
             .len();
         assert_eq!(
             after_second, 5,
-            "queue must keep growing (2 + 3) with no drain system installed \
-             -- the documented accepted cost for a runtime-only build",
+            "queue must retain both batches until the render-side drain",
         );
 
         // Draining is the only thing that ever shrinks the queue.

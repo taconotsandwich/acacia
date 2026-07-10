@@ -3,7 +3,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::Active;
+use acacia_ecs::{Active, FixedTimestep};
 
 use crate::components::Rigidbody2D;
 use crate::resources::{
@@ -16,6 +16,7 @@ pub fn physics_step_2d(
     mut forces: ResMut<ForceBuffer2D>,
     mut routing: ResMut<Physics2DRoutingCache>,
     bodies: Query<(Entity, &Rigidbody2D), Active>,
+    fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
     if config.simulation_mode == SimulationMode::Script {
         return;
@@ -33,5 +34,5 @@ pub fn physics_step_2d(
             }
         }
     }
-    worlds.step_all(validated.fixed_timestep);
+    worlds.step_all(validated.fixed_update_delta(fixed_timestep.as_deref()));
 }

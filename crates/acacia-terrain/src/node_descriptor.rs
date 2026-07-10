@@ -45,11 +45,13 @@ use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::{UVec2, Vec2};
 
-use crate::components::{StreamingConfig, Terrain};
+use crate::components::{StreamingConfig, Terrain, TerrainStreamingSource};
 use crate::data::TerrainData;
 
 const SCHEMA_NAME: &str = "Terrain";
 const DESCRIPTOR_KEY: &str = "acacia.terrain.Terrain";
+const SOURCE_SCHEMA_NAME: &str = "TerrainStreamingSource";
+const SOURCE_DESCRIPTOR_KEY: &str = "acacia.terrain.TerrainStreamingSource";
 
 /// Register the [`Terrain`] component with the given
 /// [`NodeComponentRegistry`] so it can be authored in `.node` TOML
@@ -59,6 +61,7 @@ const DESCRIPTOR_KEY: &str = "acacia.terrain.Terrain";
 /// the early-out used by `register_sprite_renderer_descriptor` and the
 /// other engine-side descriptors).
 pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
+    register_terrain_streaming_source_descriptor(registry);
     if registry.get_by_name(SCHEMA_NAME).is_some() {
         return;
     }
@@ -315,6 +318,69 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
     ));
 }
 
+fn register_terrain_streaming_source_descriptor(registry: &mut NodeComponentRegistry) {
+    if registry.get_by_name(SOURCE_SCHEMA_NAME).is_some() {
+        return;
+    }
+
+    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
+        let source = world.get_component::<TerrainStreamingSource>(entity)?;
+        let mut table = toml::map::Map::new();
+        table.insert("Enabled".into(), toml::Value::Boolean(source.enabled));
+        Some(toml::Value::Table(table))
+    });
+
+    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
+        let table = value
+            .as_table()
+            .ok_or_else(|| NodeError::ComponentDeserialize {
+                component: SOURCE_SCHEMA_NAME.to_string(),
+                message: "expected TOML table".to_string(),
+            })?;
+        let enabled = match table.get("Enabled") {
+            Some(value) => value
+                .as_bool()
+                .ok_or_else(|| NodeError::ComponentDeserialize {
+                    component: SOURCE_SCHEMA_NAME.to_string(),
+                    message: "field 'Enabled' must be a boolean".to_string(),
+                })?,
+            None => true,
+        };
+        world.add_component(entity, TerrainStreamingSource { enabled });
+        Ok(())
+    });
+
+    let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
+        let mut table = toml::map::Map::new();
+        table.insert("Enabled".into(), toml::Value::Boolean(true));
+        toml::Value::Table(table)
+    }));
+
+    let mut cd = desc::ComponentDescriptor::new(
+        desc::DescriptorKey::new(SOURCE_DESCRIPTOR_KEY).unwrap(),
+        SOURCE_SCHEMA_NAME,
+        "Terrain Streaming Source",
+        desc::ComponentCategory::Custom("terrain".to_string()),
+        desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires3D,
+    );
+    cd.fields.push(desc::FieldDescriptor::new(
+        "Enabled",
+        "Enabled",
+        desc::FieldType::Bool,
+    ));
+
+    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+        SOURCE_SCHEMA_NAME,
+        cd,
+        ComponentTypeId::of::<TerrainStreamingSource>(),
+        serialize_fn,
+        deserialize_fn,
+        default_fn,
+        Vec::new(),
+    ));
+}
+
 // ---------------------------------------------------------------------------
 // Field helpers
 // ---------------------------------------------------------------------------
@@ -439,6 +505,7 @@ mod tests {
     fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
         let mut world = World::new();
         world.register_component::<Terrain>("Terrain");
+        world.register_component::<TerrainStreamingSource>("TerrainStreamingSource");
         let mut registry = NodeComponentRegistry::new();
         register_terrain_descriptor(&mut registry);
         (world, registry)
@@ -551,5 +618,25 @@ TileWorldSize = 128.0
         register_terrain_descriptor(&mut registry);
         register_terrain_descriptor(&mut registry);
         assert!(registry.get_by_name(SCHEMA_NAME).is_some());
+        assert!(registry.get_by_name(SOURCE_SCHEMA_NAME).is_some());
+    }
+
+    #[test]
+    fn streaming_source_descriptor_round_trips_enabled_state() {
+        let (mut world, registry) = fresh_world_and_registry();
+        let entity = world.spawn();
+        world.add_component(entity, TerrainStreamingSource { enabled: false });
+
+        let descriptor = registry.get_by_name(SOURCE_SCHEMA_NAME).unwrap();
+        let value = (descriptor.serialize_fn)(&world, entity).unwrap();
+        let loaded = world.spawn();
+        (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
+
+        assert_eq!(
+            world
+                .get_component::<TerrainStreamingSource>(loaded)
+                .copied(),
+            Some(TerrainStreamingSource { enabled: false })
+        );
     }
 }

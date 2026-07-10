@@ -11,6 +11,8 @@ pub mod node_descriptor;
 #[cfg(feature = "runtime-render")]
 pub mod plugin;
 #[cfg(feature = "runtime")]
+pub mod simulation_plugin;
+#[cfg(feature = "runtime")]
 pub mod solver;
 
 #[cfg(feature = "runtime")]
@@ -28,6 +30,8 @@ pub use mesh_output::{
 #[cfg(feature = "runtime")]
 pub use node_descriptor::register_cloth_descriptor;
 #[cfg(feature = "runtime-render")]
-pub use plugin::{cloth_fixed_update_system, ClothPlugin};
+pub use plugin::ClothPlugin;
+#[cfg(feature = "runtime")]
+pub use simulation_plugin::{cloth_fixed_update_system, ClothSimulationPlugin};
 #[cfg(feature = "runtime")]
 pub use solver::simulate;

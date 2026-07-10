@@ -14,7 +14,9 @@
 use std::collections::HashMap;
 
 use acacia_core::{Asset, AssetId, Resource};
+#[cfg(feature = "render")]
 use acacia_gpu::TextureHandle;
+#[cfg(feature = "render")]
 use acacia_image::Image;
 use acacia_loader::Handle;
 use glam::{Vec2, Vec4};
@@ -138,6 +140,7 @@ pub struct Sprite {
     /// `acacia-physics2d` when it lands.
     pub physics_shape: Option<Vec<Vec<Vec2>>>,
     /// Optional companion normal map for `acacia-light2d` lighting.
+    #[cfg(feature = "render")]
     pub normal_map: Option<Handle<Image>>,
     pub color_space: ColorSpace,
     pub premultiplied: bool,
@@ -165,6 +168,7 @@ impl Sprite {
             border: None,
             mesh: None,
             physics_shape: None,
+            #[cfg(feature = "render")]
             normal_map: None,
             color_space: ColorSpace::Srgb,
             premultiplied: true,
@@ -201,10 +205,15 @@ pub struct TextureAtlas {
     /// `TextureAtlasLoader` from the stored `AssetId`. `None` when the atlas
     /// is constructed directly (e.g., renderer tests that upload to GPU
     /// without going through the asset system).
+    #[cfg(feature = "render")]
     pub texture: Option<Handle<Image>>,
     /// GPU texture handle. `None` until the GPU upload has completed;
-    /// rendering checks this each frame.
+    /// rendering checks this each frame. Omitted from data-only builds.
+    #[cfg(feature = "render")]
     pub gpu_texture: Option<TextureHandle>,
+    /// Authored source texture identity retained by metadata-only builds.
+    #[cfg(not(feature = "render"))]
+    pub source_texture: AssetId,
     /// Per-sprite rects in pixel coordinates (atlas-relative).
     pub sprites: Vec<AtlasSpriteEntry>,
     /// Lookup index `name → position in sprites`. Built by the importer.
@@ -433,7 +442,9 @@ mod tests {
     #[test]
     fn texture_atlas_default_is_empty() {
         let a = TextureAtlas::default();
+        #[cfg(feature = "render")]
         assert!(a.texture.is_none());
+        #[cfg(feature = "render")]
         assert!(a.gpu_texture.is_none());
         assert!(a.sprites.is_empty());
         assert!(a.sprites_by_name.is_empty());
@@ -444,6 +455,7 @@ mod tests {
         assert_eq!(a.key, "");
     }
 
+    #[cfg(feature = "render")]
     #[test]
     fn texture_atlas_has_handle_typed_texture() {
         let atlas = TextureAtlas {

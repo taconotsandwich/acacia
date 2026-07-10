@@ -1,46 +1,21 @@
 use acacia_app::{App, Plugin};
-use acacia_ecs::{FixedTimestep, Phase, Query, Res};
-use acacia_node::NodeComponentRegistry;
+use acacia_ecs::Phase;
 use acacia_render::MeshVertexOverrideStore;
 
-use crate::cloth_data::ClothData;
 use crate::mesh_output::{
     cloth_mesh_output_sync_system, cloth_mesh_output_upload_system, ClothMeshGpuStore,
     ClothMeshOutput,
 };
-use crate::node_descriptor::register_cloth_descriptor;
-use crate::solver::simulate;
-
-const DEFAULT_CLOTH_FIXED_DT: f32 = 1.0 / 60.0;
-
-/// Advance all cloth simulations during the fixed-rate engine phase.
-pub fn cloth_fixed_update_system(
-    mut cloths: Query<'_, &'static mut ClothData>,
-    fixed_timestep: Option<Res<'_, FixedTimestep>>,
-) {
-    let dt = fixed_timestep
-        .as_ref()
-        .map(|fixed| fixed.fixed_delta_secs)
-        .unwrap_or(DEFAULT_CLOTH_FIXED_DT)
-        .max(0.0);
-    if dt <= f32::EPSILON {
-        return;
-    }
-
-    cloths.each_mut(|cloth| simulate(cloth, dt));
-}
+use crate::simulation_plugin::ClothSimulationPlugin;
 
 /// Plugin that registers the cloth simulation component with the ECS.
 pub struct ClothPlugin;
 
 impl Plugin for ClothPlugin {
     fn build(&self, app: &mut App) {
-        app.world.register_component::<ClothData>("Cloth3D");
+        app.add_plugin(ClothSimulationPlugin);
         app.world
             .register_component::<ClothMeshOutput>("ClothMeshOutput");
-        if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_cloth_descriptor(registry);
-        }
         if app.world.get_resource::<ClothMeshGpuStore>().is_none() {
             app.add_resource(ClothMeshGpuStore::new());
         }
@@ -51,7 +26,6 @@ impl Plugin for ClothPlugin {
         {
             app.add_resource(MeshVertexOverrideStore::new());
         }
-        app.add_system(Phase::FixedUpdate, cloth_fixed_update_system);
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "ClothMeshOutputSync",
@@ -82,7 +56,7 @@ mod tests {
     use acacia_ecs::FixedTimestep;
     use glam::Vec3;
 
-    use crate::cloth_data::ClothParticle;
+    use crate::cloth_data::{ClothData, ClothParticle};
 
     #[test]
     fn plugin_registers_cloth_component() {

@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::Active;
+use acacia_ecs::{Active, FixedTimestep};
 
 use crate::components::Joint3D;
 use crate::events::JointBrokenEvent3D;
@@ -25,8 +25,9 @@ pub fn joint_break_check(
     mut query: Query<(Entity, &mut Joint3D), Active>,
     mut physics_world: ResMut<PhysicsWorld3D>,
     config: Res<Physics3DConfig>,
+    fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
-    let dt = config.validated().fixed_timestep;
+    let dt = config.fixed_update_delta(fixed_timestep.as_deref());
     if dt <= 0.0 {
         return;
     }

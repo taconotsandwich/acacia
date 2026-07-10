@@ -115,7 +115,9 @@ pub use clipmap::{
     compute_clipmap_state, ring_vertex_positions, snap_to_grid, ClipmapRingInstance, ClipmapState,
 };
 #[cfg(feature = "runtime")]
-pub use components::{StreamingConfig, Terrain, TerrainTile, TexelRect, TileState};
+pub use components::{
+    StreamingConfig, Terrain, TerrainStreamingSource, TerrainTile, TexelRect, TileState,
+};
 #[cfg(feature = "runtime")]
 pub use data::{HeightmapFormat, TerrainData, TerrainTileData};
 #[cfg(feature = "runtime-render")]
@@ -173,8 +175,9 @@ pub use stored::{
 #[cfg(feature = "runtime")]
 pub use streaming::{
     camera_tile_xz_distance, despawn_orphaned_terrain_tiles_system, estimated_tile_memory_bytes,
-    evaluate_tile_transition, spawn_tiles_for_terrain, terrain_streaming_system,
-    TerrainGpuReleaseQueue, TileTransition,
+    evaluate_tile_transition, nearest_source_xz_distance, spawn_tiles_for_terrain,
+    terrain_streaming_system, terrain_streaming_system_with_sources, TerrainGpuReleaseQueue,
+    TileTransition,
 };
 #[cfg(feature = "runtime")]
 pub use tile_loader::{

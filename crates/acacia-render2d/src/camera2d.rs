@@ -18,6 +18,7 @@ use acacia_render::{CameraRenderSource, CameraSourceKind};
 use glam::Vec2;
 
 use crate::rect2::Rect2;
+pub use crate::units::{PixelsPerUnit, DEFAULT_PIXELS_PER_UNIT};
 
 /// Default ortho near plane (matches pinned 2D convention).
 pub const DEFAULT_NEAR: f32 = -1000.0;
@@ -25,9 +26,6 @@ pub const DEFAULT_NEAR: f32 = -1000.0;
 pub const DEFAULT_FAR: f32 = 1000.0;
 /// Default zoom (matches pinned 2D convention).
 pub const DEFAULT_ZOOM: f32 = 1.0;
-/// Default `pixels_per_unit` (matches pinned 2D convention).
-pub const DEFAULT_PIXELS_PER_UNIT: f32 = 100.0;
-
 /// 2D camera marker + zoom + clear color.
 ///
 /// Spec section "Conventions and Defaults":
@@ -126,19 +124,6 @@ pub fn camera2d_sources_into(world: &World, sources: &mut Vec<CameraRenderSource
         });
     });
 }
-
-/// Project-wide pixels-per-unit. Default `100.0` (matches Unity's convention
-/// and the pinned 2D defaults).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PixelsPerUnit(pub f32);
-
-impl Default for PixelsPerUnit {
-    fn default() -> Self {
-        Self(DEFAULT_PIXELS_PER_UNIT)
-    }
-}
-
-impl Resource for PixelsPerUnit {}
 
 #[derive(Default)]
 pub(crate) struct Camera2DSyncScratch {

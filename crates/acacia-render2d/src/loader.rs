@@ -17,8 +17,7 @@ use acacia_loader::Handle;
 use glam::{Vec2, Vec4};
 
 use crate::sprite_asset::{
-    AnimationClip2D, AtlasSpriteEntry, Sprite, SpriteMesh, StoredAnimationClip2D, StoredSprite,
-    StoredTextureAtlas, TextureAtlas,
+    AnimationClip2D, Sprite, SpriteMesh, StoredAnimationClip2D, StoredSprite, TextureAtlas,
 };
 
 fn parse_atlas_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<TextureAtlas> {
@@ -99,57 +98,6 @@ impl AssetLoader for SpriteLoader {
     fn extensions(&self) -> &[&str] {
         // `.sprite` is the cache file extension, not the source extension.
         &["sprite"]
-    }
-}
-
-/// Loads `.atlas` TOML cache files into [`TextureAtlas`].
-pub struct TextureAtlasLoader;
-
-impl AssetLoader for TextureAtlasLoader {
-    type Asset = TextureAtlas;
-
-    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<TextureAtlas, AssetError> {
-        let text =
-            std::str::from_utf8(bytes).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        let stored: StoredTextureAtlas =
-            toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
-
-        let texture = parse_image_handle(stored.texture, ctx);
-        // The atlas stores sprite ids by value. The runtime `AtlasSpriteEntry`
-        // keeps the id alongside `name/rect/pivot` for the renderer; we do
-        // *not* materialise per-entry `Handle<Sprite>` here because the entries
-        // are just metadata describing the packed texture.
-        let mut sprites_by_name = std::collections::HashMap::with_capacity(stored.sprites.len());
-        let sprites: Vec<AtlasSpriteEntry> = stored
-            .sprites
-            .into_iter()
-            .enumerate()
-            .map(|(idx, entry)| {
-                sprites_by_name.insert(entry.name.clone(), idx as u32);
-                AtlasSpriteEntry {
-                    name: entry.name,
-                    sprite_id: entry.sprite_id,
-                    rect: entry.rect,
-                    pivot: Vec2::new(entry.pivot[0], entry.pivot[1]),
-                }
-            })
-            .collect();
-
-        Ok(TextureAtlas {
-            key: stored.key,
-            texture: Some(texture),
-            gpu_texture: None,
-            sprites,
-            sprites_by_name,
-            width: stored.width,
-            height: stored.height,
-            filter_mode: stored.filter_mode,
-            alpha_mode: stored.alpha_mode,
-        })
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["atlas"]
     }
 }
 
@@ -270,41 +218,6 @@ mod tests {
     }
 
     #[test]
-    fn texture_atlas_loader_resolves_handle_and_records_dependency() {
-        let texture_id = AssetId::new();
-        let sprite_id = AssetId::new();
-        let stored = crate::sprite_asset::StoredTextureAtlas {
-            texture: texture_id,
-            width: 256,
-            height: 256,
-            key: String::new(),
-            sprites: vec![crate::sprite_asset::StoredAtlasEntry {
-                name: "frame_0".to_string(),
-                sprite_id,
-                rect: Rect2::new(Vec2::ZERO, Vec2::new(32.0, 32.0)),
-                pivot: [0.5, 0.5],
-            }],
-            filter_mode: crate::sprite_asset::FilterMode::default(),
-            alpha_mode: crate::sprite_asset::AlphaMode::default(),
-        };
-        let bytes = load_stored(&stored);
-
-        let mut ctx = LoadContext::new(AssetId::new());
-        let atlas = TextureAtlasLoader
-            .load(&bytes, &mut ctx)
-            .expect("load atlas");
-        let texture = atlas.texture.as_ref().expect("atlas texture handle");
-        assert_eq!(texture.id(), texture_id);
-        assert_eq!(ctx.dependencies, vec![texture_id]);
-        assert_eq!(atlas.sprites.len(), 1);
-        assert_eq!(atlas.sprites[0].name, "frame_0");
-        assert_eq!(atlas.sprites[0].sprite_id, sprite_id);
-        assert_eq!(atlas.sprites_by_name.get("frame_0"), Some(&0));
-        assert_eq!(atlas.width, 256);
-        assert_eq!(atlas.height, 256);
-    }
-
-    #[test]
     fn animation_clip2d_loader_resolves_handles_and_records_dependencies() {
         let frame_a = AssetId::new();
         let frame_b = AssetId::new();
@@ -417,7 +330,7 @@ mod tests {
         // tests where the dependency graph is fully wired.
         let mut server = AssetServer::new();
         server.register_loader(SpriteLoader);
-        server.register_loader(TextureAtlasLoader);
+        crate::register_texture_atlas_data_loaders(&mut server);
         server.register_loader(AnimationClip2DLoader);
         let _ = server;
     }
