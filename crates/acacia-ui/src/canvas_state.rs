@@ -251,3 +251,27 @@ impl Default for UiDocumentStore {
         Self::new()
     }
 }
+
+/// Editor-only debug overlay: a single outline rectangle the UI paint path
+/// draws on top of the mounted canvas content, expressed in canvas layout space
+/// so it inherits the canvas's per-mode transform in every render mode.
+///
+/// The runtime never inserts this resource and shipped games never see it. The
+/// editor shell inserts it into its in-process UI-document preview world to
+/// outline the element selected in the Asset Structure outline. There is
+/// deliberately no runtime concept of a "selected element": the shell owns
+/// selection and submits only a plain rect, colour, and thickness here.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct UiDebugHighlight {
+    /// Absolute canvas-layout-space rect `[x, y, width, height]` to outline, or
+    /// `None` to draw nothing -- selection cleared, or the id resolved to no live
+    /// element this frame (e.g. a document edit removed it).
+    pub rect: Option<[f32; 4]>,
+    /// Outline colour as straight sRGB-normalized RGBA, matching the CSS colour
+    /// convention the rest of the UI paint path stores colours in.
+    pub color: [f32; 4],
+    /// Outline thickness, in layout pixels.
+    pub thickness: f32,
+}
+
+impl Resource for UiDebugHighlight {}

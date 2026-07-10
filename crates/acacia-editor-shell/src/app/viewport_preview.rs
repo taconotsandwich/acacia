@@ -165,6 +165,12 @@ pub(super) fn sync_asset_preview(
     let bridge = window.global::<EditorBridge>();
     let preview = asset_preview_world(&bridge, &snapshot)?;
     renderer.set_selection(preview.selection.clone());
+    // Mirror the Asset Structure element selection into the UI-document preview
+    // highlight, independent of the node-gizmo selection above. Kept in sync on
+    // every call (even when the preview key is unchanged) so switching to a
+    // non-UI asset clears any prior element highlight.
+    #[cfg(feature = "editor-package-acacia-ui")]
+    renderer.set_ui_selection_highlight(ui_document_highlight_id(&preview.key));
     if active_key.borrow().as_ref() == Some(&preview.key) {
         return Ok(false);
     }
@@ -203,6 +209,19 @@ pub(super) fn asset_preview_runtime_surface_size(key: &ViewportPreviewKey) -> Op
     {
         let _ = key;
         None
+    }
+}
+
+/// The selected UI-document element id to highlight, or `None` when the active
+/// preview is not a UI document (or nothing is selected in it).
+#[cfg(feature = "editor-package-acacia-ui")]
+fn ui_document_highlight_id(key: &ViewportPreviewKey) -> Option<String> {
+    match key {
+        ViewportPreviewKey::UiDocument {
+            selected_element_id,
+            ..
+        } => (!selected_element_id.is_empty()).then(|| selected_element_id.clone()),
+        _ => None,
     }
 }
 

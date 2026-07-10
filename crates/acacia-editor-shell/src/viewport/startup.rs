@@ -106,6 +106,8 @@ impl ViewportRenderer {
             completed_readbacks: 0,
             scale_factor: 1.0,
             current_surface: RenderSurface::Editor,
+            #[cfg(feature = "editor-package-acacia-ui")]
+            ui_selection_highlight_id: None,
         }
     }
 }

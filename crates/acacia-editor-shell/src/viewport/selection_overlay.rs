@@ -4,6 +4,7 @@ use acacia_render::components::MeshFilter;
 use glam::{Mat4, Vec3};
 
 use super::drawing::{draw_line, project_world_point};
+use super::selection::VIEWPORT_SELECTION_ACCENT_RGBA;
 use super::ViewportRenderer;
 
 impl ViewportRenderer {
@@ -76,7 +77,14 @@ impl ViewportRenderer {
         ];
         for (a, b) in EDGES {
             if let (Some(a), Some(b)) = (projected[a], projected[b]) {
-                draw_line(frame, self.width, self.height, a, b, [255, 210, 64, 230]);
+                draw_line(
+                    frame,
+                    self.width,
+                    self.height,
+                    a,
+                    b,
+                    VIEWPORT_SELECTION_ACCENT_RGBA,
+                );
             }
         }
     }

@@ -5,6 +5,11 @@ use glam::{Vec2, Vec3};
 
 use super::ViewportRenderer;
 
+/// The editor's canonical viewport selection accent (amber). Single source of
+/// truth for every viewport selection overlay so the highlight colour never
+/// drifts between the 3D silhouette overlay and the UI-document preview.
+pub(super) const VIEWPORT_SELECTION_ACCENT_RGBA: [u8; 4] = [255, 210, 64, 230];
+
 impl ViewportRenderer {
     /// Mirror the host's current selection so the gizmo follows it; `None` hides
     /// it. Cheap; pushed from `apply_refresh` when the selection changes.

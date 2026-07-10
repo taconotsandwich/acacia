@@ -11,7 +11,7 @@ use acacia_ui_style::{ComputedStyle, Display, LengthPercentage, Overflow, TextAl
 use acacia_ui_text::ShapedText;
 
 use crate::canvas::CanvasScaleMode;
-use crate::canvas_state::UiDocumentStore;
+use crate::canvas_state::{UiDebugHighlight, UiDocumentStore};
 use crate::dom::DomTree;
 use crate::geometry_cache::{GeometryCache, NodeGeometry};
 
@@ -25,6 +25,15 @@ use super::{
 // ---------------------------------------------------------------------------
 
 pub fn ui_paint_system(world: &mut World) {
+    // Editor-only selection highlight. Read (and copy out) before any mutable
+    // world borrow below; absent for shipped games, so this is a no-op for them.
+    let selection_highlight = world
+        .get_resource::<UiDebugHighlight>()
+        .and_then(|highlight| {
+            highlight
+                .rect
+                .map(|rect| (rect, highlight.color, highlight.thickness))
+        });
     let mut fallback_context = None;
     let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
     let mut overlay_list = world.remove_resource::<UiOverlayDrawList>();
@@ -74,6 +83,15 @@ pub fn ui_paint_system(world: &mut World) {
             &mut overlay_builder,
         );
         overlay_builder.flush();
+        // Editor-only: append the selection outline into this canvas's batch
+        // range so the GPU renderer replays it under the same per-mode transform
+        // as the canvas content. A preview world mounts exactly one canvas, and
+        // shipped games never carry the resource, so this stays a no-op for them.
+        if let Some((rect, color, thickness)) = selection_highlight {
+            overlay_builder.set_scissor(None);
+            push_selection_highlight(&mut overlay_builder, rect, color, thickness);
+            overlay_builder.flush();
+        }
         let batch_count = overlay_builder.batch_len() - batch_start;
         let layout_size = state
             .last_layout_size
@@ -536,6 +554,40 @@ fn resolve_lp(lp: &LengthPercentage, reference: f32) -> f32 {
     }
 }
 
+/// Append the editor-only selection outline as four thin edge rects around
+/// `rect` (`[x, y, width, height]`, in canvas layout space). The left/right
+/// edges sit between the top/bottom edges so no corner is double-blended, and
+/// thickness is clamped to at most half the smaller side. Degenerate rects
+/// (zero-size element, non-positive thickness) draw nothing.
+fn push_selection_highlight(
+    builder: &mut DrawListBuilder,
+    rect: [f32; 4],
+    color: [f32; 4],
+    thickness: f32,
+) {
+    let [x, y, w, h] = rect;
+    if w <= 0.0 || h <= 0.0 {
+        return;
+    }
+    let t = thickness.clamp(0.0, (w.min(h) * 0.5).max(0.0));
+    if t <= 0.0 {
+        return;
+    }
+    let edge = |px: f32, py: f32, pw: f32, ph: f32| UiRectInstance {
+        position: [px, py],
+        size: [pw, ph],
+        color,
+        corner_radius: 0.0,
+        _padding: [0.0; 3],
+    };
+    builder.push_rect(edge(x, y, w, t));
+    builder.push_rect(edge(x, y + h - t, w, t));
+    if h > 2.0 * t {
+        builder.push_rect(edge(x, y + t, t, h - 2.0 * t));
+        builder.push_rect(edge(x + w - t, y + t, t, h - 2.0 * t));
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Draw list builder: batches rects/text with per-region scissors
 // ---------------------------------------------------------------------------
@@ -672,5 +724,42 @@ impl DrawListBuilder {
     fn finish(mut self) -> UiDrawList {
         self.flush_active();
         self.draw_list
+    }
+}
+
+#[cfg(test)]
+mod selection_highlight_tests {
+    use super::*;
+
+    #[test]
+    fn selection_highlight_emits_four_edge_rects_in_layout_space() {
+        let mut builder = DrawListBuilder::new();
+        let color = [1.0, 0.5, 0.25, 0.9];
+        push_selection_highlight(&mut builder, [10.0, 20.0, 80.0, 48.0], color, 2.0);
+        let list = builder.finish();
+
+        assert_eq!(list.rect_instances.len(), 4);
+        assert!(list.rect_instances.iter().all(|rect| rect.color == color));
+        // Top and bottom span the full width; left and right fill the inner
+        // height so no corner is double-blended.
+        assert_eq!(list.rect_instances[0].position, [10.0, 20.0]);
+        assert_eq!(list.rect_instances[0].size, [80.0, 2.0]);
+        assert_eq!(list.rect_instances[1].position, [10.0, 66.0]);
+        assert_eq!(list.rect_instances[1].size, [80.0, 2.0]);
+        assert_eq!(list.rect_instances[2].position, [10.0, 22.0]);
+        assert_eq!(list.rect_instances[2].size, [2.0, 44.0]);
+        assert_eq!(list.rect_instances[3].position, [88.0, 22.0]);
+        assert_eq!(list.rect_instances[3].size, [2.0, 44.0]);
+    }
+
+    #[test]
+    fn selection_highlight_skips_degenerate_geometry() {
+        let mut zero_width = DrawListBuilder::new();
+        push_selection_highlight(&mut zero_width, [0.0, 0.0, 0.0, 10.0], [1.0; 4], 2.0);
+        assert!(zero_width.finish().rect_instances.is_empty());
+
+        let mut zero_thickness = DrawListBuilder::new();
+        push_selection_highlight(&mut zero_thickness, [0.0, 0.0, 10.0, 10.0], [1.0; 4], 0.0);
+        assert!(zero_thickness.finish().rect_instances.is_empty());
     }
 }
