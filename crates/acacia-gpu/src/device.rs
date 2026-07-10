@@ -278,20 +278,21 @@ impl GpuDevice {
 
     /// Select the wgpu adapter to drive the engine.
     ///
-    /// Prefers a real GPU by device type: discrete > integrated > virtual >
-    /// other. Software / CPU adapters (llvmpipe, lavapipe, SwiftShader, ...)
-    /// are rejected by default so a broken GPU driver fails loudly instead of
-    /// silently dropping to a software rasterizer in production.
+    /// Accepts wgpu's high-performance hint when it is usable. If native
+    /// fallback enumeration is needed, candidates rank discrete > integrated >
+    /// virtual > other > CPU. CPU adapters (llvmpipe, lavapipe, SwiftShader,
+    /// ...) are rejected by default so a broken GPU driver fails loudly instead
+    /// of silently dropping to a software rasterizer in production.
     ///
     /// Opt-in escape hatch: set the environment variable
     /// `ACACIA_ALLOW_CPU_ADAPTER=1` to permit a CPU adapter when no hardware
     /// GPU is present -- e.g. running the GPU/material tests on a headless CI
     /// or Linux box whose only adapter is lavapipe. Even when allowed, a CPU
     /// adapter ranks last (see [`adapter_rank`]), so a real GPU is always
-    /// chosen if one exists. Any value other than `"1"` (or leaving the
-    /// variable unset) keeps the default rejection, so default behaviour is
-    /// unchanged. The Android software-rasterizer fallback below is a separate,
-    /// long-standing exception and is not affected by this knob.
+    /// chosen if one exists in the enumerated fallback set. Any value other
+    /// than `"1"` (or leaving the variable unset) keeps the default rejection,
+    /// so default behaviour is unchanged. Android also retains its longstanding
+    /// software-rasterizer fallback without requiring this opt-in.
     async fn select_adapter_async(
         instance: &wgpu::Instance,
         compatible_surface: Option<&wgpu::Surface<'_>>,
@@ -442,7 +443,7 @@ fn adapter_is_acceptable(device_type: wgpu::DeviceType, allow_cpu: bool) -> bool
 /// Preference rank for an adapter's device type (lower is better). CPU adapters
 /// always rank last, so a real GPU is chosen ahead of a software rasterizer
 /// even when CPU adapters are permitted.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn adapter_rank(device_type: wgpu::DeviceType) -> u8 {
     match device_type {
         wgpu::DeviceType::DiscreteGpu => 0,
@@ -457,7 +458,7 @@ fn adapter_rank(device_type: wgpu::DeviceType) -> u8 {
 /// is acceptable. Candidates are filtered by [`adapter_is_acceptable`] (a CPU
 /// adapter qualifies only when `allow_cpu` is set), then ranked by
 /// [`adapter_rank`] with the first adapter of the best rank winning ties.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn select_best_adapter_index(device_types: &[wgpu::DeviceType], allow_cpu: bool) -> Option<usize> {
     device_types
         .iter()
