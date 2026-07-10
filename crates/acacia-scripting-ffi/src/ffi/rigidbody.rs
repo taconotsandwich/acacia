@@ -118,7 +118,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set(
             return StatusCode::EntityDead;
         }
         if let Some(pw) = world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
-            if pw.lookup_body(e).is_some() {
+            if pw.has_body(e) {
                 pw.remove_body(e);
             }
         }
@@ -266,7 +266,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> Status
         }
         match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
             Some(pw) => {
-                if pw.lookup_body(e).is_none() {
+                if !pw.has_body(e) {
                     set_last_error("entity has no physics body");
                     return StatusCode::ComponentNotFound;
                 }
@@ -302,7 +302,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_sleep(entity: FfiEntity) -> StatusCo
         }
         match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
             Some(pw) => {
-                if pw.lookup_body(e).is_none() {
+                if !pw.has_body(e) {
                     set_last_error("entity has no physics body");
                     return StatusCode::ComponentNotFound;
                 }

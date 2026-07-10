@@ -236,7 +236,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_move_position(
         }
         match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
             Some(pw) => {
-                if pw.lookup_body(e).is_none() {
+                if !pw.has_body(e) {
                     set_last_error("entity has no physics body");
                     return StatusCode::ComponentNotFound;
                 }
@@ -293,7 +293,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_move_rotation(
         }
         match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
             Some(pw) => {
-                if pw.lookup_body(e).is_none() {
+                if !pw.has_body(e) {
                     set_last_error("entity has no physics body");
                     return StatusCode::ComponentNotFound;
                 }

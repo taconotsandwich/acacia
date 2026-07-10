@@ -8,7 +8,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Physics3dCommand) {
                     return;
                 };
                 if let Some(pw) = world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
-                    if pw.lookup_body(entity).is_some() {
+                    if pw.has_body(entity) {
                         pw.remove_body(entity);
                     }
                 }

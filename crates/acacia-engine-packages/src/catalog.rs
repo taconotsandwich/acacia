@@ -196,6 +196,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
 pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &[
     "acacia-mesh",
     "acacia-physics3d",
+    "acacia-physics3d-rapier",
     "acacia-vfx",
     "acacia-navigation",
     "acacia-window",

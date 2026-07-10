@@ -4,8 +4,9 @@ use acacia_ecs::{GlobalTransform3D, LocalTransform3D, World};
 use acacia_node::NodePlugin;
 use acacia_physics3d::{
     BodyType, Collider3D, ColliderProps3D, CollisionEventKind3D, CollisionMatrix3D, Joint3D,
-    JointType3D, Layers3D, Physics3DPlugin, PhysicsWorld3D, Rigidbody3D, TriggerEventKind3D,
+    JointType3D, Layers3D, PhysicsWorld3D, Rigidbody3D, TriggerEventKind3D,
 };
+use acacia_physics3d_rapier::{Physics3DPlugin, RapierBackend3D};
 use glam::{Quat, Vec3};
 
 fn insert_transform(world: &mut World, entity: Entity, pos: Vec3) {
@@ -227,7 +228,11 @@ fn revolute_joint_constrains_to_axis() {
         pw.has_joint(joint_entity),
         "revolute joint should still be tracked"
     );
-    assert_eq!(pw.joint_count(), 1, "exactly one joint should exist");
+    let backend = pw
+        .backend_as_any()
+        .downcast_ref::<RapierBackend3D>()
+        .expect("rapier backend");
+    assert_eq!(backend.joint_count(), 1, "exactly one joint should exist");
 }
 
 #[test]
@@ -400,8 +405,12 @@ fn compound_collider_via_app() {
         let col_a = ColliderBuilder::ball(0.3).build();
         let col_b = ColliderBuilder::ball(0.3).build();
         let pw = app.world.resource_mut::<PhysicsWorld3D>();
-        let ha = pw.attach_child_collider(child_a, parent, col_a);
-        let hb = pw.attach_child_collider(child_b, parent, col_b);
+        let backend = pw
+            .backend_as_any_mut()
+            .downcast_mut::<RapierBackend3D>()
+            .expect("rapier backend");
+        let ha = backend.attach_child_collider(child_a, parent, col_a);
+        let hb = backend.attach_child_collider(child_b, parent, col_b);
         assert!(
             ha.is_some(),
             "attach_child_collider(child_a) should succeed"
@@ -413,20 +422,24 @@ fn compound_collider_via_app() {
     }
 
     let pw = app.world.resource::<PhysicsWorld3D>();
+    let backend = pw
+        .backend_as_any()
+        .downcast_ref::<RapierBackend3D>()
+        .expect("rapier backend");
     assert!(
-        pw.lookup_collider(child_a).is_some(),
+        backend.lookup_collider(child_a).is_some(),
         "child_a collider should be tracked"
     );
     assert!(
-        pw.lookup_collider(child_b).is_some(),
+        backend.lookup_collider(child_b).is_some(),
         "child_b collider should be tracked"
     );
     assert!(
-        pw.lookup_collider(parent).is_some(),
+        backend.lookup_collider(parent).is_some(),
         "parent collider should still be tracked"
     );
 
-    let body = pw.get_body(parent).unwrap();
+    let body = backend.get_body(parent).unwrap();
     assert!(
         body.colliders().len() >= 3,
         "parent body should have at least 3 colliders (1 from sync + 2 attached), got {}",
@@ -885,7 +898,7 @@ fn destroy_entity_no_dangling_handle() {
         "PhysicsWorld should have no bodies after entity is removed and despawned"
     );
     assert!(
-        pw.lookup_body(entity).is_none(),
+        !pw.has_body(entity),
         "despawned entity should have no body handle in PhysicsWorld"
     );
 }

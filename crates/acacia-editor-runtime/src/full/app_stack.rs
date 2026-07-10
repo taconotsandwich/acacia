@@ -13,7 +13,7 @@ use acacia_node::NodePlugin;
     feature = "editor-package-acacia-physics2d",
     feature = "editor-package-acacia-physics3d"
 ))]
-use acacia_physics3d::Physics3DPlugin;
+use acacia_physics3d_rapier::Physics3DPlugin;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::RenderGraphPlugin;
 use acacia_scripting::ScriptingPlugin;

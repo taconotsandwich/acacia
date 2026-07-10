@@ -12,7 +12,12 @@ pub use acacia_light as light;
 pub use acacia_light2d as light2d;
 pub use acacia_loader as loader;
 pub use acacia_physics2d as physics2d;
-pub use acacia_physics3d as physics;
+/// 3D physics: the backend-agnostic API from `acacia-physics3d`, plus the
+/// rapier-backed [`Physics3DPlugin`] from `acacia-physics3d-rapier`.
+pub mod physics {
+    pub use acacia_physics3d::*;
+    pub use acacia_physics3d_rapier::Physics3DPlugin;
+}
 pub use acacia_render as render;
 pub use acacia_render2d as render2d;
 pub use acacia_tilemap as tilemap;

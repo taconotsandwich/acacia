@@ -172,37 +172,7 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
 
 #[cfg(test)]
 mod tests {
-    use acacia_core::Entity;
-    use glam::{Quat, Vec3};
-
     use crate::components::{BodyType, Rigidbody3D};
-    use crate::conversions::isometry_from_rapier;
-    use crate::resources::PhysicsWorld3D;
-    use rapier3d::prelude::*;
-
-    fn make_transform(pos: Vec3) -> acacia_ecs::LocalTransform3D {
-        acacia_ecs::LocalTransform3D {
-            position: pos,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        }
-    }
-
-    #[test]
-    fn writeback_reads_position_from_rapier() {
-        let mut world = PhysicsWorld3D::new();
-        let entity = Entity::new(1, 1);
-        let body = RigidBodyBuilder::dynamic()
-            .translation(Vector::new(1.0, 2.0, 3.0))
-            .build();
-        world.insert_body(entity, body);
-
-        let rapier_body = world.get_body(entity).unwrap();
-        let (pos, _rot) = isometry_from_rapier(rapier_body.position());
-        assert!((pos.x - 1.0).abs() < 1e-5);
-        assert!((pos.y - 2.0).abs() < 1e-5);
-        assert!((pos.z - 3.0).abs() < 1e-5);
-    }
 
     #[test]
     fn writeback_skips_static_bodies() {
@@ -211,64 +181,5 @@ mod tests {
             ..Rigidbody3D::default()
         };
         assert_eq!(rb.body_type, BodyType::Static);
-    }
-
-    #[test]
-    fn writeback_updates_dynamic_body_position() {
-        let mut world = PhysicsWorld3D::new();
-        let entity = Entity::new(1, 1);
-
-        let body = RigidBodyBuilder::dynamic()
-            .translation(Vector::new(0.0, 10.0, 0.0))
-            .build();
-        let body_handle = world.insert_body(entity, body);
-        let collider = ColliderBuilder::ball(0.5).build();
-        world.insert_collider(entity, collider, body_handle);
-
-        let config = crate::resources::Physics3DConfig::default();
-        let gravity = crate::conversions::vec3_to_rapier(config.gravity);
-        world.integration_parameters.dt = config.fixed_timestep;
-
-        for _ in 0..20 {
-            world.step_simulation(&gravity);
-        }
-
-        let rapier_body = world.get_body(entity).unwrap();
-        let (pos, _) = isometry_from_rapier(rapier_body.position());
-        assert!(pos.y < 10.0, "Body should have fallen, y was {}", pos.y);
-
-        let mut transform = make_transform(Vec3::new(0.0, 10.0, 0.0));
-        let (new_pos, new_rot) = isometry_from_rapier(rapier_body.position());
-        transform.position = new_pos;
-        transform.rotation = new_rot;
-
-        assert!(transform.position.y < 10.0);
-    }
-
-    #[test]
-    fn writeback_kinematic_body_not_gravity_affected() {
-        let mut world = PhysicsWorld3D::new();
-        let entity = Entity::new(1, 1);
-
-        let body = RigidBodyBuilder::kinematic_position_based()
-            .translation(Vector::new(0.0, 5.0, 0.0))
-            .build();
-        world.insert_body(entity, body);
-
-        let config = crate::resources::Physics3DConfig::default();
-        let gravity = crate::conversions::vec3_to_rapier(config.gravity);
-        world.integration_parameters.dt = config.fixed_timestep;
-
-        for _ in 0..30 {
-            world.step_simulation(&gravity);
-        }
-
-        let rapier_body = world.get_body(entity).unwrap();
-        let (pos, _) = isometry_from_rapier(rapier_body.position());
-        assert!(
-            (pos.y - 5.0).abs() < 1e-5,
-            "Kinematic body should not fall, y was {}",
-            pos.y
-        );
     }
 }

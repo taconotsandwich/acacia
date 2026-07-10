@@ -2,11 +2,11 @@ use glam::{Quat, Vec3};
 use rapier3d::prelude::*;
 
 use crate::conversions::{isometry_to_rapier, vec3_from_rapier};
-use crate::queries::{
+use acacia_physics3d::queries::{
     OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D, QueryTriggerMode3D,
 };
 
-use super::PhysicsWorld3D;
+use super::RapierBackend3D;
 
 /// Combine two depenetration components on a single axis: keep whichever pushes
 /// further from zero, preserving sign. If they disagree in sign, keep the larger
@@ -29,7 +29,7 @@ fn shape_extent_along(shape: &rapier3d::prelude::SharedShape, dir: glam::Vec3) -
     half.x * dir.x.abs() + half.y * dir.y.abs() + half.z * dir.z.abs()
 }
 
-impl PhysicsWorld3D {
+impl RapierBackend3D {
     fn make_layer_query_filter(layer_mask: u32) -> QueryFilter<'static> {
         if layer_mask == u32::MAX {
             QueryFilter::default()

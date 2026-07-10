@@ -37,7 +37,7 @@ use acacia_node::{NodeComponentRegistry, NodePlugin};
 #[cfg(feature = "editor-package-acacia-physics2d")]
 use acacia_physics2d::Physics2DPlugin;
 #[cfg(feature = "editor-package-acacia-physics3d")]
-use acacia_physics3d::Physics3DPlugin;
+use acacia_physics3d_rapier::Physics3DPlugin;
 #[cfg(feature = "editor-package-acacia-render")]
 use acacia_render::RenderGraphPlugin;
 #[cfg(feature = "editor-package-acacia-render2d")]

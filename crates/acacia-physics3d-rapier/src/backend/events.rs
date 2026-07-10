@@ -3,14 +3,13 @@ use glam::Vec3;
 use smallvec::SmallVec;
 
 use crate::conversions::vec3_from_rapier;
-use crate::events::{
-    CollisionEvent3D, CollisionEventKind3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D,
-    TriggerEventKind3D,
+use acacia_physics3d::{
+    CollisionEvent3D, CollisionEventKind3D, ContactPoint3D, TriggerEvent3D, TriggerEventKind3D,
 };
 
-use super::{entity_from_u64, entity_to_u64, PhysicsWorld3D};
+use super::{entity_from_u64, entity_to_u64, RapierBackend3D};
 
-impl PhysicsWorld3D {
+impl RapierBackend3D {
     /// Produce a canonical key for an entity pair (smaller raw value first).
     fn pair_key(a: Entity, b: Entity) -> [u64; 2] {
         let ra = entity_to_u64(a);
@@ -172,12 +171,5 @@ impl PhysicsWorld3D {
     /// Return pending trigger events without draining them.
     pub fn trigger_events(&self) -> &[TriggerEvent3D] {
         &self.pending_trigger_events
-    }
-
-    /// Drain and return all pending joint broken events since the last call.
-    pub fn drain_joint_broken_events(&mut self) -> Vec<JointBrokenEvent3D> {
-        let mut drained = Vec::with_capacity(self.pending_joint_broken_events.len());
-        drained.extend(self.pending_joint_broken_events.drain(..));
-        drained
     }
 }

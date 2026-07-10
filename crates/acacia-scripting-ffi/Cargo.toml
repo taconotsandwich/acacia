@@ -189,6 +189,6 @@ tokio = { workspace = true, default-features = false, features = ["rt-multi-thre
 tokio = { workspace = true, default-features = false, features = ["rt", "sync", "macros", "time"] }
 
 [dev-dependencies]
+acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
 crossbeam-channel.workspace = true
-rapier3d.workspace = true
 tempfile.workspace = true

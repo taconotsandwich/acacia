@@ -6,7 +6,7 @@ use acacia_editor_play::PlayError;
     feature = "editor-package-acacia-physics2d",
     feature = "editor-package-acacia-physics3d"
 ))]
-use acacia_physics3d::Physics3DPlugin;
+use acacia_physics3d_rapier::Physics3DPlugin;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 
 /// Load a project manifest for editor play, treating missing manifests as empty

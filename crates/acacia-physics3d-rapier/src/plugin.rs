@@ -2,21 +2,17 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
 
-use crate::components::{CharacterController3D, Collider3D, ColliderProps3D, Rigidbody3D};
-use crate::events::{CollisionEvent3D, JointBrokenEvent3D, TriggerEvent3D};
-use crate::layers::CollisionMatrix3D;
-use crate::node_descriptors::{
-    register_character_controller_descriptor, register_collider_descriptor,
-    register_collider_props_descriptor, register_rigidbody_descriptor,
-};
-use crate::resources::debug::{DebugDrawBuffer3D, PhysicsDebugConfig3D};
-use crate::resources::{
-    ForceBuffer3D, Physics3DConfig, PhysicsParentTransformCache3D, PhysicsWorld3D,
-};
-use crate::systems::debug::physics_debug_draw;
-use crate::systems::{
-    apply_collision_matrix, cache_parent_transforms, character_move, joint_break_check, joint_sync,
-    physics_cleanup, physics_step, physics_sync, physics_writeback, CharacterMotionBuffer3D,
+use crate::backend::RapierBackend3D;
+use acacia_physics3d::resources::PhysicsParentTransformCache3D;
+use acacia_physics3d::systems::{apply_collision_matrix, cache_parent_transforms};
+use acacia_physics3d::{
+    character_move, joint_break_check, joint_sync, physics_cleanup, physics_debug_draw,
+    physics_step, physics_sync, physics_writeback, register_character_controller_descriptor,
+    register_collider_descriptor, register_collider_props_descriptor,
+    register_rigidbody_descriptor, CharacterController3D, CharacterMotionBuffer3D, Collider3D,
+    ColliderProps3D, CollisionEvent3D, CollisionMatrix3D, DebugDrawBuffer3D, ForceBuffer3D,
+    JointBrokenEvent3D, Physics3DConfig, PhysicsDebugConfig3D, PhysicsWorld3D, Rigidbody3D,
+    TriggerEvent3D,
 };
 
 pub struct Physics3DPlugin;
@@ -68,7 +64,9 @@ impl Plugin for Physics3DPlugin {
             tracing::warn!("{err}");
         }
 
-        app.add_resource(PhysicsWorld3D::new());
+        app.add_resource(PhysicsWorld3D::from_backend(Box::new(
+            RapierBackend3D::new(),
+        )));
         app.register_settings::<Physics3DConfig>();
         app.add_resource(ForceBuffer3D::new());
         app.add_resource(PhysicsParentTransformCache3D::default());
@@ -148,13 +146,13 @@ mod tests {
     use uuid::Uuid;
 
     use super::Physics3DPlugin;
-    use crate::components::{
-        BodyType, CharacterController3D, Collider3D, ColliderProps3D, Rigidbody3D,
-    };
-    use crate::layers::CollisionMatrix3D;
-    use crate::resources::debug::{DebugDrawBuffer3D, PhysicsDebugConfig3D};
-    use crate::resources::{ForceBuffer3D, Physics3DConfig, PhysicsWorld3D};
+    use crate::backend::RapierBackend3D;
     use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
+    use acacia_physics3d::{
+        BodyType, CharacterController3D, Collider3D, ColliderProps3D, CollisionMatrix3D,
+        DebugDrawBuffer3D, ForceBuffer3D, Physics3DConfig, PhysicsDebugConfig3D, PhysicsWorld3D,
+        Rigidbody3D,
+    };
 
     fn make_app() -> App {
         let mut app = App::new();
@@ -364,8 +362,7 @@ mod tests {
         let pg = app.world.get::<GlobalTransform3D>(parent).copied().unwrap();
         let body_pos = {
             let physics_world = app.world.resource::<PhysicsWorld3D>();
-            let body = physics_world.get_body(child).unwrap();
-            crate::conversions::isometry_from_rapier(body.position()).0
+            physics_world.body_pose(child).unwrap().0
         };
 
         assert!(
@@ -386,7 +383,7 @@ mod tests {
 
     #[test]
     fn static_body_does_not_move() {
-        use crate::components::BodyType;
+        use acacia_physics3d::BodyType;
         let mut app = make_app();
 
         let entity = app.world.spawn();
@@ -417,7 +414,7 @@ mod tests {
 
     #[test]
     fn kinematic_body_not_affected_by_gravity() {
-        use crate::components::BodyType;
+        use acacia_physics3d::BodyType;
         let mut app = make_app();
 
         let entity = app.world.spawn();
@@ -464,8 +461,17 @@ mod tests {
         // Verify the initial collider is a cuboid.
         {
             let pw = app.world.resource::<PhysicsWorld3D>();
-            let ch = pw.lookup_collider(entity).expect("collider should exist");
-            let col = pw.collider_set.get(ch).expect("rapier collider present");
+            let backend = pw
+                .backend_as_any()
+                .downcast_ref::<RapierBackend3D>()
+                .expect("rapier backend");
+            let ch = backend
+                .lookup_collider(entity)
+                .expect("collider should exist");
+            let col = backend
+                .collider_set
+                .get(ch)
+                .expect("rapier collider present");
             assert!(
                 col.shape().as_cuboid().is_some(),
                 "initial shape should be a cuboid"
@@ -481,8 +487,17 @@ mod tests {
         // Verify the Rapier collider is now a ball.
         {
             let pw = app.world.resource::<PhysicsWorld3D>();
-            let ch = pw.lookup_collider(entity).expect("collider should exist");
-            let col = pw.collider_set.get(ch).expect("rapier collider present");
+            let backend = pw
+                .backend_as_any()
+                .downcast_ref::<RapierBackend3D>()
+                .expect("rapier backend");
+            let ch = backend
+                .lookup_collider(entity)
+                .expect("collider should exist");
+            let col = backend
+                .collider_set
+                .get(ch)
+                .expect("rapier collider present");
             assert!(
                 col.shape().as_ball().is_some(),
                 "shape should have changed to a sphere"
@@ -533,8 +548,8 @@ mod tests {
     // Collision-matrix wiring (authored matrix -> runtime filtering)
     // -------------------------------------------------------------------
 
-    use crate::layers::Layers3D;
     use acacia_ecs::tags::CollisionMatrices;
+    use acacia_physics3d::Layers3D;
 
     /// Spawn a dynamic body with a sphere collider on `layer`, overlapping the
     /// origin. Two such bodies on top of each other contact unless their layer

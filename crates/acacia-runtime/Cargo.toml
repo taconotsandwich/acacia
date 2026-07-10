@@ -64,6 +64,7 @@ acacia-ui = [
 ]
 internal-physics = [
     "dep:acacia-physics3d",
+    "dep:acacia-physics3d-rapier",
     "acacia-animation?/physics",
     "acacia-scripting/internal-physics",
 ]
@@ -209,6 +210,7 @@ acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-net = { path = "../acacia-net", default-features = false, optional = true }
 acacia-node = { path = "../acacia-node" }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
+acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-scripting = { path = "../acacia-scripting" }
