@@ -746,6 +746,32 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         )
         .with_timeout(Duration::from_secs(300)),
         Step::command(
+            "editor-runtime 2D-only physics check",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia-editor-runtime",
+                "--no-default-features",
+                "--features",
+                "editor-package-acacia-editor,editor-package-acacia-physics2d",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "editor-runtime 3D-only physics check",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia-editor-runtime",
+                "--no-default-features",
+                "--features",
+                "editor-package-acacia-editor,editor-package-acacia-physics3d",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
             "runtime wasm32 featureless check",
             "cargo",
             vec![
