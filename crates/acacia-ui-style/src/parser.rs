@@ -1,6 +1,7 @@
 use cssparser::{
-    AtRuleParser, CowRcStr, DeclarationParser, ParseError, ParseErrorKind, Parser, ParserInput,
-    QualifiedRuleParser, RuleBodyItemParser, StyleSheetParser, Token,
+    AtRuleParser, BasicParseErrorKind, CowRcStr, DeclarationParser, ParseError, ParseErrorKind,
+    Parser, ParserInput, QualifiedRuleParser, RuleBodyItemParser, SourceLocation, StyleSheetParser,
+    Token,
 };
 use selectors::parser::ParseRelative;
 use selectors::SelectorList;
@@ -12,6 +13,87 @@ use crate::selector::{AcaciaSelector, SelectorParser};
 pub enum StyleParseError {
     #[error("failed to parse stylesheet: {0}")]
     Parse(String),
+}
+
+/// A 1-based source position within a stylesheet, for author-facing
+/// diagnostics. Columns are counted in UTF-16 code units, matching the
+/// underlying CSS tokenizer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CssLocation {
+    pub line: u32,
+    pub column: u32,
+}
+
+/// Why the runtime CSS parser dropped a rule or declaration.
+///
+/// The runtime never repairs bad CSS — it drops exactly what it dropped before,
+/// and now says why, so an author can act instead of staring at a
+/// silently-ignored rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CssDropReason {
+    /// A property name the runtime does not implement.
+    UnknownProperty,
+    /// A recognized property whose value could not be parsed.
+    UnsupportedValue,
+    /// A rule whose selector list could not be parsed or is unsupported.
+    UnsupportedSelector,
+    /// An at-rule (`@media`, `@keyframes`, `@font-face`, …) the runtime does
+    /// not implement.
+    UnsupportedAtRule,
+    /// Malformed CSS the tokenizer or grammar rejected (a rule with no block,
+    /// stray tokens, an unterminated block, and the like).
+    MalformedSyntax,
+}
+
+impl CssDropReason {
+    /// A short, stable machine-facing slug (useful for grouping or telemetry).
+    pub fn slug(self) -> &'static str {
+        match self {
+            CssDropReason::UnknownProperty => "unknown-property",
+            CssDropReason::UnsupportedValue => "unsupported-value",
+            CssDropReason::UnsupportedSelector => "unsupported-selector",
+            CssDropReason::UnsupportedAtRule => "unsupported-at-rule",
+            CssDropReason::MalformedSyntax => "malformed-syntax",
+        }
+    }
+}
+
+/// A single author-facing diagnostic describing CSS the runtime parsed, could
+/// not honor, and dropped. Carries what was dropped, why, and where.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CssDiagnostic {
+    /// What kind of construct was dropped and why.
+    pub reason: CssDropReason,
+    /// Where the drop occurred within the stylesheet source.
+    pub location: CssLocation,
+    /// The property name, when the dropped construct is a declaration.
+    pub property: Option<String>,
+    /// The raw source snippet that was dropped (declaration, selector, or
+    /// rule), whitespace-normalized and length-capped for readability.
+    pub snippet: String,
+}
+
+impl std::fmt::Display for CssDiagnostic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match (self.reason, &self.property) {
+            (CssDropReason::UnknownProperty, Some(p)) => write!(f, "unknown property `{p}`")?,
+            (CssDropReason::UnsupportedValue, Some(p)) => write!(f, "unsupported value for `{p}`")?,
+            (CssDropReason::UnknownProperty, None) => write!(f, "unknown property")?,
+            (CssDropReason::UnsupportedValue, None) => write!(f, "unsupported value")?,
+            (CssDropReason::UnsupportedSelector, _) => write!(f, "unsupported selector")?,
+            (CssDropReason::UnsupportedAtRule, _) => write!(f, "unsupported at-rule")?,
+            (CssDropReason::MalformedSyntax, _) => write!(f, "malformed CSS")?,
+        }
+        write!(
+            f,
+            " at line {}, column {}",
+            self.location.line, self.location.column
+        )?;
+        if !self.snippet.is_empty() {
+            write!(f, " (dropped `{}`)", self.snippet)?;
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -32,37 +114,114 @@ pub struct Stylesheet {
 }
 
 pub fn parse_stylesheet(css: &str) -> Result<Stylesheet, StyleParseError> {
+    Ok(parse_stylesheet_with_diagnostics(css).0)
+}
+
+/// Parse a stylesheet, also returning an author-facing diagnostic for every
+/// rule and declaration the runtime dropped (unknown property, unsupported
+/// value, unsupported selector or at-rule, malformed syntax).
+///
+/// The returned [`Stylesheet`] is byte-for-byte identical to what
+/// [`parse_stylesheet`] produces — diagnostics are purely additive and never
+/// change which rules or declarations apply. Diagnostics are sorted by source
+/// position.
+pub fn parse_stylesheet_with_diagnostics(css: &str) -> (Stylesheet, Vec<CssDiagnostic>) {
     let mut input = ParserInput::new(css);
     let mut parser = Parser::new(&mut input);
-    let mut rule_parser = TopLevelParser;
-    let iter = StyleSheetParser::new(&mut parser, &mut rule_parser);
+    let mut rule_parser = TopLevelParser::default();
     let mut rules = Vec::new();
-    for result in iter {
-        match result {
-            Ok(rule) => rules.push(rule),
-            Err((err, _slice)) => {
-                tracing::warn!("CSS parse error: {:?}", err);
+    let mut diagnostics = Vec::new();
+    {
+        let iter = StyleSheetParser::new(&mut parser, &mut rule_parser);
+        for result in iter {
+            match result {
+                Ok(rule) => rules.push(rule),
+                // Rule-level drop: bad selector, unsupported at-rule, or a
+                // malformed/blockless rule.
+                Err((err, slice)) => diagnostics.push(diagnostic_from(err, slice)),
             }
         }
     }
-    Ok(Stylesheet { rules })
+    // Declaration-level drops are collected inside `parse_block`; merge them and
+    // present everything in source order.
+    diagnostics.append(&mut rule_parser.diagnostics);
+    diagnostics.sort_by_key(|d| (d.location.line, d.location.column));
+    (Stylesheet { rules }, diagnostics)
 }
 
 pub fn parse_inline_style(style: &str) -> Vec<Declaration> {
+    parse_inline_style_with_diagnostics(style).0
+}
+
+/// Parse the declarations of an inline `style="…"` attribute, also returning a
+/// diagnostic for each dropped declaration. The declaration list is identical
+/// to what [`parse_inline_style`] produces.
+pub fn parse_inline_style_with_diagnostics(style: &str) -> (Vec<Declaration>, Vec<CssDiagnostic>) {
     let mut input = ParserInput::new(style);
     let mut parser = Parser::new(&mut input);
     let mut decl_parser = PropertyParser;
     let iter = cssparser::RuleBodyParser::new(&mut parser, &mut decl_parser);
     let mut declarations = Vec::new();
+    let mut diagnostics = Vec::new();
     for result in iter {
         match result {
             Ok(decl) => declarations.push(decl),
-            Err((err, _slice)) => {
-                tracing::trace!("Skipping invalid inline style declaration: {:?}", err);
-            }
+            Err((err, slice)) => diagnostics.push(diagnostic_from(err, slice)),
         }
     }
-    declarations
+    (declarations, diagnostics)
+}
+
+/// Build an author-facing diagnostic from a dropped rule/declaration: the
+/// cssparser error (whose custom payload carries our classification) plus the
+/// raw source slice that was dropped.
+fn diagnostic_from(err: ParseError<'_, DropPayload>, snippet: &str) -> CssDiagnostic {
+    let location = css_location(err.location);
+    let (reason, property) = match err.kind {
+        ParseErrorKind::Custom(DropPayload::UnknownProperty(name)) => {
+            (CssDropReason::UnknownProperty, Some(name))
+        }
+        ParseErrorKind::Custom(DropPayload::UnsupportedValue(name)) => {
+            (CssDropReason::UnsupportedValue, Some(name))
+        }
+        ParseErrorKind::Custom(DropPayload::UnsupportedSelector) => {
+            (CssDropReason::UnsupportedSelector, None)
+        }
+        ParseErrorKind::Basic(BasicParseErrorKind::AtRuleInvalid(_))
+        | ParseErrorKind::Basic(BasicParseErrorKind::AtRuleBodyInvalid) => {
+            (CssDropReason::UnsupportedAtRule, None)
+        }
+        ParseErrorKind::Basic(_) => (CssDropReason::MalformedSyntax, None),
+    };
+    CssDiagnostic {
+        reason,
+        location,
+        property,
+        snippet: tidy_snippet(snippet),
+    }
+}
+
+/// Convert a cssparser source location (0-based line, 1-based column) into a
+/// 1-based author-facing location.
+fn css_location(loc: SourceLocation) -> CssLocation {
+    CssLocation {
+        line: loc.line + 1,
+        column: loc.column,
+    }
+}
+
+/// Whitespace-normalize a dropped source slice and cap its length so a
+/// diagnostic stays a single readable line.
+fn tidy_snippet(raw: &str) -> String {
+    let collapsed = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    let collapsed = collapsed.trim_end_matches(';').trim().to_owned();
+    const MAX_CHARS: usize = 120;
+    if collapsed.chars().count() > MAX_CHARS {
+        let truncated: String = collapsed.chars().take(MAX_CHARS).collect();
+        format!("{truncated}...")
+    } else {
+        collapsed
+    }
 }
 
 pub fn parse_inline_declaration(name: &str, value: &str) -> Option<Declaration> {
@@ -76,27 +235,52 @@ pub fn parse_inline_declaration(name: &str, value: &str) -> Option<Declaration> 
     })
 }
 
-struct TopLevelParser;
+/// Classification the property parser returns so a dropped declaration can be
+/// reported precisely.
+enum PropertyError {
+    /// The property name is not implemented by the runtime.
+    Unknown,
+    /// The property is recognized but its value could not be parsed.
+    UnsupportedValue,
+}
 
-type CssParseError<'i> = ParseError<'i, ()>;
+/// Custom `cssparser::ParseError` payload the rule and declaration parsers
+/// attach, so the drop site can classify what was dropped without re-parsing.
+/// The `String` holds the offending property name for declaration drops.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum DropPayload {
+    UnknownProperty(String),
+    UnsupportedValue(String),
+    UnsupportedSelector,
+}
+
+/// Top-level stylesheet rule parser. Accumulates declaration-level diagnostics
+/// (from `parse_block`) which the caller drains after parsing; rule-level
+/// diagnostics are collected directly from the `StyleSheetParser` iterator.
+#[derive(Default)]
+struct TopLevelParser {
+    diagnostics: Vec<CssDiagnostic>,
+}
+
+type CssParseError<'i> = ParseError<'i, DropPayload>;
 
 impl<'i> AtRuleParser<'i> for TopLevelParser {
     type Prelude = ();
     type AtRule = StyleRule;
-    type Error = ();
+    type Error = DropPayload;
 }
 
 impl<'i> QualifiedRuleParser<'i> for TopLevelParser {
     type Prelude = SelectorList<AcaciaSelector>;
     type QualifiedRule = StyleRule;
-    type Error = ();
+    type Error = DropPayload;
 
     fn parse_prelude<'t>(
         &mut self,
         input: &mut Parser<'i, 't>,
     ) -> Result<Self::Prelude, CssParseError<'i>> {
         SelectorList::parse(&SelectorParser, input, ParseRelative::No).map_err(|e| ParseError {
-            kind: ParseErrorKind::Custom(()),
+            kind: ParseErrorKind::Custom(DropPayload::UnsupportedSelector),
             location: e.location,
         })
     }
@@ -113,9 +297,7 @@ impl<'i> QualifiedRuleParser<'i> for TopLevelParser {
         for result in iter {
             match result {
                 Ok(decl) => declarations.push(decl),
-                Err((err, _slice)) => {
-                    tracing::trace!("Skipping invalid declaration: {:?}", err);
-                }
+                Err((err, slice)) => self.diagnostics.push(diagnostic_from(err, slice)),
             }
         }
         Ok(StyleRule {
@@ -127,10 +309,10 @@ impl<'i> QualifiedRuleParser<'i> for TopLevelParser {
 
 impl<'i> DeclarationParser<'i> for TopLevelParser {
     type Declaration = StyleRule;
-    type Error = ();
+    type Error = DropPayload;
 }
 
-impl<'i> RuleBodyItemParser<'i, StyleRule, ()> for TopLevelParser {
+impl<'i> RuleBodyItemParser<'i, StyleRule, DropPayload> for TopLevelParser {
     fn parse_qualified(&self) -> bool {
         true
     }
@@ -144,27 +326,35 @@ struct PropertyParser;
 impl<'i> AtRuleParser<'i> for PropertyParser {
     type Prelude = ();
     type AtRule = Declaration;
-    type Error = ();
+    type Error = DropPayload;
 }
 
 impl<'i> QualifiedRuleParser<'i> for PropertyParser {
     type Prelude = ();
     type QualifiedRule = Declaration;
-    type Error = ();
+    type Error = DropPayload;
 }
 
 impl<'i> DeclarationParser<'i> for PropertyParser {
     type Declaration = Declaration;
-    type Error = ();
+    type Error = DropPayload;
 
     fn parse_value<'t>(
         &mut self,
         name: CowRcStr<'i>,
         input: &mut Parser<'i, 't>,
     ) -> Result<Self::Declaration, CssParseError<'i>> {
-        let property = parse_property(&name, input).map_err(|_| ParseError {
-            kind: ParseErrorKind::Custom(()),
-            location: input.current_source_location(),
+        let property = parse_property(&name, input).map_err(|e| {
+            let payload = match e {
+                PropertyError::Unknown => DropPayload::UnknownProperty(name.as_ref().to_owned()),
+                PropertyError::UnsupportedValue => {
+                    DropPayload::UnsupportedValue(name.as_ref().to_owned())
+                }
+            };
+            ParseError {
+                kind: ParseErrorKind::Custom(payload),
+                location: input.current_source_location(),
+            }
         })?;
         let important = input.try_parse(cssparser::parse_important).is_ok();
         Ok(Declaration {
@@ -174,7 +364,7 @@ impl<'i> DeclarationParser<'i> for PropertyParser {
     }
 }
 
-impl<'i> RuleBodyItemParser<'i, Declaration, ()> for PropertyParser {
+impl<'i> RuleBodyItemParser<'i, Declaration, DropPayload> for PropertyParser {
     fn parse_qualified(&self) -> bool {
         false
     }
@@ -183,8 +373,13 @@ impl<'i> RuleBodyItemParser<'i, Declaration, ()> for PropertyParser {
     }
 }
 
-fn parse_property<'i, 't>(name: &str, input: &mut Parser<'i, 't>) -> Result<CssProperty, ()> {
-    match name {
+fn parse_property<'i, 't>(
+    name: &str,
+    input: &mut Parser<'i, 't>,
+) -> Result<CssProperty, PropertyError> {
+    // Known-property value parsing keeps the unit error type; the caller
+    // classifies unknown names vs unparseable values.
+    let parsed: Result<CssProperty, ()> = match name {
         "display" => parse_display(input).map(CssProperty::Display),
         "flex-direction" => parse_flex_direction(input).map(CssProperty::FlexDirection),
         "justify-content" => parse_justify_content(input).map(CssProperty::JustifyContent),
@@ -263,11 +458,9 @@ fn parse_property<'i, 't>(name: &str, input: &mut Parser<'i, 't>) -> Result<CssP
         "background-image" => parse_background_image(input).map(CssProperty::BackgroundImage),
         "box-shadow" => parse_box_shadow(input).map(CssProperty::BoxShadow),
 
-        _ => {
-            tracing::trace!("Unknown CSS property: {}", name);
-            Err(())
-        }
-    }
+        _ => return Err(PropertyError::Unknown),
+    };
+    parsed.map_err(|()| PropertyError::UnsupportedValue)
 }
 
 fn parse_number<'i, 't>(input: &mut Parser<'i, 't>) -> Result<f32, ()> {
@@ -1010,5 +1203,163 @@ mod tests {
             }
             other => panic!("expected GridTemplateColumns, got {:?}", other),
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // Drop diagnostics (Wave 13): the runtime now reports what it silently
+    // dropped before. These assert classification + location, and that valid
+    // CSS still applies exactly as before (diagnostics are additive only).
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn valid_css_yields_no_diagnostics() {
+        let css = r#"
+            .container {
+                display: flex;
+                flex-direction: column;
+                width: 100px;
+                height: 50%;
+                color: #ff0000;
+                margin: 8px 16px;
+            }
+            #main:hover { background-color: blue; }
+            div > span { opacity: 0.5; }
+        "#;
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
+        assert!(
+            diags.is_empty(),
+            "valid CSS must not produce diagnostics, got {diags:?}"
+        );
+        assert_eq!(sheet.rules.len(), 3);
+    }
+
+    #[test]
+    fn unknown_property_reported_and_valid_decls_survive() {
+        let css = ".x { wiggle: 3px; color: red; }";
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
+        // The valid declaration still applies — zero behavior change.
+        assert_eq!(sheet.rules[0].declarations.len(), 1);
+        assert!(matches!(
+            sheet.rules[0].declarations[0].property,
+            CssProperty::Color(_)
+        ));
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].reason, CssDropReason::UnknownProperty);
+        assert_eq!(diags[0].property.as_deref(), Some("wiggle"));
+        assert_eq!(diags[0].location.line, 1);
+        assert!(diags[0].snippet.contains("wiggle"));
+    }
+
+    #[test]
+    fn unsupported_value_reported() {
+        let css = ".x { width: banana; }";
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
+        assert!(sheet.rules[0].declarations.is_empty());
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+        assert_eq!(diags[0].property.as_deref(), Some("width"));
+        assert_eq!(diags[0].location.line, 1);
+    }
+
+    #[test]
+    fn unsupported_selector_reported() {
+        // `:checked` is not in the runtime's supported pseudo-class set, and a
+        // pseudo-element is never supported. Both drop the whole rule.
+        for css in [".x:checked { color: red; }", ".x::before { color: red; }"] {
+            let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
+            assert!(sheet.rules.is_empty(), "rule should be dropped for {css:?}");
+            assert_eq!(diags.len(), 1, "one diagnostic for {css:?}");
+            assert_eq!(diags[0].reason, CssDropReason::UnsupportedSelector);
+            assert!(diags[0].property.is_none());
+        }
+    }
+
+    #[test]
+    fn unsupported_at_rule_reported_without_leaking_inner_rules() {
+        for css in [
+            "@media screen { .x { color: red; } }",
+            "@font-face { font-family: x; }",
+            "@keyframes spin { from { opacity: 0; } }",
+        ] {
+            let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
+            assert!(
+                sheet.rules.is_empty(),
+                "at-rule and its body should be dropped for {css:?}"
+            );
+            assert_eq!(diags.len(), 1, "one diagnostic for {css:?}");
+            assert_eq!(diags[0].reason, CssDropReason::UnsupportedAtRule);
+        }
+    }
+
+    #[test]
+    fn malformed_rule_reported() {
+        // A selector with no declaration block.
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(".x");
+        assert!(sheet.rules.is_empty());
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].reason, CssDropReason::MalformedSyntax);
+    }
+
+    #[test]
+    fn stray_token_after_valid_rule_reported() {
+        // The valid rule still applies; the trailing stray brace is reported.
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(".x { color: red; } }");
+        assert_eq!(sheet.rules.len(), 1);
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].reason, CssDropReason::MalformedSyntax);
+    }
+
+    #[test]
+    fn diagnostics_are_sorted_by_source_position() {
+        let css = ".a { wiggle: 1px; }\n.b:checked { color: red; }\n.c { height: banana; }";
+        let (_sheet, diags) = parse_stylesheet_with_diagnostics(css);
+        assert_eq!(diags.len(), 3);
+        // Emitted in source order across lines 1, 2, 3.
+        assert_eq!(diags[0].reason, CssDropReason::UnknownProperty);
+        assert_eq!(diags[0].location.line, 1);
+        assert_eq!(diags[1].reason, CssDropReason::UnsupportedSelector);
+        assert_eq!(diags[1].location.line, 2);
+        assert_eq!(diags[2].reason, CssDropReason::UnsupportedValue);
+        assert_eq!(diags[2].location.line, 3);
+    }
+
+    #[test]
+    fn multiple_declaration_drops_in_one_rule() {
+        let css = ".x { wiggle: 1px; width: banana; color: red; }";
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
+        assert_eq!(sheet.rules[0].declarations.len(), 1, "only color survives");
+        assert_eq!(diags.len(), 2);
+        assert_eq!(diags[0].reason, CssDropReason::UnknownProperty);
+        assert_eq!(diags[1].reason, CssDropReason::UnsupportedValue);
+    }
+
+    #[test]
+    fn inline_style_diagnostics() {
+        let (decls, diags) = parse_inline_style_with_diagnostics("width: banana; color: red");
+        assert_eq!(decls.len(), 1, "valid color declaration survives");
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].reason, CssDropReason::UnsupportedValue);
+        assert_eq!(diags[0].property.as_deref(), Some("width"));
+    }
+
+    #[test]
+    fn diagnostic_display_is_actionable() {
+        let css = ".x { wiggle: 3px; }";
+        let (_sheet, diags) = parse_stylesheet_with_diagnostics(css);
+        let rendered = diags[0].to_string();
+        assert!(rendered.contains("unknown property"), "{rendered}");
+        assert!(rendered.contains("wiggle"), "{rendered}");
+        assert!(rendered.contains("line 1"), "{rendered}");
+        assert_eq!(diags[0].reason.slug(), "unknown-property");
+    }
+
+    #[test]
+    fn parse_stylesheet_wrapper_matches_diagnostic_variant() {
+        // The thin `parse_stylesheet` wrapper produces the exact same rules the
+        // diagnostic-collecting variant does.
+        let css = ".x { wiggle: 3px; color: red; } .y:checked { color: blue; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        let (sheet2, _diags) = parse_stylesheet_with_diagnostics(css);
+        assert_eq!(sheet, sheet2);
     }
 }

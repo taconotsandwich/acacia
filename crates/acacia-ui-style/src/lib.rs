@@ -8,8 +8,9 @@ pub mod selector;
 pub use cascade::StyleResolver;
 pub use computed::ComputedStyle;
 pub use parser::{
-    parse_inline_declaration, parse_inline_style, parse_stylesheet, Declaration, StyleParseError,
-    StyleRule, Stylesheet,
+    parse_inline_declaration, parse_inline_style, parse_inline_style_with_diagnostics,
+    parse_stylesheet, parse_stylesheet_with_diagnostics, CssDiagnostic, CssDropReason, CssLocation,
+    Declaration, StyleParseError, StyleRule, Stylesheet,
 };
 pub use property::{
     AlignItems, BoxShadow, Color, Corners, CssProperty, Cursor, Display, FlexDirection, FlexWrap,
