@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use super::process::{isolate_process_group, BuildCancelHandle};
@@ -89,23 +89,63 @@ pub fn prepare_platform_build_params(
     })
 }
 
-/// Locate the `acacia` CLI: prefer the binary next to the running editor, then
-/// fall back to `acacia` on `PATH`.
-fn resolve_acacia_binary() -> Result<PathBuf, PlatformBuildError> {
-    let exe_name = if cfg!(windows) {
+/// The bundled full-CLI binary name to look for as a sibling of the running
+/// editor, per the staged layouts. On macOS the sibling named `acacia` is the
+/// *launcher* (CFBundleExecutable), so the full CLI is staged as `acacia-cli`;
+/// resolving `acacia` there would open a launcher window instead of building.
+/// On Linux `bin/acacia` is the real CLI, and on Windows the sibling `acacia.exe`.
+fn bundled_cli_sibling_name() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "acacia-cli"
+    } else if cfg!(windows) {
         "acacia.exe"
     } else {
         "acacia"
-    };
+    }
+}
+
+/// The `acacia` CLI name to look for on `PATH` for developer runs not launched
+/// from a bundle: a `cargo build -p acacia-cli` / `cargo install`ed CLI is
+/// always named `acacia` (`acacia.exe` on Windows), never `acacia-cli`.
+fn path_cli_name() -> &'static str {
+    if cfg!(windows) {
+        "acacia.exe"
+    } else {
+        "acacia"
+    }
+}
+
+/// Resolve the bundled CLI as a sibling of `exe_dir`, looking only for `name`.
+/// Split from [`resolve_acacia_binary`] so both staged layouts are unit-testable
+/// with temp dirs regardless of the host platform.
+fn resolve_sibling_cli_named(exe_dir: &Path, name: &str) -> Option<PathBuf> {
+    let candidate = exe_dir.join(name);
+    candidate.is_file().then_some(candidate)
+}
+
+/// Resolve the bundled CLI as a sibling of `exe_dir` using the platform's staged
+/// layout: `acacia-cli` on macOS (the sibling `acacia` there is the launcher),
+/// `acacia` on Linux, `acacia.exe` on Windows.
+fn resolve_sibling_cli(exe_dir: &Path) -> Option<PathBuf> {
+    resolve_sibling_cli_named(exe_dir, bundled_cli_sibling_name())
+}
+
+/// Locate the `acacia` CLI: prefer the bundled CLI sitting next to the running
+/// editor (bundle-layout-aware — see [`bundled_cli_sibling_name`]), then fall
+/// back to an `acacia` on `PATH` for developer runs.
+fn resolve_acacia_binary() -> Result<PathBuf, PlatformBuildError> {
+    // Do NOT canonicalize current_exe(): on macOS it reports the unresolved
+    // in-.app symlink path, so walking siblings from there stays inside the
+    // bundle's Contents/MacOS. Canonicalizing would escape to the real binary's
+    // build location and miss the staged `acacia-cli`.
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let candidate = dir.join(exe_name);
-            if candidate.is_file() {
-                return Ok(candidate);
+            if let Some(cli) = resolve_sibling_cli(dir) {
+                return Ok(cli);
             }
         }
     }
-    if let Some(path) = which_on_path(exe_name) {
+    if let Some(path) = which_on_path(path_cli_name()) {
         return Ok(path);
     }
     Err(PlatformBuildError::CliNotFound(
@@ -253,5 +293,96 @@ fn stream_pipe_lines<R: std::io::Read>(pipe: Option<R>, tx: std::sync::mpsc::Sen
                 Err(_) => break,
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// macOS Contents/MacOS staging: `acacia` is the launcher, `acacia-cli` the
+    /// full CLI. Resolving the bundled-CLI name picks the CLI, never the launcher.
+    #[test]
+    fn resolve_sibling_named_prefers_the_cli_over_the_launcher() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        std::fs::write(dir.join("acacia"), b"launcher").unwrap();
+        std::fs::write(dir.join("acacia-cli"), b"cli").unwrap();
+
+        assert_eq!(
+            resolve_sibling_cli_named(dir, "acacia-cli"),
+            Some(dir.join("acacia-cli"))
+        );
+    }
+
+    /// Linux bin/ staging: the sibling `acacia` is the real CLI.
+    #[test]
+    fn resolve_sibling_named_uses_acacia_for_the_linux_layout() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        std::fs::write(dir.join("acacia"), b"cli").unwrap();
+
+        assert_eq!(
+            resolve_sibling_cli_named(dir, "acacia"),
+            Some(dir.join("acacia"))
+        );
+    }
+
+    /// Dev runs are not launched from a staged layout: no sibling CLI exists, so
+    /// sibling resolution declines and the caller falls back to `PATH`.
+    #[test]
+    fn resolve_sibling_named_declines_when_absent() {
+        let temp = tempfile::tempdir().unwrap();
+        assert_eq!(resolve_sibling_cli_named(temp.path(), "acacia-cli"), None);
+        assert_eq!(resolve_sibling_cli_named(temp.path(), "acacia"), None);
+    }
+
+    /// The bundled-CLI sibling name tracks the staged layout per platform.
+    #[test]
+    fn bundled_cli_sibling_name_matches_the_staged_layout() {
+        let name = bundled_cli_sibling_name();
+        if cfg!(target_os = "macos") {
+            assert_eq!(name, "acacia-cli");
+        } else if cfg!(windows) {
+            assert_eq!(name, "acacia.exe");
+        } else {
+            assert_eq!(name, "acacia");
+        }
+    }
+
+    /// On macOS the platform resolver picks the bundled `acacia-cli` even though
+    /// the launcher `acacia` sits right beside it.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn resolve_sibling_on_macos_bundle_picks_the_cli() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        std::fs::write(dir.join("acacia"), b"launcher").unwrap();
+        std::fs::write(dir.join("acacia-cli"), b"cli").unwrap();
+
+        assert_eq!(resolve_sibling_cli(dir), Some(dir.join("acacia-cli")));
+    }
+
+    /// On macOS a lone `acacia` sibling is the launcher and must never be used as
+    /// the CLI: the platform resolver declines so the caller falls back to `PATH`.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn resolve_sibling_on_macos_ignores_a_lone_launcher() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        std::fs::write(dir.join("acacia"), b"launcher").unwrap();
+
+        assert_eq!(resolve_sibling_cli(dir), None);
+    }
+
+    /// On Linux the platform resolver picks the sibling `acacia` from bin/.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn resolve_sibling_on_linux_bin_picks_acacia() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        std::fs::write(dir.join("acacia"), b"cli").unwrap();
+
+        assert_eq!(resolve_sibling_cli(dir), Some(dir.join("acacia")));
     }
 }
