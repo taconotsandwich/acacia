@@ -1251,11 +1251,13 @@ fn instantiate_node_file_internal(
 /// Node and component refs serialize as a node's authoring NodeId (a UUID
 /// string, tagged [`FIELD_TAG_NODE_REF`] in the field map). After
 /// instantiation every node has a *new* NodeId, so a stored authoring UUID
-/// would resolve to nothing. For each node-ref field we look the stored UUID up
-/// in `authoring_to_new` and, when it names a node from this same asset, swap in
-/// the new UUID. Refs to nodes outside this asset (absent from the map) and
-/// asset refs ([`FIELD_TAG_ASSET_REF`], whose AssetId is stable) are left
-/// untouched. A no-op when no field map is loaded or the script type is unknown.
+/// would resolve to nothing. A ref may sit in a fixed field (a single UUID
+/// string) or inside a dynamic collection — an `array`/`list` of node refs is a
+/// TOML array of UUID strings. For every stored authoring UUID we look it up in
+/// `authoring_to_new` and, when it names a node from this same asset, swap in the
+/// new UUID. Refs to nodes outside this asset (absent from the map) and asset
+/// refs ([`FIELD_TAG_ASSET_REF`], whose AssetId is stable) are left untouched. A
+/// no-op when no field map is loaded or the script type is unknown.
 #[cfg(feature = "scripting")]
 fn remap_node_ref_fields(
     world: &World,
@@ -1263,7 +1265,9 @@ fn remap_node_ref_fields(
     value: &mut toml::Value,
     authoring_to_new: &HashMap<Uuid, Uuid>,
 ) {
-    use acacia_scripting_core::field_map::{FieldMapResource, FIELD_TAG_NODE_REF};
+    use acacia_scripting_core::field_map::{
+        DynamicFieldKind, FieldMapResource, FIELD_TAG_NODE_REF,
+    };
 
     let Some(table) = value.as_table_mut() else {
         return;
@@ -1276,20 +1280,50 @@ fn remap_node_ref_fields(
         return;
     };
 
+    // Fixed node/component-ref fields: a single UUID string.
     for field in &entry.fields {
         if field.type_tag != FIELD_TAG_NODE_REF {
             continue;
         }
-        let Some(toml::Value::String(stored)) = table.get(&field.name) else {
-            continue;
-        };
-        let Ok(authoring_id) = Uuid::parse_str(stored) else {
-            continue;
-        };
-        if let Some(new_id) = authoring_to_new.get(&authoring_id) {
-            table.insert(field.name.clone(), toml::Value::String(new_id.to_string()));
+        if let Some(toml::Value::String(stored)) = table.get(&field.name) {
+            if let Some(remapped) = remap_authoring_uuid(stored, authoring_to_new) {
+                table.insert(field.name.clone(), toml::Value::String(remapped));
+            }
         }
     }
+
+    // Dynamic collections whose elements are node/component refs: an `array` or
+    // `list` of node refs stores its authoring UUIDs as a TOML array of strings.
+    // Asset-ref elements (tag 17, stable ids) and scalar collections carry no
+    // node UUID and are skipped.
+    for field in &entry.dynamic_fields {
+        let is_node_ref_collection =
+            matches!(field.kind, DynamicFieldKind::Array | DynamicFieldKind::List)
+                && field.element_tag == FIELD_TAG_NODE_REF;
+        if !is_node_ref_collection {
+            continue;
+        }
+        if let Some(toml::Value::Array(items)) = table.get_mut(&field.name) {
+            for item in items.iter_mut() {
+                if let toml::Value::String(stored) = item {
+                    if let Some(remapped) = remap_authoring_uuid(stored, authoring_to_new) {
+                        *item = toml::Value::String(remapped);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Rewrite a single stored authoring-UUID string to the freshly-spawned NodeId
+/// when it names a node from this asset, or `None` when the string is not a UUID
+/// or the UUID targets a node outside the instantiated set.
+#[cfg(feature = "scripting")]
+fn remap_authoring_uuid(stored: &str, authoring_to_new: &HashMap<Uuid, Uuid>) -> Option<String> {
+    let authoring_id = Uuid::parse_str(stored).ok()?;
+    authoring_to_new
+        .get(&authoring_id)
+        .map(|new_id| new_id.to_string())
 }
 
 /// Read a node file from disk.

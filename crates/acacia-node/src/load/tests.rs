@@ -1224,3 +1224,129 @@ TargetNode = "{external}"
         "external node ref must be left untouched"
     );
 }
+
+/// Instantiating a node asset whose script holds a `List<Node>` (or `Node[]`)
+/// pointing at sibling nodes must rewrite every in-asset authoring UUID stored
+/// in the dynamic collection to the sibling's freshly-spawned NodeId, while
+/// leaving a ref to a node outside the asset untouched. This is the dynamic-
+/// collection counterpart of the fixed node-ref remap.
+#[cfg(feature = "scripting")]
+#[test]
+fn instantiate_remaps_node_ref_collection_elements() {
+    use acacia_scripting_core::field_map::{
+        DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource, FIELD_TAG_NODE_REF,
+    };
+
+    // The script type "RefListHolder" has one dynamic list field "Targets"
+    // whose elements are node refs (kind = List, element tag 18), mirroring the
+    // C# generator's classification of `List<Node>`.
+    let entry = FieldBlobEntry {
+        type_id: 0xF00D_0003_u64,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![DynamicFieldEntry {
+            kind: DynamicFieldKind::List,
+            element_tag: FIELD_TAG_NODE_REF,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Targets".to_owned(),
+        }],
+    };
+    let type_id = entry.type_id;
+    let mut field_map = FieldMapResource::from_entries(vec![entry]);
+    field_map.register_name("RefListHolder".to_owned(), type_id);
+
+    let mut world = setup_world();
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    world.insert_resource(field_map);
+    let registry = setup_registry();
+
+    // Parent references two siblings by authoring id plus one external id that
+    // is not part of this asset.
+    let parent_authoring = "00000000-0000-0000-0000-0000000000a0";
+    let child_a_authoring = "00000000-0000-0000-0000-0000000000b0";
+    let child_b_authoring = "00000000-0000-0000-0000-0000000000c0";
+    let external = "00000000-0000-0000-0000-0000000000ff";
+    let toml_str = format!(
+        r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Ref List Remap Asset"
+format_version = 1
+
+[[node]]
+id = "{parent_authoring}"
+name = "Parent"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.scripts.RefListHolder]
+Targets = ["{child_a_authoring}", "{external}", "{child_b_authoring}"]
+
+[[node]]
+id = "{child_a_authoring}"
+name = "ChildA"
+order = 1
+dimension = "3d"
+parent = "{parent_authoring}"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[[node]]
+id = "{child_b_authoring}"
+name = "ChildB"
+order = 2
+dimension = "3d"
+parent = "{parent_authoring}"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#
+    );
+
+    let result = instantiate_node_asset_with_sources(&mut world, &registry, &toml_str, None, None)
+        .expect("instantiate must succeed");
+
+    let child_a_uuid = Uuid::parse_str(child_a_authoring).unwrap();
+    let child_b_uuid = Uuid::parse_str(child_b_authoring).unwrap();
+    let child_a_new = world
+        .get_entity_id(result.source_entities[&child_a_uuid])
+        .expect("child A must have a NodeId");
+    let child_b_new = world
+        .get_entity_id(result.source_entities[&child_b_uuid])
+        .expect("child B must have a NodeId");
+    assert_ne!(child_a_new, child_a_uuid);
+    assert_ne!(child_b_new, child_b_uuid);
+
+    let parent_uuid = Uuid::parse_str(parent_authoring).unwrap();
+    let parent_entity = result.source_entities[&parent_uuid];
+    let pending = world
+        .get_component::<PendingScriptFields>(parent_entity)
+        .expect("parent must have PendingScriptFields");
+    let stored = std::str::from_utf8(&pending.scripts["RefListHolder"]).unwrap();
+    let parsed: toml::Table = toml::from_str(stored).unwrap();
+    let targets = parsed["Targets"]
+        .as_array()
+        .expect("Targets must be an array");
+    let actual: Vec<&str> = targets.iter().map(|v| v.as_str().unwrap()).collect();
+    assert_eq!(
+        actual,
+        vec![
+            child_a_new.to_string().as_str(),
+            external,
+            child_b_new.to_string().as_str(),
+        ],
+        "in-asset node-ref elements must be remapped to fresh NodeIds; the external ref stays"
+    );
+}
