@@ -14,7 +14,9 @@ use acacia_project::scaffold::PackageScaffoldOptions;
 use serde::{Deserialize, Serialize};
 
 #[cfg(target_os = "macos")]
-use objc2_foundation::{NSFileManager, NSURL};
+use objc2_app_kit::NSRunningApplication;
+#[cfg(target_os = "macos")]
+use objc2_foundation::{NSBundle, NSFileManager, NSURL};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LauncherError {
@@ -645,11 +647,17 @@ pub fn launch_project(
     store.ensure_dirs()?;
     let stdout = open_launch_log(&plan.log_path)?;
     let stderr = stdout.try_clone()?;
-    let child = Command::new(&plan.executable)
+    let mut command = Command::new(&plan.executable);
+    command
         .env("ACACIA_EDITOR_PROJECT", &plan.project_path)
         .stdout(Stdio::from(stdout))
-        .stderr(Stdio::from(stderr))
-        .spawn()?;
+        .stderr(Stdio::from(stderr));
+    if std::env::var_os("ACACIA_EDITOR_DOTNET_DIR").is_none() {
+        if let Some(dotnet_dir) = bundled_editor_dotnet_dir(&plan.executable) {
+            command.env("ACACIA_EDITOR_DOTNET_DIR", dotnet_dir);
+        }
+    }
+    let child = command.spawn()?;
 
     config.active_sessions.push(EditorSession {
         project_path: plan.project_path.clone(),
@@ -766,25 +774,76 @@ fn missing_editor_packages_for_enabled(
 }
 
 pub fn resolve_editor_executable() -> Result<PathBuf, LauncherError> {
+    let invoked_executable = std::env::args_os().next().and_then(|value| {
+        let path = PathBuf::from(value);
+        if path.is_absolute() {
+            Some(path)
+        } else {
+            std::env::current_dir().ok().map(|dir| dir.join(path))
+        }
+    });
+
+    #[cfg(target_os = "macos")]
+    let bundle_path = {
+        NSRunningApplication::currentApplication()
+            .bundleURL()
+            .and_then(|url| url.to_file_path())
+            .or_else(|| {
+                Some(PathBuf::from(
+                    NSBundle::mainBundle().bundlePath().to_string(),
+                ))
+            })
+    };
+    #[cfg(not(target_os = "macos"))]
+    let bundle_path: Option<PathBuf> = None;
+
     let launcher_exe = std::env::current_exe()
         .map_err(|err| LauncherError::EditorNotFound(format!("current executable: {err}")))?;
-    resolve_editor_executable_from_launcher_path(&launcher_exe)
+    resolve_editor_executable_from_launch_paths(
+        invoked_executable.as_deref(),
+        bundle_path.as_deref(),
+        &launcher_exe,
+    )
+}
+
+fn resolve_editor_executable_from_launch_paths(
+    invoked_executable: Option<&Path>,
+    bundle_path: Option<&Path>,
+    current_executable: &Path,
+) -> Result<PathBuf, LauncherError> {
+    if let Some(editor) = bundle_path.and_then(resolve_editor_executable_from_bundle_path) {
+        return Ok(editor);
+    }
+    if let Some(editor) =
+        invoked_executable.and_then(|path| resolve_editor_executable_from_launcher_path(path).ok())
+    {
+        return Ok(editor);
+    }
+    resolve_editor_executable_from_launcher_path(current_executable)
+}
+
+fn resolve_editor_executable_from_bundle_path(bundle_path: &Path) -> Option<PathBuf> {
+    if bundle_path.extension() != Some(std::ffi::OsStr::new("app")) {
+        return None;
+    }
+    let editor = bundle_path
+        .join("Contents/MacOS")
+        .join(editor_binary_name());
+    editor.is_file().then_some(editor)
 }
 
 fn resolve_editor_executable_from_launcher_path(
     launcher_exe: &Path,
 ) -> Result<PathBuf, LauncherError> {
+    // The launcher binary is the bundle entry (the `.app`'s CFBundleExecutable
+    // on macOS, `bin/acacia-launcher` on Linux), so the editor shell it spawns
+    // is always its immediate sibling. There is no separate `acacia-editor`
+    // dispatcher to fall back to, and the old sibling-`.app` fallback resolved
+    // to the launcher itself -- spawning it would open a second launcher.
     let mut checked = Vec::new();
 
     if let Some(parent) = launcher_exe.parent() {
         let editor = parent.join(editor_binary_name());
-        checked.push(editor.clone());
-        if editor.exists() {
-            return Ok(editor);
-        }
-    }
-
-    if let Some(editor) = sibling_macos_editor_app_executable(launcher_exe) {
         checked.push(editor.clone());
         if editor.exists() {
             return Ok(editor);
@@ -799,21 +858,29 @@ fn resolve_editor_executable_from_launcher_path(
     Err(LauncherError::EditorNotFound(searched))
 }
 
-fn sibling_macos_editor_app_executable(launcher_exe: &Path) -> Option<PathBuf> {
-    let mut current = launcher_exe.parent();
-    while let Some(path) = current {
-        if path.extension().and_then(|ext| ext.to_str()) == Some("app") {
-            return path
-                .parent()
-                .map(|parent| parent.join("acacia.app/Contents/MacOS/acacia"));
-        }
-        current = path.parent();
-    }
-    None
-}
-
 fn editor_binary_name() -> &'static str {
     "acacia-editor-shell"
+}
+
+fn bundled_editor_dotnet_dir(editor_executable: &Path) -> Option<PathBuf> {
+    let executable_dir = editor_executable.parent()?;
+    let candidate = if executable_dir.file_name() == Some(std::ffi::OsStr::new("MacOS")) {
+        let contents_dir = executable_dir.parent()?;
+        if contents_dir.file_name() != Some(std::ffi::OsStr::new("Contents"))
+            || contents_dir.parent()?.extension() != Some(std::ffi::OsStr::new("app"))
+        {
+            return None;
+        }
+        contents_dir.join("lib/dotnet")
+    } else if executable_dir.file_name() == Some(std::ffi::OsStr::new("bin")) {
+        executable_dir.parent()?.join("lib/dotnet")
+    } else {
+        return None;
+    };
+
+    (candidate.join("Acacia.Editor.dll").is_file()
+        && candidate.join("Acacia.Editor.runtimeconfig.json").is_file())
+    .then_some(candidate)
 }
 
 pub fn delete_project<T: Trash>(
@@ -1356,15 +1423,16 @@ mod tests {
 
     #[test]
     fn resolve_editor_executable_prefers_same_bundle_editor_binary() {
+        // In the unified `.app` the launcher binary itself is the bundle entry
+        // (`Contents/MacOS/acacia`, the CFBundleExecutable), so the editor shell
+        // resolves as its immediate sibling.
         let temp = tempfile::tempdir().unwrap();
         let macos_dir = temp.path().join("target/dev-app/acacia.app/Contents/MacOS");
-        let launcher = macos_dir.join("acacia-launcher-bin");
+        let launcher = macos_dir.join("acacia");
         let editor = macos_dir.join("acacia-editor-shell");
-        let wrapper = macos_dir.join("acacia");
         fs::create_dir_all(&macos_dir).unwrap();
         fs::write(&launcher, b"").unwrap();
         fs::write(&editor, b"").unwrap();
-        fs::write(&wrapper, b"").unwrap();
 
         let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
 
@@ -1372,19 +1440,29 @@ mod tests {
     }
 
     #[test]
-    fn resolve_editor_executable_prefers_sibling_macos_app() {
+    fn resolve_editor_executable_uses_app_bundle_when_current_exe_follows_symlink() {
         let temp = tempfile::tempdir().unwrap();
-        let dev_app = temp.path().join("target/dev-app");
-        let launcher = dev_app.join("acacia-launcher.app/Contents/MacOS/acacia-launcher-bin");
-        let editor = dev_app.join("acacia.app/Contents/MacOS/acacia");
-        fs::create_dir_all(launcher.parent().unwrap()).unwrap();
+        let app_dir = temp.path().join("acacia.app");
+        let editor = app_dir.join("Contents/MacOS/acacia-editor-shell");
         fs::create_dir_all(editor.parent().unwrap()).unwrap();
-        fs::write(&launcher, b"").unwrap();
         fs::write(&editor, b"").unwrap();
 
-        let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
+        let canonical_dir = temp.path().join("target/debug");
+        let canonical_launcher = canonical_dir.join("acacia-launcher");
+        let canonical_editor = canonical_dir.join("acacia-editor-shell");
+        fs::create_dir_all(&canonical_dir).unwrap();
+        fs::write(&canonical_launcher, b"").unwrap();
+        fs::write(&canonical_editor, b"").unwrap();
 
-        assert_eq!(resolved, editor);
+        assert_eq!(
+            resolve_editor_executable_from_launch_paths(
+                Some(&canonical_launcher),
+                Some(&app_dir),
+                &canonical_launcher,
+            )
+            .unwrap(),
+            editor
+        );
     }
 
     #[test]
@@ -1400,6 +1478,34 @@ mod tests {
         let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
 
         assert_eq!(resolved, editor);
+    }
+
+    #[test]
+    fn bundled_editor_dotnet_dir_tracks_macos_and_linux_layouts() {
+        let temp = tempfile::tempdir().unwrap();
+        let macos_editor = temp
+            .path()
+            .join("Acacia.app/Contents/MacOS/acacia-editor-shell");
+        let macos_dotnet = temp.path().join("Acacia.app/Contents/lib/dotnet");
+        fs::create_dir_all(macos_editor.parent().unwrap()).unwrap();
+        fs::create_dir_all(&macos_dotnet).unwrap();
+        fs::write(macos_dotnet.join("Acacia.Editor.dll"), b"").unwrap();
+        fs::write(macos_dotnet.join("Acacia.Editor.runtimeconfig.json"), b"{}").unwrap();
+
+        assert_eq!(bundled_editor_dotnet_dir(&macos_editor), Some(macos_dotnet));
+
+        let linux_editor = temp.path().join("acacia-ubuntu/bin/acacia-editor-shell");
+        let linux_dotnet = temp.path().join("acacia-ubuntu/lib/dotnet");
+        fs::create_dir_all(linux_editor.parent().unwrap()).unwrap();
+        fs::create_dir_all(&linux_dotnet).unwrap();
+        fs::write(linux_dotnet.join("Acacia.Editor.dll"), b"").unwrap();
+        fs::write(linux_dotnet.join("Acacia.Editor.runtimeconfig.json"), b"{}").unwrap();
+
+        assert_eq!(bundled_editor_dotnet_dir(&linux_editor), Some(linux_dotnet));
+        assert_eq!(
+            bundled_editor_dotnet_dir(&temp.path().join("target/debug/acacia-editor-shell")),
+            None
+        );
     }
 
     #[test]

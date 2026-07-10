@@ -5,10 +5,7 @@ use acacia_engine_packages::BundleArtifact;
 use super::{
     cargo::binary_name,
     dotnet::copy_dotnet_bundle,
-    file_ops::{
-        copy_dir_contents, make_executable, remove_dir_if_exists, symlink_file_replace,
-        write_text_file,
-    },
+    file_ops::{copy_dir_contents, remove_dir_if_exists, symlink_file_replace, write_text_file},
 };
 
 fn stage_editor_package_manifest(resources_dir: &Path, manifest_path: &Path) -> Result<(), String> {
@@ -37,7 +34,6 @@ pub(super) fn stage_macos_acacia_bundle(
     app_dir: &Path,
     launcher_bin: &Path,
     editor_bin: &Path,
-    editor_cli_bin: &Path,
     cli_bin: &Path,
     dotnet_config: &str,
     manifest_path: &Path,
@@ -52,25 +48,32 @@ pub(super) fn stage_macos_acacia_bundle(
     if !editor_bin.is_file() {
         return Err(format!("missing editor binary: {}", editor_bin.display()));
     }
-    if !editor_cli_bin.is_file() {
-        return Err(format!(
-            "missing editor CLI binary: {}",
-            editor_cli_bin.display()
-        ));
-    }
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
     }
+    remove_dir_if_exists(app_dir)?;
     let macos_dir = app_dir.join("Contents/MacOS");
     let resources_dir = app_dir.join("Contents/Resources");
     std::fs::create_dir_all(&macos_dir)
         .map_err(|err| format!("create {}: {err}", macos_dir.display()))?;
     std::fs::create_dir_all(&resources_dir)
         .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
-    symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher-bin"))?;
+    // The bundle's CFBundleExecutable (`acacia`) is the launcher binary itself,
+    // not a generated shell wrapper: a script main executable can never carry a
+    // hardened-runtime signature or be notarized. Staging the real Mach-O as the
+    // entry also drops the wrapper's hardcoded `cd "{dev root}"`, which pinned
+    // the app to the machine that built it. Everything the launcher and the
+    // editor it spawns need (the sibling `acacia-editor-shell`, the managed
+    // `Contents/lib/dotnet`, `Contents/Resources/samples`, and the editor
+    // package manifest) resolves relative to `std::env::current_exe()`, which on
+    // an app-bundle run reports the in-`.app` entry path, so no working-directory
+    // is assumed. `acacia-launcher` stays as a sibling alias for parity with the
+    // Linux `bin/acacia-launcher` layout. `acacia-cli` is the bundled full CLI
+    // the editor's File>Build resolves; the launcher is the sole front door, so
+    // no `acacia-editor` dispatcher binary is staged.
+    symlink_file_replace(launcher_bin, &macos_dir.join("acacia"))?;
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher"))?;
     symlink_file_replace(editor_bin, &macos_dir.join("acacia-editor-shell"))?;
-    symlink_file_replace(editor_cli_bin, &macos_dir.join("acacia-editor"))?;
     symlink_file_replace(cli_bin, &macos_dir.join("acacia-cli"))?;
     copy_dotnet_bundle(
         root,
@@ -80,15 +83,8 @@ pub(super) fn stage_macos_acacia_bundle(
     )?;
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     stage_sample_templates(root, &resources_dir)?;
-    write_text_file(&app_dir.join("Contents/Info.plist"), BUNDLE_INFO_PLIST)?;
-    write_text_file(&app_dir.join("Contents/PkgInfo"), "APPL????\n")?;
-    let wrapper = format!(
-        "#!/usr/bin/env bash\nset -euo pipefail\ncd \"{}\"\nexec \"$(dirname \"${{BASH_SOURCE[0]}}\")/acacia-launcher-bin\"\n",
-        root.display()
-    );
-    let wrapper_path = macos_dir.join("acacia");
-    write_text_file(&wrapper_path, &wrapper)?;
-    make_executable(&wrapper_path)
+    write_text_file(&app_dir.join("Contents/Info.plist"), &bundle_info_plist())?;
+    write_text_file(&app_dir.join("Contents/PkgInfo"), "APPL????\n")
 }
 
 pub(super) fn stage_linux_acacia_bundle(
@@ -96,7 +92,6 @@ pub(super) fn stage_linux_acacia_bundle(
     bundle_dir: &Path,
     launcher_bin: &Path,
     editor_bin: &Path,
-    editor_cli_bin: &Path,
     cli_bin: &Path,
     dotnet_config: &str,
     manifest_path: &Path,
@@ -111,24 +106,21 @@ pub(super) fn stage_linux_acacia_bundle(
     if !editor_bin.is_file() {
         return Err(format!("missing editor binary: {}", editor_bin.display()));
     }
-    if !editor_cli_bin.is_file() {
-        return Err(format!(
-            "missing editor CLI binary: {}",
-            editor_cli_bin.display()
-        ));
-    }
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
     }
+    remove_dir_if_exists(bundle_dir)?;
     let bin_dir = bundle_dir.join("bin");
     let resources_dir = bundle_dir.join("resources");
     std::fs::create_dir_all(&bin_dir)
         .map_err(|err| format!("create {}: {err}", bin_dir.display()))?;
     std::fs::create_dir_all(&resources_dir)
         .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
+    // `bin/acacia` is the real CLI and `bin/acacia-launcher` the sole front
+    // door; the editor shell is spawned by the launcher. No `acacia-editor`
+    // dispatcher binary is staged.
     symlink_file_replace(launcher_bin, &bin_dir.join("acacia-launcher"))?;
     symlink_file_replace(editor_bin, &bin_dir.join("acacia-editor-shell"))?;
-    symlink_file_replace(editor_cli_bin, &bin_dir.join("acacia-editor"))?;
     symlink_file_replace(cli_bin, &bin_dir.join("acacia"))?;
     copy_dotnet_bundle(
         root,
@@ -151,6 +143,7 @@ pub(super) fn stage_cli_bundle(
     if !cli_bin.is_file() {
         return Err(format!("missing CLI binary: {}", cli_bin.display()));
     }
+    remove_dir_if_exists(bundle_dir)?;
     let bin_dir = bundle_dir.join("bin");
     let resources_dir = bundle_dir.join("resources");
     std::fs::create_dir_all(&bin_dir)
@@ -167,7 +160,16 @@ pub(super) fn stage_cli_bundle(
     stage_sample_templates(root, &resources_dir)
 }
 
-const BUNDLE_INFO_PLIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+/// The product marketing version, the single source of truth shared by the
+/// bundle's `CFBundleShortVersionString` and the packaged artifact names
+/// (`acacia-<version>-macos.dmg`, `acacia-<version>-<platform>.tar.gz`).
+pub(super) const BUNDLE_SHORT_VERSION: &str = "0.1.0";
+/// The build (technical) version, the bundle's `CFBundleVersion`.
+const BUNDLE_VERSION: &str = "1";
+
+fn bundle_info_plist() -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -182,9 +184,9 @@ const BUNDLE_INFO_PLIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.0</string>
+	<string>{BUNDLE_SHORT_VERSION}</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>{BUNDLE_VERSION}</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>NSDesktopFolderUsageDescription</key>
@@ -197,4 +199,6 @@ const BUNDLE_INFO_PLIST: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 	<string>Acacia opens and manages local project folders.</string>
 </dict>
 </plist>
-"#;
+"#
+    )
+}

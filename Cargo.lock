@@ -289,6 +289,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-engine-packages",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -679,6 +680,7 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-project",
  "dirs",
+ "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
  "opener",
  "rfd",

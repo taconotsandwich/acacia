@@ -36,9 +36,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 Usage:
   acacia-launcher
 
-Open the Acacia project launcher.
-
-The preferred front door is `acacia-editor launcher`.
+Open the Acacia project launcher. This is the product's front door: pick or
+create a project here to open it in the editor.
 "
         );
         return Ok(());

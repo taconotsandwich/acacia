@@ -618,7 +618,7 @@ mod tests {
             .map(|profile| profile.id.as_str())
             .collect::<Vec<_>>();
 
-        assert_eq!(ids, ["2d", "3d", "core", "editor-core", "full"]);
+        assert_eq!(ids, ["2d", "3d", "core", "editor-core", "full", "headless"]);
 
         let core = resolve_editor_build_profile(&root, "core").unwrap();
         assert!(core.packages.requested().is_empty());
@@ -630,6 +630,14 @@ mod tests {
         assert!(!core.packages.contains("acacia-ui"));
         assert!(!core.packages.contains("acacia-render2d"));
         assert!(!core.packages.contains("acacia-render3d"));
+
+        // `headless` is `full` minus the editor: every optional non-editor
+        // package resolves, but never `acacia-editor`, so the bundle carries the
+        // CLI + managed engine with no editor/launcher artifacts.
+        let headless = resolve_editor_build_profile(&root, "headless").unwrap();
+        assert!(headless.packages.contains(REQUIRED_ENGINE_PACKAGE));
+        assert!(headless.packages.contains("acacia-render"));
+        assert!(!headless.packages.contains(EDITOR_CORE_PACKAGE));
 
         let editor_core = resolve_editor_build_profile(&root, "editor-core").unwrap();
         assert_eq!(
@@ -665,6 +673,16 @@ mod tests {
         let core_artifacts = bundle_artifacts_for_packages(&core.packages);
         assert_eq!(
             core_artifacts,
+            vec![BundleArtifact::Cli, BundleArtifact::ManagedEngine]
+        );
+
+        // The named `headless` profile enables the full non-editor package set
+        // yet still yields only the CLI + managed-engine artifacts: no editor
+        // package means no editor/launcher artifacts, deterministically.
+        let headless = resolve_editor_build_profile(&root, "headless").unwrap();
+        let headless_artifacts = bundle_artifacts_for_packages(&headless.packages);
+        assert_eq!(
+            headless_artifacts,
             vec![BundleArtifact::Cli, BundleArtifact::ManagedEngine]
         );
 

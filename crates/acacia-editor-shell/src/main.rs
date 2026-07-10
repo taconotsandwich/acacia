@@ -60,16 +60,37 @@ fn is_help(arg: &std::ffi::OsStr) -> bool {
     matches!(arg.to_str(), Some("--help" | "-h"))
 }
 
-fn print_help() {
-    print!(
-        "\
+const HELP_TEXT: &str = "\
 Usage:
   acacia-editor-shell [project-path]
 
 Open the Acacia editor shell. If PROJECT_PATH is omitted, the editor reads
 ACACIA_EDITOR_PROJECT, then falls back to its packaged default.
 
-The preferred front door is `acacia-editor editor`.
+The preferred front door is `acacia-launcher`.
+";
+
+fn print_help() {
+    print!("{HELP_TEXT}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn help_text_is_stable() {
+        assert_eq!(
+            HELP_TEXT,
+            "\
+Usage:
+  acacia-editor-shell [project-path]
+
+Open the Acacia editor shell. If PROJECT_PATH is omitted, the editor reads
+ACACIA_EDITOR_PROJECT, then falls back to its packaged default.
+
+The preferred front door is `acacia-launcher`.
 "
-    );
+        );
+    }
 }
