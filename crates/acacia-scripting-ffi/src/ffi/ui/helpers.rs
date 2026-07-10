@@ -31,19 +31,6 @@ pub struct FfiUiCanvas {
     pub face_camera: u8,
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FfiUiEvent {
-    pub event_type: u8,
-    pub canvas_entity: u64,
-    pub element_handle: u64,
-    pub x: f32,
-    pub y: f32,
-    pub dx: f32,
-    pub dy: f32,
-    pub button: u8,
-}
-
 pub(crate) fn render_mode_to_u8(mode: acacia_ui::RenderMode) -> u8 {
     match mode {
         acacia_ui::RenderMode::ScreenSpaceOverlay => 0,
@@ -243,49 +230,6 @@ pub(crate) fn validate_canvas_world_settings(ffi: &FfiUiCanvas) -> Result<(), St
     Ok(())
 }
 
-pub(crate) fn encode_element_handle(entity_bits: u64, dom_index: u32) -> u64 {
-    (entity_bits & 0xFFFF_FFFF) << 32 | (dom_index as u64)
-}
-
-pub(crate) fn decode_element_handle(handle: u64) -> (u32, u32) {
-    let entity_index = (handle >> 32) as u32;
-    let dom_index = (handle & 0xFFFF_FFFF) as u32;
-    (entity_index, dom_index)
-}
-
-/// Find the canvas entity in `UiDocumentStore` whose entity index matches
-/// `entity_index`. Returns the full `Entity` if found.
-pub(crate) fn find_canvas_entity(
-    store: &acacia_ui::UiDocumentStore,
-    entity_index: u32,
-) -> Option<acacia_core::Entity> {
-    store
-        .iter()
-        .map(|(&entity, _)| entity)
-        .find(|&entity| entity.index() == entity_index)
-}
-
-pub(crate) fn set_node_attribute(node: &mut acacia_ui::DomNode, name: &str, value: String) {
-    if let Some(attr) = node.attributes.iter_mut().find(|(key, _)| key == name) {
-        attr.1 = value;
-    } else {
-        node.attributes.push((name.to_owned(), value));
-    }
-}
-
-pub(crate) fn remove_node_attribute(node: &mut acacia_ui::DomNode, name: &str) {
-    node.attributes.retain(|(key, _)| key != name);
-}
-
-pub(crate) fn sync_class_attribute(node: &mut acacia_ui::DomNode) {
-    let class_value = node.classes.join(" ");
-    if class_value.is_empty() {
-        remove_node_attribute(node, "class");
-    } else {
-        set_node_attribute(node, "class", class_value);
-    }
-}
-
 pub(crate) fn push_ui_event(
     event_queue: *mut acacia_ui::UiEventQueue,
     event_type: acacia_ui::UiEventType,
@@ -333,18 +277,5 @@ pub(crate) unsafe fn read_str(ptr: *const u8, len: i32) -> Option<String> {
             set_last_error("string is not valid UTF-8");
             None
         }
-    }
-}
-
-/// Write a string to FFI output pointers. The string is leaked as a boxed
-/// byte slice; the caller must free it with `acacia_ui_free_string`.
-pub(crate) unsafe fn write_string_out(s: &str, out_ptr: *mut *const u8, out_len: *mut i32) {
-    let bytes = s.to_owned().into_bytes().into_boxed_slice();
-    let ptr = bytes.as_ptr();
-    let len = bytes.len() as i32;
-    std::mem::forget(bytes);
-    unsafe {
-        *out_ptr = ptr;
-        *out_len = len;
     }
 }
