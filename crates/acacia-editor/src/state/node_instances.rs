@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use acacia_asset::{profile_cache_path, PlatformProfile};
+use acacia_asset::{NodeInstanceAsset, PlatformProfile};
 use acacia_core::AssetId;
 use acacia_node::{
     canonicalize_node_data_script_aliases, canonicalize_node_file_script_aliases, expand_instance,
@@ -85,42 +85,34 @@ pub(super) fn resolve_node_asset(
 
 impl EditorResolver<'_> {
     /// Read the TOML bytes of an imported `#`-fragment sub-asset from the import
-    /// cache. `relative` is the fragment path (e.g. `assets/hero.fbx#node.acacia`);
-    /// it is matched against the asset entries to recover the sub-asset's
-    /// `AssetId`, then the per-profile cache file is read via the canonical
-    /// acacia-asset path helper. Fails (never panics) when the fragment is not a
-    /// known asset or its cache file is absent (unimported / wrong profile).
+    /// cache. `relative` is the fragment path (e.g. `assets/hero.fbx#node.acacia`).
+    /// The matching + cache-path logic is shared with every other consumer via
+    /// `acacia_asset::read_imported_subasset`; here we only supply the editor's
+    /// in-memory asset entries and the editor import cache layout (the default
+    /// desktop profile, matching `import_project_file`).
     fn read_imported_subasset(&self, relative: &str) -> Result<String, NodeError> {
-        let asset_id = self.lookup_subasset_id(relative).ok_or_else(|| {
-            NodeError::Io(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                format!("no registered asset for imported node file '{relative}'"),
-            ))
-        })?;
-        // The editor imports under the default (desktop) profile, matching
-        // `import_project_file`; the cache dir mirrors that pipeline's layout.
-        let profile = PlatformProfile::default();
-        let cache_dir = Path::new(self.project_path).join(".acacia-cache/imports");
-        let cache_path = profile_cache_path(&cache_dir, &profile.name, asset_id);
-        std::fs::read_to_string(&cache_path).map_err(|err| {
-            NodeError::Io(std::io::Error::new(
-                err.kind(),
-                format!(
-                    "imported node file '{relative}' is not in the import cache at {} ({err})",
-                    cache_path.display()
-                ),
-            ))
-        })
-    }
-
-    /// Map a `#`-fragment sub-asset path to its `AssetId` by matching the asset
-    /// entries' `path`, tolerating an `assets/` prefix difference the way the
-    /// import pipeline's own key resolution does.
-    fn lookup_subasset_id(&self, relative: &str) -> Option<AssetId> {
-        self.assets
+        let entries: Vec<NodeInstanceAsset> = self
+            .assets
             .iter()
-            .find(|entry| paths_match(&entry.path, relative))
-            .and_then(|entry| entry.id.parse::<AssetId>().ok())
+            .filter_map(|entry| {
+                entry
+                    .id
+                    .parse::<AssetId>()
+                    .ok()
+                    .map(|id| NodeInstanceAsset {
+                        id,
+                        path: entry.path.as_str(),
+                    })
+            })
+            .collect();
+        let cache_dir = Path::new(self.project_path).join(".acacia-cache/imports");
+        acacia_asset::read_imported_subasset(
+            &cache_dir,
+            &PlatformProfile::default().name,
+            &entries,
+            relative,
+        )
+        .map_err(NodeError::Io)
     }
 }
 
@@ -184,15 +176,6 @@ pub(super) fn canonicalized_authored_nodes(
             Ok(Node::from_node_data(data, NODE_FILE_FORMAT_VERSION))
         })
         .collect()
-}
-
-/// Whether an asset entry `path` denotes the same asset as `candidate`, treating
-/// a leading `assets/` on either side as optional (registry sub-asset paths carry
-/// it; some callers pass the asset-dir-relative form without it).
-fn paths_match(path: &str, candidate: &str) -> bool {
-    path == candidate
-        || path.strip_prefix("assets/") == Some(candidate)
-        || candidate.strip_prefix("assets/") == Some(path)
 }
 
 fn strip_instance_scheme(path: &str) -> String {
@@ -339,6 +322,7 @@ pub(super) fn build_expansion(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acacia_asset::profile_cache_path;
     use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
     use uuid::Uuid;
 

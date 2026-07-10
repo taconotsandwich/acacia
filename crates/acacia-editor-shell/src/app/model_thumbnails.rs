@@ -445,9 +445,12 @@ mod tests {
 
 #[cfg(all(test, feature = "editor-package-acacia-render"))]
 mod gpu_tests {
-    use super::super::viewport_preview::{thumbnail_camera_node, thumbnail_light_node};
+    use super::super::viewport_preview::{
+        thumbnail_camera_node, thumbnail_light_node, thumbnail_preview_world,
+    };
     use super::super::viewport_startup::summarize;
     use super::*;
+    use acacia_asset::profile_cache_path;
     use acacia_core::AssetId;
     use acacia_mesh::{cube_mesh, encode_mesh};
     use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform3DData};
@@ -562,6 +565,118 @@ mod gpu_tests {
         assert!(
             non_blank,
             "a framed model thumbnail should render visible geometry (mean luma {mean})"
+        );
+    }
+
+    /// The importer-emitted sub-asset node file a `#node.acacia` fragment
+    /// resolves to: a single root carrying the model's real mesh + material.
+    fn imported_mesh_subasset(mesh_id: AssetId, material_id: AssetId) -> NodeFile {
+        let mut mesh_fields = toml::Table::new();
+        mesh_fields.insert("Mesh".to_string(), toml::Value::String(mesh_id.to_string()));
+        let mut renderer_fields = toml::Table::new();
+        renderer_fields.insert(
+            "Material".to_string(),
+            toml::Value::String(material_id.to_string()),
+        );
+        let mut components = toml::Table::new();
+        components.insert("MeshFilter3D".to_string(), toml::Value::Table(mesh_fields));
+        components.insert(
+            "MeshRenderer3D".to_string(),
+            toml::Value::Table(renderer_fields),
+        );
+        NodeFile {
+            header: NodeHeader {
+                id: Uuid::new_v4(),
+                name: "hero".to_string(),
+                format_version: 1,
+                settings: NodeSettings::default(),
+            },
+            nodes: vec![NodeData {
+                id: Uuid::new_v4(),
+                name: "hero".to_string(),
+                order: 0,
+                parent: None,
+                dimension: Some("3d".to_string()),
+                transform_3d: Some(Transform3DData::default()),
+                transform_2d: None,
+                components,
+                scripts: toml::Table::new(),
+                instance: None,
+                overrides: None,
+            }],
+        }
+    }
+
+    /// End-to-end GPU coverage of the production thumbnail path for an *imported*
+    /// model: the framed preview world is built by `thumbnail_preview_world` with
+    /// the model's `#node.acacia` fragment path, whose bytes live only in the
+    /// import cache. Loading it through `reload_runtime_world` must expand the
+    /// fragment instance (the fix under test) so the real mesh renders non-blank.
+    /// Skips cleanly if no GPU device is available.
+    #[test]
+    fn framed_fragment_instance_thumbnail_renders_non_blank() {
+        let mut renderer = ViewportRenderer::new(THUMBNAIL_RENDER_SIZE, THUMBNAIL_RENDER_SIZE);
+        if !renderer.gpu_ready() {
+            return;
+        }
+
+        let project = tempfile::tempdir().unwrap();
+        // The per-profile import cache doubles as the renderer's mesh cache dir.
+        let cache_dir = project.path().join(".acacia-cache/imports/desktop");
+        std::fs::create_dir_all(&cache_dir).unwrap();
+
+        let mesh_id = AssetId::new();
+        let material_id = AssetId::new();
+        let mesh = cube_mesh();
+        std::fs::write(cache_dir.join(format!("{mesh_id}.bin")), encode_mesh(&mesh)).unwrap();
+        std::fs::write(
+            cache_dir.join(format!("{material_id}.bin")),
+            DEFAULT_UNLIT_ACACIADATA,
+        )
+        .unwrap();
+
+        // Plant the imported sub-asset node file at its import-cache path and
+        // register its fragment path, exactly as the model import pipeline would.
+        let subasset_id = AssetId::new();
+        std::fs::write(
+            profile_cache_path(
+                &project.path().join(".acacia-cache/imports"),
+                "desktop",
+                subasset_id,
+            ),
+            toml::to_string_pretty(&imported_mesh_subasset(mesh_id, material_id)).unwrap(),
+        )
+        .unwrap();
+        let fragment = "assets/hero.glb#node.acacia";
+        std::fs::write(
+            project.path().join("assets.registry"),
+            format!(
+                "[[assets]]\nid = \"{subasset_id}\"\npath = \"{fragment}\"\ntype_name = \"Node\"\n"
+            ),
+        )
+        .unwrap();
+
+        renderer.set_project_root(project.path().to_path_buf());
+        renderer.set_mesh_cache_dir(cache_dir);
+
+        let bounds = (mesh.bounds.min, mesh.bounds.max);
+        let framed = thumbnail_preview_world(fragment, Some(bounds));
+        renderer
+            .reload_runtime_world(&framed)
+            .expect("the imported-model fragment instance must expand and load");
+
+        let mut frame = Vec::new();
+        for _ in 0..THUMBNAIL_SETTLE_FRAMES {
+            renderer.render_runtime();
+            frame = renderer
+                .wait_for_pending_readback(Duration::from_secs(5))
+                .expect("headless readback should complete within the timeout");
+        }
+
+        let (non_blank, mean) = summarize(&frame);
+        assert!(
+            non_blank,
+            "a fragment-instanced model thumbnail should render visible geometry (mean luma {mean})"
         );
     }
 }

@@ -1,6 +1,8 @@
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 use acacia_api_desc::{DescriptorId, DescriptorKey};
+use acacia_asset::{resolve_node_instance_source, AssetRegistry, NodeInstanceAsset};
 use acacia_core::Entity;
 use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
 use acacia_editor_play::{PlayError, PlayLog, PlayLogLevel};
@@ -9,9 +11,9 @@ use acacia_node::file::{
     try_decode_component_payload,
 };
 use acacia_node::{
-    expand_project_node_instances, expand_project_node_instances_with_field_map,
-    script_fields_without_metadata, script_table_enabled, NodeComponentDescriptor,
-    NodeComponentRegistry, NodeData, NodeFile,
+    expand_all_instances, expand_all_instances_with_field_map, script_fields_without_metadata,
+    script_table_enabled, NodeComponentDescriptor, NodeComponentRegistry, NodeData, NodeError,
+    NodeFile, NodeInstanceResolver,
 };
 use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
 use acacia_scripting_core::field_map::canonicalize_authored_script_table;
@@ -210,11 +212,16 @@ pub(super) fn canonicalize_file(
     project_root: &Path,
 ) -> Result<(NodeFile, Vec<PlayLog>), PlayError> {
     let mut logs = Vec::new();
+    let mut resolver = ProjectRegistryResolver::new(
+        project_root,
+        project_root.join(".acacia-cache/imports"),
+        "desktop".to_string(),
+    );
     let expansion = match field_map {
         Some(field_map) => {
-            expand_project_node_instances_with_field_map(node_file.clone(), project_root, field_map)
+            expand_all_instances_with_field_map(node_file.clone(), &mut resolver, field_map)
         }
-        None => expand_project_node_instances(node_file.clone(), project_root),
+        None => expand_all_instances(node_file.clone(), &mut resolver),
     };
     let (mut out, instance_metas) = expansion
         .map_err(|err| PlayError::backend(format!("node instance expansion failed: {err}")))?;
@@ -275,4 +282,154 @@ pub(super) fn canonicalize_file(
         }
     }
     Ok((out, logs))
+}
+
+/// Resolves node `instance` source paths against the project's on-disk
+/// `assets.registry`, so an imported model's `#`-fragment sub-asset expands from
+/// the import cache while a plain path reads straight from the project. The
+/// registry is loaded lazily on the first lookup (worlds with no instances never
+/// touch it). All resolution + security semantics live in
+/// [`resolve_node_instance_source`]; this is thin per-crate glue for the
+/// acacia-node [`NodeInstanceResolver`] trait.
+struct ProjectRegistryResolver {
+    project_root: PathBuf,
+    cache_dir: PathBuf,
+    profile: String,
+    registry: Option<AssetRegistry>,
+    registry_loaded: bool,
+    cache: HashMap<String, NodeFile>,
+}
+
+impl ProjectRegistryResolver {
+    fn new(project_root: &Path, cache_dir: PathBuf, profile: String) -> Self {
+        Self {
+            project_root: project_root.to_path_buf(),
+            cache_dir,
+            profile,
+            registry: None,
+            registry_loaded: false,
+            cache: HashMap::new(),
+        }
+    }
+
+    fn ensure_registry(&mut self) {
+        if self.registry_loaded {
+            return;
+        }
+        self.registry_loaded = true;
+        self.registry = std::fs::read_to_string(self.project_root.join("assets.registry"))
+            .ok()
+            .and_then(|text| AssetRegistry::from_toml(&text).ok());
+    }
+}
+
+impl NodeInstanceResolver for ProjectRegistryResolver {
+    fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
+        if let Some(existing) = self.cache.get(source_path) {
+            return Ok(existing.clone());
+        }
+        self.ensure_registry();
+        let content = {
+            let entries: Vec<NodeInstanceAsset> = self
+                .registry
+                .as_ref()
+                .map(|registry| {
+                    registry
+                        .all_entries()
+                        .iter()
+                        .map(|entry| NodeInstanceAsset {
+                            id: entry.id,
+                            path: entry.path.as_str(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            resolve_node_instance_source(
+                &self.project_root,
+                &self.cache_dir,
+                &self.profile,
+                &entries,
+                source_path,
+            )
+            .map_err(NodeError::Io)?
+        };
+        let node_file: NodeFile = toml::from_str(&content)?;
+        self.cache
+            .insert(source_path.to_string(), node_file.clone());
+        Ok(node_file)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_asset::profile_cache_path;
+    use acacia_core::AssetId;
+    use acacia_node::{NodeHeader, NodeSettings, Transform3DData};
+    use uuid::Uuid;
+
+    fn single_root_node_file(name: &str) -> NodeFile {
+        NodeFile {
+            header: NodeHeader {
+                id: Uuid::new_v4(),
+                name: name.to_string(),
+                format_version: 1,
+                settings: NodeSettings::default(),
+            },
+            nodes: vec![NodeData {
+                id: Uuid::new_v4(),
+                name: name.to_string(),
+                order: 0,
+                parent: None,
+                dimension: Some("3d".to_string()),
+                transform_3d: Some(Transform3DData::default()),
+                transform_2d: None,
+                components: toml::Table::new(),
+                scripts: toml::Table::new(),
+                instance: None,
+                overrides: None,
+            }],
+        }
+    }
+
+    /// Play mode canonicalizes worlds through the same project registry resolver,
+    /// so a dropped model instanced by its `#`-fragment path must expand from the
+    /// import cache instead of failing the whole load.
+    #[test]
+    fn canonicalize_file_expands_imported_model_fragment_instance() {
+        let project = tempfile::tempdir().unwrap();
+        let subasset_id = AssetId::new();
+        let cache_path = profile_cache_path(
+            &project.path().join(".acacia-cache/imports"),
+            "desktop",
+            subasset_id,
+        );
+        std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
+        std::fs::write(
+            &cache_path,
+            toml::to_string_pretty(&single_root_node_file("Hero")).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            project.path().join("assets.registry"),
+            format!(
+                "[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+            ),
+        )
+        .unwrap();
+
+        let mut world = single_root_node_file("PlacedHero");
+        world.header.name = "World".to_string();
+        world.nodes[0].instance = Some("assets/hero.glb#node.acacia".to_string());
+
+        let registry = NodeComponentRegistry::new();
+        let (out, _logs) = canonicalize_file(&world, &registry, false, project.path())
+            .expect("imported-model fragment instance must expand in play");
+        assert!(
+            out.nodes
+                .iter()
+                .any(|node| node.name == "PlacedHero" && node.instance.is_none()),
+            "the expanded instance root is present with its instance reference cleared"
+        );
+    }
 }

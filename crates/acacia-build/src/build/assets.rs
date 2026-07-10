@@ -1,7 +1,9 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+use acacia_asset::{resolve_node_instance_source, AssetRegistry, NodeInstanceAsset};
 use acacia_import::ImporterRegistry;
+use acacia_node::{expand_all_instances, NodeError, NodeFile, NodeInstanceResolver};
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 
@@ -207,15 +209,23 @@ fn pack_node_file(
     let content = std::fs::read_to_string(source_path)?;
     let tree_file = acacia_node::parse_node_file(&content)
         .map_err(|e| CliError::Other(format!("failed to parse {}: {e}", source_path.display())))?;
-    let (tree_file, _) = match field_map {
-        Some(field_map) => acacia_node::expand_project_node_instances_with_field_map(
+    // Imported-model `#`-fragment instances live in the per-target import cache
+    // (`ctx.cache_dir/<profile>/<id>.bin`), keyed by the build's target profile.
+    let mut resolver = ProjectRegistryResolver::new(
+        &ctx.project_dir,
+        ctx.cache_dir.clone(),
+        ctx.target.platform_profile().name,
+    );
+    let expansion = match field_map {
+        Some(field_map) => acacia_node::expand_all_instances_with_field_map(
             tree_file,
-            &ctx.project_dir,
+            &mut resolver,
             field_map,
         ),
-        None => acacia_node::expand_project_node_instances(tree_file, &ctx.project_dir),
-    }
-    .map_err(|e| CliError::Other(format!("failed to expand {}: {e}", source_path.display())))?;
+        None => expand_all_instances(tree_file, &mut resolver),
+    };
+    let (tree_file, _) = expansion
+        .map_err(|e| CliError::Other(format!("failed to expand {}: {e}", source_path.display())))?;
     if field_map.is_none() && tree_file.nodes.iter().any(|node| !node.scripts.is_empty()) {
         return Err(CliError::Other(format!(
             "cannot pack scripted node file {} without compiled field_map.bin; compile the project scripts first",
@@ -290,4 +300,80 @@ fn asset_relative_path(ctx: &BuildContext, source_path: &Path) -> Result<PathBuf
                 source_path.display()
             ))
         })
+}
+
+/// Resolves node `instance` source paths against the project's on-disk
+/// `assets.registry`, so an imported model's `#`-fragment sub-asset expands from
+/// the import cache while a plain path reads straight from the project. The
+/// registry is loaded lazily on the first lookup (worlds with no instances never
+/// touch it). All resolution + security semantics live in
+/// [`resolve_node_instance_source`]; this is thin per-crate glue for the
+/// acacia-node [`NodeInstanceResolver`] trait.
+struct ProjectRegistryResolver {
+    project_root: PathBuf,
+    cache_dir: PathBuf,
+    profile: String,
+    registry: Option<AssetRegistry>,
+    registry_loaded: bool,
+    cache: HashMap<String, NodeFile>,
+}
+
+impl ProjectRegistryResolver {
+    fn new(project_root: &Path, cache_dir: PathBuf, profile: String) -> Self {
+        Self {
+            project_root: project_root.to_path_buf(),
+            cache_dir,
+            profile,
+            registry: None,
+            registry_loaded: false,
+            cache: HashMap::new(),
+        }
+    }
+
+    fn ensure_registry(&mut self) {
+        if self.registry_loaded {
+            return;
+        }
+        self.registry_loaded = true;
+        self.registry = std::fs::read_to_string(self.project_root.join("assets.registry"))
+            .ok()
+            .and_then(|text| AssetRegistry::from_toml(&text).ok());
+    }
+}
+
+impl NodeInstanceResolver for ProjectRegistryResolver {
+    fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
+        if let Some(existing) = self.cache.get(source_path) {
+            return Ok(existing.clone());
+        }
+        self.ensure_registry();
+        let content = {
+            let entries: Vec<NodeInstanceAsset> = self
+                .registry
+                .as_ref()
+                .map(|registry| {
+                    registry
+                        .all_entries()
+                        .iter()
+                        .map(|entry| NodeInstanceAsset {
+                            id: entry.id,
+                            path: entry.path.as_str(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            resolve_node_instance_source(
+                &self.project_root,
+                &self.cache_dir,
+                &self.profile,
+                &entries,
+                source_path,
+            )
+            .map_err(NodeError::Io)?
+        };
+        let node_file: NodeFile = toml::from_str(&content)?;
+        self.cache
+            .insert(source_path.to_string(), node_file.clone());
+        Ok(node_file)
+    }
 }

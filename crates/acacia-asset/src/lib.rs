@@ -5,6 +5,7 @@ pub mod hash;
 pub mod importer;
 pub mod kind;
 pub mod manifest;
+pub mod node_instance;
 pub mod profile;
 pub mod registry;
 pub mod uri;
@@ -19,6 +20,9 @@ pub use hash::{hash_bytes, hash_file};
 pub use importer::{profile_cache_path, ImportContext, ImportOutput, ImportResult, Importer};
 pub use kind::{asset_kind_for_extension, model_source_extensions};
 pub use manifest::{ImportManifest, ManifestEntry, ManifestKey};
+pub use node_instance::{
+    read_imported_subasset, resolve_node_instance_source, subasset_paths_match, NodeInstanceAsset,
+};
 pub use profile::{PlatformProfile, TextureFormatOverride};
 pub use registry::{AssetRegistry, RegistryEntry};
 pub use uri::{resolve_assets_uri, AssetKey, AssetUriError};

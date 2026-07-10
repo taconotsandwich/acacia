@@ -2925,3 +2925,100 @@ fn runtime_manifest_omits_empty_native_plugins_table() {
     let round_tripped: RuntimeManifest = toml::from_str(&toml).unwrap();
     assert!(round_tripped.native_plugins.is_empty());
 }
+
+/// A packed world that instances an imported model by its `#`-fragment path must
+/// expand from the per-target import cache (`ctx.cache_dir/<profile>/<id>.bin`)
+/// rather than ENOENT on the fragment path.
+#[test]
+fn pack_nodes_expands_imported_model_fragment_instance() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    let subasset_id = AssetId::new();
+
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        r#"[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "World"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000030"
+name = "PlacedHero"
+order = 0
+dimension = "3d"
+instance = "assets/hero.glb#node.acacia"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#,
+    )
+    .unwrap();
+
+    // The importer would have cached the sub-asset's node file under the build's
+    // target profile (`desktop` for a Linux target).
+    let cache_path = project_dir
+        .join(".acacia-cache")
+        .join("desktop")
+        .join(format!("{subasset_id}.bin"));
+    std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &cache_path,
+        r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000a1"
+name = "Hero"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000b1"
+name = "Hero"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#,
+    )
+    .unwrap();
+
+    std::fs::write(
+        project_dir.join("assets.registry"),
+        format!(
+            "[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_pack_nodes(&ctx)
+        .expect("packing a world with an imported-model fragment instance must expand it");
+
+    let packed = ctx.build_dir.join("data").join("worlds").join("main.bin");
+    let bytes = std::fs::read(&packed).expect("the world should be packed");
+    let node_file = acacia_node::binary::read_binary(&bytes).expect("packed node file decodes");
+    assert!(
+        node_file
+            .nodes
+            .iter()
+            .any(|node| node.name == "PlacedHero" && node.instance.is_none()),
+        "the packed world carries the expanded instance root, not the unresolved fragment"
+    );
+}
