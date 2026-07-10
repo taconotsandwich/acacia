@@ -5,10 +5,7 @@ use acacia_engine_packages::BundleArtifact;
 use super::{
     cargo::binary_name,
     dotnet::copy_dotnet_bundle,
-    file_ops::{
-        copy_dir_contents, make_executable, remove_dir_if_exists, symlink_file_replace,
-        write_text_file,
-    },
+    file_ops::{copy_dir_contents, remove_dir_if_exists, symlink_file_replace, write_text_file},
 };
 
 fn stage_editor_package_manifest(resources_dir: &Path, manifest_path: &Path) -> Result<(), String> {
@@ -67,7 +64,18 @@ pub(super) fn stage_macos_acacia_bundle(
         .map_err(|err| format!("create {}: {err}", macos_dir.display()))?;
     std::fs::create_dir_all(&resources_dir)
         .map_err(|err| format!("create {}: {err}", resources_dir.display()))?;
-    symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher-bin"))?;
+    // The bundle's CFBundleExecutable (`acacia`) is the launcher binary itself,
+    // not a generated shell wrapper: a script main executable can never carry a
+    // hardened-runtime signature or be notarized. Staging the real Mach-O as the
+    // entry also drops the wrapper's hardcoded `cd "{dev root}"`, which pinned
+    // the app to the machine that built it. Everything the launcher and the
+    // editor it spawns need (the sibling `acacia-editor-shell`, the managed
+    // `Contents/lib/dotnet`, `Contents/Resources/samples`, and the editor
+    // package manifest) resolves relative to `std::env::current_exe()`, which on
+    // an app-bundle run reports the in-`.app` entry path, so no working-directory
+    // is assumed. `acacia-launcher` stays as a sibling alias for parity with the
+    // Linux `bin/acacia-launcher` layout.
+    symlink_file_replace(launcher_bin, &macos_dir.join("acacia"))?;
     symlink_file_replace(launcher_bin, &macos_dir.join("acacia-launcher"))?;
     symlink_file_replace(editor_bin, &macos_dir.join("acacia-editor-shell"))?;
     symlink_file_replace(editor_cli_bin, &macos_dir.join("acacia-editor"))?;
@@ -81,14 +89,7 @@ pub(super) fn stage_macos_acacia_bundle(
     stage_editor_package_manifest(&resources_dir, manifest_path)?;
     stage_sample_templates(root, &resources_dir)?;
     write_text_file(&app_dir.join("Contents/Info.plist"), BUNDLE_INFO_PLIST)?;
-    write_text_file(&app_dir.join("Contents/PkgInfo"), "APPL????\n")?;
-    let wrapper = format!(
-        "#!/usr/bin/env bash\nset -euo pipefail\ncd \"{}\"\nexec \"$(dirname \"${{BASH_SOURCE[0]}}\")/acacia-launcher-bin\"\n",
-        root.display()
-    );
-    let wrapper_path = macos_dir.join("acacia");
-    write_text_file(&wrapper_path, &wrapper)?;
-    make_executable(&wrapper_path)
+    write_text_file(&app_dir.join("Contents/PkgInfo"), "APPL????\n")
 }
 
 pub(super) fn stage_linux_acacia_bundle(

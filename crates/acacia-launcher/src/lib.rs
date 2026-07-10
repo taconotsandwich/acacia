@@ -1356,15 +1356,16 @@ mod tests {
 
     #[test]
     fn resolve_editor_executable_prefers_same_bundle_editor_binary() {
+        // In the unified `.app` the launcher binary itself is the bundle entry
+        // (`Contents/MacOS/acacia`, the CFBundleExecutable), so the editor shell
+        // resolves as its immediate sibling.
         let temp = tempfile::tempdir().unwrap();
         let macos_dir = temp.path().join("target/dev-app/acacia.app/Contents/MacOS");
-        let launcher = macos_dir.join("acacia-launcher-bin");
+        let launcher = macos_dir.join("acacia");
         let editor = macos_dir.join("acacia-editor-shell");
-        let wrapper = macos_dir.join("acacia");
         fs::create_dir_all(&macos_dir).unwrap();
         fs::write(&launcher, b"").unwrap();
         fs::write(&editor, b"").unwrap();
-        fs::write(&wrapper, b"").unwrap();
 
         let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
 

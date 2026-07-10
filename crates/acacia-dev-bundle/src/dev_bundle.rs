@@ -409,4 +409,100 @@ mod tests {
             ]
         );
     }
+
+    /// The staged macOS `.app` must use the launcher binary itself as its
+    /// `CFBundleExecutable` (`Contents/MacOS/acacia`), never a generated bash
+    /// wrapper: a script main executable cannot carry a hardened-runtime
+    /// signature and the old wrapper's hardcoded `cd "{dev root}"` pinned the
+    /// app to the build machine. The editor shell resolves as a sibling of the
+    /// entry, which is what the launcher's `current_exe`-relative resolution
+    /// relies on.
+    #[cfg(unix)]
+    #[test]
+    fn macos_bundle_entry_is_the_launcher_binary_not_a_wrapper_script() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let bin_dir = root.join("target/release");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        let launcher_bin = bin_dir.join("acacia-launcher");
+        let editor_bin = bin_dir.join("acacia-editor-shell");
+        let editor_cli_bin = bin_dir.join("acacia-editor");
+        let cli_bin = bin_dir.join("acacia");
+        std::fs::write(&launcher_bin, b"LAUNCHER-MACHO").unwrap();
+        std::fs::write(&editor_bin, b"EDITOR-SHELL").unwrap();
+        std::fs::write(&editor_cli_bin, b"EDITOR-CLI").unwrap();
+        std::fs::write(&cli_bin, b"CLI").unwrap();
+        std::fs::create_dir_all(root.join("samples")).unwrap();
+        let manifest_path = root.join("editor-package-build.json");
+        std::fs::write(&manifest_path, b"{}").unwrap();
+        let app_dir = root.join("target/dev-app/acacia.app");
+
+        stage_macos_acacia_bundle(
+            root,
+            &app_dir,
+            &launcher_bin,
+            &editor_bin,
+            &editor_cli_bin,
+            &cli_bin,
+            "Debug",
+            &manifest_path,
+            &[],
+        )
+        .unwrap();
+
+        let macos_dir = app_dir.join("Contents/MacOS");
+        let entry = macos_dir.join("acacia");
+
+        // The entry is the staged launcher binary (a real Mach-O reached via
+        // symlink), not a written script file.
+        let entry_meta = std::fs::symlink_metadata(&entry).unwrap();
+        assert!(
+            entry_meta.file_type().is_symlink(),
+            "the app entry must be staged as the launcher binary, not written as a script"
+        );
+        assert_eq!(std::fs::read_link(&entry).unwrap(), launcher_bin);
+        let entry_bytes = std::fs::read(&entry).unwrap();
+        assert_eq!(entry_bytes, b"LAUNCHER-MACHO");
+        assert!(
+            !entry_bytes.starts_with(b"#!"),
+            "the app entry must not be a shell script"
+        );
+
+        // The obsolete wrapper indirection target must be gone.
+        assert!(
+            !macos_dir.join("acacia-launcher-bin").exists(),
+            "the wrapper's `acacia-launcher-bin` exec target must no longer be staged"
+        );
+
+        // The editor shell, its CLI, the launcher alias, and the full CLI all
+        // resolve as siblings of the entry (exe-relative resolution).
+        assert_eq!(
+            std::fs::read_link(macos_dir.join("acacia-launcher")).unwrap(),
+            launcher_bin
+        );
+        assert_eq!(
+            std::fs::read_link(macos_dir.join("acacia-editor-shell")).unwrap(),
+            editor_bin
+        );
+        assert_eq!(
+            std::fs::read_link(macos_dir.join("acacia-editor")).unwrap(),
+            editor_cli_bin
+        );
+        assert_eq!(
+            std::fs::read_link(macos_dir.join("acacia-cli")).unwrap(),
+            cli_bin
+        );
+
+        // The manifest and samples land under Contents/Resources, where the
+        // launcher and editor resolve them relative to current_exe.
+        assert!(app_dir
+            .join("Contents/Resources/editor-package-build.json")
+            .is_file());
+        assert!(app_dir.join("Contents/Resources/samples").is_dir());
+
+        // CFBundleExecutable must name that entry.
+        let plist = std::fs::read_to_string(app_dir.join("Contents/Info.plist")).unwrap();
+        assert!(plist.contains("<key>CFBundleExecutable</key>"));
+        assert!(plist.contains("<string>acacia</string>"));
+    }
 }

@@ -84,19 +84,3 @@ pub(super) fn symlink_file_replace(source: &Path, dest: &Path) -> Result<(), Str
         .map(|_| ())
         .map_err(|err| format!("copy {} to {}: {err}", source.display(), dest.display()))
 }
-
-#[cfg(unix)]
-pub(super) fn make_executable(path: &Path) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt;
-    let mut permissions = fs::metadata(path)
-        .map_err(|err| format!("metadata {}: {err}", path.display()))?
-        .permissions();
-    permissions.set_mode(0o755);
-    fs::set_permissions(path, permissions)
-        .map_err(|err| format!("chmod +x {}: {err}", path.display()))
-}
-
-#[cfg(not(unix))]
-pub(super) fn make_executable(_path: &Path) -> Result<(), String> {
-    Ok(())
-}

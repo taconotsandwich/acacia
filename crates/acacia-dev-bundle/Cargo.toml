@@ -6,3 +6,6 @@ edition = "2021"
 [dependencies]
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = { workspace = true }
