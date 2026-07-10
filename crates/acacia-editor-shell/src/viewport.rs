@@ -78,6 +78,9 @@ mod transforms;
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 #[path = "viewport/ui_debug.rs"]
 mod ui_debug;
+#[cfg(feature = "editor-package-acacia-ui")]
+#[path = "viewport/ui_hit_test.rs"]
+mod ui_hit_test;
 #[path = "viewport/world_hydration.rs"]
 mod world_hydration;
 #[path = "viewport/world_loading.rs"]

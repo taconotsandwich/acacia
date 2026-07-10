@@ -336,6 +336,8 @@ pub(super) fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, wi
     );
     #[cfg(feature = "editor-package-acacia-ui")]
     forward1!(on_rename_ui_element, invoke_rename_ui_element, value);
+    #[cfg(feature = "editor-package-acacia-ui")]
+    forward2!(on_preview_pick_element, invoke_preview_pick_element, nx, ny);
     forward1!(on_set_inspector_locked, invoke_set_inspector_locked, locked);
     forward1!(on_set_inspector_debug, invoke_set_inspector_debug, debug);
     forward1!(
