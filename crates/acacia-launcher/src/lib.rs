@@ -645,11 +645,17 @@ pub fn launch_project(
     store.ensure_dirs()?;
     let stdout = open_launch_log(&plan.log_path)?;
     let stderr = stdout.try_clone()?;
-    let child = Command::new(&plan.executable)
+    let mut command = Command::new(&plan.executable);
+    command
         .env("ACACIA_EDITOR_PROJECT", &plan.project_path)
         .stdout(Stdio::from(stdout))
-        .stderr(Stdio::from(stderr))
-        .spawn()?;
+        .stderr(Stdio::from(stderr));
+    if std::env::var_os("ACACIA_EDITOR_DOTNET_DIR").is_none() {
+        if let Some(dotnet_dir) = bundled_editor_dotnet_dir(&plan.executable) {
+            command.env("ACACIA_EDITOR_DOTNET_DIR", dotnet_dir);
+        }
+    }
+    let child = command.spawn()?;
 
     config.active_sessions.push(EditorSession {
         project_path: plan.project_path.clone(),
@@ -799,6 +805,27 @@ fn resolve_editor_executable_from_launcher_path(
 
 fn editor_binary_name() -> &'static str {
     "acacia-editor-shell"
+}
+
+fn bundled_editor_dotnet_dir(editor_executable: &Path) -> Option<PathBuf> {
+    let executable_dir = editor_executable.parent()?;
+    let candidate = if executable_dir.file_name() == Some(std::ffi::OsStr::new("MacOS")) {
+        let contents_dir = executable_dir.parent()?;
+        if contents_dir.file_name() != Some(std::ffi::OsStr::new("Contents"))
+            || contents_dir.parent()?.extension() != Some(std::ffi::OsStr::new("app"))
+        {
+            return None;
+        }
+        contents_dir.join("lib/dotnet")
+    } else if executable_dir.file_name() == Some(std::ffi::OsStr::new("bin")) {
+        executable_dir.parent()?.join("lib/dotnet")
+    } else {
+        return None;
+    };
+
+    (candidate.join("Acacia.Editor.dll").is_file()
+        && candidate.join("Acacia.Editor.runtimeconfig.json").is_file())
+    .then_some(candidate)
 }
 
 pub fn delete_project<T: Trash>(
@@ -1370,6 +1397,34 @@ mod tests {
         let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
 
         assert_eq!(resolved, editor);
+    }
+
+    #[test]
+    fn bundled_editor_dotnet_dir_tracks_macos_and_linux_layouts() {
+        let temp = tempfile::tempdir().unwrap();
+        let macos_editor = temp
+            .path()
+            .join("Acacia.app/Contents/MacOS/acacia-editor-shell");
+        let macos_dotnet = temp.path().join("Acacia.app/Contents/lib/dotnet");
+        fs::create_dir_all(macos_editor.parent().unwrap()).unwrap();
+        fs::create_dir_all(&macos_dotnet).unwrap();
+        fs::write(macos_dotnet.join("Acacia.Editor.dll"), b"").unwrap();
+        fs::write(macos_dotnet.join("Acacia.Editor.runtimeconfig.json"), b"{}").unwrap();
+
+        assert_eq!(bundled_editor_dotnet_dir(&macos_editor), Some(macos_dotnet));
+
+        let linux_editor = temp.path().join("acacia-ubuntu/bin/acacia-editor-shell");
+        let linux_dotnet = temp.path().join("acacia-ubuntu/lib/dotnet");
+        fs::create_dir_all(linux_editor.parent().unwrap()).unwrap();
+        fs::create_dir_all(&linux_dotnet).unwrap();
+        fs::write(linux_dotnet.join("Acacia.Editor.dll"), b"").unwrap();
+        fs::write(linux_dotnet.join("Acacia.Editor.runtimeconfig.json"), b"{}").unwrap();
+
+        assert_eq!(bundled_editor_dotnet_dir(&linux_editor), Some(linux_dotnet));
+        assert_eq!(
+            bundled_editor_dotnet_dir(&temp.path().join("target/debug/acacia-editor-shell")),
+            None
+        );
     }
 
     #[test]
