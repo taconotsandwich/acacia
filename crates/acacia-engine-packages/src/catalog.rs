@@ -193,8 +193,17 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
 /// Crate names permitted to be listed in more than one engine package's
 /// `crates` ownership list. Kept to genuinely shared-domain crates (e.g. a
 /// mesh crate consumed by both the 2D and 3D render packages).
-pub(crate) const ALLOWED_SHARED_CRATES: &[&str] =
-    &["acacia-mesh", "acacia-vfx", "acacia-navigation"];
+pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &[
+    "acacia-mesh",
+    "acacia-vfx",
+    "acacia-navigation",
+    // The 3D model-import infrastructure (owned by acacia-render3d) links the
+    // acacia-animation crate unconditionally for the shared model IR's skeleton
+    // and clip types, so render3d co-owns it alongside the animation package.
+    // Whether the FBX/glTF importers actually run is gated separately by the
+    // importer registry, not by crate ownership.
+    "acacia-animation",
+];
 
 fn validate_raw_catalog(packages: &[RawEnginePackageSpec]) {
     let mut ids = HashSet::new();
