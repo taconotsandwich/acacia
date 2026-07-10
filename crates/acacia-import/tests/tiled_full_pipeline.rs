@@ -162,11 +162,23 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
         node_path.display()
     );
 
-    // Parse via the canonical NodeFile type — the same path acacia-node uses
-    // at runtime to load scenes. If this fails, the importer's emitted format
-    // has drifted from what the loader expects.
+    // Parse and validate through the strict v1 path node loading and
+    // node-instance expansion apply (`parse_node_file` plus
+    // `resolve_typed_node_dimensions`, which requires the `dimension` key on
+    // every node). A lenient `toml::from_str` here once masked emitted nodes
+    // with no `dimension` key.
     let node_text = fs::read_to_string(&node_path).expect("read .node file");
-    let node_file: NodeFile = toml::from_str(&node_text).expect("NodeFile parses emitted TOML");
+    let node_file: NodeFile =
+        acacia_node::parse_node_file(&node_text).expect("NodeFile parses emitted TOML");
+    let dimensions = acacia_node::load::resolve_typed_node_dimensions(&node_file)
+        .expect("emitted node file passes strict v1 dimension validation");
+    assert!(
+        node_file
+            .nodes
+            .iter()
+            .all(|node| dimensions[&node.id] == acacia_node::NodeDimension::D2),
+        "every node the tiled map importer produces is 2D content"
+    );
 
     assert_eq!(
         node_file.header.format_version, 1,

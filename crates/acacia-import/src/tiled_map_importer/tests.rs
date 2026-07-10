@@ -140,7 +140,9 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
         .unwrap();
     let node_bytes = fs::read(&node_output.output_path).expect("read node file");
     let node_text = String::from_utf8(node_bytes).expect("utf8");
-    let node_file: NodeFile = toml::from_str(&node_text).expect("parse node toml");
+    let node_file: NodeFile = acacia_node::parse_node_file(&node_text).expect("parse node toml");
+    acacia_node::load::resolve_typed_node_dimensions(&node_file)
+        .expect("emitted node file passes strict v1 dimension validation");
 
     // 1 root + 2 tile layer children = 3 nodes
     assert_eq!(
@@ -258,7 +260,9 @@ fn tmx_object_layer_emits_collider_nodes() {
         .find(|o| o.type_name == "Node")
         .unwrap();
     let node_text = String::from_utf8(fs::read(&node_output.output_path).unwrap()).unwrap();
-    let node_file: NodeFile = toml::from_str(&node_text).expect("parse node toml");
+    let node_file: NodeFile = acacia_node::parse_node_file(&node_text).expect("parse node toml");
+    acacia_node::load::resolve_typed_node_dimensions(&node_file)
+        .expect("emitted node file passes strict v1 dimension validation");
 
     // 1 root + 1 tile layer + 3 object nodes = 5
     assert_eq!(node_file.nodes.len(), 5, "expected 5 nodes");
@@ -561,7 +565,9 @@ fn external_tileset_ref_records_input_dependency_for_tsj() {
         .find(|o| o.type_name == "Node")
         .unwrap();
     let node_text = String::from_utf8(fs::read(&node_output.output_path).unwrap()).unwrap();
-    let node_file: NodeFile = toml::from_str(&node_text).expect("parse node toml");
+    let node_file: NodeFile = acacia_node::parse_node_file(&node_text).expect("parse node toml");
+    acacia_node::load::resolve_typed_node_dimensions(&node_file)
+        .expect("emitted node file passes strict v1 dimension validation");
 
     // No Tilemap child node should be emitted, because the only tileset
     // is external/unresolved and so contributes no per-tileset slice.
@@ -867,7 +873,9 @@ fn ellipse_with_subpixel_rounding_still_becomes_circle() {
         .find(|o| o.type_name == "Node")
         .unwrap();
     let node_text = String::from_utf8(fs::read(&node_output.output_path).unwrap()).unwrap();
-    let node_file: NodeFile = toml::from_str(&node_text).expect("parse node toml");
+    let node_file: NodeFile = acacia_node::parse_node_file(&node_text).expect("parse node toml");
+    acacia_node::load::resolve_typed_node_dimensions(&node_file)
+        .expect("emitted node file passes strict v1 dimension validation");
 
     let coin_node = node_file
         .nodes
@@ -1210,7 +1218,9 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
         .find(|o| o.type_name == "Node")
         .expect("Node output");
     let node_text = String::from_utf8(fs::read(&node_output.output_path).unwrap()).unwrap();
-    let node_file: NodeFile = toml::from_str(&node_text).expect("parse node toml");
+    let node_file: NodeFile = acacia_node::parse_node_file(&node_text).expect("parse node toml");
+    acacia_node::load::resolve_typed_node_dimensions(&node_file)
+        .expect("emitted node file passes strict v1 dimension validation");
 
     let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap")
         .unwrap()
