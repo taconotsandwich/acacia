@@ -668,6 +668,7 @@ dependencies = [
  "acacia-asset",
  "acacia-core",
  "acacia-fbx",
+ "acacia-gltf",
  "acacia-import",
  "acacia-loader",
  "acacia-project",

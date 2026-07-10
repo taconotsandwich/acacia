@@ -1,3 +1,17 @@
+//! Standalone `import-model` CLI subcommand.
+//!
+//! Stages an *external* model source (a `.fbx`, `.gltf`, `.glb`, or `.obj` file
+//! living outside the project) plus everything it references into the project's
+//! `assets/imported/` directory, rewrites the import-settings sidecar so the
+//! staged texture paths resolve, then triggers import.
+//!
+//! The staging core is format-agnostic: each format crate's shared discovery
+//! (`fbx_model_input_files` / `gltf_model_input_files` / `obj_model_input_files`)
+//! surfaces the external files the importer reads (buffers, material libraries,
+//! textures); those plus any `*_texture` reference in the settings sidecar are
+//! copied next to the staged source, and the `[textures]` map is rewritten to
+//! point the model's original references at the staged copies.
+
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::str::FromStr;
@@ -8,6 +22,63 @@ use acacia_project::manifest::ProjectManifest;
 
 use crate::error::ImportCliError as CliError;
 
+/// A model source format `import-model` can stage. Selects the sidecar
+/// extension and the format crate's discovery entry point.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ModelFormat {
+    Fbx,
+    Gltf,
+    Glb,
+    Obj,
+}
+
+impl ModelFormat {
+    fn from_path(path: &Path) -> Option<Self> {
+        let ext = path.extension().and_then(|ext| ext.to_str())?;
+        Some(match ext.to_ascii_lowercase().as_str() {
+            "fbx" => Self::Fbx,
+            "gltf" => Self::Gltf,
+            "glb" => Self::Glb,
+            "obj" => Self::Obj,
+            _ => return None,
+        })
+    }
+
+    /// The import-settings sidecar path for a source in this format
+    /// (`.fbximport` / `.gltfimport` / `.objimport`).
+    fn sidecar_path(self, source: &Path) -> PathBuf {
+        match self {
+            Self::Fbx => acacia_fbx::fbx_import_settings_path(source),
+            Self::Obj => acacia_fbx::obj_import_settings_path(source),
+            Self::Gltf | Self::Glb => acacia_gltf::gltf_import_settings_path(source),
+        }
+    }
+
+    /// The external files this source references (buffers, material libraries,
+    /// textures), resolved to filesystem paths via the format crate's shared
+    /// discovery so the CLI never re-derives what the importer already reads.
+    /// The sidecar the discovery also lists is dropped here: it is staged
+    /// separately, next to the source.
+    fn referenced_files(self, source: &Path) -> Vec<PathBuf> {
+        let sidecar = self.sidecar_path(source);
+        let inputs = match self {
+            Self::Fbx => acacia_fbx::fbx_model_input_files(source),
+            Self::Obj => acacia_fbx::obj_model_input_files(source),
+            Self::Gltf | Self::Glb => acacia_gltf::gltf_model_input_files(source),
+        };
+        inputs.into_iter().filter(|path| path != &sidecar).collect()
+    }
+}
+
+/// A single referenced external file: the reference string as the model names it
+/// (used for the staged destination and the `[textures]` remap key) paired with
+/// the filesystem path to copy from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ModelReference {
+    reference: String,
+    source_path: PathBuf,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StagedSidecar {
     pub reference: String,
@@ -16,7 +87,7 @@ pub struct StagedSidecar {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ImportFbxReport {
+pub struct ImportModelReport {
     pub source_path: PathBuf,
     pub staged_path: PathBuf,
     pub asset_id: AssetId,
@@ -26,15 +97,18 @@ pub struct ImportFbxReport {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StagedFbx {
+pub struct StagedModel {
     pub source_path: PathBuf,
     pub staged_path: PathBuf,
     pub staged_sidecars: Vec<StagedSidecar>,
     pub missing_sidecars: Vec<String>,
 }
 
-pub fn cmd_import_fbx(project_dir: &Path, source_path: &Path) -> Result<ImportFbxReport, CliError> {
-    let staged = stage_external_fbx(project_dir, source_path)?;
+pub fn cmd_import_model(
+    project_dir: &Path,
+    source_path: &Path,
+) -> Result<ImportModelReport, CliError> {
+    let staged = stage_external_model(project_dir, source_path)?;
     let asset_dir = project_dir.join("assets");
     let cache_dir = project_dir.join(".acacia-cache");
     let manifest = ProjectManifest::load(project_dir)?;
@@ -49,7 +123,7 @@ pub fn cmd_import_fbx(project_dir: &Path, source_path: &Path) -> Result<ImportFb
     let mut imported_sidecar_ids = Vec::new();
     let mut imported_textures = BTreeMap::new();
     for sidecar in &staged.staged_sidecars {
-        if supported_sidecar_extension(&sidecar.staged_path) {
+        if supported_texture_extension(&sidecar.staged_path) {
             let asset_id = pipeline.import_file_force(&sidecar.staged_path)?;
             imported_sidecar_ids.push(asset_id);
             let staged_reference = sidecar
@@ -61,11 +135,11 @@ pub fn cmd_import_fbx(project_dir: &Path, source_path: &Path) -> Result<ImportFb
             imported_textures.insert(sidecar.reference.clone(), staged_reference);
         }
     }
-    write_fbx_import_settings(&staged.staged_path, &imported_textures)?;
+    write_model_import_settings(&staged.staged_path, &imported_textures)?;
     let asset_id = pipeline.import_file_force(&staged.staged_path)?;
     pipeline.save_state()?;
 
-    Ok(ImportFbxReport {
+    Ok(ImportModelReport {
         source_path: staged.source_path,
         staged_path: staged.staged_path,
         asset_id,
@@ -75,55 +149,77 @@ pub fn cmd_import_fbx(project_dir: &Path, source_path: &Path) -> Result<ImportFb
     })
 }
 
-pub fn stage_external_fbx(project_dir: &Path, source_path: &Path) -> Result<StagedFbx, CliError> {
-    if !source_path.exists() {
-        return Err(CliError::Other(format!(
-            "FBX source does not exist: {}",
-            source_path.display()
-        )));
-    }
-    if !source_path
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("fbx"))
-    {
-        return Err(CliError::Other(format!(
-            "expected a .fbx file: {}",
-            source_path.display()
-        )));
-    }
-
-    let source_path = source_path.canonicalize()?;
-    let mut references = acacia_fbx::referenced_external_files(&source_path)?;
-    references.extend(fbx_import_settings_texture_references(
-        &fbx_import_settings_path_for(&source_path),
-    )?);
-    references.sort();
-    references.dedup();
-    stage_external_fbx_with_references(project_dir, &source_path, &references)
-}
-
-fn stage_external_fbx_with_references(
+pub fn stage_external_model(
     project_dir: &Path,
     source_path: &Path,
-    references: &[String],
-) -> Result<StagedFbx, CliError> {
-    let source_dir = source_path.parent().ok_or_else(|| {
+) -> Result<StagedModel, CliError> {
+    if !source_path.exists() {
+        return Err(CliError::Other(format!(
+            "model source does not exist: {}",
+            source_path.display()
+        )));
+    }
+    let format = ModelFormat::from_path(source_path).ok_or_else(|| {
         CliError::Other(format!(
-            "FBX source has no parent directory: {}",
+            "expected a .fbx, .gltf, .glb, or .obj file: {}",
             source_path.display()
         ))
     })?;
+
+    let source_path = source_path.canonicalize()?;
+    let source_dir = source_path.parent().ok_or_else(|| {
+        CliError::Other(format!(
+            "model source has no parent directory: {}",
+            source_path.display()
+        ))
+    })?;
+
+    let mut references = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    // Format-native references carry a resolved source path, so out-of-tree
+    // (absolute / `..`) files stage from their real location rather than being
+    // re-resolved against the source directory.
+    for file in format.referenced_files(&source_path) {
+        let reference = reference_for(source_dir, &file);
+        if !reference.is_empty() && seen.insert(reference.clone()) {
+            references.push(ModelReference {
+                reference,
+                source_path: file,
+            });
+        }
+    }
+    // Settings-sidecar `*_texture` references may name textures the model itself
+    // does not (material overrides), so union them in, resolved against the
+    // source directory.
+    for reference in model_import_settings_texture_references(&format.sidecar_path(&source_path))? {
+        if seen.insert(reference.clone()) {
+            let source = source_sidecar_path(source_dir, &reference);
+            references.push(ModelReference {
+                reference,
+                source_path: source,
+            });
+        }
+    }
+
+    stage_external_model_with_references(project_dir, format, &source_path, &references)
+}
+
+fn stage_external_model_with_references(
+    project_dir: &Path,
+    format: ModelFormat,
+    source_path: &Path,
+    references: &[ModelReference],
+) -> Result<StagedModel, CliError> {
     let source_name = source_path.file_name().ok_or_else(|| {
         CliError::Other(format!(
-            "FBX source has no file name: {}",
+            "model source has no file name: {}",
             source_path.display()
         ))
     })?;
     let stem = source_path
         .file_stem()
         .and_then(|stem| stem.to_str())
-        .unwrap_or("fbx");
+        .unwrap_or("model");
     let stage_dir = project_dir
         .join("assets")
         .join("imported")
@@ -132,41 +228,56 @@ fn stage_external_fbx_with_references(
 
     let staged_path = stage_dir.join(source_name);
     copy_if_different(source_path, &staged_path)?;
-    let source_settings = fbx_import_settings_path_for(source_path);
+    let source_settings = format.sidecar_path(source_path);
     if source_settings.exists() {
-        let staged_settings = fbx_import_settings_path_for(&staged_path);
+        let staged_settings = format.sidecar_path(&staged_path);
         copy_if_different(&source_settings, &staged_settings)?;
     }
 
     let mut staged_sidecars = Vec::new();
     let mut missing_sidecars = Vec::new();
-    for reference in references {
-        let normalized = reference.replace('\\', "/");
-        let candidate = source_sidecar_path(source_dir, &normalized);
+    for ModelReference {
+        reference,
+        source_path: candidate,
+    } in references
+    {
         if !candidate.exists() {
-            missing_sidecars.push(normalized);
+            missing_sidecars.push(reference.clone());
             continue;
         }
 
-        let destination = sidecar_destination_path(&stage_dir, &normalized, &candidate)?;
+        let destination = sidecar_destination_path(&stage_dir, reference, candidate)?;
         if let Some(parent) = destination.parent() {
             std::fs::create_dir_all(parent)?;
         }
         let canonical_candidate = candidate.canonicalize()?;
         copy_if_different(&canonical_candidate, &destination)?;
         staged_sidecars.push(StagedSidecar {
-            reference: normalized,
+            reference: reference.clone(),
             source_path: canonical_candidate,
             staged_path: destination,
         });
     }
 
-    Ok(StagedFbx {
+    Ok(StagedModel {
         source_path: source_path.to_path_buf(),
         staged_path,
         staged_sidecars,
         missing_sidecars,
     })
+}
+
+/// Reconstruct the source-relative reference string for a discovered file, as
+/// the model names it, so it round-trips through the staged destination and the
+/// `[textures]` remap. Files outside the source directory fall back to their
+/// bare file name, which the importer's file-name texture fallback resolves.
+fn reference_for(source_dir: &Path, file: &Path) -> String {
+    if let Ok(relative) = file.strip_prefix(source_dir) {
+        return relative.to_string_lossy().replace('\\', "/");
+    }
+    file.file_name()
+        .map(|name| name.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_default()
 }
 
 fn sanitize_import_folder(stem: &str) -> String {
@@ -180,7 +291,7 @@ fn sanitize_import_folder(stem: &str) -> String {
     }
     let out = out.trim_matches(['.', '_', '-']);
     if out.is_empty() {
-        "fbx".to_string()
+        "model".to_string()
     } else {
         out.to_string()
     }
@@ -243,11 +354,7 @@ fn copy_if_different(source: &Path, destination: &Path) -> Result<(), CliError> 
     Ok(())
 }
 
-fn fbx_import_settings_path_for(path: &Path) -> PathBuf {
-    path.with_extension("fbximport")
-}
-
-fn supported_sidecar_extension(path: &Path) -> bool {
+fn supported_texture_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
         .map(|ext| {
@@ -269,25 +376,25 @@ fn supported_sidecar_extension(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-fn fbx_import_settings_texture_references(path: &Path) -> Result<Vec<String>, CliError> {
+fn model_import_settings_texture_references(path: &Path) -> Result<Vec<String>, CliError> {
     if !path.exists() {
         return Ok(Vec::new());
     }
     let text = std::fs::read_to_string(path)?;
     let root = toml::from_str::<toml::Value>(&text).map_err(|err| {
         CliError::Other(format!(
-            "failed to parse FBX import settings {}: {err}",
+            "failed to parse model import settings {}: {err}",
             path.display()
         ))
     })?;
     let mut references = Vec::new();
-    collect_fbx_import_settings_texture_references(&root, &mut references);
+    collect_model_import_settings_texture_references(&root, &mut references);
     references.sort();
     references.dedup();
     Ok(references)
 }
 
-fn collect_fbx_import_settings_texture_references(value: &toml::Value, out: &mut Vec<String>) {
+fn collect_model_import_settings_texture_references(value: &toml::Value, out: &mut Vec<String>) {
     let Some(table) = value.as_table() else {
         return;
     };
@@ -298,7 +405,7 @@ fn collect_fbx_import_settings_texture_references(value: &toml::Value, out: &mut
                     push_external_texture_reference(out, reference);
                 }
             }
-            toml::Value::Table(_) => collect_fbx_import_settings_texture_references(value, out),
+            toml::Value::Table(_) => collect_model_import_settings_texture_references(value, out),
             _ => {}
         }
     }
@@ -316,17 +423,23 @@ fn push_external_texture_reference(out: &mut Vec<String>, reference: &str) {
     out.push(reference.replace('\\', "/"));
 }
 
-fn write_fbx_import_settings(
-    staged_fbx_path: &Path,
+fn write_model_import_settings(
+    staged_model_path: &Path,
     textures: &BTreeMap<String, String>,
 ) -> Result<(), CliError> {
-    let path = fbx_import_settings_path_for(staged_fbx_path);
+    let format = ModelFormat::from_path(staged_model_path).ok_or_else(|| {
+        CliError::Other(format!(
+            "cannot determine model format for staged path: {}",
+            staged_model_path.display()
+        ))
+    })?;
+    let path = format.sidecar_path(staged_model_path);
     let mut root = if path.exists() {
         let existing = std::fs::read_to_string(&path)?;
         toml::from_str::<toml::Value>(&existing)
             .map_err(|err| {
                 CliError::Other(format!(
-                    "failed to parse existing FBX import settings {}: {err}",
+                    "failed to parse existing model import settings {}: {err}",
                     path.display()
                 ))
             })?
@@ -350,7 +463,7 @@ fn write_fbx_import_settings(
     root.insert("textures".to_string(), toml::Value::Table(texture_table));
 
     let text = toml::to_string_pretty(&toml::Value::Table(root))
-        .map_err(|err| CliError::Other(format!("failed to write FBX import settings: {err}")))?;
+        .map_err(|err| CliError::Other(format!("failed to write model import settings: {err}")))?;
     std::fs::write(path, text)?;
     Ok(())
 }
@@ -359,8 +472,15 @@ fn write_fbx_import_settings(
 mod tests {
     use super::*;
 
+    fn model_reference(reference: &str, source: &Path) -> ModelReference {
+        ModelReference {
+            reference: reference.to_string(),
+            source_path: source.to_path_buf(),
+        }
+    }
+
     #[test]
-    fn stage_external_fbx_with_references_copies_source_and_sidecars() {
+    fn stage_external_model_with_references_copies_source_and_sidecars() {
         let external = tempfile::tempdir().expect("external tempdir");
         let project = tempfile::tempdir().expect("project tempdir");
         let source = external.path().join("Hero Model.fbx");
@@ -370,12 +490,23 @@ mod tests {
         std::fs::write(&source, b"fbx").expect("write fbx");
         std::fs::write(&texture, b"png").expect("write texture");
 
-        let staged = stage_external_fbx_with_references(
+        let source = source.canonicalize().expect("source canonical");
+        let source_dir = source.parent().unwrap();
+        let references = vec![
+            model_reference(
+                "textures/albedo.png",
+                &source_dir.join("textures/albedo.png"),
+            ),
+            model_reference("missing.png", &source_dir.join("missing.png")),
+        ];
+
+        let staged = stage_external_model_with_references(
             project.path(),
-            &source.canonicalize().expect("source canonical"),
-            &["textures/albedo.png".to_string(), "missing.png".to_string()],
+            ModelFormat::Fbx,
+            &source,
+            &references,
         )
-        .expect("stage fbx");
+        .expect("stage model");
 
         assert!(staged.staged_path.exists());
         assert!(staged
@@ -390,19 +521,19 @@ mod tests {
     }
 
     #[test]
-    fn stage_external_fbx_rejects_non_fbx_path() {
+    fn stage_external_model_rejects_unsupported_extension() {
         let external = tempfile::tempdir().expect("external tempdir");
         let project = tempfile::tempdir().expect("project tempdir");
         let source = external.path().join("image.png");
         std::fs::write(&source, b"png").expect("write source");
 
-        let result = stage_external_fbx(project.path(), &source);
+        let result = stage_external_model(project.path(), &source);
 
         assert!(result.is_err());
     }
 
     #[test]
-    fn write_fbx_import_settings_uses_stable_texture_paths() {
+    fn write_model_import_settings_uses_stable_texture_paths() {
         let project = tempfile::tempdir().expect("project tempdir");
         let staged = project.path().join("assets/imported/Hero/Hero.fbx");
         std::fs::create_dir_all(staged.parent().unwrap()).expect("stage dir");
@@ -414,7 +545,7 @@ mod tests {
             "imported/Hero/textures/albedo.png".to_string(),
         );
 
-        write_fbx_import_settings(&staged, &textures).expect("write settings");
+        write_model_import_settings(&staged, &textures).expect("write settings");
 
         let text = std::fs::read_to_string(staged.with_extension("fbximport")).unwrap();
         assert!(text.contains("textures/albedo.png"));
@@ -423,7 +554,26 @@ mod tests {
     }
 
     #[test]
-    fn fbx_import_settings_texture_references_collects_material_paths() {
+    fn write_model_import_settings_targets_the_gltf_sidecar() {
+        let project = tempfile::tempdir().expect("project tempdir");
+        let staged = project.path().join("assets/imported/scene/scene.gltf");
+        std::fs::create_dir_all(staged.parent().unwrap()).expect("stage dir");
+        std::fs::write(&staged, b"{}").expect("gltf");
+
+        let mut textures = BTreeMap::new();
+        textures.insert(
+            "textures/wood.png".to_string(),
+            "imported/scene/textures/wood.png".to_string(),
+        );
+
+        write_model_import_settings(&staged, &textures).expect("write settings");
+
+        assert!(staged.with_extension("gltfimport").exists());
+        assert!(!staged.with_extension("fbximport").exists());
+    }
+
+    #[test]
+    fn model_import_settings_texture_references_collects_material_paths() {
         let external = tempfile::tempdir().expect("external tempdir");
         let settings = external.path().join("Hero.fbximport");
         std::fs::write(
@@ -440,7 +590,7 @@ albedo_texture = "textures/hair.png"
         )
         .expect("write settings");
 
-        let references = fbx_import_settings_texture_references(&settings).expect("references");
+        let references = model_import_settings_texture_references(&settings).expect("references");
 
         assert_eq!(
             references,
@@ -458,7 +608,7 @@ albedo_texture = "textures/hair.png"
         let project = tempfile::tempdir().expect("project tempdir");
 
         let report =
-            cmd_import_fbx(project.path(), Path::new(&source)).expect("import external fbx");
+            cmd_import_model(project.path(), Path::new(&source)).expect("import external fbx");
 
         assert!(report.staged_path.exists());
         assert!(
@@ -481,7 +631,7 @@ albedo_texture = "textures/hair.png"
         let project = tempfile::tempdir().expect("project tempdir");
         let source = prepare_lapwing_dogfood_source(work.path());
 
-        let report = cmd_import_fbx(project.path(), &source.join("Lapwing.fbx"))
+        let report = cmd_import_model(project.path(), &source.join("Lapwing.fbx"))
             .expect("import lapwing dogfood source");
         assert_eq!(report.staged_sidecars.len(), 5);
         assert_eq!(report.imported_sidecar_ids.len(), 5);
@@ -495,7 +645,7 @@ albedo_texture = "textures/hair.png"
 
         let registry_before =
             std::fs::read_to_string(project.path().join("assets.registry")).expect("registry");
-        let second = cmd_import_fbx(project.path(), &source.join("Lapwing.fbx"))
+        let second = cmd_import_model(project.path(), &source.join("Lapwing.fbx"))
             .expect("second import should be stable");
         assert_eq!(second.asset_id, report.asset_id);
         let registry_after =

@@ -13,7 +13,7 @@ use acacia_cli::pkg;
 #[cfg(feature = "editor")]
 use acacia_editor_cli::{cmd_editor, EditorAction};
 #[cfg(feature = "import")]
-use acacia_import_cli::{cmd_import, cmd_import_fbx};
+use acacia_import_cli::{cmd_import, cmd_import_model};
 #[cfg(feature = "run")]
 use acacia_run::cmd_run;
 
@@ -136,10 +136,11 @@ enum Commands {
         project: PathBuf,
     },
 
-    /// Import an external FBX file into this project's assets/imported folder.
+    /// Import an external model file (.fbx, .gltf, .glb, .obj) into this
+    /// project's assets/imported folder, staging everything it references.
     #[cfg(feature = "import")]
-    ImportFbx {
-        /// Path to an external .fbx source file.
+    ImportModel {
+        /// Path to an external .fbx, .gltf, .glb, or .obj source file.
         path: PathBuf,
 
         /// Path to the project directory.
@@ -361,10 +362,10 @@ fn main() {
         Commands::Import { project, profile } => cmd_import(&project, &profile).map_err(Into::into),
 
         #[cfg(feature = "import")]
-        Commands::ImportFbx { path, project } => cmd_import_fbx(&project, &path)
+        Commands::ImportModel { path, project } => cmd_import_model(&project, &path)
             .map_err(Into::into)
             .map(|report| {
-                eprintln!("imported FBX: {}", report.staged_path.display());
+                eprintln!("imported model: {}", report.staged_path.display());
                 eprintln!("  asset id: {}", report.asset_id);
                 if !report.staged_sidecars.is_empty() {
                     eprintln!("  staged {} sidecar(s)", report.staged_sidecars.len());
@@ -411,5 +412,24 @@ fn main() {
     if let Err(e) = result {
         eprintln!("error: {e}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(all(test, feature = "import"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn import_model_subcommand_parses() {
+        let cli = Cli::try_parse_from(["acacia", "import-model", "model.fbx"])
+            .expect("import-model should parse");
+        assert!(matches!(cli.command, Commands::ImportModel { .. }));
+    }
+
+    #[test]
+    fn import_fbx_subcommand_is_gone() {
+        // The old `import-fbx` name was folded into `import-model` (no alias), so
+        // it must no longer parse as a known subcommand.
+        assert!(Cli::try_parse_from(["acacia", "import-fbx", "model.fbx"]).is_err());
     }
 }
