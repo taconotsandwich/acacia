@@ -23,7 +23,9 @@ use acacia_physics3d::{
     Physics3DConfig, PhysicsBackend3D, Rigidbody3D, TriggerEvent3D, TriggerEventKind3D,
 };
 
-use crate::conversions::{isometry_from_rapier, isometry_to_rapier, vec3_to_rapier};
+use crate::conversions::{
+    isometry_from_rapier, isometry_to_rapier, quat_to_rapier, vec3_from_rapier, vec3_to_rapier,
+};
 
 mod events;
 mod query;
@@ -533,22 +535,22 @@ impl PhysicsBackend3D for RapierBackend3D {
     }
 
     fn get_velocity(&self, entity: Entity) -> Option<Vec3> {
-        self.get_body(entity).map(|b| b.linvel())
+        self.get_body(entity).map(|b| vec3_from_rapier(b.linvel()))
     }
 
     fn get_angular_velocity(&self, entity: Entity) -> Option<Vec3> {
-        self.get_body(entity).map(|b| b.angvel())
+        self.get_body(entity).map(|b| vec3_from_rapier(b.angvel()))
     }
 
     fn set_velocity(&mut self, entity: Entity, velocity: Vec3) {
         if let Some(body) = self.get_body_mut(entity) {
-            body.set_linvel(velocity, true);
+            body.set_linvel(vec3_to_rapier(velocity), true);
         }
     }
 
     fn set_angular_velocity(&mut self, entity: Entity, angular_velocity: Vec3) {
         if let Some(body) = self.get_body_mut(entity) {
-            body.set_angvel(angular_velocity, true);
+            body.set_angvel(vec3_to_rapier(angular_velocity), true);
         }
     }
 
@@ -583,7 +585,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         if let Some(body) = self.get_body_mut(entity) {
             if body.is_kinematic() {
                 let mut pos = *body.next_position();
-                pos.translation = target;
+                pos.translation = vec3_to_rapier(target);
                 body.set_next_kinematic_position(pos);
             }
         }
@@ -593,7 +595,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         if let Some(body) = self.get_body_mut(entity) {
             if body.is_kinematic() {
                 let mut pos = *body.next_position();
-                pos.rotation = target;
+                pos.rotation = quat_to_rapier(target);
                 body.set_next_kinematic_position(pos);
             }
         }
@@ -2368,7 +2370,7 @@ mod tests {
 
         let body = world.get_body(entity).unwrap();
         let next = body.next_position();
-        assert_eq!(next.translation, target_position);
+        assert_eq!(vec3_from_rapier(next.translation), target_position);
         assert!(
             (next.rotation.x - target_rotation.x).abs() < 1e-5
                 && (next.rotation.y - target_rotation.y).abs() < 1e-5

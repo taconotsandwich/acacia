@@ -17,11 +17,11 @@ fn world_with_two_bodies() -> (RapierBackend2D, Entity, Entity) {
     let ea = Entity::new(1, 1);
     let eb = Entity::new(2, 1);
     let body_a = RigidBodyBuilder::dynamic()
-        .translation(Vec2::new(0.0, 0.0))
+        .translation(Vector::new(0.0, 0.0))
         .gravity_scale(0.0)
         .build();
     let body_b = RigidBodyBuilder::dynamic()
-        .translation(Vec2::new(2.0, 0.0))
+        .translation(Vector::new(2.0, 0.0))
         .gravity_scale(0.0)
         .build();
     let ha = w.rigid_body_set.insert(body_a);
@@ -199,8 +199,8 @@ fn fixed_joint_impulses_populated_under_continuous_force() {
 
     let je = Entity::new(10, 1);
     let mut fixed = FixedJoint::new();
-    fixed.set_local_anchor1(Vec2::new(0.5, 0.0));
-    fixed.set_local_anchor2(Vec2::new(-0.5, 0.0));
+    fixed.set_local_anchor1(Vector::new(0.5, 0.0));
+    fixed.set_local_anchor2(Vector::new(-0.5, 0.0));
     let ha = w.lookup_body(ea).unwrap();
     let hb = w.lookup_body(eb).unwrap();
     w.insert_joint(je, ha, hb, fixed.data);
@@ -211,7 +211,7 @@ fn fixed_joint_impulses_populated_under_continuous_force() {
         w.rigid_body_set
             .get_mut(hb)
             .unwrap()
-            .add_force(Vec2::new(1000.0, 0.0), true);
+            .add_force(Vector::new(1000.0, 0.0), true);
         w.step_simulation(1.0 / 60.0, Vec2::ZERO);
     }
     let handle = w.lookup_joint(je).unwrap();

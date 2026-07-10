@@ -48,9 +48,12 @@ fn make_floor_world() -> (PhysicsWorld2D, Entity) {
             .collider_set
             .insert_with_parent(collider, body_handle, &mut backend.rigid_body_set);
     backend.collider_to_entity.insert(ch, entity);
-    backend.step_simulation(1.0 / 60.0, Vec2::ZERO);
+    // `Vec2` in this function resolves to rapier's glam (via the `use
+    // rapier2d::prelude::*` above); these two calls take the engine's glam
+    // type, so qualify them explicitly.
+    backend.step_simulation(1.0 / 60.0, glam::Vec2::ZERO);
     (
-        PhysicsWorld2D::from_backend(Box::new(backend), Vec2::ZERO),
+        PhysicsWorld2D::from_backend(Box::new(backend), glam::Vec2::ZERO),
         entity,
     )
 }

@@ -29,7 +29,9 @@ use acacia_physics2d::queries::{
 };
 use acacia_physics2d::resources::force_buffer::ForceEntry2D;
 
-use crate::conversions::{pos_angle_from_pose, pose_from_pos_angle};
+use crate::conversions::{
+    pos_angle_from_pose, pose_from_pos_angle, vec2_from_rapier, vec2_to_rapier,
+};
 
 #[inline]
 fn entity_to_u64(e: Entity) -> u64 {
@@ -191,7 +193,7 @@ impl RapierBackend2D {
     pub fn step_simulation(&mut self, dt: f32, gravity: Vec2) {
         self.integration_parameters.dt = dt;
         self.pipeline.step(
-            gravity,
+            vec2_to_rapier(gravity),
             &self.integration_parameters,
             &mut self.island_manager,
             &mut self.broad_phase,
@@ -254,10 +256,10 @@ impl RapierBackend2D {
             let mut total_tangent_impulse = 0.0_f32;
 
             for manifold in &pair.manifolds {
-                let normal = manifold.data.normal;
+                let normal = vec2_from_rapier(manifold.data.normal);
                 for sc in &manifold.data.solver_contacts {
                     contact_points.push(ContactPoint2D {
-                        position: sc.point,
+                        position: vec2_from_rapier(sc.point),
                         normal,
                         penetration: -sc.dist,
                         impulse: sc.warmstart_impulse,
@@ -625,7 +627,7 @@ impl PhysicsBackend2D for RapierBackend2D {
     }
 
     fn linear_velocity(&self, entity: Entity) -> Option<Vec2> {
-        self.get_body(entity).map(|b| b.linvel())
+        self.get_body(entity).map(|b| vec2_from_rapier(b.linvel()))
     }
 
     fn angular_velocity(&self, entity: Entity) -> Option<f32> {
@@ -634,7 +636,7 @@ impl PhysicsBackend2D for RapierBackend2D {
 
     fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec2) {
         if let Some(body) = self.get_body_mut(entity) {
-            body.set_linvel(velocity, true);
+            body.set_linvel(vec2_to_rapier(velocity), true);
         }
     }
 
@@ -663,17 +665,19 @@ impl PhysicsBackend2D for RapierBackend2D {
             return;
         };
         match entry {
-            ForceEntry2D::Force { force, .. } => body.add_force(*force, true),
-            ForceEntry2D::Impulse { impulse, .. } => body.apply_impulse(*impulse, true),
+            ForceEntry2D::Force { force, .. } => body.add_force(vec2_to_rapier(*force), true),
+            ForceEntry2D::Impulse { impulse, .. } => {
+                body.apply_impulse(vec2_to_rapier(*impulse), true)
+            }
             ForceEntry2D::Torque { torque, .. } => body.add_torque(*torque, true),
             ForceEntry2D::TorqueImpulse { impulse, .. } => {
                 body.apply_torque_impulse(*impulse, true)
             }
             ForceEntry2D::ForceAtPoint { force, point, .. } => {
-                body.add_force_at_point(*force, *point, true)
+                body.add_force_at_point(vec2_to_rapier(*force), vec2_to_rapier(*point), true)
             }
             ForceEntry2D::ImpulseAtPoint { impulse, point, .. } => {
-                body.apply_impulse_at_point(*impulse, *point, true)
+                body.apply_impulse_at_point(vec2_to_rapier(*impulse), vec2_to_rapier(*point), true)
             }
         }
     }
@@ -768,13 +772,13 @@ impl PhysicsBackend2D for RapierBackend2D {
             &self.collider_set,
             filter,
         );
-        let ray = Ray::new(origin, dir);
+        let ray = Ray::new(vec2_to_rapier(origin), vec2_to_rapier(dir));
         let (handle, intersection) = pipeline.cast_ray_and_get_normal(&ray, max_distance, true)?;
         let entity = *self.collider_to_entity.get(&handle)?;
         Some(PhysicsHit2D {
             entity,
-            point: ray.point_at(intersection.time_of_impact),
-            normal: intersection.normal,
+            point: vec2_from_rapier(ray.point_at(intersection.time_of_impact)),
+            normal: vec2_from_rapier(intersection.normal),
             distance: intersection.time_of_impact,
         })
     }
@@ -793,15 +797,15 @@ impl PhysicsBackend2D for RapierBackend2D {
             &self.collider_set,
             filter,
         );
-        let ray = Ray::new(origin, dir);
+        let ray = Ray::new(vec2_to_rapier(origin), vec2_to_rapier(dir));
         let mut hits: Vec<PhysicsHit2D> = pipeline
             .intersect_ray(ray, max_distance, true)
             .filter_map(|(handle, _, intersection)| {
                 let entity = self.collider_to_entity.get(&handle).copied()?;
                 Some(PhysicsHit2D {
                     entity,
-                    point: ray.point_at(intersection.time_of_impact),
-                    normal: intersection.normal,
+                    point: vec2_from_rapier(ray.point_at(intersection.time_of_impact)),
+                    normal: vec2_from_rapier(intersection.normal),
                     distance: intersection.time_of_impact,
                 })
             })
@@ -835,13 +839,14 @@ impl PhysicsBackend2D for RapierBackend2D {
             max_time_of_impact: max_distance,
             ..Default::default()
         };
+        let dir = vec2_to_rapier(dir);
         let (handle, hit) = match shape {
             QueryShape2D::Circle { radius } => {
                 let s = Ball::new(radius);
                 pipeline.cast_shape(&pose, dir, &s, options)?
             }
             QueryShape2D::Box { half_extents } => {
-                let s = Cuboid::new(half_extents);
+                let s = Cuboid::new(vec2_to_rapier(half_extents));
                 pipeline.cast_shape(&pose, dir, &s, options)?
             }
             QueryShape2D::Capsule {
@@ -855,8 +860,8 @@ impl PhysicsBackend2D for RapierBackend2D {
         let entity = self.collider_to_entity.get(&handle).copied()?;
         Some(PhysicsHit2D {
             entity,
-            point: hit.witness1,
-            normal: hit.normal1,
+            point: vec2_from_rapier(hit.witness1),
+            normal: vec2_from_rapier(hit.normal1),
             distance: hit.time_of_impact,
         })
     }
@@ -916,19 +921,21 @@ impl PhysicsBackend2D for RapierBackend2D {
             };
 
             let penetration = -contact.dist;
-            let mut separation = -contact.normal1;
+            let mut separation = -vec2_from_rapier(contact.normal1);
 
             let (dir, push_dist) = if penetration > skin_width {
                 let dir = separation.normalize_or_zero();
                 (dir, penetration + skin_width)
             } else {
-                let projection = collider
-                    .shape()
-                    .project_point(collider.position(), origin, false);
+                let projection = collider.shape().project_point(
+                    collider.position(),
+                    vec2_to_rapier(origin),
+                    false,
+                );
                 if !projection.is_inside {
                     continue;
                 }
-                let to_surface = projection.point - origin;
+                let to_surface = vec2_from_rapier(projection.point) - origin;
                 separation = to_surface;
                 let dir = separation.normalize_or_zero();
                 if dir == Vec2::ZERO {
@@ -991,7 +998,7 @@ impl PhysicsBackend2D for RapierBackend2D {
             filter,
         );
         let pose = pose_from_pos_angle(center, angle);
-        let s = Cuboid::new(half_extents);
+        let s = Cuboid::new(vec2_to_rapier(half_extents));
         pipeline
             .intersect_shape(pose, &s)
             .filter_map(|(handle, _)| {
@@ -1010,7 +1017,7 @@ impl PhysicsBackend2D for RapierBackend2D {
             filter,
         );
         pipeline
-            .intersect_point(point)
+            .intersect_point(vec2_to_rapier(point))
             .filter_map(|(handle, _)| {
                 let entity = self.collider_to_entity.get(&handle).copied()?;
                 Some(OverlapHit2D { entity })
@@ -1093,7 +1100,7 @@ fn build_rapier_collider(
             radius,
         } => ColliderBuilder::capsule_y(*half_height, *radius),
         Collider2D::Polygon { vertices } => {
-            let points: Vec<Vec2> = vertices.to_vec();
+            let points: Vec<_> = vertices.iter().map(|v| vec2_to_rapier(*v)).collect();
             match ColliderBuilder::convex_polyline(points) {
                 Some(b) => b,
                 None => {
@@ -1104,7 +1111,9 @@ fn build_rapier_collider(
                 }
             }
         }
-        Collider2D::Edge { a, b } => ColliderBuilder::segment(*a, *b),
+        Collider2D::Edge { a, b } => {
+            ColliderBuilder::segment(vec2_to_rapier(*a), vec2_to_rapier(*b))
+        }
     };
 
     if let Some(props) = props {
@@ -1112,7 +1121,7 @@ fn build_rapier_collider(
             .sensor(props.is_trigger)
             .density(props.density)
             .contact_skin(props.contact_skin)
-            .translation(props.offset)
+            .translation(vec2_to_rapier(props.offset))
             .friction(props.material.friction)
             .restitution(props.material.restitution)
             // Honor PhysicsMaterial2D combine modes via rapier-native semantics.
@@ -1175,8 +1184,8 @@ fn apply_mass_override(
 /// - `Distance` → `RopeJoint` (max-distance constraint)
 /// - `Spring` → `SpringJoint`
 pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
-    let anchor_a = joint.anchor_a;
-    let anchor_b = joint.anchor_b;
+    let anchor_a = vec2_to_rapier(joint.anchor_a);
+    let anchor_b = vec2_to_rapier(joint.anchor_b);
 
     match &joint.joint_type {
         JointType2D::Fixed => {
@@ -1203,7 +1212,7 @@ pub(crate) fn build_rapier_joint_2d(joint: &Joint2D) -> GenericJoint {
             limits,
             motor,
         } => {
-            let mut j = PrismaticJoint::new(*axis);
+            let mut j = PrismaticJoint::new(vec2_to_rapier(*axis));
             j.set_local_anchor1(anchor_a);
             j.set_local_anchor2(anchor_b);
             if let Some((min, max)) = limits {

@@ -1265,7 +1265,12 @@ fn compound_collider_rotates_with_parent_body() {
         .expect("rapier backend");
     let parent_body = backend.get_body(parent).expect("parent body still alive");
     let parent_angle = parent_body.rotation().angle();
-    let parent_translation = parent_body.translation();
+    // `translation()` returns rapier's glam vector (a different glam major than
+    // the engine's); rebuild it as the engine glam type for the assertions.
+    let parent_translation = {
+        let t = parent_body.translation();
+        Vec2::new(t.x, t.y)
+    };
     // Sanity: the body rotated by approximately the expected amount.
     assert!(
         (parent_angle - target_angle).abs() < 0.1,
@@ -1279,7 +1284,8 @@ fn compound_collider_rotates_with_parent_body() {
         let col = backend
             .get_collider(child)
             .expect("child collider entity resolves");
-        col.translation()
+        let t = col.translation();
+        Vec2::new(t.x, t.y)
     };
 
     // Expected world position: parent_translation + R(parent_angle) * (1, 0).
