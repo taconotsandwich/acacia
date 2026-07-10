@@ -12,10 +12,9 @@ use crate::dispatch::OnTrigger2DFn;
 #[cfg(feature = "acacia-physics3d")]
 use crate::dispatch::OnTrigger3DFn;
 use crate::dispatch::{
-    ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn,
-    ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnFixedUpdateFn,
-    OnLateUpdateFn, OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn, OnUpdateFn, ScriptDispatcher,
-    ScriptFrameFn, SwapEventsFn,
+    DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn,
+    ManagedPlayExitFn, ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn,
+    OnSyncFromEcsFn, ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
 };
 use crate::hosting::runtime::ScriptingError;
 
@@ -57,29 +56,11 @@ impl CoreClrHost {
             &bootstrap_type,
             "NativeOnDisable",
         )?;
-        let on_start = resolve_callback::<OnStartFn>(
+        let dispatch_batch = resolve_callback::<DispatchBatchFn>(
             &self.runtime,
             assembly,
             &bootstrap_type,
-            "NativeOnStart",
-        )?;
-        let on_update = resolve_callback::<OnUpdateFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeOnUpdate",
-        )?;
-        let on_fixed_update = resolve_callback::<OnFixedUpdateFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeOnFixedUpdate",
-        )?;
-        let on_late_update = resolve_callback::<OnLateUpdateFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeOnLateUpdate",
+            "NativeDispatchBatch",
         )?;
         let on_destroy = resolve_callback::<OnDestroyFn>(
             &self.runtime,
@@ -114,12 +95,6 @@ impl CoreClrHost {
             assembly,
             &bootstrap_type,
             "NativeOnTrigger2D",
-        )?;
-        let on_sync_to_ecs = resolve_callback::<OnSyncToEcsFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeSyncToEcs",
         )?;
         let on_sync_from_ecs = resolve_callback::<OnSyncFromEcsFn>(
             &self.runtime,
@@ -182,10 +157,7 @@ impl CoreClrHost {
 
         Ok((
             ScriptDispatcher {
-                on_start: Some(on_start),
-                on_update: Some(on_update),
-                on_fixed_update: Some(on_fixed_update),
-                on_late_update: Some(on_late_update),
+                dispatch_batch: Some(dispatch_batch),
                 on_destroy: Some(on_destroy),
                 on_awake: Some(on_awake),
                 on_enable: Some(on_enable),
@@ -207,7 +179,6 @@ impl CoreClrHost {
                 #[cfg(not(feature = "acacia-physics2d"))]
                 on_trigger_2d: None,
                 on_sync_from_ecs: Some(on_sync_from_ecs),
-                on_sync_to_ecs: Some(on_sync_to_ecs),
                 swap_events: Some(swap_events),
                 begin_script_frame: Some(begin_script_frame),
                 end_script_frame: Some(end_script_frame),

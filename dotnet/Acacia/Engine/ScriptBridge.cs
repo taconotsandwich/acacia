@@ -46,10 +46,24 @@ public static class ScriptBridge
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void Guard(string operation, ulong gcHandle, Action body)
     {
+        GuardWithFatalSignal(operation, gcHandle, body);
+    }
+
+    /// <summary>
+    /// The guard body shared by <see cref="Guard"/> and the batched dispatch
+    /// loop. Returns <c>true</c> when the callback threw
+    /// <see cref="EngineAccessException"/> and a fatal was reported to the
+    /// native channel, so the batch loop can stop dispatching the remaining
+    /// scripts of the phase (the native caller panics on the pending fatal
+    /// right after the crossing returns).
+    /// </summary>
+    internal static bool GuardWithFatalSignal(string operation, ulong gcHandle, Action body)
+    {
         // Mark this as the engine's script-dispatch thread before any user code
         // runs, so the woven field accessors' thread check (ScriptThread) sees a
         // marked thread here and an unmarked one on any user-spawned thread.
         ScriptThread.MarkCurrent();
+        var fatal = false;
         try
         {
             EntityFrameCache.Begin();
@@ -64,6 +78,7 @@ public static class ScriptBridge
             // across the managed->native boundary is undefined behaviour under
             // NativeAOT, so the guard contains it and reports it here.
             EngineAccessFatal.Report(ex);
+            fatal = true;
         }
         catch (Exception ex)
         {
@@ -84,6 +99,135 @@ public static class ScriptBridge
                 Console.Error.WriteLine(
                     $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {ex}");
             }
+        }
+        return fatal;
+    }
+
+    /// <summary>
+    /// One row of the batched dispatch crossing. Layout must match the Rust
+    /// <c>ScriptBatchEntry</c> (<c>#[repr(C)]</c>: offsets 0/8/16/24/28,
+    /// 32 bytes, align 8 on 64-bit targets).
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct ScriptBatchEntry
+    {
+        public ulong GcHandle;
+        public ulong EntityBits;
+        public nint BlobPtr;
+        public uint BlobSize;
+        public uint Flags;
+    }
+
+    private const uint BatchFlagSyncIn = 1u << 0;
+    private const uint BatchFlagStart = 1u << 1;
+    private const uint BatchFlagInvoke = 1u << 2;
+    private const uint BatchFlagSyncOut = 1u << 3;
+
+    private const uint BatchPhaseUpdate = 0;
+    private const uint BatchPhaseFixedUpdate = 1;
+    private const uint BatchPhaseLateUpdate = 2;
+
+    /// <summary>
+    /// The single managed crossing for a dispatch phase: Rust walks the script
+    /// slots once and hands over the ordered entry array; this loop dispatches
+    /// per script with the same per-callback guard isolation the per-script
+    /// entry points had.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_dispatch_batch")]
+    public static unsafe void DispatchBatch(nint entriesPtr, int count, uint phase, float deltaTime)
+    {
+        InvokeDispatchBatch(entriesPtr, count, phase, deltaTime);
+    }
+
+    /// <summary>
+    /// Runs the four batch passes (sync-in, Start, phase callback, sync-out)
+    /// over the entry array.
+    ///
+    /// The entry array is owned by the native caller and valid only for the
+    /// duration of this call -- nothing here may retain <paramref name="entriesPtr"/>.
+    /// Ordinary script exceptions are contained per script by
+    /// <see cref="GuardWithFatalSignal"/> and the loop continues;
+    /// <see cref="EngineAccessException"/> reports a native fatal and stops the
+    /// batch, because the world is about to halt and dispatching further user
+    /// code into it would run scripts against poisoned engine state. Start and
+    /// phase callbacks are bracketed with the native per-script command overlay
+    /// so a throwing script cannot leak half-built commands into a sibling's
+    /// overlay.
+    /// </summary>
+    public static unsafe void InvokeDispatchBatch(nint entriesPtr, int count, uint phase, float deltaTime)
+    {
+        if (entriesPtr == 0 || count <= 0)
+            return;
+
+        var entries = (ScriptBatchEntry*)entriesPtr;
+
+        // Mark the dispatch thread and open the frame-scope entity cache before
+        // any per-script work, mirroring the frame bracketing the native
+        // dispatcher performed around the per-script loops.
+        ScriptThread.MarkCurrent();
+        EntityFrameCache.Begin();
+        try
+        {
+            // Pass 1: sync ECS field blobs into managed fields.
+            for (int i = 0; i < count; i++)
+            {
+                var e = entries[i];
+                if ((e.Flags & BatchFlagSyncIn) == 0) continue;
+                if (GuardWithFatalSignal(nameof(InvokeSyncFromEcs), e.GcHandle,
+                        () => InvokeSyncFromEcs(e.GcHandle, e.BlobPtr, e.BlobSize)))
+                    return;
+            }
+
+            // Pass 2 (Update phase only): Start unstarted scripts.
+            if (phase == BatchPhaseUpdate)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    var e = entries[i];
+                    if ((e.Flags & BatchFlagStart) == 0) continue;
+                    NativeMethods.acacia_script_overlay_begin();
+                    var fatal = GuardWithFatalSignal(nameof(InvokeStart), e.GcHandle,
+                        () => InvokeStart(e.GcHandle, e.EntityBits));
+                    NativeMethods.acacia_script_overlay_end();
+                    if (fatal)
+                        return;
+                }
+            }
+
+            // Pass 3: the phase callback.
+            for (int i = 0; i < count; i++)
+            {
+                var e = entries[i];
+                if ((e.Flags & BatchFlagInvoke) == 0) continue;
+                NativeMethods.acacia_script_overlay_begin();
+                var fatal = phase switch
+                {
+                    BatchPhaseUpdate => GuardWithFatalSignal(nameof(InvokeUpdate), e.GcHandle,
+                        () => InvokeUpdate(e.GcHandle, e.EntityBits, deltaTime)),
+                    BatchPhaseFixedUpdate => GuardWithFatalSignal(nameof(InvokeFixedUpdate), e.GcHandle,
+                        () => InvokeFixedUpdate(e.GcHandle, e.EntityBits, deltaTime)),
+                    BatchPhaseLateUpdate => GuardWithFatalSignal(nameof(InvokeLateUpdate), e.GcHandle,
+                        () => InvokeLateUpdate(e.GcHandle, e.EntityBits, deltaTime)),
+                    _ => false,
+                };
+                NativeMethods.acacia_script_overlay_end();
+                if (fatal)
+                    return;
+            }
+
+            // Pass 4: sync managed fields back into the ECS field blobs.
+            for (int i = 0; i < count; i++)
+            {
+                var e = entries[i];
+                if ((e.Flags & BatchFlagSyncOut) == 0) continue;
+                if (GuardWithFatalSignal(nameof(InvokeSyncToEcs), e.GcHandle,
+                        () => InvokeSyncToEcs(e.GcHandle, e.BlobPtr, e.BlobSize)))
+                    return;
+            }
+        }
+        finally
+        {
+            EntityFrameCache.End();
         }
     }
 
@@ -141,13 +285,6 @@ public static class ScriptBridge
         ((IOnDisable)behaviour).OnDisable();
     }
 
-    /// <summary>Invokes Start on a managed behaviour and binds its entity handles.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_start")]
-    public static void OnStart(ulong gcHandle, ulong entityBits)
-    {
-        Guard(nameof(OnStart), gcHandle, () => InvokeStart(gcHandle, entityBits));
-    }
-
     public static void InvokeStart(ulong gcHandle, ulong entityBits)
     {
         var behaviour = MarshalHelper.GetBehaviour(gcHandle);
@@ -157,13 +294,6 @@ public static class ScriptBridge
         AcaciaScript.Current = behaviour;
         ((IStart)behaviour).Start();
         AcaciaScript.Current = null;
-    }
-
-    /// <summary>Invokes Update on a managed behaviour with the current delta time.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_update")]
-    public static void OnUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
-    {
-        Guard(nameof(OnUpdate), gcHandle, () => InvokeUpdate(gcHandle, entityBits, deltaTime));
     }
 
     public static void InvokeUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
@@ -179,13 +309,6 @@ public static class ScriptBridge
         AcaciaScript.Current = null;
     }
 
-    /// <summary>Invokes FixedUpdate on a managed behaviour with the fixed delta time.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_fixed_update")]
-    public static void OnFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime)
-    {
-        Guard(nameof(OnFixedUpdate), gcHandle, () => InvokeFixedUpdate(gcHandle, entityBits, fixedDeltaTime));
-    }
-
     public static void InvokeFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime)
     {
         var behaviour = MarshalHelper.GetBehaviour(gcHandle);
@@ -197,13 +320,6 @@ public static class ScriptBridge
         AcaciaScript.Current = behaviour;
         ((IFixedUpdate)behaviour).FixedUpdate();
         AcaciaScript.Current = null;
-    }
-
-    /// <summary>Invokes LateUpdate on a managed behaviour.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_on_late_update")]
-    public static void OnLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
-    {
-        Guard(nameof(OnLateUpdate), gcHandle, () => InvokeLateUpdate(gcHandle, entityBits, deltaTime));
     }
 
     public static void InvokeLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
@@ -424,12 +540,6 @@ public static class ScriptBridge
 #endif
 
     /// <summary>Copies managed serialized fields into the ECS blob (managed -> ECS).</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_sync_to_ecs")]
-    public static void SyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize)
-    {
-        Guard(nameof(SyncToEcs), gcHandle, () => InvokeSyncToEcs(gcHandle, blobPtr, blobSize));
-    }
-
     public static void InvokeSyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize)
     {
         var behaviour = MarshalHelper.GetBehaviour(gcHandle);

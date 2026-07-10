@@ -1,9 +1,9 @@
 use super::{ManagedInitFn, ManagedVersionFn, NativeAotRuntime};
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,
-    OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnFixedUpdateFn, OnLateUpdateFn, OnStartFn,
-    OnSyncFromEcsFn, OnSyncToEcsFn, OnUpdateFn, ScriptFrameFn, SwapEventsFn,
+    DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn,
+    ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnSyncFromEcsFn,
+    ScriptFrameFn, SwapEventsFn,
 };
 #[cfg(feature = "acacia-physics2d")]
 use crate::dispatch::{OnCollision2DFn, OnTrigger2DFn};
@@ -34,10 +34,7 @@ impl NativeAotRuntime {
         extern "C" {
             fn acacia_managed_init();
             fn acacia_managed_version();
-            fn managed_on_start();
-            fn managed_on_update();
-            fn managed_on_fixed_update();
-            fn managed_on_late_update();
+            fn managed_dispatch_batch();
             fn managed_on_destroy();
             fn managed_on_awake();
             fn managed_begin_script_frame();
@@ -53,7 +50,6 @@ impl NativeAotRuntime {
             #[cfg(feature = "acacia-physics2d")]
             fn managed_on_trigger_2d();
             fn managed_sync_from_ecs();
-            fn managed_sync_to_ecs();
             fn managed_swap_events();
             fn managed_data_load();
             fn managed_data_evict();
@@ -82,10 +78,7 @@ impl NativeAotRuntime {
             Ok(Self {
                 init: bind!(acacia_managed_init as ManagedInitFn),
                 version: bind!(acacia_managed_version as ManagedVersionFn),
-                on_start: bind!(managed_on_start as OnStartFn),
-                on_update: bind!(managed_on_update as OnUpdateFn),
-                on_fixed_update: bind!(managed_on_fixed_update as OnFixedUpdateFn),
-                on_late_update: bind!(managed_on_late_update as OnLateUpdateFn),
+                dispatch_batch: bind!(managed_dispatch_batch as DispatchBatchFn),
                 on_destroy: bind!(managed_on_destroy as OnDestroyFn),
                 on_awake: bind!(managed_on_awake as OnAwakeFn),
                 begin_script_frame: bind!(managed_begin_script_frame as ScriptFrameFn),
@@ -109,7 +102,6 @@ impl NativeAotRuntime {
                 #[cfg(not(feature = "acacia-physics2d"))]
                 on_trigger_2d: None,
                 on_sync_from_ecs: bind!(managed_sync_from_ecs as OnSyncFromEcsFn),
-                on_sync_to_ecs: bind!(managed_sync_to_ecs as OnSyncToEcsFn),
                 swap_events: bind!(managed_swap_events as SwapEventsFn),
                 data_load: bind!(managed_data_load as DataLoadFn),
                 data_evict: bind!(managed_data_evict as DataEvictFn),

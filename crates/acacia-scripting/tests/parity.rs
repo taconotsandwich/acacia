@@ -73,14 +73,36 @@ fn scenarios_are_valid() {
 fn mock_dispatcher_parity() {
     use std::sync::atomic::{AtomicU32, Ordering};
 
+    use acacia_scripting::dispatch::{
+        ScriptBatchEntry, BATCH_FLAG_INVOKE, BATCH_FLAG_START, BATCH_PHASE_UPDATE,
+    };
+
     static START: AtomicU32 = AtomicU32::new(0);
     static UPDATE: AtomicU32 = AtomicU32::new(0);
 
-    unsafe extern "C" fn on_start(_gc: u64, _e: u64) {
-        START.fetch_add(1, Ordering::SeqCst);
-    }
-    unsafe extern "C" fn on_update(_gc: u64, _e: u64, _dt: f32) {
-        UPDATE.fetch_add(1, Ordering::SeqCst);
+    /// Minimal stand-in for the managed batch loop: counts Start and Update
+    /// dispatches according to the per-entry flags, exactly as
+    /// `ScriptBridge.InvokeDispatchBatch` fans out to the per-script callbacks.
+    unsafe extern "C" fn dispatch_batch(
+        entries: *const ScriptBatchEntry,
+        count: i32,
+        phase: u32,
+        _delta_time: f32,
+    ) {
+        if entries.is_null() || count <= 0 || phase != BATCH_PHASE_UPDATE {
+            return;
+        }
+        let entries = std::slice::from_raw_parts(entries, count as usize);
+        for e in entries {
+            if e.flags & BATCH_FLAG_START != 0 {
+                START.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+        for e in entries {
+            if e.flags & BATCH_FLAG_INVOKE != 0 {
+                UPDATE.fetch_add(1, Ordering::SeqCst);
+            }
+        }
     }
 
     for scenario in SCENARIOS {
@@ -89,8 +111,7 @@ fn mock_dispatcher_parity() {
 
         let mut world = acacia_ecs::world::World::new();
         let mut dispatcher = acacia_scripting::dispatch::ScriptDispatcher::new();
-        dispatcher.on_start = Some(on_start);
-        dispatcher.on_update = Some(on_update);
+        dispatcher.dispatch_batch = Some(dispatch_batch);
         world.insert_resource(dispatcher);
         world.insert_resource(acacia_scripting_core::ScriptTypeMap::new());
 

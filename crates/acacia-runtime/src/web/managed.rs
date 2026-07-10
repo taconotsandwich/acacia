@@ -146,10 +146,7 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
 
     app.world
         .insert_resource(acacia_scripting::dispatch::ScriptDispatcher {
-            on_start: Some(web_managed_on_start),
-            on_update: Some(web_managed_on_update),
-            on_fixed_update: Some(web_managed_on_fixed_update),
-            on_late_update: Some(web_managed_on_late_update),
+            dispatch_batch: Some(web_managed_dispatch_batch),
             on_destroy: Some(web_managed_on_destroy),
             on_awake: Some(web_managed_on_awake),
             begin_script_frame: Some(web_managed_begin_script_frame),
@@ -173,7 +170,6 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
             #[cfg(not(feature = "acacia-physics2d"))]
             on_trigger_2d: None,
             on_sync_from_ecs: Some(web_managed_sync_from_ecs),
-            on_sync_to_ecs: Some(web_managed_sync_to_ecs),
             swap_events: Some(web_managed_swap_events),
         });
     app.world
@@ -214,24 +210,97 @@ unsafe extern "C" fn web_managed_on_disable(gc_handle: u64, entity_bits: u64) {
     js_managed_on_disable(gc_handle, entity_bits);
 }
 
-unsafe extern "C" fn web_managed_on_start(gc_handle: u64, entity_bits: u64) {
-    js_managed_on_start(gc_handle, entity_bits);
-}
-
-unsafe extern "C" fn web_managed_on_update(gc_handle: u64, entity_bits: u64, delta_time: f32) {
-    js_managed_on_update(gc_handle, entity_bits, delta_time);
-}
-
-unsafe extern "C" fn web_managed_on_fixed_update(
-    gc_handle: u64,
-    entity_bits: u64,
-    fixed_delta_time: f32,
+/// The web host's implementation of the single batched dispatch crossing.
+///
+/// There is exactly ONE Rust dispatch path (the batched `dispatch_batch`
+/// contract); this is the web host's implementation of it. The browser
+/// managed runtime is reached through per-script JS glue exports, so the
+/// four-pass loop that CoreCLR/NativeAOT hosts run in managed code runs here
+/// on the Rust side of the JS boundary instead, calling the same glue imports
+/// the per-script path used. The pass structure, overlay bracketing, and
+/// fatal-stop semantics mirror `ScriptBridge.InvokeDispatchBatch` exactly.
+unsafe extern "C" fn web_managed_dispatch_batch(
+    entries: *const acacia_scripting::dispatch::ScriptBatchEntry,
+    count: i32,
+    phase: u32,
+    delta_time: f32,
 ) {
-    js_managed_on_fixed_update(gc_handle, entity_bits, fixed_delta_time);
+    let entries = if entries.is_null() || count <= 0 {
+        &[]
+    } else {
+        std::slice::from_raw_parts(entries, count as usize)
+    };
+    js_managed_begin_script_frame();
+    web_dispatch_batch_passes(entries, phase, delta_time);
+    js_managed_end_script_frame();
 }
 
-unsafe extern "C" fn web_managed_on_late_update(gc_handle: u64, entity_bits: u64, delta_time: f32) {
-    js_managed_on_late_update(gc_handle, entity_bits, delta_time);
+fn web_dispatch_batch_passes(
+    entries: &[acacia_scripting::dispatch::ScriptBatchEntry],
+    phase: u32,
+    delta_time: f32,
+) {
+    use acacia_scripting::dispatch::{
+        BATCH_FLAG_INVOKE, BATCH_FLAG_START, BATCH_FLAG_SYNC_IN, BATCH_FLAG_SYNC_OUT,
+        BATCH_PHASE_FIXED_UPDATE, BATCH_PHASE_LATE_UPDATE, BATCH_PHASE_UPDATE,
+    };
+    use acacia_scripting::script_commands;
+    use acacia_scripting_core::script_fatal;
+
+    // Pass 1: sync ECS field blobs into managed fields.
+    for e in entries {
+        if e.flags & BATCH_FLAG_SYNC_IN != 0 {
+            js_managed_sync_from_ecs(e.gc_handle, e.blob_ptr as u32, e.blob_size);
+            if script_fatal::is_pending() {
+                return;
+            }
+        }
+    }
+
+    // Pass 2 (Update phase only): Start unstarted scripts.
+    if phase == BATCH_PHASE_UPDATE {
+        for e in entries {
+            if e.flags & BATCH_FLAG_START != 0 {
+                script_commands::begin_script_overlay();
+                js_managed_on_start(e.gc_handle, e.entity_bits);
+                script_commands::end_script_overlay();
+                if script_fatal::is_pending() {
+                    return;
+                }
+            }
+        }
+    }
+
+    // Pass 3: the phase callback.
+    for e in entries {
+        if e.flags & BATCH_FLAG_INVOKE != 0 {
+            script_commands::begin_script_overlay();
+            match phase {
+                BATCH_PHASE_UPDATE => js_managed_on_update(e.gc_handle, e.entity_bits, delta_time),
+                BATCH_PHASE_FIXED_UPDATE => {
+                    js_managed_on_fixed_update(e.gc_handle, e.entity_bits, delta_time)
+                }
+                BATCH_PHASE_LATE_UPDATE => {
+                    js_managed_on_late_update(e.gc_handle, e.entity_bits, delta_time)
+                }
+                _ => {}
+            }
+            script_commands::end_script_overlay();
+            if script_fatal::is_pending() {
+                return;
+            }
+        }
+    }
+
+    // Pass 4: sync managed fields back into the ECS field blobs.
+    for e in entries {
+        if e.flags & BATCH_FLAG_SYNC_OUT != 0 {
+            js_managed_sync_to_ecs(e.gc_handle, e.blob_ptr as u32, e.blob_size);
+            if script_fatal::is_pending() {
+                return;
+            }
+        }
+    }
 }
 
 unsafe extern "C" fn web_managed_on_destroy(gc_handle: u64, entity_bits: u64) {
@@ -308,10 +377,6 @@ unsafe extern "C" fn web_managed_sync_from_ecs(
     blob_size: u32,
 ) {
     js_managed_sync_from_ecs(gc_handle, blob_ptr as u32, blob_size);
-}
-
-unsafe extern "C" fn web_managed_sync_to_ecs(gc_handle: u64, blob_ptr: *mut u8, blob_size: u32) {
-    js_managed_sync_to_ecs(gc_handle, blob_ptr as u32, blob_size);
 }
 
 unsafe extern "C" fn web_managed_swap_events() {

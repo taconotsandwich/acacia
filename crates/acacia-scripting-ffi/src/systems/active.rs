@@ -8,6 +8,7 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_fatal;
 use acacia_scripting_core::script_host::CallbackMask;
 
+use super::guards::ManagedScriptFrameGuard;
 use super::slots::{collect_script_slots_into, ScriptDispatchScratch};
 
 #[derive(Default)]
@@ -55,6 +56,11 @@ pub fn dispatch_active_transitions(world: &mut World) {
     let dispatcher = world.resource::<ScriptDispatcher>();
     let on_enable = dispatcher.on_enable;
     let on_disable = dispatcher.on_disable;
+    // Bracket the transition callbacks with the managed frame guard only when
+    // transitions actually fired: in steady state this system makes zero
+    // managed crossings.
+    let _frame_guard =
+        ManagedScriptFrameGuard::enter(dispatcher.begin_script_frame, dispatcher.end_script_frame);
     for (gc_handle, entity_bits, callback_mask, active) in scratch.transitions.drain(..) {
         let mask = CallbackMask(callback_mask);
         if active && mask.has(CallbackMask::CB_ON_ENABLE) {

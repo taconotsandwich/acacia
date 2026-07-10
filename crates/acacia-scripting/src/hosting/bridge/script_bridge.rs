@@ -4,8 +4,8 @@ use super::callback::resolve_callback;
 use super::CoreClrHost;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnFixedUpdateFn, OnLateUpdateFn, OnStartFn,
-    OnSyncFromEcsFn, OnSyncToEcsFn, OnUpdateFn, ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
+    DispatchBatchFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnSyncFromEcsFn,
+    ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
 };
 use crate::hosting::runtime::{CoreClrRuntime, ScriptingError};
 
@@ -24,12 +24,8 @@ fn resolve_dispatchers(
 ) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
     let bridge_type = "Acacia.Engine.ScriptBridge, Acacia.Engine";
 
-    let on_start = resolve_callback::<OnStartFn>(runtime, engine_dll, bridge_type, "OnStart")?;
-    let on_update = resolve_callback::<OnUpdateFn>(runtime, engine_dll, bridge_type, "OnUpdate")?;
-    let on_fixed_update =
-        resolve_callback::<OnFixedUpdateFn>(runtime, engine_dll, bridge_type, "OnFixedUpdate")?;
-    let on_late_update =
-        resolve_callback::<OnLateUpdateFn>(runtime, engine_dll, bridge_type, "OnLateUpdate")?;
+    let dispatch_batch =
+        resolve_callback::<DispatchBatchFn>(runtime, engine_dll, bridge_type, "DispatchBatch")?;
     let on_destroy =
         resolve_callback::<OnDestroyFn>(runtime, engine_dll, bridge_type, "OnDestroy")?;
     let on_awake = resolve_callback::<OnAwakeFn>(runtime, engine_dll, bridge_type, "OnAwake")?;
@@ -42,8 +38,6 @@ fn resolve_dispatchers(
         resolve_callback::<OnDisableFn>(runtime, engine_dll, bridge_type, "OnDisable")?;
     let on_sync_from_ecs =
         resolve_callback::<OnSyncFromEcsFn>(runtime, engine_dll, bridge_type, "SyncFromEcs")?;
-    let on_sync_to_ecs =
-        resolve_callback::<OnSyncToEcsFn>(runtime, engine_dll, bridge_type, "SyncToEcs")?;
     let swap_events =
         resolve_callback::<SwapEventsFn>(runtime, engine_dll, bridge_type, "SwapEvents")?;
 
@@ -58,16 +52,12 @@ fn resolve_dispatchers(
 
     Ok((
         ScriptDispatcher {
-            on_start: Some(on_start),
-            on_update: Some(on_update),
-            on_fixed_update: Some(on_fixed_update),
-            on_late_update: Some(on_late_update),
+            dispatch_batch: Some(dispatch_batch),
             on_destroy: Some(on_destroy),
             on_awake: Some(on_awake),
             on_enable: Some(on_enable),
             on_disable: Some(on_disable),
             on_sync_from_ecs: Some(on_sync_from_ecs),
-            on_sync_to_ecs: Some(on_sync_to_ecs),
             swap_events: Some(swap_events),
             begin_script_frame: Some(begin_script_frame),
             end_script_frame: Some(end_script_frame),

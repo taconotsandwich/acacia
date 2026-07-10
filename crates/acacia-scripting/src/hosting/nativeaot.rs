@@ -1,10 +1,10 @@
 use super::runtime::ScriptingError;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn,
-    ManagedPlayFreeFn, OnAwakeFn, OnCollision2DFn, OnCollision3DFn, OnDestroyFn, OnDisableFn,
-    OnEnableFn, OnFixedUpdateFn, OnLateUpdateFn, OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn,
-    OnTrigger2DFn, OnTrigger3DFn, OnUpdateFn, ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
+    DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn,
+    ManagedPlayExitFn, ManagedPlayFreeFn, OnAwakeFn, OnCollision2DFn, OnCollision3DFn, OnDestroyFn,
+    OnDisableFn, OnEnableFn, OnSyncFromEcsFn, OnTrigger2DFn, OnTrigger3DFn, ScriptDispatcher,
+    ScriptFrameFn, SwapEventsFn,
 };
 
 #[cfg(not(target_os = "ios"))]
@@ -34,10 +34,7 @@ pub struct NativeAotRuntime {
     _library: acacia_dylib::DynamicLibrary,
     pub init: ManagedInitFn,
     pub version: ManagedVersionFn,
-    pub on_start: OnStartFn,
-    pub on_update: OnUpdateFn,
-    pub on_fixed_update: OnFixedUpdateFn,
-    pub on_late_update: OnLateUpdateFn,
+    pub dispatch_batch: DispatchBatchFn,
     pub on_destroy: OnDestroyFn,
     pub on_awake: OnAwakeFn,
     pub begin_script_frame: ScriptFrameFn,
@@ -49,7 +46,6 @@ pub struct NativeAotRuntime {
     pub on_collision_2d: Option<OnCollision2DFn>,
     pub on_trigger_2d: Option<OnTrigger2DFn>,
     pub on_sync_from_ecs: OnSyncFromEcsFn,
-    pub on_sync_to_ecs: OnSyncToEcsFn,
     pub swap_events: SwapEventsFn,
     pub data_load: DataLoadFn,
     pub data_evict: DataEvictFn,
@@ -93,10 +89,7 @@ impl NativeAotRuntime {
         }
         Ok((
             ScriptDispatcher {
-                on_start: Some(self.on_start),
-                on_update: Some(self.on_update),
-                on_fixed_update: Some(self.on_fixed_update),
-                on_late_update: Some(self.on_late_update),
+                dispatch_batch: Some(self.dispatch_batch),
                 on_destroy: Some(self.on_destroy),
                 on_awake: Some(self.on_awake),
                 begin_script_frame: Some(self.begin_script_frame),
@@ -108,7 +101,6 @@ impl NativeAotRuntime {
                 on_collision_2d: self.on_collision_2d,
                 on_trigger_2d: self.on_trigger_2d,
                 on_sync_from_ecs: Some(self.on_sync_from_ecs),
-                on_sync_to_ecs: Some(self.on_sync_to_ecs),
                 swap_events: Some(self.swap_events),
                 ..ScriptDispatcher::new()
             },
@@ -125,10 +117,13 @@ impl NativeAotRuntime {
 mod tests {
     use super::*;
 
-    unsafe extern "C" fn mock_start(_gc: u64, _e: u64) {}
-    unsafe extern "C" fn mock_update(_gc: u64, _e: u64, _dt: f32) {}
-    unsafe extern "C" fn mock_fixed_update(_gc: u64, _e: u64, _fdt: f32) {}
-    unsafe extern "C" fn mock_late_update(_gc: u64, _e: u64, _dt: f32) {}
+    unsafe extern "C" fn mock_dispatch_batch(
+        _entries: *const crate::dispatch::ScriptBatchEntry,
+        _count: i32,
+        _phase: u32,
+        _dt: f32,
+    ) {
+    }
     unsafe extern "C" fn mock_destroy(_gc: u64, _e: u64) {}
     unsafe extern "C" fn mock_awake(_gc: u64, _e: u64) {}
     unsafe extern "C" fn mock_script_frame() {}
@@ -158,15 +153,11 @@ mod tests {
     unsafe extern "C" fn mock_trigger_3d(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
     unsafe extern "C" fn mock_trigger_2d(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
     unsafe extern "C" fn mock_sync_from(_gc: u64, _ptr: *const u8, _sz: u32) {}
-    unsafe extern "C" fn mock_sync_to(_gc: u64, _ptr: *mut u8, _sz: u32) {}
 
     #[test]
     fn dispatcher_from_mock_ptrs_all_some() {
         let d = ScriptDispatcher {
-            on_start: Some(mock_start),
-            on_update: Some(mock_update),
-            on_fixed_update: Some(mock_fixed_update),
-            on_late_update: Some(mock_late_update),
+            dispatch_batch: Some(mock_dispatch_batch),
             on_destroy: Some(mock_destroy),
             on_awake: Some(mock_awake),
             begin_script_frame: Some(mock_script_frame),
@@ -178,13 +169,9 @@ mod tests {
             on_collision_2d: Some(mock_collision_2d),
             on_trigger_2d: Some(mock_trigger_2d),
             on_sync_from_ecs: Some(mock_sync_from),
-            on_sync_to_ecs: Some(mock_sync_to),
             ..ScriptDispatcher::new()
         };
-        assert!(d.on_start.is_some());
-        assert!(d.on_update.is_some());
-        assert!(d.on_fixed_update.is_some());
-        assert!(d.on_late_update.is_some());
+        assert!(d.dispatch_batch.is_some());
         assert!(d.on_destroy.is_some());
         assert!(d.on_awake.is_some());
         assert!(d.begin_script_frame.is_some());
@@ -196,6 +183,5 @@ mod tests {
         assert!(d.on_collision_2d.is_some());
         assert!(d.on_trigger_2d.is_some());
         assert!(d.on_sync_from_ecs.is_some());
-        assert!(d.on_sync_to_ecs.is_some());
     }
 }

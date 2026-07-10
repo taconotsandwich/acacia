@@ -211,6 +211,14 @@ fn retain_managed_pinvoke_exports() {
         acacia_scripting::ffi::script::acacia_script_report_engine_access_fatal
             as unsafe extern "C" fn(u64, u64, u32, *const u8, i32),
     );
+    // The managed batch loop brackets every Start/Update/FixedUpdate/LateUpdate
+    // callback with a per-script command overlay via these exports.
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_overlay_begin as extern "C" fn(),
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_overlay_end as extern "C" fn(),
+    );
 }
 
 /// Register a script type in ScriptTypeMap and the component registry.
@@ -685,42 +693,28 @@ fn end_to_end_start_counter_with_real_gc_handle() {
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
+    // The batched dispatch proxy replaces the five per-callback proxies; the
+    // per-script ProxyOnStart is still resolved for the direct-call GCHandle
+    // round-trip check below.
+    let dispatch_batch_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
+        .expect("ProxyDispatchBatch must be resolvable");
     let on_start_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
         .expect("ProxyOnStart must be resolvable");
-    let on_update_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnUpdate")
-        .expect("ProxyOnUpdate must be resolvable");
-    let on_fixed_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnFixedUpdate")
-        .expect("ProxyOnFixedUpdate must be resolvable");
-    let on_late_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnLateUpdate")
-        .expect("ProxyOnLateUpdate must be resolvable");
     let on_destroy_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
         .expect("ProxyOnDestroy must be resolvable");
 
-    let on_start: acacia_scripting::dispatch::OnStartFn =
-        unsafe { std::mem::transmute(on_start_ptr) };
-    let on_update: acacia_scripting::dispatch::OnUpdateFn =
-        unsafe { std::mem::transmute(on_update_ptr) };
-    let on_fixed: acacia_scripting::dispatch::OnFixedUpdateFn =
-        unsafe { std::mem::transmute(on_fixed_ptr) };
-    let on_late: acacia_scripting::dispatch::OnLateUpdateFn =
-        unsafe { std::mem::transmute(on_late_ptr) };
+    let dispatch_batch: acacia_scripting::dispatch::DispatchBatchFn =
+        unsafe { std::mem::transmute(dispatch_batch_ptr) };
+    let on_start: unsafe extern "C" fn(u64, u64) = unsafe { std::mem::transmute(on_start_ptr) };
     let on_destroy: acacia_scripting::dispatch::OnDestroyFn =
         unsafe { std::mem::transmute(on_destroy_ptr) };
 
     let dispatcher = ScriptDispatcher {
-        on_start: Some(on_start),
-        on_update: Some(on_update),
-        on_fixed_update: Some(on_fixed),
-        on_late_update: Some(on_late),
+        dispatch_batch: Some(dispatch_batch),
         on_destroy: Some(on_destroy),
-        on_awake: None,
-        on_enable: None,
-        on_disable: None,
         ..ScriptDispatcher::new()
     };
 
@@ -814,11 +808,11 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
 
     let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 
-    let on_start_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
-        .expect("ProxyOnStart must be resolvable");
-    let on_start: acacia_scripting::dispatch::OnStartFn =
-        unsafe { std::mem::transmute(on_start_ptr) };
+    let dispatch_batch_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
+        .expect("ProxyDispatchBatch must be resolvable");
+    let dispatch_batch: acacia_scripting::dispatch::DispatchBatchFn =
+        unsafe { std::mem::transmute(dispatch_batch_ptr) };
 
     let reset_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "ResetLookupProbe")
@@ -842,7 +836,7 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
     let create_probe_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_probe_ptr) };
 
     let dispatcher = ScriptDispatcher {
-        on_start: Some(on_start),
+        dispatch_batch: Some(dispatch_batch),
         ..ScriptDispatcher::new()
     };
 
@@ -932,42 +926,21 @@ fn player_mover_60_frames() {
         .expect("CreatePlayerMover must be resolvable");
     let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
 
-    let on_start_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
-        .expect("ProxyOnStart must be resolvable");
-    let on_update_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnUpdate")
-        .expect("ProxyOnUpdate must be resolvable");
-    let on_fixed_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnFixedUpdate")
-        .expect("ProxyOnFixedUpdate must be resolvable");
-    let on_late_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnLateUpdate")
-        .expect("ProxyOnLateUpdate must be resolvable");
+    let dispatch_batch_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
+        .expect("ProxyDispatchBatch must be resolvable");
     let on_destroy_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
         .expect("ProxyOnDestroy must be resolvable");
 
-    let on_start: acacia_scripting::dispatch::OnStartFn =
-        unsafe { std::mem::transmute(on_start_ptr) };
-    let on_update: acacia_scripting::dispatch::OnUpdateFn =
-        unsafe { std::mem::transmute(on_update_ptr) };
-    let on_fixed: acacia_scripting::dispatch::OnFixedUpdateFn =
-        unsafe { std::mem::transmute(on_fixed_ptr) };
-    let on_late: acacia_scripting::dispatch::OnLateUpdateFn =
-        unsafe { std::mem::transmute(on_late_ptr) };
+    let dispatch_batch: acacia_scripting::dispatch::DispatchBatchFn =
+        unsafe { std::mem::transmute(dispatch_batch_ptr) };
     let on_destroy: acacia_scripting::dispatch::OnDestroyFn =
         unsafe { std::mem::transmute(on_destroy_ptr) };
 
     let dispatcher = ScriptDispatcher {
-        on_start: Some(on_start),
-        on_update: Some(on_update),
-        on_fixed_update: Some(on_fixed),
-        on_late_update: Some(on_late),
+        dispatch_batch: Some(dispatch_batch),
         on_destroy: Some(on_destroy),
-        on_awake: None,
-        on_enable: None,
-        on_disable: None,
         ..ScriptDispatcher::new()
     };
 
@@ -1074,18 +1047,9 @@ fn nativeaot_parity_scenario() {
         .initialize()
         .expect("NativeAOT initialize must succeed");
 
-    assert!(dispatcher.on_start.is_some(), "on_start must be populated");
     assert!(
-        dispatcher.on_update.is_some(),
-        "on_update must be populated"
-    );
-    assert!(
-        dispatcher.on_fixed_update.is_some(),
-        "on_fixed_update must be populated"
-    );
-    assert!(
-        dispatcher.on_late_update.is_some(),
-        "on_late_update must be populated"
+        dispatcher.dispatch_batch.is_some(),
+        "dispatch_batch must be populated"
     );
     assert!(
         dispatcher.on_destroy.is_some(),
@@ -1118,31 +1082,16 @@ fn position_trace_snapshot() {
         .expect("CreatePlayerMover must be resolvable");
     let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
 
-    let on_start_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
-        .expect("ProxyOnStart must be resolvable");
-    let on_update_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnUpdate")
-        .expect("ProxyOnUpdate must be resolvable");
-    let on_fixed_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnFixedUpdate")
-        .expect("ProxyOnFixedUpdate must be resolvable");
-    let on_late_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnLateUpdate")
-        .expect("ProxyOnLateUpdate must be resolvable");
+    let dispatch_batch_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
+        .expect("ProxyDispatchBatch must be resolvable");
     let on_destroy_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
         .expect("ProxyOnDestroy must be resolvable");
 
     let dispatcher = ScriptDispatcher {
-        on_start: Some(unsafe { std::mem::transmute(on_start_ptr) }),
-        on_update: Some(unsafe { std::mem::transmute(on_update_ptr) }),
-        on_fixed_update: Some(unsafe { std::mem::transmute(on_fixed_ptr) }),
-        on_late_update: Some(unsafe { std::mem::transmute(on_late_ptr) }),
+        dispatch_batch: Some(unsafe { std::mem::transmute(dispatch_batch_ptr) }),
         on_destroy: Some(unsafe { std::mem::transmute(on_destroy_ptr) }),
-        on_awake: None,
-        on_enable: None,
-        on_disable: None,
         ..ScriptDispatcher::new()
     };
 
@@ -1225,32 +1174,17 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     let delta_time: f32 = 1.0 / 60.0;
     let frames: u32 = 60;
 
-    // Resolve all proxy callbacks
-    let on_start_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
-        .expect("ProxyOnStart");
-    let on_update_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnUpdate")
-        .expect("ProxyOnUpdate");
-    let on_fixed_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnFixedUpdate")
-        .expect("ProxyOnFixedUpdate");
-    let on_late_ptr = runtime
-        .get_function_pointer(&assembly_dll, helper_type, "ProxyOnLateUpdate")
-        .expect("ProxyOnLateUpdate");
+    // Resolve the proxy callbacks: one batched dispatch crossing plus destroy.
+    let dispatch_batch_ptr = runtime
+        .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
+        .expect("ProxyDispatchBatch");
     let on_destroy_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
         .expect("ProxyOnDestroy");
 
     let dispatcher = ScriptDispatcher {
-        on_start: Some(unsafe { std::mem::transmute(on_start_ptr) }),
-        on_update: Some(unsafe { std::mem::transmute(on_update_ptr) }),
-        on_fixed_update: Some(unsafe { std::mem::transmute(on_fixed_ptr) }),
-        on_late_update: Some(unsafe { std::mem::transmute(on_late_ptr) }),
+        dispatch_batch: Some(unsafe { std::mem::transmute(dispatch_batch_ptr) }),
         on_destroy: Some(unsafe { std::mem::transmute(on_destroy_ptr) }),
-        on_awake: None,
-        on_enable: None,
-        on_disable: None,
         ..ScriptDispatcher::new()
     };
 

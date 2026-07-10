@@ -15,10 +15,12 @@ use acacia_scripting_core::time::TimeResource;
 /// The scripting plugin. Registers the `ScriptDispatcher` resource and wires
 /// dispatch systems into the scheduler for each lifecycle phase.
 ///
-/// Lifecycle mapping (the engine has no `Startup` phase):
-/// - `Phase::Update`      -> `on_start` (unstarted scripts only) + `on_update`
-/// - `Phase::FixedUpdate` -> `on_fixed_update`
-/// - `Phase::LateUpdate`  -> `on_late_update`
+/// Lifecycle mapping (the engine has no `Startup` phase). Each phase makes a
+/// single batched `dispatch_batch` crossing; the managed loop fans out to the
+/// per-script callbacks:
+/// - `Phase::Update`      -> `Start` (unstarted scripts only) + `Update`
+/// - `Phase::FixedUpdate` -> `FixedUpdate`
+/// - `Phase::LateUpdate`  -> `LateUpdate`
 ///
 /// `on_destroy` is called by the caller that despawns the entity; there is no
 /// dedicated scheduler phase for destruction.
@@ -75,10 +77,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(ScriptingPlugin);
         let dispatcher = app.world.resource::<ScriptDispatcher>();
-        assert!(dispatcher.on_start.is_none());
-        assert!(dispatcher.on_update.is_none());
-        assert!(dispatcher.on_fixed_update.is_none());
-        assert!(dispatcher.on_late_update.is_none());
+        assert!(dispatcher.dispatch_batch.is_none());
         assert!(dispatcher.on_destroy.is_none());
     }
 

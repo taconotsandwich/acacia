@@ -255,6 +255,86 @@ public static class TestHelper
         MarshalHelper.Free(gcHandle);
     }
 
+    /// <summary>
+    /// Mirrors the native <c>ScriptBatchEntry</c> layout
+    /// (<c>#[repr(C)] { gc_handle: u64, entity_bits: u64, blob_ptr: *mut u8,
+    /// blob_size: u32, flags: u32 }</c>). Defined locally because the engine's
+    /// <c>ScriptBridge.ScriptBatchEntry</c> is internal to Acacia.Engine.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BatchEntry
+    {
+        public ulong GcHandle;
+        public ulong EntityBits;
+        public nint BlobPtr;
+        public uint BlobSize;
+        public uint Flags;
+    }
+
+    private const uint BatchFlagStart = 1u << 1;
+    private const uint BatchFlagInvoke = 1u << 2;
+    private const uint BatchPhaseUpdate = 0;
+    private const uint BatchPhaseFixedUpdate = 1;
+    private const uint BatchPhaseLateUpdate = 2;
+
+    /// <summary>
+    /// Same-ALC replica of <c>ScriptBridge.InvokeDispatchBatch</c> for the
+    /// batched dispatch crossing: the Start pass (Update phase only) followed
+    /// by the phase-callback pass, honoring the per-entry flags the native
+    /// batch builder set. The sync passes are intentionally omitted, matching
+    /// the pre-batch proxy dispatchers which never wired sync callbacks; the
+    /// fixture scripts' woven fields read the ECS blob directly through their
+    /// accessors.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "proxy_dispatch_batch")]
+    public static unsafe void ProxyDispatchBatch(nint entriesPtr, int count, uint phase, float deltaTime)
+    {
+        MarkScriptThread();
+        if (entriesPtr == 0 || count <= 0)
+            return;
+        var entries = (BatchEntry*)entriesPtr;
+
+        if (phase == BatchPhaseUpdate)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var e = entries[i];
+                if ((e.Flags & BatchFlagStart) == 0)
+                    continue;
+                var behaviour = MarshalHelper.GetBehaviour(e.GcHandle);
+                if (behaviour == null)
+                    continue;
+                Bind(behaviour, e.EntityBits);
+                if (behaviour is IStart s) s.Start();
+            }
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            var e = entries[i];
+            if ((e.Flags & BatchFlagInvoke) == 0)
+                continue;
+            var behaviour = MarshalHelper.GetBehaviour(e.GcHandle);
+            if (behaviour == null)
+                continue;
+            Bind(behaviour, e.EntityBits);
+            switch (phase)
+            {
+                case BatchPhaseUpdate:
+                    Acacia.Engine.Time.DeltaTime = deltaTime;
+                    if (behaviour is IUpdate u) u.Update();
+                    break;
+                case BatchPhaseFixedUpdate:
+                    Acacia.Engine.Time.FixedDeltaTime = deltaTime;
+                    if (behaviour is IFixedUpdate f) f.FixedUpdate();
+                    break;
+                case BatchPhaseLateUpdate:
+                    if (behaviour is ILateUpdate l) l.LateUpdate();
+                    break;
+            }
+        }
+    }
+
     private static void Bind(AcaciaScript behaviour, ulong entityBits)
     {
         if (entityBits == 0)

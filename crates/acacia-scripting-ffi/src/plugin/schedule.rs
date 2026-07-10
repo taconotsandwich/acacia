@@ -39,20 +39,22 @@ pub(super) fn install_script_schedule(app: &mut App) {
     });
 
     app.add_exclusive_system(Phase::Update, |world| {
-        let has_start = world.resource::<ScriptDispatcher>().on_start.is_some();
-        let has_update = world.resource::<ScriptDispatcher>().on_update.is_some();
-        if has_start || has_update {
+        if world
+            .resource::<ScriptDispatcher>()
+            .dispatch_batch
+            .is_some()
+        {
             let dt = world.resource::<TimeResource>().delta_time;
             script_update(world, dt);
         }
     });
 
     app.add_exclusive_system(Phase::FixedUpdate, |world| {
-        let has_fixed = world
+        if world
             .resource::<ScriptDispatcher>()
-            .on_fixed_update
-            .is_some();
-        if has_fixed {
+            .dispatch_batch
+            .is_some()
+        {
             let fdt = world.resource::<TimeResource>().fixed_delta_time;
             script_fixed_update(world, fdt);
         }
@@ -61,11 +63,11 @@ pub(super) fn install_script_schedule(app: &mut App) {
     install_collision_event_dispatch(app);
 
     app.add_exclusive_system(Phase::LateUpdate, |world| {
-        let has_late = world
+        if world
             .resource::<ScriptDispatcher>()
-            .on_late_update
-            .is_some();
-        if has_late {
+            .dispatch_batch
+            .is_some()
+        {
             let dt = world.resource::<TimeResource>().delta_time;
             script_late_update(world, dt);
         }

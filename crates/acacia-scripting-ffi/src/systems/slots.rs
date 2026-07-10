@@ -29,21 +29,15 @@ pub(super) struct ScriptDispatchScratch {
     pub(super) all_slots: Vec<SlotSnapshot>,
     pub(super) live: HashSet<(Entity, ComponentTypeId)>,
     pub(super) transitions: Vec<(u64, u64, u8, bool)>,
+    /// Reused backing storage for the per-phase batch crossing. Cleared after
+    /// every crossing so no stale blob pointers survive past their phase.
+    pub(super) batch_entries: Vec<acacia_scripting_core::dispatch::ScriptBatchEntry>,
 }
 
 impl Resource for ScriptDispatchScratch {}
 
-/// Collect all script slots from ECS archetype storage, sorted by execution order.
-pub(super) fn collect_sorted_slots(world: &World) -> Vec<SlotSnapshot> {
-    collect_script_slots(world, true)
-}
-
-fn collect_script_slots(world: &World, active_only: bool) -> Vec<SlotSnapshot> {
-    let mut slots = Vec::new();
-    collect_script_slots_into(world, active_only, &mut slots);
-    slots
-}
-
+/// Collect all script slots from ECS archetype storage into `all_slots`,
+/// sorted by execution order.
 pub(super) fn collect_script_slots_into(
     world: &World,
     active_only: bool,

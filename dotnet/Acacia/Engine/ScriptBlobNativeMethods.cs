@@ -64,4 +64,23 @@ internal static partial class NativeMethods
         uint violation,
         IntPtr messagePtr,
         int messageLen);
+
+    /// <summary>
+    /// Begin a per-script command overlay. The batched dispatch loop brackets
+    /// every Start/Update/FixedUpdate/LateUpdate callback with an overlay so a
+    /// throwing script cannot leak half-built deferred commands into a
+    /// sibling's overlay. Must be balanced with
+    /// <see cref="acacia_script_overlay_end"/>.
+    /// </summary>
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void acacia_script_overlay_begin();
+
+    /// <summary>
+    /// End the current per-script command overlay, committing its commands to
+    /// the deferred frame queue.
+    /// </summary>
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void acacia_script_overlay_end();
 }

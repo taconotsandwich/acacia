@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Acacia.Engine;
 using Xunit;
@@ -152,5 +153,59 @@ public class EngineAccessExceptionTests
 
         Assert.False(fatalReported, "an ordinary exception must not reach the fatal channel");
         Assert.Contains("threw and was contained", errorText.ToString());
+    }
+
+    /// <summary>
+    /// The batched dispatch loop (<see cref="ScriptBridge.InvokeDispatchBatch"/>)
+    /// keys its stop-or-continue decision on <see cref="ScriptBridge.GuardWithFatalSignal"/>:
+    /// an ordinary script exception is contained and the loop continues with the
+    /// next script (sibling isolation), while an engine-access exception signals
+    /// fatal and the loop dispatches no further callbacks in that crossing.
+    /// </summary>
+    [Fact]
+    public void GuardWithFatalSignal_SignalsFatalOnlyForEngineAccessException()
+    {
+        var originalError = Console.Error;
+        var errorText = new StringWriter();
+
+        EngineAccessFatal.TestSink = _ => { };
+        Console.SetError(errorText);
+        try
+        {
+            Assert.False(
+                ScriptBridge.GuardWithFatalSignal("probe", 0, () => { }),
+                "a clean callback must not signal fatal");
+            Assert.False(
+                ScriptBridge.GuardWithFatalSignal("probe", 0,
+                    () => throw new InvalidOperationException("ordinary failure")),
+                "an ordinary exception is contained, not fatal: the batch loop continues with the next script");
+            Assert.True(
+                ScriptBridge.GuardWithFatalSignal("probe", 0,
+                    () => throw EngineAccessException.OffThread(
+                        typeof(EngineAccessProbeScript), entityBits: 1, scriptTypeId: 2)),
+                "an engine-access exception must signal the batch loop to stop dispatching");
+        }
+        finally
+        {
+            Console.SetError(originalError);
+            EngineAccessFatal.TestSink = null;
+        }
+    }
+
+    /// <summary>
+    /// Pins the managed mirror of the native <c>ScriptBatchEntry</c>
+    /// (<c>#[repr(C)]</c>, offsets 0/8/16/24/28, 32 bytes on 64-bit): the
+    /// batched crossing reinterprets the native array in place, so any drift
+    /// here silently corrupts every per-script dispatch.
+    /// </summary>
+    [Fact]
+    public void ScriptBatchEntry_LayoutMatchesNativeContract()
+    {
+        Assert.Equal(32, Marshal.SizeOf<ScriptBridge.ScriptBatchEntry>());
+        Assert.Equal((nint)0, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("GcHandle"));
+        Assert.Equal((nint)8, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("EntityBits"));
+        Assert.Equal((nint)16, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("BlobPtr"));
+        Assert.Equal((nint)24, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("BlobSize"));
+        Assert.Equal((nint)28, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("Flags"));
     }
 }

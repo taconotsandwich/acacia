@@ -1,147 +1,124 @@
 use acacia_ecs::world::World;
-use acacia_scripting_core::dispatch::ScriptDispatcher;
+use acacia_scripting_core::dispatch::{
+    ScriptDispatcher, BATCH_PHASE_FIXED_UPDATE, BATCH_PHASE_LATE_UPDATE, BATCH_PHASE_UPDATE,
+};
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::script_commands;
+use acacia_scripting_core::script_fatal;
+use acacia_scripting_core::script_host::CallbackMask;
 
 use super::active::dispatch_active_transitions;
-use super::guards::{DeferredDispatchGuard, ManagedScriptFrameGuard};
-use super::phase::{
-    dispatch_fixed_update_slots, dispatch_late_update_slots, dispatch_update_slots,
-};
+use super::batch::{build_tick_batch, build_update_batch, mark_started};
+use super::guards::DeferredDispatchGuard;
 use super::slots::{collect_script_slots_into, ScriptDispatchScratch};
-use super::sync::{sync_all_from_ecs_slots, sync_all_to_ecs_slots};
 
 /// Run the script update dispatch with exclusive World access.
 ///
-/// Composes the three phases: SyncIn -> Dispatch(Start+Update) -> SyncOut.
-/// The thread-local World pointer is set for the duration of the call.
+/// Walks the script slots once, builds the ordered `(gc_handle, ctx)` entry
+/// array, and makes ONE managed crossing carrying the whole phase: the managed
+/// side loops sync-in -> Start -> Update -> sync-out with per-script exception
+/// isolation. `DeferredDispatchGuard` brackets the single call, and the fatal
+/// channel is checked once the crossing returns.
 pub fn script_update(world: &mut World, delta_time: f32) {
+    let Some(dispatch_batch) = world.resource::<ScriptDispatcher>().dispatch_batch else {
+        return;
+    };
     let mut scratch = world
         .remove_resource::<ScriptDispatchScratch>()
         .unwrap_or_default();
     collect_script_slots_into(world, true, &mut scratch.active_slots);
-    let dispatcher = world.resource::<ScriptDispatcher>();
-    let on_start = dispatcher.on_start;
-    let on_update = dispatcher.on_update;
-    let on_sync_from_ecs = dispatcher.on_sync_from_ecs;
-    let on_sync_to_ecs = dispatcher.on_sync_to_ecs;
-    let begin_script_frame = dispatcher.begin_script_frame;
-    let end_script_frame = dispatcher.end_script_frame;
+    build_update_batch(world, &scratch.active_slots, &mut scratch.batch_entries);
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
+            scratch.batch_entries.clear();
             world.insert_resource(scratch);
             return;
         };
         let _deferred_guard = DeferredDispatchGuard::enter();
-        let _managed_frame_guard =
-            ManagedScriptFrameGuard::enter(begin_script_frame, end_script_frame);
-        sync_all_from_ecs_slots(world, &scratch.active_slots, on_sync_from_ecs);
-        dispatch_update_slots(
-            world,
-            &mut scratch.active_slots,
-            delta_time,
-            on_start,
-            on_update,
-        );
-        sync_all_to_ecs_slots(world, &scratch.active_slots, on_sync_to_ecs);
+        unsafe {
+            dispatch_batch(
+                scratch.batch_entries.as_ptr(),
+                scratch.batch_entries.len() as i32,
+                BATCH_PHASE_UPDATE,
+                delta_time,
+            );
+        }
+        script_fatal::bail_if_fatal();
     }
+    // Mark scripts started only after the crossing survived the fatal check,
+    // matching the per-script path: a fatal during the phase panics out before
+    // any slot is marked, so nothing is half-started in a halting world.
+    mark_started(world, &mut scratch.active_slots);
+    scratch.batch_entries.clear();
     world.insert_resource(scratch);
     flush_script_commands(world);
 }
 
 pub fn script_active_transitions(world: &mut World) {
-    let dispatcher = world.resource::<ScriptDispatcher>();
-    let begin_script_frame = dispatcher.begin_script_frame;
-    let end_script_frame = dispatcher.end_script_frame;
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
             return;
         };
         let _deferred_guard = DeferredDispatchGuard::enter();
-        let _managed_frame_guard =
-            ManagedScriptFrameGuard::enter(begin_script_frame, end_script_frame);
         dispatch_active_transitions(world);
     }
     flush_script_commands(world);
 }
 
-/// Run the fixed-timestep script dispatch with exclusive World access.
-///
-/// Composes the three phases: SyncIn -> Dispatch(FixedUpdate) -> SyncOut.
-/// Returns immediately if no `on_fixed_update` callback is registered.
+/// Run the fixed-timestep script dispatch with exclusive World access as one
+/// managed crossing (sync-in -> FixedUpdate -> sync-out on the managed side).
 pub fn script_fixed_update(world: &mut World, fixed_delta_time: f32) {
-    if world
-        .resource::<ScriptDispatcher>()
-        .on_fixed_update
-        .is_none()
-    {
-        return;
-    }
-    let mut scratch = world
-        .remove_resource::<ScriptDispatchScratch>()
-        .unwrap_or_default();
-    collect_script_slots_into(world, true, &mut scratch.active_slots);
-    let dispatcher = world.resource::<ScriptDispatcher>();
-    let on_fixed_update = dispatcher.on_fixed_update;
-    let on_sync_from_ecs = dispatcher.on_sync_from_ecs;
-    let on_sync_to_ecs = dispatcher.on_sync_to_ecs;
-    let begin_script_frame = dispatcher.begin_script_frame;
-    let end_script_frame = dispatcher.end_script_frame;
-    {
-        let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
-            world.insert_resource(scratch);
-            return;
-        };
-        let _deferred_guard = DeferredDispatchGuard::enter();
-        let _managed_frame_guard =
-            ManagedScriptFrameGuard::enter(begin_script_frame, end_script_frame);
-        sync_all_from_ecs_slots(world, &scratch.active_slots, on_sync_from_ecs);
-        dispatch_fixed_update_slots(
-            world,
-            &scratch.active_slots,
-            fixed_delta_time,
-            on_fixed_update,
-        );
-        sync_all_to_ecs_slots(world, &scratch.active_slots, on_sync_to_ecs);
-    }
-    world.insert_resource(scratch);
-    flush_script_commands(world);
+    dispatch_tick_phase(
+        world,
+        fixed_delta_time,
+        BATCH_PHASE_FIXED_UPDATE,
+        CallbackMask::CB_FIXED,
+    );
 }
 
-/// Run the late-update script dispatch with exclusive World access.
-///
-/// Composes the three phases: SyncIn -> Dispatch(LateUpdate) -> SyncOut.
-/// Returns immediately if no `on_late_update` callback is registered.
+/// Run the late-update script dispatch with exclusive World access as one
+/// managed crossing (sync-in -> LateUpdate -> sync-out on the managed side).
 pub fn script_late_update(world: &mut World, delta_time: f32) {
-    if world
-        .resource::<ScriptDispatcher>()
-        .on_late_update
-        .is_none()
-    {
+    dispatch_tick_phase(
+        world,
+        delta_time,
+        BATCH_PHASE_LATE_UPDATE,
+        CallbackMask::CB_LATE,
+    );
+}
+
+fn dispatch_tick_phase(world: &mut World, delta_time: f32, phase: u32, mask_bit: u8) {
+    let Some(dispatch_batch) = world.resource::<ScriptDispatcher>().dispatch_batch else {
         return;
-    }
+    };
     let mut scratch = world
         .remove_resource::<ScriptDispatchScratch>()
         .unwrap_or_default();
     collect_script_slots_into(world, true, &mut scratch.active_slots);
-    let dispatcher = world.resource::<ScriptDispatcher>();
-    let on_late_update = dispatcher.on_late_update;
-    let on_sync_from_ecs = dispatcher.on_sync_from_ecs;
-    let on_sync_to_ecs = dispatcher.on_sync_to_ecs;
-    let begin_script_frame = dispatcher.begin_script_frame;
-    let end_script_frame = dispatcher.end_script_frame;
+    build_tick_batch(
+        world,
+        &scratch.active_slots,
+        &mut scratch.batch_entries,
+        mask_bit,
+    );
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
+            scratch.batch_entries.clear();
             world.insert_resource(scratch);
             return;
         };
         let _deferred_guard = DeferredDispatchGuard::enter();
-        let _managed_frame_guard =
-            ManagedScriptFrameGuard::enter(begin_script_frame, end_script_frame);
-        sync_all_from_ecs_slots(world, &scratch.active_slots, on_sync_from_ecs);
-        dispatch_late_update_slots(world, &scratch.active_slots, delta_time, on_late_update);
-        sync_all_to_ecs_slots(world, &scratch.active_slots, on_sync_to_ecs);
+        unsafe {
+            dispatch_batch(
+                scratch.batch_entries.as_ptr(),
+                scratch.batch_entries.len() as i32,
+                phase,
+                delta_time,
+            );
+        }
+        script_fatal::bail_if_fatal();
     }
+    scratch.batch_entries.clear();
     world.insert_resource(scratch);
     flush_script_commands(world);
 }

@@ -1,0 +1,29 @@
+//! FFI entry points for the per-script command overlay.
+//!
+//! The batched dispatch loop lives on the managed side (one crossing per
+//! phase), but the deferred-command overlay that isolates each script's
+//! structural requests is native state in
+//! [`acacia_scripting_core::script_commands`]. The managed batch loop brackets
+//! every script callback with these exports so a script that throws cannot
+//! leak half-applied commands into its siblings' overlays — exactly the
+//! bracketing the old per-script native loops performed.
+//!
+//! These are cheap forward (managed -> native) calls; the expensive reverse
+//! crossings are the ones the batch removed.
+
+use acacia_scripting_core::script_commands;
+
+/// Begin a per-script command overlay. Must be balanced with
+/// [`acacia_script_overlay_end`] by the managed batch loop around each script
+/// callback while a batched crossing is in progress.
+#[no_mangle]
+pub extern "C" fn acacia_script_overlay_begin() {
+    script_commands::begin_script_overlay();
+}
+
+/// End the current per-script command overlay, committing its commands to the
+/// deferred frame queue.
+#[no_mangle]
+pub extern "C" fn acacia_script_overlay_end() {
+    script_commands::end_script_overlay();
+}

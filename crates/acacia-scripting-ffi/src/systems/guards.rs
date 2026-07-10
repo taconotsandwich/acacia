@@ -1,10 +1,5 @@
-use acacia_ecs::world::World;
 use acacia_scripting_core::dispatch::ScriptFrameFn;
 use acacia_scripting_core::script_commands;
-
-/// Wrapper around the raw `World` pointer used by serialized dispatch helpers.
-#[derive(Clone, Copy)]
-pub(super) struct WorldPtr(pub(super) *mut World);
 
 pub(super) struct DeferredDispatchGuard;
 

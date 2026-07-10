@@ -8,9 +8,9 @@ use super::{
 };
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn,
-    OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnFixedUpdateFn, OnLateUpdateFn, OnStartFn,
-    OnSyncFromEcsFn, OnSyncToEcsFn, OnUpdateFn, ScriptFrameFn, SwapEventsFn,
+    DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn,
+    ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnSyncFromEcsFn,
+    ScriptFrameFn, SwapEventsFn,
 };
 #[cfg(feature = "acacia-physics2d")]
 use crate::dispatch::{OnCollision2DFn, OnTrigger2DFn};
@@ -70,29 +70,11 @@ impl NativeAotRuntime {
             "NativeEntry",
             "acacia_managed_version",
         )?;
-        let on_start = load_symbol::<OnStartFn>(
+        let dispatch_batch = load_symbol::<DispatchBatchFn>(
             &library,
-            b"managed_on_start\0",
+            b"managed_dispatch_batch\0",
             "ScriptBridge",
-            "managed_on_start",
-        )?;
-        let on_update = load_symbol::<OnUpdateFn>(
-            &library,
-            b"managed_on_update\0",
-            "ScriptBridge",
-            "managed_on_update",
-        )?;
-        let on_fixed_update = load_symbol::<OnFixedUpdateFn>(
-            &library,
-            b"managed_on_fixed_update\0",
-            "ScriptBridge",
-            "managed_on_fixed_update",
-        )?;
-        let on_late_update = load_symbol::<OnLateUpdateFn>(
-            &library,
-            b"managed_on_late_update\0",
-            "ScriptBridge",
-            "managed_on_late_update",
+            "managed_dispatch_batch",
         )?;
         let on_destroy = load_symbol::<OnDestroyFn>(
             &library,
@@ -172,12 +154,6 @@ impl NativeAotRuntime {
             "ScriptBridge",
             "managed_sync_from_ecs",
         )?;
-        let on_sync_to_ecs = load_symbol::<OnSyncToEcsFn>(
-            &library,
-            b"managed_sync_to_ecs\0",
-            "ScriptBridge",
-            "managed_sync_to_ecs",
-        )?;
         let swap_events = load_symbol::<SwapEventsFn>(
             &library,
             b"managed_swap_events\0",
@@ -243,10 +219,7 @@ impl NativeAotRuntime {
             _library: library,
             init,
             version,
-            on_start,
-            on_update,
-            on_fixed_update,
-            on_late_update,
+            dispatch_batch,
             on_destroy,
             on_awake,
             begin_script_frame,
@@ -258,7 +231,6 @@ impl NativeAotRuntime {
             on_collision_2d,
             on_trigger_2d,
             on_sync_from_ecs,
-            on_sync_to_ecs,
             swap_events,
             data_load,
             data_evict,
