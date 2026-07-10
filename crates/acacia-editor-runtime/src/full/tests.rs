@@ -625,6 +625,54 @@ fn play_is_deterministic_across_runs() {
 }
 
 #[test]
+fn editor_play_stack_steps_physics_once_per_fixed_tick() {
+    // The editor builds its physics-only play app through two paths that both
+    // add the physics plugin: `build_app` (the base physics stack) and, when the
+    // project manifest selects a physics package, `apply_project_engine_packages`
+    // (see `backend.rs::enter`). `App::add_plugin` does not deduplicate, so
+    // before the plugin idempotency guard this registered every physics system
+    // twice and stepped the simulation twice per FixedUpdate tick. Assert the
+    // stacked path produces the same trajectory as a single registration.
+    let world = falling_body_world(10.0);
+
+    // Reference: a project whose manifest selects no physics package, so only
+    // `build_app`'s base stack registers physics -- exactly one step per tick.
+    let reference_y = {
+        let project = tempfile::tempdir().unwrap();
+        let mut backend = RuntimePlayBackend::new();
+        backend.enter(&world, project.path()).unwrap();
+        backend.step(30).unwrap();
+        body_y(&backend.snapshot().unwrap())
+    };
+
+    // Subject: a project that selects the 3D physics package, exercising the
+    // `build_app` + `apply_project_engine_packages` double path. With the guard
+    // in place the second `Physics3DPlugin::build` is a no-op, so the body must
+    // follow the identical single-step trajectory.
+    let subject_y = {
+        let project = tempfile::tempdir().unwrap();
+        write_test_manifest(project.path(), &["acacia-physics3d"], "");
+        let mut backend = RuntimePlayBackend::new();
+        backend.enter(&world, project.path()).unwrap();
+        backend.step(30).unwrap();
+        body_y(&backend.snapshot().unwrap())
+    };
+
+    assert!(
+        (subject_y - reference_y).abs() < 1e-6,
+        "editor play stack must step physics exactly once per FixedUpdate tick; \
+         selecting the physics package altered the trajectory \
+         (subject y = {subject_y}, single-registration reference y = {reference_y}) -- \
+         physics is being registered twice"
+    );
+    // Sanity: the body actually fell, so the equality above is meaningful.
+    assert!(
+        subject_y < 10.0,
+        "body should fall under gravity, y was {subject_y}"
+    );
+}
+
+#[test]
 fn panic_in_step_is_caught_and_ends_session() {
     use acacia_ecs::system::param::ResMut;
     use acacia_ecs::{Phase, Resource};

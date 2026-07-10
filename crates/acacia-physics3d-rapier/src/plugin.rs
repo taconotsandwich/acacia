@@ -53,6 +53,18 @@ impl Physics3DPlugin {
 
 impl Plugin for Physics3DPlugin {
     fn build(&self, app: &mut App) {
+        // Idempotency guard. `App::add_plugin` does not deduplicate, and the
+        // editor's play backend builds one app through two paths that both add
+        // this plugin: `build_physics_app` (the base stack) and, when the
+        // project manifest selects a physics package, `apply_engine_packages`.
+        // A second `build` would push every physics system into its set again
+        // and step the simulation twice per FixedUpdate tick (double gravity,
+        // double forces). If `PhysicsWorld3D` is already present the plugin has
+        // already run, so skip the duplicate registration.
+        if app.world.get_resource::<PhysicsWorld3D>().is_some() {
+            return;
+        }
+
         app.world.register_component::<Collider3D>("Collider3D");
         app.world
             .register_component::<ColliderProps3D>("ColliderProps");

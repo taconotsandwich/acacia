@@ -72,6 +72,15 @@ impl Physics2DPlugin {
 
 impl Plugin for Physics2DPlugin {
     fn build(&self, app: &mut App) {
+        // Idempotency guard, mirroring `Physics3DPlugin::build`. `App::add_plugin`
+        // does not deduplicate, so a second add would register every physics
+        // system again and step the simulation twice per FixedUpdate tick. If
+        // `PhysicsWorlds2D` is already present the plugin has already run, so
+        // skip the duplicate registration.
+        if app.world.get_resource::<PhysicsWorlds2D>().is_some() {
+            return;
+        }
+
         app.world.register_component::<Rigidbody2D>("Rigidbody2D");
         app.world.register_component::<Collider2D>("Collider2D");
         app.world

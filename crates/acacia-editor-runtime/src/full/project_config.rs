@@ -2,10 +2,7 @@ use std::path::Path;
 
 use acacia_app::App;
 use acacia_editor_play::PlayError;
-#[cfg(any(
-    feature = "editor-package-acacia-physics2d",
-    feature = "editor-package-acacia-physics3d"
-))]
+#[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::Physics3DPlugin;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 
@@ -35,11 +32,13 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
         ))
     })?;
     let _ = &packages;
-    #[cfg(any(
-        feature = "editor-package-acacia-physics2d",
-        feature = "editor-package-acacia-physics3d"
-    ))]
-    if packages.contains("acacia-physics2d") || packages.contains("acacia-physics3d") {
+    // Per-dimension registration: a project that selects only the 3D physics
+    // package gets `Physics3DPlugin`, and a 2D-only selection gets only
+    // `Physics2DPlugin` (added below). The plugins themselves guard against a
+    // duplicate `build` when `build_physics_app` already added the base stack,
+    // so a repeat add here is a no-op rather than a double physics step.
+    #[cfg(feature = "editor-package-acacia-physics3d")]
+    if packages.contains("acacia-physics3d") {
         _app.add_plugin(Physics3DPlugin);
     }
     #[cfg(all(
