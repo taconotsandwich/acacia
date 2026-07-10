@@ -46,11 +46,24 @@ public static class ScriptBridge
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void Guard(string operation, ulong gcHandle, Action body)
     {
+        // Mark this as the engine's script-dispatch thread before any user code
+        // runs, so the woven field accessors' thread check (ScriptThread) sees a
+        // marked thread here and an unmarked one on any user-spawned thread.
+        ScriptThread.MarkCurrent();
         try
         {
             EntityFrameCache.Begin();
             TransformFrameCache.Begin();
             body();
+        }
+        catch (EngineAccessException ex)
+        {
+            // Engine-state misuse is not a recoverable gameplay error: route it to
+            // the native fatal channel (which halts the world) instead of
+            // swallowing it. Must not rethrow -- a managed exception unwinding
+            // across the managed->native boundary is undefined behaviour under
+            // NativeAOT, so the guard contains it and reports it here.
+            EngineAccessFatal.Report(ex);
         }
         catch (Exception ex)
         {

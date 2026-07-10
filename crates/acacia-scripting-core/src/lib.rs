@@ -11,6 +11,7 @@ pub mod host_marker;
 pub mod node_guard;
 pub mod pending_script_fields;
 pub mod script_commands;
+pub mod script_fatal;
 pub mod script_host;
 pub mod script_slot;
 pub mod script_teardown;

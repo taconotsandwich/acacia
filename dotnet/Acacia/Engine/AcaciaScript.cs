@@ -80,13 +80,31 @@ public abstract class AcaciaScript : Component
         => fetched && cachedEpoch == currentEpoch;
 
     /// <summary>
+    /// The cached script-type id without triggering registration. Returns the
+    /// resolved id when <see cref="ScriptTypeId"/> has already been read, else
+    /// <c>0</c>. Used to enrich <see cref="EngineAccessException"/> context on the
+    /// off-thread fast path, which must not do the registration work.
+    /// </summary>
+    internal ulong CachedScriptTypeId => _scriptTypeId;
+
+    /// <summary>
     /// Ensure the cached field-blob pointer is valid against the world's current
     /// structural epoch, re-fetching through the FFI when stale (or on first
-    /// use). Throws when the pointer cannot be obtained (the node is destroyed,
-    /// the script is detached, or no world is bound on the current thread).
+    /// use). Throws <see cref="EngineAccessException"/> when the storage may not
+    /// be touched: from off the engine's script thread, or when the pointer
+    /// cannot be obtained (the node is destroyed, the script is detached, or no
+    /// world is bound on the current thread).
     /// </summary>
     internal void RefreshScriptFieldBlob()
     {
+        // Thread check first: a script field blob is ECS-backed storage that is
+        // only sound to touch on the engine's single script-dispatch thread. This
+        // is one thread-local read on the fast path, runs before any FFI, and is
+        // retained in release builds (never compiled out) so an off-thread access
+        // fails loudly and cheaply instead of racing native storage.
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
         ulong currentEpoch = NativeMethods.acacia_world_structural_epoch();
         if (BlobCacheIsFresh(_blobFetched, _blobEpoch, currentEpoch))
             return;
@@ -102,15 +120,8 @@ public abstract class AcaciaScript : Component
             _blobPtr = IntPtr.Zero;
             _blobLen = 0;
             _blobEpoch = 0;
-            // WEAVER-NEXT-COMMIT: replace this plain InvalidOperationException
-            // with the dedicated script-field exception hierarchy (distinct
-            // types for dead entity / detached script / off-thread). Until then,
-            // surface the native StatusCode with an actionable message.
-            throw new InvalidOperationException(
-                NativeErrors.Describe(
-                    "Cannot access script field storage: the node may be destroyed, " +
-                    "the script detached, or no world is bound on this thread",
-                    status));
+            throw EngineAccessException.ForBlobFailure(
+                GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
         }
 
         _blobPtr = view.Base;

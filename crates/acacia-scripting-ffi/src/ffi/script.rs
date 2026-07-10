@@ -1,5 +1,6 @@
 mod attach;
 mod blob;
+mod fatal;
 mod fields;
 mod registry;
 
@@ -8,6 +9,7 @@ pub use attach::{
     acacia_script_set_enabled,
 };
 pub use blob::{acacia_script_get_blob_ptr, acacia_world_structural_epoch, FfiScriptBlobView};
+pub use fatal::acacia_script_report_engine_access_fatal;
 pub use fields::{
     acacia_field_map_load, acacia_script_get_dynamic_field, acacia_script_register_field_blob,
     acacia_script_set_dynamic_field,

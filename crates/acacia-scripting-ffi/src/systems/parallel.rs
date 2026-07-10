@@ -2,6 +2,7 @@ use acacia_ecs::world::World;
 use acacia_scripting_core::dispatch::{OnSyncFromEcsFn, OnSyncToEcsFn, ScriptDispatcher};
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::script_commands;
+use acacia_scripting_core::script_fatal;
 use acacia_scripting_core::script_host::CallbackMask;
 
 use super::guards::{DeferredDispatchGuard, ManagedScriptFrameGuard, WorldPtr};
@@ -152,6 +153,7 @@ fn dispatch_slots_tick(
                 script_commands::begin_script_overlay();
                 unsafe { f(s.gc_handle, s.entity_bits, delta_time) };
                 script_commands::end_script_overlay();
+                script_fatal::bail_if_fatal();
             }
         }
     }

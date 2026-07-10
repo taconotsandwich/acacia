@@ -103,11 +103,13 @@ pub fn fire_entity_script_teardown(world: &mut World, entity: Entity) {
         if slot.was_enabled && slot.mask.has(CallbackMask::CB_ON_DISABLE) {
             if let Some(f) = on_disable {
                 unsafe { f(slot.gc_handle, slot.entity_bits) };
+                crate::script_fatal::bail_if_fatal();
             }
         }
         if slot.mask.has(CallbackMask::CB_DESTROY) {
             if let Some(f) = on_destroy {
                 unsafe { f(slot.gc_handle, slot.entity_bits) };
+                crate::script_fatal::bail_if_fatal();
             }
         }
     }

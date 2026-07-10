@@ -5,6 +5,7 @@ use acacia_ecs::world::World;
 use acacia_ecs::Resource;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::script_commands;
+use acacia_scripting_core::script_fatal;
 use acacia_scripting_core::script_host::CallbackMask;
 
 use super::slots::{collect_script_slots_into, ScriptDispatchScratch};
@@ -61,12 +62,14 @@ pub fn dispatch_active_transitions(world: &mut World) {
                 script_commands::begin_script_overlay();
                 unsafe { f(gc_handle, entity_bits) };
                 script_commands::end_script_overlay();
+                script_fatal::bail_if_fatal();
             }
         } else if !active && mask.has(CallbackMask::CB_ON_DISABLE) {
             if let Some(f) = on_disable {
                 script_commands::begin_script_overlay();
                 unsafe { f(gc_handle, entity_bits) };
                 script_commands::end_script_overlay();
+                script_fatal::bail_if_fatal();
             }
         }
     }

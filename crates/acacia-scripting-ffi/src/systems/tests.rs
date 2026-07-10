@@ -1765,3 +1765,89 @@ fn sequential_dispatch_is_split_from_systems_root() {
         );
     }
 }
+
+thread_local! {
+    static FATAL_UPDATE_COUNT: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Update mock that reports an engine-access fatal on every call, mirroring what
+/// `ScriptBridge.Guard` does when a woven accessor throws `EngineAccessException`.
+unsafe extern "C" fn mock_on_update_reports_fatal(_gc: u64, entity_bits: u64, _dt: f32) {
+    FATAL_UPDATE_COUNT.with(|c| c.set(c.get() + 1));
+    acacia_scripting_core::script_fatal::report(
+        acacia_scripting_core::script_fatal::EngineAccessFatal {
+            violation: acacia_scripting_core::script_fatal::EngineAccessViolation::DeadEntity,
+            entity_bits,
+            script_type_id: 0,
+            message: "test callback reported an engine-access fatal".to_owned(),
+        },
+    );
+}
+
+/// A fatal reported from a script callback must halt the dispatch loop before the
+/// next script's callback runs: `bail_if_fatal` panics after the reporting
+/// callback returns, so exactly one callback executes even though two enabled
+/// scripts are scheduled. This is the charter's "no further callbacks after a
+/// fatal report within that dispatch window" guarantee, exercised end-to-end
+/// through `script_update`.
+#[test]
+fn fatal_report_halts_dispatch_before_next_callback() {
+    clear_world_ptr();
+    reset_counts();
+    acacia_scripting_core::script_fatal::clear();
+    FATAL_UPDATE_COUNT.with(|c| c.set(0));
+
+    let mut world = setup_world_with_dispatcher();
+    {
+        let dispatcher = world.resource_mut::<ScriptDispatcher>();
+        dispatcher.on_update = Some(mock_on_update_reports_fatal);
+    }
+    let tid = ScriptTypeId(1);
+    register_script_type(
+        &mut world,
+        tid,
+        "FatalTest",
+        CallbackMask(CallbackMask::CB_UPDATE),
+    );
+    let a = world.spawn();
+    let b = world.spawn();
+    add_script(
+        &mut world,
+        a,
+        tid,
+        100,
+        CallbackMask(CallbackMask::CB_UPDATE),
+        true,
+        true,
+    );
+    add_script(
+        &mut world,
+        b,
+        tid,
+        101,
+        CallbackMask(CallbackMask::CB_UPDATE),
+        true,
+        true,
+    );
+
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        script_update(&mut world, 0.016);
+    }));
+
+    assert!(
+        result.is_err(),
+        "a reported fatal must panic out of the dispatch loop"
+    );
+    assert_eq!(
+        FATAL_UPDATE_COUNT.with(|c| c.get()),
+        1,
+        "no further script callback runs after a fatal is reported"
+    );
+    assert!(
+        !acacia_scripting_core::script_fatal::is_pending(),
+        "the panic path consumes the record, leaving the thread-local clean"
+    );
+
+    clear_world_ptr();
+    acacia_scripting_core::script_fatal::clear();
+}

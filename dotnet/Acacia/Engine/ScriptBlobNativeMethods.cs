@@ -45,4 +45,23 @@ internal static partial class NativeMethods
     [LibraryImport(BindgenLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial ulong acacia_world_structural_epoch();
+
+    /// <summary>
+    /// Report an engine-access fatal (a script touched engine state it must not)
+    /// to the native fatal channel. The native runtime records the violation and
+    /// halts the world on the next dispatch step: editor play mode stops; a
+    /// standalone runtime aborts loudly. <paramref name="messagePtr"/> is a UTF-8
+    /// message (not NUL-terminated) of <paramref name="messageLen"/> bytes, copied
+    /// by the callee; a null pointer or non-positive length records an empty
+    /// message. <paramref name="violation"/> is an
+    /// <see cref="EngineAccessViolation"/> discriminant.
+    /// </summary>
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void acacia_script_report_engine_access_fatal(
+        ulong entityBits,
+        ulong scriptTypeId,
+        uint violation,
+        IntPtr messagePtr,
+        int messageLen);
 }

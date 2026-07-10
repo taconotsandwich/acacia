@@ -1,6 +1,7 @@
 use acacia_ecs::world::World;
 use acacia_scripting_core::dispatch::{OnStartFn, OnUpdateFn, ScriptDispatcher};
 use acacia_scripting_core::script_commands;
+use acacia_scripting_core::script_fatal;
 use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_slot::ScriptSlot;
 
@@ -34,6 +35,7 @@ pub(super) fn dispatch_update_slots(
                     script_commands::begin_script_overlay();
                     unsafe { f(s.gc_handle, s.entity_bits) };
                     script_commands::end_script_overlay();
+                    script_fatal::bail_if_fatal();
                 }
             }
         }
@@ -60,6 +62,7 @@ pub(super) fn dispatch_update_slots(
                     script_commands::begin_script_overlay();
                     unsafe { f(s.gc_handle, s.entity_bits, delta_time) };
                     script_commands::end_script_overlay();
+                    script_fatal::bail_if_fatal();
                 }
             }
         }
@@ -88,6 +91,7 @@ pub(super) fn dispatch_fixed_update_slots(
                     script_commands::begin_script_overlay();
                     unsafe { f(s.gc_handle, s.entity_bits, fixed_delta_time) };
                     script_commands::end_script_overlay();
+                    script_fatal::bail_if_fatal();
                 }
             }
         }
@@ -116,6 +120,7 @@ pub(super) fn dispatch_late_update_slots(
                     script_commands::begin_script_overlay();
                     unsafe { f(s.gc_handle, s.entity_bits, delta_time) };
                     script_commands::end_script_overlay();
+                    script_fatal::bail_if_fatal();
                 }
             }
         }
