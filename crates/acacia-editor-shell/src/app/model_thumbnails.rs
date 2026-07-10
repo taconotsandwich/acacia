@@ -450,7 +450,7 @@ mod gpu_tests {
     };
     use super::super::viewport_startup::summarize;
     use super::*;
-    use acacia_asset::profile_cache_path;
+    use acacia_asset::{profile_cache_path, project_import_cache_dir};
     use acacia_core::AssetId;
     use acacia_mesh::{cube_mesh, encode_mesh};
     use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform3DData};
@@ -622,7 +622,7 @@ mod gpu_tests {
 
         let project = tempfile::tempdir().unwrap();
         // The per-profile import cache doubles as the renderer's mesh cache dir.
-        let cache_dir = project.path().join(".acacia-cache/imports/desktop");
+        let cache_dir = project_import_cache_dir(project.path()).join("desktop");
         std::fs::create_dir_all(&cache_dir).unwrap();
 
         let mesh_id = AssetId::new();
@@ -640,7 +640,7 @@ mod gpu_tests {
         let subasset_id = AssetId::new();
         std::fs::write(
             profile_cache_path(
-                &project.path().join(".acacia-cache/imports"),
+                &project_import_cache_dir(project.path()),
                 "desktop",
                 subasset_id,
             ),

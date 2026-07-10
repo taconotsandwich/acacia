@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use acacia_asset::{NodeInstanceAsset, PlatformProfile};
+use acacia_asset::{project_import_cache_dir, NodeInstanceAsset, PlatformProfile};
 use acacia_core::AssetId;
 use acacia_node::{
     canonicalize_node_data_script_aliases, canonicalize_node_file_script_aliases, expand_instance,
@@ -105,7 +105,7 @@ impl EditorResolver<'_> {
                     })
             })
             .collect();
-        let cache_dir = Path::new(self.project_path).join(".acacia-cache/imports");
+        let cache_dir = project_import_cache_dir(Path::new(self.project_path));
         acacia_asset::read_imported_subasset(
             &cache_dir,
             &PlatformProfile::default().name,
@@ -385,7 +385,7 @@ mod tests {
     fn resolves_fragment_path_from_import_cache() {
         let project = tempfile::tempdir().unwrap();
         let id = AssetId::new();
-        let cache_dir = project.path().join(".acacia-cache/imports");
+        let cache_dir = project_import_cache_dir(project.path());
         let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
         std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
         std::fs::write(&cache_path, emitter_node_toml("ImportedHero")).unwrap();
@@ -407,7 +407,7 @@ mod tests {
     fn fragment_path_matches_entry_without_assets_prefix() {
         let project = tempfile::tempdir().unwrap();
         let id = AssetId::new();
-        let cache_dir = project.path().join(".acacia-cache/imports");
+        let cache_dir = project_import_cache_dir(project.path());
         let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
         std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
         std::fs::write(&cache_path, emitter_node_toml("Hero")).unwrap();

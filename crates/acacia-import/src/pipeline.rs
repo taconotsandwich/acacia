@@ -109,7 +109,8 @@ impl ImportPipeline {
 mod tests {
     use super::*;
     use acacia_asset::{
-        AssetRegistryError, ImportContext, ImportResult, Importer, PlatformProfile,
+        project_import_cache_dir, AssetRegistryError, ImportContext, ImportResult, Importer,
+        PlatformProfile,
     };
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -945,7 +946,7 @@ dependencies = []
     fn load_save_state_round_trip() {
         let project_dir = make_temp_dir();
         let asset_dir = project_dir.join("assets");
-        let cache_dir = project_dir.join(".acacia-cache/imports");
+        let cache_dir = project_import_cache_dir(&project_dir);
         fs::create_dir_all(&asset_dir).expect("create asset dir");
         fs::create_dir_all(&cache_dir).expect("create cache dir");
 
@@ -991,7 +992,7 @@ dependencies = []
     fn load_state_missing_files() {
         let project_dir = make_temp_dir();
         let asset_dir = project_dir.join("assets");
-        let cache_dir = project_dir.join(".acacia-cache/imports");
+        let cache_dir = project_import_cache_dir(&project_dir);
         fs::create_dir_all(&asset_dir).expect("create asset dir");
 
         let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
@@ -1009,7 +1010,7 @@ dependencies = []
     fn load_state_ignores_corrupt_toml_state() {
         let project_dir = make_temp_dir();
         let asset_dir = project_dir.join("assets");
-        let cache_dir = project_dir.join(".acacia-cache/imports");
+        let cache_dir = project_import_cache_dir(&project_dir);
         fs::create_dir_all(&asset_dir).expect("create asset dir");
         fs::create_dir_all(&cache_dir).expect("create cache dir");
         fs::write(project_dir.join("assets.registry"), "[[asset]\nid =").expect("write registry");

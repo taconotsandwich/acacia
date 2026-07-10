@@ -46,6 +46,35 @@ pub fn profile_cache_path(cache_dir: &Path, profile_name: &str, asset_id: AssetI
     cache_dir.join(profile_name).join(format!("{asset_id}.bin"))
 }
 
+/// The editor-facing import cache root for a project:
+/// `{project_root}/.acacia-cache/imports`.
+///
+/// A project has TWO import-cache layouts under `.acacia-cache/`, and they are
+/// intentionally distinct:
+///
+/// - This one, `.acacia-cache/imports/<profile>/<id>.bin` plus the manifest at
+///   [`project_import_manifest_path`], is written by the `acacia import` and
+///   `acacia import-model` CLIs and the editor's import watcher, and read by
+///   everything editor-facing (thumbnails, viewport, play mode, node-instance
+///   expansion).
+/// - Packed game builds use a separate cache owned by `acacia-build`
+///   (`.acacia-cache/<profile>/...`, `BuildContext::cache_dir`), re-imported
+///   per build target. The two never share files.
+///
+/// Every writer and reader of the editor-facing cache must derive its root
+/// from this helper (and per-asset files via [`profile_cache_path`]) so the
+/// layout cannot drift between them.
+pub fn project_import_cache_dir(project_root: &Path) -> PathBuf {
+    project_root.join(".acacia-cache").join("imports")
+}
+
+/// The import manifest of the editor-facing import cache:
+/// `{project_root}/.acacia-cache/imports/import.manifest`. See
+/// [`project_import_cache_dir`] for the layout contract.
+pub fn project_import_manifest_path(project_root: &Path) -> PathBuf {
+    project_import_cache_dir(project_root).join("import.manifest")
+}
+
 impl ImportContext {
     /// Construct an `ImportContext` with the new fields defaulted to empty
     /// inputs and the `desktop` platform profile. Useful for tests and
@@ -397,6 +426,27 @@ mod tests {
             path,
             PathBuf::from(format!("/tmp/cache/mobile/{id}.bin")),
             "helper must join {{cache_dir}}/{{profile}}/{{id}}.bin"
+        );
+    }
+
+    /// Pins the on-disk layout of the editor-facing import cache. Everything
+    /// that reads or writes it goes through these helpers, so this literal
+    /// assertion is the one place the layout is spelled out.
+    #[test]
+    fn project_import_cache_layout_is_pinned() {
+        let root = Path::new("/proj");
+        assert_eq!(
+            project_import_cache_dir(root),
+            PathBuf::from("/proj/.acacia-cache/imports")
+        );
+        assert_eq!(
+            project_import_manifest_path(root),
+            PathBuf::from("/proj/.acacia-cache/imports/import.manifest")
+        );
+        let id = AssetId::new();
+        assert_eq!(
+            profile_cache_path(&project_import_cache_dir(root), "desktop", id),
+            PathBuf::from(format!("/proj/.acacia-cache/imports/desktop/{id}.bin"))
         );
     }
 

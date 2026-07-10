@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::str::FromStr;
 
+use acacia_asset::project_import_cache_dir;
 use acacia_core::AssetId;
 use acacia_import::ImporterRegistry;
 use acacia_project::manifest::ProjectManifest;
@@ -110,7 +111,8 @@ pub fn cmd_import_model(
 ) -> Result<ImportModelReport, CliError> {
     let staged = stage_external_model(project_dir, source_path)?;
     let asset_dir = project_dir.join("assets");
-    let cache_dir = project_dir.join(".acacia-cache");
+    let cache_dir = project_import_cache_dir(project_dir);
+    std::fs::create_dir_all(&cache_dir)?;
     let manifest = ProjectManifest::load(project_dir)?;
     let engine_packages = manifest.resolve_engine_packages()?;
 
@@ -601,6 +603,115 @@ albedo_texture = "textures/hair.png"
         );
     }
 
+    /// GLB container framing, mirroring the acacia-gltf import tests: JSON
+    /// chunk padded with spaces, BIN chunk padded with zeros.
+    fn glb(json: &str, bin: &[u8]) -> Vec<u8> {
+        let json_bytes = json.as_bytes();
+        let json_pad = (json_bytes.len() + 3) & !3;
+        let mut json_chunk = json_bytes.to_vec();
+        json_chunk.resize(json_pad, 0x20);
+
+        let bin_pad = (bin.len() + 3) & !3;
+        let mut bin_chunk = bin.to_vec();
+        bin_chunk.resize(bin_pad, 0x00);
+
+        let total = 12 + 8 + json_pad + 8 + bin_pad;
+        let mut out = Vec::with_capacity(total);
+        out.extend_from_slice(b"glTF");
+        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(&(total as u32).to_le_bytes());
+        out.extend_from_slice(&(json_pad as u32).to_le_bytes());
+        out.extend_from_slice(&0x4E4F_534Au32.to_le_bytes()); // "JSON"
+        out.extend_from_slice(&json_chunk);
+        out.extend_from_slice(&(bin_pad as u32).to_le_bytes());
+        out.extend_from_slice(&0x004E_4942u32.to_le_bytes()); // "BIN\0"
+        out.extend_from_slice(&bin_chunk);
+        out
+    }
+
+    /// The smallest model the real glTF importer accepts: one indexed triangle.
+    fn triangle_glb() -> Vec<u8> {
+        let mut bin = Vec::new();
+        for index in [0u16, 1, 2] {
+            bin.extend_from_slice(&index.to_le_bytes());
+        }
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+        let pos_off = bin.len();
+        for position in [[0.0f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+            for component in position {
+                bin.extend_from_slice(&component.to_le_bytes());
+            }
+        }
+
+        let json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],
+"nodes":[{{"mesh":0}}],
+"meshes":[{{"primitives":[{{"attributes":{{"POSITION":1}},"indices":0}}]}}],
+"accessors":[
+ {{"bufferView":0,"componentType":5123,"type":"SCALAR","count":3}},
+ {{"bufferView":1,"componentType":5126,"type":"VEC3","count":3,"min":[0.0,0.0,0.0],"max":[1.0,1.0,0.0]}}],
+"bufferViews":[
+ {{"buffer":0,"byteOffset":0,"byteLength":6}},
+ {{"buffer":0,"byteOffset":{pos_off},"byteLength":36}}],
+"buffers":[{{"byteLength":{}}}]}}"#,
+            bin.len()
+        );
+        glb(&json, &bin)
+    }
+
+    /// `import-model` must write fragment sub-assets and the import manifest
+    /// into the editor-facing import cache — the exact location every
+    /// editor-side reader resolves through `project_import_cache_dir` — and
+    /// not into the build cache at `.acacia-cache/<profile>`. Runs the real
+    /// CLI code path end to end against a temp project.
+    #[test]
+    fn import_model_writes_fragments_to_the_editor_import_cache() {
+        let external = tempfile::tempdir().expect("external tempdir");
+        let project = tempfile::tempdir().expect("project tempdir");
+        std::fs::write(
+            project.path().join("acacia.toml"),
+            "[project]\nname = \"test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-render3d\", \"acacia-animation\"]\n",
+        )
+        .expect("write project manifest");
+        let source = external.path().join("tri.glb");
+        std::fs::write(&source, triangle_glb()).expect("write glb");
+
+        let report = cmd_import_model(project.path(), &source).expect("import triangle glb");
+        assert!(report.staged_path.exists());
+
+        let registry_text = std::fs::read_to_string(project.path().join("assets.registry"))
+            .expect("registry persisted");
+        let registry =
+            acacia_asset::AssetRegistry::from_toml(&registry_text).expect("registry parses");
+        let node_entry = registry
+            .all_entries()
+            .iter()
+            .find(|entry| entry.path.ends_with("#node.acacia"))
+            .expect("the model import registers a node sub-asset by fragment path")
+            .clone();
+
+        let expected = acacia_asset::profile_cache_path(
+            &project_import_cache_dir(project.path()),
+            "desktop",
+            node_entry.id,
+        );
+        assert!(
+            expected.exists(),
+            "the node fragment must land in the editor import cache at {}",
+            expected.display()
+        );
+        assert!(
+            acacia_asset::project_import_manifest_path(project.path()).exists(),
+            "the import manifest must land in the editor import cache"
+        );
+        assert!(
+            !project.path().join(".acacia-cache/desktop").exists(),
+            "import-model must not write into the build cache layout"
+        );
+    }
+
     #[test]
     #[ignore = "set ACACIA_TEST_FBX=/absolute/path/to/external.fbx to run this against a real DCC-authored file"]
     fn import_external_fbx_from_env_path() {
@@ -616,10 +727,7 @@ albedo_texture = "textures/hair.png"
             "external import should persist the asset registry"
         );
         assert!(
-            project
-                .path()
-                .join(".acacia-cache/import.manifest")
-                .exists(),
+            acacia_asset::project_import_manifest_path(project.path()).exists(),
             "external import should persist the import manifest"
         );
     }

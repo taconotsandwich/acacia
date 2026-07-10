@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use acacia_api_desc::{DescriptorId, DescriptorKey};
-use acacia_asset::{resolve_node_instance_source, AssetRegistry, NodeInstanceAsset};
+use acacia_asset::{
+    project_import_cache_dir, resolve_node_instance_source, AssetRegistry, NodeInstanceAsset,
+};
 use acacia_node::file::{component_storage_key, encode_component_payload};
 use acacia_node::{
     expand_all_instances, NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver,
@@ -68,7 +70,7 @@ pub fn canonicalize_project_node_file(
 ) -> Result<(NodeFile, Vec<String>), String> {
     let mut resolver = ProjectRegistryResolver::new(
         project_root,
-        project_root.join(".acacia-cache/imports"),
+        project_import_cache_dir(project_root),
         "desktop".to_string(),
     );
     let (expanded, metas) = expand_all_instances(node_file.clone(), &mut resolver)
@@ -275,7 +277,7 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let subasset_id = AssetId::new();
         let cache_path = profile_cache_path(
-            &project.path().join(".acacia-cache/imports"),
+            &project_import_cache_dir(project.path()),
             "desktop",
             subasset_id,
         );

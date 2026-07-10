@@ -1,6 +1,6 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use acacia_asset::ImportManifest;
+use acacia_asset::{project_import_manifest_path, ImportManifest};
 
 use crate::{
     host::{EditorHostErrorKind, EditorHostResponse},
@@ -67,7 +67,9 @@ pub(crate) fn read_editor_import_manifest(
         return Ok(ImportManifest::new());
     }
     for manifest_path in [
-        PathBuf::from(&snapshot.project_path).join(".acacia-cache/imports/import.manifest"),
+        project_import_manifest_path(Path::new(&snapshot.project_path)),
+        // Legacy location the pre-fix `acacia import-model` wrote to; kept so
+        // assets imported by older CLI builds still read as imported.
         PathBuf::from(&snapshot.project_path).join(".acacia-cache/import.manifest"),
     ] {
         if !manifest_path.exists() {

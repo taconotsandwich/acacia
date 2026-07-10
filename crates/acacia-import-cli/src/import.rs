@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use acacia_asset::PlatformProfile;
+use acacia_asset::{project_import_cache_dir, PlatformProfile};
 use acacia_import::ImporterRegistry;
 use acacia_project::manifest::ProjectManifest;
 
@@ -22,7 +22,7 @@ pub fn cmd_import(project: &Path, profile_name: &str) -> Result<(), CliError> {
             project.display()
         )));
     }
-    let cache_dir = project.join(".acacia-cache/imports");
+    let cache_dir = project_import_cache_dir(project);
     std::fs::create_dir_all(&cache_dir)?;
 
     let profile = PlatformProfile {

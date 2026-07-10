@@ -117,7 +117,7 @@ fn reject_non_project_relative(source_path: &str, file_part: &str) -> Result<(),
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::PlatformProfile;
+    use crate::{project_import_cache_dir, PlatformProfile};
 
     fn assets<'a>(id: AssetId, path: &'a str) -> Vec<NodeInstanceAsset<'a>> {
         vec![NodeInstanceAsset { id, path }]
@@ -132,7 +132,7 @@ mod tests {
 
         let content = resolve_node_instance_source(
             project.path(),
-            &project.path().join(".acacia-cache/imports"),
+            &project_import_cache_dir(project.path()),
             "desktop",
             &[],
             "worlds/hero.acacia",
@@ -144,7 +144,7 @@ mod tests {
     #[test]
     fn resolves_fragment_path_from_import_cache() {
         let project = tempfile::tempdir().unwrap();
-        let cache_dir = project.path().join(".acacia-cache/imports");
+        let cache_dir = project_import_cache_dir(project.path());
         let id = AssetId::new();
         let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
         std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
@@ -164,7 +164,7 @@ mod tests {
     #[test]
     fn fragment_path_matches_entry_without_assets_prefix() {
         let project = tempfile::tempdir().unwrap();
-        let cache_dir = project.path().join(".acacia-cache/imports");
+        let cache_dir = project_import_cache_dir(project.path());
         let id = AssetId::new();
         let cache_path = profile_cache_path(&cache_dir, &PlatformProfile::default().name, id);
         std::fs::create_dir_all(cache_path.parent().unwrap()).unwrap();
@@ -187,7 +187,7 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let err = resolve_node_instance_source(
             project.path(),
-            &project.path().join(".acacia-cache/imports"),
+            &project_import_cache_dir(project.path()),
             "desktop",
             &[],
             "assets/ghost.fbx#node.acacia",
@@ -207,7 +207,7 @@ mod tests {
         // Registered, but its bytes were never imported (no cache file written).
         let err = resolve_node_instance_source(
             project.path(),
-            &project.path().join(".acacia-cache/imports"),
+            &project_import_cache_dir(project.path()),
             "desktop",
             &assets(id, "assets/hero.fbx#node.acacia"),
             "assets/hero.fbx#node.acacia",
@@ -224,7 +224,7 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let err = resolve_node_instance_source(
             project.path(),
-            &project.path().join(".acacia-cache/imports"),
+            &project_import_cache_dir(project.path()),
             "desktop",
             &[],
             "/etc/hosts",
@@ -239,7 +239,7 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let err = resolve_node_instance_source(
             project.path(),
-            &project.path().join(".acacia-cache/imports"),
+            &project_import_cache_dir(project.path()),
             "desktop",
             &[],
             "../enemy.acacia",
@@ -255,7 +255,7 @@ mod tests {
         let id = AssetId::new();
         let err = resolve_node_instance_source(
             project.path(),
-            &project.path().join(".acacia-cache/imports"),
+            &project_import_cache_dir(project.path()),
             "desktop",
             &assets(id, "../hero.fbx#node.acacia"),
             "../hero.fbx#node.acacia",

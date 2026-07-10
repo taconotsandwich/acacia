@@ -105,7 +105,9 @@ fn configure_project_assets_for_renderer(
         return;
     };
     let mut renderer = renderer.borrow_mut();
-    renderer.set_mesh_cache_dir(open_project_root.join(".acacia-cache/imports/desktop"));
+    renderer.set_mesh_cache_dir(
+        acacia_asset::project_import_cache_dir(&open_project_root).join("desktop"),
+    );
     renderer.set_project_root(open_project_root.clone());
     if let Err(err) = configure_viewport_project_assets(&mut renderer, &open_project_root) {
         push_missing_runtime_data_notice(window, host, err, source);

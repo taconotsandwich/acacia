@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
+    project_import_cache_dir, project_import_manifest_path,
     registry::{AssetRegistry, RegistryEntry},
     ImportManifest, PlatformProfile,
 };
@@ -188,9 +189,9 @@ pub(crate) fn import_project_file(
     source_file: &Path,
     options: ProjectImportOptions,
 ) -> Result<ProjectImportOutcome, EditorProjectError> {
-    let cache_dir = project_dir.join(".acacia-cache/imports");
+    let cache_dir = project_import_cache_dir(project_dir);
     let registry_path = project_dir.join("assets.registry");
-    let manifest_path = cache_dir.join("import.manifest");
+    let manifest_path = project_import_manifest_path(project_dir);
     let (registry, changed) = read_asset_registry_canonicalized(&registry_path)?;
     if changed {
         write_asset_registry(&registry_path, &registry)?;
@@ -453,7 +454,9 @@ pub(crate) fn read_import_manifest(
     project_dir: &Path,
 ) -> Result<ImportManifest, EditorProjectError> {
     for manifest_path in [
-        project_dir.join(".acacia-cache/imports/import.manifest"),
+        project_import_manifest_path(project_dir),
+        // Legacy location the pre-fix `acacia import-model` wrote to; kept so
+        // assets imported by older CLI builds still read as imported.
         project_dir.join(".acacia-cache/import.manifest"),
     ] {
         if manifest_path.exists() {

@@ -75,7 +75,8 @@ pub(super) fn run_smoke_mode(
     smoke_assert_inspector_paths(&host, &window)?;
 
     let mut renderer = ViewportRenderer::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
-    renderer.set_mesh_cache_dir(project_root.join(".acacia-cache/imports/desktop"));
+    renderer
+        .set_mesh_cache_dir(acacia_asset::project_import_cache_dir(project_root).join("desktop"));
     renderer.set_project_root(project_root.as_ref().to_path_buf());
     configure_viewport_project_assets(&mut renderer, project_root.as_ref()).map_err(|err| {
         std::io::Error::new(

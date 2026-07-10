@@ -112,7 +112,7 @@ impl AssetDatabaseState {
         let Some(project_root) = self.project_root() else {
             return;
         };
-        let manifest_path = project_root.join(".acacia-cache/imports/import.manifest");
+        let manifest_path = acacia_asset::project_import_manifest_path(&project_root);
         let Ok(contents) = std::fs::read_to_string(manifest_path) else {
             return;
         };
