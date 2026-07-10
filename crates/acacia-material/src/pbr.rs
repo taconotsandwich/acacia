@@ -43,6 +43,20 @@ pub struct PbrMaterial {
     /// rotate, then translate) with `tiling`/`offset`. Default 0.0 is identity.
     pub uv_rotation: f32,
     pub double_sided: bool,
+    /// Clearcoat lobe (Filament model): a thin dielectric coat over the base
+    /// layer with a fixed F0 = 0.04. `clearcoat` is the coat strength (0 = no
+    /// coat, the glTF-neutral default) and `clearcoat_roughness` is the coat's
+    /// perceptual roughness. Authoring a coat sets `MATERIAL_FLAG_CLEARCOAT` in
+    /// `lobe_flags`, which routes the opaque draw to the forward path.
+    pub clearcoat: f32,
+    pub clearcoat_roughness: f32,
+    /// Optional clearcoat textures. `clearcoat_texture` modulates the coat
+    /// strength (R channel), `clearcoat_roughness_texture` the coat roughness
+    /// (G channel), and `clearcoat_normal_texture` supplies an independent coat
+    /// normal (defaults to the geometric normal when absent).
+    pub clearcoat_texture: Option<Handle<Image>>,
+    pub clearcoat_roughness_texture: Option<Handle<Image>>,
+    pub clearcoat_normal_texture: Option<Handle<Image>>,
     /// Active material-extension lobe bits (subset of `MATERIAL_LOBE_FLAGS`).
     /// Zero for a plain metallic-roughness material, which keeps the deferred
     /// G-buffer routing and byte-identical output. Any lobe bit set here routes
@@ -103,6 +117,15 @@ impl Material for PbrMaterial {
     fn alpha_texture(&self) -> Option<&Handle<Image>> {
         self.alpha_texture.as_ref()
     }
+    fn clearcoat_texture(&self) -> Option<&Handle<Image>> {
+        self.clearcoat_texture.as_ref()
+    }
+    fn clearcoat_roughness_texture(&self) -> Option<&Handle<Image>> {
+        self.clearcoat_roughness_texture.as_ref()
+    }
+    fn clearcoat_normal_texture(&self) -> Option<&Handle<Image>> {
+        self.clearcoat_normal_texture.as_ref()
+    }
     fn texture_samplers(&self) -> [TextureSampler; PBR_TEXTURE_SLOT_COUNT] {
         self.samplers
     }
@@ -146,6 +169,8 @@ impl Material for PbrMaterial {
                 self.offset[0],
                 self.offset[1],
                 self.uv_rotation,
+                self.clearcoat,
+                self.clearcoat_roughness,
             ],
         )
     }
@@ -185,6 +210,8 @@ impl Material for PbrMaterial {
                 self.offset[0],
                 self.offset[1],
                 self.uv_rotation,
+                self.clearcoat,
+                self.clearcoat_roughness,
             ],
         )
     }
@@ -214,11 +241,14 @@ impl Material for PbrMaterial {
             &uniforms,
             texture,
             [sampler; PBR_TEXTURE_SLOT_COUNT],
-            None,
-            None,
-            None,
-            None,
-            None,
+            None, // normal
+            None, // emissive
+            None, // metallic-roughness
+            None, // occlusion
+            None, // alpha
+            None, // clearcoat
+            None, // clearcoat roughness
+            None, // clearcoat normal
         ))
     }
     fn create_gpu_bind_group_with_textures(
@@ -247,6 +277,9 @@ impl Material for PbrMaterial {
             Some(texture_bindings.metallic_roughness),
             Some(texture_bindings.occlusion),
             Some(texture_bindings.alpha),
+            Some(texture_bindings.clearcoat),
+            Some(texture_bindings.clearcoat_roughness),
+            Some(texture_bindings.clearcoat_normal),
         ))
     }
 }
@@ -273,6 +306,11 @@ impl Default for PbrMaterial {
             offset: [0.0, 0.0],
             uv_rotation: 0.0,
             double_sided: false,
+            clearcoat: 0.0,
+            clearcoat_roughness: 0.0,
+            clearcoat_texture: None,
+            clearcoat_roughness_texture: None,
+            clearcoat_normal_texture: None,
             lobe_flags: 0,
             samplers: [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT],
         }
@@ -368,10 +406,12 @@ impl PbrMaterial {
             emissive_strength: self.emissive_strength,
             uv_rotation: self.uv_rotation,
             texture_flags: [texture_flags, material_flags, 0, 0],
-            // Reserved lobe block: all zero on the deferred path (see struct
-            // definition). Forward extension commits assign authored values here.
-            clearcoat_factor: 0.0,
-            clearcoat_roughness: 0.0,
+            // Clearcoat lobe scalars: the coat strength and coat roughness the
+            // forward BRDF reads when `MATERIAL_FLAG_CLEARCOAT` is set. Both are
+            // 0.0 for a plain material, so the reserved block stays all-zero and
+            // the deferred G-buffer output is byte-identical.
+            clearcoat_factor: self.clearcoat,
+            clearcoat_roughness: self.clearcoat_roughness,
             anisotropy_strength: 0.0,
             anisotropy_rotation: 0.0,
             sheen_color: [0.0, 0.0, 0.0],
@@ -436,6 +476,12 @@ impl PbrMaterial {
     /// binding 7-8 = metallic-roughness texture + sampler (optional)
     /// binding 9-10 = occlusion texture + sampler (optional)
     /// binding 11-12 = alpha texture + sampler (optional)
+    /// binding 13-14 = clearcoat strength texture + sampler (optional)
+    /// binding 15-16 = clearcoat roughness texture + sampler (optional)
+    /// binding 17-18 = clearcoat normal texture + sampler (optional)
+    ///
+    /// 9 sampled textures + 9 samplers total, well within the device's
+    /// 16-sampled-textures-per-fragment-stage limit.
     pub fn bind_group_layout(
         gpu: &GpuDevice,
         bind_groups: &mut BindGroupStore,
@@ -564,6 +610,60 @@ impl PbrMaterial {
                         ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                         count: None,
                     },
+                    // binding 13: clearcoat strength texture
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 13,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 14: clearcoat strength sampler
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 14,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                    // binding 15: clearcoat roughness texture
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 15,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 16: clearcoat roughness sampler
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 16,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                    // binding 17: clearcoat normal texture
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 17,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    // binding 18: clearcoat normal sampler
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 18,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
                 ],
             },
         )
@@ -635,6 +735,9 @@ impl PbrMaterial {
             None, // metallic-roughness
             None, // occlusion
             None, // alpha
+            None, // clearcoat
+            None, // clearcoat roughness
+            None, // clearcoat normal
         )
     }
 
@@ -657,6 +760,9 @@ impl PbrMaterial {
         mr_texture: Option<TextureHandle>,
         occlusion_texture: Option<TextureHandle>,
         alpha_texture: Option<TextureHandle>,
+        clearcoat_texture: Option<TextureHandle>,
+        clearcoat_roughness_texture: Option<TextureHandle>,
+        clearcoat_normal_texture: Option<TextureHandle>,
     ) -> (BufferHandle, BindGroupHandle) {
         let data = bytemuck::bytes_of(uniforms);
         let buffer = buffers.create_init(gpu, "pbr_material", data, wgpu::BufferUsages::UNIFORM);
@@ -666,6 +772,9 @@ impl PbrMaterial {
         let mr_tex = mr_texture.unwrap_or(albedo_texture);
         let occlusion_tex = occlusion_texture.unwrap_or(albedo_texture);
         let alpha_tex = alpha_texture.unwrap_or(albedo_texture);
+        let clearcoat_tex = clearcoat_texture.unwrap_or(albedo_texture);
+        let clearcoat_roughness_tex = clearcoat_roughness_texture.unwrap_or(albedo_texture);
+        let clearcoat_normal_tex = clearcoat_normal_texture.unwrap_or(albedo_texture);
 
         let bind_group = bind_groups
             .create_group(
@@ -723,6 +832,30 @@ impl PbrMaterial {
                     BindGroupEntry::Sampler {
                         binding: 12,
                         handle: samplers_per_slot[5],
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 13,
+                        handle: clearcoat_tex,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 14,
+                        handle: samplers_per_slot[6],
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 15,
+                        handle: clearcoat_roughness_tex,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 16,
+                        handle: samplers_per_slot[7],
+                    },
+                    BindGroupEntry::TextureView {
+                        binding: 17,
+                        handle: clearcoat_normal_tex,
+                    },
+                    BindGroupEntry::Sampler {
+                        binding: 18,
+                        handle: samplers_per_slot[8],
                     },
                 ],
                 buffers,

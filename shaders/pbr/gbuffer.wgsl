@@ -14,6 +14,11 @@ const PBR_TEXTURE_METALLIC_ROUGHNESS: u32 = 4u;
 const PBR_TEXTURE_OCCLUSION: u32 = 8u;
 const PBR_TEXTURE_EMISSIVE: u32 = 16u;
 const PBR_TEXTURE_ALPHA: u32 = 32u;
+// Clearcoat lobe texture-ready bits (slots 6-8). Mirror the
+// PBR_TEXTURE_CLEARCOAT* constants in crates/acacia-material/src/material.rs.
+const PBR_TEXTURE_CLEARCOAT: u32 = 64u;
+const PBR_TEXTURE_CLEARCOAT_ROUGHNESS: u32 = 128u;
+const PBR_TEXTURE_CLEARCOAT_NORMAL: u32 = 256u;
 
 // Material flag bits live in texture_flags.y (the material_flags word),
 // distinct from the texture-ready bits in texture_flags.x. The lobe bits below
@@ -81,6 +86,12 @@ struct PbrSurface {
     roughness:  f32,
     occlusion:  f32,
     emissive:   vec3<f32>,
+    // Clearcoat lobe. `clearcoat` is the coat strength (0 = no coat, so the
+    // deferred path leaves these at rest). `clearcoat_normal` defaults to the
+    // geometric normal and is only perturbed by an authored coat normal map.
+    clearcoat:           f32,
+    clearcoat_roughness: f32,
+    clearcoat_normal:    vec3<f32>,
 };
 
 @group(3) @binding(0) var<uniform> material: PbrMaterialUniforms;
@@ -96,6 +107,12 @@ struct PbrSurface {
 @group(3) @binding(10) var occlusion_sampler: sampler;
 @group(3) @binding(11) var alpha_texture: texture_2d<f32>;
 @group(3) @binding(12) var alpha_sampler: sampler;
+@group(3) @binding(13) var clearcoat_texture: texture_2d<f32>;
+@group(3) @binding(14) var clearcoat_sampler: sampler;
+@group(3) @binding(15) var clearcoat_roughness_texture: texture_2d<f32>;
+@group(3) @binding(16) var clearcoat_roughness_sampler: sampler;
+@group(3) @binding(17) var clearcoat_normal_texture: texture_2d<f32>;
+@group(3) @binding(18) var clearcoat_normal_sampler: sampler;
 
 fn has_texture(flag: u32) -> bool {
     return (material.texture_flags.x & flag) != 0u;
@@ -122,6 +139,24 @@ fn surface_uv(in: VertexOutput) -> vec2<f32> {
 fn normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
     var tangent_normal = textureSample(normal_texture, normal_sampler, uv).rgb * 2.0 - 1.0;
     tangent_normal = vec3<f32>(tangent_normal.xy * material.normal_scale, tangent_normal.z);
+    let dp1 = dpdx(in.world_position);
+    let dp2 = dpdy(in.world_position);
+    let duv1 = dpdx(uv);
+    let duv2 = dpdy(uv);
+    let det = duv1.x * duv2.y - duv1.y * duv2.x;
+    let inv_det = 1.0 / max(abs(det), 1e-6) * sign(det);
+    let tangent = normalize((dp1 * duv2.y - dp2 * duv1.y) * inv_det);
+    let bitangent = normalize((dp2 * duv1.x - dp1 * duv2.x) * inv_det);
+    let n = normalize(in.world_normal);
+    return normalize(tangent * tangent_normal.x + bitangent * tangent_normal.y + n * tangent_normal.z);
+}
+
+// Reconstruct the clearcoat layer normal from its own tangent-space map. The
+// coat has an independent normal (glTF KHR_materials_clearcoat), so it uses a
+// dedicated texture and no base normal scale. Same derivative-based TBN as the
+// base normal map.
+fn clearcoat_normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
+    let tangent_normal = textureSample(clearcoat_normal_texture, clearcoat_normal_sampler, uv).rgb * 2.0 - 1.0;
     let dp1 = dpdx(in.world_position);
     let dp2 = dpdy(in.world_position);
     let duv1 = dpdx(uv);
@@ -171,6 +206,27 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         emissive = emissive * textureSample(emissive_texture, emissive_sampler, uv).rgb;
     }
 
+    // Clearcoat lobe. Gated on the material flag so the deferred path (flag
+    // clear) never samples the coat textures and leaves these fields at rest,
+    // keeping the G-buffer output byte-identical. The coat normal defaults to
+    // the geometric normal, independent of any base normal map.
+    var clearcoat = 0.0;
+    var clearcoat_roughness = 0.0;
+    var clearcoat_normal = normalize(in.world_normal);
+    if ((material.texture_flags.y & MATERIAL_CLEARCOAT) != 0u) {
+        clearcoat = material.clearcoat_factor;
+        clearcoat_roughness = material.clearcoat_roughness;
+        if (has_texture(PBR_TEXTURE_CLEARCOAT)) {
+            clearcoat = clearcoat * textureSample(clearcoat_texture, clearcoat_sampler, uv).r;
+        }
+        if (has_texture(PBR_TEXTURE_CLEARCOAT_ROUGHNESS)) {
+            clearcoat_roughness = clearcoat_roughness * textureSample(clearcoat_roughness_texture, clearcoat_roughness_sampler, uv).g;
+        }
+        if (has_texture(PBR_TEXTURE_CLEARCOAT_NORMAL)) {
+            clearcoat_normal = clearcoat_normal_from_map(in, uv);
+        }
+    }
+
     return PbrSurface(
         base,
         normal,
@@ -178,6 +234,9 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         max(roughness, 0.04),
         saturate(occlusion),
         emissive,
+        saturate(clearcoat),
+        clearcoat_roughness,
+        clearcoat_normal,
     );
 }
 
@@ -229,7 +288,12 @@ fn pbr_light(surface: PbrSurface, light: GpuLight, view_dir: vec3<f32>, world_po
     }
 
     let n_dot_l = max(dot(normal, light_dir), 0.0);
-    if (n_dot_l <= 0.0) {
+    // The clearcoat layer has its own normal, so it may face the light even
+    // when the (normal-mapped) base layer does not. Only bail when neither
+    // layer receives light; for a coat-free surface this reduces to the old
+    // `n_dot_l <= 0` early-out (the coat normal equals the base normal).
+    let coat_n_dot_l = max(dot(surface.clearcoat_normal, light_dir), 0.0);
+    if (n_dot_l <= 0.0 && coat_n_dot_l <= 0.0) {
         return vec3<f32>(0.0);
     }
 
@@ -251,7 +315,28 @@ fn pbr_light(surface: PbrSurface, light: GpuLight, view_dir: vec3<f32>, world_po
     let kd = (vec3<f32>(1.0) - ks) * (1.0 - surface.metallic);
     let diffuse = kd * surface.base_color.rgb / PI;
 
-    return (diffuse + specular) * light_color * attenuation * n_dot_l;
+    // Base layer radiance (Cook-Torrance). `n_dot_l` clamps the back hemisphere
+    // to zero, so a coat-only lit fragment contributes nothing here.
+    let base = (diffuse + specular) * light_color * attenuation * n_dot_l;
+
+    if (surface.clearcoat <= 0.0) {
+        return base;
+    }
+
+    // Clearcoat: a thin dielectric coat over the base (Filament model). Fixed
+    // F0 = 0.04 (IOR ~1.5), D_GGX with the coat roughness, V_Kelemen. The coat
+    // uses its own normal for D and NoL. Energy conservation attenuates the
+    // base layer by the coat Fresnel `Fcc`, then adds the coat lobe on top.
+    let coat_n_dot_h = max(dot(surface.clearcoat_normal, half_vec), 0.0);
+    let coat_l_dot_h = max(dot(light_dir, half_vec), 0.0);
+    let coat_roughness = max(surface.clearcoat_roughness, 0.04);
+    let fcc = fresnel_schlick_f90(coat_l_dot_h, 0.04, 1.0) * surface.clearcoat;
+    let dc = distribution_ggx(coat_n_dot_h, coat_roughness);
+    let vc = v_kelemen(coat_l_dot_h);
+    let coat_specular = dc * vc * fcc;
+    let coat = vec3<f32>(coat_specular) * light_color * attenuation * coat_n_dot_l;
+
+    return base * (1.0 - fcc) + coat;
 }
 
 @fragment
@@ -311,6 +396,7 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     // materials leave the flag off, so this branch never runs for them.
     if (material_double_sided() && !front_facing) {
         surface.normal = -surface.normal;
+        surface.clearcoat_normal = -surface.clearcoat_normal;
     }
     alpha_discard(surface);
 

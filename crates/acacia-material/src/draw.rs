@@ -19,7 +19,8 @@ use glam::{Mat4, Vec3};
 
 use crate::material::{
     AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialPipelineKind,
-    MaterialTextureBindings, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_EMISSIVE,
+    MaterialTextureBindings, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_CLEARCOAT,
+    PBR_TEXTURE_CLEARCOAT_NORMAL, PBR_TEXTURE_CLEARCOAT_ROUGHNESS, PBR_TEXTURE_EMISSIVE,
     PBR_TEXTURE_METALLIC_ROUGHNESS, PBR_TEXTURE_NORMAL, PBR_TEXTURE_OCCLUSION,
     PBR_TEXTURE_SLOT_COUNT,
 };
@@ -342,6 +343,41 @@ impl MaterialBindGroupStore {
             versions[5] = alpha_version;
         }
 
+        let (clearcoat, clearcoat_ready, clearcoat_version) = self.texture_for_asset_material(
+            material.clearcoat_texture(),
+            gpu,
+            textures,
+            white_texture,
+        );
+        if clearcoat_ready {
+            ready_mask |= PBR_TEXTURE_CLEARCOAT;
+            versions[6] = clearcoat_version;
+        }
+
+        let (clearcoat_roughness, clearcoat_roughness_ready, clearcoat_roughness_version) = self
+            .texture_for_asset_material(
+                material.clearcoat_roughness_texture(),
+                gpu,
+                textures,
+                white_texture,
+            );
+        if clearcoat_roughness_ready {
+            ready_mask |= PBR_TEXTURE_CLEARCOAT_ROUGHNESS;
+            versions[7] = clearcoat_roughness_version;
+        }
+
+        let (clearcoat_normal, clearcoat_normal_ready, clearcoat_normal_version) = self
+            .texture_for_asset_material(
+                material.clearcoat_normal_texture(),
+                gpu,
+                textures,
+                white_texture,
+            );
+        if clearcoat_normal_ready {
+            ready_mask |= PBR_TEXTURE_CLEARCOAT_NORMAL;
+            versions[8] = clearcoat_normal_version;
+        }
+
         let sampler_defs = material.texture_samplers();
         let resolved_samplers = std::array::from_fn(|slot| {
             samplers.get_or_create(gpu, &sampler_defs[slot].descriptor())
@@ -354,6 +390,9 @@ impl MaterialBindGroupStore {
             occlusion,
             emissive,
             alpha,
+            clearcoat,
+            clearcoat_roughness,
+            clearcoat_normal,
             samplers: resolved_samplers,
             ready_mask,
             versions,

@@ -133,6 +133,48 @@ fn reserved_lobe_block_is_zero_for_default_material() {
     );
 }
 
+/// Routing + uniform packing for an authored clearcoat material: the opaque
+/// draw promotes to FORWARD_PBR, the CLEARCOAT flag reaches the material_flags
+/// word, and the coat scalars land in the reserved lobe block.
+#[test]
+fn clearcoat_material_routes_forward_and_fills_uniforms() {
+    let material = PbrMaterial {
+        clearcoat: 0.8,
+        clearcoat_roughness: 0.2,
+        lobe_flags: MATERIAL_FLAG_CLEARCOAT,
+        ..Default::default()
+    };
+    let info = material.pass_info();
+    assert!(info.passes.contains(MaterialPassMask::FORWARD_PBR));
+    assert!(!info.passes.contains(MaterialPassMask::GBUFFER));
+
+    let uniforms = material.to_uniforms();
+    assert_ne!(uniforms.texture_flags[1] & MATERIAL_FLAG_CLEARCOAT, 0);
+    assert_eq!(uniforms.clearcoat_factor, 0.8);
+    assert_eq!(uniforms.clearcoat_roughness, 0.2);
+}
+
+/// A coat-free material (clearcoat 0, no lobe flag) keeps the deferred
+/// G-buffer route and a zero reserved lobe block, so the deferred output is
+/// byte-compatible with the pre-clearcoat renderer.
+#[test]
+fn clearcoat_zero_material_stays_deferred_byte_compatible() {
+    let material = PbrMaterial {
+        clearcoat: 0.0,
+        lobe_flags: 0,
+        ..Default::default()
+    };
+    let info = material.pass_info();
+    assert!(info.passes.contains(MaterialPassMask::GBUFFER));
+    assert!(!info.passes.contains(MaterialPassMask::FORWARD_PBR));
+    let uniforms = material.to_uniforms();
+    let bytes = bytemuck::bytes_of(&uniforms);
+    assert!(
+        bytes[96..].iter().all(|&b| b == 0),
+        "coat-free material must leave the reserved lobe block zero"
+    );
+}
+
 // ---------------------------------------------------------------------------
 // 2. Graph ordering (no GPU)
 // ---------------------------------------------------------------------------
@@ -661,6 +703,114 @@ fn forward_and_deferred_sphere_shading_match() {
     assert!(
         similarity.score >= 0.98,
         "deferred vs forced-forward sphere MSSIM {:.6} fell below 0.98",
+        similarity.score
+    );
+}
+
+/// A clearcoat sphere material: a rough, near-dielectric base so the coat's
+/// tight secondary highlight stands out. Both the coated and uncoated variants
+/// route FORWARD_PBR through the identical pipeline; only the coat strength
+/// differs, isolating the clearcoat lobe's contribution.
+fn clearcoat_sphere_material(clearcoat: f32) -> PbrMaterial {
+    PbrMaterial {
+        base_color: [0.25, 0.12, 0.1, 1.0],
+        metallic: 0.0,
+        // A broad, dim base highlight (rough 0.7) under a much tighter coat
+        // highlight (rough 0.25). The coat stays wide enough to land on several
+        // pixels of the ~34px sphere yet clearly distinct from the base lobe.
+        roughness: 0.7,
+        clearcoat,
+        clearcoat_roughness: 0.25,
+        lobe_flags: MATERIAL_FLAG_CLEARCOAT,
+        ..Default::default()
+    }
+}
+
+fn luminance(px: [u8; 3]) -> f32 {
+    0.2126 * px[0] as f32 + 0.7152 * px[1] as f32 + 0.0722 * px[2] as f32
+}
+
+/// GPU proof of the clearcoat lobe: a clearcoat=1 low-roughness sphere shows a
+/// bright secondary specular highlight that the same base material without a
+/// coat (clearcoat=0) does not, while the rest of the sphere stays
+/// structurally similar (the coat only perturbs a small region).
+#[test]
+fn clearcoat_adds_secondary_highlight() {
+    let Some(gpu) = try_init_gpu() else {
+        return;
+    };
+
+    let plain = render_spheres(
+        gpu,
+        &[SphereSpec {
+            material: clearcoat_sphere_material(0.0),
+            position: Vec3::ZERO,
+            route: Route::ForwardPbr,
+        }],
+        true,
+    );
+    let coated = render_spheres(
+        gpu,
+        &[SphereSpec {
+            material: clearcoat_sphere_material(1.0),
+            position: Vec3::ZERO,
+            route: Route::ForwardPbr,
+        }],
+        true,
+    );
+
+    // Both actually render the sphere.
+    let (cx, cy) = project(Vec3::ZERO);
+    assert_ne!(
+        rgb_at(&plain, cx, cy),
+        [0, 0, 0],
+        "uncoated sphere must cover the centre pixel"
+    );
+    assert_ne!(
+        rgb_at(&coated, cx, cy),
+        [0, 0, 0],
+        "coated sphere must cover the centre pixel"
+    );
+
+    // The coat adds a bright secondary highlight: measure the largest per-pixel
+    // luminance increase and the size of the brightened region.
+    let mut max_increase = 0.0f32;
+    let mut brightened_pixels = 0u32;
+    for y in 0..VIEW {
+        for x in 0..VIEW {
+            let delta = luminance(rgb_at(&coated, x, y)) - luminance(rgb_at(&plain, x, y));
+            if delta > max_increase {
+                max_increase = delta;
+            }
+            if delta > 20.0 {
+                brightened_pixels += 1;
+            }
+        }
+    }
+    eprintln!(
+        "clearcoat highlight: max_increase={max_increase:.1}, brightened_pixels={brightened_pixels}"
+    );
+    assert!(
+        max_increase > 40.0,
+        "clearcoat must add a visible secondary highlight (max luminance increase {max_increase:.1})"
+    );
+    assert!(
+        brightened_pixels >= 3,
+        "clearcoat highlight must brighten a region, not a single fluke pixel \
+         (brightened {brightened_pixels} pixels)"
+    );
+
+    // Structural similarity elsewhere: the coat perturbs only a small region,
+    // so the two images stay broadly similar.
+    let plain_img = rgba_to_rgb_image(&plain);
+    let coated_img = rgba_to_rgb_image(&coated);
+    let similarity =
+        image_compare::rgb_similarity_structure(&Algorithm::MSSIMSimple, &plain_img, &coated_img)
+            .expect("MSSIM compare on equal-size images");
+    eprintln!("clearcoat SSIM(plain, coated) = {:.6}", similarity.score);
+    assert!(
+        similarity.score >= 0.80,
+        "clearcoat should preserve overall structure (SSIM {:.6})",
         similarity.score
     );
 }

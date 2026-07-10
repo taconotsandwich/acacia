@@ -73,6 +73,16 @@ struct PbrMaterialDef {
     uv_rotation: f32,
     #[serde(default)]
     double_sided: bool,
+    // Clearcoat lobe (glTF KHR_materials_clearcoat / FBX coat). Absent keys
+    // default to a coat-free material, so old `.acaciadata` files load
+    // unchanged. The key names mirror the model-import emitter exactly.
+    #[serde(default)]
+    clearcoat: f32,
+    #[serde(default)]
+    clearcoat_roughness: f32,
+    clearcoat_texture: Option<String>,
+    clearcoat_roughness_texture: Option<String>,
+    clearcoat_normal_texture: Option<String>,
     #[serde(default)]
     base_color_sampler: TextureSampler,
     #[serde(default)]
@@ -261,6 +271,18 @@ impl AssetLoader for PbrMaterialLoader {
         let def: PbrMaterialDef =
             toml::from_str(text).map_err(|e| AssetError::Deserialize(e.to_string()))?;
 
+        let clearcoat = def.clearcoat.clamp(0.0, 1.0);
+        let clearcoat_texture = parse_texture_handle(def.clearcoat_texture.as_deref(), ctx)?;
+        // A material "uses" clearcoat when the coat strength is non-zero or a
+        // coat strength texture is bound; only then does it set the lobe flag
+        // that promotes the opaque draw to the forward path. A coat-free
+        // material keeps `lobe_flags = 0` and the deferred G-buffer routing.
+        let lobe_flags = if clearcoat > 0.0 || clearcoat_texture.is_some() {
+            crate::material::MATERIAL_FLAG_CLEARCOAT
+        } else {
+            0
+        };
+
         Ok(PbrMaterial {
             base_color: def.base_color,
             metallic: def.metallic.clamp(0.0, 1.0),
@@ -284,9 +306,18 @@ impl AssetLoader for PbrMaterialLoader {
             offset: def.offset,
             uv_rotation: def.uv_rotation,
             double_sided: def.double_sided,
-            // Extension lobes are not yet authored via `.acaciadata`; a plain
-            // loaded material keeps the deferred G-buffer routing.
-            lobe_flags: 0,
+            clearcoat,
+            clearcoat_roughness: def.clearcoat_roughness.clamp(0.0, 1.0),
+            clearcoat_texture,
+            clearcoat_roughness_texture: parse_texture_handle(
+                def.clearcoat_roughness_texture.as_deref(),
+                ctx,
+            )?,
+            clearcoat_normal_texture: parse_texture_handle(
+                def.clearcoat_normal_texture.as_deref(),
+                ctx,
+            )?,
+            lobe_flags,
             samplers: [
                 def.base_color_sampler,
                 def.normal_sampler,
@@ -294,6 +325,11 @@ impl AssetLoader for PbrMaterialLoader {
                 def.occlusion_sampler,
                 def.emissive_sampler,
                 def.alpha_sampler,
+                // Clearcoat slots reuse the repeat+linear default sampler; the
+                // emitter does not author per-slot clearcoat samplers.
+                TextureSampler::default(),
+                TextureSampler::default(),
+                TextureSampler::default(),
             ],
         })
     }
@@ -351,7 +387,9 @@ impl AssetLoader for StylizedMaterialLoader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::material::{SamplerFilter, SamplerWrap};
+    use crate::material::{
+        Material, MaterialPassMask, SamplerFilter, SamplerWrap, MATERIAL_FLAG_CLEARCOAT,
+    };
 
     #[test]
     fn unlit_sampler_defaults_when_absent() {
@@ -385,7 +423,10 @@ base_color_sampler = { wrap_u = "repeat", wrap_v = "clamp", mag = "linear", min 
     fn pbr_samplers_default_when_absent() {
         let mut ctx = LoadContext::new(AssetId::new());
         let mat = PbrMaterialLoader.load(b"", &mut ctx).unwrap();
-        assert_eq!(mat.samplers, [TextureSampler::default(); 6]);
+        assert_eq!(
+            mat.samplers,
+            [TextureSampler::default(); crate::material::PBR_TEXTURE_SLOT_COUNT]
+        );
     }
 
     #[test]
@@ -550,6 +591,65 @@ emissive_strength = 2.0
             .load(b"uv_rotation = 1.5708", &mut ctx)
             .unwrap();
         assert_eq!(pbr_rot.uv_rotation, 1.5708);
+    }
+
+    #[test]
+    fn clearcoat_defaults_absent_and_round_trips() {
+        // Old .acaciadata files never wrote clearcoat keys; they must keep
+        // loading coat-free (clearcoat 0, no lobe flag, deferred routing).
+        let mut ctx = LoadContext::new(AssetId::new());
+        let pbr_default = PbrMaterialLoader.load(b"", &mut ctx).unwrap();
+        assert_eq!(pbr_default.clearcoat, 0.0);
+        assert_eq!(pbr_default.clearcoat_roughness, 0.0);
+        assert!(pbr_default.clearcoat_texture.is_none());
+        assert!(pbr_default.clearcoat_roughness_texture.is_none());
+        assert!(pbr_default.clearcoat_normal_texture.is_none());
+        assert_eq!(pbr_default.lobe_flags, 0);
+        assert!(!pbr_default.has_extension_lobes());
+        // A coat-free material keeps the deferred G-buffer routing.
+        assert!(pbr_default
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::GBUFFER));
+
+        // Authoring the coat parses the emitter's keys verbatim and flips the
+        // lobe flag, which promotes the opaque draw to the forward path.
+        let toml = br#"
+clearcoat = 0.8
+clearcoat_roughness = 0.2
+clearcoat_texture = "550e8400-e29b-41d4-a716-446655440010"
+clearcoat_roughness_texture = "550e8400-e29b-41d4-a716-446655440011"
+clearcoat_normal_texture = "550e8400-e29b-41d4-a716-446655440012"
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.clearcoat, 0.8);
+        assert_eq!(mat.clearcoat_roughness, 0.2);
+        assert!(mat.clearcoat_texture.is_some());
+        assert!(mat.clearcoat_roughness_texture.is_some());
+        assert!(mat.clearcoat_normal_texture.is_some());
+        assert_eq!(ctx.dependencies.len(), 3);
+        assert_eq!(mat.lobe_flags, MATERIAL_FLAG_CLEARCOAT);
+        assert!(mat.has_extension_lobes());
+        assert!(mat
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::FORWARD_PBR));
+        assert!(!mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
+    }
+
+    #[test]
+    fn clearcoat_texture_alone_sets_lobe_flag() {
+        // A coat strength texture with no scalar still uses clearcoat, so the
+        // lobe flag (and forward routing) must engage.
+        let toml = br#"
+clearcoat_texture = "550e8400-e29b-41d4-a716-446655440010"
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.clearcoat, 0.0);
+        assert!(mat.clearcoat_texture.is_some());
+        assert_eq!(mat.lobe_flags, MATERIAL_FLAG_CLEARCOAT);
     }
 
     #[test]

@@ -35,7 +35,21 @@ pub const PBR_TEXTURE_METALLIC_ROUGHNESS: u32 = 1 << 2;
 pub const PBR_TEXTURE_OCCLUSION: u32 = 1 << 3;
 pub const PBR_TEXTURE_EMISSIVE: u32 = 1 << 4;
 pub const PBR_TEXTURE_ALPHA: u32 = 1 << 5;
-pub const PBR_TEXTURE_SLOT_COUNT: usize = 6;
+/// Clearcoat lobe texture-ready bits (slots 6-8): coat strength (R),
+/// coat roughness (G) and an independent coat normal map. These live in the
+/// same `texture_flags.x` word as the core slots above and MUST stay in
+/// lockstep with the mirrored `PBR_TEXTURE_CLEARCOAT*` constants in
+/// `shaders/pbr/gbuffer.wgsl`.
+pub const PBR_TEXTURE_CLEARCOAT: u32 = 1 << 6;
+pub const PBR_TEXTURE_CLEARCOAT_ROUGHNESS: u32 = 1 << 7;
+pub const PBR_TEXTURE_CLEARCOAT_NORMAL: u32 = 1 << 8;
+/// Number of GPU texture/sampler slots a PBR material binds. Core PBR uses 6
+/// (base, normal, metallic-roughness, occlusion, emissive, alpha); the
+/// clearcoat lobe adds 3 (strength, roughness, coat normal) for 9 total. Each
+/// slot is one sampled texture in the fragment stage, so a clearcoat material
+/// uses 9 of the device's 16-sampled-textures-per-stage budget, leaving 7 of
+/// headroom for later extension lobes.
+pub const PBR_TEXTURE_SLOT_COUNT: usize = 9;
 
 /// Material flag bits packed into the `texture_flags.y` word (the shader's
 /// material_flags slot). Bit 0 marks a double-sided material so the geometry
@@ -159,9 +173,15 @@ pub struct MaterialTextureBindings {
     pub occlusion: TextureHandle,
     pub emissive: TextureHandle,
     pub alpha: TextureHandle,
+    /// Clearcoat lobe textures (slots 6-8): coat strength, coat roughness and
+    /// an independent coat normal map. Resolve to the base/white fallback when
+    /// the material declares no clearcoat texture.
+    pub clearcoat: TextureHandle,
+    pub clearcoat_roughness: TextureHandle,
+    pub clearcoat_normal: TextureHandle,
     /// Resolved GPU sampler per texture slot, indexed by PBR slot order
     /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
-    /// 5=alpha).
+    /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal).
     pub samplers: [SamplerHandle; PBR_TEXTURE_SLOT_COUNT],
     pub ready_mask: u32,
     pub versions: [u64; PBR_TEXTURE_SLOT_COUNT],
@@ -271,10 +291,11 @@ pub struct MaterialGpuSignature {
     pub texture_ready_mask: u32,
     pub texture_versions: [u64; PBR_TEXTURE_SLOT_COUNT],
     // Change-detection payload of the material's scalar parameters. PBR fills
-    // all 16 texture/color/tiling/offset scalars plus `uv_rotation` (17 total),
-    // so this must stay >= that count or an edit to the last value would not
-    // rebuild the bind group.
-    pub values: [u32; 17],
+    // all 16 texture/color/tiling/offset scalars, `uv_rotation`, and the two
+    // clearcoat scalars (coat strength + coat roughness) for 19 total, so this
+    // must stay >= that count or an edit to the last value would not rebuild
+    // the bind group.
+    pub values: [u32; 19],
 }
 
 impl MaterialGpuSignature {
@@ -334,7 +355,7 @@ impl MaterialGpuSignature {
             AlphaMode::Cutoff(cutoff) => (1, cutoff.to_bits()),
             AlphaMode::Blend => (2, 0),
         };
-        let mut packed = [0; 17];
+        let mut packed = [0; 19];
         for (index, value) in values.iter().take(packed.len()).enumerate() {
             packed[index] = value.to_bits();
         }
@@ -397,10 +418,23 @@ pub trait Material: Send + Sync + 'static {
     fn alpha_texture(&self) -> Option<&Handle<Image>> {
         None
     }
+    /// Clearcoat lobe textures (strength/roughness/coat-normal). Only PBR
+    /// materials with an authored clearcoat expose these; every other material
+    /// leaves them `None`.
+    fn clearcoat_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
+    fn clearcoat_roughness_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
+    fn clearcoat_normal_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
 
     /// Authored per-slot GPU samplers, indexed by PBR texture slot
     /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
-    /// 5=alpha). Defaults to the repeat+linear sampler for every slot; concrete
+    /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal).
+    /// Defaults to the repeat+linear sampler for every slot; concrete
     /// materials override to expose per-slot authored samplers.
     fn texture_samplers(&self) -> [TextureSampler; PBR_TEXTURE_SLOT_COUNT] {
         [TextureSampler::default(); PBR_TEXTURE_SLOT_COUNT]
