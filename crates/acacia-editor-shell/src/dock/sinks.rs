@@ -107,6 +107,10 @@ use options::{
     filter_assets_by_kind, reference_options,
 };
 #[cfg(test)]
+use preview::asset_has_preview;
+#[cfg(all(test, feature = "editor-package-acacia-ui"))]
+use preview::css_source_preview;
+#[cfg(test)]
 use preview::world_viewport_context;
 use preview::{set_asset_preview_context, set_viewport_context};
 pub use profiler::sync_profiler;

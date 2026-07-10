@@ -2,6 +2,7 @@ import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
 import { FlatButton, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
+import { ScrollView } from "std-widgets.slint";
 
 export component AssetPreviewPanel inherits Rectangle {
     background: Theme.panel-bg;
@@ -213,7 +214,7 @@ export component AssetPreviewPanel inherits Rectangle {
         }
 
         Image {
-            visible: EditorBridge.asset-preview-has-preview;
+            visible: EditorBridge.asset-preview-has-preview && !EditorBridge.asset-preview-source;
             source: EditorBridge.asset-preview-frame;
             image-fit: contain;
             width: root.preview-image-width;
@@ -222,7 +223,36 @@ export component AssetPreviewPanel inherits Rectangle {
             y: (parent.height - self.height) / 2 + root.pan-y;
         }
 
-        if EditorBridge.asset-preview-has-preview: TouchArea {
+        // Read-only monospace source view (CSS assets). Fed straight from the
+        // asset file via `asset-preview-source-text`; it bypasses the GPU frame
+        // entirely, so the Image/zoom/pan controls above are suppressed while it
+        // is shown. Vertical and horizontal scrolling follow the panel's own
+        // ScrollView idiom (assets.slint): the viewport is sized to the text's
+        // natural extent so long lines and long files both scroll.
+        if EditorBridge.asset-preview-source: Rectangle {
+            width: 100%;
+            height: 100%;
+            background: Theme.panel-bg;
+
+            source-scroll := ScrollView {
+                width: 100%;
+                height: 100%;
+                viewport-width: Math.max(self.visible-width, source-text.preferred-width + Theme.content-inset * 2);
+                viewport-height: Math.max(self.visible-height, source-text.preferred-height + Theme.content-inset * 2);
+
+                source-text := Text {
+                    x: Theme.content-inset;
+                    y: Theme.content-inset;
+                    text: EditorBridge.asset-preview-source-text;
+                    color: Theme.text;
+                    font-size: Theme.font-body;
+                    font-family: Theme.ui-font;
+                    wrap: no-wrap;
+                }
+            }
+        }
+
+        if EditorBridge.asset-preview-has-preview && !EditorBridge.asset-preview-source: TouchArea {
             width: 100%;
             height: 100%;
             mouse-cursor: root.preview-scale > 1.0 ? MouseCursor.grab : MouseCursor.default;
@@ -266,7 +296,7 @@ export component AssetPreviewPanel inherits Rectangle {
             }
         }
 
-        if EditorBridge.asset-preview-has-preview: Rectangle {
+        if EditorBridge.asset-preview-has-preview && !EditorBridge.asset-preview-source: Rectangle {
             x: Math.max(Theme.content-inset, parent.width - self.width - Theme.content-inset);
             y: Theme.content-inset;
             width: controls.preferred-width + 8px;

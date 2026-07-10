@@ -4,6 +4,8 @@ use slint::SharedString;
 use crate::thumbnails::is_image_path;
 use crate::EditorBridge;
 
+#[cfg(feature = "editor-package-acacia-ui")]
+use super::asset_structure::{is_css_stylesheet_asset, read_css_asset_source};
 use super::asset_structure::{is_node_asset, read_node_asset_nodes, selected_asset};
 use super::hierarchy::{hierarchy_row_name, preorder_indices};
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -29,6 +31,26 @@ pub(super) fn set_asset_preview_context(bridge: &EditorBridge, snapshot: &Editor
     #[cfg(not(feature = "editor-package-acacia-ui"))]
     let ui_document = false;
     bridge.set_asset_preview_ui_document(ui_document);
+
+    // Plain-text source preview (CSS today): fed straight from the asset file
+    // into the read-only monospace text view, never through the GPU frame.
+    let source_text = css_source_preview_cfg(snapshot);
+    bridge.set_asset_preview_source(source_text.is_some());
+    bridge.set_asset_preview_source_text(SharedString::from(
+        source_text.unwrap_or_default().as_str(),
+    ));
+}
+
+/// Feature-gated wrapper so the non-`acacia-ui` build still compiles the setter
+/// with no CSS preview text.
+#[cfg(feature = "editor-package-acacia-ui")]
+fn css_source_preview_cfg(snapshot: &EditorPanelSnapshot) -> Option<String> {
+    selected_asset(snapshot).and_then(|asset| css_source_preview(snapshot, asset))
+}
+
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+fn css_source_preview_cfg(_snapshot: &EditorPanelSnapshot) -> Option<String> {
+    None
 }
 
 pub(super) fn world_viewport_context(
@@ -98,14 +120,22 @@ fn asset_preview_context(
     } else {
         format!("Authoring {}", asset.path)
     };
-    let has_preview =
-        image_preview || is_node_asset(asset) || is_ui_document_preview_asset_cfg(asset);
+    let has_preview = asset_has_preview(asset);
     (
         format!("{kind}: {}", asset.name),
         detail,
         ui_preview_message,
         has_preview,
     )
+}
+
+/// Which assets the Asset Preview panel can render. Depends only on the asset,
+/// not on bridge/view state, so it is exercised directly by the sink tests.
+pub(super) fn asset_has_preview(asset: &AssetEntry) -> bool {
+    is_image_path(&asset.path)
+        || is_node_asset(asset)
+        || is_ui_document_preview_asset_cfg(asset)
+        || is_css_stylesheet_preview_asset_cfg(asset)
 }
 
 fn node_asset_preview_component_summary(
@@ -148,6 +178,57 @@ fn is_ui_document_preview_asset_cfg(asset: &AssetEntry) -> bool {
 #[cfg(not(feature = "editor-package-acacia-ui"))]
 fn is_ui_document_preview_asset_cfg(_asset: &AssetEntry) -> bool {
     false
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+fn is_css_stylesheet_preview_asset_cfg(asset: &AssetEntry) -> bool {
+    is_css_stylesheet_asset(asset)
+}
+
+#[cfg(not(feature = "editor-package-acacia-ui"))]
+fn is_css_stylesheet_preview_asset_cfg(_asset: &AssetEntry) -> bool {
+    false
+}
+
+/// Cap the source-text preview so the panel never blocks on a pathologically
+/// large stylesheet. No shared project-file read guard exists to reuse, so this
+/// local cap keeps the read-only text view bounded; the runtime still parses the
+/// full file — only the editor preview is trimmed.
+#[cfg(feature = "editor-package-acacia-ui")]
+const SOURCE_PREVIEW_BYTE_CAP: usize = 512 * 1024;
+
+/// The plain-text source for a `.css` asset, capped at [`SOURCE_PREVIEW_BYTE_CAP`]
+/// with a truncation notice. `None` for any non-CSS asset (images, node assets,
+/// UI documents, and kindless assets are left to their existing previews). A read
+/// failure is surfaced as the message text so the panel explains itself rather
+/// than showing an empty box.
+#[cfg(feature = "editor-package-acacia-ui")]
+pub(super) fn css_source_preview(
+    snapshot: &EditorPanelSnapshot,
+    asset: &AssetEntry,
+) -> Option<String> {
+    if !is_css_stylesheet_asset(asset) {
+        return None;
+    }
+    let text = match read_css_asset_source(snapshot, asset) {
+        Ok((_source_file, css)) => truncate_source_preview(css),
+        Err(message) => message,
+    };
+    Some(text)
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+fn truncate_source_preview(mut source: String) -> String {
+    if source.len() <= SOURCE_PREVIEW_BYTE_CAP {
+        return source;
+    }
+    let mut cut = SOURCE_PREVIEW_BYTE_CAP;
+    while cut > 0 && !source.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    source.truncate(cut);
+    source.push_str("\n\n… preview truncated at 512 KiB …\n");
+    source
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
