@@ -58,6 +58,7 @@ mod live_server;
 mod live_timeline_control;
 mod managed_declarations;
 mod model_helpers;
+mod model_thumbnails;
 mod play_actions;
 mod play_runtime;
 mod play_session;

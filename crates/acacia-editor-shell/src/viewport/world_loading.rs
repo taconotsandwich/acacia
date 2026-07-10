@@ -1,11 +1,13 @@
 use std::path::PathBuf;
 
 use acacia_core::Entity;
+use acacia_ecs::GlobalTransform3D;
 use acacia_editor_runtime::RuntimeUiCanvasSnapshot;
 use acacia_loader::{AssetServer, BinaryCatalog, LocalProvider};
 use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry, NodeFile};
 use acacia_render::camera::Camera3D;
 use acacia_render::components::MeshFilter;
+use glam::Vec3;
 
 use crate::viewport_world::{canonicalize_node_file, canonicalize_project_node_file};
 
@@ -283,6 +285,45 @@ impl ViewportRenderer {
             .count()
     }
 
+    /// World-space axis-aligned bounds of every loaded world mesh, or `None` when
+    /// no tracked entity carries a mesh. Each mesh's local bounds box is
+    /// transformed by its `GlobalTransform3D` (all eight corners, so rotation is
+    /// respected) and unioned. Non-finite corners are skipped so the result is
+    /// always finite when `Some`. Used to frame a model thumbnail's camera.
+    pub fn loaded_world_bounds(&self) -> Option<([f32; 3], [f32; 3])> {
+        let mut min = Vec3::splat(f32::INFINITY);
+        let mut max = Vec3::splat(f32::NEG_INFINITY);
+        let mut found = false;
+        for &entity in &self.world_entities {
+            let Some(mesh) = self
+                .app
+                .world
+                .get_component::<MeshFilter>(entity)
+                .and_then(|filter| filter.mesh.get())
+            else {
+                continue;
+            };
+            let local_min = Vec3::from_array(mesh.bounds.min);
+            let local_max = Vec3::from_array(mesh.bounds.max);
+            if !local_min.is_finite() || !local_max.is_finite() {
+                continue;
+            }
+            let transform = self.app.world.get_component::<GlobalTransform3D>(entity);
+            for corner in aabb_corners(local_min, local_max) {
+                let world = match transform {
+                    Some(t) => t.rotation * (corner * t.scale) + t.position,
+                    None => corner,
+                };
+                if world.is_finite() {
+                    min = min.min(world);
+                    max = max.max(world);
+                    found = true;
+                }
+            }
+        }
+        found.then(|| (min.to_array(), max.to_array()))
+    }
+
     /// Disable every `Camera3D` except the editor camera, so the editor view is
     /// the only one rendered (the world's own cameras are for play, not editing).
     fn disable_world_cameras(&mut self) {
@@ -300,6 +341,22 @@ impl ViewportRenderer {
             }
         }
     }
+}
+
+/// The eight corners of an axis-aligned box, so a rotated `GlobalTransform3D`
+/// yields a correct world-space bounds union rather than only transforming the
+/// min/max pair.
+fn aabb_corners(min: Vec3, max: Vec3) -> [Vec3; 8] {
+    [
+        Vec3::new(min.x, min.y, min.z),
+        Vec3::new(max.x, min.y, min.z),
+        Vec3::new(min.x, max.y, min.z),
+        Vec3::new(max.x, max.y, min.z),
+        Vec3::new(min.x, min.y, max.z),
+        Vec3::new(max.x, min.y, max.z),
+        Vec3::new(min.x, max.y, max.z),
+        Vec3::new(max.x, max.y, max.z),
+    ]
 }
 
 #[cfg(test)]

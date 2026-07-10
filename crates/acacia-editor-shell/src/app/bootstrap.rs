@@ -45,6 +45,7 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     let renderer = renderers.renderer;
     let asset_preview_renderer = renderers.asset_preview_renderer;
     let play_renderer = renderers.play_renderer;
+    let thumbnail_renderer = renderers.thumbnail_renderer;
     let profiler_ui = Rc::new(RefCell::new(ProfilerUiState::default()));
 
     // Shared play-mode flag: false in edit mode. Play mode flips it; the reflect
@@ -212,6 +213,7 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         &renderer,
         &asset_preview_renderer,
         &play_renderer,
+        &thumbnail_renderer,
         &dock,
         &input,
         &profiler_ui,

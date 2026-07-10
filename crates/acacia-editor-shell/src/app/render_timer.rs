@@ -25,6 +25,7 @@ use super::game_view::{
     game_view_render_metrics, game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
 };
 use super::import_watcher::ImportWatcher;
+use super::model_thumbnails::{drive_thumbnail_surface, ThumbnailQueue};
 use super::play_runtime::{step_play_world, LivePlayFrame};
 use super::play_session::{
     play_should_step_state, viewport_should_consume_play_snapshot, PlaySessionState,
@@ -49,6 +50,7 @@ pub(super) fn start_viewport_timer(
     renderer: &Rc<RefCell<ViewportRenderer>>,
     asset_preview_renderer: &Rc<RefCell<ViewportRenderer>>,
     play_renderer: &Rc<RefCell<ViewportRenderer>>,
+    thumbnail_renderer: &Rc<RefCell<ViewportRenderer>>,
     dock: &Rc<RefCell<DockState>>,
     input: &Rc<RefCell<ViewportInput>>,
     profiler_ui: &Rc<RefCell<ProfilerUiState>>,
@@ -81,6 +83,7 @@ pub(super) fn start_viewport_timer(
         let renderer = Rc::clone(&renderer);
         let asset_preview_renderer = Rc::clone(&asset_preview_renderer);
         let play_renderer = Rc::clone(&play_renderer);
+        let thumbnail_renderer = Rc::clone(&thumbnail_renderer);
         let dock = Rc::clone(&dock);
         let input = Rc::clone(&input);
         let profiler_ui = Rc::clone(&profiler_ui);
@@ -106,6 +109,8 @@ pub(super) fn start_viewport_timer(
         // watcher. `None` when the watcher could not be established (logged at
         // startup); the editor runs without background auto-import.
         let mut import_watcher = import_watcher;
+        // Owned by this timer: the one-model-at-a-time thumbnail render pipeline.
+        let mut thumbnail_queue = ThumbnailQueue::new();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
@@ -346,6 +351,11 @@ pub(super) fn start_viewport_timer(
             if let Some(watcher) = import_watcher.as_mut() {
                 watcher.tick(&window, &host);
             }
+
+            // Advance the model-thumbnail pipeline by one step (renders at most
+            // one model per tick, throttled and non-blocking; a no-op when the
+            // dedicated thumbnail device is unavailable).
+            drive_thumbnail_surface(&window, &host, &thumbnail_renderer, &mut thumbnail_queue);
         }
     },
 );

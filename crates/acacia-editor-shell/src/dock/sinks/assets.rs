@@ -352,7 +352,9 @@ pub(super) fn asset_row(
     thumbs: &ThumbnailCache,
     project_path: &str,
 ) -> AssetRow {
-    let has_thumbnail = is_image_path(&asset.path) || is_video_asset(&asset.kind, &asset.path);
+    let has_thumbnail = is_image_path(&asset.path)
+        || is_video_asset(&asset.kind, &asset.path)
+        || thumbs.has_render(&asset.id, &asset.import_fingerprint);
     AssetRow {
         id: SharedString::from(asset.id.as_str()),
         name: SharedString::from(asset.name.as_str()),

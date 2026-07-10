@@ -7,7 +7,8 @@ use acacia_editor::host::EditorHost;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_node::Transform2DData;
-use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings};
+use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform3DData};
+use glam::{Quat, Vec3};
 use slint::ComponentHandle;
 
 use crate::thumbnails::is_image_path;
@@ -667,6 +668,245 @@ fn ui_preview_world_placement_node() -> NodeData {
     }
 }
 
+// ===========================================================================
+// Model thumbnail preview world (C5)
+//
+// A rendered asset-browser thumbnail is produced by loading the model's
+// `<source>#node.acacia` fragment (with its real materials) as an `instance`
+// node into a dedicated 128x128 renderer and capturing a single Game View
+// frame. The synthetic preview world below assembles that instance under a
+// framed authored `Camera3D` and a `DirectionalLight3D`, so `render_runtime`
+// draws the model exactly the way the drag-to-instantiate path would.
+//
+// A bare `MeshFilter3D`/`MeshRenderer3D` node (the literal C5 sketch) renders
+// blank here because a mesh with no loaded material is skipped by the draw-list
+// pass, and a synthetic mesh carries no material — hence the instance-of-node
+// approach, which hydrates the model's authored materials.
+// ===========================================================================
+
+/// The editor camera's default 3/4 view angle, replicated so a rendered
+/// thumbnail frames a model the same way the main viewport does: yaw about world
+/// +Y, then pitch about local +X.
+const THUMBNAIL_CAMERA_YAW: f32 = -2.356_194_5; // -135 degrees
+const THUMBNAIL_CAMERA_PITCH: f32 = 0.615_479_7; // ~35.26 degrees
+const THUMBNAIL_CAMERA_FOV_DEG: f32 = 40.0;
+/// Neutral studio background so a model reads against it without matching a
+/// common base color.
+const THUMBNAIL_CLEAR_COLOR: [f32; 4] = [0.16, 0.17, 0.20, 1.0];
+
+/// A finite camera pose plus depth range that frames an axis-aligned bounds box.
+pub(super) struct ThumbnailCameraFraming {
+    pub(super) transform: Transform3DData,
+    pub(super) near: f32,
+    pub(super) far: f32,
+}
+
+fn sanitize_vec3(value: [f32; 3], fallback: Vec3) -> Vec3 {
+    let value = Vec3::from_array(value);
+    if value.is_finite() {
+        value
+    } else {
+        fallback
+    }
+}
+
+/// Compute a finite, degenerate-safe camera transform + depth range that frames
+/// the axis-aligned bounds `[min, max]` at the editor's default 3/4 angle.
+/// Inverted, zero-size, or non-finite inputs collapse to a unit box so the
+/// result is always finite (the C5 "degenerate/zero bounds without NaN" rule).
+pub(super) fn frame_thumbnail_camera(min: [f32; 3], max: [f32; 3]) -> ThumbnailCameraFraming {
+    let lo = sanitize_vec3(min, Vec3::splat(-0.5));
+    let hi = sanitize_vec3(max, Vec3::splat(0.5));
+    // Guard against inverted extents so `center`/`radius` stay well-defined.
+    let (lo, hi) = (lo.min(hi), lo.max(hi));
+    let center = (lo + hi) * 0.5;
+    let mut radius = ((hi - lo) * 0.5).length();
+    if !radius.is_finite() || radius <= 1e-4 {
+        radius = 0.5;
+    }
+
+    let rotation =
+        Quat::from_rotation_y(THUMBNAIL_CAMERA_YAW) * Quat::from_rotation_x(THUMBNAIL_CAMERA_PITCH);
+    let half_fov = (THUMBNAIL_CAMERA_FOV_DEG.to_radians() * 0.5).max(1e-3);
+    // Fit the bounding sphere within the vertical FOV with a small margin, and
+    // never let the eye sit on top of the model.
+    let distance = ((radius / half_fov.sin()) * 1.2)
+        .max(radius * 2.0 + 0.1)
+        .max(0.05);
+    // Camera3D looks along its local +Z, so the eye sits opposite the view vector.
+    let eye = center - rotation * (Vec3::Z * distance);
+    let eye = sanitize_vec3(eye.to_array(), Vec3::new(0.0, 1.0, -3.0));
+
+    // Bracket the model: near halfway to the sphere's front, far past its back.
+    let near = ((distance - radius) * 0.5).max(distance * 0.02).max(1e-3);
+    let far = (distance + radius * 2.0 + 1.0).max(near + 1e-2);
+
+    ThumbnailCameraFraming {
+        transform: Transform3DData {
+            position: eye.to_array(),
+            rotation: rotation.to_array(),
+            scale: [1.0, 1.0, 1.0],
+        },
+        near,
+        far,
+    }
+}
+
+/// A deterministic node id for a thumbnail world, so each reload cleanly replaces
+/// the previous one. Returns an [`AssetId`] (its `.uuid()` fills the `NodeData`
+/// id/parent fields) to avoid naming the `uuid` crate, which the shell pulls in
+/// only as a dev-dependency.
+fn thumbnail_node_id(suffix: &str) -> AssetId {
+    AssetId::from_stable_name(&format!(
+        "acacia://editor/viewport/model-thumbnail/{suffix}"
+    ))
+}
+
+/// The framed `Camera3D` node for a model thumbnail, parented to `parent`.
+pub(super) fn thumbnail_camera_node(parent: AssetId, min: [f32; 3], max: [f32; 3]) -> NodeData {
+    let framing = frame_thumbnail_camera(min, max);
+    let mut camera = toml::Table::new();
+    camera.insert(
+        "ProjectionType".to_string(),
+        toml::Value::String("Perspective".to_string()),
+    );
+    camera.insert(
+        "Fov".to_string(),
+        toml::Value::Float(THUMBNAIL_CAMERA_FOV_DEG as f64),
+    );
+    camera.insert("Near".to_string(), toml::Value::Float(framing.near as f64));
+    camera.insert("Far".to_string(), toml::Value::Float(framing.far as f64));
+    camera.insert("Priority".to_string(), toml::Value::Integer(100));
+    camera.insert("Enabled".to_string(), toml::Value::Boolean(true));
+    camera.insert(
+        "ClearMode".to_string(),
+        toml::Value::String("SolidColor".to_string()),
+    );
+    camera.insert(
+        "ClearColorR".to_string(),
+        toml::Value::Float(THUMBNAIL_CLEAR_COLOR[0] as f64),
+    );
+    camera.insert(
+        "ClearColorG".to_string(),
+        toml::Value::Float(THUMBNAIL_CLEAR_COLOR[1] as f64),
+    );
+    camera.insert(
+        "ClearColorB".to_string(),
+        toml::Value::Float(THUMBNAIL_CLEAR_COLOR[2] as f64),
+    );
+    camera.insert(
+        "ClearColorA".to_string(),
+        toml::Value::Float(THUMBNAIL_CLEAR_COLOR[3] as f64),
+    );
+    let mut components = toml::Table::new();
+    components.insert("Camera3D".to_string(), toml::Value::Table(camera));
+    NodeData {
+        id: thumbnail_node_id("camera").uuid(),
+        name: "ModelThumbnailCamera".to_string(),
+        order: 3,
+        parent: Some(parent.uuid()),
+        dimension: Some("3d".to_string()),
+        transform_3d: Some(framing.transform),
+        transform_2d: None,
+        components,
+        scripts: toml::Table::new(),
+        instance: None,
+        overrides: None,
+    }
+}
+
+/// A `DirectionalLight3D` keyed to the camera's view direction so the model's
+/// camera-facing faces are lit (the lit shader has no ambient term, so a
+/// front-lit key keeps the thumbnail from going black). Extra pitch tilts the
+/// key above the view axis for a little form. Ignored by unlit materials.
+pub(super) fn thumbnail_light_node(parent: AssetId) -> NodeData {
+    let mut light = toml::Table::new();
+    light.insert(
+        "color".to_string(),
+        toml::Value::Array(vec![
+            toml::Value::Float(1.0),
+            toml::Value::Float(1.0),
+            toml::Value::Float(1.0),
+        ]),
+    );
+    light.insert("intensity".to_string(), toml::Value::Float(1.4));
+    light.insert("enabled".to_string(), toml::Value::Boolean(true));
+    let mut components = toml::Table::new();
+    components.insert("DirectionalLight3D".to_string(), toml::Value::Table(light));
+    let rotation = Quat::from_rotation_y(THUMBNAIL_CAMERA_YAW)
+        * Quat::from_rotation_x(THUMBNAIL_CAMERA_PITCH + 0.3);
+    NodeData {
+        id: thumbnail_node_id("light").uuid(),
+        name: "ModelThumbnailLight".to_string(),
+        order: 2,
+        parent: Some(parent.uuid()),
+        dimension: Some("3d".to_string()),
+        transform_3d: Some(Transform3DData {
+            position: [0.0, 0.0, 0.0],
+            rotation: rotation.to_array(),
+            scale: [1.0, 1.0, 1.0],
+        }),
+        transform_2d: None,
+        components,
+        scripts: toml::Table::new(),
+        instance: None,
+        overrides: None,
+    }
+}
+
+/// Assemble the preview world for a model thumbnail: a root, an `instance` of the
+/// model's `#node.acacia` fragment (real materials), a `DirectionalLight3D`, and,
+/// when `bounds` are known, a framed `Camera3D`. Ids are deterministic, so each
+/// reload cleanly replaces the previous thumbnail world. The bounds-less form is
+/// the probe world used to measure the model before framing.
+pub(super) fn thumbnail_preview_world(
+    instance_path: &str,
+    bounds: Option<([f32; 3], [f32; 3])>,
+) -> NodeFile {
+    let root_id = thumbnail_node_id("root");
+    let mut nodes = vec![
+        NodeData {
+            id: root_id.uuid(),
+            name: "ModelThumbnailRoot".to_string(),
+            order: 0,
+            parent: None,
+            dimension: Some("3d".to_string()),
+            transform_3d: Some(Transform3DData::default()),
+            transform_2d: None,
+            components: toml::Table::new(),
+            scripts: toml::Table::new(),
+            instance: None,
+            overrides: None,
+        },
+        NodeData {
+            id: thumbnail_node_id("model").uuid(),
+            name: "ModelThumbnail".to_string(),
+            order: 1,
+            parent: Some(root_id.uuid()),
+            dimension: Some("3d".to_string()),
+            transform_3d: Some(Transform3DData::default()),
+            transform_2d: None,
+            components: toml::Table::new(),
+            scripts: toml::Table::new(),
+            instance: Some(instance_path.to_string()),
+            overrides: None,
+        },
+        thumbnail_light_node(root_id),
+    ];
+    if let Some((min, max)) = bounds {
+        nodes.push(thumbnail_camera_node(root_id, min, max));
+    }
+    NodeFile {
+        header: NodeHeader {
+            id: thumbnail_node_id("header").uuid(),
+            name: "Model Thumbnail".to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        },
+        nodes,
+    }
+}
+
 fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
     ViewportPreviewWorld {
         key: ViewportPreviewKey::Empty { context },
@@ -722,5 +962,134 @@ mod tests {
 
         assert_eq!(preview.ui_selection.as_deref(), Some("second"));
         assert!(preview_content_matches(Some(&active_key), &preview.key));
+    }
+}
+
+#[cfg(test)]
+mod thumbnail_tests {
+    use super::*;
+
+    fn quat(rotation: [f32; 4]) -> Quat {
+        Quat::from_array(rotation)
+    }
+
+    #[test]
+    fn framing_is_finite_and_looks_from_the_default_three_quarter_angle() {
+        let framing = frame_thumbnail_camera([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]);
+        let position = Vec3::from_array(framing.transform.position);
+        assert!(position.is_finite(), "camera position must be finite");
+        assert!(framing.near.is_finite() && framing.near > 0.0);
+        assert!(framing.far.is_finite() && framing.far > framing.near);
+
+        // The eye sits above and offset from the centered box: the editor's
+        // -135deg yaw / +35deg pitch puts the camera in the (+x, +y, +z) octant
+        // (forward = rotation * +Z points back toward the origin along (-,-,-)).
+        assert!(position.y > 0.0, "3/4 look is pitched down from above");
+        assert!(
+            position.z > 0.0 && position.x > 0.0,
+            "camera sits off a front corner"
+        );
+
+        // The view vector (rotation * +Z) points back toward the centered model.
+        let forward = quat(framing.transform.rotation) * Vec3::Z;
+        let to_center = (Vec3::ZERO - position).normalize();
+        assert!(
+            forward.dot(to_center) > 0.9,
+            "camera must look at the model center, got dot {}",
+            forward.dot(to_center)
+        );
+    }
+
+    #[test]
+    fn degenerate_bounds_still_frame_a_finite_camera() {
+        for (min, max) in [
+            ([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),    // zero-size point
+            ([1.0, 1.0, 1.0], [-1.0, -1.0, -1.0]), // inverted extents
+            ([f32::NAN, 0.0, 0.0], [f32::INFINITY, 1.0, 1.0]), // non-finite
+        ] {
+            let framing = frame_thumbnail_camera(min, max);
+            assert!(
+                Vec3::from_array(framing.transform.position).is_finite(),
+                "position must be finite for bounds {min:?}..{max:?}"
+            );
+            assert!(quat(framing.transform.rotation).is_finite());
+            assert!(framing.near.is_finite() && framing.near > 0.0);
+            assert!(framing.far.is_finite() && framing.far > framing.near);
+        }
+    }
+
+    #[test]
+    fn a_larger_model_pushes_the_camera_further_out() {
+        let near = frame_thumbnail_camera([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]);
+        let far = frame_thumbnail_camera([-5.0, -5.0, -5.0], [5.0, 5.0, 5.0]);
+        assert!(
+            Vec3::from_array(far.transform.position).length()
+                > Vec3::from_array(near.transform.position).length(),
+            "the camera must back off to keep a bigger model framed"
+        );
+    }
+
+    #[test]
+    fn preview_world_has_deterministic_ids_and_the_expected_nodes() {
+        let a = thumbnail_preview_world("assets/hero.fbx#node.acacia", None);
+        let b = thumbnail_preview_world("assets/hero.fbx#node.acacia", None);
+        assert_eq!(a.header.id, b.header.id, "ids must be stable across builds");
+        let ids_a: Vec<_> = a.nodes.iter().map(|n| n.id).collect();
+        let ids_b: Vec<_> = b.nodes.iter().map(|n| n.id).collect();
+        assert_eq!(ids_a, ids_b);
+
+        // Probe world (no bounds): root + instance + light, no camera.
+        assert_eq!(a.nodes.len(), 3);
+        let instance = a
+            .nodes
+            .iter()
+            .find(|n| n.instance.as_deref() == Some("assets/hero.fbx#node.acacia"))
+            .expect("an instance node of the model fragment");
+        assert_eq!(instance.dimension.as_deref(), Some("3d"));
+        assert!(a
+            .nodes
+            .iter()
+            .any(|n| n.components.contains_key("DirectionalLight3D")));
+        assert!(!a
+            .nodes
+            .iter()
+            .any(|n| n.components.contains_key("Camera3D")));
+    }
+
+    #[test]
+    fn framed_preview_world_adds_a_child_camera_and_light_under_one_root() {
+        let world = thumbnail_preview_world(
+            "assets/hero.fbx#node.acacia",
+            Some(([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0])),
+        );
+        assert_eq!(world.nodes.len(), 4, "root + instance + light + camera");
+        let root = world
+            .nodes
+            .iter()
+            .find(|n| n.parent.is_none())
+            .expect("a single root");
+        let camera = world
+            .nodes
+            .iter()
+            .find(|n| n.components.contains_key("Camera3D"))
+            .expect("a framed Camera3D");
+        let light = world
+            .nodes
+            .iter()
+            .find(|n| n.components.contains_key("DirectionalLight3D"))
+            .expect("a DirectionalLight3D");
+        assert_eq!(camera.parent, Some(root.id));
+        assert_eq!(light.parent, Some(root.id));
+
+        // The camera clears to the studio background as an authored solid color.
+        let camera_table = camera.components["Camera3D"].as_table().unwrap();
+        assert_eq!(
+            camera_table.get("ClearMode").and_then(|v| v.as_str()),
+            Some("SolidColor")
+        );
+        assert_eq!(
+            camera_table.get("Enabled").and_then(|v| v.as_bool()),
+            Some(true)
+        );
     }
 }

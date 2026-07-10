@@ -10,6 +10,7 @@ use crate::viewport_contract::{ViewportDebugStats, ViewportRenderer};
 use crate::MainWindow;
 
 use super::console::{push_console_error, push_missing_runtime_data_notice};
+use super::model_thumbnails::THUMBNAIL_RENDER_SIZE;
 use super::project_paths::loaded_project_root;
 use super::viewport_surfaces::sync_viewport_view_mode;
 
@@ -17,6 +18,10 @@ pub(super) struct StartupRenderers {
     pub(super) renderer: Rc<RefCell<ViewportRenderer>>,
     pub(super) asset_preview_renderer: Rc<RefCell<ViewportRenderer>>,
     pub(super) play_renderer: Rc<RefCell<ViewportRenderer>>,
+    /// Dedicated small (128x128) offscreen renderer with its own device that
+    /// draws rendered 3D thumbnails for imported models (C5). Kept separate so it
+    /// never contends with the main viewport/game/asset-preview surfaces.
+    pub(super) thumbnail_renderer: Rc<RefCell<ViewportRenderer>>,
 }
 
 pub(super) fn create_startup_renderers(
@@ -35,6 +40,10 @@ pub(super) fn create_startup_renderers(
         super::VIEWPORT_WIDTH,
         super::VIEWPORT_HEIGHT,
     )));
+    let thumbnail_renderer = Rc::new(RefCell::new(ViewportRenderer::new(
+        THUMBNAIL_RENDER_SIZE,
+        THUMBNAIL_RENDER_SIZE,
+    )));
 
     if loaded_project_supports_render(host) {
         configure_project_assets_for_renderer(window, host, &renderer, "viewport");
@@ -45,6 +54,12 @@ pub(super) fn create_startup_renderers(
             &asset_preview_renderer,
             "asset preview",
         );
+        configure_project_assets_for_renderer(
+            window,
+            host,
+            &thumbnail_renderer,
+            "model thumbnails",
+        );
         load_startup_world(window, host, &renderer, &play_renderer);
     }
 
@@ -52,6 +67,7 @@ pub(super) fn create_startup_renderers(
         renderer,
         asset_preview_renderer,
         play_renderer,
+        thumbnail_renderer,
     }
 }
 

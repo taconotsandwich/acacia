@@ -12,7 +12,7 @@
 //! released, so it never overlaps a `host.borrow_mut()`.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use acacia_editor::state::AssetEntry;
@@ -31,6 +31,11 @@ pub struct ThumbnailCache {
     previews: RefCell<HashMap<(String, String), Image>>,
     /// Memoized per-kind placeholder swatches keyed by asset kind.
     placeholders: RefCell<HashMap<String, Image>>,
+    /// GPU-rendered 3D model thumbnails keyed by `(asset_id, import_fingerprint)`.
+    /// Produced off the render timer by the shell's model-thumbnail pipeline and consulted
+    /// first by [`Self::thumbnail_for`]; a reimport changes the fingerprint and so
+    /// invalidates the entry (evicted lazily by [`Self::retain_renders`]).
+    renders: RefCell<HashMap<(String, String), Image>>,
 }
 
 impl ThumbnailCache {
@@ -38,6 +43,14 @@ impl ThumbnailCache {
     /// `{project_path}/assets/...`; everything else falls back to a per-kind
     /// placeholder. Always returns a usable image.
     pub fn thumbnail_for(&self, asset: &AssetEntry, project_path: &str) -> Image {
+        // A GPU-rendered 3D preview, when one exists, wins over the per-kind
+        // placeholder for a Mesh/Model row: the render is the real content the
+        // browser wants to show. Keyed by `(id, fingerprint)`, so a reimport falls
+        // back to the placeholder until the fresh render lands (pop-in accepted).
+        let render_key = (asset.id.clone(), asset.import_fingerprint.clone());
+        if let Some(image) = self.renders.borrow().get(&render_key) {
+            return image.clone();
+        }
         if is_image_path(&asset.path) {
             let key = (asset.id.clone(), asset.import_fingerprint.clone());
             if let Some(image) = self.images.borrow().get(&key) {
@@ -77,6 +90,32 @@ impl ThumbnailCache {
             .unwrap_or_else(|| self.thumbnail_for(asset, project_path));
         self.previews.borrow_mut().insert(key, image.clone());
         Some(image)
+    }
+
+    /// Whether a GPU-rendered thumbnail is cached for `(asset_id,
+    /// import_fingerprint)`. The asset sink reads this to decide whether a
+    /// Mesh/Model row shows an image (the render) or its kind glyph.
+    pub fn has_render(&self, asset_id: &str, import_fingerprint: &str) -> bool {
+        self.renders
+            .borrow()
+            .contains_key(&(asset_id.to_string(), import_fingerprint.to_string()))
+    }
+
+    /// Store a freshly rendered 3D thumbnail for `(asset_id, import_fingerprint)`.
+    pub fn insert_render(&self, asset_id: &str, import_fingerprint: &str, image: Image) {
+        self.renders.borrow_mut().insert(
+            (asset_id.to_string(), import_fingerprint.to_string()),
+            image,
+        );
+    }
+
+    /// Drop cached renders whose `(asset_id, import_fingerprint)` key is not in
+    /// `live_keys` — the still-current renderable-model set. Called during queue
+    /// refill so a reimported or deleted model does not keep a stale render.
+    pub fn retain_renders(&self, live_keys: &HashSet<(String, String)>) {
+        self.renders
+            .borrow_mut()
+            .retain(|key, _| live_keys.contains(key));
     }
 
     fn placeholder_for_kind(&self, kind: &str) -> Image {
@@ -352,5 +391,63 @@ mod tests {
         let thumb = cache.thumbnail_for(&asset, "/nonexistent/project");
         assert_eq!(thumb.size().width, THUMB_SIZE);
         assert_eq!(thumb.size().height, THUMB_SIZE);
+    }
+
+    #[test]
+    fn cached_render_wins_over_a_model_placeholder() {
+        let cache = ThumbnailCache::default();
+        let asset = AssetEntry::new("model-1", "hero", "Model", "assets/hero.fbx")
+            .with_import_fingerprint("fp1");
+
+        // No render yet: a Model row falls back to the per-kind placeholder swatch.
+        assert!(!cache.has_render(&asset.id, &asset.import_fingerprint));
+        let placeholder = cache.thumbnail_for(&asset, "/unused");
+        assert_eq!(placeholder.size().width, THUMB_SIZE);
+
+        // Once a render is inserted, `thumbnail_for` returns it (a distinct 96x96
+        // image here) instead of the 64x64 swatch.
+        let render = solid_swatch_sized([10, 20, 30, 255], 96);
+        cache.insert_render(&asset.id, &asset.import_fingerprint, render);
+        assert!(cache.has_render(&asset.id, &asset.import_fingerprint));
+        let shown = cache.thumbnail_for(&asset, "/unused");
+        assert_eq!(shown.size().width, 96);
+        assert_eq!(shown.size().height, 96);
+    }
+
+    #[test]
+    fn a_reimport_fingerprint_change_misses_the_stale_render() {
+        let cache = ThumbnailCache::default();
+        cache.insert_render("model-1", "fp1", solid_swatch_sized([1, 2, 3, 255], 96));
+
+        // The row now carries a new fingerprint (a reimport): the old render is a
+        // miss, so the browser shows the placeholder until the new render lands.
+        let reimported = AssetEntry::new("model-1", "hero", "Model", "assets/hero.fbx")
+            .with_import_fingerprint("fp2");
+        assert!(!cache.has_render(&reimported.id, &reimported.import_fingerprint));
+        let shown = cache.thumbnail_for(&reimported, "/unused");
+        assert_eq!(shown.size().width, THUMB_SIZE);
+    }
+
+    #[test]
+    fn retain_renders_evicts_keys_outside_the_live_set() {
+        let cache = ThumbnailCache::default();
+        cache.insert_render("keep", "fp", solid_swatch_sized([0, 0, 0, 255], 96));
+        cache.insert_render("drop", "fp", solid_swatch_sized([0, 0, 0, 255], 96));
+
+        let mut live = HashSet::new();
+        live.insert(("keep".to_string(), "fp".to_string()));
+        cache.retain_renders(&live);
+
+        assert!(cache.has_render("keep", "fp"));
+        assert!(!cache.has_render("drop", "fp"));
+    }
+
+    fn solid_swatch_sized(rgba: [u8; 4], edge: u32) -> Image {
+        let mut bytes = Vec::with_capacity((edge * edge * 4) as usize);
+        for _ in 0..(edge * edge) {
+            bytes.extend_from_slice(&rgba);
+        }
+        let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&bytes, edge, edge);
+        Image::from_rgba8(buffer)
     }
 }

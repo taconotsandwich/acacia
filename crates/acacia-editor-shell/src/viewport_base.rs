@@ -67,6 +67,10 @@ impl ViewportRenderer {
         Ok(())
     }
 
+    pub fn loaded_world_bounds(&self) -> Option<([f32; 3], [f32; 3])> {
+        None
+    }
+
     pub fn apply_runtime_snapshot(
         &mut self,
         _live: &NodeFile,
