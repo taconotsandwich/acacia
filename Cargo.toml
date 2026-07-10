@@ -143,6 +143,7 @@ taffy = "=0.7.7"
 cosmic-text = "=0.12.1"
 criterion = { version = "=0.8.2", features = ["html_reports"] }
 reqwest = { version = "=0.13.4", default-features = false, features = ["rustls"] }
+webpki-root-certs = "=1.0.8"
 ureq = "=3.3.0"
 wiremock = "=0.6.5"
 half = "=2.7.1"

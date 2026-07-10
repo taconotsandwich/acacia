@@ -5,7 +5,7 @@ edition = "2021"
 
 [features]
 default = []
-http = ["dep:reqwest", "dep:ureq"]
+http = ["dep:reqwest", "dep:ureq", "dep:webpki-root-certs"]
 zstd = ["acacia-asset/zstd", "dep:zstd"]
 
 [dependencies]
@@ -26,6 +26,7 @@ uuid.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "fs", "sync", "macros"] }
 reqwest = { workspace = true, optional = true }
 ureq = { workspace = true, optional = true }
+webpki-root-certs = { workspace = true, optional = true }
 zstd = { workspace = true, optional = true }
 
 [dev-dependencies]

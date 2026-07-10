@@ -501,6 +501,18 @@ pub struct HttpProvider {
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
+fn build_async_http_client() -> reqwest::Client {
+    let roots = webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().map(|cert| {
+        reqwest::Certificate::from_der(cert.as_ref())
+            .expect("bundled Mozilla root certificate must be valid DER")
+    });
+    reqwest::Client::builder()
+        .tls_certs_only(roots)
+        .build()
+        .expect("failed to build reqwest client with bundled Mozilla roots")
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
 impl HttpProvider {
     /// Create a new HttpProvider with the given base URL.
     ///
@@ -512,7 +524,7 @@ impl HttpProvider {
         }
         Self {
             base_url: url,
-            async_client: reqwest::Client::new(),
+            async_client: build_async_http_client(),
             sync_agent: ureq::Agent::new_with_defaults(),
         }
     }
@@ -828,6 +840,12 @@ mod tests {
 
     #[cfg(feature = "http")]
     #[test]
+    fn http_provider_async_client_uses_valid_bundled_roots() {
+        let _client = build_async_http_client();
+    }
+
+    #[cfg(feature = "http")]
+    #[test]
     fn http_provider_base_url() {
         let provider = HttpProvider::new("https://cdn.example.com/assets");
         assert_eq!(provider.base_url(), "https://cdn.example.com/assets");
@@ -920,6 +938,27 @@ mod tests {
         let group = test_group();
         let result = provider.fetch_group(&group).await.expect("should fetch");
         assert_eq!(result, b"entiregroupfile");
+    }
+
+    #[cfg(feature = "http")]
+    #[tokio::test]
+    #[ignore = "requires public HTTPS access"]
+    async fn http_provider_https_smoke_accepts_public_roots_and_rejects_self_signed() {
+        let mut group = test_group();
+        group.file.clear();
+
+        let trusted = HttpProvider::new("https://example.com");
+        let body = trusted
+            .fetch_group(&group)
+            .await
+            .expect("Mozilla roots should validate example.com");
+        assert!(!body.is_empty());
+
+        let self_signed = HttpProvider::new("https://self-signed.badssl.com");
+        assert!(
+            self_signed.fetch_group(&group).await.is_err(),
+            "a self-signed certificate must remain rejected"
+        );
     }
 
     #[cfg(feature = "http")]

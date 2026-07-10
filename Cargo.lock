@@ -756,6 +756,7 @@ dependencies = [
  "toml 0.8.23",
  "ureq",
  "uuid",
+ "webpki-root-certs",
  "wiremock",
  "zstd",
 ]
