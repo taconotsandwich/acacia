@@ -1,4 +1,4 @@
-use acacia_app::{App, MinimalPlugins};
+use acacia_app::{App, DefaultPlugins};
 
 #[path = "web/boot_data.rs"]
 mod boot_data;
@@ -13,7 +13,9 @@ use crate::{
     asset_data::mount_asset_data_web,
     logging::init_logging,
     pending_scripts::attach_pending_managed_scripts,
-    plugins, retain_managed_pinvoke_exports,
+    plugins,
+    project_time::configure_fixed_timestep,
+    retain_managed_pinvoke_exports,
     world_boot::{ensure_visible_world, load_startup_node_bytes},
     RuntimeConfig, RuntimeError,
 };
@@ -82,7 +84,7 @@ async fn build_web_app(
     )
     .await?;
     let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
+    app.add_plugins(DefaultPlugins);
     // `add_2d_render_pipeline` / `add_2d_tail_plugins` (and the `RenderCorePlugin`
     // setup that pairs with them) only exist under `acacia-render2d`; folding the
     // feature check into the flag itself keeps a render2d-off web build (e.g. the
@@ -111,9 +113,14 @@ async fn build_web_app(
     }
     apply_project_name(&mut app, &config);
     #[cfg(feature = "acacia-storage")]
-    configure_persistence(&mut app, &config);
+    if let Err(err) = configure_persistence(&mut app, &config) {
+        tracing::warn!("{err}");
+    }
     mount_asset_data_web(&mut app, catalog, provider);
     acacia_app::settings::load_scoped_settings_tables(&mut app.world, settings);
+    if let Err(err) = configure_fixed_timestep(&mut app, &config) {
+        tracing::warn!("{err}");
+    }
 
     if let Some((field_map, behavior_manifest)) = script_metadata {
         install_web_script_metadata(&mut app, &field_map, &behavior_manifest)?;

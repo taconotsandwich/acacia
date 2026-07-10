@@ -4,29 +4,50 @@ use acacia_app::App;
 use crate::persistence::configure_persistence;
 #[cfg(feature = "acacia-render")]
 use crate::world_boot::apply_project_renderer_merge;
+#[cfg(feature = "server")]
+use crate::StartupFailure;
 use crate::{
     asset_data::{discover_data_dir, mount_asset_data},
     install_pending_managed_script_attach_pass,
     managed_scripts::{load_managed_scripts, load_native_plugins, register_static_native_plugins},
-    pending_scripts::attach_pending_managed_scripts,
+    pending_scripts::{attach_pending_managed_scripts, attach_pending_managed_scripts_report},
+    project_time::configure_fixed_timestep,
     world_boot::{ensure_visible_world, load_startup_node},
     RuntimeConfig,
 };
 
 pub(crate) fn boot_project(app: &mut App) {
     let Some(data_dir) = discover_data_dir() else {
-        tracing::info!("acacia runtime data directory not found; starting default world");
-        ensure_visible_world(app);
+        #[cfg(feature = "server")]
+        StartupFailure::record(app, "runtime data directory not found");
+        #[cfg(not(feature = "server"))]
+        {
+            tracing::info!("acacia runtime data directory not found; starting default world");
+            ensure_visible_world(app);
+        }
         return;
     };
 
-    let config = match RuntimeConfig::load(&data_dir) {
+    boot_project_from_data_dir(app, &data_dir);
+}
+
+fn boot_project_from_data_dir(app: &mut App, data_dir: &std::path::Path) {
+    #[cfg(feature = "server")]
+    if let Err(error) = validate_server_data_dir(data_dir) {
+        StartupFailure::record(app, error);
+        return;
+    }
+
+    let config = match RuntimeConfig::load(data_dir) {
         Ok(config) => config,
         Err(err) => {
-            tracing::warn!(
+            let message = format!(
                 "failed to load runtime metadata from {}: {err}",
                 data_dir.display()
             );
+            if handle_startup_error(app, message) {
+                return;
+            }
             RuntimeConfig::default()
         }
     };
@@ -39,15 +60,41 @@ pub(crate) fn boot_project(app: &mut App) {
     }
 
     #[cfg(feature = "acacia-storage")]
-    configure_persistence(app, &config);
-    mount_asset_data(app, &data_dir);
+    if let Err(err) = configure_persistence(app, &config) {
+        if handle_startup_error(app, err) {
+            return;
+        }
+    }
+    if let Err(err) = mount_asset_data(app, data_dir) {
+        if handle_startup_error(app, format!("failed to mount runtime asset data: {err}")) {
+            return;
+        }
+    }
     // Apply project settings (e.g. the InputSettings action map) from
     // `<data_dir>/settings/project/*.acaciadata`. The CLI stages this directory
     // under `data/` so the action-map lookups (`Input.ResolveAction`) used by
     // gameplay scripts resolve against the project's authored bindings instead
     // of defaults. `load_all_settings` scans `<project_path>/settings/project/`,
     // so the directory that *contains* `settings/project/` is `data_dir`.
-    acacia_app::load_all_settings(&mut app.world, &data_dir);
+    let settings_report = acacia_app::load_all_settings(&mut app.world, data_dir);
+    #[cfg(feature = "server")]
+    if !settings_report.is_success() {
+        StartupFailure::record(
+            app,
+            format!(
+                "failed to load project settings: {}",
+                settings_report.summary()
+            ),
+        );
+        return;
+    }
+    #[cfg(not(feature = "server"))]
+    let _ = settings_report;
+    if let Err(err) = configure_fixed_timestep(app, &config) {
+        if handle_startup_error(app, err) {
+            return;
+        }
+    }
     #[cfg(feature = "acacia-audio")]
     if app
         .world
@@ -56,10 +103,18 @@ pub(crate) fn boot_project(app: &mut App) {
     {
         acacia_audio::refresh_audio_mixer_state(&mut app.world);
     }
-    load_managed_scripts(app, &data_dir);
+    if let Err(err) = load_managed_scripts(app, data_dir) {
+        if handle_startup_error(app, format!("failed to load managed scripts: {err}")) {
+            return;
+        }
+    }
     // Load native C-ABI plugin dylibs after the scripting host wired the
     // `PluginLibraryNotifier`, so each load notifies the C# DllImport resolver.
-    load_native_plugins(app, &data_dir, &config.native_plugins);
+    if let Err(err) = load_native_plugins(app, data_dir, &config.native_plugins) {
+        if handle_startup_error(app, err) {
+            return;
+        }
+    }
     // RELEASE static linking: plugins force-linked into the host executable
     // have no dylib to load -- register them with the C# resolver under the
     // `@main` sentinel so `[DllImport("plugin")]` resolves to this process.
@@ -75,7 +130,7 @@ pub(crate) fn boot_project(app: &mut App) {
     // resources by `load_all_settings`; this mirror feeds `ProjectSettings.Get<T>()`.
     // Must run before the renderer merge below, which resolves the project's
     // configured renderer through that managed lookup.
-    acacia_scripting::ffi::data_asset::pre_cache_project_settings(&mut app.world, &data_dir);
+    acacia_scripting::ffi::data_asset::pre_cache_project_settings(&mut app.world, data_dir);
     // Additive startup merge: layer the project's authored camera renderer asset
     // onto the plugin-assembled pipeline. Runs after the asset cache is
     // populated (so the renderer + feature assets resolve out of
@@ -91,12 +146,128 @@ pub(crate) fn boot_project(app: &mut App) {
     // clean no-op the merge already promises for renderer-less runs.
     #[cfg(feature = "acacia-render")]
     apply_project_renderer_merge(&mut app.world, &config);
-    load_startup_node(app, &data_dir, &config);
-    attach_pending_managed_scripts(&mut app.world);
+    if let Err(err) = load_startup_node(app, data_dir, &config) {
+        if handle_startup_error(app, format!("failed to load startup world: {err}")) {
+            return;
+        }
+    }
+    let attach = attach_pending_managed_scripts_report(&mut app.world);
+    if attach.failed > 0 {
+        let details = if attach.failed_details.is_empty() {
+            attach.attempted_names.join(", ")
+        } else {
+            attach.failed_details.join("; ")
+        };
+        let message = format!(
+            "failed to attach {}/{} authored managed scripts: {details}",
+            attach.failed, attach.attempted
+        );
+        if handle_startup_error(app, message) {
+            return;
+        }
+    }
     // Node assets spawned at runtime carry the same PendingScriptFields the
     // boot pass above drains; drain again at end of frame so their authored
     // scripts attach. PostRender runs after every script dispatch phase, so a
     // spawn from any lifecycle callback is picked up the same frame.
     install_pending_managed_script_attach_pass(app);
     ensure_visible_world(app);
+}
+
+#[cfg(feature = "server")]
+fn validate_server_data_dir(data_dir: &std::path::Path) -> Result<(), String> {
+    for required in ["runtime.toml", "catalog.bin"] {
+        let path = data_dir.join(required);
+        if !path.is_file() {
+            return Err(format!(
+                "dedicated-server data is incomplete: required file {} is missing",
+                path.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn handle_startup_error(app: &mut App, message: impl Into<String>) -> bool {
+    let message = message.into();
+    #[cfg(feature = "server")]
+    {
+        StartupFailure::record(app, message);
+        true
+    }
+    #[cfg(not(feature = "server"))]
+    {
+        let _ = app;
+        tracing::warn!("{message}");
+        false
+    }
+}
+
+#[cfg(all(test, feature = "server"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_data_directory_records_a_fatal_server_startup_error() {
+        let data_dir = tempfile::tempdir().unwrap();
+        let mut app = App::new();
+
+        boot_project_from_data_dir(&mut app, data_dir.path());
+
+        let failure = app.world.resource::<StartupFailure>();
+        assert!(failure.summary().contains("runtime.toml"));
+    }
+
+    #[test]
+    fn missing_catalog_records_a_fatal_server_startup_error() {
+        let data_dir = tempfile::tempdir().unwrap();
+        std::fs::write(data_dir.path().join("runtime.toml"), "").unwrap();
+        let mut app = App::new();
+
+        boot_project_from_data_dir(&mut app, data_dir.path());
+
+        let failure = app.world.resource::<StartupFailure>();
+        assert!(failure.summary().contains("catalog.bin"));
+    }
+
+    #[test]
+    fn malformed_runtime_metadata_records_a_fatal_server_startup_error() {
+        let data_dir = tempfile::tempdir().unwrap();
+        std::fs::write(data_dir.path().join("catalog.bin"), b"").unwrap();
+        std::fs::write(data_dir.path().join("runtime.toml"), "not = [valid").unwrap();
+        let mut app = App::new();
+
+        boot_project_from_data_dir(&mut app, data_dir.path());
+
+        let failure = app.world.resource::<StartupFailure>();
+        assert_eq!(failure.errors().len(), 1);
+        assert!(failure
+            .summary()
+            .contains("failed to load runtime metadata"));
+    }
+
+    #[test]
+    fn malformed_project_settings_record_a_fatal_server_startup_error() {
+        let data_dir = tempfile::tempdir().unwrap();
+        std::fs::write(data_dir.path().join("runtime.toml"), "").unwrap();
+        std::fs::write(
+            data_dir.path().join("catalog.bin"),
+            acacia_loader::BinaryCatalog::encode(&[], &[]),
+        )
+        .unwrap();
+        let settings_dir = acacia_app::SettingsScope::Project.directory(data_dir.path());
+        std::fs::create_dir_all(&settings_dir).unwrap();
+        std::fs::write(settings_dir.join("physics2d.acaciadata"), "not = [valid").unwrap();
+        let mut app = App::new();
+        app.add_plugins(acacia_app::ServerPlugins);
+        app.add_plugin(acacia_loader::AssetLoaderPlugin);
+
+        boot_project_from_data_dir(&mut app, data_dir.path());
+
+        let failure = app.world.resource::<StartupFailure>();
+        assert!(failure
+            .summary()
+            .contains("failed to load project settings"));
+        assert!(failure.summary().contains("physics2d.acaciadata"));
+    }
 }

@@ -5,6 +5,10 @@ use crate::RuntimeConfig;
 pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
+    #[cfg(feature = "acacia-net")]
+    if config.has_package("acacia-net") {
+        app.add_plugin(acacia_net::NetPlugin::new());
+    }
     #[cfg(all(feature = "acacia-input", not(feature = "server")))]
     if config.has_package("acacia-input") {
         app.add_plugin(acacia_input::InputPlugin);
@@ -13,9 +17,9 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_physics() {
         app.add_plugin(acacia_physics3d_rapier::Physics3DPlugin);
     }
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(any(feature = "acacia-terrain", feature = "internal-server-terrain"))]
     if config.has_package("acacia-terrain") {
-        app.add_plugin(acacia_terrain::TerrainPlugin);
+        app.add_plugin(acacia_terrain_runtime::TerrainPlugin);
     }
     #[cfg(all(feature = "acacia-animation", not(feature = "acacia-render3d")))]
     if config.has_package("acacia-animation") {
@@ -27,10 +31,36 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     #[cfg(feature = "acacia-cloth")]
     if config.has_package("acacia-cloth") {
-        app.add_plugin(acacia_cloth::ClothPlugin);
+        app.add_plugin(acacia_cloth_runtime::ClothPlugin);
+    }
+    #[cfg(all(feature = "internal-server-cloth", not(feature = "acacia-cloth")))]
+    if config.has_package("acacia-cloth") {
+        app.add_plugin(acacia_cloth_runtime::ClothSimulationPlugin);
     }
     #[cfg(feature = "acacia-camera")]
     if config.has_package("acacia-camera") {
         app.add_plugin(acacia_tween::TweenPlugin::default());
+    }
+}
+
+#[cfg(all(test, feature = "acacia-net"))]
+mod tests {
+    use acacia_net::NetworkSession;
+
+    use super::*;
+
+    #[test]
+    fn network_package_installs_an_inert_world_session() {
+        let mut app = App::new();
+        let config = RuntimeConfig {
+            engine_packages: vec!["acacia-net".to_string()],
+            ..RuntimeConfig::default()
+        };
+
+        add_domain_plugins(&mut app, &config);
+
+        let session = app.world.resource::<NetworkSession>();
+        assert_eq!(session.status(), acacia_net::SessionStatus::default());
+        app.shutdown();
     }
 }

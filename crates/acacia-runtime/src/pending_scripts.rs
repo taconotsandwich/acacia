@@ -40,13 +40,6 @@ pub(crate) fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
 pub(crate) fn attach_pending_managed_scripts_report(
     world: &mut acacia_ecs::World,
 ) -> ManagedScriptAttachReport {
-    let Some(play) = world
-        .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
-        .copied()
-    else {
-        return ManagedScriptAttachReport::default();
-    };
-
     let name_collisions = canonicalize_pending_script_names(world);
     let (entries, skipped) = collect_pending_managed_script_entries(world, &name_collisions);
     if entries.is_empty() && name_collisions.is_empty() && skipped.is_empty() {
@@ -89,6 +82,26 @@ pub(crate) fn attach_pending_managed_scripts_report(
     if entries.is_empty() && skipped.is_empty() {
         return report;
     }
+
+    let Some(play) = world
+        .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
+        .copied()
+    else {
+        if !entries.is_empty() {
+            report.failed += entries.len();
+            record_pending_script_attach_failures(
+                &mut report,
+                &entries,
+                "managed scripting runtime is unavailable",
+            );
+            tracing::error!(
+                "cannot attach {} authored scripts because the managed scripting runtime is unavailable",
+                entries.len()
+            );
+        }
+        return report;
+    };
+
     let buffer = encode_pending_managed_script_entries(&entries);
     if buffer.len() > i32::MAX as usize {
         tracing::error!(

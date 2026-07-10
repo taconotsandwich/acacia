@@ -246,7 +246,8 @@ fn collect_asset_refs_from_value(
 
 fn node_dependency_group(world: &mut World, node_path: &str) -> Result<GroupHandle, NodeError> {
     let toml_str = crate::load::read_node_file(std::path::Path::new(node_path))?;
-    let node_file = crate::load::parse_node_file(&toml_str)?;
+    let mut node_file = crate::load::parse_node_file(&toml_str)?;
+    crate::policy::apply_node_load_policy(world, &mut node_file);
     let asset_refs = {
         let registry = world.resource::<NodeComponentRegistry>();
         collect_node_asset_refs(registry, &node_file)?

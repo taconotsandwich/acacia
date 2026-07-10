@@ -8,6 +8,7 @@ pub mod merge;
 pub mod node_instance;
 pub mod operation;
 pub mod plugin;
+mod policy;
 #[cfg(feature = "scripting")]
 mod reference_persistence;
 pub mod registry;
@@ -52,6 +53,7 @@ pub use plugin::{
     remove_loaded_node_owner_subtree, save_world_node, unload_node, validate_dimension_edge_kinds,
     LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, NodeMarker, NodePlugin,
 };
+pub use policy::NodeLoadPolicy;
 pub use registry::{
     default_descriptor_key_for_component, default_descriptor_ref_for_component, AssetDependencyFn,
     DefaultFn, DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, SerializeFn,

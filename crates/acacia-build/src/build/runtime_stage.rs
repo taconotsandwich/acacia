@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::platform::TargetPlatform;
 
@@ -22,58 +23,116 @@ pub(super) fn step_link(
     );
 
     let output_dir = ctx.build_dir.join("linked");
-    if output_dir.exists() {
-        std::fs::remove_dir_all(&output_dir)?;
-    }
-    std::fs::create_dir_all(&output_dir)?;
+    let product_name = ctx.product_name();
+    replace_linked_dir(&output_dir, |staging_dir| {
+        copy_payload_dir(&ctx.build_dir.join("data"), &staging_dir.join("data"))?;
+        copy_payload_dir(scripts_dir, &staging_dir.join("scripts"))?;
+        prune_non_runtime_script_artifacts(&staging_dir.join("scripts"))?;
 
-    let app_name = &ctx.manifest.project.name;
-    copy_payload_dir(&ctx.build_dir.join("data"), &output_dir.join("data"))?;
-    copy_payload_dir(scripts_dir, &output_dir.join("scripts"))?;
-    prune_non_runtime_script_artifacts(&output_dir.join("scripts"))?;
-
-    match ctx.target {
-        TargetPlatform::Windows => {
-            let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
-            let exe_path = output_dir.join(format!("{app_name}.exe"));
-            std::fs::copy(runtime, &exe_path)?;
-            eprintln!("  staged executable: {}", exe_path.display());
+        match ctx.target {
+            TargetPlatform::Windows => {
+                let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
+                let exe_path = staging_dir.join(format!("{product_name}.exe"));
+                std::fs::copy(runtime, &exe_path)?;
+                eprintln!(
+                    "  staged executable: {}",
+                    output_dir.join(format!("{product_name}.exe")).display()
+                );
+            }
+            TargetPlatform::Linux
+            | TargetPlatform::SteamOS
+            | TargetPlatform::Fedora
+            | TargetPlatform::Ubuntu
+            | TargetPlatform::MacOS => {
+                let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
+                let exe_path = staging_dir.join(&product_name);
+                std::fs::copy(runtime, &exe_path)?;
+                make_executable(&exe_path)?;
+                eprintln!(
+                    "  staged executable: {}",
+                    output_dir.join(&product_name).display()
+                );
+            }
+            TargetPlatform::Android => {
+                let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
+                let lib_path = staging_dir.join("libacacia_runtime.so");
+                std::fs::copy(runtime, &lib_path)?;
+                eprintln!(
+                    "  staged Android native library: {}",
+                    output_dir.join("libacacia_runtime.so").display()
+                );
+            }
+            TargetPlatform::Ios | TargetPlatform::IosSimulator => {
+                let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
+                let lib_path = staging_dir.join("libacacia_runtime.a");
+                std::fs::copy(runtime, &lib_path)?;
+                eprintln!(
+                    "  staged iOS static library: {}",
+                    output_dir.join("libacacia_runtime.a").display()
+                );
+            }
+            TargetPlatform::Web => {
+                let runtime = find_runtime_wasm_artifact(runtime_dir)?;
+                let pkg_dir = staging_dir.join("pkg");
+                std::fs::create_dir_all(&pkg_dir)?;
+                wasm::run_wasm_bindgen(ctx, &runtime, &pkg_dir)?;
+                eprintln!(
+                    "  generated web wasm-bindgen package: {}",
+                    output_dir.join("pkg").display()
+                );
+            }
         }
-        TargetPlatform::Linux
-        | TargetPlatform::SteamOS
-        | TargetPlatform::Fedora
-        | TargetPlatform::Ubuntu
-        | TargetPlatform::MacOS => {
-            let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
-            let exe_path = output_dir.join(app_name);
-            std::fs::copy(runtime, &exe_path)?;
-            make_executable(&exe_path)?;
-            eprintln!("  staged executable: {}", exe_path.display());
-        }
-        TargetPlatform::Android => {
-            let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
-            let lib_path = output_dir.join("libacacia_runtime.so");
-            std::fs::copy(runtime, &lib_path)?;
-            eprintln!("  staged Android native library: {}", lib_path.display());
-        }
-        TargetPlatform::Ios | TargetPlatform::IosSimulator => {
-            let runtime = find_runtime_artifact(ctx.target, runtime_dir)?;
-            let lib_path = output_dir.join("libacacia_runtime.a");
-            std::fs::copy(runtime, &lib_path)?;
-            eprintln!("  staged iOS static library: {}", lib_path.display());
-        }
-        TargetPlatform::Web => {
-            let runtime = find_runtime_wasm_artifact(runtime_dir)?;
-            let pkg_dir = output_dir.join("pkg");
-            std::fs::create_dir_all(&pkg_dir)?;
-            wasm::run_wasm_bindgen(ctx, &runtime, &pkg_dir)?;
-            eprintln!(
-                "  generated web wasm-bindgen package: {}",
-                pkg_dir.display()
-            );
-        }
-    }
+        Ok(())
+    })?;
     Ok(output_dir)
+}
+
+fn replace_linked_dir(
+    destination: &Path,
+    populate: impl FnOnce(&Path) -> Result<(), CliError>,
+) -> Result<(), CliError> {
+    static NEXT_STAGING_ID: AtomicU64 = AtomicU64::new(0);
+
+    let parent = destination.parent().ok_or_else(|| {
+        CliError::Other(format!(
+            "linked output has no parent directory: {}",
+            destination.display()
+        ))
+    })?;
+    std::fs::create_dir_all(parent)?;
+    let id = NEXT_STAGING_ID.fetch_add(1, Ordering::Relaxed);
+    let unique = format!("{}-{id}", std::process::id());
+    let staging = parent.join(format!(".linked.staging-{unique}"));
+    let backup = parent.join(format!(".linked.backup-{unique}"));
+
+    std::fs::create_dir(&staging)?;
+    if let Err(error) = populate(&staging) {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(error);
+    }
+
+    let had_previous = destination.exists();
+    if had_previous {
+        if let Err(error) = std::fs::rename(destination, &backup) {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(error.into());
+        }
+    }
+    if let Err(error) = std::fs::rename(&staging, destination) {
+        if had_previous {
+            if let Err(restore_error) = std::fs::rename(&backup, destination) {
+                return Err(CliError::Other(format!(
+                    "failed to install linked output ({error}) and restore the previous output: {restore_error}"
+                )));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(error.into());
+    }
+    if had_previous {
+        std::fs::remove_dir_all(backup)?;
+    }
+    Ok(())
 }
 
 fn find_runtime_wasm_artifact(runtime_dir: &Path) -> Result<PathBuf, CliError> {

@@ -11,6 +11,10 @@ pub(super) fn add_package_data_plugins(app: &mut App, config: &RuntimeConfig) {
         install_render2d_sorting_config(app, config);
         app.add_plugin(acacia_render2d::SpritePlugin);
     }
+    #[cfg(feature = "internal-server-tilemap")]
+    if config.has_package("acacia-render2d") {
+        app.add_plugin(acacia_tilemap::TilemapPlugin);
+    }
     #[cfg(feature = "acacia-physics2d")]
     if config.has_package("acacia-physics2d") {
         app.add_plugin(acacia_physics2d_rapier::Physics2DPlugin);

@@ -46,22 +46,19 @@ pub(crate) fn data_dir_candidates(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn mount_asset_data(app: &mut App, data_dir: &std::path::Path) {
-    let result = (|| -> Result<(), RuntimeError> {
-        let server = app.world.resource_mut::<acacia_loader::AssetServer>();
-        let catalog_path = data_dir.join("catalog.bin");
-        if catalog_path.exists() {
-            let bytes = std::fs::read(&catalog_path)?;
-            let catalog = acacia_loader::BinaryCatalog::from_bytes(&bytes)?;
-            server.add_catalog(catalog);
-        }
-        server.add_provider(acacia_loader::LocalProvider::new(data_dir));
-        Ok(())
-    })();
-
-    if let Err(err) = result {
-        tracing::warn!("failed to mount runtime asset data: {err}");
+pub(crate) fn mount_asset_data(
+    app: &mut App,
+    data_dir: &std::path::Path,
+) -> Result<(), RuntimeError> {
+    let server = app.world.resource_mut::<acacia_loader::AssetServer>();
+    let catalog_path = data_dir.join("catalog.bin");
+    if catalog_path.exists() {
+        let bytes = std::fs::read(&catalog_path)?;
+        let catalog = acacia_loader::BinaryCatalog::from_bytes(&bytes)?;
+        server.add_catalog(catalog);
     }
+    server.add_provider(acacia_loader::LocalProvider::new(data_dir));
+    Ok(())
 }
 
 #[cfg(target_arch = "wasm32")]

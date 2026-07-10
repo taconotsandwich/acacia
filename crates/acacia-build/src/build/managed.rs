@@ -17,7 +17,12 @@ use crate::platform::{BuildProfile, TargetPlatform};
 use acacia_project::scaffold::{resolve_entry_csproj, EntryProjectError};
 
 pub(super) fn managed_engine_package_defines(ctx: &BuildContext) -> String {
-    managed_engine_package_defines_for_build(&ctx.engine_packages, ctx.headless)
+    let mut defines =
+        managed_engine_package_defines_for_build(&ctx.engine_packages, ctx.is_server());
+    if ctx.is_server() {
+        defines.push_str(";ACACIA_SERVER");
+    }
+    defines
 }
 
 pub(super) fn managed_engine_package_defines_for_build(
@@ -32,6 +37,10 @@ pub(super) fn managed_engine_package_defines_for_build(
         )
         .collect::<Vec<_>>()
         .join(";")
+}
+
+pub(super) fn managed_tooling_package_defines(ctx: &BuildContext) -> String {
+    acacia_engine_packages::managed_engine_package_defines(&ctx.engine_packages)
 }
 
 pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
@@ -225,7 +234,10 @@ fn refresh_project_directory_build_props(
         .project_dir
         .canonicalize()
         .unwrap_or_else(|_| ctx.project_dir.to_path_buf());
-    let package_defines = managed_engine_package_defines(ctx);
+    // Directory.Build.props is shared IDE/tooling state, not a build artifact.
+    // Keep it on the project's ordinary package surface; server-only symbols
+    // are supplied as command-line MSBuild properties to the isolated build.
+    let package_defines = managed_tooling_package_defines(ctx);
     acacia_project::scaffold::generate_directory_build_props(
         &props_project_dir,
         &paths,

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use acacia_build::bundle::{resolve_android_sdk, sanitize_identifier};
 use acacia_build::cmd_build;
-use acacia_build::{BuildProfile, TargetPlatform};
+use acacia_build::{BuildContext, BuildProfile, BuildRole, TargetPlatform};
 
 use acacia_project::manifest::ProjectManifest;
 
@@ -36,6 +36,70 @@ pub fn cmd_run(
     }
 }
 
+pub fn cmd_run_server(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+) -> Result<(), CliError> {
+    if !target.supports_server_build() {
+        return Err(CliError::Other(format!(
+            "target '{}' does not support dedicated servers",
+            target.package_token()
+        )));
+    }
+    if !server_target_runs_on_host(target) {
+        let target_arch = target.architecture();
+        return Err(CliError::Other(format!(
+            "cannot run server target '{}' ({target_arch}) on this {} host; use `acacia build --server --target {}` for cross-platform builds",
+            target.package_token(),
+            std::env::consts::ARCH,
+            target.package_token()
+        )));
+    }
+
+    cmd_build(project_dir, profile, target, BuildRole::Server).map_err(CliError::from)?;
+    let ctx = BuildContext::new_server(project_dir, profile, target)?;
+    let executable = ctx.linked_executable_path().ok_or_else(|| {
+        CliError::Other(format!(
+            "server executable is unavailable for target '{}'",
+            target.package_token()
+        ))
+    })?;
+    if !executable.is_file() {
+        return Err(CliError::Other(format!(
+            "server executable was not staged at {}",
+            executable.display()
+        )));
+    }
+
+    eprintln!("running server: {}", executable.display());
+    let working_dir = executable.parent().ok_or_else(|| {
+        CliError::Other(format!(
+            "server executable has no working directory: {}",
+            executable.display()
+        ))
+    })?;
+    let status = Command::new(&executable)
+        .current_dir(working_dir)
+        .status()
+        .map_err(|err| {
+            CliError::Other(format!(
+                "failed to run server executable {}: {err}",
+                executable.display()
+            ))
+        })?;
+    if !status.success() {
+        return Err(CliError::Other(format!(
+            "server exited with status {status}"
+        )));
+    }
+    Ok(())
+}
+
+fn server_target_runs_on_host(target: TargetPlatform) -> bool {
+    target.supports_server_build() && target.is_native_host()
+}
+
 fn smoke_duration(smoke_seconds: Option<u64>) -> Result<Option<Duration>, CliError> {
     smoke_seconds
         .map(|seconds| {
@@ -56,8 +120,14 @@ fn run_android(
     smoke: Option<Duration>,
 ) -> Result<(), CliError> {
     // 1. Build: emits the Gradle project, native `.so`, packed data, and the
-    //    asset-extraction manifest. Android is a client target, so never headless.
-    cmd_build(project_dir, profile, TargetPlatform::Android, false).map_err(CliError::from)?;
+    //    asset-extraction manifest. Android is a client target, so never a server build.
+    cmd_build(
+        project_dir,
+        profile,
+        TargetPlatform::Android,
+        BuildRole::Client,
+    )
+    .map_err(CliError::from)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();
@@ -404,7 +474,13 @@ fn run_ios_simulator(
         )));
     }
 
-    cmd_build(project_dir, profile, TargetPlatform::IosSimulator, false).map_err(CliError::from)?;
+    cmd_build(
+        project_dir,
+        profile,
+        TargetPlatform::IosSimulator,
+        BuildRole::Client,
+    )
+    .map_err(CliError::from)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();
@@ -751,6 +827,15 @@ mod tests {
             Some(Duration::from_secs(3))
         );
         assert!(smoke_duration(Some(0)).is_err());
+    }
+
+    #[test]
+    fn server_run_accepts_only_host_compatible_desktop_targets() {
+        let host = TargetPlatform::detect_host();
+        assert_eq!(server_target_runs_on_host(host), host.is_native_host());
+        assert!(!server_target_runs_on_host(TargetPlatform::Android));
+        assert!(!server_target_runs_on_host(TargetPlatform::Ios));
+        assert!(!server_target_runs_on_host(TargetPlatform::Web));
     }
 
     #[test]

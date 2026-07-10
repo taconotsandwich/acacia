@@ -1,5 +1,5 @@
 use acacia_app::app::App;
-use acacia_ecs::Phase;
+use acacia_ecs::{FixedTimestep, Phase};
 use acacia_scripting_core::time::TimeResource;
 
 #[cfg(feature = "internal-physics")]
@@ -19,7 +19,10 @@ pub(super) fn install_script_schedule(app: &mut App) {
         let delta_time = app_time.delta_secs();
         let elapsed = app_time.total_secs();
         let frame_count = app_time.frame_count();
-        let fixed_delta_time = world.resource::<TimeResource>().fixed_delta_time;
+        let fixed_delta_time = world
+            .get_resource::<FixedTimestep>()
+            .map(|fixed| fixed.fixed_delta_secs)
+            .unwrap_or_else(|| world.resource::<TimeResource>().fixed_delta_time);
         let scale = world.resource::<TimeResource>().scale;
         let time = world.resource_mut::<TimeResource>();
         time.delta_time = delta_time * scale;
@@ -90,3 +93,47 @@ fn configure_collision_event_dispatch_order(app: &mut App) {
 
 #[cfg(not(feature = "internal-physics"))]
 fn configure_collision_event_dispatch_order(_app: &mut App) {}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use acacia_app::{MinimalPlugins, Time};
+    use acacia_ecs::Resource;
+
+    use super::*;
+    use crate::ScriptingPlugin;
+
+    struct FixedDeltaObserved(f32);
+
+    impl Resource for FixedDeltaObserved {}
+
+    #[test]
+    fn managed_fixed_time_tracks_the_authoritative_ecs_timestep() {
+        let fixed_delta = 0.125;
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugin(ScriptingPlugin);
+        app.add_resource(FixedTimestep {
+            fixed_delta_secs: fixed_delta,
+            delta_secs: fixed_delta,
+            ..FixedTimestep::new()
+        });
+        app.add_resource(FixedDeltaObserved(0.0));
+        app.add_exclusive_system(Phase::FixedUpdate, |world| {
+            let managed_delta = world.resource::<TimeResource>().fixed_delta_time;
+            world.resource_mut::<FixedDeltaObserved>().0 = managed_delta;
+        });
+        app.world
+            .resource_mut::<Time>()
+            .advance_before_schedule(Duration::from_secs_f32(fixed_delta));
+
+        app.update();
+
+        assert_eq!(
+            app.world.resource::<TimeResource>().fixed_delta_time,
+            fixed_delta
+        );
+        assert_eq!(app.world.resource::<FixedDeltaObserved>().0, fixed_delta);
+    }
+}

@@ -257,6 +257,34 @@ fn attach_pending_managed_scripts_reports_zero_created_as_failed() {
 }
 
 #[test]
+fn attach_pending_managed_scripts_reports_missing_runtime_as_failed() {
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+    world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
+    let mut pending = acacia_scripting_core::PendingScriptFields::default();
+    pending
+        .scripts
+        .insert("Game.Scripts.ServerState".to_string(), Vec::new());
+    world.add_component(entity, pending);
+
+    let report = attach_pending_managed_scripts_report(&mut world);
+
+    assert_eq!(report.attempted, 1);
+    assert_eq!(report.attached, 0);
+    assert_eq!(report.failed, 1);
+    assert_eq!(
+        report.failed_details,
+        vec![format!(
+            "Game.Scripts.ServerState on entity {entity_bits:#x}: managed scripting runtime is unavailable"
+        )]
+    );
+    assert!(world
+        .get_component::<acacia_scripting_core::PendingScriptFields>(entity)
+        .is_some());
+}
+
+#[test]
 fn attach_pending_managed_scripts_names_native_attach_failures() {
     use std::sync::atomic::{AtomicU64, Ordering};
 

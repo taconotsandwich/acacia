@@ -147,6 +147,7 @@ impl RuntimeConfig {
     /// bind up to 6 descriptor sets and exceed the `maxBoundDescriptorSets`
     /// minimum of 4 that mobile Vulkan (and the Android emulator's SwiftShader)
     /// enforce, and render through the 2D pipeline instead.
+    #[cfg_attr(feature = "server", allow(dead_code))]
     pub(crate) fn is_2d_only(&self) -> bool {
         self.has_package("acacia-render2d") && !self.has_package("acacia-render3d")
     }

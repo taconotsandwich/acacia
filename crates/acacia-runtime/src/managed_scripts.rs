@@ -11,12 +11,15 @@ pub use play::{
     teardown_managed_play, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport,
 };
 
-pub(crate) fn load_managed_scripts(app: &mut App, data_dir: &std::path::Path) {
+pub(crate) fn load_managed_scripts(
+    app: &mut App,
+    data_dir: &std::path::Path,
+) -> Result<(), String> {
     let Some(scripts_dir) = data_dir.parent().map(|parent| parent.join("scripts")) else {
-        return;
+        return Ok(());
     };
     if !scripts_dir.exists() {
-        return;
+        return Ok(());
     }
     // A CoreCLR (JIT) build stages a `*.runtimeconfig.json` next to the managed
     // assembly. A self-contained desktop release additionally stages the entire
@@ -26,10 +29,25 @@ pub(crate) fn load_managed_scripts(app: &mut App, data_dir: &std::path::Path) {
     // library scan entirely. NativeAOT targets (Android `.so`, iOS static link)
     // stage no runtime config and fall through to the native loader.
     if coreclr::first_coreclr_runtime_config(&scripts_dir).is_some() {
-        coreclr::load_coreclr_scripts(app, &scripts_dir);
-        return;
+        return coreclr::load_coreclr_scripts(app, &scripts_dir);
     }
-    nativeaot::load_native_scripts(app, &scripts_dir);
+    if nativeaot::load_native_scripts(app, &scripts_dir) {
+        Ok(())
+    } else {
+        let has_files = collect_files(&scripts_dir)
+            .map_err(|err| format!("failed to inspect managed scripts: {err}"))?
+            .into_iter()
+            .next()
+            .is_some();
+        if has_files {
+            Err(format!(
+                "scripts were staged in {}, but no managed runtime could be loaded",
+                scripts_dir.display()
+            ))
+        } else {
+            Ok(())
+        }
+    }
 }
 
 pub(super) fn collect_files(

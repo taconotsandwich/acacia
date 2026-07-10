@@ -19,16 +19,18 @@ impl ManagedCoreClrRuntimeResource {
 
 impl acacia_ecs::Resource for ManagedCoreClrRuntimeResource {}
 
-pub(super) fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) {
+pub(super) fn load_coreclr_scripts(
+    app: &mut App,
+    scripts_dir: &std::path::Path,
+) -> Result<(), String> {
     let Some(runtime_config) = first_coreclr_runtime_config(scripts_dir) else {
-        return;
+        return Ok(());
     };
     let Some(assembly_stem) = coreclr_runtime_config_stem(&runtime_config) else {
-        tracing::error!(
+        return Err(format!(
             "failed to determine CoreCLR assembly name from {}",
             runtime_config.display()
-        );
-        return;
+        ));
     };
     let assembly = scripts_dir.join(format!("{assembly_stem}.dll"));
     let engine_dll = scripts_dir.join("Acacia.Engine.dll");
@@ -57,10 +59,9 @@ pub(super) fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path)
         Ok(())
     })();
 
-    match result {
-        Ok(()) => tracing::info!("loaded CoreCLR scripts from {}", assembly.display()),
-        Err(err) => tracing::error!("failed to load CoreCLR scripts: {err}"),
-    }
+    result.map_err(|err| format!("failed to load CoreCLR scripts: {err}"))?;
+    tracing::info!("loaded CoreCLR scripts from {}", assembly.display());
+    Ok(())
 }
 
 pub(super) fn first_coreclr_runtime_config(

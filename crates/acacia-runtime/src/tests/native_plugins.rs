@@ -66,7 +66,7 @@ fn load_native_plugins_loads_and_notifies() {
             unregister: None,
         });
 
-    load_native_plugins(&mut app, data_dir.path(), &map);
+    load_native_plugins(&mut app, data_dir.path(), &map).unwrap();
 
     assert!(
         app.world

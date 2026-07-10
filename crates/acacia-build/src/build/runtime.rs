@@ -1,6 +1,13 @@
-use std::{collections::HashSet, path::PathBuf};
+use std::{
+    collections::HashSet,
+    fs::{File, OpenOptions},
+    path::{Path, PathBuf},
+};
 
-use acacia_engine_packages::{runtime_cargo_features_for_package, ResolvedEnginePackages};
+use acacia_engine_packages::{
+    runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
+    ResolvedEnginePackages,
+};
 
 use crate::platform::TargetPlatform;
 
@@ -14,10 +21,10 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
     eprintln!(
         "step 12/14: compiling Rust runtime for {}{}...",
         target_triple,
-        if ctx.headless { " (headless)" } else { "" }
+        if ctx.is_server() { " (server)" } else { "" }
     );
 
-    let is_host = ctx.target == TargetPlatform::detect_host();
+    let is_host = runtime_uses_host_target(ctx.target, ctx.is_server());
     let profile_dir = if ctx.profile.cargo_profile() == "dev" {
         "debug"
     } else {
@@ -31,7 +38,7 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
     // host-default layout by an explicit `--target <host triple>`). Cross
     // compiles keep an explicit `--target` and an isolated per-project target
     // dir.
-    let (target_dir, artifact_dir) = if is_host {
+    let (target_dir, cargo_artifact_dir) = if is_host {
         let ws_target = workspace_root().join("target");
         let artifact = ws_target.join(profile_dir);
         (ws_target, artifact)
@@ -41,6 +48,13 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
         (out, artifact)
     };
     std::fs::create_dir_all(&target_dir)?;
+    // Cargo serializes writes to the shared target directory, but releases its
+    // lock before this process can snapshot the feature-specific top-level bin.
+    let _host_build_lock = if is_host {
+        Some(acquire_host_runtime_build_lock(&target_dir, profile_dir)?)
+    } else {
+        None
+    };
 
     let mut command = std::process::Command::new("cargo");
     command
@@ -59,7 +73,8 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
         .arg("--target-dir")
         .arg(&target_dir);
     append_explicit_jobs(&mut command);
-    let features = runtime_cargo_features_for_build(&ctx.engine_packages, ctx.headless, ctx.target);
+    let features =
+        runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
     if !features.is_empty() {
         command.arg("--features").arg(features.join(","));
     }
@@ -89,6 +104,14 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
         )));
     }
 
+    let artifact_dir = if is_host {
+        let snapshot_dir = ctx.build_dir.join("runtime");
+        snapshot_host_runtime_artifact(ctx.target, &cargo_artifact_dir, &snapshot_dir)?;
+        snapshot_dir
+    } else {
+        cargo_artifact_dir
+    };
+
     eprintln!("  runtime compiled to {}", artifact_dir.display());
     Ok(artifact_dir)
 }
@@ -107,6 +130,88 @@ const HEADLESS_RUNTIME_FEATURE_EXCLUSIONS: &[&str] = &[
     "acacia-particles2d",
     "acacia-particles3d",
 ];
+
+pub(super) fn runtime_uses_host_target(target: TargetPlatform, server: bool) -> bool {
+    let platform_matches = if server {
+        target.is_native_host()
+    } else {
+        target == TargetPlatform::detect_host()
+    };
+    platform_matches && runtime_target_abi_matches_host(target, host_rust_target_environment())
+}
+
+pub(super) fn runtime_target_abi_matches_host(
+    target: TargetPlatform,
+    host_environment: &str,
+) -> bool {
+    target != TargetPlatform::Windows || host_environment == "gnu"
+}
+
+fn host_rust_target_environment() -> &'static str {
+    if cfg!(target_env = "msvc") {
+        "msvc"
+    } else if cfg!(target_env = "gnu") {
+        "gnu"
+    } else {
+        ""
+    }
+}
+
+pub(super) fn acquire_host_runtime_build_lock(
+    target_dir: &Path,
+    profile_dir: &str,
+) -> Result<File, CliError> {
+    let lock_path = target_dir.join(format!(".acacia-runtime-{profile_dir}.lock"));
+    let lock_file = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(&lock_path)?;
+    lock_file.lock().map_err(|error| {
+        CliError::Other(format!(
+            "failed to lock host runtime build at {}: {error}",
+            lock_path.display()
+        ))
+    })?;
+    Ok(lock_file)
+}
+
+pub(super) fn snapshot_host_runtime_artifact(
+    target: TargetPlatform,
+    cargo_artifact_dir: &Path,
+    snapshot_dir: &Path,
+) -> Result<PathBuf, CliError> {
+    let filename = match target {
+        TargetPlatform::Windows => "acacia-runtime.exe",
+        TargetPlatform::Linux
+        | TargetPlatform::SteamOS
+        | TargetPlatform::Fedora
+        | TargetPlatform::Ubuntu
+        | TargetPlatform::MacOS => "acacia-runtime",
+        TargetPlatform::Android
+        | TargetPlatform::Ios
+        | TargetPlatform::IosSimulator
+        | TargetPlatform::Web => {
+            return Err(CliError::Other(format!(
+                "target '{}' has no host runtime executable",
+                target.package_token()
+            )))
+        }
+    };
+    let source = cargo_artifact_dir.join(filename);
+    if !source.is_file() {
+        return Err(CliError::Other(format!(
+            "host runtime artifact not found at {}",
+            source.display()
+        )));
+    }
+
+    std::fs::create_dir_all(snapshot_dir)?;
+    let snapshot = snapshot_dir.join(filename);
+    std::fs::copy(&source, &snapshot)?;
+    Ok(snapshot)
+}
 
 fn runtime_feature_is_enabled_for_build(feature: &str, headless: bool) -> bool {
     !headless || !HEADLESS_RUNTIME_FEATURE_EXCLUSIONS.contains(&feature)
@@ -132,22 +237,24 @@ pub(super) fn runtime_engine_package_ids_for_build(
 
 pub(super) fn runtime_cargo_features_for_build(
     packages: &ResolvedEnginePackages,
-    headless: bool,
+    server: bool,
     target: TargetPlatform,
 ) -> Vec<String> {
     let mut features = Vec::new();
     let mut seen_features = HashSet::new();
-    for package in runtime_engine_package_ids_for_build(packages, headless) {
-        for feature in runtime_cargo_features_for_package(package) {
-            if !runtime_feature_is_enabled_for_build(feature, headless) {
-                continue;
-            }
+    for package in packages.enabled() {
+        let package_features = if server {
+            server_runtime_cargo_features_for_package(package)
+        } else {
+            runtime_cargo_features_for_package(package)
+        };
+        for feature in package_features {
             if seen_features.insert(*feature) {
                 features.push((*feature).to_string());
             }
         }
     }
-    if headless {
+    if server {
         features.push("server".to_string());
     }
     if target == TargetPlatform::Web {

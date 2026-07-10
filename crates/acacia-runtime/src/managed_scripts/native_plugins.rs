@@ -13,9 +13,9 @@ pub(crate) fn load_native_plugins(
     app: &mut App,
     data_dir: &std::path::Path,
     plugins: &std::collections::HashMap<String, String>,
-) {
+) -> Result<(), String> {
     if plugins.is_empty() {
-        return;
+        return Ok(());
     }
 
     let mut watcher = match acacia_dylib::LibWatcher::new() {
@@ -28,6 +28,7 @@ pub(crate) fn load_native_plugins(
         }
     };
 
+    let mut failures = Vec::new();
     for (name, rel_path) in plugins {
         let path = data_dir.join(rel_path);
         match app.load_dylib_plugin(&path) {
@@ -40,10 +41,12 @@ pub(crate) fn load_native_plugins(
                 }
             }
             Err(err) => {
-                tracing::warn!(
+                let error = format!(
                     "failed to load native plugin '{name}' from {}: {err}",
                     path.display()
                 );
+                tracing::warn!("{error}");
+                failures.push(error);
             }
         }
     }
@@ -51,6 +54,11 @@ pub(crate) fn load_native_plugins(
     if let Some(watcher) = watcher {
         app.world
             .insert_resource(acacia_app::app::DylibWatcher(watcher));
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(failures.join("; "))
     }
 }
 

@@ -14,7 +14,7 @@ impl Default for TimeResource {
         Self {
             elapsed: 0.0,
             delta_time: 0.0,
-            fixed_delta_time: 1.0 / 60.0,
+            fixed_delta_time: acacia_ecs::DEFAULT_FIXED_DELTA_SECS,
             frame_count: 0,
             scale: 1.0,
         }
@@ -32,7 +32,7 @@ mod tests {
         let t = TimeResource::default();
         assert_eq!(t.elapsed, 0.0);
         assert_eq!(t.delta_time, 0.0);
-        assert_eq!(t.fixed_delta_time, 1.0 / 60.0);
+        assert_eq!(t.fixed_delta_time, acacia_ecs::DEFAULT_FIXED_DELTA_SECS);
         assert_eq!(t.frame_count, 0);
         assert_eq!(t.scale, 1.0);
     }

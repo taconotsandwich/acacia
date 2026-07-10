@@ -25,6 +25,12 @@ pub fn runtime_cargo_features_for_package(id: &str) -> &'static [&'static str] {
     cargo_features_for_package(CargoFeatureContext::Runtime, id)
 }
 
+pub fn server_runtime_cargo_features_for_package(id: &str) -> &'static [&'static str] {
+    package_spec(id)
+        .map(|spec| spec.server_runtime_features)
+        .unwrap_or(&[])
+}
+
 pub fn editor_cargo_features_for_package(id: &str) -> &'static [&'static str] {
     cargo_features_for_package(CargoFeatureContext::EditorShell, id)
 }

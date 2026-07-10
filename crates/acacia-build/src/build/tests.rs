@@ -3,10 +3,14 @@ use super::content_group_assets::{
 };
 use super::content_groups::parse_compression;
 use super::native_plugins::{
+    acquire_native_plugin_build_lock, configure_native_plugin_server_build,
     dylib_filename_for_target, native_plugin_dylib_output_path,
-    native_plugin_staticlib_output_path, staticlib_filename_for_target,
+    native_plugin_staticlib_output_path, snapshot_native_plugin_artifact,
+    staticlib_filename_for_target,
 };
+use super::runtime::runtime_target_abi_matches_host;
 use super::runtime_manifest::RuntimeManifest;
+use super::runtime_toolchain::windows_gnu_cross_toolchain_required;
 use super::*;
 use acacia_core::AssetId;
 use acacia_loader::{catalog::Compression, BinaryCatalog, Catalog};
@@ -47,6 +51,112 @@ enabled = []
     );
     assert_eq!(ctx.cache_dir, project_dir.join(".acacia-cache"));
     assert_eq!(ctx.asset_dir, project_dir.join("assets"));
+}
+
+#[test]
+fn server_build_context_isolated_from_client_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test-game"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let client = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let server =
+        BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+
+    assert_eq!(server.build_dir, client.build_dir.join("server"));
+    assert_eq!(client.cache_dir, project_dir.join(".acacia-cache"));
+    assert_eq!(server.cache_dir, project_dir.join(".acacia-cache/server"));
+    assert_eq!(client.product_name(), "test-game");
+    assert_eq!(server.product_name(), "test-gameServer");
+    assert_eq!(
+        server.linked_executable_path().unwrap(),
+        server.build_dir.join("linked/test-gameServer")
+    );
+}
+
+#[test]
+fn server_build_preserves_semantic_packages_and_selects_headless_features() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "network-game"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = ["acacia-light2d", "acacia-timeline", "acacia-physics2d", "acacia-net"]
+"#,
+    )
+    .unwrap();
+
+    let client = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let server =
+        BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+
+    assert!(client.engine_packages.contains("acacia-light2d"));
+    assert!(client.engine_packages.contains("acacia-timeline"));
+    assert_eq!(server.engine_packages, client.engine_packages);
+
+    let features =
+        runtime_cargo_features_for_build(&server.engine_packages, true, TargetPlatform::Linux);
+    assert!(features.contains(&"internal-server-tilemap".to_string()));
+    assert!(features.contains(&"acacia-physics2d".to_string()));
+    assert!(features.contains(&"acacia-animation".to_string()));
+    assert!(features.contains(&"acacia-net".to_string()));
+    assert!(!features.contains(&"acacia-render".to_string()));
+    assert!(!features.contains(&"acacia-render2d".to_string()));
+    assert!(!features.contains(&"acacia-audio".to_string()));
+    assert!(!features.contains(&"acacia-timeline".to_string()));
+
+    let defines = acacia_engine_packages::managed_engine_package_defines(&server.engine_packages);
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NET"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO"));
+
+    let client_defines = managed::managed_engine_package_defines(&client);
+    let server_defines = managed::managed_engine_package_defines(&server);
+    let server_tooling_defines = managed::managed_tooling_package_defines(&server);
+    assert!(!client_defines.contains("ACACIA_SERVER"));
+    assert!(server_defines.contains("ACACIA_SERVER"));
+    assert!(!server_tooling_defines.contains("ACACIA_SERVER"));
+}
+
+#[test]
+fn server_build_rejects_non_desktop_targets_before_building() {
+    let dir = tempfile::tempdir().unwrap();
+    let error = cmd_build(
+        dir.path(),
+        BuildProfile::Dev,
+        TargetPlatform::Web,
+        BuildRole::Server,
+    )
+    .unwrap_err();
+
+    assert!(
+        error
+            .to_string()
+            .contains("web' does not support dedicated server builds"),
+        "unexpected error: {error}"
+    );
 }
 
 #[test]
@@ -1775,11 +1885,21 @@ fn step4_compile_runtime_uses_rustc_only_for_ios() {
 }
 
 #[test]
-fn headless_runtime_features_drop_client_only_packages() {
+fn server_runtime_uses_shared_host_target_only_for_matching_architecture() {
+    let os_host = TargetPlatform::detect_host();
+    assert!(runtime_uses_host_target(os_host, false));
+    assert_eq!(
+        runtime_uses_host_target(os_host, true),
+        TargetPlatform::detect_native_host() == Some(os_host)
+    );
+}
+
+#[test]
+fn server_runtime_features_replace_presentation_with_simulation_data() {
     let packages = acacia_engine_packages::resolve_engine_packages([
-        "acacia-render2d",
+        "acacia-light2d",
         "acacia-ui",
-        "acacia-audio",
+        "acacia-timeline",
         "acacia-physics2d",
         "acacia-net",
     ])
@@ -1789,21 +1909,42 @@ fn headless_runtime_features_drop_client_only_packages() {
 
     assert!(features.contains(&"server".to_string()));
     assert!(features.contains(&"acacia-core".to_string()));
+    assert!(features.contains(&"internal-server-tilemap".to_string()));
     assert!(features.contains(&"acacia-physics2d".to_string()));
+    assert!(features.contains(&"acacia-animation".to_string()));
     assert!(features.contains(&"acacia-net".to_string()));
     for excluded in [
         "acacia-input",
         "acacia-render",
         "acacia-render2d",
+        "acacia-light2d",
         "acacia-ui",
         "acacia-audio",
         "acacia-window",
+        "acacia-timeline",
     ] {
         assert!(
             !features.contains(&excluded.to_string()),
-            "headless runtime features should not include {excluded}: {features:?}"
+            "server runtime features should not include {excluded}: {features:?}"
         );
     }
+}
+
+#[test]
+fn server_runtime_features_keep_terrain_and_cloth_simulation() {
+    let packages =
+        acacia_engine_packages::resolve_engine_packages(["acacia-terrain", "acacia-cloth"])
+            .unwrap();
+
+    let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
+
+    assert!(features.contains(&"internal-server-terrain".to_string()));
+    assert!(features.contains(&"internal-server-cloth".to_string()));
+    assert!(features.contains(&"acacia-physics3d".to_string()));
+    assert!(!features.contains(&"acacia-render".to_string()));
+    assert!(!features.contains(&"acacia-render3d".to_string()));
+    assert!(!features.contains(&"acacia-terrain".to_string()));
+    assert!(!features.contains(&"acacia-cloth".to_string()));
 }
 
 #[test]
@@ -1972,6 +2113,46 @@ fn metadata_extraction_failure_preserves_the_last_complete_five_artifact_set() {
 }
 
 #[test]
+fn host_runtime_snapshots_isolate_client_and_server_artifacts() {
+    let dir = tempfile::tempdir().unwrap();
+    let cargo_artifacts = dir.path().join("target/debug");
+    let client_snapshot = dir.path().join("client/runtime");
+    let server_snapshot = dir.path().join("server/runtime");
+    std::fs::create_dir_all(&cargo_artifacts).unwrap();
+
+    let shared_runtime = cargo_artifacts.join("acacia-runtime");
+    std::fs::write(&shared_runtime, b"client-runtime").unwrap();
+    let client =
+        snapshot_host_runtime_artifact(TargetPlatform::Linux, &cargo_artifacts, &client_snapshot)
+            .unwrap();
+
+    std::fs::write(&shared_runtime, b"server-runtime").unwrap();
+    let server =
+        snapshot_host_runtime_artifact(TargetPlatform::Linux, &cargo_artifacts, &server_snapshot)
+            .unwrap();
+
+    assert_eq!(std::fs::read(client).unwrap(), b"client-runtime");
+    assert_eq!(std::fs::read(server).unwrap(), b"server-runtime");
+}
+
+#[test]
+fn host_runtime_build_lock_covers_the_shared_profile_artifact() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = acquire_host_runtime_build_lock(dir.path(), "debug").unwrap();
+    let second = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(dir.path().join(".acacia-runtime-debug.lock"))
+        .unwrap();
+
+    assert!(second.try_lock().is_err());
+    drop(first);
+    second.try_lock().unwrap();
+}
+
+#[test]
 fn step5_link_android_stages_native_library() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
@@ -2013,6 +2194,78 @@ enabled = []
     assert!(linked_dir.join("scripts/behavior_manifest.json").exists());
     assert!(!linked_dir.join("field_map.bin").exists());
     assert!(!linked_dir.join("behavior_manifest.json").exists());
+}
+
+#[test]
+fn step5_link_server_stages_distinct_executable() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new_server(project_dir, BuildProfile::Release, TargetPlatform::Linux)
+        .unwrap();
+    let runtime_dir = ctx.build_dir.join("runtime");
+    let scripts_dir = ctx.build_dir.join("scripts-native");
+    std::fs::create_dir_all(&runtime_dir).unwrap();
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    std::fs::write(runtime_dir.join("acacia-runtime"), "fake-runtime").unwrap();
+
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+    assert!(linked_dir.join("testServer").exists());
+    assert!(!linked_dir.join("test").exists());
+    assert_eq!(
+        ctx.linked_executable_path().unwrap(),
+        linked_dir.join("testServer")
+    );
+}
+
+#[test]
+fn step5_link_failure_preserves_the_last_runnable_server() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    let ctx = BuildContext::new_server(project_dir, BuildProfile::Release, TargetPlatform::Linux)
+        .unwrap();
+    let runtime_dir = ctx.build_dir.join("runtime");
+    let scripts_dir = ctx.build_dir.join("scripts-native");
+    std::fs::create_dir_all(&runtime_dir).unwrap();
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    let runtime = runtime_dir.join("acacia-runtime");
+    std::fs::write(&runtime, "last-good-runtime").unwrap();
+    let linked_dir = step_link(&ctx, &runtime_dir, &scripts_dir).unwrap();
+    std::fs::remove_file(runtime).unwrap();
+
+    assert!(step_link(&ctx, &runtime_dir, &scripts_dir).is_err());
+
+    assert_eq!(
+        std::fs::read_to_string(linked_dir.join("testServer")).unwrap(),
+        "last-good-runtime"
+    );
 }
 
 #[test]
@@ -2190,6 +2443,37 @@ enabled = []
     let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
     assert!(bundle_dir.join("my-game/my-game").exists());
     assert!(bundle_dir.join("my-game/launch.sh").exists());
+}
+
+#[test]
+fn step6_bundle_linux_server_uses_distinct_product_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"
+[project]
+name = "my-game"
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new_server(project_dir, BuildProfile::Release, TargetPlatform::Linux)
+        .unwrap();
+    let linked_dir = ctx.build_dir.join("linked");
+    std::fs::create_dir_all(&linked_dir).unwrap();
+    std::fs::write(linked_dir.join("my-gameServer"), "fake-executable").unwrap();
+
+    let bundle_dir = step_bundle(&ctx, &linked_dir).unwrap();
+    assert!(bundle_dir.join("my-gameServer/my-gameServer").exists());
+    assert!(bundle_dir.join("my-gameServer/launch.sh").exists());
+    assert!(!bundle_dir.join("my-game").exists());
 }
 
 #[test]
@@ -2856,6 +3140,106 @@ fn native_plugin_filenames_are_target_aware() {
 }
 
 #[test]
+fn mingw_toolchain_is_required_only_for_windows_gnu_cross_builds() {
+    assert!(windows_gnu_cross_toolchain_required(
+        "x86_64-pc-windows-gnu",
+        "macos",
+        ""
+    ));
+    assert!(windows_gnu_cross_toolchain_required(
+        "x86_64-pc-windows-gnu",
+        "linux",
+        "gnu"
+    ));
+    assert!(!windows_gnu_cross_toolchain_required(
+        "x86_64-pc-windows-gnu",
+        "windows",
+        "gnu"
+    ));
+    assert!(!windows_gnu_cross_toolchain_required(
+        "x86_64-pc-windows-msvc",
+        "windows",
+        "msvc"
+    ));
+    assert!(windows_gnu_cross_toolchain_required(
+        "x86_64-pc-windows-gnu",
+        "windows",
+        "msvc"
+    ));
+}
+
+#[test]
+fn windows_runtime_reuses_only_a_matching_gnu_host_abi() {
+    assert!(runtime_target_abi_matches_host(
+        TargetPlatform::Windows,
+        "gnu"
+    ));
+    assert!(!runtime_target_abi_matches_host(
+        TargetPlatform::Windows,
+        "msvc"
+    ));
+    assert!(runtime_target_abi_matches_host(
+        TargetPlatform::Linux,
+        "gnu"
+    ));
+}
+
+#[test]
+fn windows_static_plugin_retention_uses_gnu_linker_syntax() {
+    let runtime_build = include_str!("../../../acacia-runtime/build.rs");
+
+    assert!(runtime_build.contains("-Wl,-u,_acacia_manifest"));
+    assert!(!runtime_build.contains("/INCLUDE:_acacia_manifest"));
+}
+
+#[test]
+fn native_plugin_server_build_exposes_the_standard_role_contract() {
+    let manifest: toml::Value = toml::from_str(
+        r#"
+[package]
+name = "server-aware"
+version = "0.1.0"
+
+[features]
+server = []
+"#,
+    )
+    .unwrap();
+    let mut command = std::process::Command::new("cargo");
+
+    configure_native_plugin_server_build(&mut command, &manifest, true);
+
+    let args = command
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(args, ["--no-default-features", "--features", "server"]);
+    assert!(command
+        .get_envs()
+        .any(|(key, value)| { key == "ACACIA_SERVER" && value.is_some_and(|value| value == "1") }));
+}
+
+#[test]
+fn role_neutral_native_plugin_does_not_require_a_server_feature() {
+    let manifest: toml::Value = toml::from_str(
+        r#"
+[package]
+name = "role-neutral"
+version = "0.1.0"
+"#,
+    )
+    .unwrap();
+    let mut command = std::process::Command::new("cargo");
+
+    configure_native_plugin_server_build(&mut command, &manifest, true);
+
+    assert_eq!(command.get_args().count(), 0);
+    assert!(command
+        .get_envs()
+        .any(|(key, value)| { key == "ACACIA_SERVER" && value.is_some_and(|value| value == "1") }));
+}
+
+#[test]
 fn native_plugin_artifact_paths_include_target_triple() {
     let crate_dir = PathBuf::from("/project/plugins/my-plugin");
 
@@ -2876,7 +3260,7 @@ fn native_plugin_artifact_paths_include_target_triple() {
         ),
         crate_dir
             .join("target")
-            .join("x86_64-pc-windows-gnu")
+            .join(TargetPlatform::Windows.rust_target())
             .join("release")
             .join("my_plugin.dll")
     );
@@ -2888,6 +3272,44 @@ fn native_plugin_artifact_paths_include_target_triple() {
             .join("release")
             .join("libmy_plugin.a")
     );
+}
+
+#[test]
+fn native_plugin_snapshots_isolate_client_and_server_artifacts() {
+    let dir = tempfile::tempdir().unwrap();
+    let shared = dir.path().join("plugin/target/libplugin.a");
+    let client = dir.path().join("client/native-plugins/plugin/libplugin.a");
+    let server = dir.path().join("server/native-plugins/plugin/libplugin.a");
+    std::fs::create_dir_all(shared.parent().unwrap()).unwrap();
+
+    std::fs::write(&shared, b"client-plugin").unwrap();
+    snapshot_native_plugin_artifact(&shared, &client).unwrap();
+    std::fs::write(&shared, b"server-plugin").unwrap();
+    snapshot_native_plugin_artifact(&shared, &server).unwrap();
+
+    assert_eq!(std::fs::read(client).unwrap(), b"client-plugin");
+    assert_eq!(std::fs::read(server).unwrap(), b"server-plugin");
+}
+
+#[test]
+fn native_plugin_build_lock_covers_shared_target_artifact() {
+    let dir = tempfile::tempdir().unwrap();
+    let first =
+        acquire_native_plugin_build_lock(dir.path(), TargetPlatform::Linux, "release").unwrap();
+    let second = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(
+            dir.path()
+                .join("target/.acacia-native-plugin-x86_64-unknown-linux-gnu-release.lock"),
+        )
+        .unwrap();
+
+    assert!(second.try_lock().is_err());
+    drop(first);
+    second.try_lock().unwrap();
 }
 
 fn runtime_manifest_with_native_plugins(

@@ -9,38 +9,38 @@ pub(super) fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathB
     let output_dir = ctx.build_dir.join("bundle");
     std::fs::create_dir_all(&output_dir)?;
 
-    let app_name = &ctx.manifest.project.name;
+    let product_name = ctx.product_name();
 
     let executable = match ctx.target {
-        TargetPlatform::Windows => linked_dir.join(format!("{}.exe", app_name)),
-        _ => linked_dir.join(app_name),
+        TargetPlatform::Windows => linked_dir.join(format!("{product_name}.exe")),
+        _ => linked_dir.join(&product_name),
     };
 
     match ctx.target {
         TargetPlatform::MacOS => {
-            crate::bundle::bundle_macos(&output_dir, app_name, &executable)?;
+            crate::bundle::bundle_macos(&output_dir, &product_name, &executable)?;
             eprintln!("  bundled macOS .app to {}", output_dir.display());
         }
         TargetPlatform::Windows => {
-            crate::bundle::bundle_windows(&output_dir, app_name, &executable)?;
+            crate::bundle::bundle_windows(&output_dir, &product_name, &executable)?;
             eprintln!("  bundled Windows package to {}", output_dir.display());
         }
         TargetPlatform::Linux
         | TargetPlatform::SteamOS
         | TargetPlatform::Fedora
         | TargetPlatform::Ubuntu => {
-            crate::bundle::bundle_linux(&output_dir, app_name, &executable)?;
+            crate::bundle::bundle_linux(&output_dir, &product_name, &executable)?;
             eprintln!("  bundled Linux package to {}", output_dir.display());
         }
         TargetPlatform::Android => {
-            crate::bundle::bundle_android(&output_dir, app_name, linked_dir)?;
+            crate::bundle::bundle_android(&output_dir, &product_name, linked_dir)?;
             eprintln!(
                 "  bundled Android Gradle project to {}",
                 output_dir.display()
             );
         }
         TargetPlatform::Ios | TargetPlatform::IosSimulator => {
-            crate::bundle::bundle_ios(&output_dir, app_name, linked_dir, ctx.target)?;
+            crate::bundle::bundle_ios(&output_dir, &product_name, linked_dir, ctx.target)?;
             eprintln!(
                 "  bundled iOS Xcode-ready project ({}) to {}",
                 ctx.target.as_str(),
@@ -48,7 +48,7 @@ pub(super) fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathB
             );
         }
         TargetPlatform::Web => {
-            web_bundle::bundle_web(ctx, linked_dir, &output_dir, app_name)?;
+            web_bundle::bundle_web(ctx, linked_dir, &output_dir, &product_name)?;
             eprintln!("  bundled web app to {}", output_dir.display());
         }
     }

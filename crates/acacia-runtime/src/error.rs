@@ -8,6 +8,8 @@ pub(crate) enum RuntimeError {
     Asset(#[from] acacia_loader::AssetError),
     #[error("{0}")]
     Node(#[from] acacia_node::NodeError),
+    #[error("{0}")]
+    Startup(String),
     #[cfg(target_arch = "wasm32")]
     #[error("{0}")]
     Web(String),

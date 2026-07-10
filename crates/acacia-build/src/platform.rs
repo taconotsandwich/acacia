@@ -50,9 +50,9 @@ impl FromStr for TargetPlatform {
 impl TargetPlatform {
     pub fn rust_target(&self) -> &'static str {
         match self {
-            // The GNU (MinGW-w64) ABI, not MSVC: it is the only Windows target
-            // that cross-links from a Unix host (macOS/Linux) without the MSVC
-            // toolchain. The MinGW linker is wired in `configure_runtime_build_env`.
+            // Keep one Windows ABI for native and cross builds. The GNU linker
+            // can export the complete main-program FFI and arbitrary static
+            // plugin symbols; MSVC needs a generated .def inventory first.
             Self::Windows => "x86_64-pc-windows-gnu",
             Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu => "x86_64-unknown-linux-gnu",
             Self::MacOS => "aarch64-apple-darwin",
@@ -90,6 +90,42 @@ impl TargetPlatform {
 
     pub fn is_mobile(&self) -> bool {
         matches!(self, Self::Android | Self::Ios | Self::IosSimulator)
+    }
+
+    pub fn supports_server_build(&self) -> bool {
+        matches!(
+            self,
+            Self::Windows | Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu | Self::MacOS
+        )
+    }
+
+    pub fn architecture(&self) -> &'static str {
+        self.rust_target()
+            .split('-')
+            .next()
+            .expect("Rust target triples always start with an architecture")
+    }
+
+    pub fn is_native_host(&self) -> bool {
+        self.matches_host_identity(Self::detect_host(), std::env::consts::ARCH)
+    }
+
+    pub fn detect_native_host() -> Option<Self> {
+        let host = Self::detect_host();
+        host.is_native_host().then_some(host)
+    }
+
+    fn matches_host_identity(&self, host_platform: Self, host_arch: &str) -> bool {
+        let platform_matches = match host_platform {
+            Self::Windows => *self == Self::Windows,
+            Self::MacOS => *self == Self::MacOS,
+            Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu => matches!(
+                self,
+                Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu
+            ),
+            Self::Android | Self::Ios | Self::IosSimulator | Self::Web => false,
+        };
+        platform_matches && self.architecture() == host_arch
     }
 
     pub fn detect_host() -> Self {
@@ -277,6 +313,45 @@ mod tests {
     }
 
     #[test]
+    fn server_builds_are_limited_to_desktop_targets() {
+        for target in [
+            TargetPlatform::Windows,
+            TargetPlatform::Linux,
+            TargetPlatform::SteamOS,
+            TargetPlatform::Fedora,
+            TargetPlatform::Ubuntu,
+            TargetPlatform::MacOS,
+        ] {
+            assert!(target.supports_server_build());
+        }
+        for target in [
+            TargetPlatform::Android,
+            TargetPlatform::Ios,
+            TargetPlatform::IosSimulator,
+            TargetPlatform::Web,
+        ] {
+            assert!(!target.supports_server_build());
+        }
+    }
+
+    #[test]
+    fn native_host_identity_requires_platform_and_architecture() {
+        assert!(TargetPlatform::Linux.matches_host_identity(TargetPlatform::Linux, "x86_64"));
+        assert!(TargetPlatform::Ubuntu.matches_host_identity(TargetPlatform::Linux, "x86_64"));
+        assert!(!TargetPlatform::Linux.matches_host_identity(TargetPlatform::Linux, "aarch64"));
+        assert!(TargetPlatform::MacOS.matches_host_identity(TargetPlatform::MacOS, "aarch64"));
+        assert!(!TargetPlatform::MacOS.matches_host_identity(TargetPlatform::MacOS, "x86_64"));
+        assert!(!TargetPlatform::Windows.matches_host_identity(TargetPlatform::Linux, "x86_64"));
+    }
+
+    #[test]
+    fn native_host_detection_matches_compiling_architecture() {
+        let platform = TargetPlatform::detect_host();
+        let expected = (platform.architecture() == std::env::consts::ARCH).then_some(platform);
+        assert_eq!(TargetPlatform::detect_native_host(), expected);
+    }
+
+    #[test]
     fn unknown_target_errors_with_valid_list() {
         let err = "toaster".parse::<TargetPlatform>().unwrap_err();
         let msg = err.to_string();
@@ -320,6 +395,14 @@ mod tests {
             "aarch64-apple-ios-sim"
         );
         assert_eq!(TargetPlatform::Web.rust_target(), "wasm32-unknown-unknown");
+    }
+
+    #[test]
+    fn windows_target_uses_one_gnu_abi_for_native_and_cross_builds() {
+        assert_eq!(
+            TargetPlatform::Windows.rust_target(),
+            "x86_64-pc-windows-gnu"
+        );
     }
 
     #[test]

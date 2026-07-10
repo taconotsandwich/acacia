@@ -1189,6 +1189,7 @@ name = "acacia-runtime"
 version = "0.1.0"
 dependencies = [
  "acacia-animation",
+ "acacia-api-desc",
  "acacia-app",
  "acacia-audio",
  "acacia-cloth",
@@ -1221,6 +1222,7 @@ dependencies = [
  "acacia-video",
  "acacia-window",
  "acacia-winit",
+ "ctrlc",
  "glam 0.30.10",
  "js-sys",
  "serde",
@@ -3343,6 +3345,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "baaca1c4b237092596f64d571e9db6ce4109c4ef9742e27590f1709594461f21"
 dependencies = [
  "cipher",
+]
+
+[[package]]
+name = "ctrlc"
+version = "3.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e0b1fab2ae45819af2d0731d60f2afe17227ebb1a1538a236da84c93e9a60162"
+dependencies = [
+ "dispatch2",
+ "nix",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

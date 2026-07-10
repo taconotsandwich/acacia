@@ -9,10 +9,9 @@ pub mod profiler_plugin;
 pub mod settings;
 pub mod time;
 
-use acacia_ecs::{Phase, ResMut, Resource};
+use acacia_ecs::{FixedTimestep, Phase, Res, ResMut, Resource};
 
-pub use app::App;
-pub use app::TickPanic;
+pub use app::{App, AppExit, TickPanic};
 #[cfg(feature = "console")]
 pub use console_plugin::ConsolePlugin;
 pub use layer_settings::LayerSettings;
@@ -28,7 +27,8 @@ pub use profiler_plugin::{ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes};
 pub use settings::{
     load_all_settings, load_scoped_settings_tables, scan_settings_dir, settings_asset_id,
     CategorySchemaDto, SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider,
-    SettingsRange, SettingsRegistry, SettingsSchema, SettingsScope, SettingsSection,
+    SettingsLoadReport, SettingsRange, SettingsRegistry, SettingsSchema, SettingsScope,
+    SettingsSection,
 };
 pub use time::Time;
 
@@ -55,7 +55,14 @@ fn update_time_system(mut time: ResMut<Time>) {
     time.update_for_schedule();
 }
 
-/// Minimal set of plugins for testing and headless operation.
+fn sync_fixed_timestep_system(time: Res<Time>, mut fixed: ResMut<FixedTimestep>) {
+    fixed.delta_secs = time.delta_secs();
+}
+
+/// Minimal engine services shared by lightweight tools, clients, servers, and
+/// tests. A minimal app deliberately has no fixed-step accumulator: callers
+/// that drive it manually retain the legacy one-FixedUpdate-per-update
+/// behavior.
 pub struct MinimalPlugins;
 
 impl PluginGroup for MinimalPlugins {
@@ -85,6 +92,7 @@ pub struct DefaultPlugins;
 impl PluginGroup for DefaultPlugins {
     fn build(self, app: &mut App) {
         MinimalPlugins.build(app);
+        add_fixed_timestep(app);
     }
 }
 
@@ -94,7 +102,15 @@ pub struct ServerPlugins;
 impl PluginGroup for ServerPlugins {
     fn build(self, app: &mut App) {
         MinimalPlugins.build(app);
+        add_fixed_timestep(app);
     }
+}
+
+fn add_fixed_timestep(app: &mut App) {
+    if app.world.get_resource::<FixedTimestep>().is_none() {
+        app.add_resource(FixedTimestep::default());
+    }
+    app.add_system(Phase::EarlyUpdate, sync_fixed_timestep_system);
 }
 
 #[cfg(test)]
@@ -102,14 +118,36 @@ mod plugin_group_tests {
     use super::*;
 
     #[test]
-    fn minimal_plugins_insert_time_and_descriptor_registry() {
+    fn minimal_plugins_insert_variable_time_and_descriptor_registry() {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         assert!(app.world.get_resource::<Time>().is_some());
+        assert!(app.world.get_resource::<FixedTimestep>().is_none());
         assert!(app
             .world
             .get_resource::<DescriptorRegistryResource>()
             .is_some());
+    }
+
+    #[test]
+    fn default_plugins_share_the_canonical_fixed_simulation_clock() {
+        let mut app = App::new();
+        app.add_plugins(DefaultPlugins);
+
+        assert!(app.world.get_resource::<FixedTimestep>().is_some());
+    }
+
+    #[test]
+    fn default_plugins_feed_host_time_into_the_fixed_accumulator() {
+        let mut app = App::new();
+        app.add_plugins(DefaultPlugins);
+        app.world
+            .resource_mut::<Time>()
+            .advance_before_schedule(std::time::Duration::from_millis(25));
+
+        app.update_guarded().unwrap();
+
+        assert_eq!(app.world.resource::<FixedTimestep>().delta_secs, 0.025);
     }
 
     #[test]
@@ -121,6 +159,14 @@ mod plugin_group_tests {
             registry.get(PlayerConfig::KEY).is_some(),
             "player settings provider should be registered"
         );
+    }
+
+    #[test]
+    fn server_plugins_share_the_canonical_fixed_simulation_clock() {
+        let mut app = App::new();
+        app.add_plugins(ServerPlugins);
+
+        assert!(app.world.get_resource::<FixedTimestep>().is_some());
     }
 
     #[test]

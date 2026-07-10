@@ -19,7 +19,8 @@ pub use features::{
     cargo_features_for_packages, editor_cargo_features_for_package,
     editor_cargo_features_for_packages, generated_cargo_feature_entries_for_package,
     generated_cargo_features_for_context, generated_default_cargo_features_for_context,
-    runtime_cargo_features_for_package, CargoFeatureContext, GeneratedCargoFeature,
+    runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
+    CargoFeatureContext, GeneratedCargoFeature,
 };
 pub use managed::{managed_engine_package_define, managed_engine_package_defines};
 pub use manifest::{
@@ -105,6 +106,13 @@ mod tests {
             .collect()
     }
 
+    fn catalog_server_runtime_features() -> BTreeSet<&'static str> {
+        catalog()
+            .iter()
+            .flat_map(|spec| spec.server_runtime_features.iter().copied())
+            .collect()
+    }
+
     fn catalog_features(context: CargoFeatureContext) -> BTreeSet<&'static str> {
         catalog()
             .iter()
@@ -123,6 +131,42 @@ mod tests {
         assert!(resolved.contains("acacia-window"));
         assert!(!resolved.contains("acacia-render2d"));
         assert!(!resolved.contains("acacia-render3d"));
+    }
+
+    #[test]
+    fn dedicated_server_runtime_features_are_explicit_and_headless() {
+        assert_eq!(
+            server_runtime_cargo_features_for_package("acacia-core"),
+            &["acacia-core"]
+        );
+        assert_eq!(
+            server_runtime_cargo_features_for_package("acacia-render2d"),
+            &["internal-server-tilemap"]
+        );
+        assert_eq!(
+            server_runtime_cargo_features_for_package("acacia-terrain"),
+            &["internal-server-terrain"]
+        );
+        assert_eq!(
+            server_runtime_cargo_features_for_package("acacia-cloth"),
+            &["internal-server-cloth"]
+        );
+        for presentation in [
+            "acacia-input",
+            "acacia-render",
+            "acacia-light2d",
+            "acacia-render3d",
+            "acacia-ui",
+            "acacia-audio",
+            "acacia-video",
+            "acacia-particles2d",
+            "acacia-particles3d",
+        ] {
+            assert!(
+                server_runtime_cargo_features_for_package(presentation).is_empty(),
+                "{presentation} leaked into the dedicated server"
+            );
+        }
     }
 
     #[test]
@@ -346,6 +390,18 @@ mod tests {
                     .iter()
                     .any(|entry| entry == &format!("acacia-scripting-ffi/{feature}")),
                 "acacia-scripting feature {feature} must forward to acacia-scripting-ffi"
+            );
+        }
+    }
+
+    #[test]
+    fn catalog_server_runtime_features_are_declared_by_the_runtime() {
+        let runtime_manifest_features = cargo_feature_names(ACACIA_RUNTIME_CARGO_TOML);
+
+        for feature in catalog_server_runtime_features() {
+            assert!(
+                runtime_manifest_features.contains(feature),
+                "acacia-runtime must declare catalog server feature {feature}"
             );
         }
     }

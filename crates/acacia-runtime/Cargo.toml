@@ -18,6 +18,7 @@ path = "src/main.rs"
 # server feature itself must not pull render/window/GPU crates into a minimal
 # headless build.
 server = [
+    "dep:ctrlc",
     "acacia-net?/server",
     "acacia-window?/server",
     "acacia-render?/server",
@@ -32,6 +33,20 @@ acacia-input = [
 ]
 internal-core2d = ["acacia-scripting/internal-core2d"]
 internal-core3d = ["acacia-scripting/internal-core3d"]
+# Dedicated-server data/simulation slices for packages whose ordinary runtime
+# features also install presentation systems. These names are selected by the
+# engine-package catalog and are never exposed as user-facing build switches.
+internal-server-tilemap = ["dep:acacia-tilemap", "internal-core2d"]
+internal-server-terrain = [
+    "dep:acacia-terrain-runtime",
+    "acacia-terrain-runtime/runtime",
+    "internal-core3d",
+]
+internal-server-cloth = [
+    "dep:acacia-cloth-runtime",
+    "acacia-cloth-runtime/runtime",
+    "internal-core3d",
+]
 acacia-render = [
     "acacia-core",
     "dep:acacia-gpu",
@@ -45,6 +60,7 @@ acacia-render2d = [
     "acacia-render",
     "dep:acacia-render2d",
     "dep:acacia-tilemap",
+    "acacia-tilemap/render",
     "internal-core2d",
     "acacia-scripting/acacia-render2d",
 ]
@@ -80,7 +96,7 @@ acacia-physics3d = [
     "acacia-animation?/physics",
     "acacia-scripting/acacia-physics3d",
     "acacia-vfx?/physics-3d",
-    "acacia-terrain?/physics-3d",
+    "acacia-terrain-runtime?/physics-3d",
 ]
 acacia-audio = [
     "acacia-core",
@@ -120,8 +136,8 @@ acacia-navigation3d = [
 ]
 acacia-terrain = [
     "acacia-render3d",
-    "dep:acacia-terrain",
-    "acacia-terrain/runtime-render",
+    "dep:acacia-terrain-runtime",
+    "acacia-terrain-runtime/runtime-render",
     "acacia-scripting/acacia-terrain",
 ]
 internal-particles = ["dep:acacia-vfx", "acacia-render", "acacia-scripting/internal-particles"]
@@ -166,8 +182,8 @@ acacia-net = [
 acacia-cloth = [
     "acacia-render3d",
     "acacia-physics3d",
-    "dep:acacia-cloth",
-    "acacia-cloth/runtime-render",
+    "dep:acacia-cloth-runtime",
+    "acacia-cloth-runtime/runtime-render",
     "acacia-scripting/acacia-cloth",
 ]
 acacia-light2d = [
@@ -185,6 +201,7 @@ acacia-window = [
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
+acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 tracing.workspace = true
@@ -197,7 +214,7 @@ glam.workspace = true
 xxhash-rust.workspace = true
 acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
-acacia-cloth = { path = "../acacia-cloth", optional = true }
+acacia-cloth-runtime = { package = "acacia-cloth", path = "../acacia-cloth", default-features = false, optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-input = { path = "../acacia-input", optional = true }
@@ -216,8 +233,8 @@ acacia-scripting = { path = "../acacia-scripting" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
-acacia-tilemap = { path = "../acacia-tilemap", optional = true }
+acacia-terrain-runtime = { package = "acacia-terrain", path = "../acacia-terrain", default-features = false, optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
@@ -235,6 +252,7 @@ acacia-winit = { path = "../acacia-winit", optional = true }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 acacia-dylib = { path = "../acacia-dylib" }
 acacia-scripting = { path = "../acacia-scripting", features = ["dotnet"] }
+ctrlc = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true

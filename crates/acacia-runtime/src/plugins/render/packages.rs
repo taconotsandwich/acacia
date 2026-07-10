@@ -13,7 +13,7 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
     }
     #[cfg(all(feature = "acacia-terrain", not(feature = "server")))]
     if config.has_package("acacia-terrain") {
-        app.add_plugin(acacia_terrain::TerrainRenderPlugin);
+        app.add_plugin(acacia_terrain_runtime::TerrainRenderPlugin);
     }
     #[cfg(all(
         feature = "acacia-animation",

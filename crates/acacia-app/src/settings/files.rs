@@ -1,5 +1,10 @@
 use std::path::{Path, PathBuf};
 
+pub(super) struct SettingsScan {
+    pub files: Vec<SettingsFile>,
+    pub errors: Vec<String>,
+}
+
 /// Physical scope of a project-owned settings file.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SettingsScope {
@@ -40,15 +45,41 @@ pub struct SettingsFile {
 /// Scan runtime-authoritative project and player settings directories.
 /// Missing directories are not errors. User scope is editor-only.
 pub fn scan_settings_dir(project_path: &Path) -> Vec<SettingsFile> {
+    let scan = scan_settings_dir_report(project_path);
+    for error in scan.errors {
+        tracing::warn!("{error}");
+    }
+    scan.files
+}
+
+pub(super) fn scan_settings_dir_report(project_path: &Path) -> SettingsScan {
     let mut entries = Vec::new();
+    let mut errors = Vec::new();
     for scope in SettingsScope::RUNTIME {
         let settings_dir = scope.directory(project_path);
         let read_dir = match std::fs::read_dir(&settings_dir) {
             Ok(directory) => directory,
-            Err(_) => continue,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => {
+                errors.push(format!(
+                    "Failed to scan settings directory {}: {error}",
+                    settings_dir.display()
+                ));
+                continue;
+            }
         };
 
-        for entry in read_dir.flatten() {
+        for entry in read_dir {
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(error) => {
+                    errors.push(format!(
+                        "Failed to read an entry from settings directory {}: {error}",
+                        settings_dir.display()
+                    ));
+                    continue;
+                }
+            };
             let path = entry.path();
             if path.extension().and_then(|extension| extension.to_str()) != Some("acaciadata") {
                 continue;
@@ -68,9 +99,13 @@ pub fn scan_settings_dir(project_path: &Path) -> Vec<SettingsFile> {
                         path,
                         data,
                     }),
-                    Err(err) => tracing::warn!("Failed to parse {}: {err}", path.display()),
+                    Err(error) => {
+                        errors.push(format!("Failed to parse {}: {error}", path.display()));
+                    }
                 },
-                Err(err) => tracing::warn!("Failed to read {}: {err}", path.display()),
+                Err(error) => {
+                    errors.push(format!("Failed to read {}: {error}", path.display()));
+                }
             }
         }
     }
@@ -82,5 +117,8 @@ pub fn scan_settings_dir(project_path: &Path) -> Vec<SettingsFile> {
                 .cmp(right.scope.directory_name())
         })
     });
-    entries
+    SettingsScan {
+        files: entries,
+        errors,
+    }
 }

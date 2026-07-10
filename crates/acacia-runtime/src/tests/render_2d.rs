@@ -221,6 +221,18 @@ fn legacy_ffi_export_retention_is_split_from_runtime_entrypoint() {
         "acacia_particle_death_events_read",
         "acacia_terrain_create_tile",
         "acacia_net_listen",
+        "acacia_net_stop",
+        "acacia_net_quic_listen_with_identity",
+        "acacia_net_quic_host_with_identity",
+        "acacia_net_quic_connect_webpki",
+        "acacia_net_quic_connect_custom_roots",
+        "acacia_net_quic_connect_pinned_certificate",
+        "acacia_net_quic_generate_local_development_identity",
+        "acacia_net_standalone_create_quic_server",
+        "acacia_net_standalone_create",
+        "acacia_net_standalone_tick",
+        "acacia_net_standalone_destroy",
+        "acacia_net_local_client_id",
     ] {
         assert!(
             !ffi_exports_src.contains(symbol),
@@ -231,4 +243,11 @@ fn legacy_ffi_export_retention_is_split_from_runtime_entrypoint() {
             "legacy FFI export module must own legacy symbol `{symbol}`"
         );
     }
+}
+
+#[test]
+fn windows_runtime_uses_gnu_export_all_for_the_complete_ffi_surface() {
+    let build_src = include_str!("../../build.rs");
+    assert!(build_src.contains("-Wl,--export-all-symbols"));
+    assert!(!build_src.contains("/EXPORT:"));
 }

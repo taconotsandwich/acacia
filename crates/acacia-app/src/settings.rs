@@ -1,16 +1,15 @@
 use std::io;
-use std::path::Path;
 
 use acacia_ecs::Resource;
 use serde::Serialize;
 
 mod files;
+mod load;
 
 pub use files::{scan_settings_dir, SettingsFile, SettingsScope};
-
-// ---------------------------------------------------------------------------
-// Schema types -- describe settings fields for the editor UI.
-// ---------------------------------------------------------------------------
+pub use load::{
+    load_all_settings, load_scoped_settings_tables, load_settings_tables, SettingsLoadReport,
+};
 
 /// Field type used by the settings UI to select the appropriate widget.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -67,10 +66,6 @@ pub struct CategorySchemaDto {
     pub label: String,
     pub sections: Vec<SettingsSection>,
 }
-
-// ---------------------------------------------------------------------------
-// Errors
-// ---------------------------------------------------------------------------
 
 /// Errors that can occur when loading or saving settings.
 #[derive(Debug, thiserror::Error)]
@@ -160,14 +155,14 @@ impl SettingsRegistry {
 
     /// Register a settings type. Duplicate keys are ignored and logged.
     pub fn register<T: SettingsProvider>(&mut self) {
-        if let Err(e) = self.try_register::<T>() {
-            tracing::warn!("{e}");
+        if let Err(error) = self.try_register::<T>() {
+            tracing::warn!("{error}");
         }
     }
 
     /// Register a settings type, returning an error if the key already exists.
     pub fn try_register<T: SettingsProvider>(&mut self) -> Result<(), SettingsError> {
-        if self.descriptors.iter().any(|d| d.key == T::KEY) {
+        if self.descriptors.iter().any(|descriptor| descriptor.key == T::KEY) {
             return Err(SettingsError::DuplicateKey(T::KEY));
         }
 
@@ -182,10 +177,7 @@ impl SettingsRegistry {
                 world.insert_resource(config);
                 Ok(())
             },
-            save_fn: |world| {
-                let config = world.resource::<T>();
-                config.to_toml_table()
-            },
+            save_fn: |world| world.resource::<T>().to_toml_table(),
             schema_fn: T::schema,
         });
         Ok(())
@@ -193,17 +185,19 @@ impl SettingsRegistry {
 
     /// Find a descriptor by key.
     pub fn get(&self, key: &str) -> Option<&SettingsDescriptor> {
-        self.descriptors.iter().find(|d| d.key == key)
+        self.descriptors
+            .iter()
+            .find(|descriptor| descriptor.key == key)
     }
 
     /// Return all registered settings schemas keyed by category.
     pub fn all_schemas(&self) -> Vec<CategorySchemaDto> {
         self.descriptors
             .iter()
-            .map(|d| CategorySchemaDto {
-                name: d.key.to_string(),
-                label: d.display_name.to_string(),
-                sections: (d.schema_fn)().sections,
+            .map(|descriptor| CategorySchemaDto {
+                name: descriptor.key.to_string(),
+                label: descriptor.display_name.to_string(),
+                sections: (descriptor.schema_fn)().sections,
             })
             .collect()
     }
@@ -212,81 +206,6 @@ impl SettingsRegistry {
 /// Derive the stable asset ID for a project setting key.
 pub fn settings_asset_id(key: &str) -> String {
     format!("settings://{key}")
-}
-
-/// Load all settings files from a project directory and apply them to the world
-/// using the registered `SettingsDescriptor` load functions.
-///
-/// Settings files that have no matching descriptor are skipped (they may be
-/// consumed by C# or other systems). Settings types that have no file on disk
-/// keep their default resource values.
-pub fn load_all_settings(world: &mut acacia_ecs::World, project_path: &Path) {
-    load_scoped_settings_tables(
-        world,
-        scan_settings_dir(project_path)
-            .into_iter()
-            .map(|file| (file.scope, file.key, file.data)),
-    );
-}
-
-/// Load parsed settings tables and apply them to the world using the
-/// registered `SettingsDescriptor` load functions.
-pub fn load_settings_tables(
-    world: &mut acacia_ecs::World,
-    files: impl IntoIterator<Item = (String, toml::Table)>,
-) {
-    load_matching_settings_tables(
-        world,
-        files.into_iter().map(|(key, table)| (None, key, table)),
-    );
-}
-
-/// Load parsed settings tables only when their physical scope matches the
-/// registered provider.
-pub fn load_scoped_settings_tables(
-    world: &mut acacia_ecs::World,
-    files: impl IntoIterator<Item = (SettingsScope, String, toml::Table)>,
-) {
-    load_matching_settings_tables(
-        world,
-        files
-            .into_iter()
-            .map(|(scope, key, table)| (Some(scope), key, table)),
-    );
-}
-
-fn load_matching_settings_tables(
-    world: &mut acacia_ecs::World,
-    files: impl IntoIterator<Item = (Option<SettingsScope>, String, toml::Table)>,
-) {
-    let registry = match world.get_resource::<SettingsRegistry>() {
-        Some(r) => r,
-        None => return,
-    };
-
-    // Collect matching (descriptor_index, table) pairs so we can drop the
-    // immutable borrow on the registry before mutating the world.
-    let to_load: Vec<(usize, String, toml::Table)> = files
-        .into_iter()
-        .filter_map(|(scope, key, table)| {
-            let idx = registry.descriptors.iter().position(|descriptor| {
-                descriptor.key == key && scope.is_none_or(|scope| descriptor.scope == scope)
-            })?;
-            Some((idx, key, table))
-        })
-        .collect();
-
-    // Now load each one. We need to re-borrow the registry inside the loop
-    // because load_fn takes &mut World.
-    for (idx, key, table) in to_load {
-        let load_fn = {
-            let registry = world.resource::<SettingsRegistry>();
-            registry.descriptors[idx].load_fn
-        };
-        if let Err(e) = load_fn(world, &table) {
-            tracing::warn!("Failed to load settings '{key}': {e}");
-        }
-    }
 }
 
 #[cfg(test)]

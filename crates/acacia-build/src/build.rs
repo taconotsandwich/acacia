@@ -73,7 +73,7 @@ use browser_wasm::clean_browser_wasm_publish_cache;
 use bundle_step::step_bundle;
 use content_groups::{step_generate_catalog, step_pack_content_groups};
 use context::validate_platform_build_package;
-pub use context::BuildContext;
+pub use context::{BuildContext, BuildRole};
 use engine_paths::{resolve_engine_paths, workspace_root};
 #[cfg(test)]
 use fs::{copy_dir_recursive, walk_files};
@@ -89,7 +89,8 @@ use packages::step_resolve_packages;
 use runtime::step_compile_runtime;
 #[cfg(test)]
 use runtime::{
-    runtime_cargo_features_for_build, runtime_cargo_subcommand, runtime_cargo_target_args,
+    acquire_host_runtime_build_lock, runtime_cargo_features_for_build, runtime_cargo_subcommand,
+    runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
 };
 use runtime_manifest::{step_copy_project_settings, step_write_runtime_manifest};
 #[cfg(test)]
@@ -108,17 +109,30 @@ pub fn cmd_build(
     project_dir: &Path,
     profile: BuildProfile,
     target: TargetPlatform,
-    headless: bool,
+    role: BuildRole,
 ) -> Result<(), CliError> {
-    let mut ctx = BuildContext::new_with_headless(project_dir, profile, target, headless)?;
+    if role.is_server() && !target.supports_server_build() {
+        return Err(CliError::Other(format!(
+            "target '{}' does not support dedicated server builds",
+            target.package_token()
+        )));
+    }
+
+    let mut ctx = match role {
+        BuildRole::Client => BuildContext::new(project_dir, profile, target)?,
+        BuildRole::Server => BuildContext::new_server(project_dir, profile, target)?,
+    };
     validate_platform_build_package(ctx.target, &ctx.engine_packages)?;
 
     eprintln!(
-        "building {} for {} ({}{})",
+        "building {} for {} ({})",
         ctx.manifest.project.name,
         ctx.target.as_str(),
-        ctx.profile.cargo_profile(),
-        if ctx.headless { ", headless" } else { "" },
+        if ctx.is_server() {
+            format!("{}, server", ctx.profile.cargo_profile())
+        } else {
+            ctx.profile.cargo_profile().to_string()
+        },
     );
 
     step_resolve_packages(&mut ctx)?;

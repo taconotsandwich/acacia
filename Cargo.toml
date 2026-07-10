@@ -136,6 +136,7 @@ lewton = "=0.10.2"
 hound = "=3.5.1"
 rtrb = "=0.3.4"
 crossbeam-channel = "=0.5.16"
+ctrlc = { version = "=3.5.2", features = ["termination"] }
 rayon = "=1.12.0"
 libloading = "=0.9.0"
 arc-swap = "=1.9.2"
