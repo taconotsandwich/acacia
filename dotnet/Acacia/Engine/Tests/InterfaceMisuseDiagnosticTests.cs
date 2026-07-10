@@ -508,11 +508,14 @@ partial class SafeScript : AcaciaScript
     [Fact]
     public void ScriptSync_SupportedDynamicField_UsesDynamicRuntimeSurface()
     {
+        // A Dictionary<K,V> of supported scalars is not woven (unlike a string, array,
+        // or List<T>, which now live in native DynamicScriptFields), so it still syncs
+        // through the dynamic runtime surface.
         string source = FieldStubs + @"
 partial class DynamicScript : AcaciaScript
 {
     public string Label;
-    public System.Collections.Generic.List<int> Scores = new();
+    public System.Collections.Generic.Dictionary<string, int> Scores = new();
 }
 ";
         string? generated = RunGeneratorAndGetSource(source, "ScriptSync.g.cs");

@@ -605,8 +605,9 @@ value = "HandJoint"
         // valueTag 13, (b) NOT emit per-frame sync for it — re-syncing would advance
         // its change stamp every tick and defeat the read cache — and (c) NOT persist
         // it through the managed serializer, which would fight the authoritative
-        // native value on restore. A sibling List<int> stays fully synced and
-        // serialized, proving the skip is targeted at strings, not blanket.
+        // native value on restore. A sibling Dictionary<string,int> stays fully synced
+        // and serialized, proving the skip is targeted at strings, not blanket (unlike
+        // arrays and List<T>, dictionaries are not yet woven).
         const string userCode = """
             using System.Collections.Generic;
             using Acacia.Engine;
@@ -616,7 +617,7 @@ value = "HandJoint"
                 public partial class Greeter : AcaciaScript, IUpdate
                 {
                     public string Message;
-                    public List<int> Scores;
+                    public Dictionary<string, int> Scores;
                     public void Update() {}
                 }
             }
@@ -682,8 +683,9 @@ value = "HandJoint"
         // its element tag, (b) NOT emit per-frame sync for it — re-syncing would
         // advance its change stamp every tick — and (c) NOT persist it through the
         // managed serializer, which would fight the authoritative native value on
-        // restore. A sibling List<int> stays fully synced and serialized, proving the
-        // skip is targeted at woven arrays, not a blanket exclusion of collections.
+        // restore. A sibling Dictionary<string,int> stays fully synced and serialized,
+        // proving the skip is targeted at woven collections, not a blanket exclusion of
+        // all collections (dictionaries are not yet woven).
         const string userCode = """
             using System.Collections.Generic;
             using Acacia.Engine;
@@ -693,7 +695,7 @@ value = "HandJoint"
                 public partial class Waypoints : AcaciaScript, IUpdate
                 {
                     public int[] Numbers;
-                    public List<int> Scores;
+                    public Dictionary<string, int> Scores;
                     public void Update() {}
                 }
             }
@@ -739,6 +741,81 @@ value = "HandJoint"
         Assert.DoesNotContain("Numbers", syncSource);
 
         // (c) The managed serializer persists the List but never the woven array.
+        GeneratedSourceResult serializer = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "ScriptSerializer.g.cs");
+        string serializerSource = serializer.SourceText.ToString();
+        Assert.Contains("Scores", serializerSource);
+        Assert.DoesNotContain("Numbers", serializerSource);
+    }
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_WovenList_SkipsSyncAndSerializerButKeepsManifest()
+    {
+        // A List<T> of a supported scalar element is woven into native storage exactly
+        // like a single-dimension array: its elements live in DynamicScriptFields and
+        // are read/written element-wise through the live AcaciaScriptList<T> view. The
+        // generator must therefore (a) keep its manifest entry as a dynamic list
+        // (kind 2) carrying its element tag, (b) NOT emit per-frame sync for it —
+        // re-syncing would advance its change stamp every tick — and (c) NOT persist it
+        // through the managed serializer, which would fight the authoritative native
+        // value on restore. A sibling Dictionary<string,int> stays fully synced and
+        // serialized, proving the skip is targeted at the woven list, not a blanket
+        // exclusion of collections.
+        const string userCode = """
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public partial class Waypoints : AcaciaScript, IUpdate
+                {
+                    public List<int> Numbers;
+                    public Dictionary<string, int> Scores;
+                    public void Update() {}
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorWovenListTest",
+            new[] { tree },
+            references,
+            // The generated collection sync uses unsafe blocks, just like a real
+            // game build (which compiles with /unsafe).
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+
+        // (a) The ECS field manifest keeps the list as a dynamic list (kind 2) with the
+        // int element tag (1), so the weaver and native side learn to weave and store it.
+        GeneratedSourceResult manifest = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "GeneratedEcsFieldManifest.g.cs");
+        string manifestJson = manifest.SourceText.ToString().Replace("\"\"", "\"");
+        Assert.Contains(
+            "\"name\":\"Numbers\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0",
+            manifestJson);
+        Assert.Contains("\"name\":\"Scores\"", manifestJson);
+
+        // (b) The per-frame sync closures cover the Dictionary but never the woven list.
+        GeneratedSourceResult sync = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "ScriptSync.g.cs");
+        string syncSource = sync.SourceText.ToString();
+        Assert.Contains("Scores", syncSource);
+        Assert.DoesNotContain("Numbers", syncSource);
+
+        // (c) The managed serializer persists the Dictionary but never the woven list.
         GeneratedSourceResult serializer = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "ScriptSerializer.g.cs");

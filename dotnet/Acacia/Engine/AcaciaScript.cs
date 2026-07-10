@@ -841,6 +841,221 @@ public abstract class AcaciaScript : Component
         return System.Text.Encoding.UTF8.GetString(payload, 4, length);
     }
 
+    // -----------------------------------------------------------------
+    // Woven List<T> shim entry points (Tier-4)
+    //
+    // A woven List<T> field shares the array element layer above for element
+    // get/set/length and whole-field assignment, and adds the two variable-length
+    // structural primitives (grow/shrink) below. The IL weaver rewrites each list
+    // field into a per-field getter returning an AcaciaScriptList<T> bound to
+    // (this, fieldName); that shim reaches back through these entry points, which
+    // is why they are internal (the shim lives in this assembly) rather than the
+    // protected the array forwarders use (they are emitted onto game-assembly
+    // subclasses). Unlike the array value helpers, the value-element entry points
+    // carry no `unmanaged` constraint: the shim's element type is unconstrained
+    // (it may be string), and Unsafe.SizeOf/ReadUnaligned/WriteUnaligned impose
+    // none, so a single generic shim serves both the value and string element
+    // layouts (the string layout takes the string overloads; the value overloads
+    // are compiled but unreachable for a string list).
+    // -----------------------------------------------------------------
+
+    /// <summary>The element count of a woven list; a null list throws <see cref="NullReferenceException"/>.</summary>
+    internal int ListCount(string name) => ReadArrayLength(name);
+
+    /// <summary>The list field's native change stamp, polled by an enumerator for invalidation.</summary>
+    internal ulong ListVersion(string name) => FetchStringFieldVersion(name);
+
+    /// <summary>Read one fixed-width (value) element, marshaling without an <c>unmanaged</c> constraint.</summary>
+    internal T ListGetValueElement<T>(string name, int index, byte tag)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        int size = Unsafe.SizeOf<T>();
+        Span<byte> buffer = stackalloc byte[size];
+        GetArrayElement(name, index, tag, buffer);
+        return Unsafe.ReadUnaligned<T>(ref MemoryMarshal.GetReference(buffer));
+    }
+
+    /// <summary>Overwrite one fixed-width (value) element in place, restamping the field.</summary>
+    internal void ListSetValueElement<T>(string name, int index, byte tag, T value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        int size = Unsafe.SizeOf<T>();
+        Span<byte> buffer = stackalloc byte[size];
+        Unsafe.WriteUnaligned(ref MemoryMarshal.GetReference(buffer), value);
+        SetArrayElement(name, index, tag, buffer);
+    }
+
+    /// <summary>Read one string element, decoding the length-prefixed wire format.</summary>
+    internal string? ListGetStringElement(string name, int index) => ReadArrayElementString(name, index);
+
+    /// <summary>Overwrite one string element in place, restamping the field.</summary>
+    internal void ListSetStringElement(string name, int index, string? value)
+        => WriteArrayElementString(name, index, value);
+
+    /// <summary>Replace the whole list payload with fixed-width (value) elements, restamping the field.</summary>
+    internal void ListReplaceValues<T>(string name, byte tag, T[]? value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        StoreDynamicFieldPayload(name, EncodeValuePayloadUnconstrained(value));
+    }
+
+    /// <summary>Replace the whole list payload with string elements, restamping the field.</summary>
+    internal void ListReplaceStrings(string name, string[]? value) => WriteArrayStringValue(name, value);
+
+    /// <summary>
+    /// Bind (and return) the live <see cref="AcaciaScriptList{T}"/> view over a woven
+    /// <c>List&lt;T&gt;</c> field. Called only by weaver-generated per-field shim
+    /// getters, which cache the result on the instance and bake the field name,
+    /// element tag, and string-vs-value discriminant as constants. A fresh managed
+    /// instance (after an ALC hot-reload, or a clone) starts with a null cache and
+    /// re-binds lazily, so the shim never outlives the instance it is bound to.
+    /// </summary>
+    protected AcaciaScriptList<T> CreateListShim<T>(string name, byte elementTag, bool isStringElement)
+        => new AcaciaScriptList<T>(this, name, elementTag, isStringElement);
+
+    /// <summary>
+    /// Replace a woven value-element list's entire payload from a whole-list
+    /// assignment (<c>field = new List&lt;T&gt;{ ... }</c>, <c>field = null</c>),
+    /// restamping the field. The weaver-emitted set-all forwarder passes the
+    /// assigned <see cref="System.Collections.Generic.List{T}"/> straight through.
+    /// </summary>
+    protected void WriteWholeListValue<T>(string name, byte tag, System.Collections.Generic.List<T>? value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        StoreDynamicFieldPayload(name, EncodeValuePayloadUnconstrained(value?.ToArray()));
+    }
+
+    /// <summary>Replace a woven string-element list's entire payload from a whole-list assignment.</summary>
+    protected void WriteWholeListStrings(string name, System.Collections.Generic.List<string>? value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        StoreDynamicFieldPayload(name, EncodeStringArrayPayload(value?.ToArray()));
+    }
+
+    /// <summary>
+    /// Grow a woven list by one element (<c>List&lt;T&gt;.Add</c> / <c>Insert</c>).
+    /// <paramref name="index"/> is <c>-1</c> to append. A null list throws
+    /// <see cref="NullReferenceException"/>.
+    /// </summary>
+    internal void ListInsertValueElement<T>(string name, int index, byte tag, T value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        int size = Unsafe.SizeOf<T>();
+        Span<byte> buffer = stackalloc byte[size];
+        Unsafe.WriteUnaligned(ref MemoryMarshal.GetReference(buffer), value);
+        unsafe
+        {
+            fixed (byte* dataPtr = buffer)
+            {
+                ListInsertRaw(name, index, tag, (IntPtr)dataPtr, size);
+            }
+        }
+    }
+
+    /// <summary>Grow a woven string list by one element.</summary>
+    internal void ListInsertStringElement(string name, int index, string? value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        byte[] payload = EncodeStringPayload(value);
+        unsafe
+        {
+            fixed (byte* dataPtr = payload)
+            {
+                ListInsertRaw(name, index, ArrayElementStringTag, (IntPtr)dataPtr, payload.Length);
+            }
+        }
+    }
+
+    /// <summary>Shrink a woven list by removing element <paramref name="index"/>.</summary>
+    internal void ListRemoveElement(string name, int index, byte tag)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        StatusCode status;
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            {
+                status = NativeMethods.acacia_script_list_remove_element(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    index,
+                    tag);
+            }
+        }
+
+        ThrowOnArrayElementStatus(status, name, index);
+    }
+
+    private void ListInsertRaw(string name, int index, byte tag, IntPtr dataPtr, int dataLen)
+    {
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        StatusCode status;
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            {
+                status = NativeMethods.acacia_script_list_insert_element(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    index,
+                    tag,
+                    dataPtr,
+                    dataLen);
+            }
+        }
+
+        ThrowOnArrayElementStatus(status, name, index);
+    }
+
+    /// <summary>
+    /// Encode the fixed-width array/list wire format without an <c>unmanaged</c>
+    /// constraint (the constrained <see cref="EncodeArrayValuePayload{T}"/>'s twin,
+    /// for the shim's unconstrained element type). A <c>null</c> array encodes as a
+    /// <c>-1</c> null-collection count.
+    /// </summary>
+    private static byte[] EncodeValuePayloadUnconstrained<T>(T[]? value)
+    {
+        if (value == null)
+        {
+            byte[] nullPayload = new byte[4];
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(nullPayload, -1);
+            return nullPayload;
+        }
+
+        int size = Unsafe.SizeOf<T>();
+        byte[] payload = new byte[4 + (size * value.Length)];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, value.Length);
+        Span<byte> cursor = payload.AsSpan(4);
+        for (int i = 0; i < value.Length; i++)
+        {
+            Unsafe.WriteUnaligned(ref MemoryMarshal.GetReference(cursor), value[i]);
+            cursor = cursor.Slice(size);
+        }
+
+        return payload;
+    }
+
     /// <summary>
     /// The script currently executing a lifecycle callback (Awake, Start,
     /// Update, FixedUpdate, LateUpdate). Set by <see cref="ScriptBridge"/>

@@ -82,9 +82,19 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     /// entity's native <c>DynamicScriptFields</c> payload; the weaver rewrites
     /// element loads/stores, length reads, and whole-array assignments into calls to
     /// per-field forwarders that go straight to native storage element-by-element.
-    /// Lists (kind 2) and dictionaries (kind 3) are not yet woven.
+    /// Dictionaries (kind 3) are not yet woven.
     /// </summary>
     private const int DynamicArrayKind = 1;
+
+    /// <summary>
+    /// A dynamic <c>List&lt;T&gt;</c> field (kind 2). It shares the array wire format
+    /// but is variable-length: the weaver replaces the backing field with a live
+    /// <c>AcaciaScriptList&lt;T&gt;</c> view over the entity's native
+    /// <c>DynamicScriptFields</c> payload, rewriting each <c>ldfld</c> into a call to
+    /// a per-field shim getter and redirecting the <c>List&lt;T&gt;</c> member calls,
+    /// <c>foreach</c>, and whole-list assignments onto that view.
+    /// </summary>
+    private const int DynamicListKind = 2;
 
     /// <summary>
     /// The largest woven array element tag. An array element is woven when its
@@ -103,11 +113,24 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     /// </summary>
     private const byte WovenArrayTableTag = 19;
 
+    /// <summary>
+    /// The woven-fields attribute tag stamped for a dynamic <c>List&lt;T&gt;</c>
+    /// field. Like the array tag it sits outside the fixed-blob tag range and is
+    /// distinct from the dynamic-string (13) and array (19) tags, so the metadata
+    /// readers skip it when summing fixed blob widths — a list carries no fixed
+    /// blob slot.
+    /// </summary>
+    private const byte WovenListTableTag = 20;
+
     private const string NodeFullName = "Acacia.Engine.Node";
     private const string ComponentFullName = "Acacia.Engine.Component";
     private const string AssetRefOpenTypeName = "Acacia.Engine.AssetRef`1";
     private const string StringFullName = "System.String";
+    private const string ObjectFullName = "System.Object";
     private const string ScriptStringFieldCacheFullName = "Acacia.Engine.ScriptStringFieldCache";
+    private const string AcaciaScriptListOpenTypeName = "Acacia.Engine.AcaciaScriptList`1";
+    private const string ListOpenTypeFullName = "System.Collections.Generic.List`1";
+    private const string ListEnumeratorFullName = "System.Collections.Generic.List`1/Enumerator";
 
     /// <summary>The blob-storage shape of a woven field, driving accessor emission.</summary>
     private enum FieldWeaveKind
@@ -155,7 +178,8 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
 
         var plan = BuildPlan(context, module, manifestTypes);
         var arrayPlan = BuildArrayPlan(context, module, manifestTypes);
-        if (plan.Count == 0 && arrayPlan.Count == 0)
+        var listPlan = BuildListPlan(context, module, manifestTypes);
+        if (plan.Count == 0 && arrayPlan.Count == 0 && listPlan.Count == 0)
         {
             return false;
         }
@@ -182,12 +206,19 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             CreateArrayForwarders(module, api, woven);
         }
 
+        foreach (WovenListField woven in listPlan.Values)
+        {
+            CreateListForwarders(module, api, woven);
+        }
+
         // Rewrite array element/length/whole-array access first (it fuses the
         // ldfld+ldelem/stelem/ldlen pairs by stack simulation over the pristine
-        // stream), then the scalar/reference/string field access. The two rewrites
-        // touch disjoint fields, and each mutation preserves per-instruction net
-        // stack effects, so their order does not affect the other's analysis.
+        // stream), then the List<T> live-view access (also stack-simulated), then the
+        // scalar/reference/string field access. The three rewrites touch disjoint
+        // fields, and each mutation preserves per-instruction net stack effects, so
+        // their order does not affect the others' analysis.
         RewriteArrayFieldAccess(methodsToRewrite, arrayPlan);
+        RewriteListFieldAccess(module, api, methodsToRewrite, listPlan);
         RewriteFieldAccess(methodsToRewrite, plan);
 
         // Remove the backing fields only after every call site was rewritten.
@@ -201,18 +232,26 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             woven.DeclaringType.Fields.Remove(woven.Field);
         }
 
-        StampWovenFieldAttributes(module, api, WovenTableRecords(plan.Values, arrayPlan.Values));
+        foreach (WovenListField woven in listPlan.Values)
+        {
+            woven.DeclaringType.Fields.Remove(woven.Field);
+        }
+
+        StampWovenFieldAttributes(
+            module, api, WovenTableRecords(plan.Values, arrayPlan.Values, listPlan.Values));
         return true;
     }
 
     /// <summary>
-    /// The flattened woven-fields metadata records for both the scalar/reference/
-    /// string fields and the dynamic array fields, stamped into the per-type
-    /// <c>[AcaciaWovenFields]</c> table. An array carries no fixed blob slot, so it
-    /// is recorded with offset/size 0 and the dynamic-array tag.
+    /// The flattened woven-fields metadata records for the scalar/reference/string
+    /// fields, the dynamic array fields, and the dynamic list fields, stamped into
+    /// the per-type <c>[AcaciaWovenFields]</c> table. An array or list carries no
+    /// fixed blob slot, so it is recorded with offset/size 0 and its dynamic tag.
     /// </summary>
     private static IEnumerable<WovenTableRecord> WovenTableRecords(
-        IEnumerable<WovenField> scalarFields, IEnumerable<WovenArrayField> arrayFields)
+        IEnumerable<WovenField> scalarFields,
+        IEnumerable<WovenArrayField> arrayFields,
+        IEnumerable<WovenListField> listFields)
     {
         foreach (WovenField woven in scalarFields)
         {
@@ -224,6 +263,12 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         {
             yield return new WovenTableRecord(
                 woven.DeclaringType, woven.Field.Name, 0, 0, WovenArrayTableTag);
+        }
+
+        foreach (WovenListField woven in listFields)
+        {
+            yield return new WovenTableRecord(
+                woven.DeclaringType, woven.Field.Name, 0, 0, WovenListTableTag);
         }
     }
 
@@ -549,6 +594,93 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
                     definition,
                     dynamicField.ElementTag,
                     module.ImportReference(arrayType.ElementType),
+                    isStringElement));
+            }
+        }
+
+        return plan;
+    }
+
+    // ------------------------------------------------------------------
+    // List plan
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Collect the <c>List&lt;T&gt;</c> fields to weave (kind 2 with a woven scalar or
+    /// string element tag). Each becomes a live <c>AcaciaScriptList&lt;T&gt;</c> view
+    /// over native storage; the backing list field is removed and its member calls,
+    /// <c>foreach</c>, and whole-list assignments are rewritten onto the view.
+    /// </summary>
+    private static Dictionary<FieldDefinition, WovenListField> BuildListPlan(
+        WeaveContext context, ModuleDefinition module, List<ManifestType> manifestTypes)
+    {
+        var typesByName = new Dictionary<string, TypeDefinition>(System.StringComparer.Ordinal);
+        foreach (TypeDefinition type in module.GetTypes())
+        {
+            typesByName[type.FullName.Replace('/', '.')] = type;
+        }
+
+        var plan = new Dictionary<FieldDefinition, WovenListField>();
+        foreach (ManifestType manifestType in manifestTypes)
+        {
+            if (!typesByName.TryGetValue(manifestType.FullName, out TypeDefinition? scriptType))
+            {
+                continue;
+            }
+
+            foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields)
+            {
+                if (dynamicField.Kind != DynamicListKind ||
+                    dynamicField.ElementTag > MaxDynamicScalarTag)
+                {
+                    // Not a list, or a reference-element list (tags 17/18) that is not
+                    // yet woven; leave it on the managed sync path.
+                    continue;
+                }
+
+                (TypeDefinition declaring, FieldDefinition definition)? located =
+                    LocateField(scriptType, dynamicField.Name);
+                if (located is null)
+                {
+                    throw new WeaverException(
+                        $"ECS field manifest lists dynamic list field '{dynamicField.Name}' on " +
+                        $"'{manifestType.FullName}', but no such instance field exists on the type or its " +
+                        "base chain. The generated manifest and the compiled assembly are out of step; rebuild.");
+                }
+
+                (TypeDefinition declaring, FieldDefinition definition) = located.Value;
+
+                if (definition.FieldType is not GenericInstanceType listType ||
+                    listType.ElementType.FullName != ListOpenTypeFullName ||
+                    listType.GenericArguments.Count != 1)
+                {
+                    throw new WeaverException(
+                        $"field '{definition.FullName}' is tagged as a dynamic list (kind {DynamicListKind}) " +
+                        $"but its type is '{definition.FieldType.FullName}', not a List<T>. The generated " +
+                        "manifest and the compiled assembly are out of step; rebuild.");
+                }
+
+                if (declaring.Module != module)
+                {
+                    context.Diagnostics.Add(
+                        $"Acacia.Weaver : warning ACACIAWEAVE011 : script '{manifestType.FullName}' inherits " +
+                        $"serialized list field '{dynamicField.Name}' from '{declaring.FullName}' in another " +
+                        "assembly; cross-assembly inherited field weaving is not yet supported, so this " +
+                        "field is not re-woven.");
+                    continue;
+                }
+
+                if (plan.ContainsKey(definition))
+                {
+                    continue;
+                }
+
+                bool isStringElement = dynamicField.ElementTag == DynamicStringTypeTag;
+                plan.Add(definition, new WovenListField(
+                    declaring,
+                    definition,
+                    dynamicField.ElementTag,
+                    module.ImportReference(listType.GenericArguments[0]),
                     isStringElement));
             }
         }
@@ -986,6 +1118,139 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     }
 
     // ------------------------------------------------------------------
+    // List shim-getter + set-all synthesis
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Synthesize the per-field members a woven <c>List&lt;T&gt;</c>'s rewritten call
+    /// sites target: a lazily-bound cache field holding the live
+    /// <c>AcaciaScriptList&lt;T&gt;</c> view, a shim getter each rewritten
+    /// <c>ldfld</c> becomes a call to, and a whole-list set-all forwarder for
+    /// <c>field = new List&lt;T&gt;{ ... }</c>/<c>field = null</c>. The getter caches
+    /// the view on the instance so a hot loop that reads the field repeatedly does
+    /// not allocate a fresh shim each time; a fresh managed instance (hot reload,
+    /// clone) starts with a null cache and re-binds.
+    /// </summary>
+    private static void CreateListForwarders(ModuleDefinition module, WeaveApi api, WovenListField woven)
+    {
+        FieldDefinition field = woven.Field;
+        MethodAttributes visibility = AccessorVisibility(field);
+        GenericInstanceType shimType = MakeClosedType(module, api.AcaciaScriptListDef, woven.ElementType);
+
+        var cache = new FieldDefinition(
+            $"<{field.Name}>k__ListShimCache", FieldAttributes.Private, shimType);
+        woven.DeclaringType.Fields.Add(cache);
+        woven.ShimCache = cache;
+
+        var getter = new MethodDefinition(
+            $"<{field.Name}>k__ListShim",
+            visibility | MethodAttributes.HideBySig,
+            shimType);
+        EmitListShimGetterBody(module, api, getter, woven, cache);
+        woven.DeclaringType.Methods.Add(getter);
+        woven.ShimGetter = getter;
+
+        var setAll = new MethodDefinition(
+            $"<{field.Name}>k__ListSetAll",
+            visibility | MethodAttributes.HideBySig,
+            module.TypeSystem.Void);
+        setAll.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, field.FieldType));
+        EmitListSetAllBody(module, api, setAll, woven);
+        woven.DeclaringType.Methods.Add(setAll);
+        woven.SetAll = setAll;
+    }
+
+    private static void EmitListShimGetterBody(
+        ModuleDefinition module, WeaveApi api, MethodDefinition getter, WovenListField woven, FieldDefinition cache)
+    {
+        // if (this.<cache> is null) this.<cache> = this.CreateListShim<T>(name, tag, isString);
+        // return this.<cache>;
+        var create = new GenericInstanceMethod(api.CreateListShim);
+        create.GenericArguments.Add(woven.ElementType);
+
+        ILProcessor il = getter.Body.GetILProcessor();
+        var reload = Instruction.Create(OpCodes.Ldarg_0);
+        il.Append(Instruction.Create(OpCodes.Ldarg_0));
+        il.Append(Instruction.Create(OpCodes.Ldfld, cache));
+        il.Append(Instruction.Create(OpCodes.Brtrue_S, reload));
+        il.Append(Instruction.Create(OpCodes.Ldarg_0));   // stfld target
+        il.Append(Instruction.Create(OpCodes.Ldarg_0));   // CreateListShim receiver
+        il.Append(Instruction.Create(OpCodes.Ldstr, woven.Field.Name));
+        il.Append(Instruction.Create(OpCodes.Ldc_I4, (int)woven.ElementTag));
+        il.Append(Instruction.Create(OpCodes.Ldc_I4, woven.IsStringElement ? 1 : 0));
+        il.Append(Instruction.Create(OpCodes.Call, create));
+        il.Append(Instruction.Create(OpCodes.Stfld, cache));
+        il.Append(reload);
+        il.Append(Instruction.Create(OpCodes.Ldfld, cache));
+        il.Append(Instruction.Create(OpCodes.Ret));
+    }
+
+    private static void EmitListSetAllBody(
+        ModuleDefinition module, WeaveApi api, MethodDefinition setAll, WovenListField woven)
+    {
+        ILProcessor il = setAll.Body.GetILProcessor();
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldstr, woven.Field.Name);
+        if (woven.IsStringElement)
+        {
+            il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Call, api.WriteWholeListStrings);
+        }
+        else
+        {
+            il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
+            il.Emit(OpCodes.Ldarg_1);
+            var write = new GenericInstanceMethod(api.WriteWholeListValue);
+            write.GenericArguments.Add(woven.ElementType);
+            il.Emit(OpCodes.Call, write);
+        }
+
+        il.Emit(OpCodes.Ret);
+    }
+
+    /// <summary>
+    /// A <see cref="MethodReference"/> to a member of a generic type instantiated at
+    /// <paramref name="elementType"/> — the shim's <c>AcaciaScriptList&lt;T&gt;</c>
+    /// and nested <c>Enumerator</c> members. The member's return/parameter types keep
+    /// the open type's generic parameters, which Cecil resolves against the closed
+    /// declaring type when the reference is written.
+    /// </summary>
+    private static MethodReference MakeMemberRef(
+        ModuleDefinition module, MethodDefinition memberDefinition, TypeReference elementType)
+    {
+        MethodReference imported = module.ImportReference(memberDefinition);
+        var closed = new GenericInstanceType(imported.DeclaringType);
+        closed.GenericArguments.Add(elementType);
+
+        var reference = new MethodReference(imported.Name, imported.ReturnType, closed)
+        {
+            HasThis = imported.HasThis,
+            ExplicitThis = imported.ExplicitThis,
+            CallingConvention = imported.CallingConvention,
+        };
+        foreach (ParameterDefinition parameter in imported.Parameters)
+        {
+            reference.Parameters.Add(new ParameterDefinition(parameter.ParameterType));
+        }
+
+        foreach (GenericParameter generic in imported.GenericParameters)
+        {
+            reference.GenericParameters.Add(new GenericParameter(generic.Name, reference));
+        }
+
+        return reference;
+    }
+
+    /// <summary>A closed <c>GenericInstanceType</c> of a generic type at one element type.</summary>
+    private static GenericInstanceType MakeClosedType(
+        ModuleDefinition module, TypeDefinition typeDefinition, TypeReference elementType)
+    {
+        var closed = new GenericInstanceType(module.ImportReference(typeDefinition));
+        closed.GenericArguments.Add(elementType);
+        return closed;
+    }
+
+    // ------------------------------------------------------------------
     // Call-site rewrite
     // ------------------------------------------------------------------
 
@@ -1272,6 +1537,496 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         => $"  {woven.DeclaringType.FullName}.{woven.Field.Name} (array): {reason} in " +
            $"{method.FullName} at IL_{at.Offset:x4}";
 
+    // ------------------------------------------------------------------
+    // List call-site rewrite (shim getter + member/foreach redirect)
+    // ------------------------------------------------------------------
+
+    /// <summary>How a woven <c>List&lt;T&gt;</c> load's single consumer is handled.</summary>
+    private enum ListConsumerKind
+    {
+        /// <summary>A concrete <c>List&lt;T&gt;</c> member call redirected to the live view.</summary>
+        Member,
+
+        /// <summary>A <c>foreach</c>: the struct-enumerator call, local, and members retyped.</summary>
+        Foreach,
+
+        /// <summary>Use as an interface the live view implements (LINQ, <c>IList&lt;T&gt;</c>, …): left as-is.</summary>
+        Escape,
+
+        /// <summary>A shape the live view cannot weave: a loud, actionable diagnostic.</summary>
+        Diagnostic,
+    }
+
+    private readonly struct ListConsumer
+    {
+        private ListConsumer(
+            ListConsumerKind kind, Instruction? consumer, MethodReference? target,
+            VariableDefinition? enumeratorLocal, string? diagnostic)
+        {
+            Kind = kind;
+            Consumer = consumer;
+            Target = target;
+            EnumeratorLocal = enumeratorLocal;
+            Diagnostic = diagnostic;
+        }
+
+        public ListConsumerKind Kind { get; }
+        public Instruction? Consumer { get; }
+        public MethodReference? Target { get; }
+        public VariableDefinition? EnumeratorLocal { get; }
+        public string? Diagnostic { get; }
+
+        public static ListConsumer Member(Instruction consumer, MethodReference target)
+            => new(ListConsumerKind.Member, consumer, target, null, null);
+
+        public static ListConsumer Foreach(Instruction consumer, MethodReference target, VariableDefinition local)
+            => new(ListConsumerKind.Foreach, consumer, target, local, null);
+
+        public static ListConsumer Escape()
+            => new(ListConsumerKind.Escape, null, null, null, null);
+
+        public static ListConsumer Diag(string reason)
+            => new(ListConsumerKind.Diagnostic, null, null, null, reason);
+    }
+
+    /// <summary>
+    /// Rewrite every woven <c>List&lt;T&gt;</c> field's access onto the live
+    /// <c>AcaciaScriptList&lt;T&gt;</c> view. Each <c>ldfld</c> becomes a call to the
+    /// per-field shim getter; the single instruction that consumes the pushed
+    /// reference — found by simulating the stack forward from the load — decides the
+    /// rest: a concrete <c>List&lt;T&gt;</c> member call has its token redirected to
+    /// the identically-signatured view member; a <c>foreach</c> also retypes the
+    /// struct-enumerator local and redirects its members; use as any interface the
+    /// view implements (LINQ over <c>IEnumerable&lt;T&gt;</c>, an <c>IList&lt;T&gt;</c>
+    /// sink) is left untouched because the view <em>is</em> that interface. A
+    /// whole-list <c>stfld</c> becomes the set-all forwarder (or is dropped in a
+    /// constructor, like a field initializer). An unsupported member, a hand-off to a
+    /// concrete <c>List&lt;T&gt;</c> sink, or an <c>ldflda</c> is a loud, actionable
+    /// error naming the type, field, method, and IL offset.
+    /// </summary>
+    private static void RewriteListFieldAccess(
+        ModuleDefinition module, WeaveApi api,
+        List<MethodDefinition> methods, Dictionary<FieldDefinition, WovenListField> listPlan)
+    {
+        if (listPlan.Count == 0)
+        {
+            return;
+        }
+
+        var diagnostics = new List<string>();
+
+        foreach (MethodDefinition method in methods)
+        {
+            bool isConstructor = method.IsConstructor && !method.IsStatic;
+            ILProcessor il = method.Body.GetILProcessor();
+
+            var ldfldRewrites = new List<(Instruction Ldfld, MethodReference ShimGetter)>();
+            var callRedirects = new List<(Instruction Consumer, MethodReference Target)>();
+            var foreachLoops = new List<(VariableDefinition Local, WovenListField Woven)>();
+            var setAlls = new List<(Instruction Stfld, MethodReference Target)>();
+            var ctorDrops = new List<Instruction>();
+
+            foreach (Instruction instruction in method.Body.Instructions.ToArray())
+            {
+                if (instruction.Operand is not FieldReference fieldReference)
+                {
+                    continue;
+                }
+
+                FieldDefinition? definition = fieldReference.Resolve();
+                if (definition is null || !listPlan.TryGetValue(definition, out WovenListField? woven))
+                {
+                    continue;
+                }
+
+                if (instruction.OpCode == OpCodes.Ldfld)
+                {
+                    ListConsumer result = FindListConsumer(module, api, method, instruction, woven);
+                    switch (result.Kind)
+                    {
+                        case ListConsumerKind.Member:
+                            ldfldRewrites.Add((instruction, woven.ShimGetter));
+                            callRedirects.Add((result.Consumer!, result.Target!));
+                            break;
+                        case ListConsumerKind.Foreach:
+                            ldfldRewrites.Add((instruction, woven.ShimGetter));
+                            callRedirects.Add((result.Consumer!, result.Target!));
+                            foreachLoops.Add((result.EnumeratorLocal!, woven));
+                            break;
+                        case ListConsumerKind.Escape:
+                            ldfldRewrites.Add((instruction, woven.ShimGetter));
+                            break;
+                        default:
+                            diagnostics.Add(ListDiag(woven, method, instruction, result.Diagnostic!));
+                            break;
+                    }
+                }
+                else if (instruction.OpCode == OpCodes.Stfld)
+                {
+                    if (isConstructor)
+                    {
+                        ctorDrops.Add(instruction);
+                    }
+                    else
+                    {
+                        setAlls.Add((instruction, woven.SetAll));
+                    }
+                }
+                else if (instruction.OpCode == OpCodes.Ldflda)
+                {
+                    diagnostics.Add(ListDiag(
+                        woven, method, instruction, "the list field is taken by managed address (ldflda)"));
+                }
+            }
+
+            // Apply after collecting. The operand/opcode swaps preserve per-instruction
+            // net stack effects; only the constructor drop inserts (a trailing Pop),
+            // which is safe once collection over the pristine stream is done.
+            foreach ((Instruction ldfld, MethodReference shimGetter) in ldfldRewrites)
+            {
+                ldfld.OpCode = OpCodes.Call;
+                ldfld.Operand = shimGetter;
+            }
+
+            foreach ((Instruction consumer, MethodReference target) in callRedirects)
+            {
+                consumer.Operand = target;
+            }
+
+            foreach ((VariableDefinition local, WovenListField woven) in foreachLoops)
+            {
+                RedirectForeachEnumerator(module, api, method, local, woven);
+            }
+
+            foreach ((Instruction stfld, MethodReference target) in setAlls)
+            {
+                stfld.OpCode = OpCodes.Call;
+                stfld.Operand = target;
+            }
+
+            foreach (Instruction stfld in ctorDrops)
+            {
+                stfld.OpCode = OpCodes.Pop;
+                stfld.Operand = null;
+                il.InsertAfter(stfld, il.Create(OpCodes.Pop));
+            }
+        }
+
+        if (diagnostics.Count > 0)
+        {
+            throw new WeaverException(
+                "a woven serialized List<T> field is used in a shape the live-view rewrite cannot weave. The " +
+                "supported surface is the indexer, Count, Add, Insert, Remove, RemoveAt, Clear, Contains, " +
+                "IndexOf, CopyTo, ToArray, AddRange, foreach, whole-list assignment (list = new List<T>{ ... } " +
+                "or list = null), and use as any interface List<T> implements (IEnumerable<T>/IList<T>/… — so " +
+                "LINQ works). To hand the list to code that needs a concrete List<T>, pass list.ToList() for an " +
+                "independent copy. Sites:\n" +
+                string.Join("\n", diagnostics));
+        }
+    }
+
+    /// <summary>
+    /// Walk forward from a <c>ldfld list</c> to the single instruction that consumes
+    /// the pushed reference, simulating stack depth. Unlike the array fusion the
+    /// pushed value survives the rewrite (it becomes a shim), so the walk tolerates
+    /// control flow in the argument region: it follows unconditional branches and
+    /// falls through conditional ones (ECMA guarantees a consistent stack depth at
+    /// every merge), which is what lets a cached-lambda argument — the shape LINQ
+    /// emits — reach its call. Returns how the consumer is handled.
+    /// </summary>
+    private static ListConsumer FindListConsumer(
+        ModuleDefinition module, WeaveApi api, MethodDefinition method, Instruction ldfld, WovenListField woven)
+    {
+        const int guardDepth = 1;
+        int depth = guardDepth;
+        var visited = new HashSet<Instruction>();
+
+        for (Instruction? cur = ldfld.Next; cur is not null;)
+        {
+            if (!visited.Add(cur))
+            {
+                return ListConsumer.Diag("the list reference flows through a cycle before it is consumed");
+            }
+
+            if (cur.OpCode.Code is Code.Leave or Code.Leave_S)
+            {
+                return ListConsumer.Diag("the list reference is live across a protected-region exit (leave)");
+            }
+
+            (int pops, int pushes) = StackDelta(cur);
+            if (pops == PopAllSentinel)
+            {
+                return ListConsumer.Diag("the list reference is cleared by a stack-emptying instruction");
+            }
+
+            if (depth - pops < guardDepth)
+            {
+                return ClassifyListConsumer(module, api, method, cur, depth, pops, woven);
+            }
+
+            depth += pushes - pops;
+
+            if (cur.OpCode.FlowControl == FlowControl.Branch)
+            {
+                // Unconditional branch: its fall-through is dead code, so follow the
+                // target (a ternary/short-circuit argument reconverges there).
+                cur = cur.Operand as Instruction;
+                continue;
+            }
+
+            if (cur.OpCode.FlowControl is FlowControl.Return or FlowControl.Throw)
+            {
+                // A terminal that did not consume the list (it is still live): the
+                // straight-line value never reaches an access.
+                return ListConsumer.Diag("the list reference reaches a return or throw without being consumed");
+            }
+
+            cur = cur.Next;
+        }
+
+        return ListConsumer.Diag("the list reference is never consumed by a member, foreach, or assignment");
+    }
+
+    /// <summary>
+    /// Classify the instruction that consumes a woven list reference: a concrete
+    /// <c>List&lt;T&gt;</c> member call (redirected, or a diagnostic if unsupported), a
+    /// <c>foreach</c>, use through an interface the view implements or an argument the
+    /// view satisfies (left as-is), or a concrete-<c>List&lt;T&gt;</c> hand-off/other
+    /// escape (a diagnostic).
+    /// </summary>
+    private static ListConsumer ClassifyListConsumer(
+        ModuleDefinition module, WeaveApi api, MethodDefinition method,
+        Instruction cur, int depth, int pops, WovenListField woven)
+    {
+        if (cur.OpCode == OpCodes.Call || cur.OpCode == OpCodes.Callvirt || cur.OpCode == OpCodes.Newobj)
+        {
+            if (cur.Operand is not MethodReference called)
+            {
+                return ListConsumer.Diag("the list is consumed by a call with no method operand");
+            }
+
+            bool isInstanceCall = called.HasThis && cur.OpCode != OpCodes.Newobj;
+            int listIndexFromBottom = pops - depth; // 0 = the deepest popped value.
+
+            if (isInstanceCall && listIndexFromBottom == 0)
+            {
+                // The list is the call receiver.
+                TypeDefinition? declaring = called.DeclaringType?.Resolve();
+                if (declaring is not null && declaring.FullName == ListOpenTypeFullName)
+                {
+                    if (called.Name == "GetEnumerator" && called.Parameters.Count == 0)
+                    {
+                        return TryForeachConsumer(module, api, method, cur, woven);
+                    }
+
+                    MethodDefinition? shimMember = FindShimMember(api, called);
+                    if (shimMember is null)
+                    {
+                        return ListConsumer.Diag(
+                            $"the List<T> member '{called.Name}' has no live-view equivalent");
+                    }
+
+                    return ListConsumer.Member(cur, MakeMemberRef(module, shimMember, woven.ElementType));
+                }
+
+                if (declaring is not null &&
+                    (declaring.FullName == ObjectFullName || api.ShimInterfaceClosure.Contains(declaring.FullName)))
+                {
+                    // A call through System.Object or an interface the view implements.
+                    return ListConsumer.Escape();
+                }
+
+                return ListConsumer.Diag(
+                    $"the list is the receiver of '{called.DeclaringType?.FullName}::{called.Name}', " +
+                    "which the live view does not implement");
+            }
+
+            // The list is an argument to the call.
+            int parameterIndex = listIndexFromBottom - (isInstanceCall ? 1 : 0);
+            if (parameterIndex < 0 || parameterIndex >= called.Parameters.Count)
+            {
+                return ListConsumer.Diag("the list argument position could not be resolved");
+            }
+
+            return IsShimAssignable(api, called.Parameters[parameterIndex].ParameterType)
+                ? ListConsumer.Escape()
+                : ListConsumer.Diag(
+                    $"the list is passed to '{called.DeclaringType?.FullName}::{called.Name}' as a concrete " +
+                    "List<T> parameter");
+        }
+
+        TypeReference? sink = SinkTargetType(method, cur);
+        if (sink is not null)
+        {
+            return IsShimAssignable(api, sink)
+                ? ListConsumer.Escape()
+                : ListConsumer.Diag("the list is stored into a concrete List<T> slot");
+        }
+
+        return ListConsumer.Diag("the list escapes to an operation the live view cannot satisfy");
+    }
+
+    /// <summary>
+    /// Confirm a <c>foreach</c> shape — the struct enumerator stored straight into a
+    /// local — and return the retargeted <c>GetEnumerator</c> call plus the local to
+    /// retype. A non-struct enumerator (an <c>IEnumerator&lt;T&gt;</c> local) is a
+    /// diagnostic: the view cannot retype it in place.
+    /// </summary>
+    private static ListConsumer TryForeachConsumer(
+        ModuleDefinition module, WeaveApi api, MethodDefinition method, Instruction getEnumerator, WovenListField woven)
+    {
+        Instruction? store = getEnumerator.Next;
+        while (store is not null && store.OpCode == OpCodes.Nop)
+        {
+            store = store.Next;
+        }
+
+        VariableDefinition? local = store is null ? null : StoreLocal(method, store);
+        if (local is null)
+        {
+            return ListConsumer.Diag("a foreach over the list does not store its enumerator in a local");
+        }
+
+        TypeDefinition? localType = local.VariableType.Resolve();
+        if (localType is null || localType.FullName != ListEnumeratorFullName)
+        {
+            return ListConsumer.Diag("a foreach over the list uses a non-struct enumerator the view cannot retype");
+        }
+
+        return ListConsumer.Foreach(
+            getEnumerator, MakeMemberRef(module, api.ListGetEnumerator, woven.ElementType), local);
+    }
+
+    /// <summary>
+    /// Retype a <c>foreach</c> enumerator local to the view's struct enumerator and
+    /// redirect every member access on it — <c>get_Current</c>, <c>MoveNext</c>,
+    /// <c>Dispose</c>, <c>Reset</c>, and the <c>constrained.</c> prefix the finally's
+    /// <c>IDisposable.Dispose</c> carries — to the view's identically-named members.
+    /// Keyed on the specific local so an unrelated <c>List&lt;T&gt;.Enumerator</c> in
+    /// the same method is left alone.
+    /// </summary>
+    private static void RedirectForeachEnumerator(
+        ModuleDefinition module, WeaveApi api, MethodDefinition method, VariableDefinition local, WovenListField woven)
+    {
+        GenericInstanceType closedEnumerator = MakeClosedType(module, api.AcaciaScriptListEnumeratorDef, woven.ElementType);
+        local.VariableType = closedEnumerator;
+
+        foreach (Instruction instruction in method.Body.Instructions)
+        {
+            if ((instruction.OpCode == OpCodes.Call || instruction.OpCode == OpCodes.Callvirt) &&
+                instruction.Operand is MethodReference called &&
+                called.DeclaringType?.Resolve()?.FullName == ListEnumeratorFullName &&
+                instruction.Previous is Instruction receiver && LoadsLocalAddress(receiver, local))
+            {
+                MethodDefinition? shimMember = api.AcaciaScriptListEnumeratorDef.Methods.FirstOrDefault(
+                    m => !m.IsStatic && m.Name == called.Name && m.Parameters.Count == called.Parameters.Count);
+                if (shimMember is null)
+                {
+                    throw new WeaverException(
+                        $"the foreach enumerator member '{called.Name}' has no live-view equivalent in " +
+                        $"{method.FullName}; the List<T> live view cannot weave this loop.");
+                }
+
+                instruction.Operand = MakeMemberRef(module, shimMember, woven.ElementType);
+            }
+            else if (instruction.OpCode == OpCodes.Constrained &&
+                     instruction.Operand is TypeReference constrained &&
+                     constrained.Resolve()?.FullName == ListEnumeratorFullName &&
+                     instruction.Previous is Instruction address && LoadsLocalAddress(address, local))
+            {
+                instruction.Operand = closedEnumerator;
+            }
+        }
+    }
+
+    /// <summary>The view member matching a concrete <c>List&lt;T&gt;</c> member by name and arity.</summary>
+    private static MethodDefinition? FindShimMember(WeaveApi api, MethodReference called)
+        => api.AcaciaScriptListDef.Methods.FirstOrDefault(
+            m => !m.IsStatic && m.Name == called.Name && m.Parameters.Count == called.Parameters.Count);
+
+    /// <summary>
+    /// True when the live view is assignable to <paramref name="target"/>: it is
+    /// <see cref="object"/> or an interface the view implements (which is exactly the
+    /// interfaces <c>List&lt;T&gt;</c> implements). A concrete <c>List&lt;T&gt;</c>
+    /// target is not assignable — the caller demands a real list.
+    /// </summary>
+    private static bool IsShimAssignable(WeaveApi api, TypeReference target)
+    {
+        TypeDefinition? resolved = target.Resolve();
+        if (resolved is null)
+        {
+            return false;
+        }
+
+        if (resolved.FullName == ObjectFullName)
+        {
+            return true;
+        }
+
+        if (resolved.FullName == ListOpenTypeFullName)
+        {
+            return false;
+        }
+
+        return resolved.IsInterface && api.ShimInterfaceClosure.Contains(resolved.FullName);
+    }
+
+    /// <summary>The slot type a non-call consumer stores the list into, or null.</summary>
+    private static TypeReference? SinkTargetType(MethodDefinition method, Instruction instruction)
+    {
+        switch (instruction.OpCode.Code)
+        {
+            case Code.Stloc_0:
+            case Code.Stloc_1:
+            case Code.Stloc_2:
+            case Code.Stloc_3:
+            case Code.Stloc_S:
+            case Code.Stloc:
+                return StoreLocal(method, instruction)?.VariableType;
+            case Code.Starg_S:
+            case Code.Starg:
+                return (instruction.Operand as ParameterReference)?.ParameterType;
+            case Code.Stfld:
+            case Code.Stsfld:
+                return (instruction.Operand as FieldReference)?.FieldType;
+            case Code.Ret:
+                return method.ReturnType.MetadataType == MetadataType.Void ? null : method.ReturnType;
+            default:
+                return null;
+        }
+    }
+
+    private static VariableDefinition? StoreLocal(MethodDefinition method, Instruction instruction)
+    {
+        switch (instruction.OpCode.Code)
+        {
+            case Code.Stloc_0:
+                return VariableAt(method, 0);
+            case Code.Stloc_1:
+                return VariableAt(method, 1);
+            case Code.Stloc_2:
+                return VariableAt(method, 2);
+            case Code.Stloc_3:
+                return VariableAt(method, 3);
+            case Code.Stloc_S:
+            case Code.Stloc:
+                return instruction.Operand as VariableDefinition;
+            default:
+                return null;
+        }
+    }
+
+    private static VariableDefinition? VariableAt(MethodDefinition method, int index)
+        => index < method.Body.Variables.Count ? method.Body.Variables[index] : null;
+
+    private static bool LoadsLocalAddress(Instruction instruction, VariableDefinition local)
+        => (instruction.OpCode.Code is Code.Ldloca or Code.Ldloca_S) &&
+           ReferenceEquals(instruction.Operand, local);
+
+    private static string ListDiag(WovenListField woven, MethodDefinition method, Instruction at, string reason)
+        => $"  {woven.DeclaringType.FullName}.{woven.Field.Name} (List): {reason} in " +
+           $"{method.FullName} at IL_{at.Offset:x4}";
+
     private static HashSet<Instruction> CollectBranchTargets(MethodDefinition method)
     {
         var targets = new HashSet<Instruction>();
@@ -1510,6 +2265,41 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         public MethodDefinition SetAll { get; set; } = null!;
     }
 
+    /// <summary>
+    /// A woven <c>List&lt;T&gt;</c> field: the removed backing list field plus the
+    /// per-instance shim cache, the lazily-binding shim getter each <c>ldfld</c> now
+    /// calls, and the whole-list set-all forwarder a field assignment now calls.
+    /// </summary>
+    private sealed class WovenListField
+    {
+        public WovenListField(
+            TypeDefinition declaringType, FieldDefinition field, byte elementTag,
+            TypeReference elementType, bool isStringElement)
+        {
+            DeclaringType = declaringType;
+            Field = field;
+            ElementTag = elementTag;
+            ElementType = elementType;
+            IsStringElement = isStringElement;
+        }
+
+        public TypeDefinition DeclaringType { get; }
+        public FieldDefinition Field { get; }
+
+        /// <summary>The dynamic tag of one element (0..12 value, 13 string, 14..16 scalars).</summary>
+        public byte ElementTag { get; }
+
+        /// <summary>The imported element type; the generic argument of the view and its members.</summary>
+        public TypeReference ElementType { get; }
+
+        /// <summary>Whether the element is a string (routed through the string element path).</summary>
+        public bool IsStringElement { get; }
+
+        public FieldDefinition ShimCache { get; set; } = null!;
+        public MethodDefinition ShimGetter { get; set; } = null!;
+        public MethodDefinition SetAll { get; set; } = null!;
+    }
+
     private sealed class WovenField
     {
         public WovenField(
@@ -1636,6 +2426,23 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             WriteArrayElementString = ResolveScriptMethod(module, "WriteArrayElementString");
             WriteArrayValue = ResolveScriptMethod(module, "WriteArrayValue");
             WriteArrayStringValue = ResolveScriptMethod(module, "WriteArrayStringValue");
+
+            // The woven List<T> live view (AcaciaScriptList`1) and the AcaciaScript
+            // helpers its shim getters and set-all forwarders call. The view type
+            // definition drives member lookup, the interface closure, and the nested
+            // struct enumerator; a weave with no list fields never emits a call.
+            CreateListShim = ResolveScriptMethod(module, "CreateListShim");
+            WriteWholeListValue = ResolveScriptMethod(module, "WriteWholeListValue");
+            WriteWholeListStrings = ResolveScriptMethod(module, "WriteWholeListStrings");
+            TypeDefinition listViewDef = ResolveEngineType(module, AcaciaScriptListOpenTypeName, out _);
+            AcaciaScriptListDef = listViewDef;
+            AcaciaScriptListEnumeratorDef = listViewDef.NestedTypes.First(t => t.Name == "Enumerator");
+            ListGetEnumerator = listViewDef.Methods.First(
+                m => m.Name == "GetEnumerator" && !m.IsStatic && m.Parameters.Count == 0);
+
+            var closure = new HashSet<string>(System.StringComparer.Ordinal);
+            CollectInterfaceClosure(listViewDef, closure);
+            ShimInterfaceClosure = closure;
         }
 
         public MethodReference GetBlobSpan { get; }
@@ -1660,6 +2467,38 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         public MethodReference WriteArrayElementString { get; }
         public MethodReference WriteArrayValue { get; }
         public MethodReference WriteArrayStringValue { get; }
+        public MethodReference CreateListShim { get; }
+        public MethodReference WriteWholeListValue { get; }
+        public MethodReference WriteWholeListStrings { get; }
+
+        /// <summary>The open <c>AcaciaScriptList`1</c> view definition (member lookup source).</summary>
+        public TypeDefinition AcaciaScriptListDef { get; }
+
+        /// <summary>The nested <c>AcaciaScriptList`1/Enumerator</c> struct definition.</summary>
+        public TypeDefinition AcaciaScriptListEnumeratorDef { get; }
+
+        /// <summary>The view's public struct-returning <c>GetEnumerator</c> a foreach binds to.</summary>
+        public MethodDefinition ListGetEnumerator { get; }
+
+        /// <summary>
+        /// The full names of every interface the view implements (its interface
+        /// closure) — used to decide whether a list use is a live-view-satisfiable
+        /// interface escape (LINQ, an <c>IList&lt;T&gt;</c> sink) or a concrete
+        /// <c>List&lt;T&gt;</c> hand-off that needs a diagnostic.
+        /// </summary>
+        public HashSet<string> ShimInterfaceClosure { get; }
+
+        private static void CollectInterfaceClosure(TypeDefinition type, HashSet<string> closure)
+        {
+            foreach (InterfaceImplementation implementation in type.Interfaces)
+            {
+                TypeDefinition? resolved = implementation.InterfaceType.Resolve();
+                if (resolved is not null && closure.Add(resolved.FullName))
+                {
+                    CollectInterfaceClosure(resolved, closure);
+                }
+            }
+        }
 
         private static MethodReference ResolveGetBlobSpan(ModuleDefinition module)
             => ResolveScriptMethod(module, GetBlobSpanMethodName);

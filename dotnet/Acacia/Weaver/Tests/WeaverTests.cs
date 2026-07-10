@@ -1637,6 +1637,461 @@ public sealed class WeaverTests
         return dll;
     }
 
+    // ------------------------------------------------------------------
+    // Tier 4 — List<T> field is rewritten onto the live AcaciaScriptList<T>
+    // view (member redirect, foreach retype, interface/LINQ escape, whole-list
+    // assignment → set-all, loud diagnostics for the unweavable shapes)
+    // ------------------------------------------------------------------
+
+    private const string ListScriptFqn = "Acacia.Weaver.TestFixtures.SynthesizedListScript";
+
+    private enum ListFixtureFlaw
+    {
+        None,
+        UnsupportedMember,
+        ConcreteSink,
+        Ldflda,
+    }
+
+    /// A call/newobj whose receiver-or-return type is the concrete BCL
+    /// <c>List&lt;T&gt;</c> or its struct enumerator — none may survive the weave.
+    private static bool CallTargetsList(Instruction instruction) =>
+        (instruction.OpCode == OpCodes.Call || instruction.OpCode == OpCodes.Callvirt ||
+         instruction.OpCode == OpCodes.Newobj) &&
+        instruction.Operand is MethodReference reference &&
+        reference.DeclaringType?.Resolve()?.FullName is
+            "System.Collections.Generic.List`1" or "System.Collections.Generic.List`1/Enumerator";
+
+    [Fact]
+    public void Tier4_weave_rewrites_value_list_field_to_live_view()
+    {
+        var dll = BuildTier4ListFixtureAssembly(ListFixtureFlaw.None, stringElement: false);
+        var result = Weaver.Run(new WeaveOptions(dll, ReferencePaths));
+        Assert.Contains("tier1-field-weave", result.AppliedPasses);
+
+        using var woven = AssemblyDefinition.ReadAssembly(dll);
+        var type = woven.MainModule.GetType(ListScriptFqn);
+
+        // The list field is gone and, like an array, no same-named property replaced
+        // it: access is redirected onto the live view in place.
+        Assert.DoesNotContain(type.Fields, f => f.Name == "Values");
+        Assert.DoesNotContain(type.Properties, p => p.Name == "Values");
+
+        // The per-field shim getter + set-all forwarder + instance shim cache.
+        var getter = Assert.Single(type.Methods, m => m.Name == "<Values>k__ListShim");
+        var setAll = Assert.Single(type.Methods, m => m.Name == "<Values>k__ListSetAll");
+        Assert.Single(type.Fields, f => f.Name == "<Values>k__ListShimCache");
+
+        // The getter lazily binds the view via CreateListShim; the set-all forwarder
+        // routes a whole-list assignment through the fixed-width value helper.
+        Assert.Equal(1, CountCalls(getter.Body.Instructions, "CreateListShim"));
+        Assert.Equal(1, CountCalls(setAll.Body.Instructions, "WriteWholeListValue"));
+        Assert.Equal(0, CountCalls(setAll.Body.Instructions, "WriteWholeListStrings"));
+
+        // Tick's seven member sites: every ldfld became a shim-getter call, every
+        // List<T> member call was redirected to the identically-named view member, and
+        // no managed list materialization or List<T> call survives.
+        var tick = type.Methods.Single(m => m.Name == "Tick");
+        Assert.DoesNotContain(tick.Body.Instructions, i => i.OpCode == OpCodes.Ldfld);
+        Assert.DoesNotContain(tick.Body.Instructions, CallTargetsList);
+        Assert.Equal(7, CountCalls(tick.Body.Instructions, "<Values>k__ListShim"));
+        foreach (var member in new[]
+                     { "Add", "get_Count", "get_Item", "set_Item", "Contains", "Clear", "ToArray" })
+        {
+            Assert.Equal(1, CountCalls(tick.Body.Instructions, member));
+        }
+
+        // foreach: the GetEnumerator call is redirected, the struct-enumerator local is
+        // retyped to the view's enumerator, and no List<T>(/Enumerator) call remains.
+        var loop = type.Methods.Single(m => m.Name == "Loop");
+        Assert.DoesNotContain(loop.Body.Instructions, i => i.OpCode == OpCodes.Ldfld);
+        Assert.DoesNotContain(loop.Body.Instructions, CallTargetsList);
+        Assert.Equal(1, CountCalls(loop.Body.Instructions, "<Values>k__ListShim"));
+        Assert.Contains(loop.Body.Variables, v =>
+            v.VariableType.Resolve()?.FullName == "Acacia.Engine.AcaciaScriptList`1/Enumerator");
+
+        // A whole-list assignment (`Values = new List<int>()`) and a null assignment
+        // both become set-all forwarder calls, not stfld.
+        var replace = type.Methods.Single(m => m.Name == "Replace");
+        Assert.DoesNotContain(replace.Body.Instructions, i => i.OpCode == OpCodes.Stfld);
+        Assert.Equal(1, CountCalls(replace.Body.Instructions, "<Values>k__ListSetAll"));
+        var setNull = type.Methods.Single(m => m.Name == "SetNull");
+        Assert.DoesNotContain(setNull.Body.Instructions, i => i.OpCode == OpCodes.Stfld);
+        Assert.Equal(1, CountCalls(setNull.Body.Instructions, "<Values>k__ListSetAll"));
+
+        // Used through an IEnumerable<T> sink the list stays a live view: the ldfld
+        // became a shim getter and the sink call was left untouched (no copy).
+        var escape = type.Methods.Single(m => m.Name == "Escape");
+        Assert.DoesNotContain(escape.Body.Instructions, i => i.OpCode == OpCodes.Ldfld);
+        Assert.Equal(1, CountCalls(escape.Body.Instructions, "<Values>k__ListShim"));
+        Assert.Equal(1, CountCalls(escape.Body.Instructions, "Consume"));
+
+        // The constructor's field-initializer store was dropped: native storage is
+        // authoritative and unattached during construction.
+        var ctor = type.Methods.Single(m => m.IsConstructor && !m.IsStatic);
+        Assert.DoesNotContain(ctor.Body.Instructions, i => i.OpCode == OpCodes.Stfld);
+
+        // A dynamic list has no fixed blob slot, so its woven-table record is
+        // name:0:0:20 (offset 0, size 0, dynamic-list tag 20).
+        var attribute = Assert.Single(
+            type.CustomAttributes,
+            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        Assert.Equal("Values:0:0:20", (string)attribute.ConstructorArguments[0].Value);
+    }
+
+    [Fact]
+    public void Tier4_weave_rewrites_string_list_field_through_string_helpers()
+    {
+        var dll = BuildTier4ListFixtureAssembly(ListFixtureFlaw.None, stringElement: true);
+        Weaver.Run(new WeaveOptions(dll, ReferencePaths));
+
+        using var woven = AssemblyDefinition.ReadAssembly(dll);
+        var type = woven.MainModule.GetType(ListScriptFqn);
+
+        Assert.DoesNotContain(type.Fields, f => f.Name == "Names");
+        Assert.DoesNotContain(type.Properties, p => p.Name == "Names");
+
+        // A string list is variable-width, so the set-all forwarder routes through the
+        // string whole-list helper, never the fixed-width value helper.
+        var setAll = Assert.Single(type.Methods, m => m.Name == "<Names>k__ListSetAll");
+        Assert.Equal(1, CountCalls(setAll.Body.Instructions, "WriteWholeListStrings"));
+        Assert.Equal(0, CountCalls(setAll.Body.Instructions, "WriteWholeListValue"));
+
+        var tick = type.Methods.Single(m => m.Name == "Tick");
+        Assert.DoesNotContain(tick.Body.Instructions, i => i.OpCode == OpCodes.Ldfld);
+        Assert.DoesNotContain(tick.Body.Instructions, CallTargetsList);
+
+        var attribute = Assert.Single(
+            type.CustomAttributes,
+            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        Assert.Equal("Names:0:0:20", (string)attribute.ConstructorArguments[0].Value);
+    }
+
+    [Fact]
+    public void Tier4_woven_list_fixture_is_ilverify_clean()
+    {
+        var ilverify = FindIlVerify();
+        if (ilverify is null)
+        {
+            Console.WriteLine("ilverify not found on PATH or ~/.dotnet/tools; skipping ILVerify gate.");
+            return;
+        }
+
+        foreach (var stringElement in new[] { false, true })
+        {
+            var unwoven = BuildTier4ListFixtureAssembly(ListFixtureFlaw.None, stringElement);
+            var woven = BuildTier4ListFixtureAssembly(ListFixtureFlaw.None, stringElement);
+            Weaver.Run(new WeaveOptions(woven, ReferencePaths));
+
+            // The redirected member calls, the retyped foreach enumerator (struct local,
+            // constrained. dispose), the set-all forwarders, and the dropped ctor
+            // initializer must be fully verifiable IL, on both element shapes.
+            Assert.Empty(RunIlVerify(ilverify, unwoven));
+            Assert.Empty(RunIlVerify(ilverify, woven));
+        }
+    }
+
+    [Fact]
+    public void Tier4_list_weave_is_idempotent()
+    {
+        var dll = BuildTier4ListFixtureAssembly(ListFixtureFlaw.None, stringElement: false);
+        Weaver.Run(new WeaveOptions(dll, ReferencePaths));
+
+        // A second weave sees the marker and short-circuits: the field-weave pass does
+        // not run again (no double rewrite of the already-woven live-view sites).
+        var second = Weaver.Run(new WeaveOptions(dll, ReferencePaths));
+        Assert.DoesNotContain("tier1-field-weave", second.AppliedPasses);
+    }
+
+    [Fact]
+    public void Tier4_weave_errors_loudly_on_unsupported_list_member()
+    {
+        var dll = BuildTier4ListFixtureAssembly(ListFixtureFlaw.UnsupportedMember, stringElement: false);
+
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        Assert.Contains("Reverse", ex.Message);
+        Assert.Contains("no live-view equivalent", ex.Message);
+        Assert.Contains(ListScriptFqn + ".Values", ex.Message);
+
+        Assert.Null(Weaver.Inspect(dll));
+    }
+
+    [Fact]
+    public void Tier4_weave_errors_loudly_on_concrete_list_sink()
+    {
+        var dll = BuildTier4ListFixtureAssembly(ListFixtureFlaw.ConcreteSink, stringElement: false);
+
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        Assert.Contains("stored into a concrete List<T> slot", ex.Message);
+        Assert.Contains(ListScriptFqn + ".Values", ex.Message);
+
+        Assert.Null(Weaver.Inspect(dll));
+    }
+
+    [Fact]
+    public void Tier4_weave_errors_loudly_on_ldflda_of_list_field()
+    {
+        var dll = BuildTier4ListFixtureAssembly(ListFixtureFlaw.Ldflda, stringElement: false);
+
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        Assert.Contains("ldflda", ex.Message);
+        Assert.Contains(ListScriptFqn + ".Values", ex.Message);
+
+        Assert.Null(Weaver.Inspect(dll));
+    }
+
+    /// Synthesize a post-generator game assembly whose one script carries a single
+    /// <c>List&lt;T&gt;</c> field (a <c>List&lt;int&gt;</c> with tag-1 value elements, or
+    /// a <c>List&lt;string&gt;</c> with tag-13 string elements), a constructor
+    /// initializer, a spread of member sites (Add/Count/indexer/Contains/Clear/ToArray),
+    /// a <c>foreach</c>, an <c>IEnumerable&lt;T&gt;</c> hand-off, and whole-list/null
+    /// reassignments, plus the baked manifest naming it under <c>dynamicFields</c> as a
+    /// dynamic list (kind 2). A non-<see cref="ListFixtureFlaw.None"/> flaw adds one
+    /// unweavable site (an unsupported member, a concrete-<c>List&lt;T&gt;</c> sink, or
+    /// an <c>ldflda</c>) the weave must reject loudly.
+    private static string BuildTier4ListFixtureAssembly(ListFixtureFlaw flaw, bool stringElement)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-tier4-list-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var dll = Path.Combine(dir, "WeaveGame.dll");
+
+        var resolver = new DefaultAssemblyResolver();
+        resolver.AddSearchDirectory(AppContext.BaseDirectory);
+
+        var name = new AssemblyNameDefinition("WeaveGame", new Version(1, 0, 0, 0));
+        using var assembly = AssemblyDefinition.CreateAssembly(
+            name, "WeaveGame", new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
+        var module = assembly.MainModule;
+
+        using var engine = AssemblyDefinition.ReadAssembly(
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+        var scriptBaseDefinition = engine.MainModule.GetType("Acacia.Engine.AcaciaScript");
+        var scriptBase = module.ImportReference(scriptBaseDefinition);
+        var scriptBaseCtor = module.ImportReference(
+            scriptBaseDefinition.Methods.Single(
+                m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0));
+
+        var script = new TypeDefinition(
+            "Acacia.Weaver.TestFixtures",
+            "SynthesizedListScript",
+            TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
+            scriptBase);
+        module.Types.Add(script);
+
+        byte elementTag = stringElement ? (byte)13 : (byte)1;
+        string fieldName = stringElement ? "Names" : "Values";
+
+        // Import the concrete BCL List<T> surface via reflection so the fixture carries
+        // real member signatures (the shape Roslyn emits), not hand-built refs.
+        Type listClrType = stringElement ? typeof(List<string>) : typeof(List<int>);
+        Type enumClrType = stringElement ? typeof(List<string>.Enumerator) : typeof(List<int>.Enumerator);
+        Type enumerableClrType = stringElement ? typeof(IEnumerable<string>) : typeof(IEnumerable<int>);
+
+        var listType = module.ImportReference(listClrType);
+        var listCtor = module.ImportReference(listClrType.GetConstructor(Type.EmptyTypes));
+        var addM = module.ImportReference(listClrType.GetMethod("Add"));
+        var getCount = module.ImportReference(listClrType.GetMethod("get_Count"));
+        var getItem = module.ImportReference(listClrType.GetMethod("get_Item"));
+        var setItem = module.ImportReference(listClrType.GetMethod("set_Item"));
+        var containsM = module.ImportReference(listClrType.GetMethod("Contains"));
+        var clearM = module.ImportReference(listClrType.GetMethod("Clear"));
+        var toArrayM = module.ImportReference(listClrType.GetMethod("ToArray"));
+        var getEnumerator = module.ImportReference(listClrType.GetMethod("GetEnumerator", Type.EmptyTypes));
+        var enumTypeRef = module.ImportReference(enumClrType);
+        var enumGetCurrent = module.ImportReference(enumClrType.GetMethod("get_Current"));
+        var enumMoveNext = module.ImportReference(enumClrType.GetMethod("MoveNext"));
+        var disposeM = module.ImportReference(typeof(IDisposable).GetMethod("Dispose"));
+        var enumerableTypeRef = module.ImportReference(enumerableClrType);
+
+        var field = new FieldDefinition(fieldName, FieldAttributes.Public, listType);
+        script.Fields.Add(field);
+
+        void EmitValue(ILProcessor il)
+        {
+            if (stringElement)
+            {
+                il.Emit(OpCodes.Ldstr, "x");
+            }
+            else
+            {
+                il.Emit(OpCodes.Ldc_I4_7);
+            }
+        }
+
+        // Constructor with a `Field = new List<T>();` initializer in the store-before-
+        // base-call order the C# compiler emits.
+        var ctor = new MethodDefinition(
+            ".ctor",
+            MethodAttributes.Public | MethodAttributes.HideBySig |
+            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void);
+        var ctorIl = ctor.Body.GetILProcessor();
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Newobj, listCtor);
+        ctorIl.Emit(OpCodes.Stfld, field);
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Call, scriptBaseCtor);
+        ctorIl.Emit(OpCodes.Ret);
+        script.Methods.Add(ctor);
+
+        // Add, Count, indexer get, indexer set, Contains, Clear, ToArray.
+        var tick = new MethodDefinition("Tick", MethodAttributes.Public, module.TypeSystem.Void);
+        var t = tick.Body.GetILProcessor();
+        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); EmitValue(t); t.Emit(OpCodes.Callvirt, addM);
+        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); t.Emit(OpCodes.Callvirt, getCount); t.Emit(OpCodes.Pop);
+        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); t.Emit(OpCodes.Ldc_I4_0);
+        t.Emit(OpCodes.Callvirt, getItem); t.Emit(OpCodes.Pop);
+        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); t.Emit(OpCodes.Ldc_I4_1); EmitValue(t);
+        t.Emit(OpCodes.Callvirt, setItem);
+        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); EmitValue(t);
+        t.Emit(OpCodes.Callvirt, containsM); t.Emit(OpCodes.Pop);
+        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); t.Emit(OpCodes.Callvirt, clearM);
+        t.Emit(OpCodes.Ldarg_0); t.Emit(OpCodes.Ldfld, field); t.Emit(OpCodes.Callvirt, toArrayM); t.Emit(OpCodes.Pop);
+        t.Emit(OpCodes.Ret);
+        script.Methods.Add(tick);
+
+        // Whole-list reassignment in a non-constructor: `Field = new List<T>();`.
+        var replace = new MethodDefinition("Replace", MethodAttributes.Public, module.TypeSystem.Void);
+        var r = replace.Body.GetILProcessor();
+        r.Emit(OpCodes.Ldarg_0); r.Emit(OpCodes.Newobj, listCtor); r.Emit(OpCodes.Stfld, field); r.Emit(OpCodes.Ret);
+        script.Methods.Add(replace);
+
+        // Null assignment: `Field = null;`.
+        var setNull = new MethodDefinition("SetNull", MethodAttributes.Public, module.TypeSystem.Void);
+        var s = setNull.Body.GetILProcessor();
+        s.Emit(OpCodes.Ldarg_0); s.Emit(OpCodes.Ldnull); s.Emit(OpCodes.Stfld, field); s.Emit(OpCodes.Ret);
+        script.Methods.Add(setNull);
+
+        // A static sink taking IEnumerable<T> (the LINQ/interface hand-off shape).
+        var consume = new MethodDefinition(
+            "Consume",
+            MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.HideBySig,
+            module.TypeSystem.Void);
+        consume.Parameters.Add(new ParameterDefinition("items", ParameterAttributes.None, enumerableTypeRef));
+        consume.Body.GetILProcessor().Emit(OpCodes.Ret);
+        script.Methods.Add(consume);
+
+        var escape = new MethodDefinition("Escape", MethodAttributes.Public, module.TypeSystem.Void);
+        var e = escape.Body.GetILProcessor();
+        e.Emit(OpCodes.Ldarg_0); e.Emit(OpCodes.Ldfld, field); e.Emit(OpCodes.Call, consume); e.Emit(OpCodes.Ret);
+        script.Methods.Add(escape);
+
+        // foreach (var x in Field) { } exactly as Roslyn lowers it: struct enumerator
+        // in a local, MoveNext/Current via ldloca, try/finally with a constrained.
+        // IDisposable.Dispose.
+        var loop = new MethodDefinition("Loop", MethodAttributes.Public, module.TypeSystem.Void);
+        loop.Body.InitLocals = true;
+        var enumLocal = new VariableDefinition(enumTypeRef);
+        loop.Body.Variables.Add(enumLocal);
+        var l = loop.Body.GetILProcessor();
+
+        var bodyStart = Instruction.Create(OpCodes.Ldloca_S, enumLocal);
+        var current = Instruction.Create(OpCodes.Call, enumGetCurrent);
+        var popCurrent = Instruction.Create(OpCodes.Pop);
+        var checkStart = Instruction.Create(OpCodes.Ldloca_S, enumLocal);
+        var moveNext = Instruction.Create(OpCodes.Call, enumMoveNext);
+        var afterRet = Instruction.Create(OpCodes.Ret);
+        var brToCheck = Instruction.Create(OpCodes.Br_S, checkStart);
+        var brtrueBody = Instruction.Create(OpCodes.Brtrue_S, bodyStart);
+        var leaveAfter = Instruction.Create(OpCodes.Leave_S, afterRet);
+        var finStart = Instruction.Create(OpCodes.Ldloca_S, enumLocal);
+        var constrained = Instruction.Create(OpCodes.Constrained, enumTypeRef);
+        var dispose = Instruction.Create(OpCodes.Callvirt, disposeM);
+        var endFinally = Instruction.Create(OpCodes.Endfinally);
+
+        l.Emit(OpCodes.Ldarg_0);
+        l.Emit(OpCodes.Ldfld, field);
+        l.Emit(OpCodes.Callvirt, getEnumerator);
+        l.Emit(OpCodes.Stloc, enumLocal);
+        l.Append(brToCheck);
+        l.Append(bodyStart);
+        l.Append(current);
+        l.Append(popCurrent);
+        l.Append(checkStart);
+        l.Append(moveNext);
+        l.Append(brtrueBody);
+        l.Append(leaveAfter);
+        l.Append(finStart);
+        l.Append(constrained);
+        l.Append(dispose);
+        l.Append(endFinally);
+        l.Append(afterRet);
+        loop.Body.ExceptionHandlers.Add(new ExceptionHandler(ExceptionHandlerType.Finally)
+        {
+            TryStart = brToCheck,
+            TryEnd = finStart,
+            HandlerStart = finStart,
+            HandlerEnd = afterRet,
+        });
+        script.Methods.Add(loop);
+
+        switch (flaw)
+        {
+            case ListFixtureFlaw.UnsupportedMember:
+            {
+                // `Field.Reverse();` — an in-place List<T> member the live view has no
+                // equivalent for.
+                var reverse = module.ImportReference(listClrType.GetMethod("Reverse", Type.EmptyTypes));
+                var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
+                var b = bad.Body.GetILProcessor();
+                b.Emit(OpCodes.Ldarg_0); b.Emit(OpCodes.Ldfld, field); b.Emit(OpCodes.Callvirt, reverse);
+                b.Emit(OpCodes.Ret);
+                script.Methods.Add(bad);
+                break;
+            }
+
+            case ListFixtureFlaw.ConcreteSink:
+            {
+                // `List<T> leaked = this.Field;` — a hand-off to a concrete List<T> slot.
+                var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
+                bad.Body.InitLocals = true;
+                bad.Body.Variables.Add(new VariableDefinition(listType));
+                var b = bad.Body.GetILProcessor();
+                b.Emit(OpCodes.Ldarg_0); b.Emit(OpCodes.Ldfld, field); b.Emit(OpCodes.Stloc_0); b.Emit(OpCodes.Ret);
+                script.Methods.Add(bad);
+                break;
+            }
+
+            case ListFixtureFlaw.Ldflda:
+            {
+                // The list field taken by managed address.
+                var bad = new MethodDefinition("Bad", MethodAttributes.Public, module.TypeSystem.Void);
+                var b = bad.Body.GetILProcessor();
+                b.Emit(OpCodes.Ldarg_0); b.Emit(OpCodes.Ldflda, field); b.Emit(OpCodes.Pop); b.Emit(OpCodes.Ret);
+                script.Methods.Add(bad);
+                break;
+            }
+        }
+
+        // The baked manifest exactly as the source generator emits it: a list is a
+        // dynamic list (kind 2) carrying its element tag under dynamicFields, with no
+        // fixed blob field of its own.
+        var manifest = new TypeDefinition(
+            "Acacia.Generated",
+            "EcsFieldManifest",
+            TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
+            module.TypeSystem.Object);
+        module.Types.Add(manifest);
+        var json = new FieldDefinition(
+            "Json",
+            FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
+            module.TypeSystem.String)
+        {
+            Constant =
+                "{\"schemaVersion\":1,\"types\":[{\"fullName\":\"" + ListScriptFqn + "\",\"fixedFields\":[]," +
+                "\"dynamicFields\":[{\"name\":\"" + fieldName + "\",\"kind\":2,\"elementTag\":" + elementTag +
+                ",\"keyTag\":0,\"valueTag\":0}]}]}",
+        };
+        manifest.Fields.Add(json);
+
+        assembly.Write(dll);
+
+        File.Copy(
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
+            Path.Combine(dir, "Acacia.Engine.dll"));
+        return dll;
+    }
+
     private static List<string> NonEmptyLines(string path) =>
         File.ReadAllLines(path).Where(l => l.Trim().Length > 0).ToList();
 

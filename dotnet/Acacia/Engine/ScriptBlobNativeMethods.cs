@@ -131,6 +131,47 @@ internal static partial class NativeMethods
         int dataLen);
 
     /// <summary>
+    /// Insert one already-encoded element into a woven <c>List&lt;T&gt;</c> field,
+    /// growing the list by one and restamping the field. <paramref name="index"/>
+    /// is the insertion position in <c>0..=count</c>, or <c>-1</c> to append (the
+    /// single-call form <c>List&lt;T&gt;.Add</c> uses). A null list yields
+    /// <see cref="StatusCode.ComponentNotFound"/> (managed
+    /// <see cref="NullReferenceException"/>); an out-of-range index or an ill-formed
+    /// element yields <see cref="StatusCode.InvalidArgument"/>.
+    /// <paramref name="fieldNamePtr"/> is UTF-8 (not NUL-terminated) of
+    /// <paramref name="fieldNameLen"/> bytes; <paramref name="dataPtr"/> points at
+    /// the element's serialized bytes (or is null when <paramref name="dataLen"/>
+    /// is 0).
+    /// </summary>
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_list_insert_element(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        int index,
+        byte elementTag,
+        IntPtr dataPtr,
+        int dataLen);
+
+    /// <summary>
+    /// Remove element <paramref name="index"/> from a woven <c>List&lt;T&gt;</c>
+    /// field, shrinking the list by one and restamping the field. A null list
+    /// yields <see cref="StatusCode.ComponentNotFound"/>; an out-of-range index
+    /// (outside <c>0..count</c>) yields <see cref="StatusCode.InvalidArgument"/>.
+    /// </summary>
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_list_remove_element(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        int index,
+        byte elementTag);
+
+    /// <summary>
     /// Report an engine-access fatal (a script touched engine state it must not)
     /// to the native fatal channel. The native runtime records the violation and
     /// halts the world on the next dispatch step: editor play mode stops; a

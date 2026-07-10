@@ -3103,6 +3103,47 @@ fn list_structural_ops_reject_null_and_out_of_range() {
 }
 
 #[test]
+fn list_structural_ops_are_per_entity_independent() {
+    // Clone independence at the storage layer: each entity owns its
+    // DynamicScriptFields payload, so growing one entity's list leaves another
+    // entity's identically-seeded list untouched. A runtime clone is just another
+    // entity with its own deep-copied DynamicScriptFields, so the same isolation
+    // holds across a clone -- there is no shared managed backing list to alias.
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let a = acacia_entity_create();
+    let b = acacia_entity_create();
+    assert_eq!(acacia_script_attach(a, TYPE_ID, GC_HANDLE), StatusCode::Ok);
+    assert_eq!(
+        acacia_script_attach(b, TYPE_ID, FfiGCHandle(0xBEEF)),
+        StatusCode::Ok
+    );
+
+    seed_dynamic_payload(a, "Values", &i32_array_payload(&[10, 20]));
+    seed_dynamic_payload(b, "Values", &i32_array_payload(&[10, 20]));
+
+    // Grow A only.
+    assert_eq!(list_insert_i32(a, "Values", -1, 30), StatusCode::Ok);
+    assert_eq!(get_array_length(a, "Values"), (StatusCode::Ok, 3));
+
+    // B is untouched: the length and contents it was seeded with.
+    assert_eq!(get_array_length(b, "Values"), (StatusCode::Ok, 2));
+    assert_eq!(
+        get_array_element(b, "Values", 1, DYNAMIC_TAG_I32).1,
+        20i32.to_le_bytes().to_vec()
+    );
+
+    // Shrinking B likewise does not touch A.
+    assert_eq!(list_remove(b, "Values", 0), StatusCode::Ok);
+    assert_eq!(get_array_length(b, "Values"), (StatusCode::Ok, 1));
+    assert_eq!(get_array_length(a, "Values"), (StatusCode::Ok, 3));
+
+    clear_world_ptr();
+}
+
+#[test]
 fn attach_hydrates_toml_list_and_grows_it() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);

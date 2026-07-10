@@ -2287,14 +2287,15 @@ namespace Acacia.SourceGenerator
             if (field.Category == "string")
                 return true;
 
-            // A single-dimension array whose element is a woven scalar (numeric,
-            // bool, enum, char, or string) is woven into native-storage-backed
-            // element accessors: the field weaver rewrites its element loads/stores,
-            // length reads, and whole-array assignments to go straight through the
-            // entity's DynamicScriptFields payload. Lists, dictionaries, and
-            // reference-element arrays are not yet woven and still sync through the
-            // managed path.
-            if (field.Category == "array" && IsSupportedDynamicScalarCategory(field.ElementCategory))
+            // A single-dimension array or a List<T> whose element is a woven scalar
+            // (numeric, bool, enum, char, or string) is woven into native-storage-
+            // backed accessors: the field weaver rewrites its element loads/stores,
+            // length/count reads, member calls, foreach, and whole-collection
+            // assignments to go straight through the entity's DynamicScriptFields
+            // payload. Dictionaries and reference-element collections are not yet
+            // woven and still sync through the managed path.
+            if ((field.Category == "array" || field.Category == "list") &&
+                IsSupportedDynamicScalarCategory(field.ElementCategory))
                 return true;
 
             return false;

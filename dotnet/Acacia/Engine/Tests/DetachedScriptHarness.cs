@@ -97,12 +97,12 @@ internal static class DetachedScripts
             {
                 var parts = record.Split(':');
 
-                // A woven dynamic string (tag 13) is recorded as 0:0:13 and a woven
-                // single-dimension array (tag 19) as 0:0:19; both live in native
-                // DynamicScriptFields, not the fixed blob, so they contribute no
-                // width. Skip them so a string/array-only script yields a zero-size
-                // blob.
-                if (parts.Length >= 4 && int.Parse(parts[3]) is 13 or 19)
+                // A woven dynamic string (tag 13) is recorded as 0:0:13, a woven
+                // single-dimension array (tag 19) as 0:0:19, and a woven List<T>
+                // (tag 20) as 0:0:20; all live in native DynamicScriptFields, not the
+                // fixed blob, so they contribute no width. Skip them so a
+                // string/array/list-only script yields a zero-size blob.
+                if (parts.Length >= 4 && int.Parse(parts[3]) is 13 or 19 or 20)
                 {
                     continue;
                 }
