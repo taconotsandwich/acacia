@@ -54,7 +54,7 @@ impl AudioOutputStream {
             .default_output_config()
             .map_err(|e| format!("failed to get default output config: {e}"))?;
 
-        let sample_rate = supported_config.sample_rate().0;
+        let sample_rate = supported_config.sample_rate();
         let channels = supported_config.channels() as usize;
         let configured_callback_frames = config.buffer_size as usize;
         // Some CPAL backends cannot report the default callback size before
@@ -85,7 +85,7 @@ impl AudioOutputStream {
 
         let stream_config = cpal::StreamConfig {
             channels: channels as u16,
-            sample_rate: cpal::SampleRate(sample_rate),
+            sample_rate,
             buffer_size: cpal::BufferSize::Default,
         };
 
@@ -93,7 +93,7 @@ impl AudioOutputStream {
 
         let stream = device
             .build_output_stream(
-                &stream_config,
+                stream_config,
                 move |data: &mut [f32], _info: &cpal::OutputCallbackInfo| {
                     // Drain commands with a per-callback cap to avoid stalls.
                     let mut cmd_count = 0;
