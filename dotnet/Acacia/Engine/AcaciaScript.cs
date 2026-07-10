@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace Acacia.Engine;
@@ -423,9 +425,17 @@ public abstract class AcaciaScript : Component
 
     /// <summary>Store a string field's bytes in native storage, advancing its stamp.</summary>
     private void StoreStringField(string name, string? value)
+        => StoreDynamicFieldPayload(name, EncodeStringPayload(value));
+
+    /// <summary>
+    /// Store a variable-size field's already-encoded bytes in native
+    /// <c>DynamicScriptFields</c>, advancing its change stamp. Shared by the woven
+    /// string setter and the whole-array assignment path, both of which restamp the
+    /// field by rewriting its full payload.
+    /// </summary>
+    private void StoreDynamicFieldPayload(string name, byte[] payload)
     {
         byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
-        byte[] payload = EncodeStringPayload(value);
         unsafe
         {
             fixed (byte* namePtr = nameBytes)
@@ -444,6 +454,356 @@ public abstract class AcaciaScript : Component
                         GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
             }
         }
+    }
+
+    // -----------------------------------------------------------------
+    // Woven single-dimension array accessors (Tier-3 element-level)
+    //
+    // The IL weaver rewrites each serialized array field's element loads/stores,
+    // length reads, and whole-array assignments into calls to these helpers, so
+    // the entity's native DynamicScriptFields payload is the AUTHORITATIVE home for
+    // the array (there is no managed backing array). Element access goes straight
+    // to native storage element-by-element rather than materialising the whole
+    // array on the managed heap: a read copies one element out (a single fixed-
+    // width FFI copy, or the two-call count/fill for a variable-width string
+    // element), a write overwrites one element in place and restamps the field, and
+    // a whole-array assignment (`arr = new T[n]`, `arr = null`) rewrites the entire
+    // payload. Like the woven string and reference fields, the value lives in native
+    // ECS storage and survives an ALC hot-reload there, so the generated serializer
+    // and per-frame sync skip it.
+    //
+    // Null semantics mirror a C# array reference: a null array (no value stored, or
+    // a stored null collection) reports length -1 and refuses element access, which
+    // these helpers raise as NullReferenceException — exactly what `nullArray[i]` or
+    // `nullArray.Length` would throw. Arrays are fixed-length: element assignment
+    // never resizes, and a resize is a whole-array assignment.
+    // -----------------------------------------------------------------
+
+    /// <summary>
+    /// The element count of a woven array field. A null array (native length
+    /// <c>-1</c>) throws <see cref="NullReferenceException"/>, matching
+    /// <c>nullArray.Length</c>.
+    /// </summary>
+    /// <remarks>
+    /// <c>protected</c> for the same reason as <see cref="GetScriptFieldBlobSpan"/>:
+    /// the weaver-generated per-field forwarders live on <see cref="AcaciaScript"/>
+    /// subclasses and invoke these helpers through <c>this</c>. Never authored API.
+    /// </remarks>
+    protected int ReadArrayLength(string name)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        StatusCode status;
+        int length;
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            {
+                status = NativeMethods.acacia_script_get_array_length(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    out length);
+            }
+        }
+
+        if (status != StatusCode.Ok)
+            throw EngineAccessException.ForBlobFailure(
+                GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
+
+        if (length < 0)
+            throw new NullReferenceException(
+                $"Array field '{name}' on script '{GetType().FullName}' is null.");
+
+        return length;
+    }
+
+    /// <summary>
+    /// Read one fixed-width (unmanaged) element of a woven array field straight out
+    /// of native storage. <paramref name="tag"/> is the element's dynamic type tag,
+    /// which the native side uses to bound the element width.
+    /// </summary>
+    protected T ReadArrayElementValue<T>(string name, int index, byte tag)
+        where T : unmanaged
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        int size = Unsafe.SizeOf<T>();
+        Span<byte> buffer = stackalloc byte[size];
+        GetArrayElement(name, index, tag, buffer);
+        return Unsafe.ReadUnaligned<T>(ref MemoryMarshal.GetReference(buffer));
+    }
+
+    /// <summary>
+    /// Overwrite one fixed-width (unmanaged) element of a woven array field in
+    /// native storage, restamping the field.
+    /// </summary>
+    protected void WriteArrayElementValue<T>(string name, int index, byte tag, T value)
+        where T : unmanaged
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        int size = Unsafe.SizeOf<T>();
+        Span<byte> buffer = stackalloc byte[size];
+        Unsafe.WriteUnaligned(ref MemoryMarshal.GetReference(buffer), value);
+        SetArrayElement(name, index, tag, buffer);
+    }
+
+    /// <summary>
+    /// Read one string element of a woven array field, decoding the length-prefixed
+    /// wire format. A <c>-1</c>-prefixed (null) element reads as <c>null</c>.
+    /// </summary>
+    protected string? ReadArrayElementString(string name, int index)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        byte[] payload = GetArrayElementBytes(name, index, ArrayElementStringTag);
+        return DecodeStringPayload(payload);
+    }
+
+    /// <summary>Overwrite one string element of a woven array field, restamping the field.</summary>
+    protected void WriteArrayElementString(string name, int index, string? value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        byte[] payload = EncodeStringPayload(value);
+        unsafe
+        {
+            fixed (byte* dataPtr = payload)
+            {
+                SetArrayElementRaw(name, index, ArrayElementStringTag, (IntPtr)dataPtr, payload.Length);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Replace a woven array field's entire payload with the fixed-width (unmanaged)
+    /// elements of <paramref name="value"/>, or a null collection when it is
+    /// <c>null</c>. Backs a whole-array assignment (<c>arr = new T[n]</c>,
+    /// <c>arr = null</c>), which restamps the field.
+    /// </summary>
+    protected void WriteArrayValue<T>(string name, byte tag, T[]? value)
+        where T : unmanaged
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        StoreDynamicFieldPayload(name, EncodeArrayValuePayload(value));
+    }
+
+    /// <summary>
+    /// Replace a woven string-array field's entire payload, or a null collection
+    /// when <paramref name="value"/> is <c>null</c>. Restamps the field.
+    /// </summary>
+    protected void WriteArrayStringValue(string name, string[]? value)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
+        StoreDynamicFieldPayload(name, EncodeStringArrayPayload(value));
+    }
+
+    /// <summary>The dynamic tag for a string element (<c>DynamicTagForCategory("string")</c>).</summary>
+    private const byte ArrayElementStringTag = 13;
+
+    /// <summary>
+    /// Copy one element into <paramref name="destination"/> (sized to the element's
+    /// fixed width). Throws <see cref="NullReferenceException"/> for a null array,
+    /// <see cref="IndexOutOfRangeException"/> for an out-of-range index, and
+    /// <see cref="EngineAccessException"/> for a hard access failure.
+    /// </summary>
+    private void GetArrayElement(string name, int index, byte tag, Span<byte> destination)
+    {
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        StatusCode status;
+        int required;
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            fixed (byte* outPtr = destination)
+            {
+                status = NativeMethods.acacia_script_get_array_element(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    index,
+                    tag,
+                    (IntPtr)outPtr,
+                    destination.Length,
+                    out required);
+            }
+        }
+
+        ThrowOnArrayElementStatus(status, name, index);
+    }
+
+    /// <summary>
+    /// Copy one variable-width element out of native storage with the two-call
+    /// count-then-fill contract, returning its exact bytes. Used for string
+    /// elements whose length is not known a priori.
+    /// </summary>
+    private byte[] GetArrayElementBytes(string name, int index, byte tag)
+    {
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            {
+                int required;
+                StatusCode status = NativeMethods.acacia_script_get_array_element(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    index,
+                    tag,
+                    IntPtr.Zero,
+                    0,
+                    out required);
+                ThrowOnArrayElementStatus(status, name, index);
+
+                if (required <= 0)
+                    return System.Array.Empty<byte>();
+
+                byte[] payload = new byte[required];
+                fixed (byte* outPtr = payload)
+                {
+                    status = NativeMethods.acacia_script_get_array_element(
+                        Entity.Inner,
+                        new ScriptTypeId { Id = ScriptTypeId },
+                        (IntPtr)namePtr,
+                        nameBytes.Length,
+                        index,
+                        tag,
+                        (IntPtr)outPtr,
+                        payload.Length,
+                        out required);
+                }
+                ThrowOnArrayElementStatus(status, name, index);
+                return payload;
+            }
+        }
+    }
+
+    /// <summary>Overwrite one element with the bytes in <paramref name="source"/>.</summary>
+    private void SetArrayElement(string name, int index, byte tag, ReadOnlySpan<byte> source)
+    {
+        unsafe
+        {
+            fixed (byte* dataPtr = source)
+            {
+                SetArrayElementRaw(name, index, tag, (IntPtr)dataPtr, source.Length);
+            }
+        }
+    }
+
+    private void SetArrayElementRaw(string name, int index, byte tag, IntPtr dataPtr, int dataLen)
+    {
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        StatusCode status;
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            {
+                status = NativeMethods.acacia_script_set_array_element(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    index,
+                    tag,
+                    dataPtr,
+                    dataLen);
+            }
+        }
+
+        ThrowOnArrayElementStatus(status, name, index);
+    }
+
+    /// <summary>
+    /// Map the array-element FFI status to the exception a C# array access would
+    /// raise: a null array to <see cref="NullReferenceException"/>, an out-of-range
+    /// index to <see cref="IndexOutOfRangeException"/>, and any other hard failure
+    /// (dead node, detached script) to <see cref="EngineAccessException"/>.
+    /// </summary>
+    private void ThrowOnArrayElementStatus(StatusCode status, string name, int index)
+    {
+        switch (status)
+        {
+            case StatusCode.Ok:
+                return;
+            case StatusCode.ComponentNotFound:
+                throw new NullReferenceException(
+                    $"Array field '{name}' on script '{GetType().FullName}' is null.");
+            case StatusCode.InvalidArgument:
+                throw new IndexOutOfRangeException(
+                    $"Index {index} is out of range for array field '{name}' on script '{GetType().FullName}'.");
+            default:
+                throw EngineAccessException.ForBlobFailure(
+                    GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
+        }
+    }
+
+    /// <summary>
+    /// Encode the fixed-width array wire format the native array codec reads: a
+    /// little-endian <c>Int32</c> element count (<c>-1</c> for a null array)
+    /// followed by each element's raw little-endian bytes.
+    /// </summary>
+    private static byte[] EncodeArrayValuePayload<T>(T[]? value) where T : unmanaged
+    {
+        if (value == null)
+        {
+            byte[] nullPayload = new byte[4];
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(nullPayload, -1);
+            return nullPayload;
+        }
+
+        int size = Unsafe.SizeOf<T>();
+        byte[] payload = new byte[4 + (size * value.Length)];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, value.Length);
+        Span<byte> cursor = payload.AsSpan(4);
+        for (int i = 0; i < value.Length; i++)
+        {
+            Unsafe.WriteUnaligned(ref MemoryMarshal.GetReference(cursor), value[i]);
+            cursor = cursor.Slice(size);
+        }
+
+        return payload;
+    }
+
+    /// <summary>
+    /// Encode the string array wire format: a little-endian <c>Int32</c> element
+    /// count (<c>-1</c> for a null array) followed by each element's length-prefixed
+    /// UTF-8 bytes (a <c>-1</c> prefix for a null element).
+    /// </summary>
+    private static byte[] EncodeStringArrayPayload(string[]? value)
+    {
+        using var ms = new System.IO.MemoryStream();
+        using var writer = new System.IO.BinaryWriter(ms);
+        if (value == null)
+        {
+            writer.Write(-1);
+        }
+        else
+        {
+            writer.Write(value.Length);
+            foreach (string? element in value)
+            {
+                byte[] elementPayload = EncodeStringPayload(element);
+                writer.Write(elementPayload);
+            }
+        }
+
+        writer.Flush();
+        return ms.ToArray();
     }
 
     /// <summary>

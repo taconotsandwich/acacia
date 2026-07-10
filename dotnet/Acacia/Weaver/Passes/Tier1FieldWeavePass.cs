@@ -74,8 +74,34 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     /// </summary>
     private const byte DynamicStringTypeTag = 13;
 
-    /// <summary>The one dynamic-field kind woven here: a scalar (kind 0), not an array/list/dict.</summary>
+    /// <summary>A dynamic scalar field (kind 0): a single value, not a collection.</summary>
     private const int DynamicScalarKind = 0;
+
+    /// <summary>
+    /// A dynamic single-dimension array field (kind 1). Its elements live in the
+    /// entity's native <c>DynamicScriptFields</c> payload; the weaver rewrites
+    /// element loads/stores, length reads, and whole-array assignments into calls to
+    /// per-field forwarders that go straight to native storage element-by-element.
+    /// Lists (kind 2) and dictionaries (kind 3) are not yet woven.
+    /// </summary>
+    private const int DynamicArrayKind = 1;
+
+    /// <summary>
+    /// The largest woven array element tag. An array element is woven when its
+    /// dynamic element tag is a fixed unmanaged scalar (0..12, plus sbyte 14,
+    /// ushort 15, char 16) or a string (13) — the same scalars a top-level dynamic
+    /// string field or a value blob field is woven from. Reference-element arrays
+    /// (tags 17/18) are not yet woven.
+    /// </summary>
+    private const byte MaxDynamicScalarTag = 16;
+
+    /// <summary>
+    /// The woven-fields attribute tag stamped for a dynamic array field. It is
+    /// deliberately outside the fixed-blob tag range (0..12 values, 17/18 refs) and
+    /// distinct from the dynamic-string tag (13), so the metadata readers skip it
+    /// when summing fixed blob widths — an array carries no fixed blob slot.
+    /// </summary>
+    private const byte WovenArrayTableTag = 19;
 
     private const string NodeFullName = "Acacia.Engine.Node";
     private const string ComponentFullName = "Acacia.Engine.Component";
@@ -128,17 +154,19 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         }
 
         var plan = BuildPlan(context, module, manifestTypes);
-        if (plan.Count == 0)
+        var arrayPlan = BuildArrayPlan(context, module, manifestTypes);
+        if (plan.Count == 0 && arrayPlan.Count == 0)
         {
             return false;
         }
 
         var api = new WeaveApi(module);
 
-        // Create the replacement properties before rewriting call sites: the
-        // rewrite substitutes the accessor references produced here. Capture the
-        // set of method bodies to rewrite up front so the freshly added accessor
-        // bodies (which contain no field access) are never themselves scanned.
+        // Create the replacement properties and array forwarders before rewriting
+        // call sites: the rewrite substitutes the accessor references produced here.
+        // Capture the set of method bodies to rewrite up front so the freshly added
+        // accessor/forwarder bodies (which contain no woven field access) are never
+        // themselves scanned.
         var methodsToRewrite = module.GetTypes()
             .SelectMany(t => t.Methods)
             .Where(m => m.HasBody)
@@ -149,6 +177,17 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             CreateProperty(module, api, woven);
         }
 
+        foreach (WovenArrayField woven in arrayPlan.Values)
+        {
+            CreateArrayForwarders(module, api, woven);
+        }
+
+        // Rewrite array element/length/whole-array access first (it fuses the
+        // ldfld+ldelem/stelem/ldlen pairs by stack simulation over the pristine
+        // stream), then the scalar/reference/string field access. The two rewrites
+        // touch disjoint fields, and each mutation preserves per-instruction net
+        // stack effects, so their order does not affect the other's analysis.
+        RewriteArrayFieldAccess(methodsToRewrite, arrayPlan);
         RewriteFieldAccess(methodsToRewrite, plan);
 
         // Remove the backing fields only after every call site was rewritten.
@@ -157,8 +196,35 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             woven.DeclaringType.Fields.Remove(woven.Field);
         }
 
-        StampWovenFieldAttributes(module, api, plan.Values);
+        foreach (WovenArrayField woven in arrayPlan.Values)
+        {
+            woven.DeclaringType.Fields.Remove(woven.Field);
+        }
+
+        StampWovenFieldAttributes(module, api, WovenTableRecords(plan.Values, arrayPlan.Values));
         return true;
+    }
+
+    /// <summary>
+    /// The flattened woven-fields metadata records for both the scalar/reference/
+    /// string fields and the dynamic array fields, stamped into the per-type
+    /// <c>[AcaciaWovenFields]</c> table. An array carries no fixed blob slot, so it
+    /// is recorded with offset/size 0 and the dynamic-array tag.
+    /// </summary>
+    private static IEnumerable<WovenTableRecord> WovenTableRecords(
+        IEnumerable<WovenField> scalarFields, IEnumerable<WovenArrayField> arrayFields)
+    {
+        foreach (WovenField woven in scalarFields)
+        {
+            yield return new WovenTableRecord(
+                woven.DeclaringType, woven.Field.Name, woven.Offset, woven.Size, woven.Tag);
+        }
+
+        foreach (WovenArrayField woven in arrayFields)
+        {
+            yield return new WovenTableRecord(
+                woven.DeclaringType, woven.Field.Name, 0, 0, WovenArrayTableTag);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -211,11 +277,18 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             {
                 foreach (JsonElement fieldElement in dynamicArray.EnumerateArray())
                 {
+                    // elementTag is additive alongside kind/valueTag: a manifest that
+                    // predates array weaving omits it, which reads back as tag 0 and
+                    // matters only for array/list kinds (a scalar ignores it).
+                    byte elementTag = fieldElement.TryGetProperty("elementTag", out JsonElement elementTagElement)
+                        ? (byte)elementTagElement.GetInt32()
+                        : (byte)0;
                     dynamicFields.Add(new ManifestDynamicField(
                         fieldElement.GetProperty("name").GetString()
                             ?? throw new WeaverException($"ECS dynamic field in {fullName} is missing name."),
                         fieldElement.GetProperty("kind").GetInt32(),
-                        (byte)fieldElement.GetProperty("valueTag").GetInt32()));
+                        (byte)fieldElement.GetProperty("valueTag").GetInt32(),
+                        elementTag));
                 }
             }
 
@@ -394,6 +467,93 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         }
 
         return null;
+    }
+
+    // ------------------------------------------------------------------
+    // Array plan
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Collect the single-dimension array fields to weave (kind 1 with a woven
+    /// scalar or string element tag). Each becomes native-storage-backed element
+    /// accessors; the backing array field is removed and its element loads/stores,
+    /// length reads, and whole-array assignments are rewritten to forwarders.
+    /// </summary>
+    private static Dictionary<FieldDefinition, WovenArrayField> BuildArrayPlan(
+        WeaveContext context, ModuleDefinition module, List<ManifestType> manifestTypes)
+    {
+        var typesByName = new Dictionary<string, TypeDefinition>(System.StringComparer.Ordinal);
+        foreach (TypeDefinition type in module.GetTypes())
+        {
+            typesByName[type.FullName.Replace('/', '.')] = type;
+        }
+
+        var plan = new Dictionary<FieldDefinition, WovenArrayField>();
+        foreach (ManifestType manifestType in manifestTypes)
+        {
+            if (!typesByName.TryGetValue(manifestType.FullName, out TypeDefinition? scriptType))
+            {
+                // BuildPlan already validated every manifest type resolves; a value
+                // weave (or none) may still list array-only dynamic fields here.
+                continue;
+            }
+
+            foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields)
+            {
+                if (dynamicField.Kind != DynamicArrayKind ||
+                    dynamicField.ElementTag > MaxDynamicScalarTag)
+                {
+                    // Not an array, or a reference-element array (tags 17/18) that is
+                    // not yet woven; leave it on the managed sync path.
+                    continue;
+                }
+
+                (TypeDefinition declaring, FieldDefinition definition)? located =
+                    LocateField(scriptType, dynamicField.Name);
+                if (located is null)
+                {
+                    throw new WeaverException(
+                        $"ECS field manifest lists dynamic array field '{dynamicField.Name}' on " +
+                        $"'{manifestType.FullName}', but no such instance field exists on the type or its " +
+                        "base chain. The generated manifest and the compiled assembly are out of step; rebuild.");
+                }
+
+                (TypeDefinition declaring, FieldDefinition definition) = located.Value;
+
+                if (definition.FieldType is not ArrayType arrayType || arrayType.Rank != 1)
+                {
+                    throw new WeaverException(
+                        $"field '{definition.FullName}' is tagged as a dynamic array (kind {DynamicArrayKind}) " +
+                        $"but its type is '{definition.FieldType.FullName}', not a single-dimension array. The " +
+                        "generated manifest and the compiled assembly are out of step; rebuild.");
+                }
+
+                if (declaring.Module != module)
+                {
+                    context.Diagnostics.Add(
+                        $"Acacia.Weaver : warning ACACIAWEAVE011 : script '{manifestType.FullName}' inherits " +
+                        $"serialized array field '{dynamicField.Name}' from '{declaring.FullName}' in another " +
+                        "assembly; cross-assembly inherited field weaving is not yet supported, so this " +
+                        "field is not re-woven.");
+                    continue;
+                }
+
+                if (plan.ContainsKey(definition))
+                {
+                    continue;
+                }
+
+                bool isStringElement = dynamicField.ElementTag == DynamicStringTypeTag;
+                plan.Add(definition, new WovenArrayField(
+                    declaring,
+                    definition,
+                    dynamicField.ElementTag,
+                    module.ImportReference(arrayType.ElementType),
+                    isStringElement));
+            }
+        }
+
+        return plan;
     }
 
     /// <summary>
@@ -689,6 +849,143 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     }
 
     // ------------------------------------------------------------------
+    // Array forwarder synthesis
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Synthesize the four per-field forwarders a woven array field's rewritten
+    /// call sites target — element get, element set, length, and whole-array
+    /// assignment — each an instance method with the field's visibility whose body
+    /// calls the matching <c>AcaciaScript</c> array helper. The rewrite fuses
+    /// <c>ldfld arr; …; ldelem</c> into <c>this.&lt;arr&gt;k__ArrayGet(index)</c>
+    /// and so on, keeping the object reference the <c>ldfld</c> would have consumed
+    /// as the forwarder-call receiver, so cross-instance access stays correct.
+    /// </summary>
+    private static void CreateArrayForwarders(ModuleDefinition module, WeaveApi api, WovenArrayField woven)
+    {
+        FieldDefinition field = woven.Field;
+        MethodAttributes visibility = AccessorVisibility(field);
+        TypeReference elementType = woven.ElementType;
+        TypeReference arrayType = field.FieldType;
+
+        var getter = new MethodDefinition(
+            $"<{field.Name}>k__ArrayGet",
+            visibility | MethodAttributes.HideBySig,
+            elementType);
+        getter.Parameters.Add(new ParameterDefinition("index", ParameterAttributes.None, module.TypeSystem.Int32));
+        EmitArrayGetterBody(module, api, getter, woven);
+        woven.DeclaringType.Methods.Add(getter);
+        woven.Getter = getter;
+
+        var setter = new MethodDefinition(
+            $"<{field.Name}>k__ArraySet",
+            visibility | MethodAttributes.HideBySig,
+            module.TypeSystem.Void);
+        setter.Parameters.Add(new ParameterDefinition("index", ParameterAttributes.None, module.TypeSystem.Int32));
+        setter.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, elementType));
+        EmitArraySetterBody(module, api, setter, woven);
+        woven.DeclaringType.Methods.Add(setter);
+        woven.Setter = setter;
+
+        var length = new MethodDefinition(
+            $"<{field.Name}>k__ArrayLen",
+            visibility | MethodAttributes.HideBySig,
+            module.TypeSystem.Int32);
+        EmitArrayLengthBody(module, api, length, woven);
+        woven.DeclaringType.Methods.Add(length);
+        woven.Length = length;
+
+        var setAll = new MethodDefinition(
+            $"<{field.Name}>k__ArraySetAll",
+            visibility | MethodAttributes.HideBySig,
+            module.TypeSystem.Void);
+        setAll.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, arrayType));
+        EmitArraySetAllBody(module, api, setAll, woven);
+        woven.DeclaringType.Methods.Add(setAll);
+        woven.SetAll = setAll;
+    }
+
+    private static void EmitArrayGetterBody(ModuleDefinition module, WeaveApi api, MethodDefinition getter, WovenArrayField woven)
+    {
+        ILProcessor il = getter.Body.GetILProcessor();
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldstr, woven.Field.Name);
+        il.Emit(OpCodes.Ldarg_1);
+        if (woven.IsStringElement)
+        {
+            il.Emit(OpCodes.Call, api.ReadArrayElementString);
+        }
+        else
+        {
+            il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
+            il.Emit(OpCodes.Call, GenericArrayHelper(module, api.ReadArrayElementValue, woven));
+        }
+
+        il.Emit(OpCodes.Ret);
+    }
+
+    private static void EmitArraySetterBody(ModuleDefinition module, WeaveApi api, MethodDefinition setter, WovenArrayField woven)
+    {
+        ILProcessor il = setter.Body.GetILProcessor();
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldstr, woven.Field.Name);
+        il.Emit(OpCodes.Ldarg_1);
+        if (woven.IsStringElement)
+        {
+            il.Emit(OpCodes.Ldarg_2);
+            il.Emit(OpCodes.Call, api.WriteArrayElementString);
+        }
+        else
+        {
+            il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
+            il.Emit(OpCodes.Ldarg_2);
+            il.Emit(OpCodes.Call, GenericArrayHelper(module, api.WriteArrayElementValue, woven));
+        }
+
+        il.Emit(OpCodes.Ret);
+    }
+
+    private static void EmitArrayLengthBody(ModuleDefinition module, WeaveApi api, MethodDefinition length, WovenArrayField woven)
+    {
+        ILProcessor il = length.Body.GetILProcessor();
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldstr, woven.Field.Name);
+        il.Emit(OpCodes.Call, api.ReadArrayLength);
+        il.Emit(OpCodes.Ret);
+    }
+
+    private static void EmitArraySetAllBody(ModuleDefinition module, WeaveApi api, MethodDefinition setAll, WovenArrayField woven)
+    {
+        ILProcessor il = setAll.Body.GetILProcessor();
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldstr, woven.Field.Name);
+        if (woven.IsStringElement)
+        {
+            il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Call, api.WriteArrayStringValue);
+        }
+        else
+        {
+            il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
+            il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Call, GenericArrayHelper(module, api.WriteArrayValue, woven));
+        }
+
+        il.Emit(OpCodes.Ret);
+    }
+
+    /// <summary>
+    /// Instantiate an open generic array helper (<c>ReadArrayElementValue&lt;T&gt;</c>
+    /// and friends) at the field's element type.
+    /// </summary>
+    private static MethodReference GenericArrayHelper(ModuleDefinition module, MethodReference open, WovenArrayField woven)
+    {
+        var generic = new GenericInstanceMethod(open);
+        generic.GenericArguments.Add(woven.ElementType);
+        return generic;
+    }
+
+    // ------------------------------------------------------------------
     // Call-site rewrite
     // ------------------------------------------------------------------
 
@@ -760,11 +1057,393 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
     }
 
     // ------------------------------------------------------------------
+    // Array call-site rewrite (element/length fusion + whole-array assign)
+    // ------------------------------------------------------------------
+
+    private enum ArrayAccess
+    {
+        Get,
+        Set,
+        Length,
+    }
+
+    /// <summary>
+    /// Rewrite every woven array field's element loads/stores, length reads, and
+    /// whole-array assignments to the per-field forwarders. Element and length
+    /// access is a fused pair — a <c>ldfld arr</c> that pushes the array reference
+    /// and a later <c>ldelem</c>/<c>stelem</c>/<c>ldlen</c> that consumes it — found
+    /// by simulating the stack forward from the <c>ldfld</c> to the instruction that
+    /// pops the array slot. The <c>ldfld</c> becomes a <c>nop</c> (leaving its object
+    /// reference as the forwarder-call receiver) and the consumer becomes the
+    /// forwarder call, so nested and cross-instance accesses stay correct. A
+    /// whole-array <c>stfld</c> becomes the set-all forwarder (or is dropped in a
+    /// constructor, like a scalar field initializer). Any other shape — the array
+    /// escaping whole, an element taken by address (<c>ldelema</c>), or the
+    /// reference living across control flow — is a loud, actionable error naming the
+    /// type, field, method, and IL offset, mirroring the scalar <c>ldflda</c> policy.
+    /// </summary>
+    private static void RewriteArrayFieldAccess(
+        List<MethodDefinition> methods, Dictionary<FieldDefinition, WovenArrayField> arrayPlan)
+    {
+        if (arrayPlan.Count == 0)
+        {
+            return;
+        }
+
+        var escapes = new List<string>();
+
+        foreach (MethodDefinition method in methods)
+        {
+            bool isConstructor = method.IsConstructor && !method.IsStatic;
+            ILProcessor il = method.Body.GetILProcessor();
+            HashSet<Instruction> branchTargets = CollectBranchTargets(method);
+
+            var fusions = new List<(Instruction Ldfld, Instruction Consumer, MethodReference Target)>();
+            var setAlls = new List<(Instruction Stfld, MethodReference Target)>();
+            var ctorDrops = new List<Instruction>();
+
+            foreach (Instruction instruction in method.Body.Instructions.ToArray())
+            {
+                if (instruction.Operand is not FieldReference fieldReference)
+                {
+                    continue;
+                }
+
+                FieldDefinition? definition = fieldReference.Resolve();
+                if (definition is null || !arrayPlan.TryGetValue(definition, out WovenArrayField? woven))
+                {
+                    continue;
+                }
+
+                if (instruction.OpCode == OpCodes.Ldfld)
+                {
+                    (Instruction? consumer, ArrayAccess access) =
+                        FindArrayConsumer(method, instruction, branchTargets, escapes, woven);
+                    if (consumer is not null)
+                    {
+                        MethodReference target = access switch
+                        {
+                            ArrayAccess.Get => woven.Getter,
+                            ArrayAccess.Set => woven.Setter,
+                            _ => woven.Length,
+                        };
+                        fusions.Add((instruction, consumer, target));
+                    }
+                }
+                else if (instruction.OpCode == OpCodes.Stfld)
+                {
+                    if (isConstructor)
+                    {
+                        ctorDrops.Add(instruction);
+                    }
+                    else
+                    {
+                        setAlls.Add((instruction, woven.SetAll));
+                    }
+                }
+                else if (instruction.OpCode == OpCodes.Ldflda)
+                {
+                    escapes.Add(EscapeMessage(
+                        woven, method, instruction, "the array field is taken by managed address (ldflda)"));
+                }
+            }
+
+            // Apply after collecting: the in-place opcode swaps do not disturb the
+            // instruction stream the simulation ran over; only the constructor drop
+            // inserts (a trailing Pop), which is safe once collection is done.
+            foreach ((Instruction ldfld, Instruction consumer, MethodReference target) in fusions)
+            {
+                ldfld.OpCode = OpCodes.Nop;
+                ldfld.Operand = null;
+                consumer.OpCode = OpCodes.Call;
+                consumer.Operand = target;
+            }
+
+            foreach ((Instruction stfld, MethodReference target) in setAlls)
+            {
+                stfld.OpCode = OpCodes.Call;
+                stfld.Operand = target;
+            }
+
+            foreach (Instruction stfld in ctorDrops)
+            {
+                // A field initializer is a serialized default, not a native write:
+                // the storage is not attached during construction. Drop the store,
+                // discarding the value then the target reference.
+                stfld.OpCode = OpCodes.Pop;
+                stfld.Operand = null;
+                il.InsertAfter(stfld, il.Create(OpCodes.Pop));
+            }
+        }
+
+        if (escapes.Count > 0)
+        {
+            throw new WeaverException(
+                "a woven serialized array field is used in a shape the element-level rewrite cannot weave: " +
+                "the whole array reference escapes, an element is taken by address, or the reference lives " +
+                "across control flow. Read or assign individual elements, read the array's Length, or " +
+                "replace the whole array (arr = new T[n]); a general read-modify-writeback of an element is " +
+                "a later stage. Sites:\n" +
+                string.Join("\n", escapes));
+        }
+    }
+
+    /// <summary>
+    /// Walk forward from a <c>ldfld arr</c> to the instruction that consumes the
+    /// pushed array reference, simulating stack depth. Returns the consuming
+    /// <c>ldelem</c>/<c>stelem</c>/<c>ldlen</c> and which access it is; on any other
+    /// shape it records a loud escape and returns a null consumer.
+    /// </summary>
+    private static (Instruction? Consumer, ArrayAccess Access) FindArrayConsumer(
+        MethodDefinition method, Instruction ldfld, HashSet<Instruction> branchTargets,
+        List<string> escapes, WovenArrayField woven)
+    {
+        // Depth measured from just after the ldfld, where the array is the sole
+        // tracked item at slot 0 (depth 1). It is consumed by the instruction whose
+        // pops reach back through that slot (post-pop depth < 1).
+        const int guardDepth = 1;
+        int depth = guardDepth;
+
+        for (Instruction? cur = ldfld.Next; cur is not null; cur = cur.Next)
+        {
+            if (branchTargets.Contains(cur))
+            {
+                escapes.Add(EscapeMessage(woven, method, cur,
+                    "the array reference reaches a branch target while live"));
+                return (null, default);
+            }
+
+            (int pops, int pushes) = StackDelta(cur);
+            if (pops == PopAllSentinel)
+            {
+                escapes.Add(EscapeMessage(woven, method, cur,
+                    "the array reference is cleared by a stack-emptying instruction"));
+                return (null, default);
+            }
+
+            if (depth - pops < guardDepth)
+            {
+                // cur pops the array's slot; it must be an element/length op with the
+                // array as its (deepest) array operand.
+                if (IsLdelem(cur.OpCode) && depth == guardDepth + 1)
+                {
+                    return (cur, ArrayAccess.Get);
+                }
+
+                if (IsStelem(cur.OpCode) && depth == guardDepth + 2)
+                {
+                    return (cur, ArrayAccess.Set);
+                }
+
+                if (cur.OpCode == OpCodes.Ldlen && depth == guardDepth)
+                {
+                    return (cur, ArrayAccess.Length);
+                }
+
+                if (cur.OpCode == OpCodes.Ldelema)
+                {
+                    escapes.Add(EscapeMessage(woven, method, cur,
+                        "an array element is taken by address (ldelema), the read-modify-writeback shape a later stage handles"));
+                    return (null, default);
+                }
+
+                escapes.Add(EscapeMessage(woven, method, cur,
+                    "the whole array reference escapes to a non-element operation"));
+                return (null, default);
+            }
+
+            if (IsFlowBreak(cur.OpCode))
+            {
+                escapes.Add(EscapeMessage(woven, method, cur,
+                    "the array reference is live across control flow"));
+                return (null, default);
+            }
+
+            depth += pushes - pops;
+        }
+
+        escapes.Add(EscapeMessage(woven, method, ldfld,
+            "the array reference is never consumed by an element or length access"));
+        return (null, default);
+    }
+
+    private static string EscapeMessage(
+        WovenArrayField woven, MethodDefinition method, Instruction at, string reason)
+        => $"  {woven.DeclaringType.FullName}.{woven.Field.Name} (array): {reason} in " +
+           $"{method.FullName} at IL_{at.Offset:x4}";
+
+    private static HashSet<Instruction> CollectBranchTargets(MethodDefinition method)
+    {
+        var targets = new HashSet<Instruction>();
+        foreach (Instruction instruction in method.Body.Instructions)
+        {
+            switch (instruction.Operand)
+            {
+                case Instruction single:
+                    targets.Add(single);
+                    break;
+                case Instruction[] many:
+                    foreach (Instruction target in many)
+                    {
+                        targets.Add(target);
+                    }
+
+                    break;
+            }
+        }
+
+        // Exception-handler entry points are reached without a branch operand.
+        if (method.Body.HasExceptionHandlers)
+        {
+            foreach (ExceptionHandler handler in method.Body.ExceptionHandlers)
+            {
+                if (handler.TryStart is not null)
+                {
+                    targets.Add(handler.TryStart);
+                }
+
+                if (handler.HandlerStart is not null)
+                {
+                    targets.Add(handler.HandlerStart);
+                }
+
+                if (handler.FilterStart is not null)
+                {
+                    targets.Add(handler.FilterStart);
+                }
+            }
+        }
+
+        return targets;
+    }
+
+    private const int PopAllSentinel = int.MaxValue;
+
+    private static (int Pops, int Pushes) StackDelta(Instruction instruction)
+        => (PopCount(instruction), PushCount(instruction));
+
+    private static int PopCount(Instruction instruction)
+    {
+        switch (instruction.OpCode.StackBehaviourPop)
+        {
+            case StackBehaviour.Pop0:
+                return 0;
+            case StackBehaviour.Pop1:
+            case StackBehaviour.Popi:
+            case StackBehaviour.Popref:
+                return 1;
+            case StackBehaviour.Pop1_pop1:
+            case StackBehaviour.Popi_pop1:
+            case StackBehaviour.Popi_popi:
+            case StackBehaviour.Popi_popi8:
+            case StackBehaviour.Popi_popr4:
+            case StackBehaviour.Popi_popr8:
+            case StackBehaviour.Popref_pop1:
+            case StackBehaviour.Popref_popi:
+                return 2;
+            case StackBehaviour.Popi_popi_popi:
+            case StackBehaviour.Popref_popi_popi:
+            case StackBehaviour.Popref_popi_popi8:
+            case StackBehaviour.Popref_popi_popr4:
+            case StackBehaviour.Popref_popi_popr8:
+            case StackBehaviour.Popref_popi_popref:
+                return 3;
+            case StackBehaviour.PopAll:
+                return PopAllSentinel;
+            case StackBehaviour.Varpop:
+                return VarPop(instruction);
+            default:
+                return 0;
+        }
+    }
+
+    private static int PushCount(Instruction instruction)
+    {
+        switch (instruction.OpCode.StackBehaviourPush)
+        {
+            case StackBehaviour.Push0:
+                return 0;
+            case StackBehaviour.Push1:
+            case StackBehaviour.Pushi:
+            case StackBehaviour.Pushi8:
+            case StackBehaviour.Pushr4:
+            case StackBehaviour.Pushr8:
+            case StackBehaviour.Pushref:
+                return 1;
+            case StackBehaviour.Push1_push1:
+                return 2;
+            case StackBehaviour.Varpush:
+                return VarPush(instruction);
+            default:
+                return 0;
+        }
+    }
+
+    private static int VarPop(Instruction instruction)
+    {
+        OpCode op = instruction.OpCode;
+        if (op.Code == Code.Ret)
+        {
+            // A method return is treated as a control-flow break before it is ever
+            // reached with the array live, so its pop count is immaterial.
+            return 0;
+        }
+
+        if (instruction.Operand is IMethodSignature signature)
+        {
+            int count = signature.Parameters.Count;
+            if (signature.HasThis && !signature.ExplicitThis && op.Code != Code.Newobj)
+            {
+                count++;
+            }
+
+            if (op.Code == Code.Calli)
+            {
+                count++; // the function pointer argument
+            }
+
+            return count;
+        }
+
+        return 0;
+    }
+
+    private static int VarPush(Instruction instruction)
+    {
+        OpCode op = instruction.OpCode;
+        if (op.Code == Code.Newobj)
+        {
+            return 1;
+        }
+
+        if (instruction.Operand is IMethodSignature signature)
+        {
+            return signature.ReturnType is not null && signature.ReturnType.MetadataType != MetadataType.Void
+                ? 1
+                : 0;
+        }
+
+        return 0;
+    }
+
+    private static bool IsLdelem(OpCode op) => op.Code is
+        Code.Ldelem_I or Code.Ldelem_I1 or Code.Ldelem_I2 or Code.Ldelem_I4 or Code.Ldelem_I8
+        or Code.Ldelem_U1 or Code.Ldelem_U2 or Code.Ldelem_U4 or Code.Ldelem_R4 or Code.Ldelem_R8
+        or Code.Ldelem_Ref or Code.Ldelem_Any;
+
+    private static bool IsStelem(OpCode op) => op.Code is
+        Code.Stelem_I or Code.Stelem_I1 or Code.Stelem_I2 or Code.Stelem_I4 or Code.Stelem_I8
+        or Code.Stelem_R4 or Code.Stelem_R8 or Code.Stelem_Ref or Code.Stelem_Any;
+
+    private static bool IsFlowBreak(OpCode op) => op.FlowControl is
+        FlowControl.Branch or FlowControl.Cond_Branch or FlowControl.Return or FlowControl.Throw;
+
+    // ------------------------------------------------------------------
     // Woven-field metadata attribute
     // ------------------------------------------------------------------
 
     private static void StampWovenFieldAttributes(
-        ModuleDefinition module, WeaveApi api, IEnumerable<WovenField> wovenFields)
+        ModuleDefinition module, WeaveApi api, IEnumerable<WovenTableRecord> wovenFields)
     {
         foreach (var group in wovenFields
             .GroupBy(w => w.DeclaringType)
@@ -772,7 +1451,7 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         {
             string table = string.Join(";", group
                 .OrderBy(w => w.Offset)
-                .Select(w => $"{w.Field.Name}:{w.Offset}:{w.Size}:{w.Tag}"));
+                .Select(w => $"{w.Name}:{w.Offset}:{w.Size}:{w.Tag}"));
 
             var attribute = new CustomAttribute(api.WovenFieldsAttributeCtor);
             attribute.ConstructorArguments.Add(
@@ -787,10 +1466,49 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
 
     private sealed record ManifestField(string Name, int Size, int Align, byte Tag);
 
-    private sealed record ManifestDynamicField(string Name, int Kind, byte ValueTag);
+    private sealed record ManifestDynamicField(string Name, int Kind, byte ValueTag, byte ElementTag);
 
     private sealed record ManifestType(
         string FullName, List<ManifestField> FixedFields, List<ManifestDynamicField> DynamicFields);
+
+    /// <summary>One row of a type's <c>[AcaciaWovenFields]</c> table.</summary>
+    private sealed record WovenTableRecord(
+        TypeDefinition DeclaringType, string Name, int Offset, int Size, byte Tag);
+
+    /// <summary>
+    /// A woven single-dimension array field: the removed backing array field plus
+    /// the four forwarders its element/length/whole-array call sites now target.
+    /// </summary>
+    private sealed class WovenArrayField
+    {
+        public WovenArrayField(
+            TypeDefinition declaringType, FieldDefinition field, byte elementTag,
+            TypeReference elementType, bool isStringElement)
+        {
+            DeclaringType = declaringType;
+            Field = field;
+            ElementTag = elementTag;
+            ElementType = elementType;
+            IsStringElement = isStringElement;
+        }
+
+        public TypeDefinition DeclaringType { get; }
+        public FieldDefinition Field { get; }
+
+        /// <summary>The dynamic tag of one element (0..12 value, 13 string, 14..16 scalars).</summary>
+        public byte ElementTag { get; }
+
+        /// <summary>The imported element type; the generic argument of the value helpers.</summary>
+        public TypeReference ElementType { get; }
+
+        /// <summary>Whether the element is a string (routed through the string element helpers).</summary>
+        public bool IsStringElement { get; }
+
+        public MethodDefinition Getter { get; set; } = null!;
+        public MethodDefinition Setter { get; set; } = null!;
+        public MethodDefinition Length { get; set; } = null!;
+        public MethodDefinition SetAll { get; set; } = null!;
+    }
 
     private sealed class WovenField
     {
@@ -906,6 +1624,18 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
             TypeDefinition cacheType = ResolveEngineType(
                 module, ScriptStringFieldCacheFullName, out bool cacheLocal);
             ScriptStringFieldCache = cacheLocal ? cacheType : module.ImportReference(cacheType);
+
+            // The woven single-dimension array element/length/whole-array helpers.
+            // The value helpers are open generic over the element type; the string
+            // helpers and the length probe are non-generic. Resolved eagerly; a weave
+            // with no array fields simply never emits a call to them.
+            ReadArrayLength = ResolveScriptMethod(module, "ReadArrayLength");
+            ReadArrayElementValue = ResolveScriptMethod(module, "ReadArrayElementValue");
+            WriteArrayElementValue = ResolveScriptMethod(module, "WriteArrayElementValue");
+            ReadArrayElementString = ResolveScriptMethod(module, "ReadArrayElementString");
+            WriteArrayElementString = ResolveScriptMethod(module, "WriteArrayElementString");
+            WriteArrayValue = ResolveScriptMethod(module, "WriteArrayValue");
+            WriteArrayStringValue = ResolveScriptMethod(module, "WriteArrayStringValue");
         }
 
         public MethodReference GetBlobSpan { get; }
@@ -923,6 +1653,13 @@ public sealed class Tier1FieldWeavePass : IWeaverPass
         public MethodReference ReadStringField { get; }
         public MethodReference WriteStringField { get; }
         public TypeReference ScriptStringFieldCache { get; }
+        public MethodReference ReadArrayLength { get; }
+        public MethodReference ReadArrayElementValue { get; }
+        public MethodReference WriteArrayElementValue { get; }
+        public MethodReference ReadArrayElementString { get; }
+        public MethodReference WriteArrayElementString { get; }
+        public MethodReference WriteArrayValue { get; }
+        public MethodReference WriteArrayStringValue { get; }
 
         private static MethodReference ResolveGetBlobSpan(ModuleDefinition module)
             => ResolveScriptMethod(module, GetBlobSpanMethodName);

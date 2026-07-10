@@ -74,6 +74,18 @@ public class Tier1FieldWeaveTests
                 // the intended loud break for code that reflected over the field.
                 Assert.Null(type.GetField(woven.Name, any));
 
+                // A woven single-dimension array (tag 19) has no fixed blob width and,
+                // unlike a scalar, no same-named property: its element loads/stores and
+                // length reads were rewritten in place to native array accessors, so
+                // nothing survives to reflect over beyond the field removal checked
+                // above. It is recorded as 0:0:19.
+                if (woven.Tag == 19)
+                {
+                    Assert.Equal(0, woven.Size);
+                    Assert.Equal(0, woven.Offset);
+                    continue;
+                }
+
                 // A real, readable and writable property took the exact name.
                 var property = type.GetProperty(woven.Name, any);
                 Assert.NotNull(property);
@@ -129,10 +141,11 @@ public class Tier1FieldWeaveTests
 
             foreach (var woven in ParseWovenTable(type))
             {
-                // Dynamic string fields (tag 13) are not fixed-blob fields, so they
-                // carry no repr(C) offset and are absent from the manifest's
-                // fixedFields — the offset reconstruction below is only over those.
-                if (woven.Tag == 13)
+                // Dynamic string fields (tag 13) and dynamic single-dimension arrays
+                // (tag 19) are not fixed-blob fields, so they carry no repr(C) offset
+                // and are absent from the manifest's fixedFields — the offset
+                // reconstruction below is only over those.
+                if (woven.Tag is 13 or 19)
                 {
                     continue;
                 }

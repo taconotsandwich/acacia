@@ -2280,7 +2280,25 @@ namespace Acacia.SourceGenerator
         /// remaining dynamic scalars still round-trip through the sync closures and
         /// the managed serializer.
         /// </summary>
-        private static bool IsWovenDynamicField(SerializableFieldInfo field) => field.Category == "string";
+        private static bool IsWovenDynamicField(SerializableFieldInfo field)
+        {
+            // A scalar string is woven into a version-stamped native-storage-backed
+            // property.
+            if (field.Category == "string")
+                return true;
+
+            // A single-dimension array whose element is a woven scalar (numeric,
+            // bool, enum, char, or string) is woven into native-storage-backed
+            // element accessors: the field weaver rewrites its element loads/stores,
+            // length reads, and whole-array assignments to go straight through the
+            // entity's DynamicScriptFields payload. Lists, dictionaries, and
+            // reference-element arrays are not yet woven and still sync through the
+            // managed path.
+            if (field.Category == "array" && IsSupportedDynamicScalarCategory(field.ElementCategory))
+                return true;
+
+            return false;
+        }
 
         /// <summary>
         /// The inline serializable fields the managed serializer must still persist:

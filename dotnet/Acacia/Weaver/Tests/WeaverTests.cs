@@ -1025,6 +1025,286 @@ public sealed class WeaverTests
         Assert.Null(Weaver.Inspect(dll));
     }
 
+    // ------------------------------------------------------------------
+    // Tier-4 dynamic array weave: element loads/stores and length reads
+    // rewritten in place to native array accessors (no managed array)
+    // ------------------------------------------------------------------
+
+    private const string ArrayScriptFqn = "Acacia.Weaver.TestFixtures.SynthesizedArrayScript";
+
+    [Fact]
+    public void Tier4_weave_rewrites_value_array_field_to_native_forwarders()
+    {
+        var dll = BuildTier4ArrayFixtureAssembly(withLdelema: false, stringElement: false);
+        var result = Weaver.Run(new WeaveOptions(dll, ReferencePaths));
+        Assert.Contains("tier1-field-weave", result.AppliedPasses);
+
+        using var woven = AssemblyDefinition.ReadAssembly(dll);
+        var type = woven.MainModule.GetType(ArrayScriptFqn);
+
+        // The array field is gone and, unlike a scalar/reference/string field, no
+        // same-named property replaced it: element access is fused in place to
+        // per-field forwarders instead.
+        Assert.DoesNotContain(type.Fields, f => f.Name == "Numbers");
+        Assert.DoesNotContain(type.Properties, p => p.Name == "Numbers");
+
+        // The four forwarders the fused call sites target.
+        var getter = Assert.Single(type.Methods, m => m.Name == "<Numbers>k__ArrayGet");
+        var setter = Assert.Single(type.Methods, m => m.Name == "<Numbers>k__ArraySet");
+        var length = Assert.Single(type.Methods, m => m.Name == "<Numbers>k__ArrayLen");
+        var setAll = Assert.Single(type.Methods, m => m.Name == "<Numbers>k__ArraySetAll");
+
+        // Each forwarder routes through the matching AcaciaScript array helper -- the
+        // fixed-width value-element helpers, not the string-element helpers.
+        Assert.Equal(1, CountCalls(getter.Body.Instructions, "ReadArrayElementValue"));
+        Assert.Equal(1, CountCalls(setter.Body.Instructions, "WriteArrayElementValue"));
+        Assert.Equal(1, CountCalls(length.Body.Instructions, "ReadArrayLength"));
+        Assert.Equal(1, CountCalls(setAll.Body.Instructions, "WriteArrayValue"));
+        Assert.Equal(0, CountCalls(getter.Body.Instructions, "ReadArrayElementString"));
+
+        // The read/write/length sites in Tick were fused to forwarder calls: no
+        // managed array materialization (ldfld) and no ldelem/stelem/ldlen survive.
+        var tick = type.Methods.Single(m => m.Name == "Tick");
+        Assert.DoesNotContain(tick.Body.Instructions, i => i.OpCode == OpCodes.Ldfld);
+        Assert.DoesNotContain(tick.Body.Instructions, i =>
+            i.OpCode == OpCodes.Ldelem_I4 || i.OpCode == OpCodes.Stelem_I4 || i.OpCode == OpCodes.Ldlen);
+        Assert.Equal(1, CountCalls(tick.Body.Instructions, "<Numbers>k__ArrayGet"));
+        Assert.Equal(1, CountCalls(tick.Body.Instructions, "<Numbers>k__ArraySet"));
+        Assert.Equal(1, CountCalls(tick.Body.Instructions, "<Numbers>k__ArrayLen"));
+
+        // A whole-array assignment in a non-constructor method (`Numbers = new int[n]`)
+        // becomes a SetAll forwarder call, not a stfld.
+        var replace = type.Methods.Single(m => m.Name == "Replace");
+        Assert.DoesNotContain(replace.Body.Instructions, i => i.OpCode == OpCodes.Stfld);
+        Assert.Equal(1, CountCalls(replace.Body.Instructions, "<Numbers>k__ArraySetAll"));
+
+        // The constructor's field-initializer store was discarded: native storage is
+        // authoritative and unattached during construction, so the array has no
+        // managed default.
+        var ctor = type.Methods.Single(m => m.IsConstructor && !m.IsStatic);
+        Assert.DoesNotContain(ctor.Body.Instructions, i => i.OpCode == OpCodes.Stfld);
+
+        // A dynamic array has no fixed blob slot, so its woven-table record is
+        // name:0:0:19 (offset 0, size 0, dynamic-array tag 19).
+        var attribute = Assert.Single(
+            type.CustomAttributes,
+            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        Assert.Equal("Numbers:0:0:19", (string)attribute.ConstructorArguments[0].Value);
+    }
+
+    [Fact]
+    public void Tier4_weave_rewrites_string_array_field_through_string_helpers()
+    {
+        var dll = BuildTier4ArrayFixtureAssembly(withLdelema: false, stringElement: true);
+        Weaver.Run(new WeaveOptions(dll, ReferencePaths));
+
+        using var woven = AssemblyDefinition.ReadAssembly(dll);
+        var type = woven.MainModule.GetType(ArrayScriptFqn);
+
+        Assert.DoesNotContain(type.Fields, f => f.Name == "Names");
+        Assert.DoesNotContain(type.Properties, p => p.Name == "Names");
+
+        var getter = Assert.Single(type.Methods, m => m.Name == "<Names>k__ArrayGet");
+        var setter = Assert.Single(type.Methods, m => m.Name == "<Names>k__ArraySet");
+        var setAll = Assert.Single(type.Methods, m => m.Name == "<Names>k__ArraySetAll");
+
+        // String elements are variable-width, so the forwarders route through the
+        // string element helpers (two-call get, length-prefixed set/whole-array set),
+        // never the fixed-width value helpers.
+        Assert.Equal(1, CountCalls(getter.Body.Instructions, "ReadArrayElementString"));
+        Assert.Equal(1, CountCalls(setter.Body.Instructions, "WriteArrayElementString"));
+        Assert.Equal(1, CountCalls(setAll.Body.Instructions, "WriteArrayStringValue"));
+        Assert.Equal(0, CountCalls(getter.Body.Instructions, "ReadArrayElementValue"));
+
+        var attribute = Assert.Single(
+            type.CustomAttributes,
+            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        Assert.Equal("Names:0:0:19", (string)attribute.ConstructorArguments[0].Value);
+    }
+
+    [Fact]
+    public void Tier4_woven_array_fixture_is_ilverify_clean()
+    {
+        var ilverify = FindIlVerify();
+        if (ilverify is null)
+        {
+            Console.WriteLine("ilverify not found on PATH or ~/.dotnet/tools; skipping ILVerify gate.");
+            return;
+        }
+
+        foreach (var stringElement in new[] { false, true })
+        {
+            var unwoven = BuildTier4ArrayFixtureAssembly(withLdelema: false, stringElement: stringElement);
+            var woven = BuildTier4ArrayFixtureAssembly(withLdelema: false, stringElement: stringElement);
+            Weaver.Run(new WeaveOptions(woven, ReferencePaths));
+
+            // The fused element accessors (forwarder calls threading the field name and
+            // element tag into the generic/string helpers) and the ctor's discarded
+            // initializer must be fully verifiable IL, on both element shapes.
+            Assert.Empty(RunIlVerify(ilverify, unwoven));
+            Assert.Empty(RunIlVerify(ilverify, woven));
+        }
+    }
+
+    [Fact]
+    public void Tier4_weave_errors_loudly_on_ldelema_of_array_element()
+    {
+        var dll = BuildTier4ArrayFixtureAssembly(withLdelema: true, stringElement: false);
+
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        Assert.Contains("ldelema", ex.Message);
+        Assert.Contains(ArrayScriptFqn + ".Numbers", ex.Message);
+
+        // A loud error must not leave a half-woven assembly behind.
+        Assert.Null(Weaver.Inspect(dll));
+    }
+
+    /// Synthesize a post-generator game assembly whose one script carries a single
+    /// single-dimension array field (an <c>int[]</c> with tag-1 value elements, or a
+    /// <c>string[]</c> with tag-13 string elements), a constructor initializer, a
+    /// read/write/length site, and a whole-array reassignment, plus the baked manifest
+    /// naming it under <c>dynamicFields</c> as a dynamic array (kind 1). With
+    /// <paramref name="withLdelema"/> a method takes an element by address -- the
+    /// element read-modify-writeback shape this stage rejects loudly.
+    private static string BuildTier4ArrayFixtureAssembly(bool withLdelema, bool stringElement)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-tier4-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var dll = Path.Combine(dir, "WeaveGame.dll");
+
+        var resolver = new DefaultAssemblyResolver();
+        resolver.AddSearchDirectory(AppContext.BaseDirectory);
+
+        var name = new AssemblyNameDefinition("WeaveGame", new Version(1, 0, 0, 0));
+        using var assembly = AssemblyDefinition.CreateAssembly(
+            name, "WeaveGame", new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
+        var module = assembly.MainModule;
+
+        using var engine = AssemblyDefinition.ReadAssembly(
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+        var scriptBaseDefinition = engine.MainModule.GetType("Acacia.Engine.AcaciaScript");
+        var scriptBase = module.ImportReference(scriptBaseDefinition);
+        var scriptBaseCtor = module.ImportReference(
+            scriptBaseDefinition.Methods.Single(
+                m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0));
+
+        var script = new TypeDefinition(
+            "Acacia.Weaver.TestFixtures",
+            "SynthesizedArrayScript",
+            TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
+            scriptBase);
+        module.Types.Add(script);
+
+        TypeReference elementType = stringElement ? module.TypeSystem.String : module.TypeSystem.Int32;
+        byte elementTag = stringElement ? (byte)13 : (byte)1;
+        string fieldName = stringElement ? "Names" : "Numbers";
+        var arrayType = new ArrayType(elementType);
+        OpCode ldelem = stringElement ? OpCodes.Ldelem_Ref : OpCodes.Ldelem_I4;
+        OpCode stelem = stringElement ? OpCodes.Stelem_Ref : OpCodes.Stelem_I4;
+
+        var field = new FieldDefinition(fieldName, FieldAttributes.Public, arrayType);
+        script.Fields.Add(field);
+
+        // Constructor with an array field initializer (`public T[] Field = new T[3];`)
+        // in the store-before-base-call order the C# compiler emits.
+        var ctor = new MethodDefinition(
+            ".ctor",
+            MethodAttributes.Public | MethodAttributes.HideBySig |
+            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void);
+        var ctorIl = ctor.Body.GetILProcessor();
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Ldc_I4_3);
+        ctorIl.Emit(OpCodes.Newarr, elementType);
+        ctorIl.Emit(OpCodes.Stfld, field);
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Call, scriptBaseCtor);
+        ctorIl.Emit(OpCodes.Ret);
+        script.Methods.Add(ctor);
+
+        // Read one element, write one element, read the length.
+        var tick = new MethodDefinition("Tick", MethodAttributes.Public, module.TypeSystem.Void);
+        var tickIl = tick.Body.GetILProcessor();
+        // element read: `_ = Field[0];`
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, field);
+        tickIl.Emit(OpCodes.Ldc_I4_0);
+        tickIl.Emit(ldelem);
+        tickIl.Emit(OpCodes.Pop);
+        // element write: `Field[1] = <value>;`
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, field);
+        tickIl.Emit(OpCodes.Ldc_I4_1);
+        if (stringElement)
+        {
+            tickIl.Emit(OpCodes.Ldstr, "x");
+        }
+        else
+        {
+            tickIl.Emit(OpCodes.Ldc_I4_7);
+        }
+        tickIl.Emit(stelem);
+        // length read: `_ = Field.Length;`
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, field);
+        tickIl.Emit(OpCodes.Ldlen);
+        tickIl.Emit(OpCodes.Conv_I4);
+        tickIl.Emit(OpCodes.Pop);
+        tickIl.Emit(OpCodes.Ret);
+        script.Methods.Add(tick);
+
+        // Whole-array reassignment in a non-constructor: `Field = new T[2];`.
+        var replace = new MethodDefinition("Replace", MethodAttributes.Public, module.TypeSystem.Void);
+        var replaceIl = replace.Body.GetILProcessor();
+        replaceIl.Emit(OpCodes.Ldarg_0);
+        replaceIl.Emit(OpCodes.Ldc_I4_2);
+        replaceIl.Emit(OpCodes.Newarr, elementType);
+        replaceIl.Emit(OpCodes.Stfld, field);
+        replaceIl.Emit(OpCodes.Ret);
+        script.Methods.Add(replace);
+
+        if (withLdelema)
+        {
+            var grab = new MethodDefinition("Grab", MethodAttributes.Public, module.TypeSystem.Void);
+            var grabIl = grab.Body.GetILProcessor();
+            grabIl.Emit(OpCodes.Ldarg_0);
+            grabIl.Emit(OpCodes.Ldfld, field);
+            grabIl.Emit(OpCodes.Ldc_I4_0);
+            grabIl.Emit(OpCodes.Ldelema, elementType);
+            grabIl.Emit(OpCodes.Pop);
+            grabIl.Emit(OpCodes.Ret);
+            script.Methods.Add(grab);
+        }
+
+        // The baked manifest exactly as the source generator emits it: an array is a
+        // dynamic array (kind 1) carrying its element tag under dynamicFields, with no
+        // fixed blob field of its own.
+        var manifest = new TypeDefinition(
+            "Acacia.Generated",
+            "EcsFieldManifest",
+            TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
+            module.TypeSystem.Object);
+        module.Types.Add(manifest);
+        var json = new FieldDefinition(
+            "Json",
+            FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
+            module.TypeSystem.String)
+        {
+            Constant =
+                "{\"schemaVersion\":1,\"types\":[{\"fullName\":\"" + ArrayScriptFqn + "\",\"fixedFields\":[]," +
+                "\"dynamicFields\":[{\"name\":\"" + fieldName + "\",\"kind\":1,\"elementTag\":" + elementTag +
+                ",\"keyTag\":0,\"valueTag\":0}]}]}",
+        };
+        manifest.Fields.Add(json);
+
+        assembly.Write(dll);
+
+        File.Copy(
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
+            Path.Combine(dir, "Acacia.Engine.dll"));
+        return dll;
+    }
+
     /// Synthesize a post-generator game assembly whose one script carries a single
     /// serialized <c>System.String</c> field (tag 13, dynamic scalar) with a
     /// constructor initializer and a read+write site, plus the baked manifest naming

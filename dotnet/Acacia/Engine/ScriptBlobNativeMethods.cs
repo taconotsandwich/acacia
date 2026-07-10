@@ -68,6 +68,69 @@ internal static partial class NativeMethods
         out ulong outVersion);
 
     /// <summary>
+    /// Read the element count of a woven single-dimension array field. Fills
+    /// <paramref name="outLen"/> with the count, or <c>-1</c> when the array is
+    /// null (no value stored, or a stored null-collection payload), which the woven
+    /// <c>arr.Length</c> accessor maps to a <see cref="NullReferenceException"/>. A
+    /// non-Ok status (dead node, detached script) is a hard access failure surfaced
+    /// as an <see cref="EngineAccessException"/>. <paramref name="fieldNamePtr"/> is
+    /// UTF-8 (not NUL-terminated) of <paramref name="fieldNameLen"/> bytes.
+    /// </summary>
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_get_array_length(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        out int outLen);
+
+    /// <summary>
+    /// Copy one element of a woven single-dimension array field out of native
+    /// storage (the two-call count-then-fill contract). The element's serialized
+    /// byte length is written to <paramref name="outLen"/>; when
+    /// <paramref name="outBuf"/> is null or <paramref name="bufLen"/> is too small
+    /// no bytes are copied, so the caller can size then re-call. A null array
+    /// yields <see cref="StatusCode.ComponentNotFound"/> (managed
+    /// <see cref="NullReferenceException"/>); an out-of-range index yields
+    /// <see cref="StatusCode.InvalidArgument"/> (managed
+    /// <see cref="IndexOutOfRangeException"/>). <paramref name="elementTag"/> is the
+    /// element's dynamic tag, needed to walk variable-width (string) elements.
+    /// </summary>
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_get_array_element(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        int index,
+        byte elementTag,
+        IntPtr outBuf,
+        int bufLen,
+        out int outLen);
+
+    /// <summary>
+    /// Overwrite one element of a woven single-dimension array field in place with
+    /// the already-encoded <paramref name="dataPtr"/> bytes, restamping the field's
+    /// change stamp. The element count is unchanged: resizing goes through a
+    /// whole-array assignment (<c>acacia_script_set_dynamic_field</c>). A null array
+    /// yields <see cref="StatusCode.ComponentNotFound"/>; an out-of-range index or a
+    /// malformed replacement yields <see cref="StatusCode.InvalidArgument"/>.
+    /// </summary>
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_set_array_element(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        int index,
+        byte elementTag,
+        IntPtr dataPtr,
+        int dataLen);
+
+    /// <summary>
     /// Report an engine-access fatal (a script touched engine state it must not)
     /// to the native fatal channel. The native runtime records the violation and
     /// halts the world on the next dispatch step: editor play mode stops; a
