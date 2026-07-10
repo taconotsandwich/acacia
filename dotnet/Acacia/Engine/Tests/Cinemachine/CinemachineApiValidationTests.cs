@@ -93,10 +93,35 @@ public class CinemachineApiValidationTests
     [Fact]
     public void VirtualCameraEvaluate_RejectsInvalidFieldStateBeforeEntityLookup()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new VirtualCamera3D { FieldOfView = 0f }.Evaluate());
-        Assert.Throws<ArgumentOutOfRangeException>(() => new VirtualCamera3D { OutputChannel = (CameraChannel)0 }.Evaluate());
-        Assert.Throws<ArgumentOutOfRangeException>(() => new VirtualCamera2D { Zoom = 0f }.Evaluate());
+        // The lens/channel fields are woven blob-backed fields; each detached
+        // VCam starts from an all-valid configuration and invalidates exactly
+        // the field under test, so the guard that throws is unambiguous.
+        Assert.Throws<ArgumentOutOfRangeException>(() => Valid3DVCam(v => v.FieldOfView = 0f).Evaluate());
+        Assert.Throws<ArgumentOutOfRangeException>(() => Valid3DVCam(v => v.OutputChannel = (CameraChannel)0).Evaluate());
+        Assert.Throws<ArgumentOutOfRangeException>(() => Valid2DVCam(v => v.Zoom = 0f).Evaluate());
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => new VirtualCamera2D { Background = new Vector4(0f, 0f, 0f, 2f) }.Evaluate());
+            () => Valid2DVCam(v => v.Background = new Vector4(0f, 0f, 0f, 2f)).Evaluate());
+    }
+
+    private static VirtualCamera3D Valid3DVCam(Action<VirtualCamera3D> invalidate)
+    {
+        var vcam = DetachedScripts.Create<VirtualCamera3D>();
+        vcam.OutputChannel = CameraChannel.Default;
+        vcam.FieldOfView = 60f;
+        vcam.NearClip = 0.1f;
+        vcam.FarClip = 1000f;
+        vcam.Dutch = 0f;
+        invalidate(vcam);
+        return vcam;
+    }
+
+    private static VirtualCamera2D Valid2DVCam(Action<VirtualCamera2D> invalidate)
+    {
+        var vcam = DetachedScripts.Create<VirtualCamera2D>();
+        vcam.OutputChannel = CameraChannel.Default;
+        vcam.Zoom = 1f;
+        vcam.Background = new Vector4(0f, 0f, 0f, 1f);
+        invalidate(vcam);
+        return vcam;
     }
 }

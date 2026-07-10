@@ -69,6 +69,26 @@ public abstract class AcaciaScript : Component
     private int _blobLen;
     private ulong _blobEpoch;
     private bool _blobFetched;
+    private bool _blobPinnedForTests;
+
+    /// <summary>
+    /// Test-only seam: back this DETACHED instance's woven field accessors with
+    /// caller-owned pinned memory instead of ECS storage, so pure component
+    /// logic (e.g. the Cinemachine resolve cores) is unit-testable without a
+    /// native world. The pointer must stay pinned and outlive the instance
+    /// (tests use POH arrays). The script-thread check still applies — tests
+    /// mark their thread via <see cref="ScriptThread.MarkCurrent"/> — so the
+    /// off-thread guarantee is never weakened. Has no effect on attached
+    /// scripts in a real world, which never call this.
+    /// </summary>
+    internal void PinScriptFieldBlobForTests(IntPtr pinnedStorage, int length)
+    {
+        _blobPtr = pinnedStorage;
+        _blobLen = length;
+        _blobEpoch = 0;
+        _blobFetched = true;
+        _blobPinnedForTests = true;
+    }
 
     /// <summary>
     /// Pure staleness decision: whether a cached blob pointer taken at
@@ -105,6 +125,11 @@ public abstract class AcaciaScript : Component
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
+        // A test-pinned blob is caller-owned memory with no structural epoch;
+        // it is valid for the instance's lifetime and never re-fetched.
+        if (_blobPinnedForTests)
+            return;
+
         ulong currentEpoch = NativeMethods.acacia_world_structural_epoch();
         if (BlobCacheIsFresh(_blobFetched, _blobEpoch, currentEpoch))
             return;
@@ -136,7 +161,15 @@ public abstract class AcaciaScript : Component
     /// whenever the world's structural epoch has advanced since the last fetch.
     /// The woven field accessors read and write serialized fields through this.
     /// </summary>
-    internal Span<byte> GetScriptFieldBlobSpan()
+    /// <remarks>
+    /// <c>protected</c> rather than <c>internal</c>: the IL weaver replaces each
+    /// Tier-1 serialized field with a same-named property whose accessors call
+    /// this method. Those properties live on <see cref="AcaciaScript"/> subclasses
+    /// in the game assembly, so the accessor — invoked through <c>this</c> on the
+    /// derived type — needs derived, cross-assembly access. It is never part of
+    /// the public API surface (a subclass calls it only from weaver-generated IL).
+    /// </remarks>
+    protected Span<byte> GetScriptFieldBlobSpan()
     {
         RefreshScriptFieldBlob();
         unsafe

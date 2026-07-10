@@ -21,11 +21,14 @@ public static class Weaver
 
     /// <summary>
     /// The ordered pass list for a compile-time weave of an assembly the source
-    /// generator already processed. This skeleton runs only the marker pass;
-    /// later stages append field-access rewriting passes here.
+    /// generator already processed. The field-weave pass rewrites Tier-1
+    /// serialized fields into ECS-blob-backed properties before the marker is
+    /// stamped; the marker stays last so it doubles as the idempotency signal for
+    /// a fully-woven assembly.
     /// </summary>
     private static IReadOnlyList<IWeaverPass> Passes { get; } = new IWeaverPass[]
     {
+        new Tier1FieldWeavePass(),
         new MarkerPass(),
     };
 

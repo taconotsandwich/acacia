@@ -342,9 +342,13 @@ partial class ToggleScript : AcaciaScript
 ";
         string? generated = RunGeneratorAndGetSource(source, "ScriptSync.g.cs");
         Assert.NotNull(generated);
+        // The blob overlay struct keeps the byte-marshaled slot (layout stays
+        // byte-identical to the native field map), but the value field is woven
+        // into a blob-backed property, so dispatch emits NO copy-sync for it.
         Assert.Contains("public byte IsActive;", generated);
-        Assert.Contains("? 1 : 0", generated);
-        Assert.Contains("!= 0", generated);
+        Assert.Contains("SyncRegistry.Register", generated);
+        Assert.DoesNotContain("? 1 : 0", generated);
+        Assert.DoesNotContain("blob.IsActive", generated);
     }
 
     [Fact]
@@ -391,10 +395,12 @@ partial class EnumScript : AcaciaScript
 ";
         string? generated = RunGeneratorAndGetSource(source, "ScriptSync.g.cs");
         Assert.NotNull(generated);
+        // The blob overlay struct declares the enum slot as its underlying type
+        // (native layout parity); the field itself is woven, so no copy-sync.
         Assert.Contains("internal struct EnumScriptFields", generated);
         Assert.Contains("public int State;", generated);
-        Assert.Contains("(int)b.State", generated);
-        Assert.Contains("(global::MyState)blob.State", generated);
+        Assert.DoesNotContain("(int)b.State", generated);
+        Assert.DoesNotContain("(global::MyState)blob.State", generated);
     }
 
     [Fact]
@@ -422,11 +428,14 @@ partial class PrivateFieldScript : AcaciaScript
 ";
         string? generated = RunGeneratorAndGetSource(source, "ScriptSync.g.cs");
         Assert.NotNull(generated);
+        // A [SerializeField] private value field still lands in the blob overlay
+        // struct and registers a blob size, but it is woven like any other
+        // Tier-1 value field: dispatch emits no accessor-based copy-sync.
         Assert.Contains("internal struct PrivateFieldScriptFields", generated);
         Assert.Contains("public int _hp;", generated);
         Assert.Contains("SyncRegistry.Register", generated);
-        Assert.Contains("b.__acacia_get__hp()", generated);
-        Assert.Contains("b.__acacia_set__hp(blob._hp);", generated);
+        Assert.DoesNotContain("b.__acacia_get__hp()", generated);
+        Assert.DoesNotContain("b.__acacia_set__hp(blob._hp);", generated);
 
         string? accessors = RunGeneratorAndGetSource(source, "ScriptFieldAccessors.g.cs");
         Assert.NotNull(accessors);

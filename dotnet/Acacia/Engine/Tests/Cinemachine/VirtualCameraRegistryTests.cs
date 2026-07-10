@@ -24,13 +24,14 @@ public class VirtualCameraRegistryTests
 {
     private static VirtualCamera3D MakeVCam(ulong entityBits, int priority)
     {
+        // Priority is a woven blob-backed field, so a detached VCam needs the
+        // test blob harness before it can be assigned.
         var entity = new Entity { Bits = entityBits };
-        return new VirtualCamera3D
-        {
-            Entity = new EntityRef(entity),
-            Transform3D = Transform3D.For(entity),
-            Priority = priority,
-        };
+        var vcam = DetachedScripts.Create<VirtualCamera3D>();
+        vcam.Entity = new EntityRef(entity);
+        vcam.Transform3D = Transform3D.For(entity);
+        vcam.Priority = priority;
+        return vcam;
     }
 
     [Fact]
@@ -116,7 +117,9 @@ public class VirtualCameraRegistryTests
 
             // Build candidates from registry membership (state supplied explicitly,
             // since Evaluate's transform read needs native that is absent in-test).
-            var brain = new CameraBrain { DefaultBlendDuration = 0f };
+            var brain = DetachedScripts.Create<CameraBrain>();
+            brain.DefaultBlendDuration = 0f;
+            brain.ChannelMask = CameraChannel.Default;
             var candidates = new List<CameraBrain.Candidate>();
             foreach (var v in VirtualCamera3D.All)
             {

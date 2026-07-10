@@ -1997,8 +1997,13 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            return 1;");
             sb.AppendLine("        }");
             sb.AppendLine();
+            // Script-callback entry points route through ScriptBridge.Guard for
+            // parity with the engine assembly's own exports: Guard marks the
+            // script-dispatch thread (the woven field accessors' thread check),
+            // scopes the entity/transform frame caches, and contains managed
+            // exceptions that must not unwind across the unmanaged boundary.
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_awake\")]");
-            sb.AppendLine("        public static void NativeOnAwake(ulong gcHandle, ulong entityBits) => ScriptBridge.InvokeAwake(gcHandle, entityBits);");
+            sb.AppendLine("        public static void NativeOnAwake(ulong gcHandle, ulong entityBits) => ScriptBridge.Guard(\"OnAwake\", gcHandle, () => ScriptBridge.InvokeAwake(gcHandle, entityBits));");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_begin_script_frame\")]");
             sb.AppendLine("        public static void NativeBeginScriptFrame() => ScriptBridge.InvokeBeginScriptFrame();");
@@ -2007,54 +2012,54 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        public static void NativeEndScriptFrame() => ScriptBridge.InvokeEndScriptFrame();");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_enable\")]");
-            sb.AppendLine("        public static void NativeOnEnable(ulong gcHandle, ulong entityBits) => ScriptBridge.InvokeEnable(gcHandle, entityBits);");
+            sb.AppendLine("        public static void NativeOnEnable(ulong gcHandle, ulong entityBits) => ScriptBridge.Guard(\"OnEnable\", gcHandle, () => ScriptBridge.InvokeEnable(gcHandle, entityBits));");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_disable\")]");
-            sb.AppendLine("        public static void NativeOnDisable(ulong gcHandle, ulong entityBits) => ScriptBridge.InvokeDisable(gcHandle, entityBits);");
+            sb.AppendLine("        public static void NativeOnDisable(ulong gcHandle, ulong entityBits) => ScriptBridge.Guard(\"OnDisable\", gcHandle, () => ScriptBridge.InvokeDisable(gcHandle, entityBits));");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_start\")]");
-            sb.AppendLine("        public static void NativeOnStart(ulong gcHandle, ulong entityBits) => ScriptBridge.InvokeStart(gcHandle, entityBits);");
+            sb.AppendLine("        public static void NativeOnStart(ulong gcHandle, ulong entityBits) => ScriptBridge.Guard(\"OnStart\", gcHandle, () => ScriptBridge.InvokeStart(gcHandle, entityBits));");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_update\")]");
-            sb.AppendLine("        public static void NativeOnUpdate(ulong gcHandle, ulong entityBits, float deltaTime) => ScriptBridge.InvokeUpdate(gcHandle, entityBits, deltaTime);");
+            sb.AppendLine("        public static void NativeOnUpdate(ulong gcHandle, ulong entityBits, float deltaTime) => ScriptBridge.Guard(\"OnUpdate\", gcHandle, () => ScriptBridge.InvokeUpdate(gcHandle, entityBits, deltaTime));");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_fixed_update\")]");
-            sb.AppendLine("        public static void NativeOnFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime) => ScriptBridge.InvokeFixedUpdate(gcHandle, entityBits, fixedDeltaTime);");
+            sb.AppendLine("        public static void NativeOnFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime) => ScriptBridge.Guard(\"OnFixedUpdate\", gcHandle, () => ScriptBridge.InvokeFixedUpdate(gcHandle, entityBits, fixedDeltaTime));");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_late_update\")]");
-            sb.AppendLine("        public static void NativeOnLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime) => ScriptBridge.InvokeLateUpdate(gcHandle, entityBits, deltaTime);");
+            sb.AppendLine("        public static void NativeOnLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime) => ScriptBridge.Guard(\"OnLateUpdate\", gcHandle, () => ScriptBridge.InvokeLateUpdate(gcHandle, entityBits, deltaTime));");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_destroy\")]");
-            sb.AppendLine("        public static void NativeOnDestroy(ulong gcHandle, ulong entityBits) => ScriptBridge.InvokeDestroy(gcHandle, entityBits);");
+            sb.AppendLine("        public static void NativeOnDestroy(ulong gcHandle, ulong entityBits) => ScriptBridge.Guard(\"OnDestroy\", gcHandle, () => ScriptBridge.InvokeDestroy(gcHandle, entityBits));");
             sb.AppendLine();
             sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D");
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_collision_3d\")]");
-            sb.AppendLine("        public static void NativeOnCollision3D(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind, nint contactsPtr, int contactsLen, float totalImpulse) => ScriptBridge.InvokeCollision3D(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalImpulse);");
+            sb.AppendLine("        public static void NativeOnCollision3D(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind, nint contactsPtr, int contactsLen, float totalImpulse) => ScriptBridge.Guard(\"OnCollision3D\", gcHandle, () => ScriptBridge.InvokeCollision3D(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalImpulse));");
             sb.AppendLine("#endif");
             sb.AppendLine();
             sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D");
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_trigger_3d\")]");
-            sb.AppendLine("        public static void NativeOnTrigger3D(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind) => ScriptBridge.InvokeTrigger3D(gcHandle, entityBits, otherEntityBits, kind);");
+            sb.AppendLine("        public static void NativeOnTrigger3D(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind) => ScriptBridge.Guard(\"OnTrigger3D\", gcHandle, () => ScriptBridge.InvokeTrigger3D(gcHandle, entityBits, otherEntityBits, kind));");
             sb.AppendLine("#endif");
             sb.AppendLine();
             sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D");
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_collision_2d\")]");
-            sb.AppendLine("        public static void NativeOnCollision2D(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind, nint contactsPtr, int contactsLen, float totalNormalImpulse, float totalTangentImpulse) => ScriptBridge.InvokeCollision2D(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalNormalImpulse, totalTangentImpulse);");
+            sb.AppendLine("        public static void NativeOnCollision2D(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind, nint contactsPtr, int contactsLen, float totalNormalImpulse, float totalTangentImpulse) => ScriptBridge.Guard(\"OnCollision2D\", gcHandle, () => ScriptBridge.InvokeCollision2D(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalNormalImpulse, totalTangentImpulse));");
             sb.AppendLine("#endif");
             sb.AppendLine();
             sb.AppendLine("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D");
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_trigger_2d\")]");
-            sb.AppendLine("        public static void NativeOnTrigger2D(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind) => ScriptBridge.InvokeTrigger2D(gcHandle, entityBits, otherEntityBits, kind);");
+            sb.AppendLine("        public static void NativeOnTrigger2D(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind) => ScriptBridge.Guard(\"OnTrigger2D\", gcHandle, () => ScriptBridge.InvokeTrigger2D(gcHandle, entityBits, otherEntityBits, kind));");
             sb.AppendLine("#endif");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_sync_to_ecs\")]");
-            sb.AppendLine("        public static void NativeSyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize) => ScriptBridge.InvokeSyncToEcs(gcHandle, blobPtr, blobSize);");
+            sb.AppendLine("        public static void NativeSyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize) => ScriptBridge.Guard(\"SyncToEcs\", gcHandle, () => ScriptBridge.InvokeSyncToEcs(gcHandle, blobPtr, blobSize));");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_sync_from_ecs\")]");
-            sb.AppendLine("        public static void NativeSyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize) => ScriptBridge.InvokeSyncFromEcs(gcHandle, blobPtr, blobSize);");
+            sb.AppendLine("        public static void NativeSyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize) => ScriptBridge.Guard(\"SyncFromEcs\", gcHandle, () => ScriptBridge.InvokeSyncFromEcs(gcHandle, blobPtr, blobSize));");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_swap_events\")]");
-            sb.AppendLine("        public static void NativeSwapEvents() => ScriptBridge.InvokeSwapEvents();");
+            sb.AppendLine("        public static void NativeSwapEvents() => ScriptBridge.Guard(\"SwapEvents\", 0, ScriptBridge.InvokeSwapEvents);");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_play_enter\")]");
             sb.AppendLine("        public static int NativePlayEnter(nint bufPtr, int bufLen, nint outBufPtrPtr, nint outBufLenPtr) => PlayModeRuntime.InvokeEnter(bufPtr, bufLen, outBufPtrPtr, outBufLenPtr);");
@@ -2305,6 +2310,45 @@ namespace Acacia.SourceGenerator
             }
         }
 
+        /// <summary>
+        /// True for a fixed sync field the IL weaver leaves managed: the asset,
+        /// node, and component reference fields (ECS value tags 17/18). Every other
+        /// fixed field is a Tier-1 value field the weaver rewrites into a
+        /// blob-backed property, so its bytes are no longer copied by dispatch nor
+        /// persisted by the managed serializer (the ECS blob is authoritative).
+        /// </summary>
+        private static bool IsReferenceSyncField(SyncFieldInfo field)
+        {
+            return field.TypeName == "assetRef"
+                || field.TypeName == "nodeRef"
+                || field.TypeName == "componentRef";
+        }
+
+        /// <summary>
+        /// The inline serializable fields the managed serializer must still persist:
+        /// everything except the Tier-1 value fields the weaver blob-backs. Those
+        /// woven fields survive an ALC hot-reload in native ECS storage, so saving
+        /// or restoring them through managed reflection would fight the blob.
+        /// </summary>
+        private static List<SerializableFieldInfo> GetPersistedInlineFields(BehaviourInfo b)
+        {
+            HashSet<string> wovenValueNames = new HashSet<string>();
+            foreach (SyncFieldInfo field in b.SyncFields)
+            {
+                if (!IsReferenceSyncField(field))
+                    wovenValueNames.Add(field.Name);
+            }
+
+            List<SerializableFieldInfo> persisted = new List<SerializableFieldInfo>();
+            foreach (SerializableFieldInfo field in GetInlineSerializableFields(b.SerializableFields))
+            {
+                if (!wovenValueNames.Contains(field.Name))
+                    persisted.Add(field);
+            }
+
+            return persisted;
+        }
+
         private static string BuildSync(List<BehaviourInfo> behaviours)
         {
             List<BehaviourInfo> syncBehaviours = new List<BehaviourInfo>();
@@ -2411,14 +2455,21 @@ namespace Acacia.SourceGenerator
             {
                 string structName = GetStructSimpleName(b.CodeQualifiedName) + "Fields";
 
+                // The overlay struct keeps EVERY fixed field so the blob size and
+                // the reference-field offsets stay byte-identical to the FieldScanner
+                // layout. Dispatch, however, only copies the reference fields: the
+                // Tier-1 value fields are woven into blob-backed properties and are
+                // never copied in or out of the blob here.
+                List<SyncFieldInfo> refSyncFields = b.SyncFields.Where(IsReferenceSyncField).ToList();
+
                 string blobSizeExpr = b.SyncFields.Count > 0 ? $"Unsafe.SizeOf<{structName}>()" : "0";
                 sb.AppendLine($"            SyncRegistry.Register(0x{b.TypeId:X16}UL, {blobSizeExpr},");
                 sb.AppendLine("                static (obj, ptr) => { unsafe {");
                 sb.AppendLine($"                    var b = ({b.CodeQualifiedName})obj;");
-                if (b.SyncFields.Count > 0)
+                if (refSyncFields.Count > 0)
                 {
                     sb.AppendLine($"                    ref var blob = ref Unsafe.AsRef<{structName}>((void*)ptr);");
-                    foreach (SyncFieldInfo field in b.SyncFields)
+                    foreach (SyncFieldInfo field in refSyncFields)
                     {
                         string valueExpr = GetFieldValueExpression("b", field);
                         if (field.TypeName == "bool")
@@ -2456,10 +2507,10 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("                }},");
                 sb.AppendLine("                static (ptr, obj) => { unsafe {");
                 sb.AppendLine($"                    var b = ({b.CodeQualifiedName})obj;");
-                if (b.SyncFields.Count > 0)
+                if (refSyncFields.Count > 0)
                 {
                     sb.AppendLine($"                    ref readonly var blob = ref Unsafe.AsRef<{structName}>((void*)ptr);");
-                    foreach (SyncFieldInfo field in b.SyncFields)
+                    foreach (SyncFieldInfo field in refSyncFields)
                     {
                         if (field.TypeName == "bool")
                         {
@@ -2724,7 +2775,7 @@ namespace Acacia.SourceGenerator
             {
                 BehaviourInfo b = serBehaviours[i];
                 string varName = $"__{i}";
-                List<SerializableFieldInfo> inlineFields = GetInlineSerializableFields(b.SerializableFields);
+                List<SerializableFieldInfo> inlineFields = GetPersistedInlineFields(b);
                 sb.AppendLine($"                case {b.CodeQualifiedName} {varName}:");
                 sb.AppendLine($"                    writer.Write(\"{b.FullyQualifiedName}\");");
                 sb.AppendLine($"                    writer.Write({inlineFields.Count});");
@@ -2778,7 +2829,7 @@ namespace Acacia.SourceGenerator
             {
                 BehaviourInfo b = serBehaviours[i];
                 string methodName = $"DeserializeFields_{GetStructSimpleName(b.CodeQualifiedName)}";
-                List<SerializableFieldInfo> inlineFields = GetInlineSerializableFields(b.SerializableFields);
+                List<SerializableFieldInfo> inlineFields = GetPersistedInlineFields(b);
 
                 sb.AppendLine($"        private static void {methodName}({b.CodeQualifiedName} obj, BinaryReader reader, int fieldCount)");
                 sb.AppendLine("        {");

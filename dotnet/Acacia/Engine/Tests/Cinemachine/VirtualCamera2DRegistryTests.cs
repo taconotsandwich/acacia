@@ -10,13 +10,14 @@ public class VirtualCamera2DRegistryTests
 {
     private static VirtualCamera2D MakeVCam(ulong entityBits, int priority)
     {
+        // Priority is a woven blob-backed field, so a detached VCam needs the
+        // test blob harness before it can be assigned.
         var entity = new Entity { Bits = entityBits };
-        return new VirtualCamera2D
-        {
-            Entity = new EntityRef(entity),
-            Transform2D = Transform2D.For(entity),
-            Priority = priority,
-        };
+        var vcam = DetachedScripts.Create<VirtualCamera2D>();
+        vcam.Entity = new EntityRef(entity);
+        vcam.Transform2D = Transform2D.For(entity);
+        vcam.Priority = priority;
+        return vcam;
     }
 
     [Fact]
@@ -91,7 +92,9 @@ public class VirtualCamera2DRegistryTests
             high.OnEnable();
             low.OnEnable();
 
-            var brain = new CameraBrain2D { DefaultBlendDuration = 0f };
+            var brain = DetachedScripts.Create<CameraBrain2D>();
+            brain.DefaultBlendDuration = 0f;
+            brain.ChannelMask = CameraChannel.Default;
             var candidates = new List<CameraBrain2D.Candidate>();
             foreach (var v in VirtualCamera2D.All)
             {

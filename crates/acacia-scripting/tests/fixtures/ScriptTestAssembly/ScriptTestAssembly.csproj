@@ -7,10 +7,15 @@
     <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
     <NoWarn>$(NoWarn);CS0436</NoWarn>
     <AcaciaGameAssembly>true</AcaciaGameAssembly>
+    <!-- This fixture is the single leaf assembly of its "game": it owns the FFI
+         surface, so it is the entry assembly and gets GeneratedRuntimeBootstrap
+         (TestHelper drives it directly). -->
+    <AcaciaEntryAssembly>true</AcaciaEntryAssembly>
     <AcaciaEditor>true</AcaciaEditor>
   </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="AcaciaGameAssembly" />
+    <CompilerVisibleProperty Include="AcaciaEntryAssembly" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../../../../dotnet/Acacia/Engine/Acacia.Engine.csproj"
@@ -18,5 +23,30 @@
     <ProjectReference Include="../../../../../dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
+    <!-- Build-order-only reference to the IL weaver host tool (not a code
+         reference); mirrors the weave hook the acacia-generated
+         Directory.Build.props injects into every real game csproj. -->
+    <ProjectReference Include="../../../../../dotnet/Acacia/Weaver/Acacia.Weaver.csproj"
+                      ReferenceOutputAssembly="false"
+                      OutputItemType="AcaciaWeaverTool"
+                      Private="false" />
   </ItemGroup>
+  <!-- Weave the compiled fixture like any game assembly: Tier-1 serialized
+       script fields (e.g. PlayerMover.Speed) are rewritten into ECS-blob-backed
+       properties, which the lifecycle tests exercise end to end. Hooks
+       AfterTargets="Compile" so the intermediate assembly is rewritten before
+       it is copied to bin. -->
+  <Target Name="AcaciaWeaveAssembly"
+          Condition="'$(AcaciaGameAssembly)' == 'true'"
+          AfterTargets="Compile"
+          Inputs="@(IntermediateAssembly)"
+          Outputs="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')">
+    <Error Condition="'@(AcaciaWeaverTool)' == ''"
+           Text="Acacia IL weaver tool path was not resolved from the Weaver ProjectReference; the fixture assembly cannot be woven." />
+    <WriteLinesToFile File="$(IntermediateOutputPath)acacia-weaver-refs.txt"
+                      Lines="@(ReferencePath)"
+                      Overwrite="true" />
+    <Exec Command="dotnet &quot;@(AcaciaWeaverTool)&quot; --assembly &quot;@(IntermediateAssembly-&gt;'%(FullPath)')&quot; --references-file &quot;$(IntermediateOutputPath)acacia-weaver-refs.txt&quot;" />
+    <Touch Files="@(IntermediateAssembly-&gt;'%(FullPath).acaciaweaved')" AlwaysCreate="true" />
+  </Target>
 </Project>

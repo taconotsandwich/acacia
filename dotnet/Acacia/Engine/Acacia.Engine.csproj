@@ -7,6 +7,14 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <!-- The weave below rewrites this assembly's API surface after Compile
+         (Tier-1 serialized fields become same-named properties). A compiler-
+         produced reference assembly would freeze the UNWOVEN surface, so any
+         project compiling against it would emit ldfld/stfld against fields
+         that no longer exist in the woven implementation assembly and fail
+         at runtime with MissingFieldException. Downstream projects must
+         compile against the woven implementation assembly itself. -->
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
   </PropertyGroup>
   <PropertyGroup Condition="'$(AcaciaEditor)' == 'true'">
     <DefineConstants>$(DefineConstants);ACACIA_EDITOR</DefineConstants>

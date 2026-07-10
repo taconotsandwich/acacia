@@ -739,6 +739,202 @@ public sealed class WeaverTests
         Assert.Empty(NonEmptyLines(wovensOut));
     }
 
+    // ------------------------------------------------------------------
+    // Tier-1 field weave: blob-backed property rewrite
+    // ------------------------------------------------------------------
+    //
+    // TestFixtures.dll never ran the source generator, so it carries no
+    // Acacia.Generated.EcsFieldManifest and the field-weave pass no-ops on it.
+    // These tests synthesize the exact post-generator shape instead: a game
+    // assembly referencing the real engine, one AcaciaScript subclass with a
+    // Tier-1 float field (constructor initializer plus read and write sites),
+    // and the baked manifest naming that field.
+
+    private const string MoverFqn = "Acacia.Weaver.TestFixtures.SynthesizedMover";
+
+    [Fact]
+    public void Tier1_weave_rewrites_field_to_blob_property_and_strips_ctor_store()
+    {
+        var dll = BuildTier1FixtureAssembly(withLdflda: false);
+        var result = Weaver.Run(new WeaveOptions(dll, ReferencePaths));
+        Assert.Contains("tier1-field-weave", result.AppliedPasses);
+
+        using var woven = AssemblyDefinition.ReadAssembly(dll);
+        var type = woven.MainModule.GetType(MoverFqn);
+
+        // The field is gone; a property with the field's exact name replaced it.
+        Assert.DoesNotContain(type.Fields, f => f.Name == "Speed");
+        var property = Assert.Single(type.Properties, p => p.Name == "Speed");
+        Assert.NotNull(property.GetMethod);
+        Assert.NotNull(property.SetMethod);
+
+        // Accessor IL shape: fetch the blob span, index the baked offset, and
+        // read/write unaligned through it.
+        Assert.Equal(1, CountCalls(property.GetMethod.Body.Instructions, "GetScriptFieldBlobSpan"));
+        Assert.Equal(1, CountCalls(property.GetMethod.Body.Instructions, "ReadUnaligned"));
+        Assert.Equal(1, CountCalls(property.SetMethod.Body.Instructions, "GetScriptFieldBlobSpan"));
+        Assert.Equal(1, CountCalls(property.SetMethod.Body.Instructions, "WriteUnaligned"));
+
+        // The constructor's field-initializer store was discarded: the blob is
+        // authoritative and is not attached during construction.
+        var ctor = type.Methods.Single(m => m.IsConstructor && !m.IsStatic);
+        Assert.DoesNotContain(ctor.Body.Instructions, i => i.OpCode == OpCodes.Stfld);
+        Assert.Equal(0, CountCalls(ctor.Body.Instructions, "set_Speed"));
+
+        // Every remaining field access site was rewritten to the accessors.
+        var tick = type.Methods.Single(m => m.Name == "Tick");
+        Assert.DoesNotContain(
+            tick.Body.Instructions,
+            i => i.OpCode == OpCodes.Ldfld || i.OpCode == OpCodes.Stfld);
+        Assert.Equal(1, CountCalls(tick.Body.Instructions, "get_Speed"));
+        Assert.Equal(1, CountCalls(tick.Body.Instructions, "set_Speed"));
+
+        // The per-type woven-field table records name:offset:size:tag.
+        var attribute = Assert.Single(
+            type.CustomAttributes,
+            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        Assert.Equal("Speed:0:4:0", (string)attribute.ConstructorArguments[0].Value);
+    }
+
+    [Fact]
+    public void Tier1_woven_fixture_is_ilverify_clean()
+    {
+        var ilverify = FindIlVerify();
+        if (ilverify is null)
+        {
+            Console.WriteLine("ilverify not found on PATH or ~/.dotnet/tools; skipping ILVerify gate.");
+            return;
+        }
+
+        var unwoven = BuildTier1FixtureAssembly(withLdflda: false);
+        var woven = BuildTier1FixtureAssembly(withLdflda: false);
+        Weaver.Run(new WeaveOptions(woven, ReferencePaths));
+
+        // Unlike the engine (which carries hand-written unsafe/FFI code), the
+        // synthesized fixture is fully verifiable IL, so both sides must be
+        // completely clean — the woven accessors (span local, indexer,
+        // Unsafe.Read/WriteUnaligned) and the ctor's discarded initializer
+        // included.
+        Assert.Empty(RunIlVerify(ilverify, unwoven));
+        Assert.Empty(RunIlVerify(ilverify, woven));
+    }
+
+    [Fact]
+    public void Tier1_weave_errors_loudly_on_ldflda_of_woven_field()
+    {
+        var dll = BuildTier1FixtureAssembly(withLdflda: true);
+
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        Assert.Contains("ldflda", ex.Message);
+        Assert.Contains(MoverFqn + ".Speed", ex.Message);
+
+        // A loud error must not leave a half-woven assembly behind.
+        Assert.Null(Weaver.Inspect(dll));
+    }
+
+    /// Synthesize the post-generator game-assembly shape described above. With
+    /// <paramref name="withLdflda"/> an extra method takes the woven field by
+    /// address — the read-modify-writeback shape this stage must reject loudly.
+    private static string BuildTier1FixtureAssembly(bool withLdflda)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-tier1-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var dll = Path.Combine(dir, "WeaveGame.dll");
+
+        var resolver = new DefaultAssemblyResolver();
+        resolver.AddSearchDirectory(AppContext.BaseDirectory);
+
+        var name = new AssemblyNameDefinition("WeaveGame", new Version(1, 0, 0, 0));
+        using var assembly = AssemblyDefinition.CreateAssembly(
+            name, "WeaveGame", new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
+        var module = assembly.MainModule;
+
+        using var engine = AssemblyDefinition.ReadAssembly(
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+        var scriptBaseDefinition = engine.MainModule.GetType("Acacia.Engine.AcaciaScript");
+        var scriptBase = module.ImportReference(scriptBaseDefinition);
+        var scriptBaseCtor = module.ImportReference(
+            scriptBaseDefinition.Methods.Single(
+                m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0));
+
+        var mover = new TypeDefinition(
+            "Acacia.Weaver.TestFixtures",
+            "SynthesizedMover",
+            TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
+            scriptBase);
+        module.Types.Add(mover);
+
+        var speed = new FieldDefinition("Speed", FieldAttributes.Public, module.TypeSystem.Single);
+        mover.Fields.Add(speed);
+
+        // Constructor with a field initializer, in the store-before-base-call
+        // order the C# compiler emits: `public float Speed = 10f;`.
+        var ctor = new MethodDefinition(
+            ".ctor",
+            MethodAttributes.Public | MethodAttributes.HideBySig |
+            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void);
+        var ctorIl = ctor.Body.GetILProcessor();
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Ldc_R4, 10f);
+        ctorIl.Emit(OpCodes.Stfld, speed);
+        ctorIl.Emit(OpCodes.Ldarg_0);
+        ctorIl.Emit(OpCodes.Call, scriptBaseCtor);
+        ctorIl.Emit(OpCodes.Ret);
+        mover.Methods.Add(ctor);
+
+        // A read+write site: `Speed = Speed + 1f;`.
+        var tick = new MethodDefinition("Tick", MethodAttributes.Public, module.TypeSystem.Void);
+        var tickIl = tick.Body.GetILProcessor();
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldarg_0);
+        tickIl.Emit(OpCodes.Ldfld, speed);
+        tickIl.Emit(OpCodes.Ldc_R4, 1f);
+        tickIl.Emit(OpCodes.Add);
+        tickIl.Emit(OpCodes.Stfld, speed);
+        tickIl.Emit(OpCodes.Ret);
+        mover.Methods.Add(tick);
+
+        if (withLdflda)
+        {
+            var grab = new MethodDefinition("Grab", MethodAttributes.Public, module.TypeSystem.Void);
+            var grabIl = grab.Body.GetILProcessor();
+            grabIl.Emit(OpCodes.Ldarg_0);
+            grabIl.Emit(OpCodes.Ldflda, speed);
+            grabIl.Emit(OpCodes.Pop);
+            grabIl.Emit(OpCodes.Ret);
+            mover.Methods.Add(grab);
+        }
+
+        // The baked manifest exactly as the source generator emits it (float:
+        // size 4, align 4, type tag 0).
+        var manifest = new TypeDefinition(
+            "Acacia.Generated",
+            "EcsFieldManifest",
+            TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
+            module.TypeSystem.Object);
+        module.Types.Add(manifest);
+        var json = new FieldDefinition(
+            "Json",
+            FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
+            module.TypeSystem.String)
+        {
+            Constant =
+                "{\"schemaVersion\":1,\"types\":[{\"fullName\":\"" + MoverFqn + "\"," +
+                "\"fixedFields\":[{\"name\":\"Speed\",\"size\":4,\"align\":4,\"typeTag\":0}]}]}",
+        };
+        manifest.Fields.Add(json);
+
+        assembly.Write(dll);
+
+        // Mirror a real game output layout: the engine sits next to the game
+        // assembly, so ILVerify's assembly-directory reference glob resolves it.
+        File.Copy(
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
+            Path.Combine(dir, "Acacia.Engine.dll"));
+        return dll;
+    }
+
     private static List<string> NonEmptyLines(string path) =>
         File.ReadAllLines(path).Where(l => l.Trim().Length > 0).ToList();
 

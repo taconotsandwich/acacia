@@ -192,6 +192,25 @@ fn retain_managed_pinvoke_exports() {
         acacia_scripting::ffi::asset::acacia_handle_error
             as unsafe extern "C" fn(u64, *mut u8, i32) -> i32,
     );
+    // Woven Tier-1 field accessors: the managed blob cache polls the
+    // structural epoch on every access and (re-)fetches the blob pointer
+    // through acacia_script_get_blob_ptr; guard violations report through
+    // the fatal channel.
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_world_structural_epoch as extern "C" fn() -> u64,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_get_blob_ptr
+            as unsafe extern "C" fn(
+                FfiEntity,
+                acacia_scripting_core::FfiScriptTypeId,
+                *mut acacia_scripting::ffi::script::FfiScriptBlobView,
+            ) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_report_engine_access_fatal
+            as unsafe extern "C" fn(u64, u64, u32, *const u8, i32),
+    );
 }
 
 /// Register a script type in ScriptTypeMap and the component registry.
@@ -246,6 +265,80 @@ fn add_script_slot(
             std::mem::size_of::<ScriptSlot>(),
         );
     }
+}
+
+/// The script type id the generated managed bootstrap computes for a
+/// fully-qualified script type name: xxh64 over the UTF-8 name, seed 0.
+///
+/// Tests that exercise woven Tier-1 fields must register the script type
+/// under this REAL id: the woven accessors fetch the entity's field blob via
+/// `acacia_script_get_blob_ptr` using the id the managed bootstrap registered
+/// for the type, so an arbitrary id would dispatch fine but fail every blob
+/// fetch with ScriptNotFound.
+fn managed_script_type_id(fully_qualified_name: &str) -> ScriptTypeId {
+    ScriptTypeId(xxhash_rust::xxh64::xxh64(
+        fully_qualified_name.as_bytes(),
+        0,
+    ))
+}
+
+/// Register a field-blob component for `script_type_id` and seed it on
+/// `entity` with `bytes` — the harness analogue of the native TOML→blob
+/// loader that owns woven Tier-1 script fields. Managed code never stores
+/// these fields inline; the woven properties read and write this blob.
+///
+/// Must run after `register_script_type` (the blob registration attaches to
+/// the existing ScriptTypeMap entry).
+fn add_script_field_blob(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    script_type_id: ScriptTypeId,
+    bytes: &[u8],
+    align: usize,
+) {
+    let blob_comp_id = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        blob_comp_id,
+        Layout::from_size_align(bytes.len(), align).expect("valid field blob layout"),
+        None,
+        None,
+        "ScriptFieldBlob",
+    );
+    world.resource_mut::<ScriptTypeMap>().register_field_blob(
+        script_type_id,
+        blob_comp_id,
+        bytes.len(),
+        bytes.len(),
+    );
+    unsafe {
+        let _ = world.add_component_by_id(entity, blob_comp_id, bytes.as_ptr(), bytes.len());
+    }
+}
+
+/// Allocate a live managed StartCounter and return its GCHandle value.
+///
+/// Dispatch skips zero-handle slots by design (a neutralized placeholder —
+/// e.g. a cloned slot awaiting its fresh managed shell — is never a live
+/// instance), so tests that assert start-marking must back their slots with a
+/// real managed object. The engine-ALC ScriptBridge sees the fixture-ALC
+/// object as a foreign type and no-ops every callback, which is exactly what
+/// these Rust-side bookkeeping tests need.
+fn create_start_counter_handle(assembly_dll: &Path) -> u64 {
+    let create_ptr = shared_host()
+        .runtime()
+        .get_function_pointer(
+            assembly_dll,
+            "ScriptTestAssembly.TestHelper, ScriptTestAssembly",
+            "CreateStartCounter",
+        )
+        .expect("CreateStartCounter must be resolvable");
+    let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    let handle = create_fn();
+    assert_ne!(
+        handle, 0,
+        "CreateStartCounter must return a non-zero GCHandle"
+    );
+    handle
 }
 
 fn add_transform_3d(world: &mut World, entity: acacia_core::Entity) {
@@ -430,11 +523,21 @@ dimension = "general"
 
 #[test]
 fn start_called_once_across_frames() {
+    let (assembly_dll, _) = build_and_get_paths();
     let (_serial, mut world) = setup_world_with_managed_dispatcher();
+    let handle = create_start_counter_handle(&assembly_dll);
     let entity = world.spawn();
     let tid = ScriptTypeId(1);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
-    add_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, false, true);
+    add_script_slot(
+        &mut world,
+        entity,
+        tid,
+        handle,
+        CallbackMask::ALL,
+        false,
+        true,
+    );
 
     script_update(&mut world, 0.016);
     script_update(&mut world, 0.016);
@@ -463,14 +566,33 @@ fn disabled_script_skips_start_and_update() {
 
 #[test]
 fn multiple_scripts_per_entity_all_started() {
+    let (assembly_dll, _) = build_and_get_paths();
     let (_serial, mut world) = setup_world_with_managed_dispatcher();
+    let handle1 = create_start_counter_handle(&assembly_dll);
+    let handle2 = create_start_counter_handle(&assembly_dll);
     let entity = world.spawn();
     let tid1 = ScriptTypeId(3);
     let tid2 = ScriptTypeId(4);
     register_script_type(&mut world, tid1, "TestA", CallbackMask::ALL);
     register_script_type(&mut world, tid2, "TestB", CallbackMask::ALL);
-    add_script_slot(&mut world, entity, tid1, 0, CallbackMask::ALL, false, true);
-    add_script_slot(&mut world, entity, tid2, 0, CallbackMask::ALL, false, true);
+    add_script_slot(
+        &mut world,
+        entity,
+        tid1,
+        handle1,
+        CallbackMask::ALL,
+        false,
+        true,
+    );
+    add_script_slot(
+        &mut world,
+        entity,
+        tid2,
+        handle2,
+        CallbackMask::ALL,
+        false,
+        true,
+    );
 
     script_update(&mut world, 0.016);
 
@@ -518,7 +640,11 @@ fn already_started_script_skips_on_start() {
 
 #[test]
 fn multiple_entities_all_get_started() {
+    let (assembly_dll, _) = build_and_get_paths();
     let (_serial, mut world) = setup_world_with_managed_dispatcher();
+    let h1 = create_start_counter_handle(&assembly_dll);
+    let h2 = create_start_counter_handle(&assembly_dll);
+    let h3 = create_start_counter_handle(&assembly_dll);
     let e1 = world.spawn();
     let e2 = world.spawn();
     let e3 = world.spawn();
@@ -528,9 +654,9 @@ fn multiple_entities_all_get_started() {
     register_script_type(&mut world, tid1, "A", CallbackMask::ALL);
     register_script_type(&mut world, tid2, "B", CallbackMask::ALL);
     register_script_type(&mut world, tid3, "C", CallbackMask::ALL);
-    add_script_slot(&mut world, e1, tid1, 0, CallbackMask::ALL, false, true);
-    add_script_slot(&mut world, e2, tid2, 0, CallbackMask::ALL, false, true);
-    add_script_slot(&mut world, e3, tid3, 0, CallbackMask::ALL, false, true);
+    add_script_slot(&mut world, e1, tid1, h1, CallbackMask::ALL, false, true);
+    add_script_slot(&mut world, e2, tid2, h2, CallbackMask::ALL, false, true);
+    add_script_slot(&mut world, e3, tid3, h3, CallbackMask::ALL, false, true);
 
     script_update(&mut world, 0.016);
 
@@ -804,7 +930,7 @@ fn player_mover_60_frames() {
     let create_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover")
         .expect("CreatePlayerMover must be resolvable");
-    let create_fn: extern "C" fn(f32) -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
 
     let on_start_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
@@ -846,7 +972,7 @@ fn player_mover_60_frames() {
     };
 
     let speed: f32 = 10.0;
-    let gc_handle_value = create_fn(speed);
+    let gc_handle_value = create_fn();
     assert_ne!(
         gc_handle_value, 0,
         "CreatePlayerMover must return a non-zero GCHandle"
@@ -858,7 +984,10 @@ fn player_mover_60_frames() {
 
     let entity = world.spawn();
     add_transform_3d(&mut world, entity);
-    let tid = ScriptTypeId(1);
+    // Speed is a woven Tier-1 field: the managed getter resolves the blob by
+    // the REAL managed type id, and the harness seeds it like the TOML→blob
+    // loader would.
+    let tid = managed_script_type_id("ScriptTestAssembly.PlayerMover");
     register_script_type(&mut world, tid, "PlayerMover", CallbackMask::ALL);
     add_script_slot(
         &mut world,
@@ -869,16 +998,23 @@ fn player_mover_60_frames() {
         false,
         true,
     );
+    add_script_field_blob(&mut world, entity, tid, &speed.to_le_bytes(), 4);
 
     for _ in 0..frames {
         script_update(&mut world, delta_time);
     }
 
-    let expected_x = speed * delta_time * frames as f32;
+    // Read the position back from the world: proves the woven Speed getter
+    // pulled the blob-seeded 10.0 inside Update on every frame.
+    let actual_x = world
+        .get_component::<LocalTransform3D>(entity)
+        .expect("PlayerMover entity must keep its transform")
+        .position
+        .x;
     assert!(
-        expected_x > 9.5 && expected_x < 10.5,
-        "expected X ~ 10.0 after 60 frames, computed {:.4}",
-        expected_x,
+        actual_x > 9.5 && actual_x < 10.5,
+        "expected X ~ 10.0 after 60 frames at blob-seeded speed 10, got {:.4}",
+        actual_x,
     );
 }
 
@@ -980,7 +1116,7 @@ fn position_trace_snapshot() {
     let create_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "CreatePlayerMover")
         .expect("CreatePlayerMover must be resolvable");
-    let create_fn: extern "C" fn(f32) -> u64 = unsafe { std::mem::transmute(create_ptr) };
+    let create_fn: extern "C" fn() -> u64 = unsafe { std::mem::transmute(create_ptr) };
 
     let on_start_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "ProxyOnStart")
@@ -1010,7 +1146,7 @@ fn position_trace_snapshot() {
         ..ScriptDispatcher::new()
     };
 
-    let gc_handle_value = create_fn(speed);
+    let gc_handle_value = create_fn();
     assert_ne!(
         gc_handle_value, 0,
         "CreatePlayerMover must return a non-zero GCHandle"
@@ -1022,7 +1158,9 @@ fn position_trace_snapshot() {
 
     let entity = world.spawn();
     add_transform_3d(&mut world, entity);
-    let tid = ScriptTypeId(2);
+    // Speed is woven: register under the real managed type id and seed the
+    // field blob the woven getter reads.
+    let tid = managed_script_type_id("ScriptTestAssembly.PlayerMover");
     register_script_type(&mut world, tid, "PlayerMover", CallbackMask::ALL);
     add_script_slot(
         &mut world,
@@ -1033,13 +1171,18 @@ fn position_trace_snapshot() {
         false,
         true,
     );
+    add_script_field_blob(&mut world, entity, tid, &speed.to_le_bytes(), 4);
 
     let mut x_positions: Vec<f32> = Vec::with_capacity(frames as usize);
 
-    for frame in 0..frames {
+    for _ in 0..frames {
         script_update(&mut world, delta_time);
-        let expected_x = speed * delta_time * (frame + 1) as f32;
-        let rounded = (expected_x * 1000.0).round() / 1000.0;
+        let actual_x = world
+            .get_component::<LocalTransform3D>(entity)
+            .expect("PlayerMover entity must keep its transform")
+            .position
+            .x;
+        let rounded = (actual_x * 1000.0).round() / 1000.0;
         x_positions.push(rounded);
     }
 
@@ -1048,27 +1191,31 @@ fn position_trace_snapshot() {
 
 /// Hot-reload serialize/deserialize round-trip test.
 ///
-/// This test validates that the ScriptSerializer correctly preserves field
-/// state across a simulated hot-reload cycle. It does NOT perform a full
-/// ALC unload/reload (that is covered by `hot_reload_alc`), but instead
-/// exercises the serialize -> mutate -> deserialize path that is the core
-/// of state preservation during reload.
+/// This test validates the reload serializer's contract for WOVEN Tier-1
+/// fields: they are blob-owned (native ECS storage survives the ALC swap),
+/// so the managed snapshot must neither save nor restore them. It does NOT
+/// perform a full ALC unload/reload (that is covered by `hot_reload_alc`),
+/// but instead exercises the serialize -> mutate -> deserialize path that is
+/// the core of state preservation during reload.
 ///
 /// Steps:
-/// 1. Create a PlayerMover with speed=5, track it for serialization
-/// 2. Run 60 frames, recording position (should advance by 5 * dt * 60)
-/// 3. Serialize all tracked instances
-/// 4. Mutate speed to 10 (simulating "new code loaded with different default")
-/// 5. Deserialize (restore original speed=5)
-/// 6. Verify speed was restored to 5
-/// 7. Run 60 more frames
-/// 8. Verify total position matches speed=5 for all 120 frames
+/// 1. Create a tracked PlayerMover; seed its field blob with Speed=5
+/// 2. Run 60 frames (position advances by 5 * dt * 60)
+/// 3. Serialize all tracked instances (snapshot excludes woven Speed)
+/// 4. Mutate Speed to 10 through the woven property (writes the blob)
+/// 5. Deserialize the snapshot
+/// 6. Verify Speed REMAINS 10: the blob is authoritative and the managed
+///    deserializer must not clobber it
+/// 7. Run 60 more frames at speed=10
+/// 8. Verify total position = 5*dt*60 + 10*dt*60 = 15
 ///
 /// Also verifies that Start() is NOT re-called on already-started instances
 /// by checking the StartCounter across the reload boundary.
 #[test]
 #[ignore] // Requires .NET SDK; run with: cargo test --features dotnet -- --ignored
 fn hot_reload_preserves_state_and_applies_new_speed() {
+    use acacia_scripting::ffi::world_ptr::enter_world_ptr;
+
     let (assembly_dll, _) = build_and_get_paths();
 
     let _serial = serial();
@@ -1111,7 +1258,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     let create_tracked_ptr = runtime
         .get_function_pointer(&assembly_dll, helper_type, "CreateTrackedPlayerMover")
         .expect("CreateTrackedPlayerMover");
-    let create_tracked_fn: extern "C" fn(f32) -> u64 =
+    let create_tracked_fn: extern "C" fn() -> u64 =
         unsafe { std::mem::transmute(create_tracked_ptr) };
 
     let serialize_ptr = runtime
@@ -1155,12 +1302,8 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     // --- Setup ---
 
     let initial_speed: f32 = 5.0;
-    let gc_mover = create_tracked_fn(initial_speed);
+    let gc_mover = create_tracked_fn();
     assert_ne!(gc_mover, 0, "CreateTrackedPlayerMover must return non-zero");
-    assert!(
-        (get_speed_fn(gc_mover) - initial_speed).abs() < f32::EPSILON,
-        "initial speed must be 5.0"
-    );
 
     reset_start_fn();
     let gc_counter = create_tracked_counter_fn();
@@ -1175,7 +1318,9 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
 
     let entity_mover = world.spawn();
     add_transform_3d(&mut world, entity_mover);
-    let tid_mover = ScriptTypeId(100);
+    // Speed is woven: real managed type id + blob seeded with the initial
+    // value (the mover instance itself carries no field state).
+    let tid_mover = managed_script_type_id("ScriptTestAssembly.PlayerMover");
     register_script_type(&mut world, tid_mover, "PlayerMover", CallbackMask::ALL);
     add_script_slot(
         &mut world,
@@ -1186,8 +1331,17 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
         false,
         true,
     );
+    add_script_field_blob(
+        &mut world,
+        entity_mover,
+        tid_mover,
+        &initial_speed.to_le_bytes(),
+        4,
+    );
 
     let entity_counter = world.spawn();
+    // StartCounter has no woven fields, so an arbitrary id still works: type
+    // ids only need to be real for scripts whose accessors fetch a blob.
     let tid_counter = ScriptTypeId(101);
     register_script_type(&mut world, tid_counter, "StartCounter", CallbackMask::ALL);
     add_script_slot(
@@ -1220,9 +1374,22 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
         "StartCounter must be marked started after phase 1"
     );
 
+    // The woven Speed accessors resolve the entity's blob through the ambient
+    // world pointer; outside `script_update` the test installs it explicitly,
+    // exactly like the dispatch loop does.
+    {
+        let _world_scope =
+            enter_world_ptr(&mut world as *mut World).expect("ambient world must install");
+        assert!(
+            (get_speed_fn(gc_mover) - initial_speed).abs() < f32::EPSILON,
+            "woven Speed must read the blob-seeded 5.0 after attach"
+        );
+    }
+
     // --- Simulated hot-reload: serialize -> mutate -> deserialize ---
 
-    // Step 1: Serialize all tracked instances (captures Speed=5)
+    // Step 1: Serialize all tracked instances. Woven Speed is EXCLUDED from
+    // the snapshot (blob-owned); the payload still carries instance headers.
     let serialized_len = serialize_fn();
     assert!(
         serialized_len > 0,
@@ -1230,27 +1397,37 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
         serialized_len
     );
 
-    // Step 2: Mutate speed (simulates loading new assembly with different default)
+    // Step 2: Mutate Speed through the woven property (writes the ECS blob).
     let mutated_speed: f32 = 10.0;
-    set_speed_fn(gc_mover, mutated_speed);
-    assert!(
-        (get_speed_fn(gc_mover) - mutated_speed).abs() < f32::EPSILON,
-        "speed must be 10.0 after mutation"
-    );
+    {
+        let _world_scope =
+            enter_world_ptr(&mut world as *mut World).expect("ambient world must install");
+        set_speed_fn(gc_mover, mutated_speed);
+        assert!(
+            (get_speed_fn(gc_mover) - mutated_speed).abs() < f32::EPSILON,
+            "speed must be 10.0 after mutation"
+        );
+    }
 
-    // Step 3: Deserialize (should restore Speed back to 5)
+    // Step 3: Deserialize. The snapshot has no woven fields, so the mutated
+    // blob value must SURVIVE: in a real reload the native blob outlives the
+    // ALC swap and is the sole authority for Tier-1 state.
     let rc = deserialize_fn();
     assert_eq!(rc, 0, "DeserializeTracked must succeed");
 
-    let restored_speed = get_speed_fn(gc_mover);
+    let speed_after_deserialize = {
+        let _world_scope =
+            enter_world_ptr(&mut world as *mut World).expect("ambient world must install");
+        get_speed_fn(gc_mover)
+    };
     assert!(
-        (restored_speed - initial_speed).abs() < f32::EPSILON,
-        "speed must be restored to {} after deserialize, got {}",
-        initial_speed,
-        restored_speed
+        (speed_after_deserialize - mutated_speed).abs() < f32::EPSILON,
+        "woven Speed is blob-owned; deserialize must not clobber it: expected {} got {}",
+        mutated_speed,
+        speed_after_deserialize
     );
 
-    // --- Phase 2: Run 60 more frames at restored speed=5 ---
+    // --- Phase 2: Run 60 more frames at the mutated speed=10 ---
     // The script slots still have started=true, so Start() must NOT be re-called.
 
     for _ in 0..frames {
@@ -1264,12 +1441,16 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
         "Start() must NOT be re-called after reload; count should remain 1"
     );
 
-    // Verify position: 120 frames at speed=5, dt=1/60
-    // Expected X = 5.0 * (1/60) * 120 = 10.0
-    let total_expected_x = initial_speed * delta_time * (frames * 2) as f32;
+    // Verify position from the world: 60 frames at speed=5 then 60 at speed=10.
+    // Expected X = 5*(1/60)*60 + 10*(1/60)*60 = 15.0
+    let actual_x = world
+        .get_component::<LocalTransform3D>(entity_mover)
+        .expect("PlayerMover entity must keep its transform")
+        .position
+        .x;
     assert!(
-        (total_expected_x - 10.0).abs() < 0.5,
-        "total X displacement should be ~10.0 (speed=5 for 120 frames), got {:.4}",
-        total_expected_x,
+        (actual_x - 15.0).abs() < 0.5,
+        "total X displacement should be ~15.0 (speed 5 then 10, 60 frames each), got {:.4}",
+        actual_x,
     );
 }

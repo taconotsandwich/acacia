@@ -26,12 +26,25 @@ public class CameraBrainResolveTests
     private static CameraBrain.Candidate Candidate(int priority, ulong index, Vector3 position) =>
         new CameraBrain.Candidate(priority, index, StateAt(position));
 
+    // The brain's blend configuration lives in woven blob-backed fields, so a
+    // detached brain is built through the test blob harness and every config
+    // field Resolve validates is assigned explicitly (a detached blob starts
+    // zeroed; attach-time schema defaults do not apply here).
+    private static CameraBrain MakeBrain(float blendDuration, Ease ease = Ease.Linear)
+    {
+        var brain = DetachedScripts.Create<CameraBrain>();
+        brain.DefaultBlendDuration = blendDuration;
+        brain.DefaultBlendEase = ease;
+        brain.ChannelMask = CameraChannel.Default;
+        return brain;
+    }
+
     // Priority uniqueness (P2): a tied max priority deterministically selects the
     // lowest entity index, stable across repeated calls.
     [Fact]
     public void Resolve_TiedMaxPriority_SelectsLowestEntityIndex_Deterministically()
     {
-        var brain = new CameraBrain { DefaultBlendDuration = 0f };
+        var brain = MakeBrain(0f);
 
         // Five candidates all at the maximum priority, deliberately out of index order.
         var candidates = new List<CameraBrain.Candidate>
@@ -55,7 +68,7 @@ public class CameraBrainResolveTests
     [Fact]
     public void Resolve_HigherPriorityBeatsLowerIndex()
     {
-        var brain = new CameraBrain { DefaultBlendDuration = 0f };
+        var brain = MakeBrain(0f);
 
         var candidates = new List<CameraBrain.Candidate>
         {
@@ -110,11 +123,7 @@ public class CameraBrainResolveTests
         var b = new Vector3(10, 0, 0);
         var c = new Vector3(-20, 5, 0);
 
-        var brain = new CameraBrain
-        {
-            DefaultBlendDuration = duration,
-            DefaultBlendEase = ease,
-        };
+        var brain = MakeBrain(duration, ease);
 
         var aOnly = new List<CameraBrain.Candidate> { Candidate(10, 1, a) };
         // B wins by priority over A.
@@ -224,11 +233,7 @@ public class CameraBrainResolveTests
     public void Resolve_SameLiveVCamMoving_TracksExactly_NeverPerpetuallyBlends()
     {
         const float dt = 0.1f;
-        var brain = new CameraBrain
-        {
-            DefaultBlendDuration = 1.0f,
-            DefaultBlendEase = Ease.Linear,
-        };
+        var brain = MakeBrain(1.0f);
 
         // Frame 0: first activation snaps to the VCam (no blend from a stale default).
         CameraState s0 = brain.Resolve(
@@ -254,11 +259,7 @@ public class CameraBrainResolveTests
     public void Resolve_DifferentVCam_StillBlends()
     {
         const float dt = 0.1f;
-        var brain = new CameraBrain
-        {
-            DefaultBlendDuration = 1.0f,
-            DefaultBlendEase = Ease.Linear,
-        };
+        var brain = MakeBrain(1.0f);
 
         brain.Resolve(new List<CameraBrain.Candidate> { Candidate(10, 1, new Vector3(0, 0, 0)) }, dt);
         Assert.False(brain.IsBlending);

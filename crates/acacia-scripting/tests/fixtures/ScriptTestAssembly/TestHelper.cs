@@ -11,6 +11,18 @@ public static class TestHelper
         GeneratedRuntimeBootstrap.Initialize();
     }
 
+    /// <summary>
+    /// Replicates the thread mark <c>ScriptBridge.Guard</c> applies before any
+    /// user code runs. The woven Tier-1 field accessors (e.g.
+    /// <c>PlayerMover.Speed</c>) refuse to touch ECS field storage from an
+    /// unmarked thread, so every entry point that can reach a woven field marks
+    /// the calling native test thread exactly like the real dispatch path does.
+    /// </summary>
+    private static void MarkScriptThread()
+    {
+        ScriptThread.MarkCurrent();
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "initialize_test_serialization")]
     public static int InitializeTestSerialization()
     {
@@ -25,11 +37,17 @@ public static class TestHelper
         }
     }
 
+    /// <summary>
+    /// Create a detached PlayerMover. Its <c>Speed</c> field is woven into the
+    /// ECS field blob, so no value is (or can be) assigned here: the test's
+    /// native side seeds the entity's blob component — the same authority the
+    /// TOML→blob loader has in production — before the first dispatch reads it.
+    /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "create_player_mover")]
-    public static ulong CreatePlayerMover(float speed)
+    public static ulong CreatePlayerMover()
     {
-        var mover = new PlayerMover { Speed = speed };
-        return MarshalHelper.Alloc(mover);
+        EnsureGeneratedRuntime();
+        return MarshalHelper.Alloc(new PlayerMover());
     }
 
     [UnmanagedCallersOnly(EntryPoint = "create_start_counter")]
@@ -186,6 +204,7 @@ public static class TestHelper
     [UnmanagedCallersOnly(EntryPoint = "proxy_on_start")]
     public static void ProxyOnStart(ulong gcHandle, ulong entityBits)
     {
+        MarkScriptThread();
         var behaviour = MarshalHelper.GetBehaviour(gcHandle);
         if (behaviour == null) return;
         Bind(behaviour, entityBits);
@@ -195,6 +214,7 @@ public static class TestHelper
     [UnmanagedCallersOnly(EntryPoint = "proxy_on_update")]
     public static void ProxyOnUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
     {
+        MarkScriptThread();
         var behaviour = MarshalHelper.GetBehaviour(gcHandle);
         if (behaviour == null) return;
         Bind(behaviour, entityBits);
@@ -205,6 +225,7 @@ public static class TestHelper
     [UnmanagedCallersOnly(EntryPoint = "proxy_on_fixed_update")]
     public static void ProxyOnFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime)
     {
+        MarkScriptThread();
         var behaviour = MarshalHelper.GetBehaviour(gcHandle);
         if (behaviour == null) return;
         Bind(behaviour, entityBits);
@@ -215,6 +236,7 @@ public static class TestHelper
     [UnmanagedCallersOnly(EntryPoint = "proxy_on_late_update")]
     public static void ProxyOnLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
     {
+        MarkScriptThread();
         var behaviour = MarshalHelper.GetBehaviour(gcHandle);
         if (behaviour == null) return;
         Bind(behaviour, entityBits);
@@ -224,6 +246,7 @@ public static class TestHelper
     [UnmanagedCallersOnly(EntryPoint = "proxy_on_destroy")]
     public static void ProxyOnDestroy(ulong gcHandle, ulong entityBits)
     {
+        MarkScriptThread();
         var behaviour = MarshalHelper.GetBehaviour(gcHandle);
         if (behaviour == null) return;
         Bind(behaviour, entityBits);
@@ -246,13 +269,16 @@ public static class TestHelper
     // --- Hot-reload serialize/deserialize round-trip helpers ---
 
     /// <summary>
-    /// Create a PlayerMover with the given speed and register it with ScriptSerializer
-    /// for hot-reload tracking. Returns the GCHandle value.
+    /// Create a detached PlayerMover and register it with ScriptSerializer for
+    /// hot-reload tracking. Returns the GCHandle value. <c>Speed</c> is woven
+    /// (blob-owned): the value comes from the entity's blob component the test
+    /// seeds natively, never from managed construction.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "create_tracked_player_mover")]
-    public static ulong CreateTrackedPlayerMover(float speed)
+    public static ulong CreateTrackedPlayerMover()
     {
-        var mover = new PlayerMover { Speed = speed };
+        EnsureGeneratedRuntime();
+        var mover = new PlayerMover();
         ScriptSerializer.Track(mover);
         return MarshalHelper.Alloc(mover);
     }
@@ -272,24 +298,29 @@ public static class TestHelper
     private static byte[]? _lastSerializedData;
 
     /// <summary>
-    /// Mutate a PlayerMover's Speed field via its GCHandle. Used to change
-    /// state before deserializing to verify that deserialization restores
-    /// the original value.
+    /// Mutate a PlayerMover's woven Speed field via its GCHandle. Writes go
+    /// through the woven property into the entity's ECS field blob, so the
+    /// caller must have the mover attached and a world pointer installed on
+    /// this thread (the Rust test wraps the call in an ambient-world scope).
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "set_player_mover_speed")]
     public static void SetPlayerMoverSpeed(ulong gcHandle, float newSpeed)
     {
+        MarkScriptThread();
         var behaviour = MarshalHelper.GetBehaviour(gcHandle);
         if (behaviour is PlayerMover mover)
             mover.Speed = newSpeed;
     }
 
     /// <summary>
-    /// Get a PlayerMover's current Speed field via its GCHandle.
+    /// Get a PlayerMover's current woven Speed value via its GCHandle. Reads
+    /// the entity's ECS field blob; same ambient-world requirement as
+    /// <see cref="SetPlayerMoverSpeed"/>.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "get_player_mover_speed")]
     public static float GetPlayerMoverSpeed(ulong gcHandle)
     {
+        MarkScriptThread();
         var behaviour = MarshalHelper.GetBehaviour(gcHandle);
         if (behaviour is PlayerMover mover)
             return mover.Speed;

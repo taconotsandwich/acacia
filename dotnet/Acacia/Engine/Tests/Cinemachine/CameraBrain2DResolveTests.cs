@@ -19,10 +19,23 @@ public class CameraBrain2DResolveTests
     private static CameraBrain2D.Candidate Candidate(int priority, ulong index, Vector2 position) =>
         new(priority, index, StateAt(position));
 
+    // The brain's blend configuration lives in woven blob-backed fields, so a
+    // detached brain is built through the test blob harness and every config
+    // field Resolve validates is assigned explicitly (a detached blob starts
+    // zeroed; attach-time schema defaults do not apply here).
+    private static CameraBrain2D MakeBrain(float blendDuration, Ease ease = Ease.Linear)
+    {
+        var brain = DetachedScripts.Create<CameraBrain2D>();
+        brain.DefaultBlendDuration = blendDuration;
+        brain.DefaultBlendEase = ease;
+        brain.ChannelMask = CameraChannel.Default;
+        return brain;
+    }
+
     [Fact]
     public void Resolve_TiedMaxPriority_SelectsLowestEntityIndex_Deterministically()
     {
-        var brain = new CameraBrain2D { DefaultBlendDuration = 0f };
+        var brain = MakeBrain(0f);
         var candidates = new List<CameraBrain2D.Candidate>
         {
             Candidate(10, 40, new Vector2(40, 0)),
@@ -67,11 +80,7 @@ public class CameraBrain2DResolveTests
         var b = new Vector2(10, 0);
         var c = new Vector2(-20, 5);
 
-        var brain = new CameraBrain2D
-        {
-            DefaultBlendDuration = duration,
-            DefaultBlendEase = Ease.Linear,
-        };
+        var brain = MakeBrain(duration);
 
         var aOnly = new List<CameraBrain2D.Candidate> { Candidate(10, 1, a) };
         var withB = new List<CameraBrain2D.Candidate>
@@ -110,11 +119,7 @@ public class CameraBrain2DResolveTests
     public void Resolve_SameLiveVCamMoving_TracksExactly_NeverPerpetuallyBlends()
     {
         const float dt = 0.1f;
-        var brain = new CameraBrain2D
-        {
-            DefaultBlendDuration = 1.0f,
-            DefaultBlendEase = Ease.Linear,
-        };
+        var brain = MakeBrain(1.0f);
 
         CameraState2D s0 = brain.Resolve(
             new List<CameraBrain2D.Candidate> { Candidate(10, 1, new Vector2(0, 0)) }, dt);
