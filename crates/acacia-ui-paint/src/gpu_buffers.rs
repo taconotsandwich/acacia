@@ -8,6 +8,9 @@ use crate::instance::{UiRectInstance, UiShadowInstance, UiTextInstance};
 use crate::pipeline::UiPipelineRes;
 
 const INSTANCE_SIZE: usize = 48;
+/// Rect instances carry per-corner radii and per-side border widths, so they
+/// are wider than the shared 48-byte text/shadow/image instance stride.
+const RECT_INSTANCE_SIZE: usize = std::mem::size_of::<UiRectInstance>();
 const VIEW_MATRIX_SIZE: u64 = 64;
 
 fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> wgpu::Extent3d {
@@ -235,7 +238,7 @@ impl UiGpuBuffers {
             let capacity = needed_rect.next_power_of_two();
             self.rect_buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("ui_rect_buffer"),
-                size: (capacity * INSTANCE_SIZE) as u64,
+                size: (capacity * RECT_INSTANCE_SIZE) as u64,
                 usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             }));

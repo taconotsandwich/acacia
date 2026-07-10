@@ -112,8 +112,8 @@ mod tests {
                 position: [10.0, 20.0],
                 size: [100.0, 50.0],
                 color: [1.0, 0.0, 0.0, 1.0],
-                corner_radius: 4.0,
-                _padding: [0.0; 3],
+                corner_radii: [4.0; 4],
+                border_widths: [0.0; 4],
             }],
             ..Default::default()
         };
@@ -155,8 +155,8 @@ mod tests {
                 position: [0.0, 0.0],
                 size: [100.0, 50.0],
                 color: [1.0, 0.0, 0.0, 1.0],
-                corner_radius: 0.0,
-                _padding: [0.0; 3],
+                corner_radii: [0.0; 4],
+                border_widths: [0.0; 4],
             }],
             shadows: vec![UiShadowInstance {
                 position: [0.0, 0.0],
@@ -209,8 +209,8 @@ mod tests {
                 position: [0.0, 0.0],
                 size: [10.0, 10.0],
                 color: [1.0, 1.0, 1.0, 1.0],
-                corner_radius: 0.0,
-                _padding: [0.0; 3],
+                corner_radii: [0.0; 4],
+                border_widths: [0.0; 4],
             }],
             ..Default::default()
         };
@@ -228,8 +228,8 @@ mod tests {
                 position: [0.0, 0.0],
                 size: [10.0, 10.0],
                 color: [1.0, 0.0, 0.0, 0.8],
-                corner_radius: 0.0,
-                _padding: [0.0; 3],
+                corner_radii: [0.0; 4],
+                border_widths: [0.0; 4],
             }],
             ..Default::default()
         };
@@ -245,8 +245,8 @@ mod tests {
                 position: [5.0, 10.0],
                 size: [20.0, 30.0],
                 color: [0.5, 0.6, 0.7, 0.8],
-                corner_radius: 2.0,
-                _padding: [0.0; 3],
+                corner_radii: [2.0; 4],
+                border_widths: [0.0; 4],
             }],
             ..Default::default()
         };
@@ -263,8 +263,8 @@ mod tests {
                 position: [0.0; 2],
                 size: [10.0; 2],
                 color: [1.0; 4],
-                corner_radius: 0.0,
-                _padding: [0.0; 3],
+                corner_radii: [0.0; 4],
+                border_widths: [0.0; 4],
             }],
             ..Default::default()
         };
@@ -277,15 +277,15 @@ mod tests {
                     position: [0.0; 2],
                     size: [20.0; 2],
                     color: [0.5; 4],
-                    corner_radius: 0.0,
-                    _padding: [0.0; 3],
+                    corner_radii: [0.0; 4],
+                    border_widths: [0.0; 4],
                 },
                 UiRectInstance {
                     position: [5.0; 2],
                     size: [15.0; 2],
                     color: [0.0; 4],
-                    corner_radius: 2.0,
-                    _padding: [0.0; 3],
+                    corner_radii: [2.0; 4],
+                    border_widths: [0.0; 4],
                 },
             ],
             ..Default::default()

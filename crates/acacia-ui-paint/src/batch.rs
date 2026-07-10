@@ -161,13 +161,8 @@ mod tests {
             scissor: None,
             image_key: None,
         });
-        list.rect_instances.push(UiRectInstance {
-            position: [0.0, 0.0],
-            size: [10.0, 10.0],
-            color: [1.0; 4],
-            corner_radius: 0.0,
-            _padding: [0.0; 3],
-        });
+        list.rect_instances
+            .push(UiRectInstance::solid([0.0, 0.0], [10.0, 10.0], [1.0; 4]));
         list.clear();
         assert!(list.batches.is_empty());
         assert!(list.rect_instances.is_empty());

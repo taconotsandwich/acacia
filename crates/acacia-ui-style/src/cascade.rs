@@ -232,7 +232,17 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
 
         CssProperty::Color(v) => style.color = *v,
         CssProperty::BackgroundColor(v) => style.background_color = *v,
-        CssProperty::BorderColor(v) => style.border_color = *v,
+
+        CssProperty::BorderTopColor(v) => style.border_color.top = *v,
+        CssProperty::BorderRightColor(v) => style.border_color.right = *v,
+        CssProperty::BorderBottomColor(v) => style.border_color.bottom = *v,
+        CssProperty::BorderLeftColor(v) => style.border_color.left = *v,
+        CssProperty::BorderColor(t, r, b, l) => {
+            style.border_color.top = *t;
+            style.border_color.right = *r;
+            style.border_color.bottom = *b;
+            style.border_color.left = *l;
+        }
 
         CssProperty::BorderTopLeftRadius(v) => style.border_radius.top_left = *v,
         CssProperty::BorderTopRightRadius(v) => style.border_radius.top_right = *v,

@@ -248,8 +248,8 @@ fn gpu_ui_overlay_rect_paints_over_ldr_pixels() {
         position: [16.0, 16.0],
         size: [24.0, 24.0],
         color: [1.0, 0.0, 0.0, 1.0],
-        corner_radius: 0.0,
-        _padding: [0.0; 3],
+        corner_radii: [0.0; 4],
+        border_widths: [0.0; 4],
     });
     draw_list.batches.push(UiBatch {
         kind: BatchKind::Rect,
@@ -368,8 +368,8 @@ fn screen_camera_rect_pixels_at(
         position: [20.0, 20.0],
         size: [20.0, 20.0],
         color: [0.0, 1.0, 0.0, 1.0],
-        corner_radius: 0.0,
-        _padding: [0.0; 3],
+        corner_radii: [0.0; 4],
+        border_widths: [0.0; 4],
     });
     draw_list.batches.push(UiBatch {
         kind: BatchKind::Rect,
@@ -548,8 +548,8 @@ fn targeted_screen_camera_pixel(
         position: [20.0, 20.0],
         size: [20.0, 20.0],
         color: [0.0, 1.0, 0.0, 1.0],
-        corner_radius: 0.0,
-        _padding: [0.0; 3],
+        corner_radii: [0.0; 4],
+        border_widths: [0.0; 4],
     });
     draw_list.batches.push(UiBatch {
         kind: BatchKind::Rect,
@@ -702,8 +702,8 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
         position: [16.0, 16.0],
         size: [32.0, 32.0],
         color: [1.0, 0.0, 0.0, 1.0],
-        corner_radius: 0.0,
-        _padding: [0.0; 3],
+        corner_radii: [0.0; 4],
+        border_widths: [0.0; 4],
     });
     draw_list.batches.push(UiBatch {
         kind: BatchKind::Rect,
@@ -850,8 +850,8 @@ fn gpu_ui_world_space_rect_uses_canvas_transform_2d_without_3d_camera() {
         position: [16.0, 16.0],
         size: [32.0, 32.0],
         color: [0.0, 0.0, 1.0, 1.0],
-        corner_radius: 0.0,
-        _padding: [0.0; 3],
+        corner_radii: [0.0; 4],
+        border_widths: [0.0; 4],
     });
     draw_list.batches.push(UiBatch {
         kind: BatchKind::Rect,

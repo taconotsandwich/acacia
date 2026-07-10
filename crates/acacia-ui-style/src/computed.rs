@@ -29,7 +29,7 @@ pub struct ComputedStyle {
 
     pub color: Color,
     pub background_color: Color,
-    pub border_color: Color,
+    pub border_color: Sides<Color>,
     pub border_radius: Corners<LengthPercentage>,
 
     pub opacity: f32,
@@ -83,7 +83,7 @@ impl Default for ComputedStyle {
 
             color: Color::BLACK,
             background_color: Color::TRANSPARENT,
-            border_color: Color::BLACK,
+            border_color: Sides::all(Color::BLACK),
             border_radius: Corners::all(LengthPercentage::Px(0.0)),
 
             opacity: 1.0,

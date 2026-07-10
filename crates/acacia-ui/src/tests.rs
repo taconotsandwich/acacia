@@ -1114,15 +1114,15 @@ fn geometry_cache_replay_produces_identical_geometry() {
                 position: [10.0, 20.0],
                 size: [100.0, 50.0],
                 color: [1.0, 0.0, 0.0, 1.0],
-                corner_radius: 4.0,
-                _padding: [0.0; 3],
+                corner_radii: [4.0; 4],
+                border_widths: [0.0; 4],
             },
             UiRectInstance {
                 position: [30.0, 40.0],
                 size: [60.0, 30.0],
                 color: [0.0, 1.0, 0.0, 0.8],
-                corner_radius: 0.0,
-                _padding: [0.0; 3],
+                corner_radii: [0.0; 4],
+                border_widths: [0.0; 4],
             },
         ],
         images: vec![],
@@ -1148,7 +1148,7 @@ fn geometry_cache_replay_produces_identical_geometry() {
         assert_eq!(a.size, b.size, "sizes should be identical across frames");
         assert_eq!(a.color, b.color, "colors should be identical across frames");
         assert_eq!(
-            a.corner_radius, b.corner_radius,
+            a.corner_radii, b.corner_radii,
             "corner radii should be identical across frames"
         );
     }

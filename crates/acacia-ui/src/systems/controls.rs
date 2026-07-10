@@ -253,13 +253,7 @@ pub(super) fn caret_offset_x(shaped: Option<&ShapedText>, caret: usize) -> f32 {
 // ---------------------------------------------------------------------------
 
 fn fill_rect(x: f32, y: f32, width: f32, height: f32, color: [f32; 4]) -> UiRectInstance {
-    UiRectInstance {
-        position: [x, y],
-        size: [width, height],
-        color,
-        corner_radius: 0.0,
-        _padding: [0.0; 3],
-    }
+    UiRectInstance::solid([x, y], [width, height], color)
 }
 
 fn shaped_line_width(line: &ShapedLine) -> f32 {

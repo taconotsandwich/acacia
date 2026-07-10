@@ -417,7 +417,12 @@ fn parse_property<'i, 't>(
 
         "color" => parse_color(input).map(CssProperty::Color),
         "background-color" => parse_color(input).map(CssProperty::BackgroundColor),
-        "border-color" => parse_color(input).map(CssProperty::BorderColor),
+
+        "border-color" => parse_border_color_shorthand(input),
+        "border-top-color" => parse_color(input).map(CssProperty::BorderTopColor),
+        "border-right-color" => parse_color(input).map(CssProperty::BorderRightColor),
+        "border-bottom-color" => parse_color(input).map(CssProperty::BorderBottomColor),
+        "border-left-color" => parse_color(input).map(CssProperty::BorderLeftColor),
 
         "border-radius" => parse_border_radius_shorthand(input),
         "border-top-left-radius" => {
@@ -953,6 +958,21 @@ fn parse_border_radius_shorthand<'i, 't>(input: &mut Parser<'i, 't>) -> Result<C
     Ok(CssProperty::BorderRadius(t, r, b, l))
 }
 
+fn parse_border_color_shorthand<'i, 't>(input: &mut Parser<'i, 't>) -> Result<CssProperty, ()> {
+    let mut values = Vec::with_capacity(4);
+    for _ in 0..4 {
+        match input.try_parse(parse_color) {
+            Ok(v) => values.push(v),
+            Err(()) => break,
+        }
+    }
+    if values.is_empty() {
+        return Err(());
+    }
+    let (t, r, b, l) = expand_four(values)?;
+    Ok(CssProperty::BorderColor(t, r, b, l))
+}
+
 /// Expand 1-4 values to (top, right, bottom, left) per CSS shorthand rules.
 fn expand_four<T: Copy>(values: Vec<T>) -> Result<(T, T, T, T), ()> {
     match values.len() {
@@ -1361,5 +1381,51 @@ mod tests {
         let sheet = parse_stylesheet(css).unwrap();
         let (sheet2, _diags) = parse_stylesheet_with_diagnostics(css);
         assert_eq!(sheet, sheet2);
+    }
+
+    #[test]
+    fn parse_per_side_border_colors() {
+        let css = ".x { border-top-color: #ff0000; border-right-color: #00ff00; \
+                   border-bottom-color: #0000ff; border-left-color: #ffffff; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        let props: Vec<_> = sheet.rules[0]
+            .declarations
+            .iter()
+            .map(|d| d.property.clone())
+            .collect();
+        assert!(matches!(props[0], CssProperty::BorderTopColor(c) if (c.r - 1.0).abs() < 0.01));
+        assert!(matches!(props[1], CssProperty::BorderRightColor(c) if (c.g - 1.0).abs() < 0.01));
+        assert!(matches!(props[2], CssProperty::BorderBottomColor(c) if (c.b - 1.0).abs() < 0.01));
+        assert!(matches!(props[3], CssProperty::BorderLeftColor(c) if (c.r - 1.0).abs() < 0.01));
+    }
+
+    #[test]
+    fn parse_border_color_shorthand_one_value_fills_all_sides() {
+        let css = ".x { border-color: red; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::BorderColor(t, r, b, l) => {
+                for c in [t, r, b, l] {
+                    assert!((c.r - 1.0).abs() < 0.01 && c.g.abs() < 0.01 && c.b.abs() < 0.01);
+                }
+            }
+            other => panic!("expected BorderColor, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_border_color_shorthand_two_values_vertical_horizontal() {
+        // Two values -> top/bottom = first, right/left = second (CSS box rule).
+        let css = ".x { border-color: #ff0000 #00ff00; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        match &sheet.rules[0].declarations[0].property {
+            CssProperty::BorderColor(t, r, b, l) => {
+                assert!((t.r - 1.0).abs() < 0.01, "top red");
+                assert!((b.r - 1.0).abs() < 0.01, "bottom red");
+                assert!((r.g - 1.0).abs() < 0.01, "right green");
+                assert!((l.g - 1.0).abs() < 0.01, "left green");
+            }
+            other => panic!("expected BorderColor, got {other:?}"),
+        }
     }
 }

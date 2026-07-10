@@ -261,7 +261,13 @@ pub enum CssProperty {
 
     Color(Color),
     BackgroundColor(Color),
-    BorderColor(Color),
+
+    BorderTopColor(Color),
+    BorderRightColor(Color),
+    BorderBottomColor(Color),
+    BorderLeftColor(Color),
+    /// Shorthand: top, right, bottom, left.
+    BorderColor(Color, Color, Color, Color),
 
     BorderTopLeftRadius(LengthPercentage),
     BorderTopRightRadius(LengthPercentage),

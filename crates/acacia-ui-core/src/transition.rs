@@ -140,7 +140,7 @@ pub fn extract_animatable(style: &ComputedStyle, property: &str) -> Option<Anima
         "opacity" => Some(AnimatableValue::Float(style.opacity)),
         "color" => Some(AnimatableValue::Color(style.color)),
         "background-color" => Some(AnimatableValue::Color(style.background_color)),
-        "border-color" => Some(AnimatableValue::Color(style.border_color)),
+        "border-color" => Some(AnimatableValue::Color(style.border_color.top)),
         "font-size" => Some(AnimatableValue::Float(style.font_size)),
         "width" => lpa_to_float(&style.width).map(AnimatableValue::Float),
         "height" => lpa_to_float(&style.height).map(AnimatableValue::Float),
@@ -155,7 +155,12 @@ pub fn apply_animatable(style: &mut ComputedStyle, property: &str, value: &Anima
         ("opacity", AnimatableValue::Float(v)) => style.opacity = *v,
         ("color", AnimatableValue::Color(c)) => style.color = *c,
         ("background-color", AnimatableValue::Color(c)) => style.background_color = *c,
-        ("border-color", AnimatableValue::Color(c)) => style.border_color = *c,
+        ("border-color", AnimatableValue::Color(c)) => {
+            style.border_color.top = *c;
+            style.border_color.right = *c;
+            style.border_color.bottom = *c;
+            style.border_color.left = *c;
+        }
         ("font-size", AnimatableValue::Float(v)) => style.font_size = *v,
         ("width", AnimatableValue::Float(v)) => style.width = LengthPercentageAuto::Px(*v),
         ("height", AnimatableValue::Float(v)) => style.height = LengthPercentageAuto::Px(*v),

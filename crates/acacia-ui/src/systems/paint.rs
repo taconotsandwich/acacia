@@ -353,7 +353,13 @@ fn emit_node_geometry_with_opacity(
     opacity: f32,
 ) -> NodeGeometry {
     let mut geo = NodeGeometry::default();
-    let corner_radius = resolve_lp(&style.border_radius.top_left, layout.width);
+    // Per-corner radii (px), resolved and constrained by the CSS border-radius
+    // overlap rule against the border box. Shared by the background fill and the
+    // border stroke so both follow the same rounded contour.
+    let corner_radii = constrained_corner_radii(style, layout.width, layout.height);
+    // Box shadows keep a single uniform corner radius (the top-left corner),
+    // matching the pre-per-corner behaviour.
+    let shadow_corner_radius = corner_radii[0];
 
     // Outset box shadows (rendered behind the element)
     for shadow in &style.box_shadow {
@@ -370,7 +376,7 @@ fn emit_node_geometry_with_opacity(
             position: [sx, sy],
             size: [sw, sh],
             color: [sc.r, sc.g, sc.b, sc.a * opacity],
-            corner_radius,
+            corner_radius: shadow_corner_radius,
             blur_radius: shadow.blur_radius,
             inset: 0.0,
             _padding: 0.0,
@@ -380,13 +386,12 @@ fn emit_node_geometry_with_opacity(
     // Background
     let bg = style.background_color;
     if bg.a > 0.0 && layout.width > 0.0 && layout.height > 0.0 {
-        geo.rects.push(UiRectInstance {
-            position: [layout.x, layout.y],
-            size: [layout.width, layout.height],
-            color: [bg.r, bg.g, bg.b, bg.a * opacity],
-            corner_radius,
-            _padding: [0.0; 3],
-        });
+        geo.rects.push(UiRectInstance::fill(
+            [layout.x, layout.y],
+            [layout.width, layout.height],
+            [bg.r, bg.g, bg.b, bg.a * opacity],
+            corner_radii,
+        ));
     }
 
     // Background image
@@ -411,6 +416,7 @@ fn emit_node_geometry_with_opacity(
         layout.width,
         layout.height,
         opacity,
+        corner_radii,
         &mut geo.rects,
     );
 
@@ -428,7 +434,7 @@ fn emit_node_geometry_with_opacity(
             position: [sx, sy],
             size: [sw, sh],
             color: [sc.r, sc.g, sc.b, sc.a * opacity],
-            corner_radius,
+            corner_radius: shadow_corner_radius,
             blur_radius: shadow.blur_radius,
             inset: 1.0,
             _padding: 0.0,
@@ -514,7 +520,48 @@ fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut DrawListBuilde
     }
 }
 
-/// Emit border rects into a vec (for geometry cache collection).
+/// Resolve the four corner radii to pixels and apply the CSS border-radius
+/// overlap rule: if two corners sharing an edge have radii summing past that
+/// edge's length, every radius is scaled by one factor `f <= 1` so none
+/// overflow. Returns `[top_left, top_right, bottom_right, bottom_left]`.
+///
+/// Percentages resolve against the width (matching the historical single-radius
+/// behaviour); the overlap constraint then folds in the height for the vertical
+/// edges. The shader additionally clamps each radius to half the box, so the
+/// output is always paint-safe.
+fn constrained_corner_radii(style: &ComputedStyle, w: f32, h: f32) -> [f32; 4] {
+    let tl = resolve_lp(&style.border_radius.top_left, w).max(0.0);
+    let tr = resolve_lp(&style.border_radius.top_right, w).max(0.0);
+    let br = resolve_lp(&style.border_radius.bottom_right, w).max(0.0);
+    let bl = resolve_lp(&style.border_radius.bottom_left, w).max(0.0);
+
+    let ratio = |sum: f32, len: f32| {
+        if sum > len && sum > 0.0 {
+            len / sum
+        } else {
+            1.0
+        }
+    };
+    let f = 1.0f32
+        .min(ratio(tl + tr, w)) // top edge
+        .min(ratio(bl + br, w)) // bottom edge
+        .min(ratio(tl + bl, h)) // left edge
+        .min(ratio(tr + br, h)); // right edge
+
+    [tl * f, tr * f, br * f, bl * f]
+}
+
+/// Emit border geometry into `rects`.
+///
+/// A rounded border (any non-zero corner radius) with a single colour across
+/// all painting sides is emitted as one SDF border ring, so the stroke follows
+/// the rounded contour with per-side widths honored. Everything else -- square
+/// borders, and rounded borders whose sides differ in colour -- is emitted as
+/// up to four per-side edge rects, each carrying its own colour. In the latter
+/// mixed case the corners render squared (a documented v1 approximation).
+///
+/// `border-style` is always treated as solid (dashed/dotted are not parsed and
+/// never reach here).
 #[allow(clippy::too_many_arguments)]
 fn emit_borders_to_geo(
     style: &ComputedStyle,
@@ -523,54 +570,84 @@ fn emit_borders_to_geo(
     w: f32,
     h: f32,
     opacity: f32,
+    corner_radii: [f32; 4],
     rects: &mut Vec<UiRectInstance>,
 ) {
-    let bc = style.border_color;
-    if bc.a <= 0.0 {
+    let top = resolve_lp(&style.border_width.top, h).max(0.0);
+    let right = resolve_lp(&style.border_width.right, w).max(0.0);
+    let bottom = resolve_lp(&style.border_width.bottom, h).max(0.0);
+    let left = resolve_lp(&style.border_width.left, w).max(0.0);
+    if top <= 0.0 && right <= 0.0 && bottom <= 0.0 && left <= 0.0 {
         return;
     }
-    let color = [bc.r, bc.g, bc.b, bc.a * opacity];
 
-    let top = resolve_lp(&style.border_width.top, h);
-    let right = resolve_lp(&style.border_width.right, w);
-    let bottom = resolve_lp(&style.border_width.bottom, h);
-    let left = resolve_lp(&style.border_width.left, w);
+    let bc = &style.border_color;
+    let side_color = |c: acacia_ui_style::Color| [c.r, c.g, c.b, c.a * opacity];
+    let ct = side_color(bc.top);
+    let cr = side_color(bc.right);
+    let cb = side_color(bc.bottom);
+    let cl = side_color(bc.left);
 
-    if top > 0.0 {
-        rects.push(UiRectInstance {
-            position: [x, y],
-            size: [w, top],
-            color,
-            corner_radius: 0.0,
-            _padding: [0.0; 3],
-        });
+    let has_radius = corner_radii.iter().any(|&r| r > 0.0);
+
+    // Determine whether every painting side (visible width and colour) shares a
+    // single colour -- the condition under which the single-colour ring can
+    // represent the whole border.
+    let painting = [
+        (top > 0.0 && ct[3] > 0.0, ct),
+        (right > 0.0 && cr[3] > 0.0, cr),
+        (bottom > 0.0 && cb[3] > 0.0, cb),
+        (left > 0.0 && cl[3] > 0.0, cl),
+    ];
+    let mut uniform_color: Option<[f32; 4]> = None;
+    let mut uniform = true;
+    for (present, color) in painting.iter() {
+        if !present {
+            continue;
+        }
+        match uniform_color {
+            None => uniform_color = Some(*color),
+            Some(existing) if existing == *color => {}
+            Some(_) => {
+                uniform = false;
+                break;
+            }
+        }
     }
-    if bottom > 0.0 {
-        rects.push(UiRectInstance {
-            position: [x, y + h - bottom],
-            size: [w, bottom],
-            color,
-            corner_radius: 0.0,
-            _padding: [0.0; 3],
-        });
+
+    if has_radius && uniform {
+        if let Some(color) = uniform_color {
+            rects.push(UiRectInstance::border_ring(
+                [x, y],
+                [w, h],
+                color,
+                corner_radii,
+                [top, right, bottom, left],
+            ));
+        }
+        return;
     }
-    if left > 0.0 {
-        rects.push(UiRectInstance {
-            position: [x, y + top],
-            size: [left, h - top - bottom],
-            color,
-            corner_radius: 0.0,
-            _padding: [0.0; 3],
-        });
+
+    // Square per-side path: top/bottom span the full width; left/right fill the
+    // gap between them, so no corner is double-blended (the historical geometry).
+    if top > 0.0 && ct[3] > 0.0 {
+        rects.push(UiRectInstance::solid([x, y], [w, top], ct));
     }
-    if right > 0.0 {
-        rects.push(UiRectInstance {
-            position: [x + w - right, y + top],
-            size: [right, h - top - bottom],
-            color,
-            corner_radius: 0.0,
-            _padding: [0.0; 3],
-        });
+    if bottom > 0.0 && cb[3] > 0.0 {
+        rects.push(UiRectInstance::solid([x, y + h - bottom], [w, bottom], cb));
+    }
+    let inner_h = (h - top - bottom).max(0.0);
+    if inner_h > 0.0 {
+        if left > 0.0 && cl[3] > 0.0 {
+            rects.push(UiRectInstance::solid([x, y + top], [left, inner_h], cl));
+        }
+        if right > 0.0 && cr[3] > 0.0 {
+            rects.push(UiRectInstance::solid(
+                [x + w - right, y + top],
+                [right, inner_h],
+                cr,
+            ));
+        }
     }
 }
 
@@ -600,13 +677,8 @@ fn push_selection_highlight(
     if t <= 0.0 {
         return;
     }
-    let edge = |px: f32, py: f32, pw: f32, ph: f32| UiRectInstance {
-        position: [px, py],
-        size: [pw, ph],
-        color,
-        corner_radius: 0.0,
-        _padding: [0.0; 3],
-    };
+    let edge =
+        |px: f32, py: f32, pw: f32, ph: f32| UiRectInstance::solid([px, py], [pw, ph], color);
     builder.push_rect(edge(x, y, w, t));
     builder.push_rect(edge(x, y + h - t, w, t));
     if h > 2.0 * t {
@@ -751,6 +823,215 @@ impl DrawListBuilder {
     fn finish(mut self) -> UiDrawList {
         self.flush_active();
         self.draw_list
+    }
+}
+
+#[cfg(test)]
+mod border_geometry_tests {
+    use super::*;
+    use acacia_ui_style::{Color, Corners, Sides};
+
+    fn opaque(r: f32, g: f32, b: f32) -> Color {
+        Color { r, g, b, a: 1.0 }
+    }
+
+    fn px(v: f32) -> LengthPercentage {
+        LengthPercentage::Px(v)
+    }
+
+    #[test]
+    fn per_side_widths_and_colors_paint_as_four_squared_edges() {
+        let style = ComputedStyle {
+            border_width: Sides {
+                top: px(1.0),
+                right: px(2.0),
+                bottom: px(3.0),
+                left: px(4.0),
+            },
+            border_color: Sides {
+                top: opaque(1.0, 0.0, 0.0),
+                right: opaque(0.0, 1.0, 0.0),
+                bottom: opaque(0.0, 0.0, 1.0),
+                left: opaque(1.0, 1.0, 0.0),
+            },
+            ..Default::default()
+        };
+
+        let mut rects = Vec::new();
+        emit_borders_to_geo(&style, 0.0, 0.0, 100.0, 50.0, 1.0, [0.0; 4], &mut rects);
+
+        // No radius, differing colours -> four per-side edge rects (top, bottom,
+        // left, right), each carrying its own colour and squared corners.
+        assert_eq!(rects.len(), 4);
+
+        let top = rects[0];
+        assert_eq!(top.position, [0.0, 0.0]);
+        assert_eq!(top.size, [100.0, 1.0]);
+        assert_eq!(top.color, [1.0, 0.0, 0.0, 1.0]);
+        assert_eq!(top.corner_radii, [0.0; 4]);
+        assert_eq!(top.border_widths, [0.0; 4]);
+
+        let bottom = rects[1];
+        assert_eq!(bottom.position, [0.0, 47.0]);
+        assert_eq!(bottom.size, [100.0, 3.0]);
+        assert_eq!(bottom.color, [0.0, 0.0, 1.0, 1.0]);
+
+        // Left/right fill the inner height (50 - 1 - 3 = 46) between top/bottom.
+        let left = rects[2];
+        assert_eq!(left.position, [0.0, 1.0]);
+        assert_eq!(left.size, [4.0, 46.0]);
+        assert_eq!(left.color, [1.0, 1.0, 0.0, 1.0]);
+
+        let right = rects[3];
+        assert_eq!(right.position, [98.0, 1.0]);
+        assert_eq!(right.size, [2.0, 46.0]);
+        assert_eq!(right.color, [0.0, 1.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn uniform_colour_rounded_border_is_one_ring_with_per_side_widths() {
+        let style = ComputedStyle {
+            border_width: Sides {
+                top: px(2.0),
+                right: px(4.0),
+                bottom: px(6.0),
+                left: px(8.0),
+            },
+            border_color: Sides::all(opaque(0.2, 0.4, 0.6)),
+            ..Default::default()
+        };
+
+        let mut rects = Vec::new();
+        let radii = [10.0, 12.0, 14.0, 16.0];
+        emit_borders_to_geo(&style, 5.0, 7.0, 100.0, 80.0, 1.0, radii, &mut rects);
+
+        assert_eq!(rects.len(), 1);
+        let ring = rects[0];
+        assert_eq!(ring.position, [5.0, 7.0]);
+        assert_eq!(ring.size, [100.0, 80.0]);
+        assert_eq!(ring.color, [0.2, 0.4, 0.6, 1.0]);
+        // Outer radii preserved per corner; per-side widths reach the shader.
+        assert_eq!(ring.corner_radii, radii);
+        assert_eq!(ring.border_widths, [2.0, 4.0, 6.0, 8.0]);
+    }
+
+    #[test]
+    fn mixed_colour_rounded_border_falls_back_to_squared_edges() {
+        let style = ComputedStyle {
+            border_width: Sides::all(px(2.0)),
+            border_color: Sides {
+                top: opaque(1.0, 0.0, 0.0),
+                right: opaque(0.0, 1.0, 0.0),
+                bottom: opaque(1.0, 0.0, 0.0),
+                left: opaque(0.0, 1.0, 0.0),
+            },
+            ..Default::default()
+        };
+
+        let mut rects = Vec::new();
+        emit_borders_to_geo(&style, 0.0, 0.0, 40.0, 40.0, 1.0, [8.0; 4], &mut rects);
+
+        // Differing colours can't be a single ring; documented v1 approximation
+        // renders squared per-side edges.
+        assert_eq!(rects.len(), 4);
+        assert!(rects.iter().all(|r| r.corner_radii == [0.0; 4]));
+        assert!(rects.iter().all(|r| r.border_widths == [0.0; 4]));
+    }
+
+    #[test]
+    fn opacity_scales_border_alpha() {
+        let style = ComputedStyle {
+            border_width: Sides::all(px(2.0)),
+            border_color: Sides::all(opaque(1.0, 1.0, 1.0)),
+            ..Default::default()
+        };
+        let mut rects = Vec::new();
+        emit_borders_to_geo(&style, 0.0, 0.0, 20.0, 20.0, 0.5, [4.0; 4], &mut rects);
+        assert_eq!(rects.len(), 1);
+        assert_eq!(rects[0].color[3], 0.5);
+    }
+
+    #[test]
+    fn zero_width_border_emits_nothing() {
+        let style = ComputedStyle {
+            border_width: Sides::all(px(0.0)),
+            ..Default::default()
+        };
+        let mut rects = Vec::new();
+        emit_borders_to_geo(&style, 0.0, 0.0, 20.0, 20.0, 1.0, [4.0; 4], &mut rects);
+        assert!(rects.is_empty());
+    }
+
+    #[test]
+    fn fully_transparent_border_colour_emits_nothing() {
+        let style = ComputedStyle {
+            border_width: Sides::all(px(2.0)),
+            border_color: Sides::all(Color {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                a: 0.0,
+            }),
+            ..Default::default()
+        };
+        let mut rects = Vec::new();
+        emit_borders_to_geo(&style, 0.0, 0.0, 20.0, 20.0, 1.0, [4.0; 4], &mut rects);
+        assert!(rects.is_empty());
+    }
+
+    #[test]
+    fn constrained_radii_within_box_are_unchanged() {
+        let style = ComputedStyle {
+            border_radius: Corners {
+                top_left: px(4.0),
+                top_right: px(6.0),
+                bottom_right: px(8.0),
+                bottom_left: px(10.0),
+            },
+            ..Default::default()
+        };
+        let radii = constrained_corner_radii(&style, 100.0, 100.0);
+        assert_eq!(radii, [4.0, 6.0, 8.0, 10.0]);
+    }
+
+    #[test]
+    fn constrained_radii_scale_by_single_factor_on_horizontal_overlap() {
+        // Top edge: tl + tr = 120 > width 100 -> factor 100/120 applied to all.
+        let style = ComputedStyle {
+            border_radius: Corners::all(px(60.0)),
+            ..Default::default()
+        };
+        let radii = constrained_corner_radii(&style, 100.0, 100.0);
+        let expected = 60.0 * (100.0f32 / 120.0);
+        for r in radii {
+            assert!((r - expected).abs() < 1e-4, "got {r}, expected {expected}");
+        }
+    }
+
+    #[test]
+    fn constrained_radii_scale_uses_the_tightest_edge() {
+        // No horizontal overflow (width 200) but height 40 forces the vertical
+        // edges to scale: tl + bl = 60 > 40 -> factor 40/60.
+        let style = ComputedStyle {
+            border_radius: Corners::all(px(30.0)),
+            ..Default::default()
+        };
+        let radii = constrained_corner_radii(&style, 200.0, 40.0);
+        let expected = 30.0 * (40.0f32 / 60.0);
+        for r in radii {
+            assert!((r - expected).abs() < 1e-4, "got {r}, expected {expected}");
+        }
+    }
+
+    #[test]
+    fn constrained_radii_percent_resolves_against_width() {
+        // 10% of width 200 = 20 per corner; box tall enough that none overflow.
+        let style = ComputedStyle {
+            border_radius: Corners::all(LengthPercentage::Percent(10.0)),
+            ..Default::default()
+        };
+        let radii = constrained_corner_radii(&style, 200.0, 200.0);
+        assert_eq!(radii, [20.0, 20.0, 20.0, 20.0]);
     }
 }
 
