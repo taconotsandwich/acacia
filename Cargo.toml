@@ -123,9 +123,9 @@ crossbeam-channel = "=0.5.16"
 rayon = "=1.12.0"
 libloading = "=0.8.9"
 arc-swap = "=1.9.2"
-aes-gcm = { version = "=0.10.3", default-features = false, features = ["aes", "alloc"] }
-hmac = "=0.12.1"
-sha2 = "=0.10.9"
+aes-gcm = { version = "=0.11.0", default-features = false, features = ["aes", "alloc"] }
+hmac = "=0.13.0"
+sha2 = "=0.11.0"
 winit = "=0.30.13"
 semver = { version = "=1.0.28", features = ["serde"] }
 toml_edit = "=0.22.27"
