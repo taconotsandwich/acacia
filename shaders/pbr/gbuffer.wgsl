@@ -23,10 +23,18 @@ const PBR_TEXTURE_CLEARCOAT_NORMAL: u32 = 256u;
 // constants in crates/acacia-material/src/material.rs.
 const PBR_TEXTURE_SHEEN_COLOR: u32 = 512u;
 const PBR_TEXTURE_SHEEN_ROUGHNESS: u32 = 1024u;
+// Specular / transmission / volume texture-ready bits (slots 11-13). Mirror
+// the PBR_TEXTURE_SPECULAR / _TRANSMISSION / _THICKNESS constants in
+// crates/acacia-material/src/material.rs. These three slots share the single
+// `ext_sampler` binding (26) to stay inside the 16-sampler fragment budget.
+const PBR_TEXTURE_SPECULAR: u32 = 2048u;
+const PBR_TEXTURE_TRANSMISSION: u32 = 4096u;
+const PBR_TEXTURE_THICKNESS: u32 = 8192u;
 
 // Material flag bits live in texture_flags.y (the material_flags word),
-// distinct from the texture-ready bits in texture_flags.x. The lobe bits below
-// are reserved for upcoming forward material extensions and are not read yet.
+// distinct from the texture-ready bits in texture_flags.x. Clearcoat, sheen,
+// transmission, and specular are live forward lobes; anisotropy is still
+// reserved for an upcoming commit and is not read yet.
 // This list MUST stay in lockstep with the MATERIAL_FLAG_* constants in
 // crates/acacia-material/src/material.rs (identical bit values).
 const MATERIAL_DOUBLE_SIDED: u32 = 1u;
@@ -61,12 +69,12 @@ struct PbrMaterialUniforms {
     emissive_strength:  f32,
     uv_rotation:     f32,
     texture_flags:   vec4<u32>,
-    // Reserved material-extension lobe block (bytes 96..176), five std140
-    // 16-byte slots mirroring the Rust `PbrMaterialUniforms`. Every field is
-    // zero on the deferred path, so `fs_main` never reads them and the G-buffer
-    // output stays byte-identical. The forward lobe passes (clearcoat, sheen,
-    // transmission/volume, specular, anisotropy), gated on `texture_flags.y`
-    // bits, read these in later commits.
+    // Material-extension lobe block (bytes 96..176), five std140 16-byte
+    // slots mirroring the Rust `PbrMaterialUniforms`. Clearcoat, sheen,
+    // specular, and transmission/volume are live, each gated on its
+    // `texture_flags.y` bit so materials without the lobe never read the
+    // fields and the deferred G-buffer output stays byte-identical. Only the
+    // anisotropy pair is still reserved (written but unread).
     clearcoat_factor:     f32,
     clearcoat_roughness:  f32,
     anisotropy_strength:  f32,
@@ -101,6 +109,20 @@ struct PbrSurface {
     // Charlie lobe width.
     sheen_color:         vec3<f32>,
     sheen_roughness:     f32,
+    // Specular lobe (KHR_materials_specular + KHR_materials_ior).
+    // `specular_f0` is the final dielectric normal-incidence reflectance
+    // (ior-derived F0 * specular color * strength) and `specular_f90` the
+    // grazing reflectance (the specular strength). They rest at the classic
+    // 0.04 / 1.0, so `pbr_light` produces identical results for materials
+    // without the lobe.
+    specular_f0:         vec3<f32>,
+    specular_f90:        f32,
+    // Transmission + volume (KHR_materials_transmission / _volume).
+    // `transmission` is the transmitted fraction of the dielectric diffuse
+    // component; `thickness` the volume depth in world units under the
+    // fragment. Both rest at 0.0 (opaque, thin-walled).
+    transmission:        f32,
+    thickness:           f32,
 };
 
 @group(3) @binding(0) var<uniform> material: PbrMaterialUniforms;
@@ -126,6 +148,15 @@ struct PbrSurface {
 @group(3) @binding(20) var sheen_color_sampler: sampler;
 @group(3) @binding(21) var sheen_roughness_texture: texture_2d<f32>;
 @group(3) @binding(22) var sheen_roughness_sampler: sampler;
+// Specular / transmission / volume maps (slots 11-13). These three textures
+// deliberately share one sampler (`ext_sampler`, binding 26) instead of the
+// per-slot pairing above: the fragment sampler budget is 16 and per-slot
+// samplers would exhaust it, and all three maps are low-frequency masks that
+// are always sampled with default linear/repeat state.
+@group(3) @binding(23) var specular_texture: texture_2d<f32>;
+@group(3) @binding(24) var transmission_texture: texture_2d<f32>;
+@group(3) @binding(25) var thickness_texture: texture_2d<f32>;
+@group(3) @binding(26) var ext_sampler: sampler;
 
 fn has_texture(flag: u32) -> bool {
     return (material.texture_flags.x & flag) != 0u;
@@ -258,6 +289,42 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         }
     }
 
+    // Specular lobe (KHR_materials_specular + KHR_materials_ior). Gated on the
+    // material flag so materials without the lobe keep the classic 0.04 / 1.0
+    // dielectric reflectance and shade byte-identically. The combined map
+    // carries the F0 tint in RGB and the strength in A (the loader binds the
+    // spec's specular_color_texture here when both are authored). Per the KHR
+    // spec the strength scales both F0 and the grazing reflectance F90.
+    var specular_f0 = vec3<f32>(0.04);
+    var specular_f90 = 1.0;
+    if ((material.texture_flags.y & MATERIAL_SPECULAR) != 0u) {
+        var f0_tint = material.specular_color;
+        var strength = material.specular_factor;
+        if (has_texture(PBR_TEXTURE_SPECULAR)) {
+            let spec_sample = textureSample(specular_texture, ext_sampler, uv);
+            f0_tint = f0_tint * spec_sample.rgb;
+            strength = strength * spec_sample.a;
+        }
+        specular_f0 = min(f0_from_ior(material.ior) * f0_tint, vec3<f32>(1.0)) * strength;
+        specular_f90 = strength;
+    }
+
+    // Transmission + volume (KHR_materials_transmission / _volume). Gated on
+    // the material flag; the transmission map stores its factor in R and the
+    // thickness map stores its factor in G (glTF channel conventions).
+    var transmission = 0.0;
+    var thickness = 0.0;
+    if ((material.texture_flags.y & MATERIAL_TRANSMISSION) != 0u) {
+        transmission = material.transmission_factor;
+        if (has_texture(PBR_TEXTURE_TRANSMISSION)) {
+            transmission = transmission * textureSample(transmission_texture, ext_sampler, uv).r;
+        }
+        thickness = material.thickness;
+        if (has_texture(PBR_TEXTURE_THICKNESS)) {
+            thickness = thickness * textureSample(thickness_texture, ext_sampler, uv).g;
+        }
+    }
+
     return PbrSurface(
         base,
         normal,
@@ -270,6 +337,10 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         clearcoat_normal,
         max(sheen_color, vec3<f32>(0.0)),
         saturate(sheen_roughness),
+        specular_f0,
+        specular_f90,
+        saturate(transmission),
+        max(thickness, 0.0),
     );
 }
 
@@ -334,10 +405,15 @@ fn pbr_light(surface: PbrSurface, light: GpuLight, view_dir: vec3<f32>, world_po
     let half_vec = normalize(view_dir + light_dir);
     let n_dot_h = max(dot(normal, half_vec), 0.0);
     let h_dot_v = max(dot(half_vec, view_dir), 0.0);
-    let f0 = mix(vec3<f32>(0.04), surface.base_color.rgb, surface.metallic);
+    // Dielectric reflectance comes from the surface's specular lobe fields
+    // (KHR_materials_specular / _ior). They rest at 0.04 / 1.0, so for
+    // materials without the lobe both expressions reduce exactly to the
+    // classic mix(0.04, base, metallic) with f90 = 1.
+    let f0 = mix(surface.specular_f0, surface.base_color.rgb, surface.metallic);
+    let f90 = surface.specular_f90 + (1.0 - surface.specular_f90) * surface.metallic;
 
     let d = distribution_ggx(n_dot_h, surface.roughness);
-    let f = fresnel_schlick(h_dot_v, f0);
+    let f = fresnel_schlick_color_f90(h_dot_v, f0, f90);
     let g = geometry_smith(n_dot_v, n_dot_l, surface.roughness);
 
     let numerator = d * f * g;
@@ -346,7 +422,10 @@ fn pbr_light(surface: PbrSurface, light: GpuLight, view_dir: vec3<f32>, world_po
 
     let ks = f;
     let kd = (vec3<f32>(1.0) - ks) * (1.0 - surface.metallic);
-    let diffuse = kd * surface.base_color.rgb / PI;
+    // KHR_materials_transmission: the transmitted fraction replaces the
+    // diffuse reflection; the specular lobe above is unaffected. Zero for
+    // non-transmissive materials, leaving the diffuse term unchanged.
+    let diffuse = kd * surface.base_color.rgb / PI * (1.0 - surface.transmission);
 
     // Base layer radiance (Cook-Torrance). `n_dot_l` clamps the back hemisphere
     // to zero, so a coat-only lit fragment contributes nothing here.
@@ -457,6 +536,100 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     for (var i = 0u; i < light_buffer.count; i = i + 1u) {
         color = color + pbr_light(surface, light_buffer.lights[i], view_dir, in.world_position);
     }
+
+    return vec4<f32>(color + surface.emissive, surface.base_color.a);
+}
+
+// Scene-color snapshot bindings for the forward transmissive pass. The
+// snapshot is the mip-pyramided copy of everything opaque (deferred lighting
+// + forward opaque + skybox) taken by the scene_color_copy pass; rougher
+// transmission reads blurrier mips. Only `fs_transmissive` statically uses
+// group 5, so pipelines built from the other entry points with 5-group
+// layouts validate unchanged.
+struct SceneColorParams {
+    // Highest sampleable mip index of the snapshot pyramid.
+    mip_max: f32,
+    _pad0:   f32,
+    _pad1:   f32,
+    _pad2:   f32,
+};
+@group(5) @binding(0) var scene_color_texture: texture_2d<f32>;
+@group(5) @binding(1) var scene_color_sampler: sampler;
+@group(5) @binding(2) var<uniform> scene_color: SceneColorParams;
+
+// Forward transmissive fragment entry (KHR_materials_transmission +
+// KHR_materials_volume + KHR_materials_ior). Transmission is glass/liquid,
+// not alpha blending: the pass renders opaquely (no blend state, depth
+// write on) after the scene-color snapshot, and the "transparency" comes
+// from sampling the opaque scene through the surface. Single snapshot, no
+// recursion: transmissive surfaces see the opaque world but not each other
+// (the accepted standard cut; Bevy's default does the same).
+@fragment
+fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> @location(0) vec4<f32> {
+    let crossfade_factor: f32 = in.crossfade_factor;
+#ifdef LOD_CROSSFADE
+    if (lod_dither_discard(in.clip_position.xy, crossfade_factor)) {
+        discard;
+    }
+#endif
+    var surface = sample_pbr_surface(in);
+    if (material_double_sided() && !front_facing) {
+        surface.normal = -surface.normal;
+        surface.clearcoat_normal = -surface.clearcoat_normal;
+    }
+    alpha_discard(surface);
+
+    let view_dir = normalize(camera.camera_position - in.world_position);
+
+    // Reflected lighting reuses the shared lobe path. `pbr_light` already
+    // scales its diffuse term by (1 - transmission), so punctual lights keep
+    // their specular glint on the glass while their diffuse contribution
+    // shrinks by the transmitted fraction; the ambient diffuse term is scaled
+    // to match. Clearcoat/sheen/specular lobes shade as usual.
+    var color = vec3<f32>(0.03) * surface.base_color.rgb * surface.occlusion
+        * (1.0 - surface.transmission);
+    for (var i = 0u; i < light_buffer.count; i = i + 1u) {
+        color = color + pbr_light(surface, light_buffer.lights[i], view_dir, in.world_position);
+    }
+
+    // Refract the view ray at the surface (KHR_materials_volume), march it
+    // through `thickness` world units of the medium, and project the exit
+    // point back to screen space to find which opaque texel shines through.
+    // A thin-walled material (thickness 0) samples straight through at the
+    // fragment's own position. Entering a denser medium (eta = 1/ior < 1)
+    // cannot totally internally reflect, so `refract` never returns zero.
+    let ior = max(material.ior, 1.0);
+    let refracted = refract(-view_dir, surface.normal, 1.0 / ior);
+    let exit_position = in.world_position + refracted * surface.thickness;
+    let exit_clip = camera.view_proj * vec4<f32>(exit_position, 1.0);
+    let exit_ndc = exit_clip.xy / max(exit_clip.w, EPSILON);
+    let scene_uv = vec2<f32>(exit_ndc.x * 0.5 + 0.5, 0.5 - exit_ndc.y * 0.5);
+
+    // Rougher transmission reads a blurrier pyramid mip (the snapshot's
+    // box-filtered chain stands in for GGX transmission roughness).
+    let mip = surface.roughness * scene_color.mip_max;
+    let transmitted = textureSampleLevel(scene_color_texture, scene_color_sampler, scene_uv, mip).rgb;
+
+    // Beer-Lambert absorption along the refracted path through the volume
+    // (KHR_materials_volume). attenuation_distance 0.0 is the serialized
+    // spec default (+infinity): no absorption.
+    let transmittance = beer_lambert(
+        material.attenuation_color,
+        material.attenuation_distance,
+        surface.thickness,
+    );
+
+    // Compose per KHR_materials_transmission: the transmitted radiance is
+    // tinted by base color, absorbed by the volume, passes only the
+    // non-reflected (1 - F) fraction, and replaces the diffuse component of
+    // the dielectric (1 - metallic) part in proportion to `transmission`.
+    // The reflected specular lobe accumulated above stays.
+    let n_dot_v = max(dot(surface.normal, view_dir), EPSILON);
+    let f0 = mix(surface.specular_f0, surface.base_color.rgb, surface.metallic);
+    let f90 = surface.specular_f90 + (1.0 - surface.specular_f90) * surface.metallic;
+    let fresnel = fresnel_schlick_color_f90(n_dot_v, f0, f90);
+    let btdf = transmitted * surface.base_color.rgb * transmittance * (vec3<f32>(1.0) - fresnel);
+    color = color + btdf * surface.transmission * (1.0 - surface.metallic);
 
     return vec4<f32>(color + surface.emissive, surface.base_color.a);
 }

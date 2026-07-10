@@ -12,9 +12,9 @@
 //!      and writes (`hdr` after the deferred write).
 //!
 //!   3. GPU behaviour (Metal readback):
-//!      * the SAME lit sphere rendered deferred vs forced-forward (via a
-//!        reserved SPECULAR lobe bit whose shader branch does not exist yet, so
-//!        both paths shade identical Cook-Torrance) scores MSSIM >= 0.98;
+//!      * the SAME lit sphere rendered deferred vs forced-forward (via the
+//!        reserved ANISOTROPY lobe bit, whose shader branch does not exist yet,
+//!        so both paths shade identical Cook-Torrance) scores MSSIM >= 0.98;
 //!      * two overlapping spheres, one per path, occlude each other correctly
 //!        BOTH ways (deferred-in-front hides the forward draw behind it, and a
 //!        forward draw in front covers the deferred one), proving the forward
@@ -66,10 +66,11 @@ fn plain_opaque_pbr_routes_to_gbuffer() {
 
 #[test]
 fn every_lobe_flag_routes_opaque_pbr_to_forward() {
+    // TRANSMISSION is absent here on purpose: since B7 it routes to its own
+    // FORWARD_TRANSMISSIVE pass (covered below), not FORWARD_PBR.
     for lobe in [
         MATERIAL_FLAG_CLEARCOAT,
         MATERIAL_FLAG_SHEEN,
-        MATERIAL_FLAG_TRANSMISSION,
         MATERIAL_FLAG_SPECULAR,
         MATERIAL_FLAG_ANISOTROPY,
     ] {
@@ -87,10 +88,59 @@ fn every_lobe_flag_routes_opaque_pbr_to_forward() {
             !info.passes.contains(MaterialPassMask::GBUFFER),
             "lobe bit {lobe:#x} must not route to the deferred GBUFFER"
         );
+        assert!(
+            !info.passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE),
+            "lobe bit {lobe:#x} must not route to FORWARD_TRANSMISSIVE"
+        );
         // Depth/shadow participation is unchanged: the material is still opaque.
         assert!(info.passes.contains(MaterialPassMask::DEPTH));
         assert!(info.passes.contains(MaterialPassMask::SHADOW));
     }
+}
+
+/// The transmission lobe wins the routing: even combined with other lobes, an
+/// opaque transmissive PBR material goes to FORWARD_TRANSMISSIVE (where all of
+/// its lobes shade), never FORWARD_PBR or GBUFFER, while keeping the opaque
+/// depth semantics (DEPTH + SHADOW) that TRANSPARENT would drop.
+#[test]
+fn transmission_routes_to_forward_transmissive_and_wins_over_lobes() {
+    for lobe_flags in [
+        MATERIAL_FLAG_TRANSMISSION,
+        MATERIAL_FLAG_TRANSMISSION | MATERIAL_FLAG_CLEARCOAT,
+        MATERIAL_FLAG_TRANSMISSION | MATERIAL_FLAG_SHEEN | MATERIAL_FLAG_SPECULAR,
+    ] {
+        let material = PbrMaterial {
+            lobe_flags,
+            ..Default::default()
+        };
+        assert!(material.has_extension_lobes());
+        let info = material.pass_info();
+        assert!(
+            info.passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE),
+            "flags {lobe_flags:#x} must route to FORWARD_TRANSMISSIVE"
+        );
+        assert!(!info.passes.contains(MaterialPassMask::FORWARD_PBR));
+        assert!(!info.passes.contains(MaterialPassMask::GBUFFER));
+        assert!(!info.passes.contains(MaterialPassMask::TRANSPARENT));
+        // Transmission is glass, not alpha blending: opaque depth semantics.
+        assert!(info.passes.contains(MaterialPassMask::DEPTH));
+        assert!(info.passes.contains(MaterialPassMask::SHADOW));
+    }
+}
+
+/// A transparent (alpha-blend) PBR material stays on TRANSPARENT even with the
+/// transmission flag: alpha blending already composites it in the transparent
+/// pass, and the snapshot pass never sees it.
+#[test]
+fn transparent_transmission_stays_transparent() {
+    let material = PbrMaterial {
+        alpha_mode: AlphaMode::Blend,
+        lobe_flags: MATERIAL_FLAG_TRANSMISSION,
+        ..Default::default()
+    };
+    let info = material.pass_info();
+    assert!(info.passes.contains(MaterialPassMask::TRANSPARENT));
+    assert!(!info.passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE));
 }
 
 #[test]
@@ -119,18 +169,37 @@ fn lobe_flags_reach_the_material_flags_uniform_word() {
     assert_ne!(uniforms.texture_flags[1] & 1, 0);
 }
 
-/// The reserved lobe block (bytes 96..176) is all-zero for a default material,
-/// so the grown uniform is byte-compatible with the old 96-byte payload plus
-/// zeros: the deferred shader never reads past byte 96.
+/// The lobe block (bytes 96..176) for a default material carries the
+/// physically-neutral KHR defaults (specular 1.0 / white, ior 1.5, attenuation
+/// white) and zeros everywhere else. The deferred shader (`fs_main`) never
+/// reads past `texture_flags`, and every lobe shader branch is gated on a
+/// `texture_flags.y` bit that a default material leaves clear, so these
+/// values never influence shading until a lobe is authored. Neutral (rather
+/// than zero) matters: a zero ior would make `f0_from_ior` return 1.0 and
+/// mirror every specular-flagged surface.
 #[test]
-fn reserved_lobe_block_is_zero_for_default_material() {
+fn lobe_block_carries_neutral_defaults() {
     let uniforms = PbrMaterial::default().to_uniforms();
     let bytes = bytemuck::bytes_of(&uniforms);
     assert_eq!(bytes.len(), 176);
-    assert!(
-        bytes[96..].iter().all(|&b| b == 0),
-        "reserved lobe block must be zero-initialized"
-    );
+    // No lobe flags set: every shader branch that reads the block is off.
+    assert_eq!(uniforms.texture_flags[1], 0);
+    // Clearcoat / anisotropy / sheen rest at zero.
+    assert_eq!(uniforms.clearcoat_factor, 0.0);
+    assert_eq!(uniforms.clearcoat_roughness, 0.0);
+    assert_eq!(uniforms.anisotropy_strength, 0.0);
+    assert_eq!(uniforms.anisotropy_rotation, 0.0);
+    assert_eq!(uniforms.sheen_color, [0.0; 3]);
+    assert_eq!(uniforms.sheen_roughness, 0.0);
+    // Specular / ior / volume rest at their physically-neutral spec defaults.
+    assert_eq!(uniforms.specular_color, [1.0; 3]);
+    assert_eq!(uniforms.specular_factor, 1.0);
+    assert_eq!(uniforms.ior, 1.5);
+    assert_eq!(uniforms.attenuation_color, [1.0; 3]);
+    // 0.0 is the serialized form of the spec's +infinity default (no absorption).
+    assert_eq!(uniforms.attenuation_distance, 0.0);
+    assert_eq!(uniforms.transmission_factor, 0.0);
+    assert_eq!(uniforms.thickness, 0.0);
 }
 
 /// Routing + uniform packing for an authored clearcoat material: the opaque
@@ -155,8 +224,9 @@ fn clearcoat_material_routes_forward_and_fills_uniforms() {
 }
 
 /// A coat-free material (clearcoat 0, no lobe flag) keeps the deferred
-/// G-buffer route and a zero reserved lobe block, so the deferred output is
-/// byte-compatible with the pre-clearcoat renderer.
+/// G-buffer route with the clearcoat fields at rest and the lobe-flag word
+/// clear, so the deferred output is byte-compatible with the pre-clearcoat
+/// renderer (`fs_main` never reads the lobe block).
 #[test]
 fn clearcoat_zero_material_stays_deferred_byte_compatible() {
     let material = PbrMaterial {
@@ -168,11 +238,9 @@ fn clearcoat_zero_material_stays_deferred_byte_compatible() {
     assert!(info.passes.contains(MaterialPassMask::GBUFFER));
     assert!(!info.passes.contains(MaterialPassMask::FORWARD_PBR));
     let uniforms = material.to_uniforms();
-    let bytes = bytemuck::bytes_of(&uniforms);
-    assert!(
-        bytes[96..].iter().all(|&b| b == 0),
-        "coat-free material must leave the reserved lobe block zero"
-    );
+    assert_eq!(uniforms.texture_flags[1], 0);
+    assert_eq!(uniforms.clearcoat_factor, 0.0);
+    assert_eq!(uniforms.clearcoat_roughness, 0.0);
 }
 
 /// Routing + uniform packing for an authored sheen material: the opaque draw
@@ -197,8 +265,9 @@ fn sheen_material_routes_forward_and_fills_uniforms() {
 }
 
 /// A sheen-free material (black tint, no lobe flag) keeps the deferred G-buffer
-/// route and a zero reserved lobe block, so the deferred output is
-/// byte-compatible with the pre-sheen renderer.
+/// route with the sheen fields at rest and the lobe-flag word clear, so the
+/// deferred output is byte-compatible with the pre-sheen renderer (`fs_main`
+/// never reads the lobe block).
 #[test]
 fn sheen_free_material_stays_deferred_byte_compatible() {
     let material = PbrMaterial {
@@ -210,11 +279,9 @@ fn sheen_free_material_stays_deferred_byte_compatible() {
     assert!(info.passes.contains(MaterialPassMask::GBUFFER));
     assert!(!info.passes.contains(MaterialPassMask::FORWARD_PBR));
     let uniforms = material.to_uniforms();
-    let bytes = bytemuck::bytes_of(&uniforms);
-    assert!(
-        bytes[96..].iter().all(|&b| b == 0),
-        "sheen-free material must leave the reserved lobe block zero"
-    );
+    assert_eq!(uniforms.texture_flags[1], 0);
+    assert_eq!(uniforms.sheen_color, [0.0; 3]);
+    assert_eq!(uniforms.sheen_roughness, 0.0);
 }
 
 // ---------------------------------------------------------------------------
@@ -675,8 +742,9 @@ fn project(world_pos: Vec3) -> (u32, u32) {
 }
 
 /// The lit-sphere material both SSIM renders share. No lobe parameters are
-/// authored; the forced-forward variant only flips the reserved SPECULAR flag
-/// bit, whose shader branch does not exist yet, so both paths shade the same
+/// authored; the forced-forward variant only flips the reserved ANISOTROPY
+/// flag bit, whose shader branch does not exist yet (specular gained a real,
+/// neutral-at-defaults branch in B7), so both paths shade the same
 /// Cook-Torrance BRDF.
 fn ssim_sphere_material(lobe_flags: u32) -> PbrMaterial {
     PbrMaterial {
@@ -710,7 +778,7 @@ fn forward_and_deferred_sphere_shading_match() {
     let forward = render_spheres(
         gpu,
         &[SphereSpec {
-            material: ssim_sphere_material(MATERIAL_FLAG_SPECULAR),
+            material: ssim_sphere_material(MATERIAL_FLAG_ANISOTROPY),
             position: Vec3::ZERO,
             route: Route::ForwardPbr,
         }],
@@ -1038,7 +1106,7 @@ fn deferred_front_occludes_forward_behind() {
                 route: Route::Deferred,
             },
             SphereSpec {
-                material: emissive_material([0.0, 0.0, 1.0], MATERIAL_FLAG_SPECULAR),
+                material: emissive_material([0.0, 0.0, 1.0], MATERIAL_FLAG_ANISOTROPY),
                 position: BACK_POS,
                 route: Route::ForwardPbr,
             },
@@ -1075,7 +1143,7 @@ fn forward_front_covers_deferred_behind() {
         gpu,
         &[
             SphereSpec {
-                material: emissive_material([0.0, 0.0, 1.0], MATERIAL_FLAG_SPECULAR),
+                material: emissive_material([0.0, 0.0, 1.0], MATERIAL_FLAG_ANISOTROPY),
                 position: FRONT_POS,
                 route: Route::ForwardPbr,
             },

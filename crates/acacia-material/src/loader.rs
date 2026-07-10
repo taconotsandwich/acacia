@@ -92,6 +92,35 @@ struct PbrMaterialDef {
     sheen_roughness: f32,
     sheen_color_texture: Option<String>,
     sheen_roughness_texture: Option<String>,
+    // Index of refraction (glTF KHR_materials_ior). Absent key defaults to the
+    // glTF-neutral 1.5 (F0 = 0.04), so old `.acaciadata` files load unchanged.
+    #[serde(default = "default_ior")]
+    ior: f32,
+    // Specular lobe (glTF KHR_materials_specular). Absent keys default to a
+    // neutral specular (full-strength white F0 scale). The emitter writes both
+    // `specular_texture` (strength in A) and `specular_color_texture` (F0 tint
+    // in RGB); the engine binds ONE combined map, preferring the color texture
+    // (glTF exports typically point both references at the same image).
+    #[serde(default = "default_true_f32")]
+    specular: f32,
+    #[serde(default = "default_white")]
+    specular_color: [f32; 3],
+    specular_texture: Option<String>,
+    specular_color_texture: Option<String>,
+    // Transmission lobe (glTF KHR_materials_transmission). Absent keys default
+    // to a fully diffuse (non-transmissive) material.
+    #[serde(default)]
+    transmission: f32,
+    transmission_texture: Option<String>,
+    // Volume extension (glTF KHR_materials_volume). `attenuation_distance`
+    // 0.0 is the serialized form of glTF's +infinity default (no absorption).
+    #[serde(default)]
+    thickness: f32,
+    thickness_texture: Option<String>,
+    #[serde(default = "default_white")]
+    attenuation_color: [f32; 3],
+    #[serde(default)]
+    attenuation_distance: f32,
     #[serde(default)]
     base_color_sampler: TextureSampler,
     #[serde(default)]
@@ -164,6 +193,18 @@ fn default_emissive_strength() -> f32 {
 
 fn default_true() -> bool {
     true
+}
+
+fn default_ior() -> f32 {
+    1.5
+}
+
+fn default_true_f32() -> f32 {
+    1.0
+}
+
+fn default_white() -> [f32; 3] {
+    [1.0, 1.0, 1.0]
 }
 
 fn default_shade_color() -> [f32; 4] {
@@ -308,6 +349,45 @@ impl AssetLoader for PbrMaterialLoader {
             lobe_flags |= crate::material::MATERIAL_FLAG_SHEEN;
         }
 
+        let ior = def.ior.max(1.0);
+        let specular = def.specular.clamp(0.0, 1.0);
+        let specular_color = [
+            def.specular_color[0].max(0.0),
+            def.specular_color[1].max(0.0),
+            def.specular_color[2].max(0.0),
+        ];
+        // The engine binds one combined specular map (F0 tint RGB, strength A).
+        // Prefer the color texture when both emitter keys are authored; only
+        // the chosen texture becomes a load dependency.
+        let specular_texture = if def.specular_color_texture.is_some() {
+            parse_texture_handle(def.specular_color_texture.as_deref(), ctx)?
+        } else {
+            parse_texture_handle(def.specular_texture.as_deref(), ctx)?
+        };
+        // A material "uses" the specular lobe when any of its parameters is
+        // non-neutral: a non-default IOR changes the base F0, and a specular
+        // strength/tint away from (1.0, white) scales it. Neutral values leave
+        // the bit clear so plain metallic-roughness materials keep the
+        // deferred G-buffer routing with byte-identical output.
+        if ior != 1.5
+            || specular != 1.0
+            || specular_color != [1.0, 1.0, 1.0]
+            || specular_texture.is_some()
+        {
+            lobe_flags |= crate::material::MATERIAL_FLAG_SPECULAR;
+        }
+
+        let transmission = def.transmission.clamp(0.0, 1.0);
+        let transmission_texture = parse_texture_handle(def.transmission_texture.as_deref(), ctx)?;
+        // A material "uses" transmission when the factor is non-zero or a
+        // transmission texture is bound. The flag routes the draw to the
+        // forward transmissive pass (after the scene-color snapshot); this is
+        // glass-like light transport, not alpha blending, so alpha mode is not
+        // consulted here.
+        if transmission > 0.0 || transmission_texture.is_some() {
+            lobe_flags |= crate::material::MATERIAL_FLAG_TRANSMISSION;
+        }
+
         Ok(PbrMaterial {
             base_color: def.base_color,
             metallic: def.metallic.clamp(0.0, 1.0),
@@ -349,6 +429,20 @@ impl AssetLoader for PbrMaterialLoader {
                 def.sheen_roughness_texture.as_deref(),
                 ctx,
             )?,
+            ior,
+            specular,
+            specular_color,
+            specular_texture,
+            transmission,
+            transmission_texture,
+            thickness: def.thickness.max(0.0),
+            thickness_texture: parse_texture_handle(def.thickness_texture.as_deref(), ctx)?,
+            attenuation_color: [
+                def.attenuation_color[0].max(0.0),
+                def.attenuation_color[1].max(0.0),
+                def.attenuation_color[2].max(0.0),
+            ],
+            attenuation_distance: def.attenuation_distance.max(0.0),
             lobe_flags,
             samplers: [
                 def.base_color_sampler,
@@ -357,9 +451,13 @@ impl AssetLoader for PbrMaterialLoader {
                 def.occlusion_sampler,
                 def.emissive_sampler,
                 def.alpha_sampler,
-                // Clearcoat and sheen slots reuse the repeat+linear default
+                // Extension lobe slots (clearcoat, sheen, specular,
+                // transmission, thickness) reuse the repeat+linear default
                 // sampler; the emitter does not author per-slot samplers for
                 // the extension lobes.
+                TextureSampler::default(),
+                TextureSampler::default(),
+                TextureSampler::default(),
                 TextureSampler::default(),
                 TextureSampler::default(),
                 TextureSampler::default(),
@@ -424,7 +522,7 @@ mod tests {
     use super::*;
     use crate::material::{
         Material, MaterialPassMask, SamplerFilter, SamplerWrap, MATERIAL_FLAG_CLEARCOAT,
-        MATERIAL_FLAG_SHEEN,
+        MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION,
     };
 
     #[test]
@@ -762,6 +860,169 @@ sheen_roughness = 0.4
             .pass_info()
             .passes
             .contains(MaterialPassMask::FORWARD_PBR));
+    }
+
+    #[test]
+    fn specular_defaults_absent_and_round_trips() {
+        // Old .acaciadata files never wrote IOR/specular keys; they must keep
+        // loading neutral (ior 1.5, full-strength white specular, no lobe
+        // flag, deferred routing).
+        let mut ctx = LoadContext::new(AssetId::new());
+        let pbr_default = PbrMaterialLoader.load(b"", &mut ctx).unwrap();
+        assert_eq!(pbr_default.ior, 1.5);
+        assert_eq!(pbr_default.specular, 1.0);
+        assert_eq!(pbr_default.specular_color, [1.0, 1.0, 1.0]);
+        assert!(pbr_default.specular_texture.is_none());
+        assert_eq!(pbr_default.lobe_flags, 0);
+        assert!(!pbr_default.has_extension_lobes());
+        assert!(pbr_default
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::GBUFFER));
+
+        // Authoring the lobe parses the emitter's keys verbatim and flips the
+        // specular flag, which promotes the opaque draw to the forward path.
+        let toml = br#"
+ior = 1.33
+specular = 0.6
+specular_color = [0.9, 0.8, 0.7]
+specular_color_texture = "550e8400-e29b-41d4-a716-446655440030"
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.ior, 1.33);
+        assert_eq!(mat.specular, 0.6);
+        assert_eq!(mat.specular_color, [0.9, 0.8, 0.7]);
+        assert!(mat.specular_texture.is_some());
+        assert_eq!(ctx.dependencies.len(), 1);
+        assert_eq!(mat.lobe_flags, MATERIAL_FLAG_SPECULAR);
+        assert!(mat.has_extension_lobes());
+        assert!(mat
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::FORWARD_PBR));
+        assert!(!mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
+    }
+
+    #[test]
+    fn non_default_ior_alone_sets_specular_flag() {
+        // IOR alone changes the base F0, so it must engage the specular lobe
+        // (and forward routing) even with the strength/tint left neutral.
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(b"ior = 1.33", &mut ctx).unwrap();
+        assert_eq!(mat.ior, 1.33);
+        assert_eq!(mat.specular, 1.0);
+        assert_eq!(mat.lobe_flags, MATERIAL_FLAG_SPECULAR);
+    }
+
+    #[test]
+    fn specular_texture_key_maps_to_combined_slot() {
+        // The emitter writes `specular_texture` (strength in A) and
+        // `specular_color_texture` (F0 tint in RGB) as one combined image
+        // under both keys. Either key alone binds the combined slot and sets
+        // the flag; when both are authored the color key wins and only one
+        // load dependency is recorded.
+        let strength_only = br#"
+specular_texture = "550e8400-e29b-41d4-a716-446655440031"
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(strength_only, &mut ctx).unwrap();
+        assert!(mat.specular_texture.is_some());
+        assert_eq!(ctx.dependencies.len(), 1);
+        assert_eq!(mat.lobe_flags, MATERIAL_FLAG_SPECULAR);
+
+        let both = br#"
+specular_texture = "550e8400-e29b-41d4-a716-446655440031"
+specular_color_texture = "550e8400-e29b-41d4-a716-446655440032"
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(both, &mut ctx).unwrap();
+        assert!(mat.specular_texture.is_some());
+        assert_eq!(ctx.dependencies.len(), 1);
+        let color_id: AssetId = "550e8400-e29b-41d4-a716-446655440032".parse().unwrap();
+        assert_eq!(ctx.dependencies[0], color_id);
+    }
+
+    #[test]
+    fn transmission_defaults_absent_and_round_trips() {
+        // Old .acaciadata files never wrote transmission/volume keys; they
+        // must keep loading solid (transmission 0, thickness 0, white
+        // attenuation, distance 0 = infinity, no lobe flag, deferred routing).
+        let mut ctx = LoadContext::new(AssetId::new());
+        let pbr_default = PbrMaterialLoader.load(b"", &mut ctx).unwrap();
+        assert_eq!(pbr_default.transmission, 0.0);
+        assert!(pbr_default.transmission_texture.is_none());
+        assert_eq!(pbr_default.thickness, 0.0);
+        assert!(pbr_default.thickness_texture.is_none());
+        assert_eq!(pbr_default.attenuation_color, [1.0, 1.0, 1.0]);
+        assert_eq!(pbr_default.attenuation_distance, 0.0);
+        assert_eq!(pbr_default.lobe_flags, 0);
+        assert!(pbr_default
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::GBUFFER));
+
+        // Authoring the lobe parses the emitter's keys verbatim and flips the
+        // transmission flag, which routes the opaque draw to the forward
+        // transmissive pass (not GBUFFER, not TRANSPARENT).
+        let toml = br#"
+transmission = 0.9
+transmission_texture = "550e8400-e29b-41d4-a716-446655440040"
+thickness = 0.25
+thickness_texture = "550e8400-e29b-41d4-a716-446655440041"
+attenuation_color = [0.4, 0.9, 0.6]
+attenuation_distance = 0.5
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.transmission, 0.9);
+        assert!(mat.transmission_texture.is_some());
+        assert_eq!(mat.thickness, 0.25);
+        assert!(mat.thickness_texture.is_some());
+        assert_eq!(mat.attenuation_color, [0.4, 0.9, 0.6]);
+        assert_eq!(mat.attenuation_distance, 0.5);
+        assert_eq!(ctx.dependencies.len(), 2);
+        assert_eq!(mat.lobe_flags, MATERIAL_FLAG_TRANSMISSION);
+        assert!(mat
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::FORWARD_TRANSMISSIVE));
+        assert!(!mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
+        assert!(!mat
+            .pass_info()
+            .passes
+            .contains(MaterialPassMask::TRANSPARENT));
+    }
+
+    #[test]
+    fn transmission_texture_alone_sets_lobe_flag() {
+        // A transmission texture with a zero scalar still uses transmission,
+        // so the lobe flag (and transmissive routing) must engage.
+        let toml = br#"
+transmission_texture = "550e8400-e29b-41d4-a716-446655440040"
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.transmission, 0.0);
+        assert!(mat.transmission_texture.is_some());
+        assert_eq!(mat.lobe_flags, MATERIAL_FLAG_TRANSMISSION);
+    }
+
+    #[test]
+    fn volume_keys_without_transmission_stay_deferred() {
+        // Thickness/attenuation only shape how transmitted light travels;
+        // without transmission there is no transmitted light, so volume keys
+        // alone must not flip any lobe flag or leave the deferred path.
+        let toml = br#"
+thickness = 1.0
+attenuation_color = [0.5, 0.5, 0.5]
+attenuation_distance = 2.0
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+        assert_eq!(mat.thickness, 1.0);
+        assert_eq!(mat.lobe_flags, 0);
+        assert!(mat.pass_info().passes.contains(MaterialPassMask::GBUFFER));
     }
 
     #[test]

@@ -26,6 +26,37 @@ fn fresnel_schlick_f90(cos_theta: f32, f0: f32, f90: f32) -> f32 {
     return f0 + (f90 - f0) * pow(saturate(1.0 - cos_theta), 5.0);
 }
 
+// Color Schlick Fresnel with an explicit scalar f90. Used by the specular
+// lobe (KHR_materials_specular), where the specular strength scales both the
+// F0 tint and the grazing reflectance. At f90 = 1.0 this is exactly
+// `fresnel_schlick`, so materials without the specular lobe are unchanged.
+fn fresnel_schlick_color_f90(cos_theta: f32, f0: vec3<f32>, f90: f32) -> vec3<f32> {
+    return f0 + (vec3<f32>(f90) - f0) * pow(saturate(1.0 - cos_theta), 5.0);
+}
+
+// Normal-incidence dielectric reflectance from the index of refraction
+// (KHR_materials_ior): F0 = ((ior - 1) / (ior + 1))^2. The glTF-neutral
+// ior of 1.5 yields the familiar 0.04.
+fn f0_from_ior(ior: f32) -> f32 {
+    let r = (ior - 1.0) / (ior + 1.0);
+    return r * r;
+}
+
+// Beer-Lambert volume transmittance (KHR_materials_volume): light traveling
+// `attenuation_distance` through the medium is tinted to `attenuation_color`,
+// so the absorption coefficient is sigma = -ln(color) / distance and the
+// transmittance over `path_length` is exp(-sigma * path_length). An
+// attenuation distance of 0.0 is this engine's serialized form of the spec's
+// +infinity default: no absorption. The color floor keeps ln() finite for
+// authored pure-black channels (which then absorb essentially everything).
+fn beer_lambert(attenuation_color: vec3<f32>, attenuation_distance: f32, path_length: f32) -> vec3<f32> {
+    if (attenuation_distance <= 0.0) {
+        return vec3<f32>(1.0);
+    }
+    let sigma = -log(max(attenuation_color, vec3<f32>(1e-4))) / attenuation_distance;
+    return exp(-sigma * path_length);
+}
+
 // Kelemen visibility term for the clearcoat specular lobe (Filament). A cheap
 // approximation to the Smith height-correlated visibility, valid because the
 // coat is a thin smooth dielectric.

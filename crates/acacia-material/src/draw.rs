@@ -23,6 +23,7 @@ use crate::material::{
     PBR_TEXTURE_CLEARCOAT_NORMAL, PBR_TEXTURE_CLEARCOAT_ROUGHNESS, PBR_TEXTURE_EMISSIVE,
     PBR_TEXTURE_METALLIC_ROUGHNESS, PBR_TEXTURE_NORMAL, PBR_TEXTURE_OCCLUSION,
     PBR_TEXTURE_SHEEN_COLOR, PBR_TEXTURE_SHEEN_ROUGHNESS, PBR_TEXTURE_SLOT_COUNT,
+    PBR_TEXTURE_SPECULAR, PBR_TEXTURE_THICKNESS, PBR_TEXTURE_TRANSMISSION,
 };
 use crate::sort_key::SortKey;
 
@@ -71,6 +72,7 @@ pub struct MaterialPassBindGroups {
     pub gbuffer: Option<BindGroupHandle>,
     pub forward: Option<BindGroupHandle>,
     pub forward_pbr: Option<BindGroupHandle>,
+    pub forward_transmissive: Option<BindGroupHandle>,
     pub shadow: Option<BindGroupHandle>,
     pub transparent: Option<BindGroupHandle>,
 }
@@ -89,6 +91,9 @@ impl MaterialPassBindGroups {
                 .then_some(bind_group),
             forward_pbr: passes
                 .contains(MaterialPassMask::FORWARD_PBR)
+                .then_some(bind_group),
+            forward_transmissive: passes
+                .contains(MaterialPassMask::FORWARD_TRANSMISSIVE)
                 .then_some(bind_group),
             shadow: passes
                 .contains(MaterialPassMask::SHADOW)
@@ -111,6 +116,9 @@ impl MaterialPassBindGroups {
         }
         if pass == MaterialPassMask::FORWARD_PBR {
             return self.forward_pbr;
+        }
+        if pass == MaterialPassMask::FORWARD_TRANSMISSIVE {
+            return self.forward_transmissive;
         }
         if pass == MaterialPassMask::SHADOW {
             return self.shadow;
@@ -402,6 +410,40 @@ impl MaterialBindGroupStore {
             versions[10] = sheen_roughness_version;
         }
 
+        let (specular, specular_ready, specular_version) = self.texture_for_asset_material(
+            material.specular_texture(),
+            gpu,
+            textures,
+            white_texture,
+        );
+        if specular_ready {
+            ready_mask |= PBR_TEXTURE_SPECULAR;
+            versions[11] = specular_version;
+        }
+
+        let (transmission, transmission_ready, transmission_version) = self
+            .texture_for_asset_material(
+                material.transmission_texture(),
+                gpu,
+                textures,
+                white_texture,
+            );
+        if transmission_ready {
+            ready_mask |= PBR_TEXTURE_TRANSMISSION;
+            versions[12] = transmission_version;
+        }
+
+        let (thickness, thickness_ready, thickness_version) = self.texture_for_asset_material(
+            material.thickness_texture(),
+            gpu,
+            textures,
+            white_texture,
+        );
+        if thickness_ready {
+            ready_mask |= PBR_TEXTURE_THICKNESS;
+            versions[13] = thickness_version;
+        }
+
         let sampler_defs = material.texture_samplers();
         let resolved_samplers = std::array::from_fn(|slot| {
             samplers.get_or_create(gpu, &sampler_defs[slot].descriptor())
@@ -419,6 +461,9 @@ impl MaterialBindGroupStore {
             clearcoat_normal,
             sheen_color,
             sheen_roughness,
+            specular,
+            transmission,
+            thickness,
             samplers: resolved_samplers,
             ready_mask,
             versions,
@@ -797,6 +842,11 @@ pub struct DrawLists {
     /// which only consume `unlit`/`lit`) so lobe materials never enter the
     /// deferred path.
     pub forward_pbr: Vec<DrawCommand>,
+    /// Transmissive PBR draws (transmission lobe), rendered by the forward
+    /// transmissive pass after the scene-color snapshot so refraction can
+    /// sample the opaque content behind them. Depth-wise these are opaque
+    /// draws (depth prepass + shadow casting stay on), not transparent ones.
+    pub transmissive: Vec<DrawCommand>,
 }
 
 impl Resource for DrawLists {}
@@ -831,6 +881,7 @@ impl DrawLists {
             stylized: Vec::new(),
             transparent: Vec::new(),
             forward_pbr: Vec::new(),
+            transmissive: Vec::new(),
         }
     }
 
@@ -841,6 +892,7 @@ impl DrawLists {
         self.stylized.clear();
         self.transparent.clear();
         self.forward_pbr.clear();
+        self.transmissive.clear();
     }
 
     /// Sort each draw list bucket by sort key.
@@ -851,13 +903,15 @@ impl DrawLists {
         self.stylized.sort_by_key(|cmd| cmd.sort_key);
         self.transparent.sort_by_key(|cmd| cmd.sort_key);
         self.forward_pbr.sort_by_key(|cmd| cmd.sort_key);
+        self.transmissive.sort_by_key(|cmd| cmd.sort_key);
     }
 
     pub fn rebuild_indirect_draws(&mut self, indirect: &mut IndirectDrawBuffer) {
         indirect.clear();
-        // `forward_pbr` is chained last so existing draws keep their indirect
-        // slots and instance indices; adding a lobe material never perturbs the
-        // byte layout of a scene that has none.
+        // `forward_pbr` / `transmissive` are chained last so existing draws
+        // keep their indirect slots and instance indices; adding a lobe or
+        // transmissive material never perturbs the byte layout of a frame
+        // that has none.
         for cmd in self
             .gbuffer
             .iter_mut()
@@ -866,6 +920,7 @@ impl DrawLists {
             .chain(self.stylized.iter_mut())
             .chain(self.transparent.iter_mut())
             .chain(self.forward_pbr.iter_mut())
+            .chain(self.transmissive.iter_mut())
         {
             cmd.indirect_args_offset = indirect.push_draw(
                 cmd.entity_index,
@@ -890,6 +945,7 @@ impl DrawLists {
             .chain(self.stylized.iter())
             .chain(self.transparent.iter())
             .chain(self.forward_pbr.iter())
+            .chain(self.transmissive.iter())
             .enumerate()
         {
             if !instances.try_push(instance_data_for_command(instance_index, cmd)) {

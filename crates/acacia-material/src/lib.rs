@@ -20,6 +20,7 @@ pub mod pbr;
 pub mod pbr_features;
 pub mod pbr_plugin;
 pub mod plugin;
+pub mod scene_color;
 pub mod shadow_feature;
 pub mod skybox_feature;
 pub mod skybox_load;
@@ -68,9 +69,15 @@ pub use material::{
     MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS,
 };
 pub use pbr::{DeferredLightingPipelineRes, PbrMaterial, PbrMaterialUniforms, PbrPipelineRes};
-pub use pbr_features::{DeferredLightingFeature, ForwardOpaquePbrFeature, GBufferFeature};
+pub use pbr_features::{
+    DeferredLightingFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature, GBufferFeature,
+};
 pub use pbr_plugin::PbrPlugin;
 pub use plugin::UnlitPlugin;
+pub use scene_color::{
+    prepare_scene_color_target, SceneColorCopyFeature, SceneColorTarget, SCENE_COLOR_MAX_MIPS,
+    SCENE_COLOR_READY,
+};
 pub use shadow_feature::{
     point_cube_resolution, prepare_shadows, spot_array_resolution, ShadowDepthPipelineRes,
     ShadowFeature,

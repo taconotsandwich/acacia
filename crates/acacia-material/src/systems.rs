@@ -63,19 +63,29 @@ enum DrawListKind {
     GBuffer,
     Stylized,
     ForwardPbr,
+    ForwardTransmissive,
 }
 
 impl DrawListKind {
     /// Select the opaque draw-list bucket for a material from its pipeline kind
-    /// and resolved pass mask. A PBR material that declares extension lobes
-    /// carries `FORWARD_PBR` (never `GBUFFER`) and lands in the forward-extended
-    /// bucket; every other material keeps its historical bucket, so plain PBR
-    /// still routes to `GBuffer` with byte-identical output.
+    /// and resolved pass mask. A PBR material that declares a transmission lobe
+    /// carries `FORWARD_TRANSMISSIVE` and lands in the transmissive bucket; one
+    /// that declares only other extension lobes carries `FORWARD_PBR` (never
+    /// `GBUFFER`) and lands in the forward-extended bucket; every other
+    /// material keeps its historical bucket, so plain PBR still routes to
+    /// `GBuffer` with byte-identical output. The transmissive arm is checked
+    /// first because a transmissive material's mask never carries
+    /// `FORWARD_PBR`, but its other lobes still shade in the transmissive pass.
     fn for_material(pipeline: MaterialPipelineKind, passes: MaterialPassMask) -> Self {
         match pipeline {
             MaterialPipelineKind::Unlit => Self::Unlit,
             MaterialPipelineKind::Lit => Self::Lit,
             MaterialPipelineKind::Stylized => Self::Stylized,
+            MaterialPipelineKind::Pbr
+                if passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE) =>
+            {
+                Self::ForwardTransmissive
+            }
             MaterialPipelineKind::Pbr if passes.contains(MaterialPassMask::FORWARD_PBR) => {
                 Self::ForwardPbr
             }
@@ -88,6 +98,7 @@ impl DrawListKind {
             Self::Unlit | Self::Lit | Self::Stylized => MaterialPassMask::FORWARD,
             Self::GBuffer => MaterialPassMask::GBUFFER,
             Self::ForwardPbr => MaterialPassMask::FORWARD_PBR,
+            Self::ForwardTransmissive => MaterialPassMask::FORWARD_TRANSMISSIVE,
         }
     }
 }
@@ -270,6 +281,7 @@ fn push_draw_command(draw_lists: &mut DrawLists, command: DrawCommand, list: Dra
         DrawListKind::GBuffer => draw_lists.gbuffer.push(command),
         DrawListKind::Stylized => draw_lists.stylized.push(command),
         DrawListKind::ForwardPbr => draw_lists.forward_pbr.push(command),
+        DrawListKind::ForwardTransmissive => draw_lists.transmissive.push(command),
     }
 }
 

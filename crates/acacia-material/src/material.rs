@@ -49,14 +49,27 @@ pub const PBR_TEXTURE_CLEARCOAT_NORMAL: u32 = 1 << 8;
 /// `PBR_TEXTURE_SHEEN_*` constants in `shaders/pbr/gbuffer.wgsl`.
 pub const PBR_TEXTURE_SHEEN_COLOR: u32 = 1 << 9;
 pub const PBR_TEXTURE_SHEEN_ROUGHNESS: u32 = 1 << 10;
-/// Number of GPU texture/sampler slots a PBR material binds. Core PBR uses 6
+/// Specular/transmission/volume lobe texture-ready bits (slots 11-13):
+/// combined specular (F0 color in RGB, strength in A), transmission factor
+/// (single channel) and volume thickness (single channel). These live in the
+/// same `texture_flags.x` word as the core slots above and MUST stay in
+/// lockstep with the mirrored `PBR_TEXTURE_*` constants in
+/// `shaders/pbr/gbuffer.wgsl`.
+pub const PBR_TEXTURE_SPECULAR: u32 = 1 << 11;
+pub const PBR_TEXTURE_TRANSMISSION: u32 = 1 << 12;
+pub const PBR_TEXTURE_THICKNESS: u32 = 1 << 13;
+/// Number of GPU texture slots a PBR material binds. Core PBR uses 6
 /// (base, normal, metallic-roughness, occlusion, emissive, alpha); the
-/// clearcoat lobe adds 3 (strength, roughness, coat normal) and the sheen lobe
-/// adds 2 (sheen color, sheen roughness) for 11 total. Each slot is one sampled
-/// texture in the fragment stage, so a clearcoat+sheen material uses 11 of the
-/// device's 16-sampled-textures-per-stage budget, leaving 5 of headroom for
-/// later extension lobes.
-pub const PBR_TEXTURE_SLOT_COUNT: usize = 11;
+/// clearcoat lobe adds 3 (strength, roughness, coat normal), the sheen lobe
+/// adds 2 (sheen color, sheen roughness) and the specular/transmission/volume
+/// lobes add 3 (specular, transmission, thickness) for 14 total. Slots 0-10
+/// each bind their own sampler; slots 11-13 share one sampler binding, so the
+/// material bind group uses 14 of the device's 16-sampled-textures-per-stage
+/// budget and 12 of its 16-samplers-per-stage budget. The transmissive forward
+/// pass adds one more sampled texture + sampler (the scene-color snapshot) in
+/// its own bind group, and the anisotropy lobe (B8) will take one more texture
+/// slot, landing exactly on the 16-texture limit.
+pub const PBR_TEXTURE_SLOT_COUNT: usize = 14;
 
 /// Material flag bits packed into the `texture_flags.y` word (the shader's
 /// material_flags slot). Bit 0 marks a double-sided material so the geometry
@@ -191,10 +204,19 @@ pub struct MaterialTextureBindings {
     /// texture.
     pub sheen_color: TextureHandle,
     pub sheen_roughness: TextureHandle,
+    /// Specular/transmission/volume lobe textures (slots 11-13): combined
+    /// specular map (F0 color RGB, strength A), transmission factor and volume
+    /// thickness. Resolve to the base/white fallback when the material declares
+    /// no such texture.
+    pub specular: TextureHandle,
+    pub transmission: TextureHandle,
+    pub thickness: TextureHandle,
     /// Resolved GPU sampler per texture slot, indexed by PBR slot order
     /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
     /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal,
-    /// 9=sheen_color, 10=sheen_roughness).
+    /// 9=sheen_color, 10=sheen_roughness, 11=specular, 12=transmission,
+    /// 13=thickness). Slots 11-13 share one GPU sampler binding, so only
+    /// `samplers[11]` of the last three is bound.
     pub samplers: [SamplerHandle; PBR_TEXTURE_SLOT_COUNT],
     pub ready_mask: u32,
     pub versions: [u64; PBR_TEXTURE_SLOT_COUNT],
@@ -221,6 +243,13 @@ impl MaterialPassMask {
     /// declaring one or more extension lobes routes here instead of `GBUFFER`,
     /// so its lobe shading composites forward over the deferred lighting result.
     pub const FORWARD_PBR: Self = Self(1 << 5);
+    /// Forward transmissive pass. A PBR material with a transmission lobe
+    /// routes here instead of `FORWARD_PBR`: it renders after the scene-color
+    /// snapshot so refraction can sample everything opaque behind it.
+    /// Transmission is glass/liquid light transport, NOT alpha blending: the
+    /// material stays opaque for depth purposes, so this mask keeps the
+    /// `DEPTH`+`SHADOW` prepasses that `TRANSPARENT` drops.
+    pub const FORWARD_TRANSMISSIVE: Self = Self(1 << 6);
 
     pub const fn bits(self) -> u32 {
         self.0
@@ -245,22 +274,27 @@ pub struct MaterialPassInfo {
 
 impl MaterialPassInfo {
     pub fn for_builtin(pipeline: MaterialPipelineKind, alpha_mode: AlphaMode) -> Self {
-        Self::for_builtin_with_lobes(pipeline, alpha_mode, false)
+        Self::for_builtin_with_lobes(pipeline, alpha_mode, false, false)
     }
 
     /// Routing for a built-in material, accounting for extension lobes.
     ///
     /// When `has_extension_lobes` is true, an *opaque* PBR material routes to
     /// the forward-extended opaque path (`FORWARD_PBR`) instead of the deferred
-    /// `GBUFFER`. Every other case is byte-for-byte the same as the plain
+    /// `GBUFFER`. When `has_transmission` is also true, the transmission lobe
+    /// wins and the material routes to `FORWARD_TRANSMISSIVE` instead, which
+    /// renders after the scene-color snapshot so refraction can see the opaque
+    /// content behind it (any other lobes the material declares still shade in
+    /// that pass). Every other case is byte-for-byte the same as the plain
     /// routing: plain opaque PBR keeps `GBUFFER`, and a transparent PBR material
     /// stays on `TRANSPARENT` even when it declares lobes (transparent lobe
     /// shading is handled by the existing forward-transparent pass). Non-PBR
-    /// pipelines never carry lobes, so the flag has no effect on them.
+    /// pipelines never carry lobes, so the flags have no effect on them.
     pub fn for_builtin_with_lobes(
         pipeline: MaterialPipelineKind,
         alpha_mode: AlphaMode,
         has_extension_lobes: bool,
+        has_transmission: bool,
     ) -> Self {
         let opaque_depth = MaterialPassMask::DEPTH.union(MaterialPassMask::SHADOW);
         let passes = match (pipeline, alpha_mode) {
@@ -273,6 +307,9 @@ impl MaterialPassInfo {
             | (MaterialPipelineKind::Lit, _)
             | (MaterialPipelineKind::Stylized, _) => opaque_depth.union(MaterialPassMask::FORWARD),
             (MaterialPipelineKind::Pbr, AlphaMode::Blend) => MaterialPassMask::TRANSPARENT,
+            (MaterialPipelineKind::Pbr, _) if has_transmission => {
+                opaque_depth.union(MaterialPassMask::FORWARD_TRANSMISSIVE)
+            }
             (MaterialPipelineKind::Pbr, _) if has_extension_lobes => {
                 opaque_depth.union(MaterialPassMask::FORWARD_PBR)
             }
@@ -305,11 +342,13 @@ pub struct MaterialGpuSignature {
     pub texture_versions: [u64; PBR_TEXTURE_SLOT_COUNT],
     // Change-detection payload of the material's scalar parameters. PBR fills
     // all 16 texture/color/tiling/offset scalars, `uv_rotation`, the two
-    // clearcoat scalars (coat strength + coat roughness), and the four sheen
-    // scalars (sheen color RGB + sheen roughness) for 23 total, so this must
-    // stay >= that count or an edit to the last value would not rebuild the
-    // bind group.
-    pub values: [u32; 23],
+    // clearcoat scalars (coat strength + coat roughness), the four sheen
+    // scalars (sheen color RGB + sheen roughness), and the eleven
+    // specular/transmission/volume scalars (specular strength + specular color
+    // RGB + transmission + thickness + ior + attenuation color RGB +
+    // attenuation distance) for 34 total, so this must stay >= that count or
+    // an edit to the last value would not rebuild the bind group.
+    pub values: [u32; 34],
 }
 
 impl MaterialGpuSignature {
@@ -369,7 +408,7 @@ impl MaterialGpuSignature {
             AlphaMode::Cutoff(cutoff) => (1, cutoff.to_bits()),
             AlphaMode::Blend => (2, 0),
         };
-        let mut packed = [0; 23];
+        let mut packed = [0; 34];
         for (index, value) in values.iter().take(packed.len()).enumerate() {
             packed[index] = value.to_bits();
         }
@@ -453,11 +492,29 @@ pub trait Material: Send + Sync + 'static {
     fn sheen_roughness_texture(&self) -> Option<&Handle<Image>> {
         None
     }
+    /// Combined specular lobe texture (F0 color in RGB, strength in A). Only
+    /// PBR materials with an authored specular extension expose this; every
+    /// other material leaves it `None`.
+    fn specular_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
+    /// Transmission factor texture (single channel). Only PBR materials with
+    /// an authored transmission lobe expose this; every other material leaves
+    /// it `None`.
+    fn transmission_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
+    /// Volume thickness texture (single channel). Only PBR materials with an
+    /// authored volume expose this; every other material leaves it `None`.
+    fn thickness_texture(&self) -> Option<&Handle<Image>> {
+        None
+    }
 
     /// Authored per-slot GPU samplers, indexed by PBR texture slot
     /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
     /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal,
-    /// 9=sheen_color, 10=sheen_roughness).
+    /// 9=sheen_color, 10=sheen_roughness, 11=specular, 12=transmission,
+    /// 13=thickness).
     /// Defaults to the repeat+linear sampler for every slot; concrete
     /// materials override to expose per-slot authored samplers.
     fn texture_samplers(&self) -> [TextureSampler; PBR_TEXTURE_SLOT_COUNT] {
@@ -473,11 +530,21 @@ pub trait Material: Send + Sync + 'static {
         false
     }
 
+    /// Whether this material declares a transmission lobe. Takes precedence
+    /// over `has_extension_lobes` in routing: a transmissive material renders
+    /// in the forward transmissive pass (after the scene-color snapshot)
+    /// rather than the forward-extended opaque pass, and its other lobes shade
+    /// there.
+    fn has_transmission(&self) -> bool {
+        false
+    }
+
     fn pass_info(&self) -> MaterialPassInfo {
         MaterialPassInfo::for_builtin_with_lobes(
             self.pipeline_kind(),
             self.alpha_mode(),
             self.has_extension_lobes(),
+            self.has_transmission(),
         )
     }
 
