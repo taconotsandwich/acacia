@@ -33,6 +33,86 @@ impl std::fmt::Debug for AudioOutputStream {
     }
 }
 
+fn requested_stream_buffer_size(
+    requested: u32,
+    supported: cpal::SupportedBufferSize,
+) -> cpal::BufferSize {
+    let requested = requested.max(1);
+    match supported {
+        cpal::SupportedBufferSize::Range { min, max } if min <= max => {
+            cpal::BufferSize::Fixed(requested.clamp(min, max))
+        }
+        cpal::SupportedBufferSize::Range { .. } | cpal::SupportedBufferSize::Unknown => {
+            cpal::BufferSize::Fixed(requested)
+        }
+    }
+}
+
+fn warm_callback_frames(
+    buffer_size: cpal::BufferSize,
+    supported: cpal::SupportedBufferSize,
+) -> usize {
+    match buffer_size {
+        cpal::BufferSize::Fixed(frames) => frames.max(1) as usize,
+        cpal::BufferSize::Default => match supported {
+            cpal::SupportedBufferSize::Range { max, .. } => {
+                (max as usize).clamp(1, FALLBACK_MAX_CALLBACK_FRAMES)
+            }
+            cpal::SupportedBufferSize::Unknown => FALLBACK_MAX_CALLBACK_FRAMES,
+        },
+    }
+}
+
+fn should_retry_with_default(err: &cpal::Error) -> bool {
+    err.kind() == cpal::ErrorKind::UnsupportedConfig
+}
+
+fn build_output_attempt(
+    device: &cpal::Device,
+    stream_config: cpal::StreamConfig,
+    config: &AudioConfig,
+    command_rx: Receiver<AudioCommand>,
+    max_callback_frames: usize,
+) -> Result<(cpal::Stream, std::sync::Arc<crate::clock::DspClock>), cpal::Error> {
+    let sample_rate = stream_config.sample_rate;
+    let channels = stream_config.channels as usize;
+    let mut mixer_config = config.clone();
+    mixer_config.sample_rate = sample_rate;
+    let mut mixer = AudioMixerState::new_from_config(&mixer_config);
+    mixer.prepare_render(
+        max_callback_frames,
+        channels,
+        sample_rate,
+        mixer_config.physical_voices as usize,
+    );
+    let clock = mixer.clock_handle();
+
+    let stream = device.build_output_stream(
+        stream_config,
+        move |data: &mut [f32], _info: &cpal::OutputCallbackInfo| {
+            let mut cmd_count = 0;
+            while let Ok(cmd) = command_rx.try_recv() {
+                mixer.apply_command(cmd);
+                cmd_count += 1;
+                if cmd_count >= MAX_COMMANDS_PER_CALLBACK {
+                    break;
+                }
+            }
+
+            let frames = data.len() / channels;
+            mixer.render(data, frames, channels, sample_rate);
+            mixer.advance_clock(frames as u64);
+        },
+        |err| {
+            eprintln!("audio stream error: {err}");
+            AUDIO_ERROR_FLAG.store(true, Ordering::Release);
+        },
+        None,
+    )?;
+
+    Ok((stream, clock))
+}
+
 impl AudioOutputStream {
     /// Open the default audio output device and build a cpal output stream.
     ///
@@ -55,71 +135,53 @@ impl AudioOutputStream {
             .map_err(|e| format!("failed to get default output config: {e}"))?;
 
         let sample_rate = supported_config.sample_rate();
-        let channels = supported_config.channels() as usize;
-        let configured_callback_frames = config.buffer_size as usize;
-        // Some CPAL backends cannot report the default callback size before
-        // stream start. In that case this warms a conservative shape; render
-        // still grows rather than underruns if the backend delivers more.
-        let max_callback_frames = match *supported_config.buffer_size() {
-            cpal::SupportedBufferSize::Range { max, .. } => (max as usize)
-                .min(FALLBACK_MAX_CALLBACK_FRAMES)
-                .max(configured_callback_frames),
-            cpal::SupportedBufferSize::Unknown => {
-                configured_callback_frames.max(FALLBACK_MAX_CALLBACK_FRAMES)
-            }
-        };
-
-        // Build mixer state with the actual device sample rate
-        let mut mixer_config = config.clone();
-        mixer_config.sample_rate = sample_rate;
-        let mut mixer = AudioMixerState::new_from_config(&mixer_config);
-        mixer.prepare_render(
-            max_callback_frames,
-            channels,
+        let supported_buffer_size = *supported_config.buffer_size();
+        let requested_buffer_size =
+            requested_stream_buffer_size(config.buffer_size, supported_buffer_size);
+        let requested_stream_config = cpal::StreamConfig {
+            channels: supported_config.channels(),
             sample_rate,
-            mixer_config.physical_voices as usize,
-        );
-        // Capture a shared handle to the DSP clock before the mixer moves into
-        // the (non-Send-safe) cpal callback, so other threads can read it.
-        let clock = mixer.clock_handle();
-
-        let stream_config = cpal::StreamConfig {
-            channels: channels as u16,
-            sample_rate,
-            buffer_size: cpal::BufferSize::Default,
+            buffer_size: requested_buffer_size,
         };
 
         AUDIO_ERROR_FLAG.store(false, Ordering::Release);
 
-        let stream = device
-            .build_output_stream(
-                stream_config,
-                move |data: &mut [f32], _info: &cpal::OutputCallbackInfo| {
-                    // Drain commands with a per-callback cap to avoid stalls.
-                    let mut cmd_count = 0;
-                    while let Ok(cmd) = command_rx.try_recv() {
-                        mixer.apply_command(cmd);
-                        cmd_count += 1;
-                        if cmd_count >= MAX_COMMANDS_PER_CALLBACK {
-                            break;
-                        }
+        let first_attempt = build_output_attempt(
+            &device,
+            requested_stream_config,
+            config,
+            command_rx.clone(),
+            warm_callback_frames(requested_buffer_size, supported_buffer_size),
+        );
+        let (stream, clock) = match first_attempt {
+            Ok(output) => output,
+            Err(requested_err) if should_retry_with_default(&requested_err) => {
+                let default_stream_config = cpal::StreamConfig {
+                    buffer_size: cpal::BufferSize::Default,
+                    ..requested_stream_config
+                };
+                match build_output_attempt(
+                    &device,
+                    default_stream_config,
+                    config,
+                    command_rx,
+                    warm_callback_frames(cpal::BufferSize::Default, supported_buffer_size),
+                ) {
+                    Ok(output) => {
+                        eprintln!(
+                            "audio device rejected requested buffer size {requested_buffer_size:?}; using host default: {requested_err}"
+                        );
+                        output
                     }
-
-                    let frames = data.len() / channels;
-
-                    // Render mixer graph into output buffer
-                    mixer.render(data, frames, channels, sample_rate);
-
-                    // Advance DSP clock
-                    mixer.advance_clock(frames as u64);
-                },
-                |err| {
-                    eprintln!("audio stream error: {err}");
-                    AUDIO_ERROR_FLAG.store(true, Ordering::Release);
-                },
-                None,
-            )
-            .map_err(|e| format!("failed to build audio output stream: {e}"))?;
+                    Err(default_err) => {
+                        return Err(format!(
+                            "failed to build audio output stream with requested buffer ({requested_err}) and host default ({default_err})"
+                        ));
+                    }
+                }
+            }
+            Err(err) => return Err(format!("failed to build audio output stream: {err}")),
+        };
 
         stream
             .play()
@@ -150,13 +212,103 @@ mod tests {
     use super::*;
 
     #[test]
+    fn requested_buffer_size_uses_and_clamps_reported_range() {
+        let supported = cpal::SupportedBufferSize::Range {
+            min: 128,
+            max: 1024,
+        };
+
+        assert_eq!(
+            requested_stream_buffer_size(512, supported),
+            cpal::BufferSize::Fixed(512)
+        );
+        assert_eq!(
+            requested_stream_buffer_size(0, supported),
+            cpal::BufferSize::Fixed(128)
+        );
+        assert_eq!(
+            requested_stream_buffer_size(4096, supported),
+            cpal::BufferSize::Fixed(1024)
+        );
+    }
+
+    #[test]
+    fn requested_buffer_size_honors_jack_singleton_range() {
+        assert_eq!(
+            requested_stream_buffer_size(
+                512,
+                cpal::SupportedBufferSize::Range {
+                    min: 1024,
+                    max: 1024,
+                },
+            ),
+            cpal::BufferSize::Fixed(1024)
+        );
+    }
+
+    #[test]
+    fn requested_buffer_size_optimistically_uses_fixed_when_unknown() {
+        assert_eq!(
+            requested_stream_buffer_size(0, cpal::SupportedBufferSize::Unknown),
+            cpal::BufferSize::Fixed(1)
+        );
+        assert_eq!(
+            requested_stream_buffer_size(512, cpal::SupportedBufferSize::Unknown),
+            cpal::BufferSize::Fixed(512)
+        );
+    }
+
+    #[test]
+    fn only_unsupported_config_retries_with_default() {
+        assert!(should_retry_with_default(&cpal::Error::new(
+            cpal::ErrorKind::UnsupportedConfig
+        )));
+        assert!(!should_retry_with_default(&cpal::Error::new(
+            cpal::ErrorKind::DeviceBusy
+        )));
+    }
+
+    #[test]
+    fn warm_callback_capacity_is_exact_for_fixed_and_capped_for_default() {
+        let unbounded = cpal::SupportedBufferSize::Range {
+            min: 1,
+            max: u32::MAX,
+        };
+        assert_eq!(
+            warm_callback_frames(cpal::BufferSize::Fixed(8192), unbounded),
+            8192
+        );
+        assert_eq!(
+            warm_callback_frames(cpal::BufferSize::Default, unbounded),
+            FALLBACK_MAX_CALLBACK_FRAMES
+        );
+        assert_eq!(
+            warm_callback_frames(
+                cpal::BufferSize::Default,
+                cpal::SupportedBufferSize::Unknown,
+            ),
+            FALLBACK_MAX_CALLBACK_FRAMES
+        );
+    }
+
+    #[test]
     #[ignore = "requires a real default audio output device"]
     fn audio_output_device_smoke_opens_default_stream() {
         let (_tx, rx) = crossbeam_channel::unbounded();
-        let (stream, _clock) = AudioOutputStream::open(&AudioConfig::default(), rx)
+        let (stream, clock) = AudioOutputStream::open(&AudioConfig::default(), rx)
             .expect("default audio output stream should open");
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        let started = std::time::Instant::now();
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        let dsp_seconds = clock.current_seconds();
         drop(stream);
+        assert!(
+            dsp_seconds > 0.0,
+            "audio callback must advance the DSP clock"
+        );
+        assert!(
+            dsp_seconds <= started.elapsed().as_secs_f64() * 4.0,
+            "DSP clock advanced implausibly fast: {dsp_seconds:.3}s"
+        );
         assert!(!audio_has_error());
     }
 }
