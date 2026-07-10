@@ -1,14 +1,27 @@
-use acacia_api_desc::FieldType;
+use acacia_api_desc::{FieldId, FieldType};
 use acacia_node::NodeFile;
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::field_values::parse_component_field_value;
 use super::node_instance_overrides::{
     apply_node_asset_overrides_to_node_file, prune_overrides, remove_override_field,
-    set_override_field,
+    remove_override_field_canonical, set_override_field, set_override_field_canonical,
 };
 use super::node_instances::ExpansionMeta;
 use super::{EditorState, EditorStateError};
+
+/// How an override delta for one `component.field` is stored on the authored
+/// instance node, mirroring the component's storage form in its source file.
+enum OverrideDeltaTarget {
+    /// Editor-authored source: `components.<component-name>.<field-name>`.
+    Named,
+    /// Canonical imported-fragment source:
+    /// `components.<descriptor-id>.fields.<field-id>`.
+    Canonical {
+        storage_key: String,
+        field_id: String,
+    },
+}
 
 impl EditorState {
     /// Resolve a component field's [`FieldType`] from the manifest.
@@ -29,6 +42,28 @@ impl EditorState {
                 component: component.to_string(),
                 field: field.to_string(),
             })
+    }
+
+    /// Resolve how an override delta on `component.field` must be encoded for
+    /// the expanded node described by `meta`: components decoded from a
+    /// canonical fragment write back under their canonical storage key and
+    /// stable field id, everything else under friendly names.
+    fn override_delta_target(
+        &self,
+        meta: &ExpansionMeta,
+        component: &str,
+        field: &str,
+    ) -> Result<OverrideDeltaTarget, EditorStateError> {
+        let Some(storage_key) = meta.canonical_components.get(component) else {
+            return Ok(OverrideDeltaTarget::Named);
+        };
+        let descriptor = self
+            .find_component_descriptor(component)
+            .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
+        Ok(OverrideDeltaTarget::Canonical {
+            storage_key: storage_key.clone(),
+            field_id: FieldId::from_component_field(&descriptor.key, field).to_string(),
+        })
     }
 
     /// Record (or clear) a component-field override on the node instance that
@@ -55,11 +90,13 @@ impl EditorState {
         } else {
             Some(parsed)
         };
+        let target = self.override_delta_target(meta, component, field)?;
         self.apply_override_delta(
             &meta.instance_root_id,
             &meta.source_node_key,
             component,
             field,
+            target,
             delta,
             "Override",
         )
@@ -82,11 +119,13 @@ impl EditorState {
             .get(entity)
             .cloned()
             .ok_or_else(|| EditorStateError::NoSelectedNode)?;
+        let target = self.override_delta_target(&meta, component, field)?;
         self.apply_override_delta(
             &meta.instance_root_id,
             &meta.source_node_key,
             component,
             field,
+            target,
             None,
             "Revert",
         )
@@ -225,13 +264,17 @@ impl EditorState {
     }
 
     /// Shared writer for override deltas: `value = Some(..)` records an override,
-    /// `None` removes it (and prunes now-empty delta tables).
+    /// `None` removes it (and prunes now-empty delta tables). `target` picks the
+    /// stored encoding; `component`/`field` remain the friendly names used for
+    /// status text and command labels.
+    #[allow(clippy::too_many_arguments)]
     fn apply_override_delta(
         &mut self,
         root_id: &str,
         node_key: &str,
         component: &str,
         field: &str,
+        target: OverrideDeltaTarget,
         value: Option<toml::Value>,
         verb: &str,
     ) -> Result<(), EditorStateError> {
@@ -239,9 +282,37 @@ impl EditorState {
             return Err(EditorStateError::NoSelectedNode);
         };
         let mut overrides = self.nodes[index].overrides.clone().unwrap_or_default();
-        match value {
-            Some(value) => set_override_field(&mut overrides, node_key, component, field, value),
-            None => remove_override_field(&mut overrides, node_key, component, field),
+        match (value, &target) {
+            (Some(value), OverrideDeltaTarget::Named) => {
+                set_override_field(&mut overrides, node_key, component, field, value);
+            }
+            (
+                Some(value),
+                OverrideDeltaTarget::Canonical {
+                    storage_key,
+                    field_id,
+                },
+            ) => {
+                set_override_field_canonical(
+                    &mut overrides,
+                    node_key,
+                    storage_key,
+                    field_id,
+                    value,
+                );
+            }
+            (None, OverrideDeltaTarget::Named) => {
+                remove_override_field(&mut overrides, node_key, component, field);
+            }
+            (
+                None,
+                OverrideDeltaTarget::Canonical {
+                    storage_key,
+                    field_id,
+                },
+            ) => {
+                remove_override_field_canonical(&mut overrides, node_key, storage_key, field_id);
+            }
         }
         prune_overrides(&mut overrides);
         let next_overrides = if overrides.is_empty() {

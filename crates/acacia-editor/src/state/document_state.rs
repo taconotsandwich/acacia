@@ -169,6 +169,11 @@ impl EditorState {
 
     pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
         self.component_manifest = Some(manifest);
+        // Canonical (descriptor-id keyed) component decoding on expanded node
+        // instances depends on the manifest, so a manifest arriving after the
+        // nodes were set must refresh the expanded view. Identity rebuild
+        // (cheap) when no instances are present.
+        self.rebuild_expanded();
     }
 
     /// Replace the cached harvested data-asset type names (manifest order). Set by

@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use acacia_node::file::COMPONENT_FIELDS_FIELD;
 use acacia_node::{NodeFile, Transform2DData, Transform3DData};
 use uuid::Uuid;
 
@@ -47,6 +48,19 @@ pub(super) fn set_override_field(
     value: toml::Value,
 ) {
     set_override_owner_field(overrides, node_key, "components", component, field, value);
+}
+
+pub(super) fn set_override_field_canonical(
+    overrides: &mut toml::Table,
+    node_key: &str,
+    storage_key: &str,
+    field_id: &str,
+    value: toml::Value,
+) {
+    let components = override_section_table(overrides, node_key, "components");
+    let component_table = ensure_table(components, storage_key);
+    let fields = ensure_table(component_table, COMPONENT_FIELDS_FIELD);
+    fields.insert(field_id.to_string(), value);
 }
 
 pub(super) fn set_override_owner_field(
@@ -197,6 +211,25 @@ pub(super) fn transform_2d_override_table(transform: &Transform2DData) -> toml::
     table
 }
 
+fn existing_override_components_table<'a>(
+    overrides: &'a mut toml::Table,
+    node_key: &str,
+) -> Option<&'a mut toml::Table> {
+    if node_key == "self" {
+        overrides
+            .get_mut("components")
+            .and_then(toml::Value::as_table_mut)
+    } else {
+        overrides
+            .get_mut("nodes")
+            .and_then(toml::Value::as_table_mut)
+            .and_then(|nodes| nodes.get_mut(node_key))
+            .and_then(toml::Value::as_table_mut)
+            .and_then(|node| node.get_mut("components"))
+            .and_then(toml::Value::as_table_mut)
+    }
+}
+
 pub(super) fn remove_override_field(
     overrides: &mut toml::Table,
     node_key: &str,
@@ -204,6 +237,33 @@ pub(super) fn remove_override_field(
     field: &str,
 ) {
     remove_override_owner_field(overrides, node_key, "components", component, field);
+}
+
+pub(super) fn remove_override_field_canonical(
+    overrides: &mut toml::Table,
+    node_key: &str,
+    storage_key: &str,
+    field_id: &str,
+) {
+    if let Some(components) = existing_override_components_table(overrides, node_key) {
+        if let Some(component_table) = components
+            .get_mut(storage_key)
+            .and_then(toml::Value::as_table_mut)
+        {
+            if let Some(fields) = component_table
+                .get_mut(COMPONENT_FIELDS_FIELD)
+                .and_then(toml::Value::as_table_mut)
+            {
+                fields.remove(field_id);
+                if fields.is_empty() {
+                    component_table.remove(COMPONENT_FIELDS_FIELD);
+                }
+            }
+            if component_table.is_empty() {
+                components.remove(storage_key);
+            }
+        }
+    }
 }
 
 pub(super) fn remove_override_owner_field(

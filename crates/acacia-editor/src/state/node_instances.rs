@@ -1,8 +1,10 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use acacia_api_desc::{DescriptorId, DescriptorManifest};
 use acacia_asset::{project_import_cache_dir, NodeInstanceAsset, PlatformProfile};
 use acacia_core::AssetId;
+use acacia_node::file::{decode_component_fields, try_decode_component_payload};
 use acacia_node::{
     canonicalize_node_data_script_aliases, canonicalize_node_file_script_aliases, expand_instance,
     NodeDimension, NodeError, NodeFile, NodeInstanceResolver, Transform2DData,
@@ -23,10 +25,20 @@ pub(super) struct ExpansionMeta {
     /// NodeAsset-internal node UUID string, including the root. Transform deltas
     /// target the concrete source node rather than the root component shortcut.
     pub(super) source_node_id: String,
-    /// The node_asset's authored component table for this node (pre-merge baseline).
+    /// The node_asset's authored component table for this node (pre-merge
+    /// baseline), with canonical entries decoded to the editor's name-keyed
+    /// form (see [`decode_canonical_components`]).
     pub(super) source_baseline_components: toml::Table,
     pub(super) source_baseline_scripts: toml::Table,
     pub(super) source_baseline_refs: acacia_node::SerializedReferenceTable,
+    /// Component names whose stored form in the source node file is CANONICAL
+    /// (descriptor-id key, stable-field-id `fields` payload — the model
+    /// importer's emitter output), mapped to that canonical storage key.
+    /// Override deltas for these components must be written back in the same
+    /// canonical shape so the engine's instance deep-merge lands them inside
+    /// the payload's `fields` table instead of next to it (which would fail
+    /// canonical payload decoding on load).
+    pub(super) canonical_components: HashMap<String, String>,
     /// The node_asset's authored transform baseline for this node (pre-merge).
     pub(super) source_baseline_dimension: NodeDimension,
     pub(super) source_baseline_position: [f32; 3],
@@ -186,13 +198,63 @@ fn strip_instance_scheme(path: &str) -> String {
         .to_string()
 }
 
+/// Decode a node's CANONICAL component entries (descriptor-id key, stable
+/// field-id `fields` payload — the model importer's emitter output) into the
+/// editor's name-keyed form, using the descriptor manifest. All-or-nothing per
+/// component: an entry is rewritten only when its key parses as a
+/// [`DescriptorId`], a matching descriptor exists in the manifest, and every
+/// stored field id maps to a declared field. Anything else stays verbatim, so
+/// the inspector falls back to its raw component rows instead of showing
+/// half-decoded state. Returns the decoded component names mapped to the
+/// canonical storage key they came from (override-write provenance).
+fn decode_canonical_components(
+    components: &mut toml::Table,
+    manifest: Option<&DescriptorManifest>,
+) -> HashMap<String, String> {
+    let Some(manifest) = manifest else {
+        return HashMap::new();
+    };
+    let mut decoded_entries = Vec::new();
+    for (key, value) in components.iter() {
+        let Ok(descriptor_id) = key.parse::<DescriptorId>() else {
+            continue;
+        };
+        let Some(descriptor) = manifest
+            .components
+            .iter()
+            .find(|descriptor| descriptor.id == descriptor_id)
+        else {
+            continue;
+        };
+        let Ok(payload) = try_decode_component_payload(key, value) else {
+            continue;
+        };
+        let Ok(fields) = decode_component_fields(descriptor, &payload.fields) else {
+            continue;
+        };
+        decoded_entries.push((key.clone(), descriptor.name.clone(), fields));
+    }
+    let mut provenance = HashMap::new();
+    for (storage_key, name, fields) in decoded_entries {
+        components.remove(&storage_key);
+        components.insert(name.clone(), toml::Value::Table(fields));
+        provenance.insert(name, storage_key);
+    }
+    provenance
+}
+
 /// Expand any node_asset-instance nodes in `authored` into a flat node view and the
 /// per-expanded-node override provenance. Plain nodes pass through unchanged.
+/// Canonical component entries on expanded members and baselines are decoded to
+/// the editor's name-keyed form against `manifest` (see
+/// [`decode_canonical_components`]); the resolver cache keeps the raw source
+/// files so Apply and engine-parity paths merge against the authored bytes.
 pub(super) fn build_expansion(
     authored: &[Node],
     project_path: &str,
     assets: &[AssetEntry],
     cache: &mut HashMap<String, NodeFile>,
+    manifest: Option<&DescriptorManifest>,
 ) -> Result<(Vec<Node>, HashMap<String, ExpansionMeta>), NodeError> {
     if authored.iter().all(|node| node.instance.is_none()) {
         return Ok((authored.to_vec(), HashMap::new()));
@@ -231,7 +293,7 @@ pub(super) fn build_expansion(
             }
         };
         let node_asset_version = node_asset.header.format_version;
-        let subtree = {
+        let mut subtree = {
             let mut resolver = EditorResolver {
                 project_path,
                 assets,
@@ -248,6 +310,19 @@ pub(super) fn build_expansion(
                 }
             }
         };
+        // Decode each expanded member's canonical component entries before
+        // wrapping them as editor nodes, remembering which names came from
+        // canonical storage so override deltas can be written back in the
+        // same canonical shape.
+        let mut member_nodes = Vec::with_capacity(subtree.nodes.len());
+        let mut member_provenance: HashMap<String, HashMap<String, String>> = HashMap::new();
+        for mut expanded_node in std::mem::take(&mut subtree.nodes) {
+            let provenance = decode_canonical_components(&mut expanded_node.components, manifest);
+            if !provenance.is_empty() {
+                member_provenance.insert(expanded_node.id.to_string(), provenance);
+            }
+            member_nodes.push(Node::from_node_data(expanded_node, node_asset_version));
+        }
         for member in &subtree.meta {
             let baseline_node = cache.get(&member.source_path).and_then(|file| {
                 let version = file.header.format_version;
@@ -257,7 +332,7 @@ pub(super) fn build_expansion(
                     .cloned()
                     .map(|node| Node::from_node_data(node, version))
             });
-            let baseline_components = baseline_node
+            let mut baseline_components = baseline_node
                 .as_ref()
                 .map(|node| node.components.clone())
                 .unwrap_or_default();
@@ -269,6 +344,15 @@ pub(super) fn build_expansion(
                 .as_ref()
                 .map(|node| node.refs.clone())
                 .unwrap_or_default();
+            let mut canonical_components =
+                decode_canonical_components(&mut baseline_components, manifest);
+            if let Some(extra) = member_provenance.get(&member.expanded_id.to_string()) {
+                for (name, storage_key) in extra {
+                    canonical_components
+                        .entry(name.clone())
+                        .or_insert_with(|| storage_key.clone());
+                }
+            }
             let baseline_dimension = baseline_node
                 .as_ref()
                 .map(Node::dimension)
@@ -302,6 +386,7 @@ pub(super) fn build_expansion(
                     source_baseline_components: baseline_components,
                     source_baseline_scripts: baseline_scripts,
                     source_baseline_refs: baseline_refs,
+                    canonical_components,
                     source_baseline_dimension: baseline_dimension,
                     source_baseline_position: baseline_position,
                     source_baseline_rotation: baseline_rotation,
@@ -311,9 +396,7 @@ pub(super) fn build_expansion(
                 },
             );
         }
-        for expanded_node in subtree.nodes {
-            expanded.push(Node::from_node_data(expanded_node, node_asset_version));
-        }
+        expanded.append(&mut member_nodes);
     }
 
     Ok((expanded, expansion))
