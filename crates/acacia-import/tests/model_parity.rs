@@ -152,7 +152,13 @@ fn read_node_file(result: &ImportResult) -> NodeFile {
         .find(|output| output.type_name == "Node")
         .expect("a node file output");
     let text = fs::read_to_string(&output.output_path).expect("read node file");
-    toml::from_str(&text).expect("parse node file")
+    let file = acacia_node::parse_node_file(&text).expect("parse node file");
+    // The strict v1 validation node-instance expansion applies to every
+    // resolved source; a lenient parse here once masked emitted nodes with no
+    // `dimension` key.
+    acacia_node::load::resolve_typed_node_dimensions(&file)
+        .expect("emitted node file passes strict v1 dimension validation");
+    file
 }
 
 fn read_typed(result: &ImportResult, type_name: &str) -> Vec<u8> {

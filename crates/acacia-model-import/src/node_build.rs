@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
-use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform3DData};
+use acacia_node::{NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings, Transform3DData};
 use uuid::Uuid;
 
 use crate::document::{ModelCamera, ModelDocument, ModelLight, ModelTransform, NodeAttachment};
@@ -52,7 +52,9 @@ pub(crate) fn build_node_file(
         name: source_name.to_string(),
         order: 0,
         parent: None,
-        dimension: None,
+        // Strict v1 requires the `dimension` key on every node; imported model
+        // content (meshes, skeleton nodes, cameras, lights) is always 3D.
+        dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
         transform_3d: Some(Transform3DData::default()),
         transform_2d: None,
         components: toml::Table::new(),
@@ -73,7 +75,7 @@ pub(crate) fn build_node_file(
             name: model.name.clone(),
             order: order as i32,
             parent: Some(parent),
-            dimension: None,
+            dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
             transform_3d: Some(transform_data(model.transform)),
             transform_2d: None,
             components: toml::Table::new(),

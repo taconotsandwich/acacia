@@ -89,7 +89,12 @@ fn assert_close(actual: &[f32], expected: &[f32]) {
 
 fn node_file(output: &ImportOutput) -> NodeFile {
     let text = fs::read_to_string(&output.output_path).unwrap();
-    toml::from_str(&text).unwrap()
+    let file = acacia_node::parse_node_file(&text).unwrap();
+    // The strict v1 validation node-instance expansion applies to every
+    // resolved source; a lenient parse here once masked emitted nodes with no
+    // `dimension` key.
+    acacia_node::load::resolve_typed_node_dimensions(&file).unwrap();
+    file
 }
 
 fn find_node<'a>(file: &'a NodeFile, name: &str) -> &'a acacia_node::NodeData {

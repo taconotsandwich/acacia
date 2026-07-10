@@ -13,8 +13,12 @@ use acacia_model_import::{
     ModelMaterial, ModelMesh, ModelMorph, ModelNode, ModelSkeleton, ModelSkin, ModelTexture,
     ModelTransform, NodeAttachment, PassthroughEncoder, TextureBinding, TextureSource,
 };
-use acacia_node::NodeFile;
+use acacia_node::{
+    expand_all_instances, parse_node_file, NodeData, NodeDimension, NodeError, NodeFile,
+    NodeHeader, NodeInstanceResolver, NodeSettings, Transform3DData,
+};
 use glam::{Mat4, Quat, Vec3};
+use uuid::Uuid;
 
 fn triangle_positions() -> Vec<[f32; 3]> {
     vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
@@ -393,10 +397,22 @@ fn node_file_parses_with_hierarchy_and_component_refs() {
         "node.acacia bytes must be written at the canonical per-profile cache path"
     );
 
-    // Format contract: the bytes are standard NodeFile TOML, parsed with the
-    // exact deserialization the editor resolver uses (`toml::from_str`).
+    // Format contract: the bytes must survive the strict v1 validation that
+    // node-instance expansion applies to every resolved source
+    // (`expand_all_instances` runs `resolve_typed_node_dimensions` on it,
+    // which requires the `dimension` key on every node). A lenient
+    // `toml::from_str` here once masked emitted files with no `dimension`
+    // key at all.
     let bytes = std::fs::read(&node_output.output_path).unwrap();
-    let file: NodeFile = toml::from_str(std::str::from_utf8(&bytes).unwrap()).unwrap();
+    let file = parse_node_file(std::str::from_utf8(&bytes).unwrap()).unwrap();
+    let dimensions = acacia_node::load::resolve_typed_node_dimensions(&file)
+        .expect("emitted node bytes must pass the strict v1 loader expansion uses");
+    assert!(
+        file.nodes
+            .iter()
+            .all(|node| dimensions[&node.id] == NodeDimension::D3),
+        "every node the model emitter produces is 3D content"
+    );
 
     // Root plus the two model nodes.
     assert_eq!(file.nodes.len(), 3);
@@ -417,6 +433,108 @@ fn node_file_parses_with_hierarchy_and_component_refs() {
     assert!(deps.contains(&AssetId::subasset(asset_id, "skin/0.acskin")));
     assert!(deps.contains(&AssetId::subasset(asset_id, "animation/0.acanimgraph")));
     assert!(deps.contains(&AssetId::subasset(asset_id, "morph/0.acmorph")));
+}
+
+/// The same thin glue every production consumer wraps around
+/// `acacia_asset::resolve_node_instance_source`: look the fragment path up in
+/// the registered assets, read the per-profile cache bytes, parse strictly.
+struct FragmentResolver {
+    project_root: std::path::PathBuf,
+    cache_dir: std::path::PathBuf,
+    node_id: AssetId,
+    fragment_path: String,
+}
+
+impl NodeInstanceResolver for FragmentResolver {
+    fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
+        let assets = [acacia_asset::NodeInstanceAsset {
+            id: self.node_id,
+            path: self.fragment_path.as_str(),
+        }];
+        let content = acacia_asset::resolve_node_instance_source(
+            &self.project_root,
+            &self.cache_dir,
+            "desktop",
+            &assets,
+            source_path,
+        )
+        .map_err(NodeError::Io)?;
+        parse_node_file(&content)
+    }
+}
+
+/// End-to-end at the expansion level: emit a model into the editor import
+/// cache layout, register its `#node.acacia` fragment, resolve it through the
+/// shared fragment-aware resolver, and expand a world's instance node. This is
+/// the exact live path that failed while emitted nodes lacked the strict-v1
+/// `dimension` key.
+#[test]
+fn emitted_node_fragment_expands_through_instance_expansion() {
+    let project = tempfile::tempdir().unwrap();
+    let cache_dir = acacia_asset::project_import_cache_dir(project.path());
+    let asset_id = AssetId::new();
+    let mut ctx = ImportContext::new(
+        asset_id,
+        "/models/Hero.fbx".to_string(),
+        cache_dir.to_string_lossy().into_owned(),
+    );
+    let doc = rigged_document();
+    let result = emit_model(&mut ctx, &doc, &no_lod_settings(), &PassthroughEncoder).unwrap();
+    let node_output = result
+        .outputs
+        .iter()
+        .find(|output| output.subasset.as_deref() == Some("node.acacia"))
+        .expect("node output");
+
+    let fragment_path = "assets/imported/hero/Hero.fbx#node.acacia";
+    let mut resolver = FragmentResolver {
+        project_root: project.path().to_path_buf(),
+        cache_dir,
+        node_id: node_output.asset_id,
+        fragment_path: fragment_path.to_string(),
+    };
+
+    // A world file whose single node instances the imported model's fragment.
+    let instance_root = Uuid::from_u128(1);
+    let world = NodeFile {
+        header: NodeHeader {
+            id: Uuid::from_u128(2),
+            name: "world".to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        },
+        nodes: vec![NodeData {
+            id: instance_root,
+            name: "hero".to_string(),
+            order: 0,
+            parent: None,
+            dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
+            transform_3d: Some(Transform3DData::default()),
+            transform_2d: None,
+            components: toml::Table::new(),
+            scripts: toml::Table::new(),
+            instance: Some(fragment_path.to_string()),
+            overrides: None,
+        }],
+    };
+
+    let (expanded, metas) = expand_all_instances(world, &mut resolver)
+        .expect("an emitted model fragment must expand as a node instance");
+
+    assert_eq!(metas.len(), 1);
+    assert_eq!(metas[0].instance_root_id, instance_root);
+    assert_eq!(metas[0].source_path, fragment_path);
+
+    // The instance node is replaced by the emitted subtree: the synthesized
+    // root plus the two model nodes.
+    assert_eq!(expanded.nodes.len(), 3);
+    let names: Vec<&str> = expanded
+        .nodes
+        .iter()
+        .map(|node| node.name.as_str())
+        .collect();
+    assert!(names.contains(&"MeshA"));
+    assert!(names.contains(&"MeshB"));
 }
 
 /// An `n` by `n` cell grid in the XY plane, tessellated into two triangles per
