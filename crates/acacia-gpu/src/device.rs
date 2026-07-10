@@ -276,12 +276,29 @@ impl GpuDevice {
         self.error_scope_lock.lock().unwrap()
     }
 
-    /// Enumerate adapters, prefer discrete > integrated > other, reject
-    /// software fallback.
+    /// Select the wgpu adapter to drive the engine.
+    ///
+    /// Accepts wgpu's high-performance hint when it is usable. If native
+    /// fallback enumeration is needed, candidates rank discrete > integrated >
+    /// virtual > other > CPU. CPU adapters (llvmpipe, lavapipe, SwiftShader,
+    /// ...) are rejected by default so a broken GPU driver fails loudly instead
+    /// of silently dropping to a software rasterizer in production.
+    ///
+    /// Opt-in escape hatch: set the environment variable
+    /// `ACACIA_ALLOW_CPU_ADAPTER=1` to permit a CPU adapter when no hardware
+    /// GPU is present -- e.g. running the GPU/material tests on a headless CI
+    /// or Linux box whose only adapter is lavapipe. Even when allowed, a CPU
+    /// adapter ranks last (see [`adapter_rank`]), so a real GPU is always
+    /// chosen if one exists in the enumerated fallback set. Any value other
+    /// than `"1"` (or leaving the variable unset) keeps the default rejection,
+    /// so default behaviour is unchanged. Android also retains its longstanding
+    /// software-rasterizer fallback without requiring this opt-in.
     async fn select_adapter_async(
         instance: &wgpu::Instance,
         compatible_surface: Option<&wgpu::Surface<'_>>,
     ) -> Result<wgpu::Adapter, GpuError> {
+        let allow_cpu = cpu_adapters_allowed();
+
         let hint_adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
@@ -291,33 +308,29 @@ impl GpuDevice {
             .await;
 
         match hint_adapter {
-            Ok(a) if a.get_info().device_type != wgpu::DeviceType::Cpu => Ok(a),
+            Ok(a) if adapter_is_acceptable(a.get_info().device_type, allow_cpu) => Ok(a),
             #[cfg(target_arch = "wasm32")]
             _ => Err(GpuError::NoAdapter),
             #[cfg(not(target_arch = "wasm32"))]
             _ => {
                 let mut all: Vec<wgpu::Adapter> =
                     instance.enumerate_adapters(wgpu::Backends::PRIMARY).await;
-                all.sort_by_key(|a| match a.get_info().device_type {
-                    wgpu::DeviceType::DiscreteGpu => 0,
-                    wgpu::DeviceType::IntegratedGpu => 1,
-                    wgpu::DeviceType::VirtualGpu => 2,
-                    wgpu::DeviceType::Other => 3,
-                    wgpu::DeviceType::Cpu => 4,
-                });
-                if let Some(hw) = all
-                    .iter()
-                    .position(|a| a.get_info().device_type != wgpu::DeviceType::Cpu)
-                {
-                    return Ok(all.swap_remove(hw));
+                // Pick the best acceptable adapter. Real GPUs outrank a CPU
+                // adapter, and a CPU adapter is a candidate only when
+                // `allow_cpu` is set, so a real GPU always wins when present.
+                let device_types: Vec<wgpu::DeviceType> =
+                    all.iter().map(|a| a.get_info().device_type).collect();
+                if let Some(best) = select_best_adapter_index(&device_types, allow_cpu) {
+                    return Ok(all.swap_remove(best));
                 }
-                // No hardware adapter exists. On Android the only Vulkan device
-                // may be a software rasterizer -- notably the SwiftShader-backed
-                // emulator, whose adapter reports as `Cpu`. There a slow rendered
-                // frame beats a black screen, and real devices always expose a
-                // hardware Vulkan GPU so this path is emulator-only. Every other
-                // platform keeps rejecting software fallbacks so a broken GPU
-                // driver fails loudly instead of silently dropping to llvmpipe.
+                // No acceptable adapter exists. On Android the only Vulkan
+                // device may be a software rasterizer -- notably the
+                // SwiftShader-backed emulator, whose adapter reports as `Cpu`.
+                // There a slow rendered frame beats a black screen, and real
+                // devices always expose a hardware Vulkan GPU so this path is
+                // emulator-only. Every other platform keeps rejecting software
+                // fallbacks so a broken GPU driver fails loudly instead of
+                // silently dropping to llvmpipe.
                 #[cfg(target_os = "android")]
                 if let Some(software) = all.into_iter().next() {
                     tracing::warn!(
@@ -412,6 +425,49 @@ impl GpuDevice {
     }
 }
 
+/// Whether CPU (software) adapters are permitted, read from the
+/// `ACACIA_ALLOW_CPU_ADAPTER` environment variable. Returns `true` only when
+/// the value is exactly `"1"`; unset or any other value keeps the default
+/// behaviour of rejecting software adapters. This is the single place the
+/// variable is read, so the accept check and the ranking below stay in sync.
+fn cpu_adapters_allowed() -> bool {
+    std::env::var("ACACIA_ALLOW_CPU_ADAPTER").as_deref() == Ok("1")
+}
+
+/// Whether an adapter of `device_type` may be used. Non-CPU adapters are always
+/// acceptable; a CPU adapter is acceptable only when `allow_cpu` is set.
+fn adapter_is_acceptable(device_type: wgpu::DeviceType, allow_cpu: bool) -> bool {
+    allow_cpu || device_type != wgpu::DeviceType::Cpu
+}
+
+/// Preference rank for an adapter's device type (lower is better). CPU adapters
+/// always rank last, so a real GPU is chosen ahead of a software rasterizer
+/// even when CPU adapters are permitted.
+#[cfg(any(not(target_arch = "wasm32"), test))]
+fn adapter_rank(device_type: wgpu::DeviceType) -> u8 {
+    match device_type {
+        wgpu::DeviceType::DiscreteGpu => 0,
+        wgpu::DeviceType::IntegratedGpu => 1,
+        wgpu::DeviceType::VirtualGpu => 2,
+        wgpu::DeviceType::Other => 3,
+        wgpu::DeviceType::Cpu => 4,
+    }
+}
+
+/// Index of the best acceptable adapter in `device_types`, or `None` when none
+/// is acceptable. Candidates are filtered by [`adapter_is_acceptable`] (a CPU
+/// adapter qualifies only when `allow_cpu` is set), then ranked by
+/// [`adapter_rank`] with the first adapter of the best rank winning ties.
+#[cfg(any(not(target_arch = "wasm32"), test))]
+fn select_best_adapter_index(device_types: &[wgpu::DeviceType], allow_cpu: bool) -> Option<usize> {
+    device_types
+        .iter()
+        .enumerate()
+        .filter(|(_, &device_type)| adapter_is_acceptable(device_type, allow_cpu))
+        .min_by_key(|(_, &device_type)| adapter_rank(device_type))
+        .map(|(index, _)| index)
+}
+
 #[cfg(test)]
 mod tests {
     use crate::test_helpers::try_init_gpu;
@@ -498,5 +554,80 @@ mod tests {
                 );
             }
         }
+    }
+
+    use super::{adapter_is_acceptable, adapter_rank, select_best_adapter_index};
+    use wgpu::DeviceType;
+
+    const HARDWARE_TYPES: [DeviceType; 4] = [
+        DeviceType::DiscreteGpu,
+        DeviceType::IntegratedGpu,
+        DeviceType::VirtualGpu,
+        DeviceType::Other,
+    ];
+
+    #[test]
+    fn cpu_adapter_rejected_by_default() {
+        assert!(!adapter_is_acceptable(DeviceType::Cpu, false));
+    }
+
+    #[test]
+    fn cpu_adapter_accepted_when_allowed() {
+        assert!(adapter_is_acceptable(DeviceType::Cpu, true));
+    }
+
+    #[test]
+    fn hardware_adapters_always_acceptable() {
+        for device_type in HARDWARE_TYPES {
+            assert!(adapter_is_acceptable(device_type, false));
+            assert!(adapter_is_acceptable(device_type, true));
+        }
+    }
+
+    #[test]
+    fn cpu_ranks_last() {
+        let cpu = adapter_rank(DeviceType::Cpu);
+        for device_type in HARDWARE_TYPES {
+            assert!(
+                adapter_rank(device_type) < cpu,
+                "{device_type:?} must rank ahead of Cpu",
+            );
+        }
+        // Full preference order: discrete < integrated < virtual < other < cpu.
+        assert!(adapter_rank(DeviceType::DiscreteGpu) < adapter_rank(DeviceType::IntegratedGpu));
+        assert!(adapter_rank(DeviceType::IntegratedGpu) < adapter_rank(DeviceType::VirtualGpu));
+        assert!(adapter_rank(DeviceType::VirtualGpu) < adapter_rank(DeviceType::Other));
+    }
+
+    #[test]
+    fn selects_gpu_over_cpu_when_allowed() {
+        // A real GPU must always win, even with CPU adapters permitted.
+        let types = [DeviceType::Cpu, DeviceType::DiscreteGpu];
+        assert_eq!(select_best_adapter_index(&types, true), Some(1));
+    }
+
+    #[test]
+    fn selects_discrete_over_integrated() {
+        let types = [DeviceType::IntegratedGpu, DeviceType::DiscreteGpu];
+        assert_eq!(select_best_adapter_index(&types, false), Some(1));
+        assert_eq!(select_best_adapter_index(&types, true), Some(1));
+    }
+
+    #[test]
+    fn rejects_cpu_only_by_default() {
+        let types = [DeviceType::Cpu];
+        assert_eq!(select_best_adapter_index(&types, false), None);
+    }
+
+    #[test]
+    fn selects_cpu_only_when_allowed() {
+        let types = [DeviceType::Cpu];
+        assert_eq!(select_best_adapter_index(&types, true), Some(0));
+    }
+
+    #[test]
+    fn first_adapter_of_equal_rank_selected() {
+        let types = [DeviceType::IntegratedGpu, DeviceType::IntegratedGpu];
+        assert_eq!(select_best_adapter_index(&types, false), Some(0));
     }
 }
