@@ -1,31 +1,37 @@
 //! `Physics2DPlugin` — registers components, resources, systems, and the
 //! settings provider. Mirrors `crates/acacia-physics/src/plugin.rs`.
 
+use std::sync::Arc;
+
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
+use glam::Vec2;
 
-use crate::components::{
+use acacia_physics2d::components::{
     CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevGlobalTransform2D,
     Rigidbody2D, World2DId,
 };
-use crate::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
-use crate::layers::{CollisionMatrix2D, Layers2D};
-use crate::node_descriptors::{
+use acacia_physics2d::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
+use acacia_physics2d::layers::{CollisionMatrix2D, Layers2D};
+use acacia_physics2d::node_descriptors::{
     register_character_controller_descriptor_2d, register_collider_descriptor_2d,
     register_collider_props_descriptor_2d, register_layers2d_descriptor_2d,
     register_rigidbody_descriptor_2d,
 };
-use crate::resources::{
+use acacia_physics2d::resources::{
     ForceBuffer2D, Physics2DConfig, Physics2DRoutingCache, PhysicsParentTransformCache2D,
     PhysicsWorlds2D,
 };
-use crate::systems::writeback::PhysicsWritebackScratch2D;
-use crate::systems::{
+use acacia_physics2d::systems::writeback::PhysicsWritebackScratch2D;
+use acacia_physics2d::systems::{
     apply_collision_matrix_2d, cache_parent_transforms_2d, character_move_2d, joint_break_check_2d,
     joint_sync_2d, physics_cleanup_2d, physics_publish_events_2d, physics_step_2d, physics_sync_2d,
     physics_writeback_2d, CharacterMotionBuffer2D, PhysicsSyncScratch2D,
 };
+use acacia_physics2d::PhysicsBackend2D;
+
+use crate::backend::RapierBackend2D;
 
 pub struct Physics2DPlugin;
 
@@ -84,8 +90,12 @@ impl Plugin for Physics2DPlugin {
         app.register_settings::<Physics2DConfig>();
 
         let cfg_gravity = app.world.resource::<Physics2DConfig>().gravity;
-        let mut worlds = PhysicsWorlds2D::default();
-        worlds.default_gravity = cfg_gravity;
+        let mut worlds = PhysicsWorlds2D::from_backend_factory(
+            Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> {
+                Box::new(RapierBackend2D::new())
+            }),
+            cfg_gravity,
+        );
         // Ensure World 0 (the implicit default world) always exists so
         // gravity_pulls_dynamic_body_down etc. work without explicit setup.
         worlds.get_or_default(World2DId(0));

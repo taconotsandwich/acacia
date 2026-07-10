@@ -90,7 +90,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     }
     #[cfg(feature = "editor-package-acacia-physics2d")]
     if packages.contains("acacia-physics2d") {
-        _app.add_plugin(acacia_physics2d::Physics2DPlugin);
+        _app.add_plugin(acacia_physics2d_rapier::Physics2DPlugin);
     }
     #[cfg(feature = "editor-package-acacia-render2d")]
     if packages.contains("acacia-render2d") {

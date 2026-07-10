@@ -103,7 +103,7 @@ pub unsafe extern "C" fn acacia_rigidbody2d_set(
             let prev_world = prev_meta.map(|(w, _)| w).unwrap_or_default();
             if let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() {
                 if let Some(pw) = worlds.get_mut(prev_world) {
-                    if pw.lookup_body(e).is_some() {
+                    if pw.has_body(e) {
                         pw.remove_body(e);
                     }
                 }

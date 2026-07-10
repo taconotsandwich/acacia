@@ -71,6 +71,7 @@ internal-physics = [
 acacia-physics2d = [
     "acacia-core",
     "dep:acacia-physics2d",
+    "dep:acacia-physics2d-rapier",
     "internal-physics",
     "internal-core2d",
     "acacia-scripting/acacia-physics2d",
@@ -212,6 +213,7 @@ acacia-node = { path = "../acacia-node" }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-scripting = { path = "../acacia-scripting" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }

@@ -5,15 +5,21 @@ use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
 use acacia_node::{NodeDimension, NodePlugin};
 use glam::{BVec2, Vec2};
 
-use crate::app_ext::{App2DPhysicsExt, App2DQueriesExt};
-use crate::components::{
+use acacia_physics2d::app_ext::{App2DPhysicsExt, App2DQueriesExt};
+use acacia_physics2d::components::{
     BodyType, Collider2D, ForceMode2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D,
     World2DId,
 };
-use crate::events::{CollisionEvent2D, CollisionEventKind2D, TriggerEvent2D, TriggerEventKind2D};
-use crate::layers::{CollisionMatrix2D, Layers2D};
-use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
-use crate::resources::{ForceBuffer2D, Physics2DConfig, PhysicsWorlds2D, SimulationMode};
+use acacia_physics2d::events::{
+    CollisionEvent2D, CollisionEventKind2D, TriggerEvent2D, TriggerEventKind2D,
+};
+use acacia_physics2d::layers::{CollisionMatrix2D, Layers2D};
+use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
+use acacia_physics2d::resources::{
+    ForceBuffer2D, Physics2DConfig, PhysicsWorlds2D, SimulationMode,
+};
+
+use crate::backend::RapierBackend2D;
 
 fn make_app() -> App {
     let mut app = App::new();
@@ -123,10 +129,10 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.add_component(entity, Collider2D::circle(0.5));
     app.world.add_component(
         entity,
-        crate::components::ColliderProps2D {
+        acacia_physics2d::components::ColliderProps2D {
             offset: Vec2::new(1.0, 2.0),
             is_trigger: true,
-            material: crate::components::PhysicsMaterial2D::default(),
+            material: acacia_physics2d::components::PhysicsMaterial2D::default(),
             density: 2.5,
             contact_skin: 0.01,
         },
@@ -177,7 +183,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
 
     let props = loaded_app
         .world
-        .get_component::<crate::components::ColliderProps2D>(loaded)
+        .get_component::<acacia_physics2d::components::ColliderProps2D>(loaded)
         .expect("collider props should load");
     assert_eq!(props.offset, Vec2::new(1.0, 2.0));
     assert!(props.is_trigger);
@@ -702,7 +708,10 @@ fn collider_shape_change_detected_at_runtime() {
             .world
             .resource::<PhysicsWorlds2D>()
             .get(World2DId(0))
-            .unwrap();
+            .unwrap()
+            .backend_as_any()
+            .downcast_ref::<RapierBackend2D>()
+            .expect("rapier backend");
         let ch = pw.lookup_collider(e).expect("collider should exist");
         let col = pw.collider_set.get(ch).expect("rapier collider present");
         assert!(
@@ -718,7 +727,10 @@ fn collider_shape_change_detected_at_runtime() {
         .world
         .resource::<PhysicsWorlds2D>()
         .get(World2DId(0))
-        .unwrap();
+        .unwrap()
+        .backend_as_any()
+        .downcast_ref::<RapierBackend2D>()
+        .expect("rapier backend");
     let ch = pw.lookup_collider(e).expect("collider should exist");
     let col = pw.collider_set.get(ch).expect("rapier collider present");
     let ball = col.shape().as_ball().expect("shape should be a ball now");
@@ -746,16 +758,14 @@ fn writeback_updates_global_transform() {
         .resource::<PhysicsWorlds2D>()
         .get(World2DId(0))
         .unwrap();
-    let body_handle = pw.lookup_body(e).unwrap();
-    let body = pw.rigid_body_set.get(body_handle).unwrap();
-    let pose = body.position();
+    let (pose_pos, _pose_angle) = pw.body_pose(e).unwrap();
     assert!(
-        (gt_after_tick.position.x - pose.translation.x).abs() < 1e-4
-            && (gt_after_tick.position.y - pose.translation.y).abs() < 1e-4,
+        (gt_after_tick.position.x - pose_pos.x).abs() < 1e-4
+            && (gt_after_tick.position.y - pose_pos.y).abs() < 1e-4,
         "GlobalTransform2D must match rapier body pose after writeback: gt={:?}, pose=({}, {})",
         gt_after_tick.position,
-        pose.translation.x,
-        pose.translation.y
+        pose_pos.x,
+        pose_pos.y
     );
 }
 
@@ -859,8 +869,7 @@ fn writeback_with_no_physics_parent() {
     let body_pos = {
         let worlds = app.world.resource::<PhysicsWorlds2D>();
         let w = worlds.get(World2DId(0)).unwrap();
-        let body = w.rigid_body_set.get(w.lookup_body(child).unwrap()).unwrap();
-        crate::conversions::pos_angle_from_pose(body.position()).0
+        w.body_pose(child).unwrap().0
     };
     assert!(
         (cg.position - body_pos).length() < 1e-4,
@@ -899,8 +908,8 @@ fn despawn_cleans_up_rapier_handles() {
     let w = app.world.resource::<PhysicsWorlds2D>();
     let w0 = w.get(World2DId(0)).unwrap();
     assert_eq!(w0.body_count(), 1);
-    assert!(w0.lookup_body(e1).is_none());
-    assert!(w0.lookup_body(e3).is_none());
+    assert!(!w0.has_body(e1));
+    assert!(!w0.has_body(e3));
 }
 
 // -------------------------------------------------------------------
@@ -1154,8 +1163,7 @@ fn body_migrates_between_worlds() {
         .resource::<PhysicsWorlds2D>()
         .get(World2DId(0))
         .unwrap()
-        .lookup_body(e)
-        .is_some());
+        .has_body(e));
 
     // Migrate to world 1.
     app.world.get_component_mut::<Rigidbody2D>(e).unwrap().world = World2DId(1);
@@ -1163,13 +1171,11 @@ fn body_migrates_between_worlds() {
 
     let pw = app.world.resource::<PhysicsWorlds2D>();
     assert!(
-        pw.get(World2DId(0)).unwrap().lookup_body(e).is_none(),
+        !pw.get(World2DId(0)).unwrap().has_body(e),
         "body must not remain in old world after migration"
     );
     assert!(
-        pw.get(World2DId(1))
-            .map(|w| w.lookup_body(e).is_some())
-            .unwrap_or(false),
+        pw.get(World2DId(1)).map(|w| w.has_body(e)).unwrap_or(false),
         "body must be present in new world"
     );
 }
@@ -1248,7 +1254,7 @@ fn physics_step_does_not_see_in_frame_spawns() {
         .expect("spawn_once must have reserved an entity by tick 1");
     let pw = app.world.resource::<PhysicsWorlds2D>();
     assert!(
-        pw.get(World2DId(0)).unwrap().lookup_body(e).is_none(),
+        !pw.get(World2DId(0)).unwrap().has_body(e),
         "physics_step should not see in-frame spawns; rapier body should be absent after tick 1"
     );
 
@@ -1257,7 +1263,7 @@ fn physics_step_does_not_see_in_frame_spawns() {
     app.update();
     let pw = app.world.resource::<PhysicsWorlds2D>();
     assert!(
-        pw.get(World2DId(0)).unwrap().lookup_body(e).is_some(),
+        pw.get(World2DId(0)).unwrap().has_body(e),
         "rapier body should exist after tick 2 (sync caught up post-flush)"
     );
 }
@@ -1512,7 +1518,7 @@ fn trigger_enter_event_fires_when_overlap_starts() {
     app.world.insert(sensor, Collider2D::circle(1.0));
     app.world.insert(
         sensor,
-        crate::components::ColliderProps2D {
+        acacia_physics2d::components::ColliderProps2D {
             is_trigger: true,
             ..Default::default()
         },
@@ -1674,7 +1680,7 @@ fn trigger_on_disabled_pair_does_not_fire() {
     app.world.insert(sensor, Collider2D::circle(1.0));
     app.world.insert(
         sensor,
-        crate::components::ColliderProps2D {
+        acacia_physics2d::components::ColliderProps2D {
             is_trigger: true,
             ..Default::default()
         },
@@ -2018,7 +2024,7 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
     app.world.insert(sensor, Collider2D::circle(1.0));
     app.world.insert(
         sensor,
-        crate::components::ColliderProps2D {
+        acacia_physics2d::components::ColliderProps2D {
             is_trigger: true,
             ..Default::default()
         },
@@ -2031,7 +2037,7 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
         World2DId(0),
         Vec2::ZERO,
         PhysicsQuery2D {
-            trigger_mode: crate::queries::QueryTriggerMode2D::Ignore,
+            trigger_mode: acacia_physics2d::queries::QueryTriggerMode2D::Ignore,
             ..Default::default()
         },
     );
@@ -2044,7 +2050,7 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
         World2DId(0),
         Vec2::ZERO,
         PhysicsQuery2D {
-            trigger_mode: crate::queries::QueryTriggerMode2D::Collide,
+            trigger_mode: acacia_physics2d::queries::QueryTriggerMode2D::Collide,
             ..Default::default()
         },
     );
@@ -2331,8 +2337,8 @@ fn absent_bridge_keeps_default_all_collide_2d() {
 
 #[test]
 fn exclusive_simulate_applies_authored_matrix_2d() {
-    use crate::resources::SimulationMode;
     use acacia_ecs::tags::CollisionMatrices;
+    use acacia_physics2d::resources::SimulationMode;
 
     let mut app = make_app();
     app.world.resource_mut::<Physics2DConfig>().simulation_mode = SimulationMode::Script;

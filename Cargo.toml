@@ -70,6 +70,7 @@ members = [
     "crates/acacia-api-desc",
     "crates/acacia-render2d",
     "crates/acacia-physics2d",
+    "crates/acacia-physics2d-rapier",
     "crates/acacia-tilemap",
     "crates/acacia-light2d",
     "crates/acacia-collections",
@@ -186,6 +187,8 @@ opt-level = 3
 [profile.dev.package.rapier2d]
 opt-level = 3
 [profile.dev.package.acacia-physics2d]
+opt-level = 3
+[profile.dev.package.acacia-physics2d-rapier]
 opt-level = 3
 [profile.dev.package.acacia-render2d]
 opt-level = 3

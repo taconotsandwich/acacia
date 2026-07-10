@@ -32,6 +32,7 @@ wgpu.workspace = true
 
 [dev-dependencies]
 acacia-import = { path = "../acacia-import" }
+acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
 image.workspace = true
 naga = { version = "=28.0.0", features = ["wgsl-in"] }
 proptest.workspace = true

@@ -10,8 +10,10 @@
 //! the resolve helpers below for the priority-driven combine rule.
 //!
 //! Combine-rule divergence from 3D: 2D wires `CombineMode2D` into rapier's
-//! native `CoefficientCombineRule` (via `build_rapier_collider` in
-//! `resources/world.rs`), which honors the data field per-contact. 3D
+//! native `CoefficientCombineRule` (via the backend crate's `combine_rule_2d`
+//! free function, called from `build_rapier_collider`), which honors the data
+//! field per-contact. The rapier mapping itself lives in the backend crate
+//! (`acacia-physics2d-rapier`) so this API crate stays rapier-free. 3D
 //! currently exposes equivalent fields and `resolve_*` helpers but does not
 //! call them at collider-build time — 3D will converge to this pattern in a
 //! follow-up branch (out of scope for `feature/physics-2d-material`).
@@ -103,17 +105,6 @@ impl PhysicsMaterial2D {
     }
 }
 
-impl From<CombineMode2D> for rapier2d::dynamics::CoefficientCombineRule {
-    fn from(mode: CombineMode2D) -> Self {
-        match mode {
-            CombineMode2D::Average => Self::Average,
-            CombineMode2D::Minimum => Self::Min,
-            CombineMode2D::Maximum => Self::Max,
-            CombineMode2D::Multiply => Self::Multiply,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,18 +173,5 @@ mod tests {
         let json = serde_json::to_string(&mat).unwrap();
         let deserialized: PhysicsMaterial2D = serde_json::from_str(&json).unwrap();
         assert_eq!(mat, deserialized);
-    }
-
-    #[test]
-    fn combine_mode_into_rapier() {
-        use rapier2d::dynamics::CoefficientCombineRule;
-        let avg: CoefficientCombineRule = CombineMode2D::Average.into();
-        let min: CoefficientCombineRule = CombineMode2D::Minimum.into();
-        let max: CoefficientCombineRule = CombineMode2D::Maximum.into();
-        let mul: CoefficientCombineRule = CombineMode2D::Multiply.into();
-        assert_eq!(avg, CoefficientCombineRule::Average);
-        assert_eq!(min, CoefficientCombineRule::Min);
-        assert_eq!(max, CoefficientCombineRule::Max);
-        assert_eq!(mul, CoefficientCombineRule::Multiply);
     }
 }

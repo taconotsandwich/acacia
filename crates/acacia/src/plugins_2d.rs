@@ -37,7 +37,7 @@ pub struct Plugins2D;
 impl PluginGroup for Plugins2D {
     fn build(self, app: &mut App) {
         app.add_plugin(acacia_render2d::SpritePlugin);
-        app.add_plugin(acacia_physics2d::Physics2DPlugin);
+        app.add_plugin(acacia_physics2d_rapier::Physics2DPlugin);
         app.add_plugin(acacia_tilemap::TilemapPlugin);
         app.add_plugin(acacia_tilemap::TilemapRenderPrepPlugin);
         app.add_plugin(acacia_render2d::SpriteRenderPrepPlugin);

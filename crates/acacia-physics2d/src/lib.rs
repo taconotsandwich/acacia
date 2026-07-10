@@ -13,17 +13,17 @@
 //! `CollisionMatrix2D` resource.
 
 pub mod app_ext;
+pub mod backend;
 pub mod components;
-pub(crate) mod conversions;
 pub mod events;
 pub mod layers;
 pub mod node_descriptors;
-pub mod plugin;
 pub mod queries;
 pub mod resources;
 pub mod systems;
 
 pub use app_ext::{App2DPhysicsExt, App2DQueriesExt};
+pub use backend::PhysicsBackend2D;
 pub use components::{
     BodyType, CharacterController2D, CharacterShape2D, Collider2D, ColliderProps2D,
     CollisionFlags2D, CombineMode2D, ForceMode2D, Interpolation2D, Joint2D, JointMotor2D,
@@ -39,10 +39,10 @@ pub use node_descriptors::{
     register_collider_props_descriptor_2d, register_layers2d_descriptor_2d,
     register_rigidbody_descriptor_2d,
 };
-pub use plugin::{Physics2DPlugin, Physics2DPluginError};
 pub use queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
 pub use resources::{
-    ForceBuffer2D, ForceEntry2D, Physics2DConfig, PhysicsWorld2D, PhysicsWorlds2D, SimulationMode,
+    ForceBuffer2D, ForceEntry2D, Physics2DConfig, PhysicsBackend2DFactory, PhysicsWorld2D,
+    PhysicsWorlds2D, SimulationMode,
 };
 pub use systems::{
     character_move_2d, joint_break_check_2d, joint_sync_2d, physics_cleanup_2d,

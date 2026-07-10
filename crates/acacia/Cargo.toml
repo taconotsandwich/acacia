@@ -15,6 +15,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-physics3d = { path = "../acacia-physics3d" }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
 acacia-physics2d = { path = "../acacia-physics2d" }
+acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
 acacia-render = { path = "../acacia-render" }
 acacia-render2d = { path = "../acacia-render2d" }
 acacia-tilemap = { path = "../acacia-tilemap" }

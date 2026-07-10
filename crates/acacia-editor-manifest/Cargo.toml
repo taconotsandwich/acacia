@@ -57,6 +57,7 @@ editor-package-acacia-video = [
 ]
 editor-package-acacia-physics2d = [
     "dep:acacia-physics2d",
+    "dep:acacia-physics2d-rapier",
     "acacia-tilemap?/physics-2d",
     "acacia-vfx?/physics-2d",
 ]
@@ -117,6 +118,7 @@ acacia-node = { path = "../acacia-node" }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }

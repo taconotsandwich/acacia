@@ -1501,7 +1501,14 @@ mod tests {
         world.register_component::<Joint2D>("Joint2D");
         world.register_component::<CharacterController2D>("CharacterController2D");
         world.insert_resource(ForceBuffer2D::default());
-        world.insert_resource(PhysicsWorlds2D::default());
+        world.insert_resource(PhysicsWorlds2D::from_backend_factory(
+            std::sync::Arc::new(
+                |_gravity: Vec2| -> Box<dyn acacia_physics2d::PhysicsBackend2D> {
+                    Box::new(acacia_physics2d_rapier::RapierBackend2D::new())
+                },
+            ),
+            Vec2::new(0.0, -9.81),
+        ));
         world.insert_resource(CollisionMatrix2D::default());
         world.insert_resource(Physics2DConfig::default());
         world

@@ -16,9 +16,10 @@ use acacia_physics2d::{
     BodyType, CharacterController2D, CharacterMotionBuffer2D, CharacterShape2D, Collider2D,
     ColliderProps2D, CollisionEvent2D, CollisionEventKind2D, CollisionMatrix2D, CombineMode2D,
     ForceBuffer2D, ForceMode2D, Interpolation2D, Joint2D, JointBreakEvent2D, JointType2D, Layers2D,
-    Physics2DPlugin, PhysicsMaterial2D, PhysicsWorlds2D, PrevGlobalTransform2D, Rigidbody2D,
-    TriggerEvent2D, TriggerEventKind2D, World2DId,
+    PhysicsMaterial2D, PhysicsWorlds2D, PrevGlobalTransform2D, Rigidbody2D, TriggerEvent2D,
+    TriggerEventKind2D, World2DId,
 };
+use acacia_physics2d_rapier::{Physics2DPlugin, RapierBackend2D};
 use glam::Vec2;
 
 // -------------------------------------------------------------------------
@@ -493,10 +494,10 @@ fn multi_world_bodies_are_isolated() {
     let pw = app.world.resource::<PhysicsWorlds2D>();
     let w0 = pw.get(World2DId(0)).unwrap();
     let w1 = pw.get(World2DId(1)).unwrap();
-    assert!(w0.lookup_body(e0).is_some());
-    assert!(w0.lookup_body(e1).is_none());
-    assert!(w1.lookup_body(e1).is_some());
-    assert!(w1.lookup_body(e0).is_none());
+    assert!(w0.has_body(e0));
+    assert!(!w0.has_body(e1));
+    assert!(w1.has_body(e1));
+    assert!(!w1.has_body(e0));
 }
 
 // -------------------------------------------------------------------------
@@ -1172,26 +1173,11 @@ fn compound_collider_two_children_form_one_body() {
     // one dynamic body for the compound parent (floor body is static-fixed).
     let pw = app.world.resource::<PhysicsWorlds2D>();
     let w = pw.get(World2DId(0)).unwrap();
-    assert!(
-        w.lookup_collider(child_a).is_some(),
-        "child_a needs a rapier collider"
-    );
-    assert!(
-        w.lookup_collider(child_b).is_some(),
-        "child_b needs a rapier collider"
-    );
-    assert!(
-        w.lookup_body(parent).is_some(),
-        "parent must have a rapier body"
-    );
-    assert!(
-        w.lookup_body(child_a).is_none(),
-        "child_a must not be a body owner"
-    );
-    assert!(
-        w.lookup_body(child_b).is_none(),
-        "child_b must not be a body owner"
-    );
+    assert!(w.has_collider(child_a), "child_a needs a rapier collider");
+    assert!(w.has_collider(child_b), "child_b needs a rapier collider");
+    assert!(w.has_body(parent), "parent must have a rapier body");
+    assert!(!w.has_body(child_a), "child_a must not be a body owner");
+    assert!(!w.has_body(child_b), "child_b must not be a body owner");
 }
 
 // -------------------------------------------------------------------------
@@ -1251,7 +1237,7 @@ fn compound_collider_rotates_with_parent_body() {
         let pw = app.world.resource::<PhysicsWorlds2D>();
         let w = pw.get(World2DId(0)).unwrap();
         assert!(
-            w.lookup_collider(child).is_some(),
+            w.has_collider(child),
             "child must have a rapier collider after first sync"
         );
     }
@@ -1273,7 +1259,11 @@ fn compound_collider_rotates_with_parent_body() {
 
     let pw = app.world.resource::<PhysicsWorlds2D>();
     let w = pw.get(World2DId(0)).unwrap();
-    let parent_body = w.get_body(parent).expect("parent body still alive");
+    let backend = w
+        .backend_as_any()
+        .downcast_ref::<RapierBackend2D>()
+        .expect("rapier backend");
+    let parent_body = backend.get_body(parent).expect("parent body still alive");
     let parent_angle = parent_body.rotation().angle();
     let parent_translation = parent_body.translation();
     // Sanity: the body rotated by approximately the expected amount.
@@ -1286,7 +1276,7 @@ fn compound_collider_rotates_with_parent_body() {
     // Child collider world position via rapier (`Collider::translation()` is
     // world-space for parented colliders).
     let child_world_pos = {
-        let col = w
+        let col = backend
             .get_collider(child)
             .expect("child collider entity resolves");
         col.translation()

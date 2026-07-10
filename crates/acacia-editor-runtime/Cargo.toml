@@ -84,6 +84,7 @@ editor-package-acacia-physics2d = [
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
     "dep:acacia-physics2d",
+    "dep:acacia-physics2d-rapier",
     "acacia-animation?/physics",
     "acacia-runtime/acacia-physics2d",
     "acacia-tilemap?/physics-2d",
@@ -167,6 +168,7 @@ acacia-node = { path = "../acacia-node" }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-runtime = { path = "../acacia-runtime", default-features = false }
