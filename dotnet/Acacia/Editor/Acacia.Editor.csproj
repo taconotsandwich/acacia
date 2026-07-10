@@ -24,10 +24,8 @@
     <Compile Remove="EditorPluginBootstrap.cs" />
     <Compile Remove="ManagedAssetExtensions.cs" />
     <Compile Remove="ManagedEditorDeclarations.cs" />
-    <Compile Remove="ManagedEditorUiHost.cs" />
     <Compile Remove="ManagedEditorWindowHost.cs" />
     <Compile Remove="NativeEditorHost.cs" />
-    <Compile Remove="UI.cs" />
     <Compile Remove="Undo.cs" />
     <Compile Remove="Viewports.cs" />
     <Compile Remove="Windows.cs" />

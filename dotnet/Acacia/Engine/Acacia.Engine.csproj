@@ -58,10 +58,8 @@
     <Compile Remove="SchemeChangedDispatcher.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))">
-    <Compile Remove="UI.cs" />
     <Compile Remove="UICanvas.cs" />
     <Compile Remove="UIWorldPlacement.cs" />
-    <Compile Remove="UI/**/*.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO'))">
     <Compile Remove="Audio.cs" />

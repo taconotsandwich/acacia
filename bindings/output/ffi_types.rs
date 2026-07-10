@@ -725,19 +725,6 @@ pub struct FfiFfiUiCanvas {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiFfiUiEvent {
-    pub event_type: u8,
-    pub canvas_entity: u64,
-    pub element_handle: u64,
-    pub x: f32,
-    pub y: f32,
-    pub dx: f32,
-    pub dy: f32,
-    pub button: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiVideoPlayer {
     pub time: f64,
     pub length: f64,

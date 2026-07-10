@@ -435,15 +435,6 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, world_size_y) == 80);
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, depth_test) == 84);
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, face_camera) == 85);
-    assert!(std::mem::size_of::<FfiFfiUiEvent>() == 48);
-    assert!(std::mem::offset_of!(FfiFfiUiEvent, event_type) == 0);
-    assert!(std::mem::offset_of!(FfiFfiUiEvent, canvas_entity) == 8);
-    assert!(std::mem::offset_of!(FfiFfiUiEvent, element_handle) == 16);
-    assert!(std::mem::offset_of!(FfiFfiUiEvent, x) == 24);
-    assert!(std::mem::offset_of!(FfiFfiUiEvent, y) == 28);
-    assert!(std::mem::offset_of!(FfiFfiUiEvent, dx) == 32);
-    assert!(std::mem::offset_of!(FfiFfiUiEvent, dy) == 36);
-    assert!(std::mem::offset_of!(FfiFfiUiEvent, button) == 40);
     assert!(std::mem::size_of::<FfiVideoPlayer>() == 56);
     assert!(std::mem::offset_of!(FfiVideoPlayer, time) == 0);
     assert!(std::mem::offset_of!(FfiVideoPlayer, length) == 8);

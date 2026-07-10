@@ -462,9 +462,6 @@ public static class ScriptBridge
 
     public static void InvokeSwapEvents()
     {
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-        UI.DispatchEventsToEventBus();
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
         ParticleEventDispatcher.DrainAndDispatch();
 #endif

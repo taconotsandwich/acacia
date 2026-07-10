@@ -12,14 +12,11 @@ using Acacia.Editor.Packages;
 using Acacia.Editor.Persistence;
 using Acacia.Editor.Reflection;
 using Acacia.Editor.World;
-using Acacia.Editor.UI;
 using Acacia.Editor.Undo;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Engine.Persistence;
-using Acacia.UI;
-using Acacia.UI.Controls;
 using Xunit;
 using EditorLauncher = Acacia.Editor.Launcher.Launcher;
 
@@ -1095,9 +1092,8 @@ public sealed class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void EditorSurface_IncludesUiAndBuildLayers()
+    public void EditorSurface_IncludesBuildLayer()
     {
-        Assert.Throws<EditorBridgeUnavailableException>(() => EditorPanels.OpenPanels);
         Assert.Throws<EditorBridgeUnavailableException>(() => BuildPipeline.GetProfiles());
     }
 
@@ -1114,206 +1110,6 @@ public sealed class EditorApiSurfaceTests
     {
         Assert.True(BuildOptions.Default.WaitForCompletion);
         Assert.True(new BuildOptions().WaitForCompletion);
-    }
-
-    [Fact]
-    public void SharedUiApi_ExposesRetainedDocumentAndPanelModel()
-    {
-        var document = new UiDocument();
-        var panel = new UiPanel { Document = document };
-        var button = new Button { Name = "save", Text = "Save" };
-        document.Root.Add(button);
-
-        Assert.Same(document.Root, panel.Root);
-        Assert.Same(button, panel.Q<Button>("save"));
-        Assert.Same(button, document.Root.Query<Button>("#save"));
-        Assert.Equal("Save", button.Text);
-    }
-
-    [Fact]
-    public void PublicEditorUiApiSurface_IsFrozen()
-    {
-        var publicTypes = typeof(EditorPanels).Assembly.GetTypes()
-            .Where(type => type.IsPublic
-                && type.Namespace == "Acacia.Editor.UI")
-            .Select(type => type.FullName!)
-            .OrderBy(name => name, StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.Equal(
-            new[]
-            {
-                "Acacia.Editor.UI.EditorPanelDescriptor",
-                "Acacia.Editor.UI.EditorPanelDock",
-                "Acacia.Editor.UI.EditorPanels",
-                "Acacia.Editor.UI.EditorTheme",
-                "Acacia.Editor.UI.UiDocumentChangeEvent",
-            },
-            publicTypes);
-
-        AssertStaticSurface(
-            typeof(EditorPanels),
-            properties: new[] { "OpenPanels" },
-            methods: new[] { "Open", "OpenDocument", "ParseDocument", "Register" },
-            events: new[] { "Changed" });
-        AssertStaticSurface(
-            typeof(EditorTheme),
-            properties: new[] { "ActiveStyleSheet" },
-            methods: new[] { "GetVariable", "SetVariable" },
-            events: Array.Empty<string>());
-    }
-
-    [Fact]
-    public void NativeEditorHost_BacksManagedEditorPanelsAndTheme()
-    {
-        var transport = new RecordingTransport();
-        var host = new NativeEditorHost(transport);
-        var changedNames = new List<string>();
-        void OnChanged(UiDocumentChangeEvent changed) => changedNames.Add(changed.Name);
-
-        EditorPanels.Changed += OnChanged;
-        try
-        {
-            using (EditorApi.InstallBridge(new EditorHostBridge(host)))
-            {
-                EditorPanels.Register(
-                    new EditorPanelDescriptor("sample", "Sample", EditorPanelDock.Left),
-                    () =>
-                    {
-                        var document = UiDocument.Parse("<Panel><Button name=\"save\" text=\"Save\" /></Panel>");
-                        return new UiPanel { Document = document };
-                    });
-
-                var opened = EditorPanels.Open("sample");
-                var reopened = EditorPanels.Open("sample");
-
-                Assert.Same(opened, reopened);
-                Assert.Equal("Save", opened.Q<Button>("save").Text);
-                Assert.Same(opened, Assert.Single(EditorPanels.OpenPanels));
-
-                var parsed = EditorPanels.ParseDocument("<Panel><Label name=\"title\">Hello</Label></Panel>", "inspector");
-                Assert.Equal("Hello", parsed.Q<Label>("title").Text);
-
-                EditorTheme.SetVariable("--accent", "#f00");
-                Assert.Equal("#f00", EditorTheme.GetVariable("--accent"));
-                Assert.Contains("--accent: #f00", EditorTheme.ActiveStyleSheet.Content);
-
-                EditorTheme.ActiveStyleSheet = StyleSheet.Parse(":root { --accent: #0f0; }");
-                Assert.Equal("#0f0", EditorTheme.GetVariable("--accent"));
-            }
-        }
-        finally
-        {
-            EditorPanels.Changed -= OnChanged;
-        }
-
-        Assert.Contains("sample", changedNames);
-        Assert.Contains("inspector", changedNames);
-        Assert.Empty(transport.RequestJsons);
-    }
-
-    [Fact]
-    public void NativeEditorHost_OpenDocumentLoadsHtmlAndRelativeStylesheet()
-    {
-        var directory = Path.Combine(Path.GetTempPath(), $"acacia-editor-ui-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        try
-        {
-            File.WriteAllText(Path.Combine(directory, "theme.css"), "Button { color: #f00; }");
-            var documentPath = Path.Combine(directory, "tool.html");
-            File.WriteAllText(
-                documentPath,
-                """
-                <html>
-                  <head><link rel="stylesheet" href="theme.css" /></head>
-                  <body><Panel><Button name="save" text="Save" /></Panel></body>
-                </html>
-                """);
-
-            var transport = new RecordingTransport();
-            var host = new NativeEditorHost(transport);
-            UiDocumentChangeEvent? changed = null;
-            void OnChanged(UiDocumentChangeEvent change) => changed = change;
-
-            EditorPanels.Changed += OnChanged;
-            try
-            {
-                using (EditorApi.InstallBridge(new EditorHostBridge(host)))
-                {
-                    var panel = EditorPanels.OpenDocument(documentPath);
-
-                    Assert.Equal(documentPath, panel.Document.SourcePath);
-                    Assert.Equal("Save", panel.Q<Button>("save").Text);
-                    Assert.Equal("#f00", panel.Q<Button>("save").Style.Color);
-                    Assert.Same(panel, Assert.Single(EditorPanels.OpenPanels));
-                    Assert.NotNull(changed);
-                    Assert.Same(panel.Document, changed.Document);
-                    Assert.Equal(documentPath, changed.Name);
-                }
-            }
-            finally
-            {
-                EditorPanels.Changed -= OnChanged;
-            }
-
-            Assert.Empty(transport.RequestJsons);
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
-    }
-
-    [Fact]
-    public void NativeEditorHost_ReportsDuplicateManagedUiRegistrations()
-    {
-        var transport = new RecordingTransport();
-        var host = new NativeEditorHost(transport);
-        var descriptor = new EditorPanelDescriptor("sample", "Sample", EditorPanelDock.Left);
-
-        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
-        {
-            EditorPanels.Register(descriptor, () => new UiPanel());
-            var exception = Assert.Throws<ArgumentException>(
-                () => EditorPanels.Register(descriptor, () => new UiPanel()));
-
-            Assert.Contains("already registered", exception.Message);
-            Assert.Contains("sample", exception.Message);
-        }
-    }
-
-    [Fact]
-    public void NativeEditorHost_BacksManagedEditorWindowsAndMountsRoot()
-    {
-        var transport = new RecordingTransport();
-        var host = new NativeEditorHost(transport);
-        var window = new MountedWindow();
-
-        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
-        {
-            EditorWindowRegistry.Register(
-                new EditorWindowDescriptor("mounted", "Mounted", "Tests", DockArea.Left),
-                () => window);
-
-            Assert.Equal("mounted", Assert.Single(EditorWindowRegistry.GetRegisteredWindows()).Id);
-
-            EditorWindowRegistry.Open("mounted");
-
-            Assert.True(window.EnabledCalled);
-            Assert.True(window.CreatedCalled);
-            Assert.True(window.Child.IsAttached);
-            Assert.Same(window.Panel, window.Child.Panel);
-            Assert.Equal(new[] { "mounted" }, EditorWindowRegistry.GetOpenWindows());
-
-            EditorWindowRegistry.Close("mounted");
-
-            Assert.True(window.DisabledCalled);
-            Assert.False(window.Root.IsAttached);
-            Assert.False(window.Child.IsAttached);
-            Assert.Empty(EditorWindowRegistry.GetOpenWindows());
-        }
-
-        Assert.Empty(transport.RequestJsons);
     }
 
     [Fact]
@@ -1436,7 +1232,6 @@ public sealed class EditorApiSurfaceTests
     {
         StartupPlugin.Reset();
         SampleInspectorEditor.Reset();
-        TestOverlay.Reset();
         TestGizmo.Reset();
         SampleBuildProcessor.Reset();
 
@@ -1479,9 +1274,6 @@ public sealed class EditorApiSurfaceTests
                 null,
                 Vector2.Zero,
                 IsHotControl: false);
-            var overlay = EditorOverlayRegistry.CreateOverlay(StartupPlugin.OverlayId, gui);
-            Assert.NotNull(overlay);
-            Assert.Equal(1, TestOverlay.Created);
 
             EditorGizmos.InvokeWorldGUI(StartupPlugin.ComponentType, gui);
             EditorGizmos.InvokeDrawGizmos(StartupPlugin.ComponentType, new Viewport(new ViewportId("test-viewport")));
@@ -1693,37 +1485,8 @@ public sealed class EditorApiSurfaceTests
         }
     }
 
-    private static void AssertStaticSurface(
-        Type type,
-        IReadOnlyList<string> properties,
-        IReadOnlyList<string> methods,
-        IReadOnlyList<string> events)
-    {
-        Assert.Equal(
-            properties,
-            type.GetProperties(BindingFlags.Public | BindingFlags.Static)
-                .Select(property => property.Name)
-                .OrderBy(name => name, StringComparer.Ordinal)
-                .ToArray());
-        Assert.Equal(
-            methods,
-            type.GetMethods(BindingFlags.Public | BindingFlags.Static)
-                .Where(method => !method.IsSpecialName)
-                .Select(method => method.Name)
-                .OrderBy(name => name, StringComparer.Ordinal)
-                .ToArray());
-        Assert.Equal(
-            events,
-            type.GetEvents(BindingFlags.Public | BindingFlags.Static)
-                .Select(eventInfo => eventInfo.Name)
-                .OrderBy(name => name, StringComparer.Ordinal)
-                .ToArray());
-    }
-
     private sealed class MountedWindow : EditorWindow
     {
-        public Button Child { get; } = new() { Name = "run" };
-
         public bool EnabledCalled { get; private set; }
 
         public bool CreatedCalled { get; private set; }
@@ -1738,7 +1501,6 @@ public sealed class EditorApiSurfaceTests
         public override void CreateGUI()
         {
             CreatedCalled = true;
-            Root.Add(Child);
         }
 
         public override void OnDisable()
@@ -1770,15 +1532,6 @@ public sealed class EditorApiSurfaceTests
 
     private sealed class TestOverlay : EditorOverlay
     {
-        public static int Created { get; private set; }
-
-        public static void Reset() => Created = 0;
-
-        public override VisualElement CreateOverlay(WorldGuiContext context)
-        {
-            Created++;
-            return new();
-        }
     }
 
     private sealed class TestGizmo : EditorGizmo

@@ -705,17 +705,6 @@ typedef struct acacia_ffi_ui_canvas {
     uint8_t face_camera;
 } acacia_ffi_ui_canvas;
 
-typedef struct acacia_ffi_ui_event {
-    uint8_t event_type;
-    uint64_t canvas_entity;
-    uint64_t element_handle;
-    float x;
-    float y;
-    float dx;
-    float dy;
-    uint8_t button;
-} acacia_ffi_ui_event;
-
 typedef struct acacia_video_player {
     double time;
     double length;
@@ -1592,24 +1581,6 @@ acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canv
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
-acacia_status_code acacia_ui_canvas_set_markup(acacia_entity entity, const uint8_t* markup_ptr, int32_t markup_len);
-acacia_status_code acacia_ui_query(acacia_entity entity, const uint8_t* selector_ptr, int32_t selector_len, uint64_t* out_handle);
-acacia_status_code acacia_ui_query_on(acacia_entity canvas_entity, const uint8_t* selector_ptr, int32_t selector_len, uint64_t* out_handle);
-acacia_status_code acacia_ui_hit_test(acacia_entity canvas_entity, float x, float y, uint64_t* out_handle);
-acacia_status_code acacia_ui_hit_test_window(acacia_entity canvas_entity, float x, float y, uint64_t* out_handle);
-acacia_status_code acacia_ui_element_get_text(uint64_t element_handle, const uint8_t** out_ptr, int32_t* out_len);
-acacia_status_code acacia_ui_element_set_text(uint64_t element_handle, const uint8_t* text_ptr, int32_t text_len);
-acacia_status_code acacia_ui_element_set_attribute(uint64_t element_handle, const uint8_t* name_ptr, int32_t name_len, const uint8_t* value_ptr, int32_t value_len);
-acacia_status_code acacia_ui_element_get_attribute(uint64_t element_handle, const uint8_t* name_ptr, int32_t name_len, const uint8_t** out_ptr, int32_t* out_len);
-acacia_status_code acacia_ui_element_get_parent(uint64_t element_handle, uint64_t* out_handle);
-acacia_status_code acacia_ui_element_set_style(uint64_t element_handle, const uint8_t* property_ptr, int32_t property_len, const uint8_t* value_ptr, int32_t value_len);
-acacia_status_code acacia_ui_element_get_style(uint64_t element_handle, const uint8_t* property_ptr, int32_t property_len, const uint8_t** out_ptr, int32_t* out_len);
-acacia_status_code acacia_ui_element_add_class(uint64_t element_handle, const uint8_t* class_ptr, int32_t class_len);
-acacia_status_code acacia_ui_element_remove_class(uint64_t element_handle, const uint8_t* class_ptr, int32_t class_len);
-acacia_status_code acacia_ui_element_has_class(uint64_t element_handle, const uint8_t* class_ptr, int32_t class_len, uint8_t* out_result);
-acacia_status_code acacia_ui_element_get_pseudo_state(uint64_t element_handle, uint8_t* out_state);
-int32_t acacia_ui_events_read(acacia_ffi_ui_event* out_events, int32_t out_capacity);
-acacia_status_code acacia_ui_free_string(const uint8_t* ptr, int32_t len);
 acacia_status_code acacia_video_player_get(acacia_entity entity, acacia_video_player* out);
 acacia_status_code acacia_video_player_set(acacia_entity entity, const acacia_video_player* data);
 acacia_status_code acacia_video_player_set_clip(acacia_entity entity, uint64_t asset_handle);

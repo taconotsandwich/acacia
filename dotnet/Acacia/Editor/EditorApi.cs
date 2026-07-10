@@ -198,7 +198,6 @@ public enum EditorEventKind
     PlayModeChanged,
     WindowChanged,
     LayoutChanged,
-    UiDocumentChanged,
     BuildChanged,
     ConsoleChanged,
     ProfilerChanged,

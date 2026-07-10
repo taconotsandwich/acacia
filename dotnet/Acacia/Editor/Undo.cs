@@ -2,7 +2,6 @@ using Acacia.Editor.Assets;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.World;
 using Acacia.Engine;
-using Acacia.UI;
 
 namespace Acacia.Editor.Undo;
 
@@ -27,11 +26,6 @@ public enum EditorOperationKind
     CreateFolder,
     DeleteFolder,
     SetAssetLabels,
-    SetUiText,
-    SetUiAttribute,
-    SetUiStyle,
-    AddUiClass,
-    RemoveUiClass,
     Custom,
 }
 
@@ -201,51 +195,6 @@ public sealed record SetAssetLabelsOperation(
     IReadOnlyList<string> NewLabels) : EditorOperation(Label)
 {
     public override EditorOperationKind Kind => EditorOperationKind.SetAssetLabels;
-}
-
-public sealed record SetUiTextOperation(
-    string Label,
-    VisualElement Element,
-    string PreviousText,
-    string NewText) : EditorOperation(Label)
-{
-    public override EditorOperationKind Kind => EditorOperationKind.SetUiText;
-}
-
-public sealed record SetUiAttributeOperation(
-    string Label,
-    VisualElement Element,
-    string Name,
-    string? PreviousValue,
-    string? NewValue) : EditorOperation(Label)
-{
-    public override EditorOperationKind Kind => EditorOperationKind.SetUiAttribute;
-}
-
-public sealed record SetUiStyleOperation(
-    string Label,
-    VisualElement Element,
-    string Property,
-    string? PreviousValue,
-    string? NewValue) : EditorOperation(Label)
-{
-    public override EditorOperationKind Kind => EditorOperationKind.SetUiStyle;
-}
-
-public sealed record AddUiClassOperation(
-    string Label,
-    VisualElement Element,
-    string ClassName) : EditorOperation(Label)
-{
-    public override EditorOperationKind Kind => EditorOperationKind.AddUiClass;
-}
-
-public sealed record RemoveUiClassOperation(
-    string Label,
-    VisualElement Element,
-    string ClassName) : EditorOperation(Label)
-{
-    public override EditorOperationKind Kind => EditorOperationKind.RemoveUiClass;
 }
 
 public sealed record CustomEditorOperation(
