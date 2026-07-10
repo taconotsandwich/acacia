@@ -14,6 +14,8 @@ use acacia_project::scaffold::PackageScaffoldOptions;
 use serde::{Deserialize, Serialize};
 
 #[cfg(target_os = "macos")]
+use objc2_app_kit::NSRunningApplication;
+#[cfg(target_os = "macos")]
 use objc2_foundation::{NSBundle, NSFileManager, NSURL};
 
 #[derive(Debug, thiserror::Error)]
@@ -783,8 +785,14 @@ pub fn resolve_editor_executable() -> Result<PathBuf, LauncherError> {
 
     #[cfg(target_os = "macos")]
     let bundle_path = {
-        let bundle_path = PathBuf::from(NSBundle::mainBundle().bundlePath().to_string());
-        Some(bundle_path)
+        NSRunningApplication::currentApplication()
+            .bundleURL()
+            .and_then(|url| url.to_file_path())
+            .or_else(|| {
+                Some(PathBuf::from(
+                    NSBundle::mainBundle().bundlePath().to_string(),
+                ))
+            })
     };
     #[cfg(not(target_os = "macos"))]
     let bundle_path: Option<PathBuf> = None;
@@ -803,12 +811,12 @@ fn resolve_editor_executable_from_launch_paths(
     bundle_path: Option<&Path>,
     current_executable: &Path,
 ) -> Result<PathBuf, LauncherError> {
+    if let Some(editor) = bundle_path.and_then(resolve_editor_executable_from_bundle_path) {
+        return Ok(editor);
+    }
     if let Some(editor) =
         invoked_executable.and_then(|path| resolve_editor_executable_from_launcher_path(path).ok())
     {
-        return Ok(editor);
-    }
-    if let Some(editor) = bundle_path.and_then(resolve_editor_executable_from_bundle_path) {
         return Ok(editor);
     }
     resolve_editor_executable_from_launcher_path(current_executable)
@@ -1435,10 +1443,8 @@ mod tests {
     fn resolve_editor_executable_uses_app_bundle_when_current_exe_follows_symlink() {
         let temp = tempfile::tempdir().unwrap();
         let app_dir = temp.path().join("acacia.app");
-        let invoked_launcher = app_dir.join("Contents/MacOS/acacia");
         let editor = app_dir.join("Contents/MacOS/acacia-editor-shell");
         fs::create_dir_all(editor.parent().unwrap()).unwrap();
-        fs::write(&invoked_launcher, b"").unwrap();
         fs::write(&editor, b"").unwrap();
 
         let canonical_dir = temp.path().join("target/debug");
@@ -1450,7 +1456,7 @@ mod tests {
 
         assert_eq!(
             resolve_editor_executable_from_launch_paths(
-                Some(&invoked_launcher),
+                Some(&canonical_launcher),
                 Some(&app_dir),
                 &canonical_launcher,
             )
