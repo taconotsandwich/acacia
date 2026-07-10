@@ -14,7 +14,7 @@ use acacia_project::scaffold::PackageScaffoldOptions;
 use serde::{Deserialize, Serialize};
 
 #[cfg(target_os = "macos")]
-use objc2_foundation::{NSFileManager, NSURL};
+use objc2_foundation::{NSBundle, NSFileManager, NSURL};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LauncherError {
@@ -772,9 +772,27 @@ fn missing_editor_packages_for_enabled(
 }
 
 pub fn resolve_editor_executable() -> Result<PathBuf, LauncherError> {
+    #[cfg(target_os = "macos")]
+    {
+        let bundle_path = PathBuf::from(NSBundle::mainBundle().bundlePath().to_string());
+        if let Some(editor) = resolve_editor_executable_from_bundle_path(&bundle_path) {
+            return Ok(editor);
+        }
+    }
+
     let launcher_exe = std::env::current_exe()
         .map_err(|err| LauncherError::EditorNotFound(format!("current executable: {err}")))?;
     resolve_editor_executable_from_launcher_path(&launcher_exe)
+}
+
+fn resolve_editor_executable_from_bundle_path(bundle_path: &Path) -> Option<PathBuf> {
+    if bundle_path.extension() != Some(std::ffi::OsStr::new("app")) {
+        return None;
+    }
+    let editor = bundle_path
+        .join("Contents/MacOS")
+        .join(editor_binary_name());
+    editor.is_file().then_some(editor)
 }
 
 fn resolve_editor_executable_from_launcher_path(
@@ -1382,6 +1400,24 @@ mod tests {
         let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
 
         assert_eq!(resolved, editor);
+    }
+
+    #[test]
+    fn resolve_editor_executable_uses_app_bundle_when_current_exe_follows_symlink() {
+        let temp = tempfile::tempdir().unwrap();
+        let app_dir = temp.path().join("acacia.app");
+        let editor = app_dir.join("Contents/MacOS/acacia-editor-shell");
+        fs::create_dir_all(editor.parent().unwrap()).unwrap();
+        fs::write(&editor, b"").unwrap();
+
+        assert_eq!(
+            resolve_editor_executable_from_bundle_path(&app_dir),
+            Some(editor)
+        );
+        assert_eq!(
+            resolve_editor_executable_from_bundle_path(&temp.path().join("target/debug")),
+            None
+        );
     }
 
     #[test]
