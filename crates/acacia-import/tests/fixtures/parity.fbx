@@ -1,0 +1,224 @@
+; FBX 7.4.0 project file
+; Hand-authored ASCII twin of parity.gltf: the SAME logical model expressed in
+; FBX so a cross-format parity test can prove both frontends land on identical
+; asset structures and, above all, the SAME handedness.
+;
+;   root -> Rig (empty null)
+;             -> Bone0 (joint, identity)
+;                  -> Bone1 (joint, rest [0,1,0], animated Y 1->2 over 1.0s)
+;   root -> Body (quad skinned to Bone0/Bone1, morph "Bulge", textured material)
+;   root -> Marker (empty null at the asymmetric [1,2,-3] -- the handedness
+;           arbiter: a sign flip on any axis is visible here)
+;
+; Axes are Y-up / +Z-front / +X-right, matching ufbx's right-handed-Y-up target,
+; and UnitScaleFactor = 100 makes one unit exactly one metre, so ufbx bakes an
+; identity axis+unit conversion and node transforms pass through unchanged --
+; exactly like the natively right-handed, metre-unit glTF twin.
+; ----------------------------------------------------
+
+FBXHeaderExtension:  {
+	FBXHeaderVersion: 1003
+	FBXVersion: 7400
+}
+GlobalSettings:  {
+	Version: 1000
+	Properties70:  {
+		P: "UpAxis", "int", "Integer", "",1
+		P: "UpAxisSign", "int", "Integer", "",1
+		P: "FrontAxis", "int", "Integer", "",2
+		P: "FrontAxisSign", "int", "Integer", "",1
+		P: "CoordAxis", "int", "Integer", "",0
+		P: "CoordAxisSign", "int", "Integer", "",1
+		P: "UnitScaleFactor", "double", "Number", "",100
+	}
+}
+
+Objects:  {
+	Geometry: 100, "Geometry::Body", "Mesh" {
+		Vertices: *12 {
+			a: -0.5,0,0, 0.5,0,0, 0.5,1,0, -0.5,1,0
+		}
+		PolygonVertexIndex: *6 {
+			a: 0,1,-3, 0,2,-4
+		}
+		LayerElementUV: 0 {
+			Version: 101
+			Name: "map1"
+			MappingInformationType: "ByVertex"
+			ReferenceInformationType: "Direct"
+			UV: *8 {
+				a: 0,0, 1,0, 1,1, 0,1
+			}
+		}
+		Layer: 0 {
+			Version: 100
+			LayerElement:  {
+				Type: "LayerElementUV"
+				TypedIndex: 0
+			}
+		}
+	}
+	Geometry: 720, "Geometry::BulgeShape", "Shape" {
+		Version: 100
+		Indexes: *1 {
+			a: 2
+		}
+		Vertices: *3 {
+			a: 0,0,0.5
+		}
+		Normals: *3 {
+			a: 0,0,0
+		}
+	}
+	Model: 200, "Model::Body", "Mesh" {
+		Version: 232
+	}
+	Model: 400, "Model::Rig", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",0,0,0
+		}
+	}
+	Model: 410, "Model::Bone0", "LimbNode" {
+		Version: 232
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",0,0,0
+		}
+	}
+	Model: 420, "Model::Bone1", "LimbNode" {
+		Version: 232
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",0,1,0
+		}
+	}
+	Model: 500, "Model::Marker", "Null" {
+		Version: 232
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",1,2,-3
+		}
+	}
+	Material: 300, "Material::BodyMat", "" {
+		Version: 102
+		ShadingModel: "phong"
+		Properties70:  {
+			P: "DiffuseColor", "Color", "", "A",1,1,1
+		}
+	}
+	Texture: 350, "Texture::Diffuse", "" {
+		Type: "TextureVideoClip"
+		Version: 202
+		TextureName: "Texture::Diffuse"
+		Properties70:  {
+			P: "UVSet", "KString", "", "", "map1"
+		}
+		FileName: "parity_texture.png"
+		RelativeFilename: "parity_texture.png"
+		ModelUVTranslation: 0,0
+		ModelUVScaling: 1,1
+		Texture_Alpha_Source: "None"
+		Cropping: 0,0,0,0
+	}
+	Deformer: 600, "Deformer::Skin", "Skin" {
+		Version: 101
+		Link_DeformAcuracy: 50
+	}
+	Deformer: 610, "SubDeformer::Bone0Cluster", "Cluster" {
+		Version: 100
+		Indexes: *2 {
+			a: 0,1
+		}
+		Weights: *2 {
+			a: 1,1
+		}
+		Transform: *16 {
+			a: 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1
+		}
+		TransformLink: *16 {
+			a: 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1
+		}
+	}
+	Deformer: 620, "SubDeformer::Bone1Cluster", "Cluster" {
+		Version: 100
+		Indexes: *2 {
+			a: 2,3
+		}
+		Weights: *2 {
+			a: 1,1
+		}
+		Transform: *16 {
+			a: 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1
+		}
+		TransformLink: *16 {
+			a: 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,1,0,1
+		}
+	}
+	Deformer: 700, "Deformer::BodyBlendShape", "BlendShape" {
+		Version: 100
+	}
+	Deformer: 710, "SubDeformer::Bulge", "BlendShapeChannel" {
+		Version: 100
+		DeformPercent: 0
+		FullWeights: *1 {
+			a: 100
+		}
+	}
+	AnimationStack: 800, "AnimStack::Take 001", "" {
+		Properties70:  {
+			P: "LocalStart", "KTime", "Time", "",0
+			P: "LocalStop", "KTime", "Time", "",46186158000
+			P: "ReferenceStart", "KTime", "Time", "",0
+			P: "ReferenceStop", "KTime", "Time", "",46186158000
+		}
+	}
+	AnimationLayer: 810, "AnimLayer::BaseLayer", "" {
+	}
+	AnimationCurveNode: 820, "AnimCurveNode::T", "" {
+		Properties70:  {
+			P: "d|X", "Number", "", "A",0
+			P: "d|Y", "Number", "", "A",1
+			P: "d|Z", "Number", "", "A",0
+		}
+	}
+	AnimationCurve: 830, "AnimCurve::", "" {
+		Default: 1
+		KeyVer: 4008
+		KeyTime: *2 {
+			a: 0,46186158000
+		}
+		KeyValueFloat: *2 {
+			a: 1,2
+		}
+		KeyAttrFlags: *1 {
+			a: 24840
+		}
+		KeyAttrDataFloat: *4 {
+			a: 0,0,0,0
+		}
+		KeyAttrRefCount: *1 {
+			a: 2
+		}
+	}
+}
+
+Connections:  {
+	C: "OO",100,200
+	C: "OO",300,200
+	C: "OP",350,300, "DiffuseColor"
+	C: "OO",200,0
+	C: "OO",400,0
+	C: "OO",410,400
+	C: "OO",420,410
+	C: "OO",500,0
+	C: "OO",600,100
+	C: "OO",610,600
+	C: "OO",620,600
+	C: "OO",410,610
+	C: "OO",420,620
+	C: "OO",700,100
+	C: "OO",710,700
+	C: "OO",720,710
+	C: "OO",810,800
+	C: "OO",820,810
+	C: "OP",830,820,"d|Y"
+	C: "OP",820,420,"Lcl Translation"
+}
