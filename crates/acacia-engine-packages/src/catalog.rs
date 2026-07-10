@@ -195,8 +195,6 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
 /// mesh crate consumed by both the 2D and 3D render packages).
 pub(crate) const ALLOWED_SHARED_CRATES: &[&str] = &[
     "acacia-mesh",
-    "acacia-physics3d",
-    "acacia-physics3d-rapier",
     "acacia-vfx",
     "acacia-navigation",
     "acacia-window",

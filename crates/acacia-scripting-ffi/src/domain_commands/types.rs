@@ -2,7 +2,7 @@
 mod animation;
 #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
 mod animation2d;
-#[cfg(feature = "internal-physics")]
+#[cfg(feature = "acacia-physics3d")]
 mod joints;
 #[cfg(feature = "acacia-physics2d")]
 mod physics2d;
@@ -17,7 +17,7 @@ mod render3d;
 pub use animation::AnimationCommand;
 #[cfg(all(feature = "acacia-animation", feature = "acacia-render2d"))]
 pub use animation2d::Animation2dCommand;
-#[cfg(feature = "internal-physics")]
+#[cfg(feature = "acacia-physics3d")]
 pub use joints::JointCommand;
 #[cfg(feature = "acacia-physics2d")]
 pub use physics2d::Physics2dCommand;
@@ -35,7 +35,7 @@ pub enum DomainCommand {
     Render3d(Render3dCommand),
     #[cfg(feature = "acacia-render2d")]
     Render2d(Render2dCommand),
-    #[cfg(feature = "internal-physics")]
+    #[cfg(feature = "acacia-physics3d")]
     Joint(JointCommand),
     #[cfg(feature = "acacia-physics3d")]
     Physics3d(Physics3dCommand),
@@ -61,7 +61,7 @@ impl From<Render2dCommand> for DomainCommand {
     }
 }
 
-#[cfg(feature = "internal-physics")]
+#[cfg(feature = "acacia-physics3d")]
 impl From<JointCommand> for DomainCommand {
     fn from(command: JointCommand) -> Self {
         Self::Joint(command)

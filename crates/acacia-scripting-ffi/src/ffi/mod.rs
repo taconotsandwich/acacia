@@ -13,13 +13,13 @@ pub mod audio_source;
 pub mod audio_voice;
 #[cfg(feature = "acacia-render3d")]
 pub mod camera;
-#[cfg(feature = "internal-physics")]
+#[cfg(feature = "acacia-physics3d")]
 pub mod character;
 #[cfg(feature = "acacia-cloth")]
 pub mod cloth;
 #[cfg(feature = "acacia-collections")]
 pub mod collections;
-#[cfg(feature = "internal-physics")]
+#[cfg(feature = "acacia-physics3d")]
 pub mod collider;
 #[cfg(feature = "internal-physics")]
 pub mod collision_events;
@@ -31,7 +31,7 @@ pub mod debug;
 pub mod entity_ext;
 #[cfg(feature = "acacia-input")]
 pub mod input;
-#[cfg(feature = "internal-physics")]
+#[cfg(feature = "acacia-physics3d")]
 pub mod joints;
 pub mod layer;
 #[cfg(feature = "acacia-render3d")]
@@ -64,9 +64,9 @@ pub mod particle_events;
 pub mod persistence;
 #[cfg(feature = "acacia-physics2d")]
 pub mod physics2d;
-#[cfg(feature = "internal-physics")]
+#[cfg(feature = "acacia-physics3d")]
 pub mod physics_debug;
-#[cfg(feature = "internal-physics")]
+#[cfg(feature = "acacia-physics3d")]
 pub mod physics_query;
 pub mod profiler;
 #[cfg(feature = "acacia-render")]

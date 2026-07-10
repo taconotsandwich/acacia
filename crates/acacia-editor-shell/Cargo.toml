@@ -258,12 +258,6 @@ editor-package-acacia-editor = [
     "acacia-editor-manifest/editor-package-acacia-editor",
     "acacia-editor-runtime/editor-package-acacia-editor",
 ]
-editor-package-acacia-physics-rapier = [
-    "dep:acacia-physics3d",
-    "acacia-editor?/editor-package-acacia-physics-rapier",
-    "acacia-editor-manifest/editor-package-acacia-physics-rapier",
-    "acacia-editor-runtime/editor-package-acacia-physics-rapier",
-]
 editor-package-acacia-light2d = [
     "editor-package-acacia-render2d",
     "acacia-editor?/editor-package-acacia-light2d",

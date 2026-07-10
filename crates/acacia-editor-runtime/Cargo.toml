@@ -81,11 +81,8 @@ editor-package-acacia-video = [
     "acacia-runtime/acacia-video",
 ]
 editor-package-acacia-physics2d = [
-    "dep:acacia-physics3d",
-    "dep:acacia-physics3d-rapier",
     "dep:acacia-physics2d",
     "dep:acacia-physics2d-rapier",
-    "acacia-animation?/physics",
     "acacia-runtime/acacia-physics2d",
     "acacia-tilemap?/physics-2d",
 ]
@@ -138,11 +135,6 @@ editor-package-acacia-particles3d = [
 editor-package-acacia-net = ["acacia-runtime/acacia-net"]
 editor-package-acacia-collections = ["acacia-runtime/acacia-collections"]
 editor-package-acacia-editor = []
-editor-package-acacia-physics-rapier = [
-    "dep:acacia-physics3d",
-    "acacia-animation?/physics",
-    "acacia-runtime/acacia-physics-rapier",
-]
 editor-package-acacia-light2d = [
     "editor-package-acacia-render2d",
     "acacia-runtime/acacia-light2d",

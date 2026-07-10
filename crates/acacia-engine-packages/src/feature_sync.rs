@@ -523,16 +523,14 @@ mod tests {
     }
 
     #[test]
-    fn activated_engine_dependencies_attributes_weak_forward_to_shared_crate() {
+    fn activated_engine_dependencies_attributes_weak_forward_to_owned_crate() {
         // Regression shape for the gap the activation walk used to miss
         // entirely: acacia-vfx's real `physics-3d` feature is
-        // `["dep:acacia-physics3d"]`, and the acacia-physics3d crate is an
-        // ALLOWED_SHARED_CRATES entry co-owned by both the acacia-physics2d
-        // and acacia-physics3d packages (the 3D physics crate still carries
-        // the shared `internal-physics` infra in this commit). Its crate name
-        // also coincides with the acacia-physics3d package id, so the walk can
+        // `["dep:acacia-physics3d"]`, and the acacia-physics3d crate is owned
+        // solely by the acacia-physics3d package. Its crate name also
+        // coincides with the acacia-physics3d package id, so the walk can
         // attribute it through either the package-id branch or the owned-crate
-        // branch. Before the fix, an attribution to a shared crate could
+        // branch. Before the fix, an attribution to an owned crate could
         // silently vanish and a catalog edit could attach the forward under an
         // unrelated package without ever being checked.
         let package_ids = catalog()
@@ -543,8 +541,8 @@ mod tests {
         assert!(package_ids.contains("acacia-physics3d"));
         assert_eq!(
             owners.get("acacia-physics3d").map(Vec::as_slice),
-            Some(["acacia-physics2d", "acacia-physics3d"].as_slice()),
-            "the acacia-physics3d crate is co-owned by both physics packages"
+            Some(["acacia-physics3d"].as_slice()),
+            "the acacia-physics3d crate is owned solely by the acacia-physics3d package"
         );
 
         let vfx_manifest = CargoManifestInfo {
@@ -569,7 +567,7 @@ mod tests {
         assert_eq!(
             activated.into_iter().collect::<Vec<_>>(),
             vec!["acacia-physics3d".to_string()],
-            "a forward to a shared crate must attribute the crate, not vanish"
+            "a forward to an owned crate must attribute the crate, not vanish"
         );
 
         // (a) Declared under a package whose closure reaches an owner of the
@@ -582,13 +580,13 @@ mod tests {
             "the acacia-physics3d package owns the acacia-physics3d crate directly, so the forward is reachable"
         );
 
-        // (b) Declared under a package whose closure reaches neither owner
-        // (acacia-physics2d nor acacia-physics3d) must be flagged.
+        // (b) Declared under a package whose closure does not reach the sole
+        // owner (acacia-physics3d) must be flagged.
         let mut audio_allowed = package_dependency_closure("acacia-audio");
         audio_allowed.insert("acacia-audio");
         assert!(
             !engine_dependency_reachable("acacia-physics3d", &audio_allowed, &owners),
-            "acacia-audio's closure reaches neither owner of the acacia-physics3d crate"
+            "acacia-audio's closure does not reach the owner of the acacia-physics3d crate"
         );
     }
 

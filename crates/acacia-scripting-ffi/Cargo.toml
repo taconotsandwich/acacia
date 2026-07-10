@@ -42,7 +42,7 @@ acacia-ui = [
     "dep:acacia-ui-paint",
     "internal-window",
 ]
-internal-physics = ["dep:acacia-physics3d"]
+internal-physics = []
 acacia-physics2d = [
     "acacia-core",
     "dep:acacia-physics2d",
@@ -53,6 +53,7 @@ acacia-physics2d = [
 ]
 acacia-physics3d = [
     "acacia-core",
+    "dep:acacia-physics3d",
     "internal-physics",
     "internal-core3d",
     "acacia-vfx?/physics-3d",
@@ -122,10 +123,6 @@ acacia-cloth = [
     "acacia-physics3d",
     "dep:acacia-cloth",
     "acacia-cloth/runtime-render",
-]
-acacia-physics-rapier = [
-    "acacia-core",
-    "internal-physics",
 ]
 acacia-light2d = [
     "acacia-render2d",

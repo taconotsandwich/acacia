@@ -131,7 +131,7 @@ impl RuntimeConfig {
         self.has_rendering()
     }
 
-    #[cfg_attr(not(feature = "internal-physics"), allow(dead_code))]
+    #[cfg_attr(not(feature = "acacia-physics3d"), allow(dead_code))]
     pub(crate) fn has_physics(&self) -> bool {
         self.has_package("acacia-physics2d") || self.has_package("acacia-physics3d")
     }
