@@ -113,7 +113,7 @@ impl FfiLight2DType {
 ///   - `direction_x` : f32  — DirectionalLight2D normalized direction X
 ///   - `direction_y` : f32  — DirectionalLight2D normalized direction Y
 ///   - `enabled`     : u8   — 0 = disabled, non-zero = enabled (unused by 2D
-///                            lights today but kept for ABI parity with FfiLight)
+///     lights today but kept for ABI parity with FfiLight)
 ///   - 3 bytes implicit trailing padding
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -484,10 +484,7 @@ pub unsafe extern "C" fn acacia_entity_set_rotation_2d(
     if let Some(lt) = with_world(|w| w.get_component::<LocalTransform2D>(e).copied()).flatten() {
         let mut updated = lt;
         updated.rotation = new_rot;
-        match access::insert_component(e, updated) {
-            StatusCode::Ok => StatusCode::Ok,
-            s => s,
-        }
+        access::insert_component(e, updated)
     } else {
         set_last_error("entity has no LocalTransform2D");
         StatusCode::ComponentNotFound
