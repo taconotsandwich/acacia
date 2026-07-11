@@ -8,31 +8,33 @@ public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollecti
     private readonly AcaciaScript _owner;
     private readonly string _name;
     private readonly ScriptCollectionCodec<T> _codec;
+    private readonly IEqualityComparer<T> _comparer;
 
     internal AcaciaScriptHashSet(AcaciaScript owner, string name, ScriptCollectionCodec<T> codec)
     {
         _owner = owner;
         _name = name;
         _codec = codec;
+        _comparer = codec.CreateGuardedComparer(owner.RequireCollectionThread);
     }
 
     public int Count => _owner.HashSetCount(_name, _codec.Tag);
 
     public bool IsReadOnly => false;
 
-    public IEqualityComparer<T> Comparer => ScriptCollectionComparer.Default<T>();
+    public IEqualityComparer<T> Comparer => _comparer;
 
     bool ICollection.IsSynchronized => false;
 
     object ICollection.SyncRoot => this;
 
-    public bool Add(T item) => _owner.HashSetAdd(_name, _codec.Tag, _codec.Encode(item));
+    public bool Add(T item) => _owner.HashSetAdd(_name, _codec.Tag, Encode(item));
 
     void ICollection<T>.Add(T item) => Add(item);
 
-    public bool Remove(T item) => _owner.HashSetRemove(_name, _codec.Tag, _codec.Encode(item));
+    public bool Remove(T item) => _owner.HashSetRemove(_name, _codec.Tag, Encode(item));
 
-    public bool Contains(T item) => _owner.HashSetContains(_name, _codec.Tag, _codec.Encode(item));
+    public bool Contains(T item) => _owner.HashSetContains(_name, _codec.Tag, Encode(item));
 
     public void Clear() => _owner.HashSetClear(_name, _codec.Tag);
 
@@ -107,7 +109,7 @@ public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollecti
 
     public bool TryGetValue(T equalValue, out T actualValue)
     {
-        EqualityComparer<T> comparer = EqualityComparer<T>.Default;
+        IEqualityComparer<T> comparer = Comparer;
         foreach (T item in this)
         {
             if (comparer.Equals(item, equalValue))
@@ -228,6 +230,13 @@ public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollecti
     internal ulong FieldVersion => _owner.CollectionVersion(_name);
 
     internal T GetElement(int index) => _codec.Decode(_owner.HashSetElement(_name, _codec.Tag, index));
+
+    private byte[] Encode(T value)
+    {
+        if (_codec.IsAggregate)
+            _owner.RequireCollectionThread();
+        return _codec.Encode(value);
+    }
 
     private HashSet<T> Snapshot(IEnumerable<T> source)
     {

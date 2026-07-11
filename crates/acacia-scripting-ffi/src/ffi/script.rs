@@ -13,7 +13,8 @@ pub use attach::{
 pub use blob::{acacia_script_get_blob_ptr, acacia_world_structural_epoch, FfiScriptBlobView};
 pub use fatal::acacia_script_report_engine_access_fatal;
 pub use fields::{
-    acacia_field_map_load, acacia_script_dictionary_clear, acacia_script_dictionary_get_count,
+    acacia_field_map_load, acacia_script_commit_aggregate_root_fields,
+    acacia_script_dictionary_clear, acacia_script_dictionary_get_count,
     acacia_script_dictionary_get_entry, acacia_script_dictionary_remove,
     acacia_script_dictionary_try_get, acacia_script_dictionary_upsert,
     acacia_script_get_array_element, acacia_script_get_array_length,

@@ -61,6 +61,7 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
     /// for value/string lists. Paired with <see cref="_refResolve"/>.
     /// </summary>
     private readonly Func<T, Guid>? _refExtract;
+    private readonly ScriptCollectionCodec<T>? _aggregateCodec;
 
     /// <summary>
     /// Bind a shim to one woven value/string list field. Called only by weaver-
@@ -90,6 +91,15 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
         _isStringElement = false;
         _refResolve = refResolve;
         _refExtract = refExtract;
+    }
+
+    internal AcaciaScriptList(AcaciaScript owner, string name, ScriptCollectionCodec<T> aggregateCodec)
+    {
+        _owner = owner;
+        _name = name;
+        _elementTag = aggregateCodec.Tag;
+        _isStringElement = false;
+        _aggregateCodec = aggregateCodec;
     }
 
     /// <summary>True when this shim marshals reference elements through a stored GUID.</summary>
@@ -226,6 +236,8 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
 
     private T GetAt(int index)
     {
+        if (_aggregateCodec != null)
+            return _owner.ListGetAggregateElement(_name, index, _aggregateCodec);
         if (IsRefElement)
             return _refResolve!(_owner.ListGetRefElement(_name, index, _elementTag));
         if (_isStringElement)
@@ -235,6 +247,12 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
 
     private void SetAt(int index, T value)
     {
+        if (_aggregateCodec != null)
+        {
+            _owner.ListSetAggregateElement(_name, index, value, _aggregateCodec);
+            return;
+        }
+
         if (IsRefElement)
         {
             _owner.ListSetRefElement(_name, index, _elementTag, _refExtract!(value));
@@ -252,6 +270,12 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
 
     private void InsertNative(int index, T item)
     {
+        if (_aggregateCodec != null)
+        {
+            _owner.ListInsertAggregateElement(_name, index, item, _aggregateCodec);
+            return;
+        }
+
         if (IsRefElement)
         {
             _owner.ListInsertRefElement(_name, index, _elementTag, _refExtract!(item));
@@ -269,6 +293,12 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList
 
     private void ReplaceAll(T[] values)
     {
+        if (_aggregateCodec != null)
+        {
+            _owner.ListReplaceAggregates(_name, values, _aggregateCodec);
+            return;
+        }
+
         if (IsRefElement)
         {
             var guids = new Guid[values.Length];

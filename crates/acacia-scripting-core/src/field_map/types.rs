@@ -76,6 +76,20 @@ pub const FIELD_TAG_ASSET_REF: u8 = 17;
 /// `UuidConvert.FromBigEndian`/`ToBigEndian`.
 pub const FIELD_TAG_NODE_REF: u8 = 18;
 
+/// A recursively-flattened leaf inside a serializable aggregate collection
+/// element, dictionary key/value, or dynamic scalar. Paths are relative to the
+/// aggregate root and use canonical dotted member names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AggregateLeaf {
+    pub path: String,
+    pub tag: u8,
+}
+
+/// Variable-width serializable aggregate. Its standalone wire is an `i32`
+/// body length followed by scalar leaf encodings in the associated layout's
+/// order.
+pub const DYNAMIC_TAG_AGGREGATE: u8 = 19;
+
 /// One variable-size field stored in `DynamicScriptFields`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DynamicFieldEntry {
@@ -88,6 +102,12 @@ pub struct DynamicFieldEntry {
     pub value_tag: u8,
     /// Original C# field name.
     pub name: String,
+    /// Flattened aggregate layout when `element_tag == DYNAMIC_TAG_AGGREGATE`.
+    pub element_layout: Vec<AggregateLeaf>,
+    /// Flattened aggregate layout when `key_tag == DYNAMIC_TAG_AGGREGATE`.
+    pub key_layout: Vec<AggregateLeaf>,
+    /// Flattened aggregate layout when `value_tag == DYNAMIC_TAG_AGGREGATE`.
+    pub value_layout: Vec<AggregateLeaf>,
 }
 
 /// Encoded declaration default for one variable-size field.
@@ -116,8 +136,8 @@ pub struct FieldBlobEntry {
     pub dynamic_defaults: Vec<DynamicFieldDefault>,
 }
 
-/// Version 3 appends canonical C# declaration defaults to each type record.
-pub const VERSION: u16 = 3;
+/// Version 4 appends aggregate role layouts to each dynamic-field record.
+pub const VERSION: u16 = 4;
 
 pub(crate) fn u64_to_toml(value: u64) -> toml::Value {
     match i64::try_from(value) {

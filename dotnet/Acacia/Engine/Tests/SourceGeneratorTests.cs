@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
 using System.Text;
+using System.Text.Json;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 using Xunit;
@@ -273,6 +275,7 @@ value = "HandJoint"
     public void NetworkingGenerator_RejectsClassNetMessages()
     {
         const string userCode = """
+            using System.Collections.Generic;
             using Acacia.Engine;
 
             namespace MyGame.Combat
@@ -449,7 +452,7 @@ value = "HandJoint"
                     public static void RegisterScriptsForNativeHost() { }
                     public static void RegisterScriptFactoriesManagedOnly() { }
                     public static void RegisterData() { }
-                    public static void RegisterSyncAndSerializers() { }
+                    public static void RegisterSerializers() { }
                 }
             }
             """,
@@ -497,7 +500,7 @@ value = "HandJoint"
             "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterData();",
             source);
         Assert.Contains(
-            "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterSyncAndSerializers();",
+            "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterSerializers();",
             source);
         Assert.Contains(
             "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterScriptFactoriesManagedOnly();",
@@ -597,17 +600,343 @@ value = "HandJoint"
     }
 
     [Fact]
-    public void BehaviourRegistrationGenerator_WovenString_SkipsSyncAndSerializerButKeepsManifest()
+    public void BehaviourRegistrationGenerator_EmitsCanonicalDeclarationDefaultsAcrossManifests()
+    {
+        const string userCode = """
+            #nullable enable
+            using System;
+            using System.Collections.Generic;
+            using System.Numerics;
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public enum SpawnMode
+                {
+                    First = 1,
+                    Second = 2,
+                }
+
+                public enum SignedMode : sbyte
+                {
+                    Negative = -3,
+                }
+
+                public enum WideMode : ushort
+                {
+                    High = 60000,
+                }
+
+                public partial class Defaults : AcaciaScript
+                {
+                    public float Speed = 3.5f;
+                    public int Lives;
+                    public bool Enabled = true;
+                    public SpawnMode Mode = SpawnMode.Second;
+                    public sbyte Bias = -7;
+                    public ushort Capacity = 65000;
+                    public char Marker = '\u03a9';
+                    public SignedMode Signed = SignedMode.Negative;
+                    public WideMode Wide = WideMode.High;
+                    public Vector3 Position = new Vector3(1.0f, 2.0f, 3.0f);
+                    public Vector2 ZeroPosition = new Vector2();
+                    public Quaternion Rotation = Quaternion.Identity;
+                    public Quaternion ZeroRotation = new Quaternion();
+                    public Quaternion ImplicitZeroRotation;
+                    public string Label = "player";
+                    public string EmptyLabel = string.Empty;
+                    public string? OptionalLabel;
+                    public string? ExplicitNullLabel = null;
+                    public int[]? NullArray;
+                    public int[] ExplicitDefaultArray = default;
+                    public int[] EmptyArray = Array.Empty<int>();
+                    public int[] Checkpoints = new[] { 1, 0, 3 };
+                    public int[] CollectionExpressionArray = [5, 8, 13];
+                    public char[] Letters = new[] { 'A', 'z' };
+                    public List<int>? NullList;
+                    public List<int>? ExplicitNullList = null;
+                    public List<int> EmptyList = new();
+                    public List<int> Thresholds = new() { 2, 4, 8 };
+                    public List<int> CollectionExpressionList = [3, 6, 9];
+                    public HashSet<int> CollectionExpressionSet = [3, 2, 3];
+                    public Dictionary<string, int> EmptyCollectionExpressionDictionary = [];
+                    public AssetRef<NodeAsset> EmptyAsset = new();
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorDefaultsTest",
+            new[] { tree },
+            PlatformReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out Compilation outputCompilation,
+            out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        string ecsManifestSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
+        string ecsManifest = ExtractGeneratedConstString(ecsManifestSource, "Json");
+
+        Assert.Contains("\"schemaVersion\":3", ecsManifest);
+        Assert.Contains("\"name\":\"Speed\",\"rustType\":\"f32\",\"size\":4,\"align\":4,\"typeTag\":0,\"hasInitializer\":true,\"defaultValue\":3.5", ecsManifest);
+        Assert.Contains("\"name\":\"Lives\",\"rustType\":\"i32\",\"size\":4,\"align\":4,\"typeTag\":1,\"hasInitializer\":false,\"defaultValue\":0", ecsManifest);
+        Assert.Contains("\"name\":\"Enabled\",\"rustType\":\"u8\",\"size\":1,\"align\":1,\"typeTag\":2,\"hasInitializer\":true,\"defaultValue\":true", ecsManifest);
+        Assert.Contains("\"name\":\"Mode\",\"rustType\":\"i32\",\"size\":4,\"align\":4,\"typeTag\":1,\"hasInitializer\":true,\"defaultValue\":2", ecsManifest);
+        Assert.Contains("\"name\":\"Bias\",\"rustType\":\"i8\",\"size\":1,\"align\":1,\"typeTag\":14,\"hasInitializer\":true,\"defaultValue\":-7", ecsManifest);
+        Assert.Contains("\"name\":\"Capacity\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":15,\"hasInitializer\":true,\"defaultValue\":65000", ecsManifest);
+        Assert.Contains("\"name\":\"Marker\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":16,\"hasInitializer\":true,\"defaultValue\":937", ecsManifest);
+        Assert.Contains("\"name\":\"Signed\",\"rustType\":\"i8\",\"size\":1,\"align\":1,\"typeTag\":14,\"hasInitializer\":true,\"defaultValue\":-3", ecsManifest);
+        Assert.Contains("\"name\":\"Wide\",\"rustType\":\"u16\",\"size\":2,\"align\":2,\"typeTag\":15,\"hasInitializer\":true,\"defaultValue\":60000", ecsManifest);
+        Assert.Contains("\"name\":\"Position\",\"rustType\":\"[f32; 3]\",\"size\":12,\"align\":4,\"typeTag\":9,\"hasInitializer\":true,\"defaultValue\":[1.0,2.0,3.0]", ecsManifest);
+        Assert.Contains("\"name\":\"ZeroPosition\",\"rustType\":\"[f32; 2]\",\"size\":8,\"align\":4,\"typeTag\":8,\"hasInitializer\":true,\"defaultValue\":[0.0,0.0]", ecsManifest);
+        Assert.Contains("\"name\":\"Rotation\",\"rustType\":\"[f32; 4]\",\"size\":16,\"align\":4,\"typeTag\":11,\"hasInitializer\":true,\"defaultValue\":[0.0,0.0,0.0,1.0]", ecsManifest);
+        Assert.Contains("\"name\":\"ZeroRotation\",\"rustType\":\"[f32; 4]\",\"size\":16,\"align\":4,\"typeTag\":11,\"hasInitializer\":true,\"defaultValue\":[0.0,0.0,0.0,0.0]", ecsManifest);
+        Assert.Contains("\"name\":\"ImplicitZeroRotation\",\"rustType\":\"[f32; 4]\",\"size\":16,\"align\":4,\"typeTag\":11,\"hasInitializer\":false,\"defaultValue\":[0.0,0.0,0.0,0.0]", ecsManifest);
+        Assert.Contains("\"name\":\"EmptyAsset\",\"rustType\":\"[u8; 16]\",\"size\":16,\"align\":1,\"typeTag\":17,\"hasInitializer\":true,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"Label\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"hasInitializer\":true,\"defaultValue\":\"player\"", ecsManifest);
+        Assert.Contains("\"name\":\"EmptyLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"hasInitializer\":true,\"defaultValue\":\"\"", ecsManifest);
+        Assert.Contains("\"name\":\"OptionalLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"hasInitializer\":false,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"ExplicitNullLabel\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13,\"hasInitializer\":true,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"NullArray\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":false,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"ExplicitDefaultArray\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"EmptyArray\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[]", ecsManifest);
+        Assert.Contains("\"name\":\"Checkpoints\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[1,0,3]", ecsManifest);
+        Assert.Contains("\"name\":\"CollectionExpressionArray\",\"kind\":1,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[5,8,13]", ecsManifest);
+        Assert.Contains("\"name\":\"Letters\",\"kind\":1,\"elementTag\":16,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[65,122]", ecsManifest);
+        Assert.Contains("\"name\":\"NullList\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":false,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"ExplicitNullList\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":null", ecsManifest);
+        Assert.Contains("\"name\":\"EmptyList\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[]", ecsManifest);
+        Assert.Contains("\"name\":\"Thresholds\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[2,4,8]", ecsManifest);
+        Assert.Contains("\"name\":\"CollectionExpressionList\",\"kind\":2,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[3,6,9]", ecsManifest);
+        Assert.Contains("\"name\":\"CollectionExpressionSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[3,2]", ecsManifest);
+        Assert.Contains("\"name\":\"EmptyCollectionExpressionDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":[]", ecsManifest);
+
+        string descriptorSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedDescriptorManifest.g.cs")
+            .SourceText.ToString();
+
+        using var descriptorDocument = JsonDocument.Parse(
+            ExtractGeneratedVerbatimString(descriptorSource, "DescriptorManifestJson"));
+        var descriptorFields = descriptorDocument.RootElement.GetProperty("components")[0]
+            .GetProperty("fields").EnumerateArray()
+            .ToDictionary(field => field.GetProperty("name").GetString()!);
+        Assert.Equal(3.5, descriptorFields["Speed"].GetProperty("defaultValue").GetDouble());
+        Assert.Equal("Second", descriptorFields["Mode"].GetProperty("defaultValue").GetString());
+        Assert.Equal(
+            new[] { 0.0, 0.0, 0.0, 0.0 },
+            descriptorFields["ImplicitZeroRotation"].GetProperty("defaultValue")
+                .EnumerateArray().Select(value => value.GetDouble()));
+        Assert.False(descriptorFields["OptionalLabel"].TryGetProperty("defaultValue", out _));
+        Assert.Empty(descriptorFields["EmptyArray"].GetProperty("defaultValue").EnumerateArray());
+        Assert.Equal(
+            new[] { 2, 4, 8 },
+            descriptorFields["Thresholds"].GetProperty("defaultValue")
+                .EnumerateArray().Select(value => value.GetInt32()));
+        Assert.Equal(
+            new[] { 5, 8, 13 },
+            descriptorFields["CollectionExpressionArray"].GetProperty("defaultValue")
+                .EnumerateArray().Select(value => value.GetInt32()));
+        Assert.Equal(
+            new[] { 3, 6, 9 },
+            descriptorFields["CollectionExpressionList"].GetProperty("defaultValue")
+                .EnumerateArray().Select(value => value.GetInt32()));
+        Assert.Equal(
+            new[] { 3, 2 },
+            descriptorFields["CollectionExpressionSet"].GetProperty("defaultValue")
+                .EnumerateArray().Select(value => value.GetInt32()));
+        Assert.Equal(
+            new[] { "A", "z" },
+            descriptorFields["Letters"].GetProperty("defaultValue")
+                .EnumerateArray().Select(value => value.GetString()));
+
+        using var schemaDocument = JsonDocument.Parse(
+            ExtractGeneratedVerbatimString(descriptorSource, "ComponentSchemasJson"));
+        var schemaFields = schemaDocument.RootElement[0].GetProperty("fields").EnumerateArray()
+            .ToDictionary(field => field.GetProperty("name").GetString()!);
+        Assert.Equal(3.5, schemaFields["Speed"].GetProperty("default_value").GetDouble());
+        Assert.True(schemaFields["OptionalLabel"].GetProperty("native_default").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, schemaFields["OptionalLabel"].GetProperty("default_value").ValueKind);
+    }
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_ReferenceDescriptorsMatchRustFixture()
+    {
+        const string userCode = """
+            #nullable enable
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public abstract partial class OtherScript : AcaciaScript
+                {
+                }
+
+                public partial class ReferenceHolder : AcaciaScript
+                {
+                    public Node? TargetNode;
+                    public Camera3D? TargetCamera;
+                    public OtherScript? TargetScript;
+                    public Node?[]? TargetNodes;
+                    public List<Camera3D?>? TargetCameras;
+                    public OtherScript?[]? TargetScripts;
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorReferenceDescriptorTest",
+            new[] { tree },
+            PlatformReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out Compilation outputCompilation,
+            out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        string descriptorSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedDescriptorManifest.g.cs")
+            .SourceText.ToString();
+
+        using var descriptorDocument = JsonDocument.Parse(
+            ExtractGeneratedVerbatimString(descriptorSource, "DescriptorManifestJson"));
+        JsonElement descriptorComponent = Assert.Single(
+            descriptorDocument.RootElement.GetProperty("components").EnumerateArray(),
+            component => component.GetProperty("name").GetString() == "ReferenceHolder");
+        Dictionary<string, JsonElement> descriptorTypes = descriptorComponent
+            .GetProperty("fields")
+            .EnumerateArray()
+            .ToDictionary(
+                field => field.GetProperty("name").GetString()!,
+                field => field.GetProperty("ty"));
+
+        using var schemaDocument = JsonDocument.Parse(
+            ExtractGeneratedVerbatimString(descriptorSource, "ComponentSchemasJson"));
+        JsonElement componentSchema = Assert.Single(
+            schemaDocument.RootElement.EnumerateArray(),
+            component => component.GetProperty("name").GetString() == "ReferenceHolder");
+        Dictionary<string, JsonElement> componentSchemaTypes = componentSchema
+            .GetProperty("fields")
+            .EnumerateArray()
+            .ToDictionary(
+                field => field.GetProperty("name").GetString()!,
+                field => field.GetProperty("field_type"));
+
+        string fixturePath = Path.Combine(
+            AppContext.BaseDirectory,
+            "Fixtures",
+            "reference_field_types.json");
+        using var fixtureDocument = JsonDocument.Parse(File.ReadAllText(fixturePath));
+        AssertGeneratedTypesMatchFixture(
+            fixtureDocument.RootElement.GetProperty("descriptorTypes"),
+            descriptorTypes);
+        AssertGeneratedTypesMatchFixture(
+            fixtureDocument.RootElement.GetProperty("componentSchemaTypes"),
+            componentSchemaTypes);
+
+        static void AssertGeneratedTypesMatchFixture(
+            JsonElement expectedTypes,
+            IReadOnlyDictionary<string, JsonElement> generatedTypes)
+        {
+            foreach (JsonProperty expected in expectedTypes.EnumerateObject())
+            {
+                Assert.True(
+                    generatedTypes.TryGetValue(expected.Name, out JsonElement actual),
+                    $"Generated manifest is missing field '{expected.Name}'.");
+                Assert.True(
+                    JsonElement.DeepEquals(expected.Value, actual),
+                    $"Generated field type for '{expected.Name}' did not match the Rust fixture. " +
+                    $"Expected {expected.Value.GetRawText()}, got {actual.GetRawText()}.");
+            }
+        }
+    }
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_ReportsConstructorWritesToSerializedFields()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public partial class BadDefaults : AcaciaScript
+                {
+                    public float Speed;
+                    [SerializeField] private int _count;
+                    public Dictionary<string, int> Lookup = new();
+
+                    public BadDefaults(BadDefaults other)
+                    {
+                        Speed = 4.0f;
+                        _count += 2;
+                        _count++;
+                        Lookup = new Dictionary<string, int>();
+                        other.Speed = 9.0f;
+                    }
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorConstructorWriteTest",
+            new[] { tree },
+            PlatformReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out _,
+            out var diagnostics);
+
+        Diagnostic[] writes = diagnostics
+            .Where(diagnostic => diagnostic.Id == "ACACIA007")
+            .OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start)
+            .ToArray();
+        Assert.Equal(3, writes.Length);
+        Assert.Contains("Speed", writes[0].GetMessage());
+        Assert.Contains("_count", writes[1].GetMessage());
+        Assert.Contains("_count", writes[2].GetMessage());
+        Assert.All(writes, diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
+    }
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_WovenString_SkipsSerializerButKeepsManifest()
     {
         // A serialized string is woven into a native-storage-backed property (its
         // value lives in DynamicScriptFields and survives an ALC hot-reload there),
         // so the generator must (a) keep its manifest entry as a dynamic scalar with
-        // valueTag 13, (b) NOT emit per-frame sync for it — re-syncing would advance
-        // its change stamp every tick and defeat the read cache — and (c) NOT persist
+        // valueTag 13, (b) NOT emit the retired generated source, and (c) NOT persist
         // it through the managed serializer, which would fight the authoritative
-        // native value on restore. A sibling Dictionary<string,int> stays fully synced
-        // and serialized, proving the skip is targeted at strings, not blanket (unlike
-        // arrays and List<T>, dictionaries are not yet woven).
+        // native value on restore. The sibling Dictionary is also native-backed.
         const string userCode = """
             using System.Collections.Generic;
             using Acacia.Engine;
@@ -629,8 +958,6 @@ value = "HandJoint"
             "BehaviourRegistrationGeneratorWovenStringTest",
             new[] { tree },
             references,
-            // The generated collection sync uses unsafe blocks, just like a real
-            // game build (which compiles with /unsafe).
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
@@ -654,38 +981,32 @@ value = "HandJoint"
         Assert.Contains(
             "\"name\":\"Message\",\"kind\":0,\"elementTag\":0,\"keyTag\":0,\"valueTag\":13",
             manifestJson);
-        Assert.Contains("\"name\":\"Scores\"", manifestJson);
+        Assert.Contains(
+            "\"name\":\"Scores\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1",
+            manifestJson);
 
-        // (b) The per-frame sync closures cover the List but never the woven string.
-        GeneratedSourceResult sync = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "ScriptSync.g.cs");
-        string syncSource = sync.SourceText.ToString();
-        Assert.Contains("Scores", syncSource);
-        Assert.DoesNotContain("Message", syncSource);
+        // (b) The retired source is gone entirely.
+        Assert.DoesNotContain(result.GeneratedSources, s => s.HintName == "Script" + "Sync.g.cs");
 
-        // (c) The managed serializer persists the List but never the woven string.
+        // (c) Neither native-backed field is persisted by the managed serializer.
         GeneratedSourceResult serializer = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "ScriptSerializer.g.cs");
         string serializerSource = serializer.SourceText.ToString();
-        Assert.Contains("Scores", serializerSource);
         Assert.DoesNotContain("Message", serializerSource);
+        Assert.DoesNotContain("Scores", serializerSource);
     }
 
     [Fact]
-    public void BehaviourRegistrationGenerator_WovenArray_SkipsSyncAndSerializerButKeepsManifest()
+    public void BehaviourRegistrationGenerator_WovenArray_SkipsSerializerButKeepsManifest()
     {
         // A single-dimension array of a supported scalar element is woven into native
         // storage exactly like a string: its elements live in DynamicScriptFields and
         // are read/written element-wise through native accessors. The generator must
         // therefore (a) keep its manifest entry as a dynamic array (kind 1) carrying
-        // its element tag, (b) NOT emit per-frame sync for it — re-syncing would
-        // advance its change stamp every tick — and (c) NOT persist it through the
+        // its element tag and (b) NOT persist it through the
         // managed serializer, which would fight the authoritative native value on
-        // restore. A sibling Dictionary<string,int> stays fully synced and serialized,
-        // proving the skip is targeted at woven collections, not a blanket exclusion of
-        // all collections (dictionaries are not yet woven).
+        // restore. The sibling Dictionary is native-backed as well.
         const string userCode = """
             using System.Collections.Generic;
             using Acacia.Engine;
@@ -707,8 +1028,6 @@ value = "HandJoint"
             "BehaviourRegistrationGeneratorWovenArrayTest",
             new[] { tree },
             references,
-            // The generated collection sync uses unsafe blocks, just like a real
-            // game build (which compiles with /unsafe).
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
@@ -732,36 +1051,25 @@ value = "HandJoint"
             manifestJson);
         Assert.Contains("\"name\":\"Scores\"", manifestJson);
 
-        // (b) The per-frame sync closures cover the List but never the woven array.
-        GeneratedSourceResult sync = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "ScriptSync.g.cs");
-        string syncSource = sync.SourceText.ToString();
-        Assert.Contains("Scores", syncSource);
-        Assert.DoesNotContain("Numbers", syncSource);
-
-        // (c) The managed serializer persists the List but never the woven array.
+        // (b) Neither native-backed collection is managed-serialized.
         GeneratedSourceResult serializer = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "ScriptSerializer.g.cs");
         string serializerSource = serializer.SourceText.ToString();
-        Assert.Contains("Scores", serializerSource);
         Assert.DoesNotContain("Numbers", serializerSource);
+        Assert.DoesNotContain("Scores", serializerSource);
     }
 
     [Fact]
-    public void BehaviourRegistrationGenerator_WovenList_SkipsSyncAndSerializerButKeepsManifest()
+    public void BehaviourRegistrationGenerator_WovenList_SkipsSerializerButKeepsManifest()
     {
         // A List<T> of a supported scalar element is woven into native storage exactly
         // like a single-dimension array: its elements live in DynamicScriptFields and
         // are read/written element-wise through the live AcaciaScriptList<T> view. The
         // generator must therefore (a) keep its manifest entry as a dynamic list
-        // (kind 2) carrying its element tag, (b) NOT emit per-frame sync for it —
-        // re-syncing would advance its change stamp every tick — and (c) NOT persist it
+        // (kind 2) carrying its element tag and (b) NOT persist it
         // through the managed serializer, which would fight the authoritative native
-        // value on restore. A sibling Dictionary<string,int> stays fully synced and
-        // serialized, proving the skip is targeted at the woven list, not a blanket
-        // exclusion of collections.
+        // value on restore. The sibling Dictionary is native-backed as well.
         const string userCode = """
             using System.Collections.Generic;
             using Acacia.Engine;
@@ -783,8 +1091,6 @@ value = "HandJoint"
             "BehaviourRegistrationGeneratorWovenListTest",
             new[] { tree },
             references,
-            // The generated collection sync uses unsafe blocks, just like a real
-            // game build (which compiles with /unsafe).
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
@@ -807,33 +1113,409 @@ value = "HandJoint"
             manifestJson);
         Assert.Contains("\"name\":\"Scores\"", manifestJson);
 
-        // (b) The per-frame sync closures cover the Dictionary but never the woven list.
-        GeneratedSourceResult sync = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "ScriptSync.g.cs");
-        string syncSource = sync.SourceText.ToString();
-        Assert.Contains("Scores", syncSource);
-        Assert.DoesNotContain("Numbers", syncSource);
-
-        // (c) The managed serializer persists the Dictionary but never the woven list.
+        // (b) Neither native-backed collection is managed-serialized.
         GeneratedSourceResult serializer = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "ScriptSerializer.g.cs");
         string serializerSource = serializer.SourceText.ToString();
-        Assert.Contains("Scores", serializerSource);
         Assert.DoesNotContain("Numbers", serializerSource);
+        Assert.DoesNotContain("Scores", serializerSource);
     }
 
     [Fact]
-    public void BehaviourRegistrationGenerator_WovenRefElementArrays_KeepManifestTagsAndSkipSyncAndSerializer()
+    public void BehaviourRegistrationGenerator_WovenDictionaryAndHashSet_EmitCanonicalMetadataAndDefaults()
+    {
+        const string userCode = """
+            #nullable enable
+            using System;
+            using System.Collections.Generic;
+            using System.Numerics;
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public enum Mode : ushort
+                {
+                    First = 1,
+                    Second = 2,
+                }
+
+                public abstract partial class OtherScript : AcaciaScript
+                {
+                }
+
+                public partial class NativeCollections : AcaciaScript
+                {
+                    public Dictionary<string, int>? NullDictionary;
+                    public Dictionary<string, int>? DefaultDictionary = default;
+                    public Dictionary<string, int> EmptyDictionary = new();
+                    [SerializeField] private Dictionary<string, int> _scores = new()
+                    {
+                        { "beta", 2 },
+                        { "alpha", 1 },
+                    };
+                    public Dictionary<int, Node?> Nodes = new() { { 7, null } };
+                    public Dictionary<string, Camera3D?> Cameras = new() { { "main", null } };
+                    public Dictionary<string, int> OrdinalDictionary = new(StringComparer.Ordinal)
+                    {
+                        { "key", 4 },
+                    };
+                    public Dictionary<string, int> NullComparerDictionary = new(comparer: null)
+                    {
+                        { "key", 5 },
+                    };
+                    public Dictionary<string, int> IndexOverwrite = new()
+                    {
+                        ["key"] = 1,
+                        ["key"] = 2,
+                    };
+                    public HashSet<int>? NullSet;
+                    public HashSet<int>? DefaultSet = default;
+                    public HashSet<int> EmptySet = new();
+                    public HashSet<int> DeduplicatedSet = new() { 3, 3, 2 };
+                    [SerializeField] private HashSet<Mode> _modes = new() { Mode.Second, Mode.First };
+                    public HashSet<OtherScript?> Scripts = new() { null };
+                    public HashSet<string> DefaultComparerSet = new(EqualityComparer<string>.Default)
+                    {
+                        "value",
+                    };
+                    public HashSet<int> DefaultLiteralComparerSet = new(comparer: default)
+                    {
+                        6,
+                    };
+                    public Vector2[] Points = { new Vector2(1.0f, 2.0f) };
+                    public List<Vector3> Path = new()
+                    {
+                        new Vector3(3.0f, 4.0f, 5.0f),
+                    };
+                    public Dictionary<Vector4, Quaternion> Rotations = new()
+                    {
+                        [new Vector4(1.0f, 2.0f, 3.0f, 4.0f)] = Quaternion.Identity,
+                    };
+                    public Dictionary<Vector2, int> SignedZeroIndexOverwrite = new()
+                    {
+                        [new Vector2(-0.0f, 1.0f)] = 1,
+                        [new Vector2(+0.0f, 1.0f)] = 2,
+                    };
+                    public HashSet<Quaternion> Orientations = new()
+                    {
+                        Quaternion.Identity,
+                    };
+                    public HashSet<Vector2> SignedZeroSet = new()
+                    {
+                        new Vector2(-0.0f, 1.0f),
+                        new Vector2(+0.0f, 1.0f),
+                    };
+                    public List<Vector3> OverloadPath = new()
+                    {
+                        new Vector3(new Vector2(1.0f, 2.0f), 3.0f),
+                    };
+                    public Vector4[] OverloadVectors =
+                    {
+                        new Vector4(new Vector3(1.0f, 2.0f, 3.0f), 4.0f),
+                        new Vector4(new Vector2(5.0f, 6.0f), 7.0f, 8.0f),
+                    };
+                    public List<Quaternion> OverloadQuaternions = new()
+                    {
+                        new Quaternion(new Vector3(1.0f, 2.0f, 3.0f), 4.0f),
+                    };
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorNativeHashCollectionsTest",
+            new[] { tree },
+            PlatformReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out Compilation outputCompilation,
+            out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        string ecsManifestSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
+        string ecsManifest = ExtractGeneratedConstString(ecsManifestSource, "Json");
+        Assert.Contains(
+            "\"name\":\"NullDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":false,\"defaultValue\":null",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"DefaultDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":null",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"EmptyDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":[]",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"_scores\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":[[\"beta\",2],[\"alpha\",1]]",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"Nodes\",\"kind\":3,\"elementTag\":0,\"keyTag\":1,\"valueTag\":18",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"Cameras\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":18",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"OrdinalDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":[[\"key\",4]]",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"NullComparerDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":[[\"key\",5]]",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"IndexOverwrite\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"hasInitializer\":true,\"defaultValue\":[[\"key\",2]]",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"NullSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":false,\"defaultValue\":null",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"DefaultSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":null",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"EmptySet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[]",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"DeduplicatedSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[3,2]",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"_modes\",\"kind\":4,\"elementTag\":15,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[2,1]",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"Scripts\",\"kind\":4,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"DefaultComparerSet\",\"kind\":4,\"elementTag\":13,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[\"value\"]",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"DefaultLiteralComparerSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[6]",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"Points\",\"kind\":1,\"elementTag\":8,\"keyTag\":0,\"valueTag\":0",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"Path\",\"kind\":2,\"elementTag\":9,\"keyTag\":0,\"valueTag\":0",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"Rotations\",\"kind\":3,\"elementTag\":0,\"keyTag\":10,\"valueTag\":11",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"SignedZeroIndexOverwrite\",\"kind\":3,\"elementTag\":0,\"keyTag\":8,\"valueTag\":1",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"Orientations\",\"kind\":4,\"elementTag\":11,\"keyTag\":0,\"valueTag\":0",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"SignedZeroSet\",\"kind\":4,\"elementTag\":8,\"keyTag\":0,\"valueTag\":0",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"OverloadPath\",\"kind\":2,\"elementTag\":9,\"keyTag\":0,\"valueTag\":0",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"OverloadVectors\",\"kind\":1,\"elementTag\":10,\"keyTag\":0,\"valueTag\":0",
+            ecsManifest);
+        Assert.Contains(
+            "\"name\":\"OverloadQuaternions\",\"kind\":2,\"elementTag\":11,\"keyTag\":0,\"valueTag\":0",
+            ecsManifest);
+
+        using var ecsDocument = JsonDocument.Parse(ecsManifest);
+        JsonElement ecsType = Assert.Single(
+            ecsDocument.RootElement.GetProperty("types").EnumerateArray());
+        Dictionary<string, JsonElement> dynamicFields = ecsType
+            .GetProperty("dynamicFields")
+            .EnumerateArray()
+            .ToDictionary(field => field.GetProperty("name").GetString()!);
+        Assert.Equal(2, dynamicFields["Points"].GetProperty("defaultValue")[0].GetArrayLength());
+        Assert.Equal(3, dynamicFields["Path"].GetProperty("defaultValue")[0].GetArrayLength());
+        Assert.Equal(4, dynamicFields["Rotations"].GetProperty("defaultValue")[0][0].GetArrayLength());
+        Assert.Equal(4, dynamicFields["Rotations"].GetProperty("defaultValue")[0][1].GetArrayLength());
+        JsonElement signedZeroPair = Assert.Single(
+            dynamicFields["SignedZeroIndexOverwrite"].GetProperty("defaultValue").EnumerateArray());
+        Assert.Equal(2, signedZeroPair[1].GetInt32());
+        Assert.Single(dynamicFields["SignedZeroSet"].GetProperty("defaultValue").EnumerateArray());
+        Assert.Equal(
+            new[] { 1.0f, 2.0f, 3.0f },
+            dynamicFields["OverloadPath"].GetProperty("defaultValue")[0]
+                .EnumerateArray()
+                .Select(component => component.GetSingle()));
+        Assert.Equal(
+            new[] { 1.0f, 2.0f, 3.0f, 4.0f },
+            dynamicFields["OverloadVectors"].GetProperty("defaultValue")[0]
+                .EnumerateArray()
+                .Select(component => component.GetSingle()));
+        Assert.Equal(
+            new[] { 5.0f, 6.0f, 7.0f, 8.0f },
+            dynamicFields["OverloadVectors"].GetProperty("defaultValue")[1]
+                .EnumerateArray()
+                .Select(component => component.GetSingle()));
+        Assert.Equal(
+            new[] { 1.0f, 2.0f, 3.0f, 4.0f },
+            dynamicFields["OverloadQuaternions"].GetProperty("defaultValue")[0]
+                .EnumerateArray()
+                .Select(component => component.GetSingle()));
+
+        string serializerSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "ScriptSerializer.g.cs")
+            .SourceText.ToString();
+        string accessorSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "ScriptFieldAccessors.g.cs")
+            .SourceText.ToString();
+        foreach (string fieldName in new[] { "_scores", "_modes", "Nodes", "Cameras", "Scripts" })
+        {
+            Assert.DoesNotContain(fieldName, serializerSource);
+            Assert.DoesNotContain(fieldName, accessorSource);
+        }
+
+        string descriptorSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedDescriptorManifest.g.cs")
+            .SourceText.ToString();
+        using var descriptorDocument = JsonDocument.Parse(
+            ExtractGeneratedVerbatimString(descriptorSource, "DescriptorManifestJson"));
+        JsonElement descriptorComponent = Assert.Single(
+            descriptorDocument.RootElement.GetProperty("components").EnumerateArray(),
+            component => component.GetProperty("name").GetString() == "NativeCollections");
+        Dictionary<string, JsonElement> descriptorFields = descriptorComponent
+            .GetProperty("fields")
+            .EnumerateArray()
+            .ToDictionary(field => field.GetProperty("name").GetString()!);
+
+        JsonElement scoreType = descriptorFields["_scores"].GetProperty("ty");
+        Assert.Equal("array", scoreType.GetProperty("kind").GetString());
+        JsonElement pairType = scoreType.GetProperty("element");
+        Assert.Equal("table", pairType.GetProperty("kind").GetString());
+        Assert.Equal(
+            new[] { "Key", "Value" },
+            pairType.GetProperty("fields").EnumerateArray()
+                .Select(field => field.GetProperty("name").GetString()));
+        Assert.Equal(
+            new[] { "beta", "alpha" },
+            descriptorFields["_scores"].GetProperty("defaultValue").EnumerateArray()
+                .Select(pair => pair.GetProperty("Key").GetString()));
+        JsonElement indexPair = Assert.Single(
+            descriptorFields["IndexOverwrite"].GetProperty("defaultValue").EnumerateArray());
+        Assert.Equal(2, indexPair.GetProperty("Value").GetInt32());
+        Assert.Equal(
+            new[] { 3, 2 },
+            descriptorFields["DeduplicatedSet"].GetProperty("defaultValue")
+                .EnumerateArray()
+                .Select(value => value.GetInt32()));
+        Assert.Equal(
+            new[] { "First", "Second" },
+            descriptorFields["_modes"].GetProperty("ty").GetProperty("element")
+                .GetProperty("variants")
+                .EnumerateArray()
+                .Select(value => value.GetString()));
+
+        JsonElement cameraValueType = descriptorFields["Cameras"]
+            .GetProperty("ty")
+            .GetProperty("element")
+            .GetProperty("fields")[1]
+            .GetProperty("ty");
+        Assert.Equal("componentRef", cameraValueType.GetProperty("kind").GetString());
+        Assert.Equal(
+            "acacia.render3d.Camera3D",
+            cameraValueType.GetProperty("component_type").GetProperty("key").GetString());
+
+        JsonElement scriptElementType = descriptorFields["Scripts"]
+            .GetProperty("ty")
+            .GetProperty("element");
+        Assert.Equal("componentRef", scriptElementType.GetProperty("kind").GetString());
+        Assert.Equal(
+            "script://GameAssembly/MyGame.OtherScript",
+            scriptElementType.GetProperty("component_type").GetProperty("key").GetString());
+    }
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_RejectsUnsupportedHashCollectionsAndComparers()
+    {
+        const string userCode = """
+            using System;
+            using System.Collections.Generic;
+            using System.Numerics;
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public partial class InvalidCollections : AcaciaScript
+                {
+                    public Dictionary<Node, int> InvalidReferenceKeys = new();
+                    public Dictionary<Color, int> InvalidColorKeys = new();
+                    public Dictionary<int, Color> InvalidColorValues = new();
+                    public HashSet<Color> InvalidColorElements = new();
+                    public Dictionary<string, int> CustomDictionary = new(StringComparer.OrdinalIgnoreCase);
+                    public HashSet<string> CustomSet = new(StringComparer.OrdinalIgnoreCase);
+                    public Dictionary<string, int> NegativeDictionary = new(-1);
+                    public HashSet<int> NegativeSet = new(-1);
+                    public Dictionary<string, int> DuplicateAdd = new()
+                    {
+                        { "same", 1 },
+                        { "same", 2 },
+                    };
+                    public Dictionary<Vector2, int> SignedZeroDuplicateAdd = new()
+                    {
+                        { new Vector2(-0.0f, 1.0f), 1 },
+                        { new Vector2(+0.0f, 1.0f), 2 },
+                    };
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorInvalidHashCollectionsTest",
+            new[] { tree },
+            PlatformReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+
+        Diagnostic[] unsupportedTypes = diagnostics
+            .Where(diagnostic => diagnostic.Id == "ACACIA002")
+            .ToArray();
+        Assert.Equal(4, unsupportedTypes.Length);
+        Assert.Contains(unsupportedTypes, diagnostic => diagnostic.GetMessage().Contains("InvalidReferenceKeys"));
+        Assert.Contains(unsupportedTypes, diagnostic => diagnostic.GetMessage().Contains("InvalidColorKeys"));
+        Assert.Contains(unsupportedTypes, diagnostic => diagnostic.GetMessage().Contains("InvalidColorValues"));
+        Assert.Contains(unsupportedTypes, diagnostic => diagnostic.GetMessage().Contains("InvalidColorElements"));
+
+        Diagnostic[] unsupportedInitializers = diagnostics
+            .Where(diagnostic => diagnostic.Id == "ACACIA008")
+            .ToArray();
+        Assert.Equal(6, unsupportedInitializers.Length);
+        Assert.Contains(unsupportedInitializers, diagnostic => diagnostic.GetMessage().Contains("CustomDictionary"));
+        Assert.Contains(unsupportedInitializers, diagnostic => diagnostic.GetMessage().Contains("CustomSet"));
+        Assert.Contains(unsupportedInitializers, diagnostic => diagnostic.GetMessage().Contains("NegativeDictionary"));
+        Assert.Contains(unsupportedInitializers, diagnostic => diagnostic.GetMessage().Contains("NegativeSet"));
+        Assert.Contains(unsupportedInitializers, diagnostic => diagnostic.GetMessage().Contains("DuplicateAdd"));
+        Assert.Contains(unsupportedInitializers, diagnostic => diagnostic.GetMessage().Contains("SignedZeroDuplicateAdd"));
+        Assert.All(
+            unsupportedTypes.Concat(unsupportedInitializers),
+            diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
+    }
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_WovenRefElementArrays_KeepManifestTagsAndSkipSerializer()
     {
         // An array whose element is an AssetRef<T> (tag 17), a Node, or a Component
         // (tag 18) is a reference-element collection: each element is a 16-byte GUID
         // stored in DynamicScriptFields and resolved per access through the woven
         // accessors, exactly like a fixed reference field. The generator must (a) keep
         // each manifest entry as a dynamic array (kind 1) carrying the reference element
-        // tag, and (b)/(c) NOT sync or serialize them -- native storage is authoritative.
-        // A sibling Dictionary<string,int> stays fully synced and serialized.
+        // tag and does not serialize them -- native storage is authoritative.
         const string userCode = """
             using System.Collections.Generic;
             using Acacia.Engine;
@@ -883,33 +1565,24 @@ value = "HandJoint"
             manifestJson);
         Assert.Contains("\"name\":\"Scores\"", manifestJson);
 
-        GeneratedSourceResult sync = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "ScriptSync.g.cs");
-        string syncSource = sync.SourceText.ToString();
-        Assert.Contains("Scores", syncSource);
-        Assert.DoesNotContain("Assets", syncSource);
-        Assert.DoesNotContain("Nodes", syncSource);
-        Assert.DoesNotContain("Cameras", syncSource);
-
         GeneratedSourceResult serializer = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "ScriptSerializer.g.cs");
         string serializerSource = serializer.SourceText.ToString();
-        Assert.Contains("Scores", serializerSource);
         Assert.DoesNotContain("Assets", serializerSource);
         Assert.DoesNotContain("Nodes", serializerSource);
         Assert.DoesNotContain("Cameras", serializerSource);
+        Assert.DoesNotContain("Scores", serializerSource);
     }
 
     [Fact]
-    public void BehaviourRegistrationGenerator_WovenRefElementLists_KeepManifestTagsAndSkipSyncAndSerializer()
+    public void BehaviourRegistrationGenerator_WovenRefElementLists_KeepManifestTagsAndSkipSerializer()
     {
         // The List<T> counterpart of the reference-element array case: a
         // List<AssetRef<T>> (tag 17), List<Node>, or List<Component> (tag 18) is a woven
         // reference-element collection. The generator keeps each manifest entry as a
-        // dynamic list (kind 2) carrying the reference element tag, and skips both sync
-        // and serialization; a sibling Dictionary stays fully synced and serialized.
+        // dynamic list (kind 2) carrying the reference element tag, and skips
+        // serialization.
         const string userCode = """
             using System.Collections.Generic;
             using Acacia.Engine;
@@ -959,23 +1632,14 @@ value = "HandJoint"
             manifestJson);
         Assert.Contains("\"name\":\"Scores\"", manifestJson);
 
-        GeneratedSourceResult sync = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "ScriptSync.g.cs");
-        string syncSource = sync.SourceText.ToString();
-        Assert.Contains("Scores", syncSource);
-        Assert.DoesNotContain("Assets", syncSource);
-        Assert.DoesNotContain("Nodes", syncSource);
-        Assert.DoesNotContain("Cameras", syncSource);
-
         GeneratedSourceResult serializer = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "ScriptSerializer.g.cs");
         string serializerSource = serializer.SourceText.ToString();
-        Assert.Contains("Scores", serializerSource);
         Assert.DoesNotContain("Assets", serializerSource);
         Assert.DoesNotContain("Nodes", serializerSource);
         Assert.DoesNotContain("Cameras", serializerSource);
+        Assert.DoesNotContain("Scores", serializerSource);
     }
 
     [Fact]
@@ -1470,6 +2134,569 @@ value = "HandJoint"
         }
     }
 
+    [Fact]
+    public void BehaviourGenerator_EmitsSchema3RecursiveAggregateStorageAndLayouts()
+    {
+        const string userCode = """
+            using System;
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace AggregateGame
+            {
+                [Serializable]
+                public sealed class ChildSettings
+                {
+                    public int Lives = 3;
+                }
+
+                [Serializable]
+                public struct NestedSettings
+                {
+                    public float Speed;
+                    public string Note;
+                }
+
+                [Serializable]
+                public sealed class Settings
+                {
+                    public int Health = 7;
+                    public string Label = "declared";
+                    public NestedSettings Nested;
+                    public ChildSettings Child;
+                    public List<int> Levels = new() { 2, 4 };
+                    [SerializeField] private string _secret = "private";
+                }
+
+                [Serializable]
+                public struct Pair
+                {
+                    public int X;
+                    public string Label;
+                }
+
+                [Serializable]
+                public struct Box<T>
+                {
+                    public T Value;
+                }
+
+                [Serializable]
+                public struct ConstructorDefaults
+                {
+                    public int Value = 99;
+                    public ConstructorDefaults() { }
+                }
+
+                public partial class AggregateScript : AcaciaScript
+                {
+                    public Settings Stats = new()
+                    {
+                        Health = 9,
+                        Nested = new NestedSettings { Speed = 2.5f, Note = "nested" },
+                    };
+                    public Settings? OptionalStats;
+                    public Box<int> Count = new() { Value = 4 };
+                    public ConstructorDefaults ZeroStruct;
+                    public Pair[] Points = new[] { new Pair { X = 1, Label = "a" } };
+                    public List<Pair> Trail = new() { new Pair { X = 2, Label = "b" } };
+                    public Dictionary<Pair, Pair> Lookup = new()
+                    {
+                        [new Pair { X = 3, Label = "key" }] = new Pair { X = 4, Label = "value" },
+                    };
+                    public HashSet<Pair> Unique = new() { new Pair { X = 5, Label = "set" } };
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+
+        string manifestSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument document = JsonDocument.Parse(
+            ExtractGeneratedConstString(manifestSource, "Json"));
+        JsonElement root = document.RootElement;
+        Assert.Equal(3, root.GetProperty("schemaVersion").GetInt32());
+        JsonElement type = Assert.Single(root.GetProperty("types").EnumerateArray());
+
+        Dictionary<string, JsonElement> fixedFields = type.GetProperty("fixedFields")
+            .EnumerateArray()
+            .ToDictionary(field => field.GetProperty("name").GetString()!);
+        Assert.Equal(new[] { "Stats", "Health" }, JsonStrings(fixedFields["Stats.Health"], "memberPath"));
+        Assert.Equal(9, fixedFields["Stats.Health"].GetProperty("defaultValue").GetInt32());
+        Assert.Equal(3, fixedFields["Stats.Child.Lives"].GetProperty("defaultValue").GetInt32());
+        Assert.Equal(4, fixedFields["Count.Value"].GetProperty("defaultValue").GetInt32());
+        Assert.Equal(0, fixedFields["ZeroStruct.Value"].GetProperty("defaultValue").GetInt32());
+
+        Dictionary<string, JsonElement> dynamicFields = type.GetProperty("dynamicFields")
+            .EnumerateArray()
+            .ToDictionary(field => field.GetProperty("name").GetString()!);
+        Assert.Equal("declared", dynamicFields["Stats.Label"].GetProperty("defaultValue").GetString());
+        Assert.Equal("private", dynamicFields["Stats._secret"].GetProperty("defaultValue").GetString());
+        Assert.Equal("declared", dynamicFields["OptionalStats.Label"].GetProperty("defaultValue").GetString());
+        Assert.Equal(new[] { "Stats", "Levels" }, JsonStrings(dynamicFields["Stats.Levels"], "memberPath"));
+
+        AssertAggregateRole(dynamicFields["Points"], "elementLayout", expectedTag: 19);
+        AssertAggregateRole(dynamicFields["Trail"], "elementLayout", expectedTag: 19);
+        AssertAggregateRole(dynamicFields["Unique"], "elementLayout", expectedTag: 19);
+        AssertAggregateRole(dynamicFields["Lookup"], "keyLayout", expectedTag: 19);
+        AssertAggregateRole(dynamicFields["Lookup"], "valueLayout", expectedTag: 19);
+        Assert.Empty(dynamicFields["Lookup"].GetProperty("elementLayout").EnumerateArray());
+        Assert.Equal(
+            1,
+            dynamicFields["Points"].GetProperty("defaultValue")[0]
+                .GetProperty("X").GetInt32());
+        Assert.Equal(
+            "value",
+            dynamicFields["Lookup"].GetProperty("defaultValue")[0][1]
+                .GetProperty("Label").GetString());
+
+        Dictionary<string, JsonElement> aggregateFields = type.GetProperty("aggregateFields")
+            .EnumerateArray()
+            .ToDictionary(field => field.GetProperty("name").GetString()!);
+        Assert.False(aggregateFields["Stats"].GetProperty("isValueType").GetBoolean());
+        Assert.True(aggregateFields["Stats.Nested"].GetProperty("isValueType").GetBoolean());
+        Assert.False(aggregateFields["Stats.Child"].GetProperty("isValueType").GetBoolean());
+        Assert.True(aggregateFields["Count"].GetProperty("isValueType").GetBoolean());
+        Assert.Equal("AggregateGame.Box<System.Int32>", aggregateFields["Count"].GetProperty("typeName").GetString());
+        Assert.Equal(new[] { "OptionalStats" }, JsonStrings(aggregateFields["OptionalStats"], "memberPath"));
+        Assert.Equal(
+            new[] { "OptionalStats", "Nested" },
+            JsonStrings(aggregateFields["OptionalStats.Nested"], "memberPath"));
+        Assert.Equal(
+            "AggregateGame.ChildSettings",
+            aggregateFields["OptionalStats.Child"].GetProperty("typeName").GetString());
+
+        string serializer = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "ScriptSerializer.g.cs")
+            .SourceText.ToString();
+        Assert.DoesNotContain("WriteField(writer, \"Stats\"", serializer, StringComparison.Ordinal);
+        Assert.DoesNotContain("WriteField(writer, \"Count\"", serializer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BehaviourGenerator_ReportsDeterministicAggregateShapeDiagnostics()
+    {
+        string depthTypes = string.Join(
+            Environment.NewLine,
+            Enumerable.Range(0, 17).Select(index =>
+                index == 16
+                    ? $"[Serializable] public sealed class Depth{index} {{ public int Value; }}"
+                    : $"[Serializable] public sealed class Depth{index} {{ public Depth{index + 1} Next = new(); }}"));
+        string userCode = $$"""
+            using System;
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace InvalidAggregates
+            {
+                [Serializable] public sealed class CycleA { public CycleB Next = new(); }
+                [Serializable] public sealed class CycleB { public CycleA Next = new(); }
+                [Serializable] public sealed class NoDefault { public NoDefault(int value) { } public int Value; }
+                [Serializable] public sealed class ConstructorWrites { public ConstructorWrites() { Value = 8; } public int Value; }
+                [Serializable] public sealed class ClassElement { public int Value; }
+                [Serializable] public struct NestedCollection { public List<int> Values; }
+                {{depthTypes}}
+
+                public partial class InvalidScript : AcaciaScript
+                {
+                    public CycleA Cycle = new();
+                    public NoDefault MissingConstructor = null!;
+                    public ConstructorWrites ExecutableConstructor = new();
+                    public List<ClassElement> ClassElements = new();
+                    public NestedCollection[] NestedCollections = Array.Empty<NestedCollection>();
+                    public Depth0 TooDeep = new();
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out _,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic[] aggregateDiagnostics = diagnostics
+            .Where(diagnostic => diagnostic.Id == "ACACIA009")
+            .OrderBy(diagnostic => diagnostic.GetMessage(), StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(6, aggregateDiagnostics.Length);
+        string messages = string.Join("\n", aggregateDiagnostics.Select(diagnostic => diagnostic.GetMessage()));
+        Assert.Contains("Cycle.Next.Next", messages, StringComparison.Ordinal);
+        Assert.Contains("without a parameterless constructor", messages, StringComparison.Ordinal);
+        Assert.Contains("parameterless constructor contains executable code", messages, StringComparison.Ordinal);
+        Assert.Contains("ClassElements.element", messages, StringComparison.Ordinal);
+        Assert.Contains("NestedCollections.element.Values", messages, StringComparison.Ordinal);
+        Assert.Contains("exceeds the maximum nesting depth of 16", messages, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
+    }
+
+    [Fact]
+    public void BehaviourGenerator_ValidatesAggregateFieldsInheritedFromAbstractScriptBases()
+    {
+        const string userCode = """
+            using System;
+            using Acacia.Engine;
+
+            namespace InheritedAggregateValidation
+            {
+                [Serializable]
+                public sealed class BadAggregate
+                {
+                    public DateTime Unsupported;
+                }
+
+                public abstract partial class BaseScript : AcaciaScript
+                {
+                    public BadAggregate Data = new();
+                }
+
+                public partial class DerivedScript : BaseScript { }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out _,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic aggregateDiagnostic = Assert.Single(
+            diagnostics.Where(diagnostic => diagnostic.Id == "ACACIA009"));
+        Assert.Contains("Data.Unsupported", aggregateDiagnostic.GetMessage(), StringComparison.Ordinal);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
+
+        string serializer = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "ScriptSerializer.g.cs")
+            .SourceText.ToString();
+        Assert.DoesNotContain("WriteField(writer, \"Data\"", serializer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BehaviourGenerator_RejectsInvalidAggregateBaseChainsAndHiddenFields()
+    {
+        const string userCode = """
+            using System;
+            using Acacia.Engine;
+
+            namespace AggregateHierarchyValidation
+            {
+                [Serializable]
+                public class ConstructorBase
+                {
+                    public int X;
+                    public ConstructorBase() { X = 5; }
+                }
+
+                [Serializable]
+                public sealed class ConstructorDerived : ConstructorBase
+                {
+                    public int Y;
+                }
+
+                [Serializable]
+                public class HiddenBase
+                {
+                    public int Value;
+                }
+
+                [Serializable]
+                public sealed class HiddenDerived : HiddenBase
+                {
+                    public new int Value;
+                }
+
+                public class PlainBase
+                {
+                    public int BaseValue;
+                }
+
+                [Serializable]
+                public sealed class SerializableDerived : PlainBase
+                {
+                    public int Own;
+                }
+
+                public partial class InvalidHierarchyScript : AcaciaScript
+                {
+                    public ConstructorDerived ConstructorData = new();
+                    public HiddenDerived HiddenData = new();
+                    public SerializableDerived PlainData = new();
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out _,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic[] aggregateDiagnostics = diagnostics
+            .Where(diagnostic => diagnostic.Id == "ACACIA009")
+            .OrderBy(diagnostic => diagnostic.GetMessage(), StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(3, aggregateDiagnostics.Length);
+        string messages = string.Join("\n", aggregateDiagnostics.Select(
+            diagnostic => diagnostic.GetMessage()));
+        Assert.Contains("ConstructorBase", messages, StringComparison.Ordinal);
+        Assert.Contains("parameterless constructor contains executable code", messages, StringComparison.Ordinal);
+        Assert.Contains("HiddenData.Value", messages, StringComparison.Ordinal);
+        Assert.Contains("hidden duplicate serialized field name 'Value'", messages, StringComparison.Ordinal);
+        Assert.Contains("non-[Serializable] base type 'AggregateHierarchyValidation.PlainBase'", messages, StringComparison.Ordinal);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
+
+        string serializer = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "ScriptSerializer.g.cs")
+            .SourceText.ToString();
+        Assert.DoesNotContain("WriteField(writer, \"ConstructorData\"", serializer, StringComparison.Ordinal);
+        Assert.DoesNotContain("WriteField(writer, \"HiddenData\"", serializer, StringComparison.Ordinal);
+        Assert.DoesNotContain("WriteField(writer, \"PlainData\"", serializer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BehaviourGenerator_AcceptsSerializableAggregateBaseChainWithTrivialConstructors()
+    {
+        const string userCode = """
+            using System;
+            using Acacia.Engine;
+
+            namespace ValidAggregateHierarchy
+            {
+                [Serializable]
+                public abstract class BaseSettings
+                {
+                    protected BaseSettings() { }
+                    public int BaseValue = 4;
+                }
+
+                [Serializable]
+                public sealed class Settings : BaseSettings
+                {
+                    public int OwnValue = 8;
+                }
+
+                public partial class ValidHierarchyScript : AcaciaScript
+                {
+                    public Settings Data = new();
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            outputCompilation.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        string manifestSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument document = JsonDocument.Parse(
+            ExtractGeneratedConstString(manifestSource, "Json"));
+        JsonElement type = Assert.Single(document.RootElement.GetProperty("types").EnumerateArray());
+        Assert.Equal(
+            new[] { "Data.BaseValue", "Data.OwnValue" },
+            type.GetProperty("fixedFields").EnumerateArray()
+                .Select(field => field.GetProperty("name").GetString()));
+    }
+
+    [Fact]
+    public void BehaviourGenerator_RejectsEmptyAggregateRootsAndCollectionRoles()
+    {
+        const string userCode = """
+            using System;
+            using Acacia.Engine;
+
+            namespace EmptyAggregates
+            {
+                [Serializable] public struct EmptyStruct { }
+                [Serializable] public sealed class EmptyClass { }
+
+                [Serializable]
+                public sealed class ContainsEmpty
+                {
+                    public int Value;
+                    public EmptyStruct Empty;
+                }
+
+                public partial class EmptyAggregateScript : AcaciaScript
+                {
+                    public int Sentinel;
+                    public EmptyStruct StructRoot;
+                    public EmptyClass ClassRoot = new();
+                    public EmptyStruct[] Items = Array.Empty<EmptyStruct>();
+                    public ContainsEmpty NestedRoot = new();
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            userCode,
+            out _,
+            out ImmutableArray<Diagnostic> diagnostics);
+
+        Diagnostic[] aggregateDiagnostics = diagnostics
+            .Where(diagnostic => diagnostic.Id == "ACACIA009")
+            .OrderBy(diagnostic => diagnostic.GetMessage(), StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(4, aggregateDiagnostics.Length);
+        string messages = string.Join("\n", aggregateDiagnostics.Select(diagnostic => diagnostic.GetMessage()));
+        Assert.Contains("ClassRoot", messages, StringComparison.Ordinal);
+        Assert.Contains("StructRoot", messages, StringComparison.Ordinal);
+        Assert.Contains("Items.element", messages, StringComparison.Ordinal);
+        Assert.Contains("NestedRoot.Empty", messages, StringComparison.Ordinal);
+        Assert.All(aggregateDiagnostics, diagnostic =>
+            Assert.Contains("contains no serialized leaves", diagnostic.GetMessage(), StringComparison.Ordinal));
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA002");
+
+        string manifestSource = Assert.Single(
+                result.GeneratedSources,
+                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
+        using JsonDocument document = JsonDocument.Parse(
+            ExtractGeneratedConstString(manifestSource, "Json"));
+        JsonElement type = Assert.Single(document.RootElement.GetProperty("types").EnumerateArray());
+        Assert.Equal(
+            new[] { "Sentinel" },
+            type.GetProperty("fixedFields").EnumerateArray()
+                .Select(field => field.GetProperty("name").GetString()));
+        Assert.Empty(type.GetProperty("dynamicFields").EnumerateArray());
+        Assert.Empty(type.GetProperty("aggregateFields").EnumerateArray());
+    }
+
+    [Fact]
+    public void BehaviourGenerator_ReportsUnsupportedAggregateInitializers()
+    {
+        const string userCode = """
+            using System;
+            using System.Collections.Generic;
+            using Acacia.Engine;
+
+            namespace AggregateDefaults
+            {
+                [Serializable]
+                public sealed class Settings
+                {
+                    public Settings() { }
+                    public Settings(int value) { Value = value; }
+                    public int Value;
+                    public int ValueProperty { set => Value = value; }
+                }
+
+                [Serializable]
+                public struct Pair
+                {
+                    public Pair(int value) { Value = value; }
+                    public int Value;
+                }
+
+                public partial class InvalidDefaults : AcaciaScript
+                {
+                    public Settings Settings = new Settings(3);
+                    public Settings PropertyInitializer = new() { ValueProperty = 5 };
+                    public List<Pair> Values = new() { new Pair(4) };
+                }
+            }
+            """;
+
+        RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
+        Diagnostic[] initializerDiagnostics = diagnostics
+            .Where(diagnostic => diagnostic.Id == "ACACIA010")
+            .ToArray();
+        Assert.Equal(3, initializerDiagnostics.Length);
+        Assert.Contains(
+            initializerDiagnostics,
+            diagnostic => diagnostic.GetMessage().Contains("Settings", StringComparison.Ordinal));
+        Assert.Contains(
+            initializerDiagnostics,
+            diagnostic => diagnostic.GetMessage().Contains("Values", StringComparison.Ordinal));
+        Assert.Contains(
+            initializerDiagnostics,
+            diagnostic => diagnostic.GetMessage().Contains("PropertyInitializer", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BehaviourGenerator_RejectsRuntimeSubtypeAggregateInitializers()
+    {
+        const string userCode = """
+            using System;
+            using Acacia.Engine;
+
+            namespace AggregateSubtypeDefaults
+            {
+                [Serializable]
+                public class BaseSettings
+                {
+                    public int Value = 3;
+                }
+
+                [Serializable]
+                public sealed class DerivedSettings : BaseSettings
+                {
+                    public int Extra = 5;
+                }
+
+                [Serializable]
+                public sealed class Container
+                {
+                    public BaseSettings Child = new DerivedSettings();
+                }
+
+                public partial class InvalidSubtypeDefaults : AcaciaScript
+                {
+                    public BaseSettings Root = new DerivedSettings();
+                    public Container Nested = new();
+                }
+            }
+            """;
+
+        RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
+        Diagnostic[] initializerDiagnostics = diagnostics
+            .Where(diagnostic => diagnostic.Id == "ACACIA010")
+            .OrderBy(diagnostic => diagnostic.GetMessage(), StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(2, initializerDiagnostics.Length);
+        string messages = string.Join("\n", initializerDiagnostics.Select(
+            diagnostic => diagnostic.GetMessage()));
+        Assert.Contains("Root", messages, StringComparison.Ordinal);
+        Assert.Contains("Nested.Child", messages, StringComparison.Ordinal);
+        Assert.Contains("DerivedSettings", messages, StringComparison.Ordinal);
+        Assert.Contains("BaseSettings", messages, StringComparison.Ordinal);
+        Assert.All(initializerDiagnostics, diagnostic =>
+            Assert.Contains("exact declared type", diagnostic.GetMessage(), StringComparison.Ordinal));
+    }
+
+    private static void AssertAggregateRole(JsonElement field, string layoutName, int expectedTag)
+    {
+        Assert.Equal(expectedTag, field.GetProperty(
+            layoutName == "keyLayout" ? "keyTag" :
+            layoutName == "valueLayout" ? "valueTag" : "elementTag").GetInt32());
+        JsonElement[] layout = field.GetProperty(layoutName).EnumerateArray().ToArray();
+        Assert.Equal(new[] { "X", "Label" }, layout.Select(leaf => leaf.GetProperty("path").GetString()));
+        Assert.Equal(new[] { 1, 13 }, layout.Select(leaf => leaf.GetProperty("tag").GetInt32()));
+    }
+
+    private static string[] JsonStrings(JsonElement owner, string propertyName)
+        => owner.GetProperty(propertyName).EnumerateArray()
+            .Select(value => value.GetString()!)
+            .ToArray();
+
     private sealed class TestAnalyzerConfigOptionsProvider : AnalyzerConfigOptionsProvider
     {
         public TestAnalyzerConfigOptionsProvider(Dictionary<string, string> globalOptions)
@@ -1530,6 +2757,27 @@ value = "HandJoint"
         return Assert.Single(driver.GetRunResult().Results);
     }
 
+    private static GeneratorRunResult RunBehaviourGenerator(
+        string userCode,
+        out Compilation outputCompilation,
+        out ImmutableArray<Diagnostic> diagnostics)
+    {
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationAggregateTest",
+            new[] { tree },
+            PlatformReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out outputCompilation,
+            out diagnostics);
+        return Assert.Single(driver.GetRunResult().Results);
+    }
+
     private static GeneratorRunResult RunNetworkingGenerator(
         string userCode,
         out Compilation outputCompilation,
@@ -1559,6 +2807,29 @@ value = "HandJoint"
             .ToList<MetadataReference>();
         references.Add(MetadataReference.CreateFromFile(typeof(InputAction).Assembly.Location));
         return references.ToArray();
+    }
+
+    private static string ExtractGeneratedVerbatimString(string source, string propertyName)
+    {
+        string prefix = propertyName + " => @\"";
+        int start = source.IndexOf(prefix, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"generated source is missing {propertyName}");
+        start += prefix.Length;
+        int end = source.IndexOf("\";", start, StringComparison.Ordinal);
+        Assert.True(end >= start, $"generated source has an unterminated {propertyName}");
+        return source.Substring(start, end - start).Replace("\"\"", "\"");
+    }
+
+    private static string ExtractGeneratedConstString(string source, string fieldName)
+    {
+        VariableDeclaratorSyntax field = CSharpSyntaxTree.ParseText(source)
+            .GetRoot()
+            .DescendantNodes()
+            .OfType<VariableDeclaratorSyntax>()
+            .Single(candidate => candidate.Identifier.ValueText == fieldName);
+        LiteralExpressionSyntax literal = Assert.IsType<LiteralExpressionSyntax>(
+            field.Initializer?.Value);
+        return Assert.IsType<string>(literal.Token.Value);
     }
 
     // BCL references only, with every real Acacia.* assembly filtered out so a

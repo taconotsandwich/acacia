@@ -22,7 +22,8 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::field_map::{
-    array_insert_element, array_len, array_remove_element, DynamicFieldKind,
+    array_insert_element, array_len, array_remove_element, validate_dynamic_role_payload,
+    DynamicFieldKind,
 };
 use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields};
 use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, StatusCode};
@@ -77,9 +78,9 @@ pub unsafe extern "C" fn acacia_script_list_insert_element(
     };
 
     let new_element = if data_len == 0 {
-        Vec::new()
+        &[][..]
     } else {
-        unsafe { std::slice::from_raw_parts(data_ptr, data_len as usize) }.to_vec()
+        unsafe { std::slice::from_raw_parts(data_ptr, data_len as usize) }
     };
 
     match with_world_mut(|world| {
@@ -87,27 +88,31 @@ pub unsafe extern "C" fn acacia_script_list_insert_element(
             Ok(tid) => tid,
             Err(status) => return status,
         };
-        if let Err(status) = validate_declared_sequence_field(
+        let declared = match validate_declared_sequence_field(
             world,
             tid.0,
-            &field_name,
+            field_name,
             Some(DynamicFieldKind::List),
             Some(element_tag),
         ) {
-            return status;
+            Ok(field) => field,
+            Err(status) => return status,
+        };
+        if !validate_dynamic_role_payload(new_element, element_tag, &declared.element_layout) {
+            set_last_error("list element violates its field-map wire layout");
+            return StatusCode::InvalidArgument;
         }
 
         let e = acacia_core::Entity::from(entity);
-        let Some((encoding, bytes)) = world
+        let Some(value) = world
             .get_component::<DynamicScriptFields>(e)
-            .and_then(|fields| fields.get(tid.0, &field_name))
-            .map(|value| (value.encoding, value.bytes.clone()))
+            .and_then(|fields| fields.get(tid.0, field_name))
         else {
             set_last_error("list field is null");
             return StatusCode::ComponentNotFound;
         };
 
-        let count = match array_len(&bytes) {
+        let count = match array_len(&value.bytes) {
             Some(count) if count >= 0 => count,
             _ => {
                 set_last_error("list field is null");
@@ -117,8 +122,9 @@ pub unsafe extern "C" fn acacia_script_list_insert_element(
 
         let effective_index = if index == APPEND_AT_END { count } else { index };
 
+        let encoding = value.encoding;
         let Some(updated) =
-            array_insert_element(&bytes, element_tag, effective_index, &new_element)
+            array_insert_element(&value.bytes, element_tag, effective_index, new_element)
         else {
             set_last_error("list insert index out of range or malformed element");
             return StatusCode::InvalidArgument;
@@ -130,7 +136,7 @@ pub unsafe extern "C" fn acacia_script_list_insert_element(
             .expect("DynamicScriptFields present after ensure");
         fields.set(
             tid.0,
-            field_name,
+            field_name.to_owned(),
             DynamicFieldValue {
                 encoding,
                 bytes: updated,
@@ -186,7 +192,7 @@ pub unsafe extern "C" fn acacia_script_list_remove_element(
         if let Err(status) = validate_declared_sequence_field(
             world,
             tid.0,
-            &field_name,
+            field_name,
             Some(DynamicFieldKind::List),
             Some(element_tag),
         ) {
@@ -194,21 +200,21 @@ pub unsafe extern "C" fn acacia_script_list_remove_element(
         }
 
         let e = acacia_core::Entity::from(entity);
-        let Some((encoding, bytes)) = world
+        let Some(value) = world
             .get_component::<DynamicScriptFields>(e)
-            .and_then(|fields| fields.get(tid.0, &field_name))
-            .map(|value| (value.encoding, value.bytes.clone()))
+            .and_then(|fields| fields.get(tid.0, field_name))
         else {
             set_last_error("list field is null");
             return StatusCode::ComponentNotFound;
         };
 
-        if !matches!(array_len(&bytes), Some(count) if count >= 0) {
+        if !matches!(array_len(&value.bytes), Some(count) if count >= 0) {
             set_last_error("list field is null");
             return StatusCode::ComponentNotFound;
         }
 
-        let Some(updated) = array_remove_element(&bytes, element_tag, index) else {
+        let encoding = value.encoding;
+        let Some(updated) = array_remove_element(&value.bytes, element_tag, index) else {
             set_last_error("list remove index out of range");
             return StatusCode::InvalidArgument;
         };
@@ -219,7 +225,7 @@ pub unsafe extern "C" fn acacia_script_list_remove_element(
             .expect("DynamicScriptFields present after ensure");
         fields.set(
             tid.0,
-            field_name,
+            field_name.to_owned(),
             DynamicFieldValue {
                 encoding,
                 bytes: updated,

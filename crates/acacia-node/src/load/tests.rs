@@ -1255,6 +1255,9 @@ fn instantiate_remaps_node_ref_collection_elements() {
             key_tag: 0,
             value_tag: 0,
             name: "Targets".to_owned(),
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
         }],
         default_blob: Vec::new(),
         dynamic_defaults: Vec::new(),
@@ -1357,14 +1360,15 @@ scale = [1.0, 1.0, 1.0]
     );
 }
 
-/// Set elements and dictionary values use the same tag-18 NodeId payload as
-/// arrays/lists. Remapping must cover both dictionary TOML representations while
-/// leaving keys, external ids, malformed strings, and tag-17 asset refs intact.
+/// Remapping covers dotted fixed fields, direct-ref collections and dictionary
+/// shapes, and aggregate element/key/value leaves while leaving external ids,
+/// malformed strings, and tag-17 asset refs intact.
 #[cfg(feature = "scripting")]
 #[test]
-fn remap_node_ref_fields_walks_sets_and_dictionary_values_only() {
+fn remap_node_ref_fields_walks_direct_and_aggregate_shapes() {
     use acacia_scripting_core::field_map::{
-        DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource, DYNAMIC_TAG_I32,
+        AggregateLeaf, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
+        FieldMapResource, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_F32, DYNAMIC_TAG_I32,
         DYNAMIC_TAG_STRING, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
     };
 
@@ -1374,12 +1378,19 @@ fn remap_node_ref_fields_walks_sets_and_dictionary_values_only() {
         key_tag,
         value_tag,
         name: name.to_owned(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
     };
     let entry = FieldBlobEntry {
         type_id: 0xF00D_0004,
-        blob_size: 0,
+        blob_size: 16,
         blob_alignment: 1,
-        fields: Vec::new(),
+        fields: vec![FieldEntry {
+            type_tag: FIELD_TAG_NODE_REF,
+            ecs_offset: 0,
+            name: "Nested.Target".to_owned(),
+        }],
         dynamic_fields: vec![
             dynamic("NodeSet", DynamicFieldKind::Set, FIELD_TAG_NODE_REF, 0, 0),
             dynamic(
@@ -1404,8 +1415,56 @@ fn remap_node_ref_fields_walks_sets_and_dictionary_values_only() {
                 DYNAMIC_TAG_STRING,
                 FIELD_TAG_ASSET_REF,
             ),
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Array,
+                element_tag: DYNAMIC_TAG_AGGREGATE,
+                key_tag: 0,
+                value_tag: 0,
+                name: "AggregateArray".to_owned(),
+                element_layout: vec![
+                    AggregateLeaf {
+                        path: "Target".to_owned(),
+                        tag: FIELD_TAG_NODE_REF,
+                    },
+                    AggregateLeaf {
+                        path: "Weight".to_owned(),
+                        tag: DYNAMIC_TAG_F32,
+                    },
+                ],
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Set,
+                element_tag: DYNAMIC_TAG_AGGREGATE,
+                key_tag: 0,
+                value_tag: 0,
+                name: "AggregateSet".to_owned(),
+                element_layout: vec![AggregateLeaf {
+                    path: "Nested.Target".to_owned(),
+                    tag: FIELD_TAG_NODE_REF,
+                }],
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Dictionary,
+                element_tag: 0,
+                key_tag: DYNAMIC_TAG_AGGREGATE,
+                value_tag: DYNAMIC_TAG_AGGREGATE,
+                name: "AggregateMap".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: vec![AggregateLeaf {
+                    path: "Target".to_owned(),
+                    tag: FIELD_TAG_NODE_REF,
+                }],
+                value_layout: vec![AggregateLeaf {
+                    path: "Nested.Target".to_owned(),
+                    tag: FIELD_TAG_NODE_REF,
+                }],
+            },
         ],
-        default_blob: Vec::new(),
+        default_blob: vec![0; 16],
         dynamic_defaults: Vec::new(),
     };
     let mut field_map = FieldMapResource::from_entries(vec![entry]);
@@ -1422,11 +1481,15 @@ fn remap_node_ref_fields_walks_sets_and_dictionary_values_only() {
 
     let mut fields: toml::Value = toml::from_str(&format!(
         r#"
+Nested = {{ Target = "{authored}" }}
 NodeSet = ["{authored}", "{external}", "not-a-uuid"]
 NodesByName = {{ internal = "{authored}", external = "{external}" }}
 NodesById = [[1, "{authored}"], [2, "{external}"]]
 AssetSet = ["{authored}"]
 AssetsByName = {{ asset = "{authored}" }}
+AggregateArray = [{{ Target = "{authored}", Weight = 1.0 }}, {{ Target = "{external}", Weight = 2.0 }}]
+AggregateSet = [{{ Nested = {{ Target = "{authored}" }} }}]
+AggregateMap = [{{ Key = {{ Target = "{authored}" }}, Value = {{ Nested = {{ Target = "{authored}" }} }} }}]
 "#
     ))
     .unwrap();
@@ -1434,6 +1497,11 @@ AssetsByName = {{ asset = "{authored}" }}
     remap_node_ref_fields(&world, "MapSetRefs", &mut fields, &remap);
 
     let table = fields.as_table().unwrap();
+    assert_eq!(
+        table["Nested"].as_table().unwrap()["Target"].as_str(),
+        Some(spawned.to_string().as_str()),
+        "dotted fixed node-ref metadata must traverse an authored nested TOML table"
+    );
     let node_set = table["NodeSet"].as_array().unwrap();
     assert_eq!(node_set[0].as_str(), Some(spawned.to_string().as_str()));
     assert_eq!(node_set[1].as_str(), Some(external.to_string().as_str()));
@@ -1467,5 +1535,44 @@ AssetsByName = {{ asset = "{authored}" }}
     assert_eq!(
         table["AssetsByName"].as_table().unwrap()["asset"].as_str(),
         Some(authored.to_string().as_str())
+    );
+
+    let aggregate_array = table["AggregateArray"].as_array().unwrap();
+    assert_eq!(
+        aggregate_array[0].as_table().unwrap()["Target"].as_str(),
+        Some(spawned.to_string().as_str())
+    );
+    assert_eq!(
+        aggregate_array[1].as_table().unwrap()["Target"].as_str(),
+        Some(external.to_string().as_str())
+    );
+    assert_eq!(
+        aggregate_array[0].as_table().unwrap()["Weight"].as_float(),
+        Some(1.0)
+    );
+
+    let aggregate_set = table["AggregateSet"].as_array().unwrap();
+    assert_eq!(
+        aggregate_set[0].as_table().unwrap()["Nested"]
+            .as_table()
+            .unwrap()["Target"]
+            .as_str(),
+        Some(spawned.to_string().as_str())
+    );
+
+    let aggregate_map = table["AggregateMap"].as_array().unwrap();
+    let row = aggregate_map[0].as_table().unwrap();
+    assert_eq!(
+        row["Key"].as_table().unwrap()["Target"].as_str(),
+        Some(spawned.to_string().as_str()),
+        "aggregate dictionary keys may carry remapped node-ref leaves"
+    );
+    assert_eq!(
+        row["Value"].as_table().unwrap()["Nested"]
+            .as_table()
+            .unwrap()["Target"]
+            .as_str(),
+        Some(spawned.to_string().as_str()),
+        "aggregate dictionary values must remap nested node-ref leaves"
     );
 }

@@ -13,6 +13,7 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
     private readonly string _name;
     private readonly ScriptCollectionCodec<TKey> _keyCodec;
     private readonly ScriptCollectionCodec<TValue> _valueCodec;
+    private readonly IEqualityComparer<TKey> _comparer;
     private readonly KeyCollection _keys;
     private readonly ValueCollection _values;
 
@@ -26,6 +27,7 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
         _name = name;
         _keyCodec = keyCodec;
         _valueCodec = valueCodec;
+        _comparer = keyCodec.CreateGuardedComparer(owner.RequireCollectionThread);
         _keys = new KeyCollection(this);
         _values = new ValueCollection(this);
     }
@@ -34,7 +36,7 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
 
     public bool IsReadOnly => false;
 
-    public IEqualityComparer<TKey> Comparer => ScriptCollectionComparer.Default<TKey>();
+    public IEqualityComparer<TKey> Comparer => _comparer;
 
     public KeyCollection Keys => _keys;
 
@@ -240,6 +242,8 @@ public sealed class AcaciaScriptDictionary<TKey, TValue> :
 
     private byte[] EncodeKey(TKey key)
     {
+        if (_keyCodec.IsAggregate || _valueCodec.IsAggregate)
+            _owner.RequireCollectionThread();
         if (key is null)
             throw new ArgumentNullException(nameof(key));
         return _keyCodec.Encode(key);

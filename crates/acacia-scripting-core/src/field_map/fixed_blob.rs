@@ -188,7 +188,7 @@ pub fn toml_to_blob(table: &toml::Table, fields: &[FieldEntry], blob_size: usize
 /// Overlay matching TOML keys onto an existing field blob.
 pub fn apply_toml_to_blob(table: &toml::Table, fields: &[FieldEntry], blob: &mut [u8]) {
     for field in fields {
-        let value = match table.get(&field.name) {
+        let value = match field_value(table, &field.name) {
             Some(v) => v,
             None => continue,
         };
@@ -363,7 +363,7 @@ pub fn try_apply_toml_to_blob(
     blob: &mut [u8],
 ) -> Result<(), String> {
     for field in fields {
-        let Some(value) = table.get(&field.name) else {
+        let Some(value) = field_value(table, &field.name) else {
             continue;
         };
         let offset = field.ecs_offset as usize;
@@ -518,4 +518,12 @@ fn write_strict(
 
 fn field_error(field: &FieldEntry, reason: &str) -> String {
     format!("fixed script field {} {reason}", field.name)
+}
+
+fn field_value<'a>(table: &'a toml::Table, path: &str) -> Option<&'a toml::Value> {
+    if table.contains_key(path) {
+        return table.get(path);
+    }
+    let (head, tail) = path.split_once('.')?;
+    field_value(table.get(head)?.as_table()?, tail)
 }

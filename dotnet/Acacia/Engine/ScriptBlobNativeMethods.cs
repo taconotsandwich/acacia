@@ -67,6 +67,14 @@ internal static partial class NativeMethods
         int fieldNameLen,
         out ulong outVersion);
 
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_commit_aggregate_root_fields(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr transactionPtr,
+        int transactionLen);
+
     /// <summary>
     /// Read the element count of a woven single-dimension array field. Fills
     /// <paramref name="outLen"/> with the count, or <c>-1</c> when the array is

@@ -17,10 +17,11 @@
 use std::ops::Range;
 
 use super::types::{
-    DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16,
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING,
-    DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2,
-    DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64,
+    DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION,
+    DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8,
+    DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF,
+    FIELD_TAG_NODE_REF,
 };
 
 /// Fixed serialized width of one element with `tag`, or `None` when the element
@@ -49,10 +50,13 @@ fn element_len_at(data: &[u8], element_tag: u8, pos: usize) -> Option<usize> {
     if let Some(size) = element_fixed_size(element_tag) {
         return Some(size);
     }
-    if element_tag == DYNAMIC_TAG_STRING {
+    if matches!(element_tag, DYNAMIC_TAG_STRING | DYNAMIC_TAG_AGGREGATE) {
         let prefix = data.get(pos..pos.checked_add(4)?)?;
         let len = i32::from_le_bytes(prefix.try_into().ok()?);
         if len < 0 {
+            if element_tag == DYNAMIC_TAG_AGGREGATE {
+                return None;
+            }
             return Some(4);
         }
         return 4usize.checked_add(len as usize);
@@ -119,7 +123,7 @@ fn element_offset(payload: &[u8], element_tag: u8, index: i32) -> Option<usize> 
 fn element_is_well_formed(element_tag: u8, element: &[u8]) -> bool {
     if let Some(size) = element_fixed_size(element_tag) {
         element.len() == size
-    } else if element_tag == DYNAMIC_TAG_STRING {
+    } else if matches!(element_tag, DYNAMIC_TAG_STRING | DYNAMIC_TAG_AGGREGATE) {
         element_len_at(element, element_tag, 0) == Some(element.len())
     } else {
         false
@@ -130,8 +134,15 @@ fn element_is_well_formed(element_tag: u8, element: &[u8]) -> bool {
 /// a null array, an out-of-range index, or a malformed payload — the FFI maps
 /// those to a null-reference / index-out-of-range signal for the managed caller.
 pub fn array_get_element(payload: &[u8], element_tag: u8, index: i32) -> Option<Vec<u8>> {
+    Some(array_get_element_slice(payload, element_tag, index)?.to_vec())
+}
+
+/// Borrow the raw serialized bytes of element `index` without allocating.
+/// The returned slice is tied to `payload` and is intended for FFI count/copy
+/// paths that consume it before mutating collection storage.
+pub fn array_get_element_slice(payload: &[u8], element_tag: u8, index: i32) -> Option<&[u8]> {
     let range = element_range(payload, element_tag, index)?;
-    Some(payload[range].to_vec())
+    Some(&payload[range])
 }
 
 /// Build a new payload with element `index` replaced by `new_element` (already
@@ -282,6 +293,15 @@ mod tests {
             array_get_element(&(-1i32).to_le_bytes(), DYNAMIC_TAG_I32, 0),
             None
         );
+    }
+
+    #[test]
+    fn borrowed_get_points_into_the_original_payload() {
+        let payload = i32_array(&[10, 20, 30]);
+        let element = array_get_element_slice(&payload, DYNAMIC_TAG_I32, 1).unwrap();
+
+        assert_eq!(element, 20i32.to_le_bytes());
+        assert_eq!(element.as_ptr(), unsafe { payload.as_ptr().add(8) });
     }
 
     #[test]
@@ -501,5 +521,44 @@ mod tests {
             array_insert_element(&payload, DYNAMIC_TAG_STRING, 1, &string_element("bbb")).unwrap();
         let shrunk = array_remove_element(&grown, DYNAMIC_TAG_STRING, 1).unwrap();
         assert_eq!(shrunk, payload);
+    }
+
+    #[test]
+    fn aggregate_elements_use_strict_self_delimited_bodies_for_mutation() {
+        let aggregate = |body: &[u8]| {
+            let mut encoded = (body.len() as i32).to_le_bytes().to_vec();
+            encoded.extend_from_slice(body);
+            encoded
+        };
+        let first = aggregate(&[1, 2, 3, 4]);
+        let second = aggregate(&[5, 6]);
+        let mut payload = 2i32.to_le_bytes().to_vec();
+        payload.extend_from_slice(&first);
+        payload.extend_from_slice(&second);
+
+        assert_eq!(
+            array_get_element(&payload, DYNAMIC_TAG_AGGREGATE, 1),
+            Some(second.clone())
+        );
+        let replacement = aggregate(&[9, 8, 7]);
+        let updated = array_set_element(&payload, DYNAMIC_TAG_AGGREGATE, 0, &replacement).unwrap();
+        assert_eq!(
+            array_get_element(&updated, DYNAMIC_TAG_AGGREGATE, 0),
+            Some(replacement.clone())
+        );
+        let inserted =
+            array_insert_element(&updated, DYNAMIC_TAG_AGGREGATE, 1, &aggregate(&[0])).unwrap();
+        assert_eq!(array_len(&inserted), Some(3));
+        assert_eq!(
+            array_remove_element(&inserted, DYNAMIC_TAG_AGGREGATE, 1),
+            Some(updated)
+        );
+
+        assert!(
+            array_set_element(&payload, DYNAMIC_TAG_AGGREGATE, 0, &(-1i32).to_le_bytes()).is_none()
+        );
+        let mut truncated = 4i32.to_le_bytes().to_vec();
+        truncated.extend_from_slice(&[1, 2]);
+        assert!(array_insert_element(&payload, DYNAMIC_TAG_AGGREGATE, 0, &truncated).is_none());
     }
 }

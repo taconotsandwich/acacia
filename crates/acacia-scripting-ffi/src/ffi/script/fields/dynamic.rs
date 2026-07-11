@@ -1,5 +1,8 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::field_map::{
+    validate_dynamic_field_payload, FieldMapResource, DYNAMIC_TAG_AGGREGATE,
+};
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
@@ -78,6 +81,25 @@ pub unsafe extern "C" fn acacia_script_set_dynamic_field(
         if !world.has_component_by_id(e, script_component_id) {
             set_last_error("script not found on entity");
             return StatusCode::ScriptNotFound;
+        }
+
+        let field = world
+            .get_resource::<FieldMapResource>()
+            .and_then(|map| map.get_by_id(tid.0))
+            .and_then(|entry| {
+                entry
+                    .dynamic_fields
+                    .iter()
+                    .find(|field| field.name == field_name)
+            });
+        if let Some(field) = field {
+            let carries_aggregate = field.element_tag == DYNAMIC_TAG_AGGREGATE
+                || field.key_tag == DYNAMIC_TAG_AGGREGATE
+                || field.value_tag == DYNAMIC_TAG_AGGREGATE;
+            if carries_aggregate && !validate_dynamic_field_payload(&bytes, field) {
+                set_last_error("dynamic script field payload violates its field-map wire layout");
+                return StatusCode::InvalidArgument;
+            }
         }
 
         ensure_dynamic_script_fields(world, e);

@@ -135,6 +135,43 @@ public static class TestHelper
         return MathCollectionScript.ObservationFlags;
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "create_aggregate_lifecycle_script")]
+    public static ulong CreateAggregateLifecycleScript()
+    {
+        EnsureGeneratedRuntime();
+        return MarshalHelper.Alloc(new AggregateLifecycleScript());
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "reset_aggregate_lifecycle_script")]
+    public static void ResetAggregateLifecycleScript()
+    {
+        AggregateLifecycleScript.ResetObservations();
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "aggregate_lifecycle_script_observed")]
+    public static ulong AggregateLifecycleScriptObserved()
+    {
+        return AggregateLifecycleScript.ObservationFlags;
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "aggregate_lifecycle_try_subtype")]
+    public static int AggregateLifecycleTrySubtype(ulong gcHandle)
+    {
+        MarkScriptThread();
+        return MarshalHelper.GetBehaviour(gcHandle) is AggregateLifecycleScript script &&
+            script.TryRejectSubtype() ? 1 : 0;
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "aggregate_lifecycle_mutate")]
+    public static int AggregateLifecycleMutate(ulong gcHandle, int marker)
+    {
+        MarkScriptThread();
+        if (MarshalHelper.GetBehaviour(gcHandle) is not AggregateLifecycleScript script)
+            return 0;
+        script.MutateForClone(marker);
+        return 1;
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "create_lookup_target")]
     public static ulong CreateLookupTarget()
     {

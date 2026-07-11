@@ -6,7 +6,9 @@
 
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::field_map::{DynamicFieldKind, FieldMapResource};
+use acacia_scripting_core::field_map::{
+    validate_dynamic_role_payload, DynamicFieldEntry, DynamicFieldKind, FieldMapResource,
+};
 use acacia_scripting_core::{
     DictionaryUpsertOutcome, DynamicScriptFields, FfiBool, FfiEntity, FfiScriptTypeId,
     HashCollectionError, StatusCode,
@@ -14,15 +16,15 @@ use acacia_scripting_core::{
 
 use super::array::{field_name_from_raw, resolve_attached_script};
 
-fn validate_declared_field(
-    world: &acacia_ecs::World,
+fn validate_declared_field<'a>(
+    world: &'a acacia_ecs::World,
     type_id: u64,
     field_name: &str,
     expected_kind: DynamicFieldKind,
     element_tag: u8,
     key_tag: u8,
     value_tag: u8,
-) -> Result<(), StatusCode> {
+) -> Result<&'a DynamicFieldEntry, StatusCode> {
     let Some(entry) = world
         .get_resource::<FieldMapResource>()
         .and_then(|map| map.get_by_id(type_id))
@@ -46,7 +48,20 @@ fn validate_declared_field(
         set_last_error("script collection kind or element tags do not match the field map");
         return Err(StatusCode::InvalidArgument);
     }
-    Ok(())
+    Ok(field)
+}
+
+fn validate_role(
+    bytes: &[u8],
+    tag: u8,
+    layout: &[acacia_scripting_core::field_map::AggregateLeaf],
+    label: &str,
+) -> Result<(), StatusCode> {
+    if validate_dynamic_role_payload(bytes, tag, layout) {
+        return Ok(());
+    }
+    set_last_error(&format!("{label} violates its field-map wire layout"));
+    Err(StatusCode::InvalidArgument)
 }
 
 fn collection_error(error: HashCollectionError, collection: &str) -> StatusCode {
@@ -104,7 +119,7 @@ unsafe fn copy_sized(
     StatusCode::Ok
 }
 
-unsafe fn decode_field_name(ptr: *const u8, len: i32) -> Result<String, StatusCode> {
+unsafe fn decode_field_name<'a>(ptr: *const u8, len: i32) -> Result<&'a str, StatusCode> {
     if ptr.is_null() || len < 0 {
         set_last_error("invalid collection field name");
         return Err(StatusCode::InvalidArgument);
@@ -141,7 +156,7 @@ pub unsafe extern "C" fn acacia_script_dictionary_get_count(
         if let Err(status) = validate_declared_field(
             world,
             tid.0,
-            &field_name,
+            field_name,
             DynamicFieldKind::Dictionary,
             0,
             key_tag,
@@ -153,7 +168,7 @@ pub unsafe extern "C" fn acacia_script_dictionary_get_count(
             set_last_error("dictionary field is null");
             return StatusCode::ComponentNotFound;
         };
-        match fields.dictionary_count(tid.0, &field_name, key_tag, value_tag) {
+        match fields.dictionary_count(tid.0, field_name, key_tag, value_tag) {
             Ok(count) => match i32::try_from(count) {
                 Ok(count) => {
                     unsafe { *out_count = count };
@@ -213,26 +228,34 @@ pub unsafe extern "C" fn acacia_script_dictionary_try_get(
             Ok(tid) => tid,
             Err(status) => return status,
         };
-        if let Err(status) = validate_declared_field(
+        let declared = match validate_declared_field(
             world,
             tid.0,
-            &field_name,
+            field_name,
             DynamicFieldKind::Dictionary,
             0,
             key_tag,
             value_tag,
         ) {
+            Ok(field) => field,
+            Err(status) => return status,
+        };
+        if let Err(status) = validate_role(key, key_tag, &declared.key_layout, "dictionary key") {
             return status;
         }
         let Some(fields) = world.get_component_mut::<DynamicScriptFields>(entity.into()) else {
             return collection_error(HashCollectionError::FieldNotFound, "dictionary");
         };
-        match fields.dictionary_try_get(tid.0, &field_name, key_tag, value_tag, key) {
-            Ok(Some(value)) => {
-                unsafe { *out_found = FfiBool::TRUE };
-                unsafe { copy_sized(&value, out_buf, buf_len, out_len, "dictionary value") }
+        match fields.with_dictionary_value(tid.0, field_name, key_tag, value_tag, key, |value| {
+            match value {
+                Some(value) => {
+                    unsafe { *out_found = FfiBool::TRUE };
+                    unsafe { copy_sized(value, out_buf, buf_len, out_len, "dictionary value") }
+                }
+                None => StatusCode::Ok,
             }
-            Ok(None) => StatusCode::Ok,
+        }) {
+            Ok(status) => status,
             Err(error) => collection_error(error, "dictionary"),
         }
     }) {
@@ -283,15 +306,24 @@ pub unsafe extern "C" fn acacia_script_dictionary_upsert(
             Ok(tid) => tid,
             Err(status) => return status,
         };
-        if let Err(status) = validate_declared_field(
+        let declared = match validate_declared_field(
             world,
             tid.0,
-            &field_name,
+            field_name,
             DynamicFieldKind::Dictionary,
             0,
             key_tag,
             value_tag,
         ) {
+            Ok(field) => field,
+            Err(status) => return status,
+        };
+        if let Err(status) = validate_role(key, key_tag, &declared.key_layout, "dictionary key") {
+            return status;
+        }
+        if let Err(status) =
+            validate_role(value, value_tag, &declared.value_layout, "dictionary value")
+        {
             return status;
         }
         let Some(fields) = world.get_component_mut::<DynamicScriptFields>(entity.into()) else {
@@ -299,7 +331,7 @@ pub unsafe extern "C" fn acacia_script_dictionary_upsert(
         };
         match fields.dictionary_upsert(
             tid.0,
-            &field_name,
+            field_name,
             key_tag,
             value_tag,
             key,
@@ -358,21 +390,25 @@ pub unsafe extern "C" fn acacia_script_dictionary_remove(
             Ok(tid) => tid,
             Err(status) => return status,
         };
-        if let Err(status) = validate_declared_field(
+        let declared = match validate_declared_field(
             world,
             tid.0,
-            &field_name,
+            field_name,
             DynamicFieldKind::Dictionary,
             0,
             key_tag,
             value_tag,
         ) {
+            Ok(field) => field,
+            Err(status) => return status,
+        };
+        if let Err(status) = validate_role(key, key_tag, &declared.key_layout, "dictionary key") {
             return status;
         }
         let Some(fields) = world.get_component_mut::<DynamicScriptFields>(entity.into()) else {
             return collection_error(HashCollectionError::FieldNotFound, "dictionary");
         };
-        match fields.dictionary_remove(tid.0, &field_name, key_tag, value_tag, key) {
+        match fields.dictionary_remove(tid.0, field_name, key_tag, value_tag, key) {
             Ok(removed) => {
                 unsafe { *out_removed = FfiBool::from(removed) };
                 StatusCode::Ok
@@ -431,7 +467,7 @@ pub unsafe extern "C" fn acacia_script_dictionary_get_entry(
         if let Err(status) = validate_declared_field(
             world,
             tid.0,
-            &field_name,
+            field_name,
             DynamicFieldKind::Dictionary,
             0,
             key_tag,
@@ -442,42 +478,49 @@ pub unsafe extern "C" fn acacia_script_dictionary_get_entry(
         let Some(fields) = world.get_component_mut::<DynamicScriptFields>(entity.into()) else {
             return collection_error(HashCollectionError::FieldNotFound, "dictionary");
         };
-        let (key, value) =
-            match fields.dictionary_entry(tid.0, &field_name, key_tag, value_tag, index as usize) {
-                Ok(Some(entry)) => entry,
-                Ok(None) => {
+        match fields.with_dictionary_entry(
+            tid.0,
+            field_name,
+            key_tag,
+            value_tag,
+            index as usize,
+            |entry| {
+                let Some((key, value)) = entry else {
                     set_last_error("dictionary enumeration index is out of range");
                     return StatusCode::InvalidArgument;
+                };
+                let key_required = match i32::try_from(key.len()) {
+                    Ok(len) => len,
+                    Err(_) => return StatusCode::InternalError,
+                };
+                let value_required = match i32::try_from(value.len()) {
+                    Ok(len) => len,
+                    Err(_) => return StatusCode::InternalError,
+                };
+                unsafe {
+                    *out_key_len = key_required;
+                    *out_value_len = value_required;
                 }
-                Err(error) => return collection_error(error, "dictionary"),
-            };
-        let key_required = match i32::try_from(key.len()) {
-            Ok(len) => len,
-            Err(_) => return StatusCode::InternalError,
-        };
-        let value_required = match i32::try_from(value.len()) {
-            Ok(len) => len,
-            Err(_) => return StatusCode::InternalError,
-        };
-        unsafe {
-            *out_key_len = key_required;
-            *out_value_len = value_required;
+                if (!out_key.is_null() && key_buf_len < key_required)
+                    || (!out_value.is_null() && value_buf_len < value_required)
+                {
+                    set_last_error("dictionary entry output buffer is too small");
+                    return StatusCode::InvalidArgument;
+                }
+                unsafe {
+                    if !out_key.is_null() {
+                        std::ptr::copy_nonoverlapping(key.as_ptr(), out_key, key.len());
+                    }
+                    if !out_value.is_null() {
+                        std::ptr::copy_nonoverlapping(value.as_ptr(), out_value, value.len());
+                    }
+                }
+                StatusCode::Ok
+            },
+        ) {
+            Ok(status) => status,
+            Err(error) => collection_error(error, "dictionary"),
         }
-        if (!out_key.is_null() && key_buf_len < key_required)
-            || (!out_value.is_null() && value_buf_len < value_required)
-        {
-            set_last_error("dictionary entry output buffer is too small");
-            return StatusCode::InvalidArgument;
-        }
-        unsafe {
-            if !out_key.is_null() {
-                std::ptr::copy_nonoverlapping(key.as_ptr(), out_key, key.len());
-            }
-            if !out_value.is_null() {
-                std::ptr::copy_nonoverlapping(value.as_ptr(), out_value, value.len());
-            }
-        }
-        StatusCode::Ok
     }) {
         Some(status) => status,
         None => {
@@ -501,7 +544,7 @@ pub unsafe extern "C" fn acacia_script_dictionary_clear(
         Ok(name) => name,
         Err(status) => return status,
     };
-    collection_clear_dictionary(entity, type_id, &field_name, key_tag, value_tag)
+    collection_clear_dictionary(entity, type_id, field_name, key_tag, value_tag)
 }
 
 fn collection_clear_dictionary(
@@ -571,7 +614,7 @@ pub unsafe extern "C" fn acacia_script_hash_set_get_count(
         if let Err(status) = validate_declared_field(
             world,
             tid.0,
-            &field_name,
+            field_name,
             DynamicFieldKind::Set,
             element_tag,
             0,
@@ -582,7 +625,7 @@ pub unsafe extern "C" fn acacia_script_hash_set_get_count(
         let Some(fields) = world.get_component_mut::<DynamicScriptFields>(entity.into()) else {
             return collection_error(HashCollectionError::FieldNotFound, "hash set");
         };
-        match fields.hash_set_count(tid.0, &field_name, element_tag) {
+        match fields.hash_set_count(tid.0, field_name, element_tag) {
             Ok(count) => match i32::try_from(count) {
                 Ok(count) => {
                     unsafe { *out_count = count };
@@ -631,14 +674,23 @@ unsafe fn hash_set_membership(
             Ok(tid) => tid,
             Err(status) => return status,
         };
-        if let Err(status) = validate_declared_field(
+        let declared = match validate_declared_field(
             world,
             tid.0,
-            &field_name,
+            field_name,
             DynamicFieldKind::Set,
             element_tag,
             0,
             0,
+        ) {
+            Ok(field) => field,
+            Err(status) => return status,
+        };
+        if let Err(status) = validate_role(
+            element,
+            element_tag,
+            &declared.element_layout,
+            "hash-set element",
         ) {
             return status;
         }
@@ -647,11 +699,11 @@ unsafe fn hash_set_membership(
         };
         let result = match operation {
             HashSetOperation::Contains => {
-                fields.hash_set_contains(tid.0, &field_name, element_tag, element)
+                fields.hash_set_contains(tid.0, field_name, element_tag, element)
             }
-            HashSetOperation::Add => fields.hash_set_add(tid.0, &field_name, element_tag, element),
+            HashSetOperation::Add => fields.hash_set_add(tid.0, field_name, element_tag, element),
             HashSetOperation::Remove => {
-                fields.hash_set_remove(tid.0, &field_name, element_tag, element)
+                fields.hash_set_remove(tid.0, field_name, element_tag, element)
             }
         };
         match result {
@@ -786,7 +838,7 @@ pub unsafe extern "C" fn acacia_script_hash_set_get_element(
         if let Err(status) = validate_declared_field(
             world,
             tid.0,
-            &field_name,
+            field_name,
             DynamicFieldKind::Set,
             element_tag,
             0,
@@ -797,14 +849,22 @@ pub unsafe extern "C" fn acacia_script_hash_set_get_element(
         let Some(fields) = world.get_component_mut::<DynamicScriptFields>(entity.into()) else {
             return collection_error(HashCollectionError::FieldNotFound, "hash set");
         };
-        match fields.hash_set_element(tid.0, &field_name, element_tag, index as usize) {
-            Ok(Some(value)) => unsafe {
-                copy_sized(&value, out_buf, buf_len, out_len, "hash-set element")
+        match fields.with_hash_set_element(
+            tid.0,
+            field_name,
+            element_tag,
+            index as usize,
+            |value| match value {
+                Some(value) => unsafe {
+                    copy_sized(value, out_buf, buf_len, out_len, "hash-set element")
+                },
+                None => {
+                    set_last_error("hash-set enumeration index is out of range");
+                    StatusCode::InvalidArgument
+                }
             },
-            Ok(None) => {
-                set_last_error("hash-set enumeration index is out of range");
-                StatusCode::InvalidArgument
-            }
+        ) {
+            Ok(status) => status,
             Err(error) => collection_error(error, "hash set"),
         }
     }) {
@@ -837,7 +897,7 @@ pub unsafe extern "C" fn acacia_script_hash_set_clear(
         if let Err(status) = validate_declared_field(
             world,
             tid.0,
-            &field_name,
+            field_name,
             DynamicFieldKind::Set,
             element_tag,
             0,
@@ -848,7 +908,7 @@ pub unsafe extern "C" fn acacia_script_hash_set_clear(
         let Some(fields) = world.get_component_mut::<DynamicScriptFields>(entity.into()) else {
             return collection_error(HashCollectionError::FieldNotFound, "hash set");
         };
-        match fields.hash_set_clear(tid.0, &field_name, element_tag) {
+        match fields.hash_set_clear(tid.0, field_name, element_tag) {
             Ok(_) => StatusCode::Ok,
             Err(error) => collection_error(error, "hash set"),
         }

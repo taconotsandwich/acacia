@@ -1266,7 +1266,7 @@ fn remap_node_ref_fields(
     authoring_to_new: &HashMap<Uuid, Uuid>,
 ) {
     use acacia_scripting_core::field_map::{
-        DynamicFieldKind, FieldMapResource, FIELD_TAG_NODE_REF,
+        remap_dynamic_node_refs, FieldMapResource, FIELD_TAG_NODE_REF,
     };
 
     let Some(table) = value.as_table_mut() else {
@@ -1285,55 +1285,34 @@ fn remap_node_ref_fields(
         if field.type_tag != FIELD_TAG_NODE_REF {
             continue;
         }
-        if let Some(toml::Value::String(stored)) = table.get(&field.name) {
-            if let Some(remapped) = remap_authoring_uuid(stored, authoring_to_new) {
-                table.insert(field.name.clone(), toml::Value::String(remapped));
-            }
+        if let Some(value) = script_field_value_mut(table, &field.name) {
+            remap_toml_node_ref(value, authoring_to_new);
         }
     }
 
-    // Dynamic collections whose elements/values are node/component refs. Arrays,
-    // lists, and sets store their elements as TOML arrays. A dictionary stores
-    // string-keyed values in a TOML table and other keys as `[key, value]` pairs.
-    // Dictionary keys cannot be world references, so only values are walked.
-    // Asset refs (tag 17, stable ids) and scalar collections are skipped.
+    // Dynamic collections may carry direct node refs or refs inside flattened
+    // aggregate roles. The field-map helper owns each collection's authored TOML
+    // shape and leaves stable asset ids untouched.
     for field in &entry.dynamic_fields {
-        match field.kind {
-            DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set
-                if field.element_tag == FIELD_TAG_NODE_REF =>
-            {
-                if let Some(toml::Value::Array(items)) = table.get_mut(&field.name) {
-                    for item in items {
-                        remap_toml_node_ref(item, authoring_to_new);
-                    }
-                }
-            }
-            DynamicFieldKind::Dictionary if field.value_tag == FIELD_TAG_NODE_REF => {
-                let Some(value) = table.get_mut(&field.name) else {
-                    continue;
-                };
-                match value {
-                    toml::Value::Table(entries) => {
-                        for (_, item) in entries.iter_mut() {
-                            remap_toml_node_ref(item, authoring_to_new);
-                        }
-                    }
-                    toml::Value::Array(pairs) => {
-                        for pair in pairs {
-                            let Some(pair) = pair.as_array_mut() else {
-                                continue;
-                            };
-                            if let Some(item) = pair.get_mut(1) {
-                                remap_toml_node_ref(item, authoring_to_new);
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            _ => {}
-        }
+        let Some(value) = script_field_value_mut(table, &field.name) else {
+            continue;
+        };
+        remap_dynamic_node_refs(value, field, |stored| {
+            remap_authoring_uuid(stored, authoring_to_new)
+        });
     }
+}
+
+#[cfg(feature = "scripting")]
+fn script_field_value_mut<'a>(
+    table: &'a mut toml::map::Map<String, toml::Value>,
+    path: &str,
+) -> Option<&'a mut toml::Value> {
+    if table.contains_key(path) {
+        return table.get_mut(path);
+    }
+    let (head, tail) = path.split_once('.')?;
+    script_field_value_mut(table.get_mut(head)?.as_table_mut()?, tail)
 }
 
 #[cfg(feature = "scripting")]

@@ -3,7 +3,7 @@ use std::alloc::Layout;
 use acacia_core::ComponentTypeId;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::field_map::FieldMapResource;
+use acacia_scripting_core::field_map::{validate_dynamic_field_payload, FieldMapResource};
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{
@@ -114,6 +114,9 @@ pub use hash_collection::{
     acacia_script_hash_set_get_count, acacia_script_hash_set_get_element,
     acacia_script_hash_set_remove,
 };
+
+mod transaction;
+pub use transaction::acacia_script_commit_aggregate_root_fields;
 
 mod loader;
 pub use loader::acacia_field_map_load;
@@ -299,7 +302,7 @@ pub(super) fn resolve_pending_dynamic_fields(
     let mut overlays = Vec::new();
     if let Some(table) = pending_table {
         for entry in &dynamic_entries {
-            let Some(value) = table.get(&entry.name) else {
+            let Some(value) = script_field_value(&table, &entry.name) else {
                 continue;
             };
             let bytes = acacia_scripting_core::field_map::dynamic_toml_to_binary(value, entry)
@@ -311,13 +314,31 @@ pub(super) fn resolve_pending_dynamic_fields(
         }
     }
 
-    Ok(ResolvedDynamicFields {
-        defaults: dynamic_defaults
-            .into_iter()
-            .map(|default| (default.name, default.bytes))
-            .collect(),
-        overlays,
-    })
+    let mut defaults = Vec::with_capacity(dynamic_defaults.len());
+    for default in dynamic_defaults {
+        let Some(entry) = dynamic_entries
+            .iter()
+            .find(|entry| entry.name == default.name)
+        else {
+            set_last_error("dynamic declaration default has no field-map entry");
+            return Err(StatusCode::InternalError);
+        };
+        if !validate_dynamic_field_payload(&default.bytes, entry) {
+            set_last_error("dynamic declaration default violates its field-map wire layout");
+            return Err(StatusCode::InvalidArgument);
+        }
+        defaults.push((default.name, default.bytes));
+    }
+
+    Ok(ResolvedDynamicFields { defaults, overlays })
+}
+
+fn script_field_value<'a>(table: &'a toml::Table, path: &str) -> Option<&'a toml::Value> {
+    if table.contains_key(path) {
+        return table.get(path);
+    }
+    let (head, tail) = path.split_once('.')?;
+    script_field_value(table.get(head)?.as_table()?, tail)
 }
 
 pub(super) fn hydrate_resolved_dynamic_fields(
@@ -339,5 +360,30 @@ pub(super) fn hydrate_resolved_dynamic_fields(
 
     for (name, bytes) in resolved.overlays {
         fields.set(script_type_id.0, name, DynamicFieldValue::binary(bytes));
+    }
+}
+
+#[cfg(test)]
+mod source_tests {
+    #[test]
+    fn collection_hot_paths_borrow_metadata_names_and_read_payloads() {
+        let array = include_str!("fields/array.rs");
+        let list = include_str!("fields/list.rs");
+        let hash = include_str!("fields/hash_collection.rs");
+        let transaction = include_str!("fields/transaction.rs");
+
+        assert!(array.contains("Result<&'a DynamicFieldEntry, StatusCode>"));
+        assert!(array.contains("Result<&'a str, StatusCode>"));
+        assert!(array.contains("array_get_element_slice"));
+        assert!(!array.contains("Ok(field.clone())"));
+        assert!(!array.contains("value.bytes.clone()"));
+        assert!(!list.contains("value.bytes.clone()"));
+        assert!(hash.contains("Result<&'a DynamicFieldEntry, StatusCode>"));
+        assert!(hash.contains("with_dictionary_value"));
+        assert!(hash.contains("with_dictionary_entry"));
+        assert!(hash.contains("with_hash_set_element"));
+        assert!(!hash.contains("Ok(field.clone())"));
+        assert!(transaction.contains("set_batch"));
+        assert!(!transaction.contains("fields.clone()"));
     }
 }

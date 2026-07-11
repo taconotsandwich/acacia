@@ -11,11 +11,12 @@ use super::cursor::{
 };
 use super::hash_collection::{build_hash_collection_index, HashCollectionSpec};
 use super::types::{
-    toml_to_u64, u64_to_toml, DynamicFieldEntry, DynamicFieldKind, DYNAMIC_TAG_BOOL,
-    DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32,
-    DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
-    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
-    DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    toml_to_u64, u64_to_toml, AggregateLeaf, DynamicFieldEntry, DynamicFieldKind,
+    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64,
+    DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION,
+    DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8,
+    DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF,
+    FIELD_TAG_NODE_REF,
 };
 
 pub(crate) const NULL_MARKER_KEY: &str = "__acacia_null";
@@ -57,7 +58,7 @@ pub fn dynamic_toml_to_binary(value: &toml::Value, field: &DynamicFieldEntry) ->
     let mut bytes = Vec::new();
     match field.kind {
         DynamicFieldKind::Scalar => {
-            write_dynamic_scalar(&mut bytes, field.value_tag, value)?;
+            write_dynamic_role(&mut bytes, field.value_tag, &field.value_layout, value)?;
         }
         DynamicFieldKind::Array | DynamicFieldKind::List => {
             if is_null_toml_value(value) {
@@ -67,7 +68,7 @@ pub fn dynamic_toml_to_binary(value: &toml::Value, field: &DynamicFieldEntry) ->
             let arr = value.as_array()?;
             write_i32(&mut bytes, i32::try_from(arr.len()).ok()?);
             for item in arr {
-                write_dynamic_scalar(&mut bytes, field.element_tag, item)?;
+                write_dynamic_role(&mut bytes, field.element_tag, &field.element_layout, item)?;
             }
         }
         DynamicFieldKind::Dictionary => {
@@ -79,8 +80,8 @@ pub fn dynamic_toml_to_binary(value: &toml::Value, field: &DynamicFieldEntry) ->
             write_i32(&mut bytes, i32::try_from(rows.len()).ok()?);
             for row in rows {
                 let (key, value) = dictionary_row_values(row)?;
-                write_dynamic_scalar(&mut bytes, field.key_tag, key)?;
-                write_dynamic_scalar(&mut bytes, field.value_tag, value)?;
+                write_dynamic_role(&mut bytes, field.key_tag, &field.key_layout, key)?;
+                write_dynamic_role(&mut bytes, field.value_tag, &field.value_layout, value)?;
             }
             return normalize_collection_payload(
                 bytes,
@@ -98,7 +99,7 @@ pub fn dynamic_toml_to_binary(value: &toml::Value, field: &DynamicFieldEntry) ->
             let arr = value.as_array()?;
             write_i32(&mut bytes, i32::try_from(arr.len()).ok()?);
             for item in arr {
-                write_dynamic_scalar(&mut bytes, field.element_tag, item)?;
+                write_dynamic_role(&mut bytes, field.element_tag, &field.element_layout, item)?;
             }
             return normalize_collection_payload(
                 bytes,
@@ -116,7 +117,7 @@ pub fn dynamic_binary_to_toml(bytes: &[u8], field: &DynamicFieldEntry) -> Option
     let mut cursor = Cursor::new(bytes);
     match field.kind {
         DynamicFieldKind::Scalar => {
-            let value = read_dynamic_scalar(&mut cursor, field.value_tag)?;
+            let value = read_dynamic_role(&mut cursor, field.value_tag, &field.value_layout)?;
             cursor_at_end(&cursor).then_some(value)
         }
         DynamicFieldKind::Array | DynamicFieldKind::List => {
@@ -129,7 +130,11 @@ pub fn dynamic_binary_to_toml(bytes: &[u8], field: &DynamicFieldEntry) -> Option
             }
             let mut values = Vec::with_capacity(count as usize);
             for _ in 0..count {
-                values.push(read_dynamic_scalar(&mut cursor, field.element_tag)?);
+                values.push(read_dynamic_role(
+                    &mut cursor,
+                    field.element_tag,
+                    &field.element_layout,
+                )?);
             }
             cursor_at_end(&cursor).then_some(toml::Value::Array(values))
         }
@@ -148,8 +153,12 @@ pub fn dynamic_binary_to_toml(bytes: &[u8], field: &DynamicFieldEntry) -> Option
 
             let mut rows = Vec::with_capacity(index.entries.len());
             for entry in index.entries {
-                let key = read_scalar_slice(bytes.get(entry.key)?, field.key_tag)?;
-                let value = read_scalar_slice(bytes.get(entry.value?)?, field.value_tag)?;
+                let key = read_role_slice(bytes.get(entry.key)?, field.key_tag, &field.key_layout)?;
+                let value = read_role_slice(
+                    bytes.get(entry.value?)?,
+                    field.value_tag,
+                    &field.value_layout,
+                )?;
                 rows.push(dictionary_row(key, value));
             }
             Some(toml::Value::Array(rows))
@@ -168,10 +177,188 @@ pub fn dynamic_binary_to_toml(bytes: &[u8], field: &DynamicFieldEntry) -> Option
             let values = index
                 .entries
                 .into_iter()
-                .map(|entry| read_scalar_slice(bytes.get(entry.key)?, field.element_tag))
+                .map(|entry| {
+                    read_role_slice(
+                        bytes.get(entry.key)?,
+                        field.element_tag,
+                        &field.element_layout,
+                    )
+                })
                 .collect::<Option<Vec<_>>>()?;
             Some(toml::Value::Array(values))
         }
+    }
+}
+
+/// Validate one standalone dynamic role payload. Aggregate roles are checked
+/// against their flattened leaf layout, including exact body consumption and
+/// the canonical encodings required by native byte equality. Non-aggregate
+/// roles retain their established scalar wire semantics.
+pub fn validate_dynamic_role_payload(bytes: &[u8], tag: u8, layout: &[AggregateLeaf]) -> bool {
+    let mut cursor = Cursor::new(bytes);
+    validate_dynamic_role_wire(&mut cursor, tag, layout) && cursor_at_end(&cursor)
+}
+
+/// Validate a complete scalar/collection payload against its field-map entry.
+/// This is the mutation/default/load boundary check used before bytes enter
+/// `DynamicScriptFields`.
+pub fn validate_dynamic_field_payload(bytes: &[u8], field: &DynamicFieldEntry) -> bool {
+    let mut cursor = Cursor::new(bytes);
+    let valid = match field.kind {
+        DynamicFieldKind::Scalar => {
+            validate_dynamic_role_wire(&mut cursor, field.value_tag, &field.value_layout)
+        }
+        DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
+            validate_collection_wire(&mut cursor, field.element_tag, &field.element_layout)
+        }
+        DynamicFieldKind::Dictionary => {
+            let Some(count) = read_i32(&mut cursor) else {
+                return false;
+            };
+            if count == -1 {
+                true
+            } else if count < 0 {
+                false
+            } else {
+                (0..count).all(|_| {
+                    validate_dynamic_role_wire(&mut cursor, field.key_tag, &field.key_layout)
+                        && validate_dynamic_role_wire(
+                            &mut cursor,
+                            field.value_tag,
+                            &field.value_layout,
+                        )
+                })
+            }
+        }
+    };
+    valid && cursor_at_end(&cursor)
+}
+
+fn validate_collection_wire(cursor: &mut Cursor<&[u8]>, tag: u8, layout: &[AggregateLeaf]) -> bool {
+    let Some(count) = read_i32(cursor) else {
+        return false;
+    };
+    if count == -1 {
+        return true;
+    }
+    count >= 0 && (0..count).all(|_| validate_dynamic_role_wire(cursor, tag, layout))
+}
+
+fn validate_dynamic_role_wire(
+    cursor: &mut Cursor<&[u8]>,
+    tag: u8,
+    layout: &[AggregateLeaf],
+) -> bool {
+    if tag == DYNAMIC_TAG_AGGREGATE {
+        return validate_dynamic_aggregate_wire(cursor, layout);
+    }
+    layout.is_empty() && validate_dynamic_scalar_wire(cursor, tag, false)
+}
+
+fn validate_dynamic_aggregate_wire(cursor: &mut Cursor<&[u8]>, layout: &[AggregateLeaf]) -> bool {
+    if layout.is_empty() {
+        return false;
+    }
+    let Some(body_len) = read_i32(cursor) else {
+        return false;
+    };
+    if body_len < 0 {
+        return false;
+    }
+    let start = cursor.position() as usize;
+    let Some(end) = start.checked_add(body_len as usize) else {
+        return false;
+    };
+    let Some(body) = cursor.get_ref().get(start..end) else {
+        return false;
+    };
+    let mut body_cursor = Cursor::new(body);
+    if !layout
+        .iter()
+        .all(|leaf| validate_dynamic_scalar_wire(&mut body_cursor, leaf.tag, true))
+        || !cursor_at_end(&body_cursor)
+    {
+        return false;
+    }
+    cursor.set_position(end as u64);
+    true
+}
+
+fn validate_dynamic_scalar_wire(
+    cursor: &mut Cursor<&[u8]>,
+    tag: u8,
+    require_canonical: bool,
+) -> bool {
+    match tag {
+        DYNAMIC_TAG_F32 => read_u32(cursor)
+            .is_some_and(|bits| !require_canonical || bits == canonical_f32_bits(bits)),
+        DYNAMIC_TAG_I32 | DYNAMIC_TAG_U32 => read_exact::<4>(cursor).is_some(),
+        DYNAMIC_TAG_BOOL => read_u8(cursor).is_some_and(|value| !require_canonical || value <= 1),
+        DYNAMIC_TAG_F64 => read_u64(cursor)
+            .is_some_and(|bits| !require_canonical || bits == canonical_f64_bits(bits)),
+        DYNAMIC_TAG_I64 | DYNAMIC_TAG_U64 => read_exact::<8>(cursor).is_some(),
+        DYNAMIC_TAG_I16 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => read_exact::<2>(cursor).is_some(),
+        DYNAMIC_TAG_VECTOR2 => validate_float_lanes(cursor, 2, require_canonical),
+        DYNAMIC_TAG_VECTOR3 => validate_float_lanes(cursor, 3, require_canonical),
+        DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => {
+            validate_float_lanes(cursor, 4, require_canonical)
+        }
+        DYNAMIC_TAG_U8 | DYNAMIC_TAG_I8 => read_u8(cursor).is_some(),
+        DYNAMIC_TAG_STRING => validate_string_wire(cursor),
+        FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => read_exact::<16>(cursor).is_some(),
+        _ => false,
+    }
+}
+
+fn validate_float_lanes(cursor: &mut Cursor<&[u8]>, count: usize, require_canonical: bool) -> bool {
+    (0..count).all(|_| {
+        read_u32(cursor).is_some_and(|bits| !require_canonical || bits == canonical_f32_bits(bits))
+    })
+}
+
+fn validate_string_wire(cursor: &mut Cursor<&[u8]>) -> bool {
+    let Some(length) = read_i32(cursor) else {
+        return false;
+    };
+    if length == -1 {
+        return true;
+    }
+    if length < 0 {
+        return false;
+    }
+    let position = cursor.position() as usize;
+    let Some(end) = position.checked_add(length as usize) else {
+        return false;
+    };
+    let Some(bytes) = cursor.get_ref().get(position..end) else {
+        return false;
+    };
+    if std::str::from_utf8(bytes).is_err() {
+        return false;
+    }
+    cursor.set_position(end as u64);
+    true
+}
+
+fn canonical_f32_bits(bits: u32) -> u32 {
+    let value = f32::from_bits(bits);
+    if value == 0.0 {
+        0
+    } else if value.is_nan() {
+        0x7fc0_0000
+    } else {
+        bits
+    }
+}
+
+fn canonical_f64_bits(bits: u64) -> u64 {
+    let value = f64::from_bits(bits);
+    if value == 0.0 {
+        0
+    } else if value.is_nan() {
+        0x7ff8_0000_0000_0000
+    } else {
+        bits
     }
 }
 
@@ -201,18 +388,248 @@ fn cursor_at_end(cursor: &Cursor<&[u8]>) -> bool {
     cursor.position() as usize == cursor.get_ref().len()
 }
 
-fn read_scalar_slice(bytes: &[u8], tag: u8) -> Option<toml::Value> {
+fn read_role_slice(bytes: &[u8], tag: u8, layout: &[AggregateLeaf]) -> Option<toml::Value> {
     let mut cursor = Cursor::new(bytes);
-    let value = read_dynamic_scalar(&mut cursor, tag)?;
+    let value = read_dynamic_role(&mut cursor, tag, layout)?;
     cursor_at_end(&cursor).then_some(value)
+}
+
+fn write_dynamic_role(
+    out: &mut Vec<u8>,
+    tag: u8,
+    layout: &[AggregateLeaf],
+    value: &toml::Value,
+) -> Option<()> {
+    if tag == DYNAMIC_TAG_AGGREGATE {
+        return write_dynamic_aggregate(out, value, layout);
+    }
+    layout.is_empty().then_some(())?;
+    write_dynamic_scalar(out, tag, value)
+}
+
+fn read_dynamic_role(
+    cursor: &mut Cursor<&[u8]>,
+    tag: u8,
+    layout: &[AggregateLeaf],
+) -> Option<toml::Value> {
+    if tag == DYNAMIC_TAG_AGGREGATE {
+        return read_dynamic_aggregate(cursor, layout);
+    }
+    layout.is_empty().then_some(())?;
+    read_dynamic_scalar(cursor, tag)
+}
+
+fn write_dynamic_aggregate(
+    out: &mut Vec<u8>,
+    value: &toml::Value,
+    layout: &[AggregateLeaf],
+) -> Option<()> {
+    if layout.is_empty() {
+        return None;
+    }
+    let table = value.as_table()?;
+    let mut leaves = std::collections::BTreeMap::new();
+    flatten_aggregate_table(table, "", layout, &mut leaves)?;
+    if leaves.len() != layout.len() {
+        return None;
+    }
+
+    let mut body = Vec::new();
+    for leaf in layout {
+        write_dynamic_scalar(&mut body, leaf.tag, *leaves.get(leaf.path.as_str())?)?;
+    }
+    write_i32(out, i32::try_from(body.len()).ok()?);
+    out.extend_from_slice(&body);
+    Some(())
+}
+
+fn flatten_aggregate_table<'a>(
+    table: &'a toml::Table,
+    prefix: &str,
+    layout: &[AggregateLeaf],
+    leaves: &mut std::collections::BTreeMap<String, &'a toml::Value>,
+) -> Option<()> {
+    for (name, value) in table {
+        if name.is_empty() {
+            return None;
+        }
+        let path = if prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{prefix}.{name}")
+        };
+        if layout.iter().any(|leaf| leaf.path == path) {
+            if leaves.insert(path, value).is_some() {
+                return None;
+            }
+            continue;
+        }
+        if !layout
+            .iter()
+            .any(|leaf| leaf.path.starts_with(&format!("{path}.")))
+        {
+            return None;
+        }
+        flatten_aggregate_table(value.as_table()?, &path, layout, leaves)?;
+    }
+    Some(())
+}
+
+fn read_dynamic_aggregate(
+    cursor: &mut Cursor<&[u8]>,
+    layout: &[AggregateLeaf],
+) -> Option<toml::Value> {
+    if layout.is_empty() {
+        return None;
+    }
+    let aggregate_start = cursor.position() as usize;
+    let body_len = read_i32(cursor)?;
+    if body_len < 0 {
+        return None;
+    }
+    let start = cursor.position() as usize;
+    let end = start.checked_add(body_len as usize)?;
+    let body = cursor.get_ref().get(start..end)?;
+    if !validate_dynamic_role_payload(
+        cursor.get_ref().get(aggregate_start..end)?,
+        DYNAMIC_TAG_AGGREGATE,
+        layout,
+    ) {
+        return None;
+    }
+    cursor.set_position(end as u64);
+
+    let mut body_cursor = Cursor::new(body);
+    let mut table = toml::Table::new();
+    for leaf in layout {
+        table.insert(
+            leaf.path.clone(),
+            read_dynamic_scalar(&mut body_cursor, leaf.tag)?,
+        );
+    }
+    cursor_at_end(&body_cursor).then_some(toml::Value::Table(table))
+}
+
+/// Remap node-reference strings in one authored dynamic field value, including
+/// references nested in flattened aggregate roles. The callback returns a
+/// replacement string only for references that belong to the instantiated
+/// asset; absent replacements leave the authored value unchanged.
+pub fn remap_dynamic_node_refs(
+    value: &mut toml::Value,
+    field: &DynamicFieldEntry,
+    mut remap: impl FnMut(&str) -> Option<String>,
+) {
+    match field.kind {
+        DynamicFieldKind::Scalar => {
+            remap_role_value(value, field.value_tag, &field.value_layout, &mut remap)
+        }
+        DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
+            if let Some(items) = value.as_array_mut() {
+                for item in items {
+                    remap_role_value(item, field.element_tag, &field.element_layout, &mut remap);
+                }
+            }
+        }
+        DynamicFieldKind::Dictionary => match value {
+            toml::Value::Table(entries) => {
+                for (_, entry_value) in entries.iter_mut() {
+                    remap_role_value(
+                        entry_value,
+                        field.value_tag,
+                        &field.value_layout,
+                        &mut remap,
+                    );
+                }
+            }
+            toml::Value::Array(rows) => {
+                for row in rows {
+                    if let Some(row) = row.as_table_mut() {
+                        if let Some(key) = row.get_mut(DICTIONARY_KEY_FIELD) {
+                            remap_role_value(key, field.key_tag, &field.key_layout, &mut remap);
+                        }
+                        if let Some(value) = row.get_mut(DICTIONARY_VALUE_FIELD) {
+                            remap_role_value(
+                                value,
+                                field.value_tag,
+                                &field.value_layout,
+                                &mut remap,
+                            );
+                        }
+                        continue;
+                    }
+                    let Some(pair) = row.as_array_mut() else {
+                        continue;
+                    };
+                    if pair.len() != 2 {
+                        continue;
+                    }
+                    let (key, value) = pair.split_at_mut(1);
+                    remap_role_value(&mut key[0], field.key_tag, &field.key_layout, &mut remap);
+                    remap_role_value(
+                        &mut value[0],
+                        field.value_tag,
+                        &field.value_layout,
+                        &mut remap,
+                    );
+                }
+            }
+            _ => {}
+        },
+    }
+}
+
+fn remap_role_value(
+    value: &mut toml::Value,
+    tag: u8,
+    layout: &[AggregateLeaf],
+    remap: &mut impl FnMut(&str) -> Option<String>,
+) {
+    if tag == FIELD_TAG_NODE_REF {
+        if let toml::Value::String(stored) = value {
+            if let Some(replacement) = remap(stored) {
+                *stored = replacement;
+            }
+        }
+        return;
+    }
+    if tag != DYNAMIC_TAG_AGGREGATE {
+        return;
+    }
+    for leaf in layout {
+        if leaf.tag != FIELD_TAG_NODE_REF {
+            continue;
+        }
+        let Some(leaf_value) = dotted_value_mut(value, &leaf.path) else {
+            continue;
+        };
+        if let toml::Value::String(stored) = leaf_value {
+            if let Some(replacement) = remap(stored) {
+                *stored = replacement;
+            }
+        }
+    }
+}
+
+fn dotted_value_mut<'a>(value: &'a mut toml::Value, path: &str) -> Option<&'a mut toml::Value> {
+    let table = value.as_table_mut()?;
+    if table.contains_key(path) {
+        return table.get_mut(path);
+    }
+    let (head, tail) = path.split_once('.')?;
+    dotted_value_mut(table.get_mut(head)?, tail)
 }
 
 fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Option<()> {
     match tag {
         DYNAMIC_TAG_F32 => {
-            let v = value
+            let mut v = value
                 .as_float()
                 .or_else(|| value.as_integer().map(|i| i as f64))? as f32;
+            if v == 0.0 {
+                v = 0.0;
+            } else if v.is_nan() {
+                v = f32::NAN;
+            }
             out.extend_from_slice(&v.to_le_bytes());
         }
         DYNAMIC_TAG_I32 => {
@@ -223,9 +640,14 @@ fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Opti
             out.push(if value.as_bool()? { 1 } else { 0 });
         }
         DYNAMIC_TAG_F64 => {
-            let v = value
+            let mut v = value
                 .as_float()
                 .or_else(|| value.as_integer().map(|i| i as f64))?;
+            if v == 0.0 {
+                v = 0.0;
+            } else if v.is_nan() {
+                v = f64::NAN;
+            }
             out.extend_from_slice(&v.to_le_bytes());
         }
         DYNAMIC_TAG_I64 => {
@@ -311,10 +733,7 @@ fn read_dynamic_scalar(cursor: &mut Cursor<&[u8]>, tag: u8) -> Option<toml::Valu
         DYNAMIC_TAG_STRING => read_dynamic_string_value(cursor),
         DYNAMIC_TAG_I8 => Some(toml::Value::Integer(read_i8(cursor)? as i64)),
         DYNAMIC_TAG_U16 => Some(toml::Value::Integer(read_u16(cursor)? as i64)),
-        DYNAMIC_TAG_CHAR => {
-            let code = read_u16(cursor)? as u32;
-            char::from_u32(code).map(|ch| toml::Value::String(ch.to_string()))
-        }
+        DYNAMIC_TAG_CHAR => Some(toml::Value::Integer(read_u16(cursor)? as i64)),
         FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => read_dynamic_ref(cursor),
         _ => None,
     }
@@ -329,10 +748,15 @@ fn write_dynamic_float_vector(
         .as_array()
         .filter(|components| components.len() == component_count)?;
     for component in components {
-        let component = component
+        let mut component = component
             .as_float()
             .or_else(|| component.as_integer().map(|value| value as f64))?
             as f32;
+        if component == 0.0 {
+            component = 0.0;
+        } else if component.is_nan() {
+            component = f32::NAN;
+        }
         out.extend_from_slice(&component.to_le_bytes());
     }
     Some(())
@@ -386,8 +810,11 @@ fn write_dynamic_string(out: &mut Vec<u8>, value: &str) {
 
 fn read_dynamic_string_value(cursor: &mut Cursor<&[u8]>) -> Option<toml::Value> {
     let len = read_i32(cursor)?;
-    if len < 0 {
+    if len == -1 {
         return Some(null_toml_value());
+    }
+    if len < -1 {
+        return None;
     }
     let len = len as usize;
     let pos = cursor.position() as usize;

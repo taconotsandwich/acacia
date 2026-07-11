@@ -2,18 +2,22 @@
 //! and the per-type blob table that the post-build FieldScanner emits. Parsing
 //! yields the [`FieldBlobEntry`] list registered at engine startup.
 
+use std::collections::HashSet;
 use std::io::{self, Read};
 use std::path::Path;
 
 use serde_json::Value as JsonValue;
 
-use super::dynamic_field::{dictionary_row, dynamic_toml_to_binary, null_toml_value};
+use super::dynamic_field::{
+    dictionary_row, dynamic_toml_to_binary, null_toml_value, validate_dynamic_field_payload,
+};
 use super::types::{
-    DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
-    DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16,
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING,
-    DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2,
-    DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
+    AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
+    FieldEntry, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32,
+    DYNAMIC_TAG_F64, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8,
+    DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64,
+    DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
 };
 
 pub(crate) const MAGIC: &[u8; 4] = b"ACSF";
@@ -97,12 +101,19 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
             let name = String::from_utf8(name_bytes)
                 .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
 
+            let element_layout = read_aggregate_layout(&mut cursor)?;
+            let key_layout = read_aggregate_layout(&mut cursor)?;
+            let value_layout = read_aggregate_layout(&mut cursor)?;
+
             let field = DynamicFieldEntry {
                 kind,
                 element_tag: tags[0],
                 key_tag: tags[1],
                 value_tag: tags[2],
                 name,
+                element_layout,
+                key_layout,
+                value_layout,
             };
             validate_dynamic_field_tags(&field)?;
             dynamic_fields.push(field);
@@ -146,6 +157,15 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
                     ),
                 )
             })?;
+            if !validate_dynamic_field_payload(&bytes, field) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "declaration default for dynamic field {} violates its wire layout",
+                        field.name
+                    ),
+                ));
+            }
             dynamic_defaults.push(DynamicFieldDefault {
                 name: field.name.clone(),
                 bytes,
@@ -163,6 +183,12 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
         });
     }
 
+    if cursor.position() as usize != data.len() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "field_map contains trailing bytes",
+        ));
+    }
     Ok(entries)
 }
 
@@ -173,42 +199,47 @@ fn validate_dynamic_field_tags(field: &DynamicFieldEntry) -> io::Result<()> {
             format!("dynamic field {} {reason}", field.name),
         )
     };
-    let require_supported = |tag: u8, role: &str| {
-        is_supported_dynamic_scalar_tag(tag)
-            .then_some(())
-            .ok_or_else(|| invalid(format!("uses unsupported {role} tag {tag}")))
+    let require_supported = |tag: u8, layout: &[AggregateLeaf], role: &str| {
+        validate_dynamic_role(tag, layout)
+            .map_err(|reason| invalid(format!("uses invalid {role} role: {reason}")))
     };
-    let require_unused = |tag: u8, role: &str| {
-        (tag == 0)
+    let require_unused = |tag: u8, layout: &[AggregateLeaf], role: &str| {
+        (tag == 0 && layout.is_empty())
             .then_some(())
-            .ok_or_else(|| invalid(format!("must set unused {role} tag to 0, found {tag}")))
+            .ok_or_else(|| {
+                invalid(format!(
+                    "must set unused {role} tag to 0 and its layout empty, found tag {tag} with {} leaves",
+                    layout.len()
+                ))
+            })
     };
 
     match field.kind {
         DynamicFieldKind::Scalar => {
-            require_unused(field.element_tag, "element")?;
-            require_unused(field.key_tag, "key")?;
-            require_supported(field.value_tag, "value")?;
+            require_unused(field.element_tag, &field.element_layout, "element")?;
+            require_unused(field.key_tag, &field.key_layout, "key")?;
+            require_supported(field.value_tag, &field.value_layout, "value")?;
         }
         DynamicFieldKind::Array | DynamicFieldKind::List => {
-            require_supported(field.element_tag, "element")?;
-            require_unused(field.key_tag, "key")?;
-            require_unused(field.value_tag, "value")?;
+            require_supported(field.element_tag, &field.element_layout, "element")?;
+            require_unused(field.key_tag, &field.key_layout, "key")?;
+            require_unused(field.value_tag, &field.value_layout, "value")?;
         }
         DynamicFieldKind::Dictionary => {
-            require_unused(field.element_tag, "element")?;
-            if !is_supported_dictionary_key_tag(field.key_tag) {
+            require_unused(field.element_tag, &field.element_layout, "element")?;
+            if !is_supported_dictionary_key_tag(field.key_tag, &field.key_layout) {
                 return Err(invalid(format!(
                     "uses unsupported dictionary key tag {}",
                     field.key_tag
                 )));
             }
-            require_supported(field.value_tag, "value")?;
+            require_supported(field.key_tag, &field.key_layout, "key")?;
+            require_supported(field.value_tag, &field.value_layout, "value")?;
         }
         DynamicFieldKind::Set => {
-            require_supported(field.element_tag, "element")?;
-            require_unused(field.key_tag, "key")?;
-            require_unused(field.value_tag, "value")?;
+            require_supported(field.element_tag, &field.element_layout, "element")?;
+            require_unused(field.key_tag, &field.key_layout, "key")?;
+            require_unused(field.value_tag, &field.value_layout, "value")?;
         }
     }
     Ok(())
@@ -239,13 +270,61 @@ fn is_supported_dynamic_scalar_tag(tag: u8) -> bool {
     )
 }
 
-fn is_supported_dictionary_key_tag(tag: u8) -> bool {
-    is_supported_dynamic_scalar_tag(tag) && !matches!(tag, FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF)
+fn is_supported_dictionary_key_tag(tag: u8, layout: &[AggregateLeaf]) -> bool {
+    (tag == DYNAMIC_TAG_AGGREGATE && !layout.is_empty())
+        || (is_supported_dynamic_scalar_tag(tag)
+            && !matches!(tag, FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF))
+}
+
+fn validate_dynamic_role(tag: u8, layout: &[AggregateLeaf]) -> Result<(), String> {
+    if tag == DYNAMIC_TAG_AGGREGATE {
+        if layout.is_empty() {
+            return Err("aggregate tag 19 requires a nonempty layout".to_owned());
+        }
+        return validate_aggregate_layout(layout);
+    }
+    if !layout.is_empty() {
+        return Err(format!("non-aggregate tag {tag} requires an empty layout"));
+    }
+    is_supported_dynamic_scalar_tag(tag)
+        .then_some(())
+        .ok_or_else(|| format!("unsupported tag {tag}"))
+}
+
+fn validate_aggregate_layout(layout: &[AggregateLeaf]) -> Result<(), String> {
+    let mut paths = HashSet::with_capacity(layout.len());
+    for leaf in layout {
+        if !is_valid_dotted_path(&leaf.path) {
+            return Err(format!("has invalid leaf path {:?}", leaf.path));
+        }
+        if !paths.insert(leaf.path.as_str()) {
+            return Err(format!("has duplicate leaf path {:?}", leaf.path));
+        }
+        if !is_supported_dynamic_scalar_tag(leaf.tag) {
+            return Err(format!(
+                "leaf {} uses unsupported scalar tag {}",
+                leaf.path, leaf.tag
+            ));
+        }
+    }
+    for path in &paths {
+        let prefix = format!("{path}.");
+        if paths.iter().any(|candidate| candidate.starts_with(&prefix)) {
+            return Err(format!("leaf path {path:?} conflicts with a nested leaf"));
+        }
+    }
+    Ok(())
+}
+
+fn is_valid_dotted_path(path: &str) -> bool {
+    !path.is_empty() && path.split('.').all(|segment| !segment.is_empty())
 }
 
 fn has_native_declaration_default(field: &DynamicFieldEntry) -> bool {
     match field.kind {
-        DynamicFieldKind::Scalar => field.value_tag == DYNAMIC_TAG_STRING,
+        DynamicFieldKind::Scalar => {
+            matches!(field.value_tag, DYNAMIC_TAG_STRING | DYNAMIC_TAG_AGGREGATE)
+        }
         DynamicFieldKind::Array
         | DynamicFieldKind::List
         | DynamicFieldKind::Dictionary
@@ -434,7 +513,7 @@ fn dynamic_default_to_toml(
     }
 
     match field.kind {
-        DynamicFieldKind::Scalar => json_scalar_to_toml(value, field.value_tag),
+        DynamicFieldKind::Scalar => json_role_to_toml(value, field.value_tag, &field.value_layout),
         DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
             let values = value.as_array().ok_or_else(|| {
                 io::Error::new(
@@ -447,7 +526,7 @@ fn dynamic_default_to_toml(
             })?;
             values
                 .iter()
-                .map(|value| json_scalar_to_toml(value, field.element_tag))
+                .map(|value| json_role_to_toml(value, field.element_tag, &field.element_layout))
                 .collect::<io::Result<Vec<_>>>()
                 .map(toml::Value::Array)
         }
@@ -477,14 +556,83 @@ fn dynamic_default_to_toml(
                             )
                         })?;
                     Ok(dictionary_row(
-                        json_scalar_to_toml(&pair[0], field.key_tag)?,
-                        json_scalar_to_toml(&pair[1], field.value_tag)?,
+                        json_role_to_toml(&pair[0], field.key_tag, &field.key_layout)?,
+                        json_role_to_toml(&pair[1], field.value_tag, &field.value_layout)?,
                     ))
                 })
                 .collect::<io::Result<Vec<_>>>()
                 .map(toml::Value::Array)
         }
     }
+}
+
+fn json_role_to_toml(
+    value: &JsonValue,
+    tag: u8,
+    layout: &[AggregateLeaf],
+) -> io::Result<toml::Value> {
+    if tag != DYNAMIC_TAG_AGGREGATE {
+        return json_scalar_to_toml(value, tag);
+    }
+    json_aggregate_to_toml(value, layout)
+}
+
+fn json_aggregate_to_toml(value: &JsonValue, layout: &[AggregateLeaf]) -> io::Result<toml::Value> {
+    let object = value
+        .as_object()
+        .ok_or_else(|| invalid_dynamic_scalar(DYNAMIC_TAG_AGGREGATE, "must be an object"))?;
+    let mut flattened = std::collections::BTreeMap::new();
+    flatten_json_object(object, "", &mut flattened)?;
+    if flattened.len() != layout.len() {
+        return Err(invalid_dynamic_scalar(
+            DYNAMIC_TAG_AGGREGATE,
+            "must contain exactly the declared aggregate leaves",
+        ));
+    }
+
+    let mut table = toml::Table::new();
+    for leaf in layout {
+        let leaf_value = flattened.get(leaf.path.as_str()).ok_or_else(|| {
+            invalid_dynamic_scalar(
+                DYNAMIC_TAG_AGGREGATE,
+                &format!("is missing aggregate leaf {}", leaf.path),
+            )
+        })?;
+        table.insert(
+            leaf.path.clone(),
+            json_scalar_to_toml(leaf_value, leaf.tag)?,
+        );
+    }
+    Ok(toml::Value::Table(table))
+}
+
+fn flatten_json_object<'a>(
+    object: &'a serde_json::Map<String, JsonValue>,
+    prefix: &str,
+    flattened: &mut std::collections::BTreeMap<String, &'a JsonValue>,
+) -> io::Result<()> {
+    for (name, value) in object {
+        if name.is_empty() {
+            return Err(invalid_dynamic_scalar(
+                DYNAMIC_TAG_AGGREGATE,
+                "contains an empty member name",
+            ));
+        }
+        let path = if prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{prefix}.{name}")
+        };
+        if let Some(nested) = value.as_object() {
+            flatten_json_object(nested, &path, flattened)?;
+        } else if flattened.insert(path.clone(), value).is_some() {
+            return Err(invalid_dynamic_scalar(
+                DYNAMIC_TAG_AGGREGATE,
+                &format!("contains duplicate aggregate leaf {path}"),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn json_scalar_to_toml(value: &JsonValue, tag: u8) -> io::Result<toml::Value> {
@@ -610,6 +758,22 @@ fn invalid_dynamic_scalar(tag: u8, reason: &str) -> io::Error {
         io::ErrorKind::InvalidData,
         format!("declaration default for dynamic scalar tag {tag} {reason}"),
     )
+}
+
+fn read_aggregate_layout(r: &mut impl Read) -> io::Result<Vec<AggregateLeaf>> {
+    let leaf_count = read_u16_le(r)? as usize;
+    let mut leaves = Vec::with_capacity(leaf_count);
+    for _ in 0..leaf_count {
+        let mut tag = [0u8; 1];
+        r.read_exact(&mut tag)?;
+        let path_len = read_u16_le(r)? as usize;
+        let mut path_bytes = vec![0u8; path_len];
+        r.read_exact(&mut path_bytes)?;
+        let path = String::from_utf8(path_bytes)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        leaves.push(AggregateLeaf { path, tag: tag[0] });
+    }
+    Ok(leaves)
 }
 
 fn read_u16_le(r: &mut impl Read) -> io::Result<u16> {

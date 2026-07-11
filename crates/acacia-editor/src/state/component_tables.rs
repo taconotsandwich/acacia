@@ -227,6 +227,9 @@ mod tests {
             key_tag: DYNAMIC_TAG_STRING,
             value_tag: DYNAMIC_TAG_STRING,
             name: "Lookup".to_owned(),
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
         };
         let dictionary_bytes =
             dynamic_toml_to_binary(&authored_dictionary, &dictionary_field).unwrap();
@@ -271,6 +274,9 @@ mod tests {
             key_tag: 0,
             value_tag: 0,
             name: "Targets".to_owned(),
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
         };
         let reference_bytes =
             dynamic_toml_to_binary(&authored_references, &reference_set_field).unwrap();

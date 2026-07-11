@@ -11,10 +11,11 @@ use std::fmt;
 use std::ops::Range;
 
 use super::types::{
-    DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16,
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING,
-    DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2,
-    DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64,
+    DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION,
+    DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8,
+    DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF,
+    FIELD_TAG_NODE_REF,
 };
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -241,7 +242,7 @@ fn scalar_fixed_size(tag: u8) -> Result<Option<usize>, HashCollectionError> {
         DYNAMIC_TAG_VECTOR3 => Some(12),
         DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => Some(16),
         FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => Some(16),
-        DYNAMIC_TAG_STRING => None,
+        DYNAMIC_TAG_STRING | DYNAMIC_TAG_AGGREGATE => None,
         _ => return Err(HashCollectionError::InvalidTag(tag)),
     };
     Ok(size)
@@ -277,6 +278,9 @@ fn scalar_range(
             .map_err(|_| HashCollectionError::MalformedPayload)?,
     );
     if length == -1 {
+        if tag == DYNAMIC_TAG_AGGREGATE {
+            return Err(HashCollectionError::MalformedPayload);
+        }
         return if reject_null_string {
             Err(HashCollectionError::MalformedPayload)
         } else {
@@ -290,8 +294,10 @@ fn scalar_range(
         .checked_add(length as usize)
         .filter(|end| *end <= payload.len())
         .ok_or(HashCollectionError::MalformedPayload)?;
-    std::str::from_utf8(&payload[prefix_end..end])
-        .map_err(|_| HashCollectionError::MalformedPayload)?;
+    if tag == DYNAMIC_TAG_STRING {
+        std::str::from_utf8(&payload[prefix_end..end])
+            .map_err(|_| HashCollectionError::MalformedPayload)?;
+    }
     Ok(position..end)
 }
 
@@ -312,6 +318,7 @@ fn scalar_equal(tag: u8, left: &[u8], right: &[u8]) -> Result<bool, HashCollecti
                 Ok(string_payload(left)? == string_payload(right)?)
             }
         }
+        DYNAMIC_TAG_AGGREGATE => Ok(left == right),
         DYNAMIC_TAG_I32 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_I16 | DYNAMIC_TAG_U32 | DYNAMIC_TAG_U64
         | DYNAMIC_TAG_U8 | DYNAMIC_TAG_I8 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR
         | FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => Ok(left == right),
@@ -336,6 +343,7 @@ fn scalar_hash(tag: u8, bytes: &[u8]) -> Result<u64, HashCollectionError> {
                 hash_bytes(&mut hash, value);
             }
         },
+        DYNAMIC_TAG_AGGREGATE => hash_bytes(&mut hash, bytes),
         DYNAMIC_TAG_I32 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_I16 | DYNAMIC_TAG_U32 | DYNAMIC_TAG_U64
         | DYNAMIC_TAG_U8 | DYNAMIC_TAG_I8 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR
         | FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => hash_bytes(&mut hash, bytes),
@@ -574,6 +582,32 @@ mod tests {
         assert_eq!(
             scalar_hash(DYNAMIC_TAG_VECTOR4, &[0; 12]),
             Err(HashCollectionError::MalformedPayload)
+        );
+    }
+
+    #[test]
+    fn aggregate_hashing_uses_exact_canonical_wire_bytes() {
+        let aggregate = |body: &[u8]| {
+            let mut bytes = (body.len() as i32).to_le_bytes().to_vec();
+            bytes.extend_from_slice(body);
+            bytes
+        };
+        let first = aggregate(&[1, 2, 3, 4]);
+        let same = aggregate(&[1, 2, 3, 4]);
+        let different = aggregate(&[1, 2, 3, 5]);
+        assert!(scalar_equal(DYNAMIC_TAG_AGGREGATE, &first, &same).unwrap());
+        assert_eq!(
+            scalar_hash(DYNAMIC_TAG_AGGREGATE, &first).unwrap(),
+            scalar_hash(DYNAMIC_TAG_AGGREGATE, &same).unwrap()
+        );
+        assert!(!scalar_equal(DYNAMIC_TAG_AGGREGATE, &first, &different).unwrap());
+        assert_ne!(
+            scalar_hash(DYNAMIC_TAG_AGGREGATE, &first).unwrap(),
+            scalar_hash(DYNAMIC_TAG_AGGREGATE, &different).unwrap()
+        );
+        assert_eq!(
+            validate_standalone(DYNAMIC_TAG_AGGREGATE, &(-1i32).to_le_bytes(), false),
+            Err(HashCollectionError::InvalidElement)
         );
     }
 

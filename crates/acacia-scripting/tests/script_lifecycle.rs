@@ -11,9 +11,11 @@ use acacia_scripting::dispatch::ScriptDispatcher;
 use acacia_scripting::hosting::bridge::CoreClrHost;
 use acacia_scripting::hosting::runtime::CoreClrRuntime;
 use acacia_scripting::systems::script_update;
+use acacia_scripting_core::field_map::{FieldBlobEntry, FieldMapResource};
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
+use acacia_scripting_core::DynamicScriptFields;
 
 type TestSerializationInitFn = unsafe extern "C" fn() -> i32;
 
@@ -60,6 +62,92 @@ fn engine_dll_path() -> std::path::PathBuf {
         .join("Release")
         .join("net10.0")
         .join("Acacia.Engine.dll")
+}
+
+fn scanned_field_map_entries(assembly_dll: &Path) -> Vec<FieldBlobEntry> {
+    static ENTRIES: OnceLock<Vec<FieldBlobEntry>> = OnceLock::new();
+    ENTRIES
+        .get_or_init(|| {
+            let _guard = BUILD_LOCK
+                .get_or_init(|| Mutex::new(()))
+                .lock()
+                .expect("script test assembly build lock must not be poisoned");
+            let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+            let scanner = workspace
+                .join("dotnet")
+                .join("Acacia")
+                .join("FieldScanner")
+                .join("FieldScanner.csproj");
+            let output = fixture_dir()
+                .join("obj")
+                .join("aggregate-lifecycle-field-map");
+            let rust_output = output.join("rust");
+            let bin_output = output.join("bin");
+            let status = std::process::Command::new("dotnet")
+                .arg("run")
+                .arg("-c")
+                .arg("Release")
+                .arg("--project")
+                .arg(scanner)
+                .arg("--")
+                .arg("--assembly")
+                .arg(assembly_dll)
+                .arg("--rust-output")
+                .arg(&rust_output)
+                .arg("--bin-output")
+                .arg(&bin_output)
+                .status()
+                .expect("failed to run the field scanner");
+            assert!(
+                status.success(),
+                "field scanner must accept the woven fixture"
+            );
+            acacia_scripting_core::field_map::load_field_map(&bin_output.join("field_map.bin"))
+                .expect("field_map.bin emitted for the woven fixture must load")
+        })
+        .clone()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ScriptStorageSnapshot {
+    blob: Vec<u8>,
+    dynamic: Vec<(String, Option<Vec<u8>>)>,
+}
+
+fn script_storage_snapshot(
+    world: &World,
+    entity: acacia_core::Entity,
+    type_id: ScriptTypeId,
+    field_entry: &FieldBlobEntry,
+) -> ScriptStorageSnapshot {
+    let type_map = world.resource::<ScriptTypeMap>();
+    let blob_size = type_map.field_blob_size(type_id);
+    let mut blob = vec![0u8; blob_size];
+    if blob_size > 0 {
+        let component_id = type_map
+            .field_blob_component_id(type_id)
+            .expect("script field blob component must be registered");
+        let copied = unsafe {
+            world.get_component_bytes_by_id(entity, component_id, blob.as_mut_ptr(), blob.len())
+        };
+        assert_eq!(copied, Some(blob_size));
+    }
+
+    let fields = world.get_component::<DynamicScriptFields>(entity);
+    let dynamic = field_entry
+        .dynamic_fields
+        .iter()
+        .map(|entry| {
+            (
+                entry.name.clone(),
+                fields
+                    .and_then(|values| values.get(type_id.0, &entry.name))
+                    .map(|value| value.bytes.clone()),
+            )
+        })
+        .collect();
+
+    ScriptStorageSnapshot { blob, dynamic }
 }
 
 /// CoreCLR can be initialized only once per process, and cargo runs every test
@@ -145,6 +233,14 @@ fn retain_managed_pinvoke_exports() {
     std::hint::black_box(
         acacia_scripting::ffi::node::acacia_node_get_dimension
             as unsafe extern "C" fn(FfiEntity, *mut u8) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::node::acacia_node_get_id
+            as unsafe extern "C" fn(FfiEntity, *mut u8) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::node::acacia_node_find_by_id
+            as unsafe extern "C" fn(*const u8, *mut FfiEntity) -> StatusCode,
     );
     std::hint::black_box(
         acacia_scripting::ffi::transform3d::acacia_entity_get_transform_3d
@@ -240,6 +336,15 @@ fn retain_managed_pinvoke_exports() {
                 *const u8,
                 i32,
                 u8,
+                *const u8,
+                i32,
+            ) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_commit_aggregate_root_fields
+            as unsafe extern "C" fn(
+                FfiEntity,
+                acacia_scripting_core::FfiScriptTypeId,
                 *const u8,
                 i32,
             ) -> StatusCode,
@@ -1008,6 +1113,9 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
             key_tag: 0,
             value_tag: DYNAMIC_TAG_STRING,
             name: "Label".to_string(),
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
         }],
         default_blob: 2.5f32.to_le_bytes().to_vec(),
         dynamic_defaults: vec![DynamicFieldDefault {
@@ -1135,6 +1243,9 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
             key_tag: 0,
             value_tag: 0,
             name: "Counters".to_string(),
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
         }],
         default_blob: position_default,
         dynamic_defaults: vec![DynamicFieldDefault {
@@ -1274,6 +1385,9 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Points".to_string(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
             },
             DynamicFieldEntry {
                 kind: DynamicFieldKind::List,
@@ -1281,6 +1395,9 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Path".to_string(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
             },
             DynamicFieldEntry {
                 kind: DynamicFieldKind::Dictionary,
@@ -1288,6 +1405,9 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                 key_tag: DYNAMIC_TAG_VECTOR2,
                 value_tag: DYNAMIC_TAG_QUATERNION,
                 name: "Rotations".to_string(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
             },
             DynamicFieldEntry {
                 kind: DynamicFieldKind::Set,
@@ -1295,6 +1415,9 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Seen".to_string(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
             },
         ],
         default_blob: Vec::new(),
@@ -1371,6 +1494,364 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
         acacia_scripting::types::FfiScriptTypeId(type_id.0),
     );
     assert_eq!(detach_status, acacia_scripting::StatusCode::Ok);
+}
+
+#[test]
+fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+
+    let dispatch_batch: acacia_scripting::dispatch::DispatchBatchFn = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
+                .expect("ProxyDispatchBatch must be resolvable"),
+        )
+    };
+    let on_awake: acacia_scripting::dispatch::OnAwakeFn = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ProxyOnAwake")
+                .expect("ProxyOnAwake must be resolvable"),
+        )
+    };
+    let on_destroy: acacia_scripting::dispatch::OnDestroyFn = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
+                .expect("ProxyOnDestroy must be resolvable"),
+        )
+    };
+    let create: extern "C" fn() -> u64 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "CreateAggregateLifecycleScript")
+                .expect("CreateAggregateLifecycleScript must be resolvable"),
+        )
+    };
+    let reset: extern "C" fn() = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ResetAggregateLifecycleScript")
+                .expect("ResetAggregateLifecycleScript must be resolvable"),
+        )
+    };
+    let observed: extern "C" fn() -> u64 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(
+                    &assembly_dll,
+                    helper_type,
+                    "AggregateLifecycleScriptObserved",
+                )
+                .expect("AggregateLifecycleScriptObserved must be resolvable"),
+        )
+    };
+    let try_subtype: extern "C" fn(u64) -> i32 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "AggregateLifecycleTrySubtype")
+                .expect("AggregateLifecycleTrySubtype must be resolvable"),
+        )
+    };
+    let mutate: extern "C" fn(u64, i32) -> i32 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "AggregateLifecycleMutate")
+                .expect("AggregateLifecycleMutate must be resolvable"),
+        )
+    };
+
+    let type_name = "ScriptTestAssembly.AggregateLifecycleScript";
+    let type_id = managed_script_type_id(type_name);
+    let entries = scanned_field_map_entries(&assembly_dll);
+    let field_entry = entries
+        .iter()
+        .find(|entry| entry.type_id == type_id.0)
+        .expect("real scanner output must contain AggregateLifecycleScript")
+        .clone();
+    for name in [
+        "Settings._baseValue",
+        "Settings.Other",
+        "Settings.Nested.Counter",
+        "Settings.Child.Value",
+        "Settings.Box.Value",
+        "StructState.Counter",
+        "StructState.Nested.Counter",
+        "Optional._value",
+    ] {
+        assert!(
+            field_entry.fields.iter().any(|field| field.name == name),
+            "fixed aggregate leaf {name} must use its canonical dotted name"
+        );
+    }
+    for name in [
+        "Settings.Numbers",
+        "Settings.Items",
+        "Settings.Lookup",
+        "Settings.Seen",
+        "PairArray",
+        "PairList",
+        "PairMap",
+        "PairSet",
+    ] {
+        assert!(
+            field_entry
+                .dynamic_fields
+                .iter()
+                .any(|field| field.name == name),
+            "dynamic aggregate field {name} must use its canonical name"
+        );
+    }
+
+    let mask = CallbackMask(
+        CallbackMask::CB_AWAKE
+            | CallbackMask::CB_START
+            | CallbackMask::CB_UPDATE
+            | CallbackMask::CB_DESTROY,
+    );
+    let mut world = World::new();
+    world.insert_resource(ScriptDispatcher {
+        dispatch_batch: Some(dispatch_batch),
+        on_awake: Some(on_awake),
+        on_destroy: Some(on_destroy),
+        ..ScriptDispatcher::new()
+    });
+    world.insert_resource(ScriptTypeMap::new());
+    world.insert_resource(FieldMapResource::from_entries(entries.clone()));
+    acacia_scripting::systems::install_script_clone_observer(&mut world);
+
+    let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    let source_node_id = world.assign_id(entity);
+    let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+    let source_handle;
+    {
+        let _world_scope =
+            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+                .expect("ambient source world must install");
+        let register_status = unsafe {
+            acacia_scripting::ffi::script::acacia_script_register_type(
+                acacia_scripting::types::FfiScriptTypeId(type_id.0),
+                type_name.as_ptr(),
+                type_name.len() as i32,
+                mask.0,
+            )
+        };
+        assert_eq!(register_status, acacia_scripting::StatusCode::Ok);
+        reset();
+        source_handle = create();
+        assert_ne!(source_handle, 0);
+        let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
+            acacia_scripting::types::FfiEntity(entity_bits),
+            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            acacia_scripting::types::FfiGCHandle(source_handle),
+        );
+        assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+        assert_eq!(
+            observed(),
+            0,
+            "Awake must run before authored references exist"
+        );
+    }
+
+    script_update(&mut world, 0.016);
+    assert_eq!(
+        observed(),
+        (1u64 << 14) - 1,
+        "initial Start and Update must observe defaults, nested RMW, collection mutations, and private constructor state"
+    );
+
+    {
+        let _world_scope =
+            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+                .expect("ambient source world must reinstall");
+        let before = script_storage_snapshot(&world, entity, type_id, &field_entry);
+        assert_eq!(try_subtype(source_handle), 1);
+        let after = script_storage_snapshot(&world, entity, type_id, &field_entry);
+        assert_eq!(
+            after, before,
+            "a rejected runtime subtype must not change fixed or dynamic native storage"
+        );
+    }
+
+    let registry = acacia_node::NodeComponentRegistry::default();
+    let saved = acacia_node::save_node(
+        &world,
+        &registry,
+        uuid::Uuid::new_v4(),
+        "Aggregate lifecycle",
+        &[entity],
+    )
+    .expect("aggregate lifecycle node must save");
+    let saved_toml =
+        acacia_node::to_toml_string(&saved).expect("aggregate lifecycle node must serialize");
+    let script_table = saved.nodes[0]
+        .scripts
+        .get(type_name)
+        .and_then(|value| value.as_table())
+        .expect("saved node must contain the canonical aggregate script table");
+    assert_eq!(
+        script_table
+            .get("Settings.Other")
+            .and_then(|value| value.as_integer()),
+        Some(99)
+    );
+    assert_eq!(
+        script_table
+            .get("StructState.Counter")
+            .and_then(|value| value.as_integer()),
+        Some(21)
+    );
+    for name in [
+        "Settings.Items",
+        "Settings.Lookup",
+        "PairArray",
+        "PairList",
+        "PairMap",
+        "PairSet",
+    ] {
+        assert!(
+            script_table.contains_key(name),
+            "saved script table must contain {name}"
+        );
+    }
+    assert!(
+        saved_toml.contains("\"Settings.Other\" = 99"),
+        "serialized node text must preserve dotted keys literally"
+    );
+
+    let source_before_clone = script_storage_snapshot(&world, entity, type_id, &field_entry);
+    let clone = world
+        .clone_entity_recursive(entity, None, None)
+        .expect("aggregate script entity must clone");
+    world.assign_id(clone);
+    assert_eq!(
+        script_storage_snapshot(&world, clone, type_id, &field_entry),
+        source_before_clone,
+        "clone must begin with an independent deep copy of fixed and dynamic storage"
+    );
+    let clone_bits = (clone.generation() as u64) << 32 | clone.index() as u64;
+    let clone_handle;
+    {
+        let _world_scope =
+            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+                .expect("ambient clone world must install");
+        clone_handle = create();
+        assert_ne!(clone_handle, 0);
+        let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
+            acacia_scripting::types::FfiEntity(clone_bits),
+            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            acacia_scripting::types::FfiGCHandle(clone_handle),
+        );
+        assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+        assert_eq!(mutate(clone_handle, 111), 1);
+    }
+    assert_eq!(
+        script_storage_snapshot(&world, entity, type_id, &field_entry),
+        source_before_clone,
+        "mutating the clone must not change the source"
+    );
+    let clone_after_mutation = script_storage_snapshot(&world, clone, type_id, &field_entry);
+    assert_ne!(clone_after_mutation, source_before_clone);
+    {
+        let _world_scope =
+            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+                .expect("ambient source world must reinstall for mutation");
+        assert_eq!(mutate(source_handle, 222), 1);
+    }
+    assert_eq!(
+        script_storage_snapshot(&world, clone, type_id, &field_entry),
+        clone_after_mutation,
+        "mutating the source must not change the clone"
+    );
+
+    {
+        let _world_scope =
+            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+                .expect("ambient source world must reinstall for detach");
+        for bits in [clone_bits, entity_bits] {
+            let detach_status = acacia_scripting::ffi::script::acacia_script_detach(
+                acacia_scripting::types::FfiEntity(bits),
+                acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            );
+            assert_eq!(detach_status, acacia_scripting::StatusCode::Ok);
+        }
+    }
+    world.despawn(clone);
+
+    let mut loaded_world = World::new();
+    loaded_world.insert_resource(ScriptDispatcher {
+        dispatch_batch: Some(dispatch_batch),
+        on_awake: Some(on_awake),
+        on_destroy: Some(on_destroy),
+        ..ScriptDispatcher::new()
+    });
+    loaded_world.insert_resource(ScriptTypeMap::new());
+    loaded_world.insert_resource(FieldMapResource::from_entries(entries));
+    acacia_node::register_node_runtime_components(&mut loaded_world);
+    {
+        let _world_scope =
+            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut loaded_world as *mut World)
+                .expect("ambient instantiated world must install for type registration");
+        let register_status = unsafe {
+            acacia_scripting::ffi::script::acacia_script_register_type(
+                acacia_scripting::types::FfiScriptTypeId(type_id.0),
+                type_name.as_ptr(),
+                type_name.len() as i32,
+                mask.0,
+            )
+        };
+        assert_eq!(register_status, acacia_scripting::StatusCode::Ok);
+    }
+    let loaded = acacia_node::instantiate_node_file(&mut loaded_world, &registry, &saved, None)
+        .expect("saved aggregate lifecycle node must instantiate with fresh node IDs");
+    acacia_node::mark_node_entities(&mut loaded_world, &loaded.all_entities);
+    let loaded_entity = loaded.root_entities[0];
+    assert_ne!(
+        loaded_world
+            .get_entity_id(loaded_entity)
+            .expect("instantiated root must have a node ID"),
+        source_node_id
+    );
+    let loaded_bits = (loaded_entity.generation() as u64) << 32 | loaded_entity.index() as u64;
+    {
+        let _world_scope =
+            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut loaded_world as *mut World)
+                .expect("ambient instantiated world must install");
+        reset();
+        let loaded_handle = create();
+        assert_ne!(loaded_handle, 0);
+        let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
+            acacia_scripting::types::FfiEntity(loaded_bits),
+            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            acacia_scripting::types::FfiGCHandle(loaded_handle),
+        );
+        assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+        assert_eq!(
+            observed(),
+            1u64 << 21,
+            "Awake must observe every aggregate Node reference after fresh-ID remapping and before Start"
+        );
+    }
+
+    script_update(&mut loaded_world, 0.016);
+    assert_eq!(
+        observed(),
+        (1u64 << 22) - (1u64 << 6),
+        "fresh instantiation must preserve aggregate state and then run Awake, Start, and Update in order"
+    );
+    {
+        let _world_scope =
+            acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut loaded_world as *mut World)
+                .expect("ambient instantiated world must reinstall for detach");
+        let detach_status = acacia_scripting::ffi::script::acacia_script_detach(
+            acacia_scripting::types::FfiEntity(loaded_bits),
+            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+        );
+        assert_eq!(detach_status, acacia_scripting::StatusCode::Ok);
+    }
 }
 
 #[test]

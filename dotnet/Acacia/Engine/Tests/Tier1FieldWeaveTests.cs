@@ -166,7 +166,7 @@ public class Tier1FieldWeaveTests
     public void Engine_manifest_preserves_virtual_camera_declaration_defaults()
     {
         using var document = JsonDocument.Parse(ReadManifestJson());
-        Assert.Equal(2, document.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(3, document.RootElement.GetProperty("schemaVersion").GetInt32());
         var camera = document.RootElement.GetProperty("types").EnumerateArray()
             .Single(type => type.GetProperty("fullName").GetString() == typeof(VirtualCamera3D).FullName);
         var fields = camera.GetProperty("fixedFields").EnumerateArray()

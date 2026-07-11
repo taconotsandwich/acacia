@@ -1,7 +1,9 @@
 use acacia_ecs::world::World;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{DynamicFieldEncoding, DynamicScriptFields, PendingScriptFields};
+use acacia_scripting_core::{
+    DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields, PendingScriptFields,
+};
 
 use super::*;
 use crate::ffi::entity_ext::acacia_entity_destroy_deferred;
@@ -10,10 +12,10 @@ use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::field_map::{
-    dynamic_binary_to_toml, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
-    FieldBlobEntry, FieldEntry, FieldMapResource, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32,
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
-    FIELD_TAG_NODE_REF, VERSION,
+    dynamic_binary_to_toml, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry,
+    DynamicFieldKind, FieldBlobEntry, FieldEntry, FieldMapResource, DYNAMIC_TAG_AGGREGATE,
+    DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING,
+    DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, FIELD_TAG_NODE_REF, VERSION,
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
@@ -983,6 +985,9 @@ fn attach_to_world_installs_native_defaults_before_awake() {
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
         name: "Label".to_string(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
     };
     let mut label_default = 5i32.to_le_bytes().to_vec();
     label_default.extend_from_slice(b"Ready");
@@ -1037,6 +1042,9 @@ fn attach_hydrates_pending_dynamic_fields() {
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
         name: "label".to_string(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
     };
     let mut label_default = 7i32.to_le_bytes().to_vec();
     label_default.extend_from_slice(b"Default");
@@ -1439,6 +1447,9 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
         name: name.to_string(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
     };
     let list_field = |name: &str| DynamicFieldEntry {
         kind: DynamicFieldKind::List,
@@ -1446,6 +1457,9 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
         key_tag: 0,
         value_tag: 0,
         name: name.to_string(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
     };
     let dynamic_fields = vec![
         string_field("Label"),
@@ -1553,6 +1567,9 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
                 key_tag: DYNAMIC_TAG_STRING,
                 value_tag: DYNAMIC_TAG_I32,
                 name: "Lookup".to_string(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
             },
             DynamicFieldEntry {
                 kind: DynamicFieldKind::Scalar,
@@ -1560,6 +1577,9 @@ fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_CHAR,
                 name: "Letter".to_string(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
             },
         ],
         default_blob: 12.5f32.to_le_bytes().to_vec(),
@@ -2520,6 +2540,9 @@ fn clone_deep_copies_dynamic_script_fields() {
         key_tag: 0,
         value_tag: DYNAMIC_TAG_STRING,
         name: "label".to_string(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
     };
     let mut label_default = 7i32.to_le_bytes().to_vec();
     label_default.extend_from_slice(b"Default");
@@ -3386,6 +3409,9 @@ fn setup_sequence_world() -> World {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Scores".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
             },
             DynamicFieldEntry {
                 kind: DynamicFieldKind::List,
@@ -3393,6 +3419,9 @@ fn setup_sequence_world() -> World {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Values".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
             },
         ],
         default_blob: Vec::new(),
@@ -3635,6 +3664,9 @@ fn attach_hydrates_and_reads_int_array_elements() {
         key_tag: 0,
         value_tag: 0,
         name: "Scores".to_string(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
     };
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
@@ -3889,6 +3921,9 @@ fn attach_hydrates_toml_list_and_grows_it() {
         key_tag: 0,
         value_tag: 0,
         name: "Values".to_string(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
     };
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
@@ -3956,6 +3991,9 @@ fn sequence_ffi_rejects_field_kind_and_math_element_tag_skew() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "Positions".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
             },
             DynamicFieldEntry {
                 kind: DynamicFieldKind::Array,
@@ -3963,6 +4001,9 @@ fn sequence_ffi_rejects_field_kind_and_math_element_tag_skew() {
                 key_tag: 0,
                 value_tag: 0,
                 name: "FixedPositions".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
             },
             DynamicFieldEntry {
                 kind: DynamicFieldKind::Dictionary,
@@ -3970,6 +4011,9 @@ fn sequence_ffi_rejects_field_kind_and_math_element_tag_skew() {
                 key_tag: DYNAMIC_TAG_VECTOR2,
                 value_tag: DYNAMIC_TAG_I32,
                 name: "Lookup".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
             },
         ],
         default_blob: Vec::new(),
@@ -4094,6 +4138,9 @@ fn collection_field(
         key_tag,
         value_tag,
         name: name.to_owned(),
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
     }
 }
 
@@ -4860,5 +4907,609 @@ fn collection_ffi_hydrates_string_and_reference_toml_and_rejects_bad_shapes() {
         );
     }
 
+    clear_world_ptr();
+}
+
+fn aggregate_test_layout() -> Vec<AggregateLeaf> {
+    vec![
+        AggregateLeaf {
+            path: "Weight".to_owned(),
+            tag: DYNAMIC_TAG_F32,
+        },
+        AggregateLeaf {
+            path: "Enabled".to_owned(),
+            tag: DYNAMIC_TAG_BOOL,
+        },
+        AggregateLeaf {
+            path: "Label".to_owned(),
+            tag: DYNAMIC_TAG_STRING,
+        },
+    ]
+}
+
+fn aggregate_test_payload(float_bits: u32, enabled: u8, string_len: i32, text: &[u8]) -> Vec<u8> {
+    let mut body = float_bits.to_le_bytes().to_vec();
+    body.push(enabled);
+    body.extend_from_slice(&string_len.to_le_bytes());
+    body.extend_from_slice(text);
+    let mut payload = (body.len() as i32).to_le_bytes().to_vec();
+    payload.extend_from_slice(&body);
+    payload
+}
+
+fn set_dynamic_payload_ffi(entity: FfiEntity, field: &str, bytes: &[u8]) -> StatusCode {
+    unsafe {
+        acacia_script_set_dynamic_field(
+            entity,
+            TYPE_ID,
+            field.as_ptr(),
+            field.len() as i32,
+            DynamicFieldEncoding::Binary as u8,
+            bytes.as_ptr(),
+            bytes.len() as i32,
+        )
+    }
+}
+
+#[test]
+fn aggregate_ffi_rejects_corrupt_role_bodies_at_every_mutation_boundary() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    let layout = aggregate_test_layout();
+    let mut array = collection_field(
+        "ArrayValues",
+        DynamicFieldKind::Array,
+        DYNAMIC_TAG_AGGREGATE,
+        0,
+        0,
+    );
+    array.element_layout = layout.clone();
+    let mut list = collection_field(
+        "ListValues",
+        DynamicFieldKind::List,
+        DYNAMIC_TAG_AGGREGATE,
+        0,
+        0,
+    );
+    list.element_layout = layout.clone();
+    let mut set = collection_field(
+        "SetValues",
+        DynamicFieldKind::Set,
+        DYNAMIC_TAG_AGGREGATE,
+        0,
+        0,
+    );
+    set.element_layout = layout.clone();
+    let mut value_map = collection_field(
+        "ValueMap",
+        DynamicFieldKind::Dictionary,
+        0,
+        DYNAMIC_TAG_I32,
+        DYNAMIC_TAG_AGGREGATE,
+    );
+    value_map.value_layout = layout.clone();
+    let mut key_map = collection_field(
+        "KeyMap",
+        DynamicFieldKind::Dictionary,
+        0,
+        DYNAMIC_TAG_AGGREGATE,
+        DYNAMIC_TAG_I32,
+    );
+    key_map.key_layout = layout;
+    install_collection_field_map(&mut world, vec![array, list, set, value_map, key_map]);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let canonical = aggregate_test_payload(0, 1, 2, b"ok");
+    let mut one = 1i32.to_le_bytes().to_vec();
+    one.extend_from_slice(&canonical);
+    assert_eq!(
+        set_dynamic_payload_ffi(entity, "ArrayValues", &one),
+        StatusCode::Ok
+    );
+    for field in ["ListValues", "SetValues", "ValueMap", "KeyMap"] {
+        assert_eq!(
+            set_dynamic_payload_ffi(entity, field, &0i32.to_le_bytes()),
+            StatusCode::Ok
+        );
+    }
+
+    let noncanonical_zero = aggregate_test_payload((-0.0f32).to_bits(), 1, 2, b"ok");
+    let mut corrupt_whole = 1i32.to_le_bytes().to_vec();
+    corrupt_whole.extend_from_slice(&noncanonical_zero);
+    assert_eq!(
+        set_dynamic_payload_ffi(entity, "ArrayValues", &corrupt_whole),
+        StatusCode::InvalidArgument
+    );
+
+    let invalid_bool = aggregate_test_payload(0, 2, 2, b"ok");
+    assert_eq!(
+        unsafe {
+            acacia_script_set_array_element(
+                entity,
+                TYPE_ID,
+                "ArrayValues".as_ptr(),
+                "ArrayValues".len() as i32,
+                0,
+                DYNAMIC_TAG_AGGREGATE,
+                invalid_bool.as_ptr(),
+                invalid_bool.len() as i32,
+            )
+        },
+        StatusCode::InvalidArgument
+    );
+
+    let invalid_utf8 = aggregate_test_payload(0, 1, 2, &[0xc3, 0x28]);
+    assert_eq!(
+        unsafe {
+            acacia_script_list_insert_element(
+                entity,
+                TYPE_ID,
+                "ListValues".as_ptr(),
+                "ListValues".len() as i32,
+                -1,
+                DYNAMIC_TAG_AGGREGATE,
+                invalid_utf8.as_ptr(),
+                invalid_utf8.len() as i32,
+            )
+        },
+        StatusCode::InvalidArgument
+    );
+
+    let invalid_null = aggregate_test_payload(0, 1, -2, b"");
+    assert_eq!(
+        hash_set_membership_call(
+            acacia_script_hash_set_add,
+            entity,
+            "SetValues",
+            DYNAMIC_TAG_AGGREGATE,
+            &invalid_null,
+        ),
+        (StatusCode::InvalidArgument, false)
+    );
+    assert_eq!(
+        dictionary_upsert(
+            entity,
+            "ValueMap",
+            DYNAMIC_TAG_I32,
+            DYNAMIC_TAG_AGGREGATE,
+            &1i32.to_le_bytes(),
+            &invalid_utf8,
+            false,
+        ),
+        (StatusCode::InvalidArgument, false)
+    );
+    assert_eq!(
+        dictionary_upsert(
+            entity,
+            "KeyMap",
+            DYNAMIC_TAG_AGGREGATE,
+            DYNAMIC_TAG_I32,
+            &invalid_bool,
+            &1i32.to_le_bytes(),
+            false,
+        ),
+        (StatusCode::InvalidArgument, false)
+    );
+
+    assert_eq!(
+        hash_set_membership_call(
+            acacia_script_hash_set_add,
+            entity,
+            "SetValues",
+            DYNAMIC_TAG_AGGREGATE,
+            &canonical,
+        ),
+        (StatusCode::Ok, true)
+    );
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_rejects_corrupt_aggregate_defaults_and_reads_nested_dynamic_paths() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    let mut aggregate = collection_field(
+        "Stats.Values",
+        DynamicFieldKind::List,
+        DYNAMIC_TAG_AGGREGATE,
+        0,
+        0,
+    );
+    aggregate.element_layout = aggregate_test_layout();
+    let corrupt = {
+        let mut bytes = 1i32.to_le_bytes().to_vec();
+        bytes.extend_from_slice(&aggregate_test_payload(0, 2, 2, b"ok"));
+        bytes
+    };
+    let mut map = FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![aggregate.clone()],
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: aggregate.name.clone(),
+            bytes: corrupt,
+        }],
+    }]);
+    map.register_name("TestScript".to_owned(), TYPE_ID.0);
+    world.insert_resource(map);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let corrupt_entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(corrupt_entity, TYPE_ID, GC_HANDLE),
+        StatusCode::InvalidArgument
+    );
+
+    let canonical = aggregate_test_payload(0, 1, 2, b"ok");
+    let mut map = FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![aggregate.clone()],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    }]);
+    map.register_name("TestScript".to_owned(), TYPE_ID.0);
+    world.insert_resource(map);
+    let authored_entity = acacia_entity_create();
+    let mut pending = PendingScriptFields::default();
+    pending.scripts.insert(
+        "TestScript".to_owned(),
+        b"[Stats]\nValues = [{ Weight = 0.0, Enabled = true, Label = \"ok\" }]\n".to_vec(),
+    );
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    world.add_component(acacia_core::Entity::from(authored_entity), pending);
+    assert_eq!(
+        acacia_script_attach(authored_entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    let stored = world
+        .get_component::<DynamicScriptFields>(acacia_core::Entity::from(authored_entity))
+        .and_then(|fields| fields.get(TYPE_ID.0, "Stats.Values"))
+        .expect("nested authored path should hydrate its canonical dotted storage name");
+    let mut expected = 1i32.to_le_bytes().to_vec();
+    expected.extend_from_slice(&canonical);
+    assert_eq!(stored.bytes, expected);
+    clear_world_ptr();
+}
+
+struct RootTransactionEntry<'a> {
+    storage: u8,
+    kind: u8,
+    element_or_fixed_tag: u8,
+    key_tag: u8,
+    value_tag: u8,
+    expected_offset: u16,
+    name: &'a str,
+    payload: &'a [u8],
+}
+
+fn root_transaction(entries: &[RootTransactionEntry<'_>]) -> Vec<u8> {
+    let mut bytes = b"ACRW".to_vec();
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    bytes.extend_from_slice(&(entries.len() as u32).to_le_bytes());
+    for entry in entries {
+        bytes.extend_from_slice(&[
+            entry.storage,
+            entry.kind,
+            entry.element_or_fixed_tag,
+            entry.key_tag,
+            entry.value_tag,
+            0,
+        ]);
+        bytes.extend_from_slice(&entry.expected_offset.to_le_bytes());
+        bytes.extend_from_slice(&(entry.name.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&(entry.payload.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(entry.name.as_bytes());
+        bytes.extend_from_slice(entry.payload);
+    }
+    bytes
+}
+
+fn aggregate_root_field_map() -> FieldMapResource {
+    FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 8,
+        blob_alignment: 4,
+        fields: vec![
+            FieldEntry {
+                type_tag: DYNAMIC_TAG_I32,
+                ecs_offset: 0,
+                name: "Stats.Count".to_owned(),
+            },
+            FieldEntry {
+                type_tag: DYNAMIC_TAG_I32,
+                ecs_offset: 4,
+                name: "Unrelated".to_owned(),
+            },
+        ],
+        dynamic_fields: vec![
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Scalar,
+                element_tag: 0,
+                key_tag: 0,
+                value_tag: DYNAMIC_TAG_STRING,
+                name: "Stats.Name".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Array,
+                element_tag: DYNAMIC_TAG_I32,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Stats.Values".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Dictionary,
+                element_tag: 0,
+                key_tag: DYNAMIC_TAG_I32,
+                value_tag: DYNAMIC_TAG_I32,
+                name: "Stats.Lookup".to_owned(),
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
+            },
+        ],
+        default_blob: [5i32.to_le_bytes(), 777i32.to_le_bytes()].concat(),
+        dynamic_defaults: vec![
+            DynamicFieldDefault {
+                name: "Stats.Name".to_owned(),
+                bytes: encoded_string(Some("old")),
+            },
+            DynamicFieldDefault {
+                name: "Stats.Values".to_owned(),
+                bytes: i32_array_payload(&[1]),
+            },
+            DynamicFieldDefault {
+                name: "Stats.Lookup".to_owned(),
+                bytes: 0i32.to_le_bytes().to_vec(),
+            },
+        ],
+    }])
+}
+
+fn read_test_blob(world: &World, entity: FfiEntity) -> Vec<u8> {
+    let type_id = ScriptTypeId::from(TYPE_ID);
+    let blob_id = world
+        .resource::<ScriptTypeMap>()
+        .field_blob_component_id(type_id)
+        .unwrap();
+    let mut bytes = vec![0; 8];
+    assert_eq!(
+        unsafe {
+            world.get_component_bytes_by_id(
+                acacia_core::Entity::from(entity),
+                blob_id,
+                bytes.as_mut_ptr(),
+                bytes.len(),
+            )
+        },
+        Some(bytes.len())
+    );
+    bytes
+}
+
+#[test]
+fn aggregate_root_transaction_commits_fixed_and_dynamic_fields_together() {
+    let mut world = setup_world();
+    world.insert_resource(aggregate_root_field_map());
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    assert_eq!(
+        acacia_script_register_field_blob(TYPE_ID, 8, 4),
+        StatusCode::Ok
+    );
+    let entity = acacia_entity_create();
+    let attach_status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    assert_eq!(
+        attach_status,
+        StatusCode::Ok,
+        "{}",
+        acacia_scripting_core::error_buffer::peek_last_error()
+    );
+    let (unrelated_ptr, unrelated_version) = {
+        let fields = world
+            .get_component_mut::<DynamicScriptFields>(entity.into())
+            .unwrap();
+        fields.set(
+            999,
+            "LargeUnrelated".to_owned(),
+            DynamicFieldValue::binary(vec![7; 16 * 1024]),
+        );
+        let value = fields.get(999, "LargeUnrelated").unwrap();
+        (value.bytes.as_ptr(), value.version)
+    };
+
+    let count = 42i32.to_le_bytes();
+    let name = encoded_string(Some("new"));
+    let values = i32_array_payload(&[2, 3]);
+    let transaction = root_transaction(&[
+        RootTransactionEntry {
+            storage: 0,
+            kind: u8::MAX,
+            element_or_fixed_tag: DYNAMIC_TAG_I32,
+            key_tag: 0,
+            value_tag: 0,
+            expected_offset: 0,
+            name: "Stats.Count",
+            payload: &count,
+        },
+        RootTransactionEntry {
+            storage: 1,
+            kind: DynamicFieldKind::Scalar as u8,
+            element_or_fixed_tag: 0,
+            key_tag: 0,
+            value_tag: DYNAMIC_TAG_STRING,
+            expected_offset: 0,
+            name: "Stats.Name",
+            payload: &name,
+        },
+        RootTransactionEntry {
+            storage: 1,
+            kind: DynamicFieldKind::Array as u8,
+            element_or_fixed_tag: DYNAMIC_TAG_I32,
+            key_tag: 0,
+            value_tag: 0,
+            expected_offset: 0,
+            name: "Stats.Values",
+            payload: &values,
+        },
+    ]);
+    let before_name_version = world
+        .get_component::<DynamicScriptFields>(entity.into())
+        .unwrap()
+        .get_version(TYPE_ID.0, "Stats.Name")
+        .unwrap();
+
+    assert_eq!(
+        unsafe {
+            acacia_script_commit_aggregate_root_fields(
+                entity,
+                TYPE_ID,
+                transaction.as_ptr(),
+                transaction.len() as i32,
+            )
+        },
+        StatusCode::Ok
+    );
+
+    let blob = read_test_blob(&world, entity);
+    assert_eq!(i32::from_le_bytes(blob[0..4].try_into().unwrap()), 42);
+    assert_eq!(i32::from_le_bytes(blob[4..8].try_into().unwrap()), 777);
+    let fields = world
+        .get_component::<DynamicScriptFields>(entity.into())
+        .unwrap();
+    assert_eq!(fields.get(TYPE_ID.0, "Stats.Name").unwrap().bytes, name);
+    assert_eq!(fields.get(TYPE_ID.0, "Stats.Values").unwrap().bytes, values);
+    assert!(fields.get_version(TYPE_ID.0, "Stats.Name").unwrap() > before_name_version);
+    let unrelated = fields.get(999, "LargeUnrelated").unwrap();
+    assert_eq!(unrelated.bytes.as_ptr(), unrelated_ptr);
+    assert_eq!(unrelated.version, unrelated_version);
+    clear_world_ptr();
+}
+
+#[test]
+fn aggregate_root_transaction_failure_preserves_every_byte_and_version() {
+    let mut world = setup_world();
+    world.insert_resource(aggregate_root_field_map());
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    assert_eq!(
+        acacia_script_register_field_blob(TYPE_ID, 8, 4),
+        StatusCode::Ok
+    );
+    let entity = acacia_entity_create();
+    let attach_status = acacia_script_attach(entity, TYPE_ID, GC_HANDLE);
+    assert_eq!(
+        attach_status,
+        StatusCode::Ok,
+        "{}",
+        acacia_scripting_core::error_buffer::peek_last_error()
+    );
+
+    let before_blob = read_test_blob(&world, entity);
+    let before_fields = world
+        .get_component::<DynamicScriptFields>(entity.into())
+        .unwrap()
+        .clone();
+    let count = 99i32.to_le_bytes();
+    let name = encoded_string(Some("should-not-commit"));
+    let malformed_dictionary = 1i32.to_le_bytes();
+    let transaction = root_transaction(&[
+        RootTransactionEntry {
+            storage: 0,
+            kind: u8::MAX,
+            element_or_fixed_tag: DYNAMIC_TAG_I32,
+            key_tag: 0,
+            value_tag: 0,
+            expected_offset: 0,
+            name: "Stats.Count",
+            payload: &count,
+        },
+        RootTransactionEntry {
+            storage: 1,
+            kind: DynamicFieldKind::Scalar as u8,
+            element_or_fixed_tag: 0,
+            key_tag: 0,
+            value_tag: DYNAMIC_TAG_STRING,
+            expected_offset: 0,
+            name: "Stats.Name",
+            payload: &name,
+        },
+        RootTransactionEntry {
+            storage: 1,
+            kind: DynamicFieldKind::Dictionary as u8,
+            element_or_fixed_tag: 0,
+            key_tag: DYNAMIC_TAG_I32,
+            value_tag: DYNAMIC_TAG_I32,
+            expected_offset: 0,
+            name: "Stats.Lookup",
+            payload: &malformed_dictionary,
+        },
+    ]);
+
+    assert_eq!(
+        unsafe {
+            acacia_script_commit_aggregate_root_fields(
+                entity,
+                TYPE_ID,
+                transaction.as_ptr(),
+                transaction.len() as i32,
+            )
+        },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(read_test_blob(&world, entity), before_blob);
+    let after_fields = world
+        .get_component::<DynamicScriptFields>(entity.into())
+        .unwrap();
+    for field in ["Stats.Name", "Stats.Values", "Stats.Lookup"] {
+        assert_eq!(
+            after_fields.get(TYPE_ID.0, field),
+            before_fields.get(TYPE_ID.0, field)
+        );
+        assert_eq!(
+            after_fields.get_version(TYPE_ID.0, field),
+            before_fields.get_version(TYPE_ID.0, field)
+        );
+    }
+
+    let mut invalid_utf8 = root_transaction(&[RootTransactionEntry {
+        storage: 1,
+        kind: DynamicFieldKind::Scalar as u8,
+        element_or_fixed_tag: 0,
+        key_tag: 0,
+        value_tag: DYNAMIC_TAG_STRING,
+        expected_offset: 0,
+        name: "Stats.Name",
+        payload: &name,
+    }]);
+    invalid_utf8[28] = 0xff;
+    assert_eq!(
+        unsafe {
+            acacia_script_commit_aggregate_root_fields(
+                entity,
+                TYPE_ID,
+                invalid_utf8.as_ptr(),
+                invalid_utf8.len() as i32,
+            )
+        },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(read_test_blob(&world, entity), before_blob);
     clear_world_ptr();
 }

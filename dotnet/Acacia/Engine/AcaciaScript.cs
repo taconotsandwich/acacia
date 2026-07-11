@@ -11,7 +11,26 @@ namespace Acacia.Engine;
 /// </summary>
 public abstract class AcaciaScript : Component
 {
+    private static readonly System.Text.UTF8Encoding StrictUtf8 = new(false, true);
+    [ThreadStatic]
+    private static int s_hashReferenceScopeDepth;
     private ulong _scriptTypeId;
+
+    internal static TResult WithHashReferenceScope<TResult>(Func<TResult> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        checked { s_hashReferenceScopeDepth++; }
+        try
+        {
+            return action();
+        }
+        finally
+        {
+            s_hashReferenceScopeDepth--;
+        }
+    }
+
+    private static bool RequiresResolvedHashReferences => s_hashReferenceScopeDepth != 0;
 
     /// <summary>
     /// Cached xxHash64 of the fully qualified type name. Used to look up
@@ -378,6 +397,28 @@ public abstract class AcaciaScript : Component
     /// </summary>
     private string? MaterializeStringField(string name)
     {
+        byte[] payload = MaterializeDynamicFieldPayload(name);
+        return payload.Length < sizeof(int) ? null : DecodeStringPayload(payload);
+    }
+
+    protected bool IsDynamicCollectionNull(string name)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+        if (FetchDynamicFieldVersion(name) == 0)
+            return true;
+
+        byte[] payload = MaterializeDynamicFieldPayload(name);
+        if (payload.Length < sizeof(int))
+            throw new InvalidOperationException($"Dynamic collection field '{name}' is missing its count prefix.");
+        int count = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(payload);
+        if (count < -1)
+            throw new InvalidOperationException($"Dynamic collection field '{name}' has invalid count {count}.");
+        return count == -1;
+    }
+
+    private byte[] MaterializeDynamicFieldPayload(string name)
+    {
         byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
         unsafe
         {
@@ -398,10 +439,8 @@ public abstract class AcaciaScript : Component
                     throw EngineAccessException.ForBlobFailure(
                         GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
 
-                // A stored string is always length-prefixed (>= 4 bytes), so a
-                // shorter payload cannot decode to a value; treat it as null.
-                if (requiredLen < 4)
-                    return null;
+                if (requiredLen <= 0)
+                    return System.Array.Empty<byte>();
 
                 byte[] payload = new byte[requiredLen];
                 fixed (byte* outPtr = payload)
@@ -420,7 +459,7 @@ public abstract class AcaciaScript : Component
                     throw EngineAccessException.ForBlobFailure(
                         GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
 
-                return DecodeStringPayload(payload);
+                return payload;
             }
         }
     }
@@ -612,8 +651,36 @@ public abstract class AcaciaScript : Component
         StoreDynamicFieldPayload(name, EncodeStringArrayPayload(value));
     }
 
+    protected T ReadAggregateArrayElement<T>(string name, int index, Func<byte[], T> decode)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+        byte[] payload = GetArrayElementBytes(name, index, ArrayElementAggregateTag);
+        return ScriptCollectionCodec<T>.DecodeAggregate(payload, decode);
+    }
+
+    protected void WriteAggregateArrayElement<T>(
+        string name,
+        int index,
+        T value,
+        Func<T, byte[]> encode)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+        byte[] payload = ScriptCollectionCodec<T>.EncodeAggregate(value, encode);
+        SetArrayElement(name, index, ArrayElementAggregateTag, payload);
+    }
+
+    protected void WriteWholeAggregateArray<T>(string name, T[]? value, Func<T, byte[]> encode)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+        StoreDynamicFieldPayload(name, EncodeAggregateSequence(value, encode));
+    }
+
     /// <summary>The dynamic tag for a string element (<c>DynamicTagForCategory("string")</c>).</summary>
     private const byte ArrayElementStringTag = 13;
+    private const byte ArrayElementAggregateTag = 19;
 
     /// <summary>
     /// Copy one element into <paramref name="destination"/> (sized to the element's
@@ -808,6 +875,27 @@ public abstract class AcaciaScript : Component
         return ms.ToArray();
     }
 
+    private static byte[] EncodeAggregateSequence<T>(
+        System.Collections.Generic.IReadOnlyList<T>? value,
+        Func<T, byte[]> encode)
+    {
+        ArgumentNullException.ThrowIfNull(encode);
+        using var stream = new System.IO.MemoryStream();
+        using var writer = new System.IO.BinaryWriter(stream);
+        if (value == null)
+        {
+            writer.Write(-1);
+        }
+        else
+        {
+            writer.Write(value.Count);
+            for (int index = 0; index < value.Count; index++)
+                writer.Write(ScriptCollectionCodec<T>.EncodeAggregate(value[index], encode));
+        }
+        writer.Flush();
+        return stream.ToArray();
+    }
+
     /// <summary>
     /// Encode a string to the native dynamic scalar-string wire format: a
     /// little-endian <c>Int32</c> length
@@ -822,7 +910,7 @@ public abstract class AcaciaScript : Component
             return nullPayload;
         }
 
-        byte[] utf8 = System.Text.Encoding.UTF8.GetBytes(value);
+        byte[] utf8 = StrictUtf8.GetBytes(value);
         byte[] payload = new byte[4 + utf8.Length];
         System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, utf8.Length);
         utf8.CopyTo(payload, 4);
@@ -1112,6 +1200,12 @@ public abstract class AcaciaScript : Component
     protected AcaciaScriptList<T> CreateListShim<T>(string name, byte elementTag, bool isStringElement)
         => new AcaciaScriptList<T>(this, name, elementTag, isStringElement);
 
+    protected AcaciaScriptList<T> CreateAggregateListShim<T>(
+        string name,
+        Func<T, byte[]> encode,
+        Func<byte[], T> decode)
+        => new(this, name, ScriptCollectionCodec<T>.CreateAggregate(encode, decode));
+
     // ------------------------------------------------------------------
     // List reference-element entry points (Tier-4 ref elements)
     //
@@ -1271,6 +1365,65 @@ public abstract class AcaciaScript : Component
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
         StoreDynamicFieldPayload(name, EncodeStringArrayPayload(value?.ToArray()));
+    }
+
+    protected void WriteWholeAggregateList<T>(
+        string name,
+        System.Collections.Generic.List<T>? value,
+        Func<T, byte[]> encode)
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+        StoreDynamicFieldPayload(name, EncodeAggregateSequence(value, encode));
+    }
+
+    internal T ListGetAggregateElement<T>(
+        string name,
+        int index,
+        ScriptCollectionCodec<T> codec)
+    {
+        RequireCollectionThread();
+        return codec.Decode(GetArrayElementBytes(name, index, codec.Tag));
+    }
+
+    internal void ListSetAggregateElement<T>(
+        string name,
+        int index,
+        T value,
+        ScriptCollectionCodec<T> codec)
+    {
+        RequireCollectionThread();
+        SetArrayElement(name, index, codec.Tag, codec.Encode(value));
+    }
+
+    internal void ListInsertAggregateElement<T>(
+        string name,
+        int index,
+        T value,
+        ScriptCollectionCodec<T> codec)
+    {
+        RequireCollectionThread();
+        byte[] payload = codec.Encode(value);
+        unsafe
+        {
+            fixed (byte* data = payload)
+                ListInsertRaw(name, index, codec.Tag, (IntPtr)data, payload.Length);
+        }
+    }
+
+    internal void ListReplaceAggregates<T>(
+        string name,
+        T[] values,
+        ScriptCollectionCodec<T> codec)
+    {
+        RequireCollectionThread();
+        using var stream = new System.IO.MemoryStream();
+        using var writer = new System.IO.BinaryWriter(stream);
+        writer.Write(values.Length);
+        foreach (T value in values)
+            writer.Write(codec.Encode(value));
+        writer.Flush();
+        StoreDynamicFieldPayload(name, stream.ToArray());
     }
 
     /// <summary>
@@ -1753,6 +1906,21 @@ public abstract class AcaciaScript : Component
         where TKey : notnull
         => new(this, name, ScriptCollectionCodec<TKey>.CreateValue(keyTag), ScriptCollectionCodec<TValue>.CreateValue(valueTag));
 
+    protected AcaciaScriptDictionary<TKey, TValue> CreateAggregateDictionaryShim<TKey, TValue>(
+        string name,
+        byte keyTag,
+        byte valueTag,
+        Func<TKey, byte[]>? keyEncode,
+        Func<byte[], TKey>? keyDecode,
+        Func<TValue, byte[]>? valueEncode,
+        Func<byte[], TValue>? valueDecode)
+        where TKey : notnull
+        => new(
+            this,
+            name,
+            CreateAggregateRoleCodec(keyTag, keyEncode, keyDecode, isHashRole: true),
+            CreateAggregateRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
+
     protected AcaciaScriptDictionary<TKey, TValue> CreateAssetRefDictionaryShim<TKey, TValue>(
         string name,
         byte keyTag)
@@ -1788,14 +1956,40 @@ public abstract class AcaciaScript : Component
     protected AcaciaScriptHashSet<T> CreateHashSetShim<T>(string name, byte elementTag)
         => new(this, name, ScriptCollectionCodec<T>.CreateValue(elementTag));
 
+    protected AcaciaScriptHashSet<T> CreateAggregateHashSetShim<T>(
+        string name,
+        Func<T, byte[]> encode,
+        Func<byte[], T> decode)
+        => new(
+            this,
+            name,
+            ScriptCollectionCodec<T>.CreateAggregate(
+                encode,
+                decode,
+                requireResolvedHashReferences: true));
+
     protected AcaciaScriptHashSet<T> CreateAssetRefHashSetShim<T>(string name)
         => new(this, name, ScriptCollectionCodec<T>.CreateReference(17, GuidToAssetRef<T>, AssetRefToGuid<T>));
 
     protected AcaciaScriptHashSet<T> CreateNodeRefHashSetShim<T>(string name) where T : Node
-        => new(this, name, ScriptCollectionCodec<T>.CreateReference(18, ResolveNodeElement<T>, ExtractNodeElement));
+        => new(
+            this,
+            name,
+            ScriptCollectionCodec<T>.CreateReference(
+                18,
+                ResolveNodeElement<T>,
+                ExtractNodeElement,
+                requireResolvedHashReferences: true));
 
     protected AcaciaScriptHashSet<T> CreateComponentRefHashSetShim<T>(string name) where T : Component
-        => new(this, name, ScriptCollectionCodec<T>.CreateReference(18, ResolveComponentElement<T>, ExtractComponentElement));
+        => new(
+            this,
+            name,
+            ScriptCollectionCodec<T>.CreateReference(
+                18,
+                ResolveComponentElement<T>,
+                ExtractComponentElement,
+                requireResolvedHashReferences: true));
 
     protected void WriteWholeDictionaryValue<TKey, TValue>(
         string name,
@@ -1808,6 +2002,22 @@ public abstract class AcaciaScript : Component
             value,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
             ScriptCollectionCodec<TValue>.CreateValue(valueTag));
+
+    protected void WriteWholeAggregateDictionary<TKey, TValue>(
+        string name,
+        byte keyTag,
+        byte valueTag,
+        System.Collections.Generic.Dictionary<TKey, TValue>? value,
+        Func<TKey, byte[]>? keyEncode,
+        Func<byte[], TKey>? keyDecode,
+        Func<TValue, byte[]>? valueEncode,
+        Func<byte[], TValue>? valueDecode)
+        where TKey : notnull
+        => WriteWholeDictionary(
+            name,
+            value,
+            CreateAggregateRoleCodec(keyTag, keyEncode, keyDecode, isHashRole: true),
+            CreateAggregateRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
 
     protected void WriteWholeDictionaryAssetRefs<TKey, TValue>(
         string name,
@@ -1850,6 +2060,18 @@ public abstract class AcaciaScript : Component
         System.Collections.Generic.HashSet<T>? value)
         => WriteWholeHashSet(name, value, ScriptCollectionCodec<T>.CreateValue(elementTag));
 
+    protected void WriteWholeAggregateHashSet<T>(
+        string name,
+        System.Collections.Generic.HashSet<T>? value,
+        Func<T, byte[]> encode)
+        => WriteWholeHashSet(
+            name,
+            value,
+            ScriptCollectionCodec<T>.CreateAggregate(
+                encode,
+                _ => throw new InvalidOperationException("Whole-set aggregate encoding does not decode elements."),
+                requireResolvedHashReferences: true));
+
     protected void WriteWholeHashSetAssetRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
         => WriteWholeHashSet(
             name,
@@ -1861,14 +2083,83 @@ public abstract class AcaciaScript : Component
         => WriteWholeHashSet(
             name,
             value,
-            ScriptCollectionCodec<T>.CreateReference(18, ResolveNodeElement<T>, ExtractNodeElement));
+            ScriptCollectionCodec<T>.CreateReference(
+                18,
+                ResolveNodeElement<T>,
+                ExtractNodeElement,
+                requireResolvedHashReferences: true));
 
     protected void WriteWholeHashSetComponentRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
         where T : Component
         => WriteWholeHashSet(
             name,
             value,
-            ScriptCollectionCodec<T>.CreateReference(18, ResolveComponentElement<T>, ExtractComponentElement));
+            ScriptCollectionCodec<T>.CreateReference(
+                18,
+                ResolveComponentElement<T>,
+                ExtractComponentElement,
+                requireResolvedHashReferences: true));
+
+    private static ScriptCollectionCodec<T> CreateAggregateRoleCodec<T>(
+        byte tag,
+        Func<T, byte[]>? encode,
+        Func<byte[], T>? decode,
+        bool isHashRole)
+    {
+        if (tag == ArrayElementAggregateTag)
+        {
+            if (encode == null || decode == null)
+                throw new InvalidOperationException("An aggregate dictionary role requires both generated codec delegates.");
+            return ScriptCollectionCodec<T>.CreateAggregate(
+                encode,
+                decode,
+                requireResolvedHashReferences: isHashRole);
+        }
+
+        if (encode != null || decode != null)
+            throw new InvalidOperationException($"Non-aggregate dictionary tag {tag} cannot carry aggregate codec delegates.");
+        if (tag == 17)
+        {
+            if (!typeof(T).IsGenericType || typeof(T).GetGenericTypeDefinition() != typeof(AssetRef<>))
+            {
+                throw new InvalidOperationException(
+                    $"Dynamic dictionary tag 17 requires AssetRef<T>, not {typeof(T).FullName}.");
+            }
+            return ScriptCollectionCodec<T>.CreateReference(
+                17,
+                GuidToAssetRef<T>,
+                AssetRefToGuid<T>);
+        }
+        if (tag == 18 && typeof(Node).IsAssignableFrom(typeof(T)))
+        {
+            return ScriptCollectionCodec<T>.CreateReference(
+                18,
+                id => id == Guid.Empty
+                    ? default!
+                    : World.TryGetNode(new NodeId(id), out Node? node) && node is T typed
+                        ? typed
+                        : default!,
+                value => value is Node { IsAlive: true } node ? node.Id.Value : Guid.Empty,
+                requireResolvedHashReferences: isHashRole);
+        }
+        if (tag == 18 && typeof(Component).IsAssignableFrom(typeof(T)))
+        {
+            System.Reflection.MethodInfo resolveMethod = typeof(AcaciaScript)
+                .GetMethod(
+                    nameof(ResolveComponentElement),
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+                .MakeGenericMethod(typeof(T));
+            var resolve = (Func<Guid, T>)resolveMethod.CreateDelegate(typeof(Func<Guid, T>));
+            return ScriptCollectionCodec<T>.CreateReference(
+                18,
+                resolve,
+                value => value is Component { IsAlive: true } component
+                    ? component.Node.Id.Value
+                    : Guid.Empty,
+                requireResolvedHashReferences: isHashRole);
+        }
+        return ScriptCollectionCodec<T>.CreateValue(tag);
+    }
 
     private void WriteWholeDictionary<TKey, TValue>(
         string name,
@@ -1905,13 +2196,19 @@ public abstract class AcaciaScript : Component
         if (value == null)
             return EncodeNullCollectionPayload();
 
-        var entries = new (byte[] Key, byte[] Value)[value.Count];
-        int length = 4;
-        int index = 0;
+        var normalized = new System.Collections.Generic.Dictionary<TKey, TValue>(keyCodec.Comparer);
         foreach ((TKey key, TValue itemValue) in value)
         {
             if (key is null)
                 throw new ArgumentNullException(nameof(value), "Dictionary keys cannot be null.");
+            normalized[key] = itemValue;
+        }
+
+        var entries = new (byte[] Key, byte[] Value)[normalized.Count];
+        int length = 4;
+        int index = 0;
+        foreach ((TKey key, TValue itemValue) in normalized)
+        {
             byte[] encodedKey = keyCodec.Encode(key);
             byte[] encodedValue = valueCodec.Encode(itemValue);
             entries[index++] = (encodedKey, encodedValue);
@@ -1919,7 +2216,7 @@ public abstract class AcaciaScript : Component
         }
 
         byte[] payload = new byte[length];
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, value.Count);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, normalized.Count);
         int position = 4;
         foreach ((byte[] key, byte[] itemValue) in entries)
         {
@@ -1938,10 +2235,11 @@ public abstract class AcaciaScript : Component
         if (value == null)
             return EncodeNullCollectionPayload();
 
-        var elements = new byte[value.Count][];
+        var normalized = new System.Collections.Generic.HashSet<T>(value, codec.Comparer);
+        var elements = new byte[normalized.Count][];
         int length = 4;
         int index = 0;
-        foreach (T element in value)
+        foreach (T element in normalized)
         {
             byte[] encoded = codec.Encode(element);
             elements[index++] = encoded;
@@ -1949,7 +2247,7 @@ public abstract class AcaciaScript : Component
         }
 
         byte[] payload = new byte[length];
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, value.Count);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, normalized.Count);
         int position = 4;
         foreach (byte[] element in elements)
         {
@@ -1966,7 +2264,7 @@ public abstract class AcaciaScript : Component
         return payload;
     }
 
-    private void RequireCollectionThread()
+    internal void RequireCollectionThread()
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -1980,6 +2278,699 @@ public abstract class AcaciaScript : Component
             throw new NullReferenceException(
                 $"{collection} field '{name}' on script '{GetType().FullName}' is null.");
         throw EngineAccessException.ForBlobFailure(GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
+    }
+
+    protected AggregateRootWriteBatch BeginAggregateRootWrite()
+    {
+        RequireCollectionThread();
+        return new AggregateRootWriteBatch(this);
+    }
+
+    protected void CommitAggregateRootWrite(AggregateRootWriteBatch batch)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        RequireCollectionThread();
+        if (!ReferenceEquals(batch.Owner, this))
+            throw new InvalidOperationException("An aggregate-root batch can only be committed by its owning script instance.");
+
+        byte[] transaction = batch.Finish();
+        unsafe
+        {
+            fixed (byte* transactionPtr = transaction)
+            {
+                StatusCode status = NativeMethods.acacia_script_commit_aggregate_root_fields(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)transactionPtr,
+                    transaction.Length);
+                if (status != StatusCode.Ok)
+                    throw EngineAccessException.ForBlobFailure(
+                        GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
+            }
+        }
+    }
+
+    protected sealed class AggregateRootWriteBatch
+    {
+        private const byte FixedStorage = 0;
+        private const byte DynamicStorage = 1;
+        private const byte FixedKind = byte.MaxValue;
+        private const byte ScalarKind = 0;
+        private const byte ArrayKind = 1;
+        private const byte ListKind = 2;
+        private const byte DictionaryKind = 3;
+        private const byte SetKind = 4;
+
+        private readonly System.Collections.Generic.List<Entry> _entries = new();
+        private readonly System.Collections.Generic.HashSet<string> _names = new(StringComparer.Ordinal);
+        private bool _finished;
+
+        internal AggregateRootWriteBatch(AcaciaScript owner)
+        {
+            Owner = owner;
+        }
+
+        internal AcaciaScript Owner { get; }
+
+        public void StageValue<T>(string name, int offset, byte tag, T value)
+            => StageFixed(name, offset, tag, ScriptCollectionCodec<T>.CreateValue(tag).Encode(value));
+
+        public void StageAssetRef<TAsset>(string name, int offset, AssetRef<TAsset> value)
+            where TAsset : Asset
+            => StageFixed(name, offset, 17, EncodeGuid(value.Id.Value));
+
+        public void StageNodeRef<TNode>(string name, int offset, TNode? value)
+            where TNode : Node
+            => StageFixed(
+                name,
+                offset,
+                18,
+                EncodeGuid(value is { IsAlive: true } ? value.Id.Value : Guid.Empty));
+
+        public void StageComponentRef<TComponent>(string name, int offset, TComponent? value)
+            where TComponent : Component
+            => StageFixed(
+                name,
+                offset,
+                18,
+                EncodeGuid(value is { IsAlive: true } ? value.Node.Id.Value : Guid.Empty));
+
+        public void StageString(string name, string? value)
+            => StageDynamic(name, ScalarKind, 0, 0, 13, EncodeStringPayload(value));
+
+        public void StageArrayValue<T>(string name, byte elementTag, T[]? value)
+            where T : unmanaged
+            => StageDynamic(name, ArrayKind, elementTag, 0, 0, EncodeArrayValuePayload(value));
+
+        public void StageArrayStrings(string name, string[]? value)
+            => StageDynamic(name, ArrayKind, 13, 0, 0, EncodeStringArrayPayload(value));
+
+        public void StageArrayAssetRefs<TAsset>(string name, AssetRef<TAsset>[]? value)
+            where TAsset : Asset
+            => StageDynamic(
+                name,
+                ArrayKind,
+                17,
+                0,
+                0,
+                EncodeGuidSequence(value, item => item.Id.Value));
+
+        public void StageArrayNodeRefs<TNode>(string name, TNode[]? value)
+            where TNode : Node
+            => StageDynamic(name, ArrayKind, 18, 0, 0, EncodeGuidSequence(value, ExtractNodeElement));
+
+        public void StageArrayComponentRefs<TComponent>(string name, TComponent[]? value)
+            where TComponent : Component
+            => StageDynamic(name, ArrayKind, 18, 0, 0, EncodeGuidSequence(value, ExtractComponentElement));
+
+        public void StageArrayAggregate<T>(string name, T[]? value, Func<T, byte[]> encode)
+            => StageDynamic(name, ArrayKind, 19, 0, 0, EncodeAggregateSequence(value, encode));
+
+        public void StageListValue<T>(
+            string name,
+            byte elementTag,
+            System.Collections.Generic.List<T>? value)
+            => StageDynamic(
+                name,
+                ListKind,
+                elementTag,
+                0,
+                0,
+                EncodeValuePayloadUnconstrained(value?.ToArray()));
+
+        public void StageListStrings(string name, System.Collections.Generic.List<string>? value)
+            => StageDynamic(name, ListKind, 13, 0, 0, EncodeStringArrayPayload(value?.ToArray()));
+
+        public void StageListAssetRefs<T>(string name, System.Collections.Generic.List<T>? value)
+            => StageDynamic(name, ListKind, 17, 0, 0, EncodeGuidListPayload(value, AssetRefToGuid<T>));
+
+        public void StageListNodeRefs<T>(string name, System.Collections.Generic.List<T>? value)
+            where T : Node
+            => StageDynamic(name, ListKind, 18, 0, 0, EncodeGuidListPayload(value, ExtractNodeElement));
+
+        public void StageListComponentRefs<T>(string name, System.Collections.Generic.List<T>? value)
+            where T : Component
+            => StageDynamic(name, ListKind, 18, 0, 0, EncodeGuidListPayload(value, ExtractComponentElement));
+
+        public void StageListAggregate<T>(
+            string name,
+            System.Collections.Generic.List<T>? value,
+            Func<T, byte[]> encode)
+            => StageDynamic(name, ListKind, 19, 0, 0, EncodeAggregateSequence(value, encode));
+
+        public void StageDictionaryValue<TKey, TValue>(
+            string name,
+            byte keyTag,
+            byte valueTag,
+            System.Collections.Generic.Dictionary<TKey, TValue>? value)
+            where TKey : notnull
+            => StageDictionary(
+                name,
+                keyTag,
+                valueTag,
+                value,
+                ScriptCollectionCodec<TKey>.CreateValue(keyTag),
+                ScriptCollectionCodec<TValue>.CreateValue(valueTag));
+
+        public void StageDictionaryAssetRefs<TKey, TValue>(
+            string name,
+            byte keyTag,
+            System.Collections.Generic.Dictionary<TKey, TValue>? value)
+            where TKey : notnull
+            => StageDictionary(
+                name,
+                keyTag,
+                17,
+                value,
+                ScriptCollectionCodec<TKey>.CreateValue(keyTag),
+                ScriptCollectionCodec<TValue>.CreateReference(17, GuidToAssetRef<TValue>, AssetRefToGuid<TValue>));
+
+        public void StageDictionaryNodeRefs<TKey, TValue>(
+            string name,
+            byte keyTag,
+            System.Collections.Generic.Dictionary<TKey, TValue>? value)
+            where TKey : notnull
+            where TValue : Node
+            => StageDictionary(
+                name,
+                keyTag,
+                18,
+                value,
+                ScriptCollectionCodec<TKey>.CreateValue(keyTag),
+                ScriptCollectionCodec<TValue>.CreateReference(18, ResolveNodeElement<TValue>, ExtractNodeElement));
+
+        public void StageDictionaryComponentRefs<TKey, TValue>(
+            string name,
+            byte keyTag,
+            System.Collections.Generic.Dictionary<TKey, TValue>? value)
+            where TKey : notnull
+            where TValue : Component
+            => StageDictionary(
+                name,
+                keyTag,
+                18,
+                value,
+                ScriptCollectionCodec<TKey>.CreateValue(keyTag),
+                ScriptCollectionCodec<TValue>.CreateReference(18, ResolveComponentElement<TValue>, ExtractComponentElement));
+
+        public void StageDictionaryAggregate<TKey, TValue>(
+            string name,
+            byte keyTag,
+            byte valueTag,
+            System.Collections.Generic.Dictionary<TKey, TValue>? value,
+            Func<TKey, byte[]>? keyEncode,
+            Func<byte[], TKey>? keyDecode,
+            Func<TValue, byte[]>? valueEncode,
+            Func<byte[], TValue>? valueDecode)
+            where TKey : notnull
+            => StageDictionary(
+                name,
+                keyTag,
+                valueTag,
+                value,
+                CreateAggregateRoleCodec(keyTag, keyEncode, keyDecode, isHashRole: true),
+                CreateAggregateRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
+
+        public void StageHashSetValue<T>(
+            string name,
+            byte elementTag,
+            System.Collections.Generic.HashSet<T>? value)
+            => StageHashSet(name, elementTag, value, ScriptCollectionCodec<T>.CreateValue(elementTag));
+
+        public void StageHashSetAssetRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
+            => StageHashSet(
+                name,
+                17,
+                value,
+                ScriptCollectionCodec<T>.CreateReference(17, GuidToAssetRef<T>, AssetRefToGuid<T>));
+
+        public void StageHashSetNodeRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
+            where T : Node
+            => StageHashSet(
+                name,
+                18,
+                value,
+                ScriptCollectionCodec<T>.CreateReference(
+                    18,
+                    ResolveNodeElement<T>,
+                    ExtractNodeElement,
+                    requireResolvedHashReferences: true));
+
+        public void StageHashSetComponentRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
+            where T : Component
+            => StageHashSet(
+                name,
+                18,
+                value,
+                ScriptCollectionCodec<T>.CreateReference(
+                    18,
+                    ResolveComponentElement<T>,
+                    ExtractComponentElement,
+                    requireResolvedHashReferences: true));
+
+        public void StageHashSetAggregate<T>(
+            string name,
+            System.Collections.Generic.HashSet<T>? value,
+            Func<T, byte[]> encode)
+            => StageHashSet(
+                name,
+                19,
+                value,
+                ScriptCollectionCodec<T>.CreateAggregate(
+                    encode,
+                    _ => throw new InvalidOperationException("Aggregate-root set staging does not decode elements."),
+                    requireResolvedHashReferences: true));
+
+        internal byte[] Finish()
+        {
+            RequireOpen();
+            _finished = true;
+            int length = 12;
+            var names = new byte[_entries.Count][];
+            for (int index = 0; index < _entries.Count; index++)
+            {
+                names[index] = StrictUtf8.GetBytes(_entries[index].Name);
+                length = checked(length + 16 + names[index].Length + _entries[index].Payload.Length);
+            }
+
+            byte[] transaction = new byte[length];
+            "ACRW"u8.CopyTo(transaction);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(transaction.AsSpan(4), 1);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(transaction.AsSpan(8), checked((uint)_entries.Count));
+            int position = 12;
+            for (int index = 0; index < _entries.Count; index++)
+            {
+                Entry entry = _entries[index];
+                byte[] name = names[index];
+                Span<byte> header = transaction.AsSpan(position, 16);
+                header[0] = entry.Storage;
+                header[1] = entry.Kind;
+                header[2] = entry.ElementOrFixedTag;
+                header[3] = entry.KeyTag;
+                header[4] = entry.ValueTag;
+                header[5] = 0;
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(header.Slice(6), entry.ExpectedOffset);
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(8), checked((uint)name.Length));
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header.Slice(12), checked((uint)entry.Payload.Length));
+                position += 16;
+                name.CopyTo(transaction, position);
+                position += name.Length;
+                entry.Payload.CopyTo(transaction, position);
+                position += entry.Payload.Length;
+            }
+            return transaction;
+        }
+
+        private void StageFixed(string name, int offset, byte tag, byte[] payload)
+            => Add(new Entry(
+                FixedStorage,
+                FixedKind,
+                tag,
+                0,
+                0,
+                checked((ushort)offset),
+                name,
+                payload));
+
+        private void StageDynamic(
+            string name,
+            byte kind,
+            byte elementTag,
+            byte keyTag,
+            byte valueTag,
+            byte[] payload)
+            => Add(new Entry(DynamicStorage, kind, elementTag, keyTag, valueTag, 0, name, payload));
+
+        private void StageDictionary<TKey, TValue>(
+            string name,
+            byte keyTag,
+            byte valueTag,
+            System.Collections.Generic.Dictionary<TKey, TValue>? value,
+            ScriptCollectionCodec<TKey> keyCodec,
+            ScriptCollectionCodec<TValue> valueCodec)
+            where TKey : notnull
+        {
+            if (value != null)
+                ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
+            StageDynamic(
+                name,
+                DictionaryKind,
+                0,
+                keyTag,
+                valueTag,
+                EncodeDictionaryPayload(value, keyCodec, valueCodec));
+        }
+
+        private void StageHashSet<T>(
+            string name,
+            byte elementTag,
+            System.Collections.Generic.HashSet<T>? value,
+            ScriptCollectionCodec<T> codec)
+        {
+            if (value != null)
+                ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
+            StageDynamic(name, SetKind, elementTag, 0, 0, EncodeHashSetPayload(value, codec));
+        }
+
+        private void Add(Entry entry)
+        {
+            RequireOpen();
+            ArgumentException.ThrowIfNullOrEmpty(entry.Name);
+            _ = StrictUtf8.GetByteCount(entry.Name);
+            if (!_names.Add(entry.Name))
+                throw new InvalidOperationException($"Aggregate-root field '{entry.Name}' was staged more than once.");
+            _entries.Add(entry);
+        }
+
+        private static byte[] EncodeGuid(Guid value)
+        {
+            byte[] bytes = new byte[16];
+            unsafe
+            {
+                fixed (byte* pointer = bytes)
+                    UuidConvert.ToBigEndian(value, pointer);
+            }
+            return bytes;
+        }
+
+        private static byte[] EncodeGuidSequence<T>(
+            System.Collections.Generic.IReadOnlyList<T>? values,
+            Func<T, Guid> extract)
+        {
+            if (values == null)
+                return EncodeGuidArrayPayload(null);
+            Guid[] guids = new Guid[values.Count];
+            for (int index = 0; index < values.Count; index++)
+                guids[index] = extract(values[index]);
+            return EncodeGuidArrayPayload(guids);
+        }
+
+        private void RequireOpen()
+        {
+            if (_finished)
+                throw new InvalidOperationException("The aggregate-root write batch is already finished.");
+        }
+
+        private readonly record struct Entry(
+            byte Storage,
+            byte Kind,
+            byte ElementOrFixedTag,
+            byte KeyTag,
+            byte ValueTag,
+            ushort ExpectedOffset,
+            string Name,
+            byte[] Payload);
+    }
+
+    protected static AggregateFieldWriter BeginAggregateWrite() => new();
+
+    protected static AggregateFieldReader BeginAggregateRead(byte[] payload) => new(payload);
+
+    protected sealed class AggregateFieldWriter
+    {
+        private readonly System.IO.MemoryStream _body = new();
+        private readonly System.IO.BinaryWriter _writer;
+        private bool _finished;
+
+        internal AggregateFieldWriter()
+        {
+            _writer = new System.IO.BinaryWriter(_body);
+        }
+
+        public void Write<T>(byte tag, T value)
+        {
+            RequireOpen();
+            byte[] encoded = ScriptCollectionCodec<T>.CreateValue(tag).Encode(value);
+            CanonicalizeAggregateScalar(tag, encoded);
+            _writer.Write(encoded);
+        }
+
+        public void WriteAssetRef<TAsset>(AssetRef<TAsset> value) where TAsset : Asset
+            => WriteGuid(value.Id.Value);
+
+        public void WriteNode<TNode>(TNode? value) where TNode : Node
+        {
+            if (RequiresResolvedHashReferences && value is not null && !value.IsAlive)
+            {
+                throw new InvalidOperationException(
+                    "A dead node cannot be encoded in an aggregate hash role.");
+            }
+            WriteGuid(value is { IsAlive: true } ? value.Id.Value : Guid.Empty);
+        }
+
+        public void WriteComponent<TComponent>(TComponent? value) where TComponent : Component
+        {
+            if (RequiresResolvedHashReferences && value is not null && !value.IsAlive)
+            {
+                throw new InvalidOperationException(
+                    "A dead component cannot be encoded in an aggregate hash role.");
+            }
+            WriteGuid(value is { IsAlive: true } ? value.Node.Id.Value : Guid.Empty);
+        }
+
+        public byte[] Finish()
+        {
+            RequireOpen();
+            _finished = true;
+            _writer.Flush();
+            byte[] body = _body.ToArray();
+            byte[] payload = new byte[checked(sizeof(int) + body.Length)];
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, body.Length);
+            body.CopyTo(payload, sizeof(int));
+            _writer.Dispose();
+            _body.Dispose();
+            return payload;
+        }
+
+        private void WriteGuid(Guid value)
+        {
+            RequireOpen();
+            Span<byte> bytes = stackalloc byte[16];
+            unsafe
+            {
+                fixed (byte* pointer = bytes)
+                    UuidConvert.ToBigEndian(value, pointer);
+            }
+            _writer.Write(bytes);
+        }
+
+        private void RequireOpen()
+        {
+            if (_finished)
+                throw new InvalidOperationException("The aggregate field writer is already finished.");
+        }
+    }
+
+    protected sealed class AggregateFieldReader
+    {
+        private readonly System.IO.MemoryStream _body;
+        private readonly System.IO.BinaryReader _reader;
+        private bool _finished;
+
+        internal AggregateFieldReader(byte[] payload)
+        {
+            ArgumentNullException.ThrowIfNull(payload);
+            if (payload.Length < sizeof(int))
+                throw new InvalidOperationException("A dynamic aggregate element is missing its body-length prefix.");
+            int bodyLength = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(payload);
+            if (bodyLength < 0 || bodyLength != payload.Length - sizeof(int))
+            {
+                throw new InvalidOperationException(
+                    $"A dynamic aggregate element declared body length {bodyLength} but supplied {payload.Length - sizeof(int)} bytes.");
+            }
+            _body = new System.IO.MemoryStream(payload, sizeof(int), bodyLength, writable: false);
+            _reader = new System.IO.BinaryReader(_body);
+        }
+
+        public T Read<T>(byte tag)
+        {
+            RequireOpen();
+            int length;
+            if (tag == 13)
+            {
+                int stringLength = ReadInt32();
+                if (stringLength < -1)
+                    throw new InvalidOperationException("A dynamic aggregate string has an invalid length prefix.");
+                length = stringLength < 0 ? sizeof(int) : checked(sizeof(int) + stringLength);
+                byte[] payload = new byte[length];
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, stringLength);
+                if (stringLength > 0)
+                    ReadExactly(payload.AsSpan(sizeof(int)));
+                return ScriptCollectionCodec<T>.CreateValue(tag).Decode(payload);
+            }
+
+            length = ScriptCollectionCodec<T>.FixedSizeForTag(tag);
+            byte[] encoded = new byte[length];
+            ReadExactly(encoded);
+            RequireCanonicalAggregateScalar(tag, encoded);
+            return ScriptCollectionCodec<T>.CreateValue(tag).Decode(encoded);
+        }
+
+        public AssetRef<TAsset> ReadAssetRef<TAsset>() where TAsset : Asset
+            => AssetRef<TAsset>.From(ReadGuid());
+
+        public TNode? ReadNode<TNode>() where TNode : Node
+        {
+            Guid id = ReadGuid();
+            if (id == Guid.Empty)
+                return null;
+            TNode? value = World.TryGetNode(new NodeId(id), out Node? node) ? node as TNode : null;
+            if (RequiresResolvedHashReferences && value == null)
+            {
+                throw new InvalidOperationException(
+                    "An unresolved node identity cannot be decoded from an aggregate hash role.");
+            }
+            return value;
+        }
+
+        public TComponent? ReadComponent<TComponent>() where TComponent : Component
+        {
+            Guid id = ReadGuid();
+            if (id == Guid.Empty)
+                return null;
+            TComponent? value = World.TryGetNode(new NodeId(id), out Node? node)
+                && node != null
+                && node.TryGet(out TComponent? component)
+                ? component
+                : null;
+            if (RequiresResolvedHashReferences && value == null)
+            {
+                throw new InvalidOperationException(
+                    "An unresolved component identity cannot be decoded from an aggregate hash role.");
+            }
+            return value;
+        }
+
+        public void Finish()
+        {
+            RequireOpen();
+            if (_body.Position != _body.Length)
+            {
+                throw new InvalidOperationException(
+                    $"A dynamic aggregate decoder left {_body.Length - _body.Position} trailing body bytes.");
+            }
+            _finished = true;
+            _reader.Dispose();
+            _body.Dispose();
+        }
+
+        private Guid ReadGuid()
+        {
+            RequireOpen();
+            Span<byte> bytes = stackalloc byte[16];
+            ReadExactly(bytes);
+            unsafe
+            {
+                fixed (byte* pointer = bytes)
+                    return UuidConvert.FromBigEndian(pointer);
+            }
+        }
+
+        private int ReadInt32()
+        {
+            Span<byte> bytes = stackalloc byte[sizeof(int)];
+            ReadExactly(bytes);
+            return System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(bytes);
+        }
+
+        private void ReadExactly(Span<byte> destination)
+        {
+            int offset = 0;
+            while (offset < destination.Length)
+            {
+                int read = _reader.Read(destination.Slice(offset));
+                if (read == 0)
+                    throw new InvalidOperationException("A dynamic aggregate element ended before all declared leaves were decoded.");
+                offset += read;
+            }
+        }
+
+        private void RequireOpen()
+        {
+            if (_finished)
+                throw new InvalidOperationException("The aggregate field reader is already finished.");
+        }
+    }
+
+    private static void CanonicalizeAggregateScalar(byte tag, Span<byte> encoded)
+    {
+        if (tag == 3)
+        {
+            double value = System.Buffers.Binary.BinaryPrimitives.ReadDoubleLittleEndian(encoded);
+            value = value == 0d
+                ? 0d
+                : double.IsNaN(value)
+                    ? BitConverter.Int64BitsToDouble(unchecked((long)0x7ff8_0000_0000_0000UL))
+                    : value;
+            System.Buffers.Binary.BinaryPrimitives.WriteDoubleLittleEndian(encoded, value);
+            return;
+        }
+
+        int laneCount = tag switch
+        {
+            0 => 1,
+            8 => 2,
+            9 => 3,
+            10 or 11 => 4,
+            _ => 0,
+        };
+        for (int lane = 0; lane < laneCount; lane++)
+        {
+            Span<byte> laneBytes = encoded.Slice(lane * sizeof(float), sizeof(float));
+            float value = System.Buffers.Binary.BinaryPrimitives.ReadSingleLittleEndian(laneBytes);
+            value = value == 0f
+                ? 0f
+                : float.IsNaN(value)
+                    ? BitConverter.Int32BitsToSingle(unchecked((int)0x7fc0_0000U))
+                    : value;
+            System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(laneBytes, value);
+        }
+    }
+
+    private static void RequireCanonicalAggregateScalar(byte tag, ReadOnlySpan<byte> encoded)
+    {
+        if (tag == 2)
+        {
+            if (encoded[0] > 1)
+                throw new InvalidOperationException("A dynamic aggregate boolean is not canonically encoded.");
+            return;
+        }
+
+        if (tag == 3)
+        {
+            long bits = System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(encoded);
+            double value = BitConverter.Int64BitsToDouble(bits);
+            long canonical = value == 0d
+                ? 0
+                : double.IsNaN(value)
+                    ? unchecked((long)0x7ff8_0000_0000_0000UL)
+                    : bits;
+            if (bits != canonical)
+                throw new InvalidOperationException("A dynamic aggregate double is not canonically encoded.");
+            return;
+        }
+
+        int laneCount = tag switch
+        {
+            0 => 1,
+            8 => 2,
+            9 => 3,
+            10 or 11 => 4,
+            _ => 0,
+        };
+        for (int lane = 0; lane < laneCount; lane++)
+        {
+            int bits = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(
+                encoded.Slice(lane * sizeof(float), sizeof(float)));
+            float value = BitConverter.Int32BitsToSingle(bits);
+            int canonical = value == 0f
+                ? 0
+                : float.IsNaN(value)
+                    ? unchecked((int)0x7fc0_0000U)
+                    : bits;
+            if (bits != canonical)
+                throw new InvalidOperationException("A dynamic aggregate float lane is not canonically encoded.");
+        }
     }
 
     /// <summary>

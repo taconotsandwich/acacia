@@ -1,5 +1,5 @@
 // Roslyn incremental source generator that discovers concrete AcaciaScript
-// subclasses and emits ScriptRegistration.g.cs + ScriptFactory.g.cs + ScriptSync.g.cs
+// subclasses and emits ScriptRegistration.g.cs + ScriptFactory.g.cs
 // + ScriptSerializer.g.cs + FieldMetadata.g.cs.
 // Also reports ACACIA001 diagnostics when callback interfaces are implemented
 // on classes that don't inherit from the required base class, and ACACIA002
@@ -15,6 +15,7 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 using Microsoft.CodeAnalysis.Text;
 
 namespace Acacia.SourceGenerator
@@ -45,7 +46,7 @@ namespace Acacia.SourceGenerator
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
-        private static readonly DiagnosticDescriptor UnsupportedSyncFieldRule = new DiagnosticDescriptor(
+        private static readonly DiagnosticDescriptor UnsupportedNativeFieldRule = new DiagnosticDescriptor(
             id: "ACACIA002",
             title: "Unsupported ECS serialized field type",
             messageFormat: "Field '{0}' on '{1}' has unsupported ECS serialized type '{2}'. Use [NonSerialized] to exclude it, or use a supported fixed or dynamic serialized type.",
@@ -90,6 +91,38 @@ namespace Acacia.SourceGenerator
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
+        private static readonly DiagnosticDescriptor ConstructorSerializedFieldWriteRule = new DiagnosticDescriptor(
+            id: "ACACIA007",
+            title: "Constructor writes an ECS-backed serialized field",
+            messageFormat: "Constructor on '{0}' writes serialized field '{1}'. Move the value to the field declaration so Acacia can bake it into native defaults, or assign it from a lifecycle callback after the script is attached.",
+            category: "Acacia.Usage",
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+        private static readonly DiagnosticDescriptor UnsupportedNativeCollectionInitializerRule = new DiagnosticDescriptor(
+            id: "ACACIA008",
+            title: "Unsupported native collection initializer",
+            messageFormat: "Field '{0}' on '{1}' has a Dictionary/HashSet initializer that cannot be baked into native ECS storage. Use null, default, an empty/default-comparer constructor, or a collection initializer containing deterministic scalar/string/reference values.",
+            category: "Acacia.Usage",
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+        private static readonly DiagnosticDescriptor InvalidNativeAggregateRule = new DiagnosticDescriptor(
+            id: "ACACIA009",
+            title: "Invalid native serializable aggregate",
+            messageFormat: "Native aggregate '{0}' is invalid: {1}",
+            category: "Acacia.Usage",
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+        private static readonly DiagnosticDescriptor UnsupportedNativeAggregateInitializerRule = new DiagnosticDescriptor(
+            id: "ACACIA010",
+            title: "Unsupported native aggregate initializer",
+            messageFormat: "Initializer for native aggregate '{0}' cannot be baked into ECS storage: {1}",
+            category: "Acacia.Usage",
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
         // FullyQualifiedFormat includes UseSpecialTypes, which returns "float"
         // instead of "global::System.Single". We need the CLR name for lookup.
         private static readonly SymbolDisplayFormat ClrTypeFormat = new SymbolDisplayFormat(
@@ -98,15 +131,18 @@ namespace Acacia.SourceGenerator
             genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters,
             miscellaneousOptions: SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers);
 
-        private static readonly Dictionary<string, string> SupportedSyncTypes = new Dictionary<string, string>
+        private static readonly Dictionary<string, string> SupportedFixedNativeTypes = new Dictionary<string, string>
         {
             { "System.Single", "float" },
             { "System.Int32", "int" },
             { "System.Boolean", "bool" },
             { "System.Byte", "byte" },
+            { "System.SByte", "sbyte" },
+            { "System.Char", "char" },
             { "System.Double", "double" },
             { "System.Int64", "long" },
             { "System.Int16", "short" },
+            { "System.UInt16", "ushort" },
             { "System.UInt32", "uint" },
             { "System.UInt64", "ulong" },
             { "System.Numerics.Vector2", "System.Numerics.Vector2" },
@@ -130,6 +166,10 @@ namespace Acacia.SourceGenerator
             "System.UInt32",
             "System.UInt64",
             "System.String",
+            "System.Numerics.Vector2",
+            "System.Numerics.Vector3",
+            "System.Numerics.Vector4",
+            "System.Numerics.Quaternion",
         };
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -183,7 +223,6 @@ namespace Acacia.SourceGenerator
 
                 spc.AddSource("ScriptRegistration.g.cs", SourceText.From(BuildRegistration(behaviours), Encoding.UTF8));
                 spc.AddSource("ScriptFactory.g.cs", SourceText.From(BuildFactory(behaviours), Encoding.UTF8));
-                spc.AddSource("ScriptSync.g.cs", SourceText.From(BuildSync(behaviours), Encoding.UTF8));
                 spc.AddSource("ScriptSerializer.g.cs", SourceText.From(BuildSerializer(behaviours), Encoding.UTF8));
                 spc.AddSource("ScriptFieldAccessors.g.cs", SourceText.From(BuildFieldAccessors(behaviours), Encoding.UTF8));
                 spc.AddSource("FieldMetadata.g.cs", SourceText.From(BuildFieldMetadata(behaviours), Encoding.UTF8));
@@ -245,18 +284,18 @@ namespace Acacia.SourceGenerator
                 }
             });
 
-            IncrementalValuesProvider<SyncFieldViolation?> syncViolationProvider =
+            IncrementalValuesProvider<NativeFieldViolation?> nativeFieldViolationProvider =
                 context.SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetSyncFieldViolation(ctx))
+                    transform: static (ctx, _) => GetNativeFieldViolation(ctx))
                 .Where(static v => v != null);
 
-            context.RegisterSourceOutput(syncViolationProvider, static (spc, violation) =>
+            context.RegisterSourceOutput(nativeFieldViolationProvider, static (spc, violation) =>
             {
                 foreach (var entry in violation!.Fields)
                 {
                     spc.ReportDiagnostic(Diagnostic.Create(
-                        UnsupportedSyncFieldRule, violation.Location,
+                        UnsupportedNativeFieldRule, violation.Location,
                         entry.FieldName, violation.ClassName, entry.TypeName));
                 }
             });
@@ -291,6 +330,62 @@ namespace Acacia.SourceGenerator
                     UnsupportedScriptShapeRule,
                     violation!.Location,
                     violation.ClassName));
+            });
+
+            IncrementalValuesProvider<ConstructorFieldWriteViolation?> constructorWriteProvider =
+                context.SyntaxProvider.CreateSyntaxProvider(
+                    predicate: static (node, _) => node is ClassDeclarationSyntax,
+                    transform: static (ctx, _) => GetConstructorFieldWriteViolation(ctx))
+                .Where(static violation => violation != null);
+
+            context.RegisterSourceOutput(constructorWriteProvider, static (spc, violation) =>
+            {
+                foreach (ConstructorFieldWriteSite site in violation!.Sites)
+                {
+                    spc.ReportDiagnostic(Diagnostic.Create(
+                        ConstructorSerializedFieldWriteRule,
+                        site.Location,
+                        violation.ClassName,
+                        site.FieldName));
+                }
+            });
+
+            IncrementalValuesProvider<NativeCollectionInitializerViolation?> collectionInitializerProvider =
+                context.SyntaxProvider.CreateSyntaxProvider(
+                    predicate: static (node, _) => node is ClassDeclarationSyntax,
+                    transform: static (ctx, _) => GetNativeCollectionInitializerViolation(ctx))
+                .Where(static violation => violation != null);
+
+            context.RegisterSourceOutput(collectionInitializerProvider, static (spc, violation) =>
+            {
+                foreach (NativeCollectionInitializerSite site in violation!.Sites)
+                {
+                    spc.ReportDiagnostic(Diagnostic.Create(
+                        UnsupportedNativeCollectionInitializerRule,
+                        site.Location,
+                        site.FieldName,
+                        violation.ClassName));
+                }
+            });
+
+            IncrementalValuesProvider<NativeAggregateViolation?> aggregateViolationProvider =
+                context.SyntaxProvider.CreateSyntaxProvider(
+                    predicate: static (node, _) => node is ClassDeclarationSyntax,
+                    transform: static (ctx, _) => GetNativeAggregateViolation(ctx))
+                .Where(static violation => violation != null);
+
+            context.RegisterSourceOutput(aggregateViolationProvider, static (spc, violation) =>
+            {
+                foreach (NativeAggregateViolationSite site in violation!.Sites)
+                {
+                    spc.ReportDiagnostic(Diagnostic.Create(
+                        site.IsInitializer
+                            ? UnsupportedNativeAggregateInitializerRule
+                            : InvalidNativeAggregateRule,
+                        site.Location,
+                        site.AggregatePath,
+                        site.Message));
+                }
             });
         }
 
@@ -359,25 +454,338 @@ namespace Acacia.SourceGenerator
                 }
             }
 
-            List<SyncFieldInfo> syncFields = CollectSyncFields(symbol);
-            List<SerializableFieldInfo> dynamicFields = CollectDynamicFields(symbol);
-            List<SerializableFieldInfo> serializableFields = CollectSerializableFields(symbol);
+            Compilation compilation = ctx.SemanticModel.Compilation;
+            List<FixedNativeFieldInfo> fixedNativeFields = CollectFixedNativeFields(symbol, compilation);
+            List<SerializableFieldInfo> dynamicFields = CollectDynamicFields(symbol, compilation);
+            List<SerializableFieldInfo> serializableFields = CollectSerializableFields(symbol, compilation);
+            List<AggregateFieldInfo> aggregateFields = CollectAggregateFields(symbol);
 
             bool isPartial = classDecl.Modifiers.Any(SyntaxKind.PartialKeyword);
-            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, syncFields, dynamicFields, serializableFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponentTypeIds, requiredComponentNames, disallowMultiple);
+            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, fixedNativeFields, dynamicFields, serializableFields, aggregateFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponentTypeIds, requiredComponentNames, disallowMultiple);
         }
 
         /// <summary>
-        /// Unified field discovery. Collects fields that should be ECS-synced:
+        /// Unified field discovery. Collects fields stored in the fixed native blob:
         /// - Public instance fields (not static, not const) -> ECS-backed unless [NonSerialized]
         /// - [SerializeField] private/internal fields -> ECS-backed unless [NonSerialized]
         /// - [NonSerialized] fields -> excluded from everything
         /// - Fixed-size unmanaged types are stored in the script field blob.
         /// - Dynamic types are collected separately for DynamicScriptFields.
         /// </summary>
-        private static List<SyncFieldInfo> CollectSyncFields(INamedTypeSymbol symbol)
+        private const int MaxAggregateDepth = 16;
+
+        private static bool IsSerializableAggregateType(ITypeSymbol type)
         {
-            List<SyncFieldInfo> syncFields = new List<SyncFieldInfo>();
+            return (type.TypeKind == TypeKind.Class || type.TypeKind == TypeKind.Struct) &&
+                HasSerializableAttribute(type);
+        }
+
+        private static bool TryAnalyzeAggregateType(
+            INamedTypeSymbol type,
+            bool collectionRole,
+            string rootPath,
+            out List<AggregateLeafInfo> leaves,
+            out string error)
+        {
+            leaves = new List<AggregateLeafInfo>();
+            var active = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+            var path = new List<string>();
+            return TryAnalyzeAggregateTypeRecursive(
+                type,
+                collectionRole,
+                rootPath,
+                path,
+                active,
+                0,
+                leaves,
+                out error);
+        }
+
+        private static bool TryAnalyzeAggregateTypeRecursive(
+            INamedTypeSymbol type,
+            bool collectionRole,
+            string rootPath,
+            List<string> path,
+            HashSet<INamedTypeSymbol> active,
+            int depth,
+            List<AggregateLeafInfo> leaves,
+            out string error)
+        {
+            string currentPath = path.Count == 0
+                ? rootPath
+                : rootPath + "." + string.Join(".", path);
+            string displayType = type.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty);
+
+            if (depth >= MaxAggregateDepth)
+            {
+                error = $"aggregate path '{currentPath}' of type '{displayType}' exceeds the maximum nesting depth of {MaxAggregateDepth}";
+                return false;
+            }
+
+            if (!active.Add(type))
+            {
+                error = $"aggregate path '{currentPath}' contains a cycle through type '{displayType}'";
+                return false;
+            }
+
+            if (collectionRole && type.TypeKind != TypeKind.Struct)
+            {
+                error = $"aggregate collection role '{currentPath}' uses class type '{displayType}'; only [Serializable] structs are supported";
+                active.Remove(type);
+                return false;
+            }
+
+            if (!TryValidateAggregateHierarchy(type, currentPath, out error))
+            {
+                active.Remove(type);
+                return false;
+            }
+
+            if (type.TypeKind == TypeKind.Class)
+            {
+                if (type.IsAbstract)
+                {
+                    error = $"aggregate path '{currentPath}' uses abstract class '{displayType}'";
+                    active.Remove(type);
+                    return false;
+                }
+            }
+
+            int leafCountBeforeType = leaves.Count;
+            foreach (IFieldSymbol field in GetSerializableAggregateFields(type))
+            {
+                path.Add(field.Name);
+                string fieldPath = rootPath + "." + string.Join(".", path);
+
+                if (IsSerializableAggregateType(field.Type) && field.Type is INamedTypeSymbol nestedAggregate)
+                {
+                    if (!TryAnalyzeAggregateTypeRecursive(
+                        nestedAggregate,
+                        collectionRole,
+                        rootPath,
+                        path,
+                        active,
+                        depth + 1,
+                        leaves,
+                        out error))
+                    {
+                        path.RemoveAt(path.Count - 1);
+                        active.Remove(type);
+                        return false;
+                    }
+                    path.RemoveAt(path.Count - 1);
+                    continue;
+                }
+
+                string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty);
+                SerializableFieldInfo? info = ClassifySerializableField(
+                    field.Name,
+                    codeTypeName,
+                    fullTypeName,
+                    field.Type,
+                    depth + 1,
+                    useAccessor: false);
+
+                bool isFixedLeaf = IsFixedNativeField(field);
+                bool isDynamicLeaf = info != null && IsNativeBackedDynamicField(info);
+                if (collectionRole)
+                {
+                    if (info != null &&
+                        (info.Category == "array" || info.Category == "list" ||
+                            info.Category == "dictionary" || info.Category == "hashSet"))
+                    {
+                        error = $"aggregate collection layout '{fieldPath}' contains nested collection type '{fullTypeName}'";
+                        path.RemoveAt(path.Count - 1);
+                        active.Remove(type);
+                        return false;
+                    }
+
+                    if (!IsAggregateLayoutLeaf(info, field))
+                    {
+                        error = $"aggregate collection layout '{fieldPath}' has unsupported leaf type '{fullTypeName}'";
+                        path.RemoveAt(path.Count - 1);
+                        active.Remove(type);
+                        return false;
+                    }
+                }
+                else if (!isFixedLeaf && !isDynamicLeaf)
+                {
+                    error = $"aggregate path '{fieldPath}' has unsupported ECS leaf type '{fullTypeName}'";
+                    path.RemoveAt(path.Count - 1);
+                    active.Remove(type);
+                    return false;
+                }
+
+                if (info == null)
+                {
+                    error = $"aggregate path '{fieldPath}' has unsupported serialized leaf type '{fullTypeName}'";
+                    path.RemoveAt(path.Count - 1);
+                    active.Remove(type);
+                    return false;
+                }
+
+                leaves.Add(new AggregateLeafInfo(path.ToArray(), field, info));
+                path.RemoveAt(path.Count - 1);
+            }
+
+            if (leaves.Count == leafCountBeforeType)
+            {
+                error = $"aggregate path '{currentPath}' of type '{displayType}' contains no serialized leaves";
+                active.Remove(type);
+                return false;
+            }
+
+            active.Remove(type);
+            error = string.Empty;
+            return true;
+        }
+
+        private static bool TryValidateAggregateHierarchy(
+            INamedTypeSymbol type,
+            string currentPath,
+            out string error)
+        {
+            List<INamedTypeSymbol> hierarchy = GetAggregateHierarchy(type);
+            var serializedFields = new Dictionary<string, IFieldSymbol>(StringComparer.Ordinal);
+            foreach (INamedTypeSymbol hierarchyType in hierarchy)
+            {
+                string hierarchyTypeName = hierarchyType.ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty);
+                if (!HasSerializableAttribute(hierarchyType))
+                {
+                    error = $"aggregate path '{currentPath}' uses type '{type.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty)}' with non-[Serializable] base type '{hierarchyTypeName}'";
+                    return false;
+                }
+
+                if (hierarchyType.TypeKind == TypeKind.Class)
+                {
+                    bool hasParameterlessConstructor = hierarchyType.InstanceConstructors.Any(
+                        constructor => constructor.Parameters.Length == 0);
+                    if (!hasParameterlessConstructor)
+                    {
+                        error = $"aggregate path '{currentPath}' uses class '{hierarchyTypeName}' without a parameterless constructor";
+                        return false;
+                    }
+                }
+
+                if (HasNonTrivialParameterlessConstructor(hierarchyType))
+                {
+                    error = $"aggregate path '{currentPath}' uses type '{hierarchyTypeName}' whose parameterless constructor contains executable code";
+                    return false;
+                }
+
+                foreach (IFieldSymbol field in hierarchyType.GetMembers().OfType<IFieldSymbol>())
+                {
+                    if (!IsSerializableAggregateField(field))
+                        continue;
+                    if (serializedFields.TryGetValue(field.Name, out IFieldSymbol? hiddenField))
+                    {
+                        string hiddenTypeName = hiddenField.ContainingType.ToDisplayString(ClrTypeFormat)
+                            .Replace("global::", string.Empty);
+                        error = $"aggregate path '{currentPath}.{field.Name}' has hidden duplicate serialized field name '{field.Name}' across aggregate types '{hiddenTypeName}' and '{hierarchyTypeName}'";
+                        return false;
+                    }
+                    serializedFields.Add(field.Name, field);
+                }
+            }
+
+            error = string.Empty;
+            return true;
+        }
+
+        private static List<INamedTypeSymbol> GetAggregateHierarchy(INamedTypeSymbol type)
+        {
+            var hierarchy = new List<INamedTypeSymbol>();
+            INamedTypeSymbol? current = type;
+            while (current != null && !IsAggregateHierarchyTerminator(current))
+            {
+                hierarchy.Add(current);
+                current = current.BaseType;
+            }
+            hierarchy.Reverse();
+            return hierarchy;
+        }
+
+        private static bool IsAggregateHierarchyTerminator(INamedTypeSymbol type)
+        {
+            if (type.SpecialType == SpecialType.System_Object)
+                return true;
+            return type.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty) ==
+                "System.ValueType";
+        }
+
+        private static bool HasNonTrivialParameterlessConstructor(INamedTypeSymbol type)
+        {
+            IMethodSymbol? constructor = type.InstanceConstructors.FirstOrDefault(
+                candidate => candidate.Parameters.Length == 0);
+            if (constructor == null || constructor.IsImplicitlyDeclared)
+                return false;
+            if (constructor.DeclaringSyntaxReferences.Length == 0)
+                return true;
+
+            foreach (SyntaxReference syntaxReference in constructor.DeclaringSyntaxReferences)
+            {
+                if (syntaxReference.GetSyntax() is not ConstructorDeclarationSyntax declaration)
+                    return true;
+                if (declaration.Initializer != null ||
+                    declaration.ExpressionBody != null ||
+                    (declaration.Body != null && declaration.Body.Statements.Count > 0))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static IEnumerable<IFieldSymbol> GetSerializableAggregateFields(INamedTypeSymbol type)
+        {
+            var hierarchy = new Stack<INamedTypeSymbol>();
+            INamedTypeSymbol? current = type;
+            while (current != null && !IsAggregateHierarchyTerminator(current))
+            {
+                hierarchy.Push(current);
+                current = current.BaseType;
+            }
+
+            var seenNames = new HashSet<string>();
+            while (hierarchy.Count > 0)
+            {
+                INamedTypeSymbol declaringType = hierarchy.Pop();
+                foreach (IFieldSymbol field in declaringType.GetMembers().OfType<IFieldSymbol>())
+                {
+                    if (!IsSerializableAggregateField(field))
+                        continue;
+                    if (seenNames.Add(field.Name))
+                        yield return field;
+                }
+            }
+        }
+
+        private static bool IsSerializableAggregateField(IFieldSymbol field)
+        {
+            if (field.IsStatic || field.IsConst || field.IsReadOnly ||
+                HasAttribute(field, "NonSerializedAttribute", "NonSerialized"))
+            {
+                return false;
+            }
+            return field.DeclaredAccessibility == Accessibility.Public ||
+                HasAttribute(field, "SerializeFieldAttribute", "SerializeField");
+        }
+
+        private static bool IsAggregateLayoutLeaf(SerializableFieldInfo? info, IFieldSymbol field)
+        {
+            if (info == null)
+                return false;
+            if (IsFixedNativeField(field))
+                return true;
+            return info.Category == "string";
+        }
+
+        private static List<FixedNativeFieldInfo> CollectFixedNativeFields(INamedTypeSymbol symbol, Compilation compilation)
+        {
+            List<FixedNativeFieldInfo> fixedNativeFields = new List<FixedNativeFieldInfo>();
             HashSet<string> seenNames = new HashSet<string>();
             INamedTypeSymbol? current = symbol;
             while (current != null && current.Name != "AcaciaScript")
@@ -412,71 +820,51 @@ namespace Acacia.SourceGenerator
                         continue;
                     }
 
-                    // This field should be synced. Resolve its type.
-                    string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                    string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
-                        .Replace("global::", string.Empty);
-
-                    if (TryGetAssetRefType(field.Type, out _, out _))
+                    if (field.Type is INamedTypeSymbol aggregateType &&
+                        IsSerializableAggregateType(field.Type))
                     {
-                        syncFields.Add(new SyncFieldInfo(
+                        if (TryAnalyzeAggregateType(
+                            aggregateType,
+                            collectionRole: false,
                             field.Name,
-                            "assetRef",
-                            assetRefTypeName: codeTypeName,
-                            useAccessor: useAccessor));
-                        continue;
-                    }
-
-                    // World reference: a live Node. Stored as the target node's
-                    // NodeId Guid in a 16-byte fixed slot (tag 18), so the native
-                    // side can remap it when a node asset is instantiated.
-                    if (IsNodeType(field.Type))
-                    {
-                        syncFields.Add(new SyncFieldInfo(
-                            field.Name,
-                            "nodeRef",
-                            useAccessor: useAccessor));
-                        continue;
-                    }
-
-                    // World reference: a component on a node. Stored as the OWNING
-                    // node's NodeId Guid (same 16-byte tag-18 slot); resolved via
-                    // World.TryGetNode + node.TryGet<T> on read.
-                    if (field.Type is INamedTypeSymbol componentType &&
-                        InheritsFrom(componentType, "Component"))
-                    {
-                        syncFields.Add(new SyncFieldInfo(
-                            field.Name,
-                            "componentRef",
-                            refComponentTypeName: codeTypeName,
-                            useAccessor: useAccessor));
-                        continue;
-                    }
-
-                    // Enum: resolve underlying type
-                    if (field.Type.TypeKind == TypeKind.Enum)
-                    {
-                        var namedType = (INamedTypeSymbol)field.Type;
-                        var underlyingType = namedType.EnumUnderlyingType;
-                        if (underlyingType != null)
+                            out List<AggregateLeafInfo> aggregateLeaves,
+                            out _))
                         {
-                            string underlyingName = underlyingType.ToDisplayString(ClrTypeFormat)
-                                .Replace("global::", string.Empty);
-                            if (SupportedSyncTypes.TryGetValue(underlyingName, out string? mappedName))
+                            IReadOnlyDictionary<string, FieldDefaultInfo> defaults =
+                                GetAggregateLeafDefaults(field, aggregateLeaves, compilation);
+                            foreach (AggregateLeafInfo leaf in aggregateLeaves)
                             {
-                                string enumCodeName = field.Type.ToDisplayString(
-                                    SymbolDisplayFormat.FullyQualifiedFormat);
-                                syncFields.Add(new SyncFieldInfo(
-                                    field.Name, mappedName, enumCodeName, isEnum: true, useAccessor: useAccessor));
-                                continue;
+                                if (!IsFixedNativeField(leaf.Field))
+                                    continue;
+                                string[] memberPath = new[] { field.Name }
+                                    .Concat(leaf.RelativePath)
+                                    .ToArray();
+                                string canonicalName = string.Join(".", memberPath);
+                                FieldDefaultInfo leafDefault = defaults[string.Join(".", leaf.RelativePath)];
+                                FixedNativeFieldInfo? flattened = CreateFixedNativeFieldInfo(
+                                    leaf.Field,
+                                    canonicalName,
+                                    memberPath,
+                                    leafDefault,
+                                    useAccessor: false);
+                                if (flattened != null)
+                                    fixedNativeFields.Add(flattened);
                             }
                         }
+                        continue;
                     }
 
-                    // Known fixed-size unmanaged types
-                    if (SupportedSyncTypes.TryGetValue(fullTypeName, out string? mapped))
+                    FieldDefaultInfo fieldDefault = GetFieldDefaultInfo(field, compilation);
+
+                    FixedNativeFieldInfo? directNative = CreateFixedNativeFieldInfo(
+                        field,
+                        field.Name,
+                        new[] { field.Name },
+                        fieldDefault,
+                        useAccessor);
+                    if (directNative != null)
                     {
-                        syncFields.Add(new SyncFieldInfo(field.Name, mapped, useAccessor: useAccessor));
+                        fixedNativeFields.Add(directNative);
                         continue;
                     }
 
@@ -485,10 +873,90 @@ namespace Acacia.SourceGenerator
                 }
                 current = current.BaseType;
             }
-            return syncFields;
+            return fixedNativeFields;
         }
 
-        private static List<SerializableFieldInfo> CollectDynamicFields(INamedTypeSymbol symbol)
+        private static FixedNativeFieldInfo? CreateFixedNativeFieldInfo(
+            IFieldSymbol field,
+            string name,
+            IReadOnlyList<string> memberPath,
+            FieldDefaultInfo fieldDefault,
+            bool useAccessor)
+        {
+            string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
+                .Replace("global::", string.Empty);
+
+            if (TryGetAssetRefType(field.Type, out _, out _))
+            {
+                return new FixedNativeFieldInfo(
+                    name,
+                    "assetRef",
+                    assetRefTypeName: codeTypeName,
+                    useAccessor: useAccessor,
+                    hasInitializer: fieldDefault.HasInitializer,
+                    defaultValueJson: fieldDefault.DefaultValueJson,
+                    memberPath: memberPath);
+            }
+
+            if (IsNodeType(field.Type))
+            {
+                return new FixedNativeFieldInfo(
+                    name,
+                    "nodeRef",
+                    useAccessor: useAccessor,
+                    hasInitializer: fieldDefault.HasInitializer,
+                    defaultValueJson: fieldDefault.DefaultValueJson,
+                    memberPath: memberPath);
+            }
+
+            if (field.Type is INamedTypeSymbol componentType && InheritsFrom(componentType, "Component"))
+            {
+                return new FixedNativeFieldInfo(
+                    name,
+                    "componentRef",
+                    refComponentTypeName: codeTypeName,
+                    useAccessor: useAccessor,
+                    hasInitializer: fieldDefault.HasInitializer,
+                    defaultValueJson: fieldDefault.DefaultValueJson,
+                    memberPath: memberPath);
+            }
+
+            if (field.Type.TypeKind == TypeKind.Enum && field.Type is INamedTypeSymbol enumType &&
+                enumType.EnumUnderlyingType != null)
+            {
+                string underlyingName = enumType.EnumUnderlyingType
+                    .ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty);
+                if (SupportedFixedNativeTypes.TryGetValue(underlyingName, out string? mappedName))
+                {
+                    return new FixedNativeFieldInfo(
+                        name,
+                        mappedName,
+                        codeTypeName,
+                        isEnum: true,
+                        useAccessor: useAccessor,
+                        hasInitializer: fieldDefault.HasInitializer,
+                        defaultValueJson: fieldDefault.DefaultValueJson,
+                        memberPath: memberPath);
+                }
+            }
+
+            if (SupportedFixedNativeTypes.TryGetValue(fullTypeName, out string? mapped))
+            {
+                return new FixedNativeFieldInfo(
+                    name,
+                    mapped,
+                    useAccessor: useAccessor,
+                    hasInitializer: fieldDefault.HasInitializer,
+                    defaultValueJson: fieldDefault.DefaultValueJson,
+                    memberPath: memberPath);
+            }
+
+            return null;
+        }
+
+        private static List<SerializableFieldInfo> CollectDynamicFields(INamedTypeSymbol symbol, Compilation compilation)
         {
             List<SerializableFieldInfo> dynamicFields = new List<SerializableFieldInfo>();
             HashSet<string> seenNames = new HashSet<string>();
@@ -521,7 +989,52 @@ namespace Acacia.SourceGenerator
                         continue;
                     }
 
-                    if (IsFixedSyncField(field))
+                    if (field.Type is INamedTypeSymbol aggregateType &&
+                        IsSerializableAggregateType(field.Type))
+                    {
+                        if (TryAnalyzeAggregateType(
+                            aggregateType,
+                            collectionRole: false,
+                            field.Name,
+                            out List<AggregateLeafInfo> aggregateLeaves,
+                            out _))
+                        {
+                            IReadOnlyDictionary<string, FieldDefaultInfo> defaults =
+                                GetAggregateLeafDefaults(field, aggregateLeaves, compilation);
+                            foreach (AggregateLeafInfo leaf in aggregateLeaves)
+                            {
+                                if (IsFixedNativeField(leaf.Field))
+                                    continue;
+                                string[] memberPath = new[] { field.Name }
+                                    .Concat(leaf.RelativePath)
+                                    .ToArray();
+                                string canonicalName = string.Join(".", memberPath);
+                                string leafCodeTypeName = leaf.Field.Type.ToDisplayString(
+                                    SymbolDisplayFormat.FullyQualifiedFormat);
+                                string leafFullTypeName = leaf.Field.Type.ToDisplayString(ClrTypeFormat)
+                                    .Replace("global::", string.Empty);
+                                SerializableFieldInfo? flattened = ClassifySerializableField(
+                                    canonicalName,
+                                    leafCodeTypeName,
+                                    leafFullTypeName,
+                                    leaf.Field.Type,
+                                    useAccessor: false,
+                                    depth: 0);
+                                if (flattened == null || !IsNativeBackedDynamicField(flattened))
+                                    continue;
+                                FieldDefaultInfo leafDefault = defaults[string.Join(".", leaf.RelativePath)];
+                                flattened.SetMemberPath(memberPath);
+                                flattened.SetDefaultValue(
+                                    leafDefault.HasInitializer,
+                                    leafDefault.DefaultValueJson,
+                                    leafDefault.DescriptorDefaultValueJson);
+                                dynamicFields.Add(flattened);
+                            }
+                        }
+                        continue;
+                    }
+
+                    if (IsFixedNativeField(field))
                         continue;
 
                     string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
@@ -534,14 +1047,97 @@ namespace Acacia.SourceGenerator
                         fullTypeName,
                         field.Type,
                         useAccessor: RequiresFieldAccessor(field));
-                    if (info != null && IsSupportedDynamicField(info))
+                    if (info != null && IsNativeBackedDynamicField(info))
                     {
+                        FieldDefaultInfo fieldDefault = GetFieldDefaultInfo(field, compilation);
+                        info.SetDefaultValue(
+                            fieldDefault.HasInitializer,
+                            fieldDefault.DefaultValueJson,
+                            fieldDefault.DescriptorDefaultValueJson);
                         dynamicFields.Add(info);
                     }
                 }
                 current = current.BaseType;
             }
             return dynamicFields;
+        }
+
+        private static List<AggregateFieldInfo> CollectAggregateFields(INamedTypeSymbol symbol)
+        {
+            var aggregateFields = new List<AggregateFieldInfo>();
+            var seenPaths = new HashSet<string>(StringComparer.Ordinal);
+            var seenNames = new HashSet<string>();
+            INamedTypeSymbol? current = symbol;
+            while (current != null && current.Name != "AcaciaScript")
+            {
+                bool isDerived = !SymbolEqualityComparer.Default.Equals(current, symbol);
+                foreach (IFieldSymbol field in current.GetMembers().OfType<IFieldSymbol>())
+                {
+                    if (field.IsStatic || field.IsConst || !seenNames.Add(field.Name))
+                        continue;
+                    if (HasAttribute(field, "NonSerializedAttribute", "NonSerialized"))
+                        continue;
+                    bool isPublic = field.DeclaredAccessibility == Accessibility.Public;
+                    bool hasSerializeField = HasAttribute(field, "SerializeFieldAttribute", "SerializeField");
+                    if (isDerived)
+                    {
+                        if (!isPublic && !(hasSerializeField && IsInheritedFieldAccessible(field)))
+                            continue;
+                    }
+                    else if (!isPublic && !hasSerializeField)
+                    {
+                        continue;
+                    }
+                    if (field.Type is not INamedTypeSymbol aggregateType ||
+                        !IsSerializableAggregateType(field.Type) ||
+                        !TryAnalyzeAggregateType(
+                            aggregateType,
+                            collectionRole: false,
+                            field.Name,
+                            out _,
+                            out _))
+                    {
+                        continue;
+                    }
+
+                    AddAggregateFieldInfos(
+                        aggregateFields,
+                        seenPaths,
+                        aggregateType,
+                        new List<string> { field.Name });
+                }
+                current = current.BaseType;
+            }
+            return aggregateFields;
+        }
+
+        private static void AddAggregateFieldInfos(
+            List<AggregateFieldInfo> aggregateFields,
+            HashSet<string> seenPaths,
+            INamedTypeSymbol aggregateType,
+            List<string> memberPath)
+        {
+            string canonicalName = string.Join(".", memberPath);
+            if (seenPaths.Add(canonicalName))
+            {
+                aggregateFields.Add(new AggregateFieldInfo(
+                    canonicalName,
+                    memberPath.ToArray(),
+                    aggregateType.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty),
+                    aggregateType.IsValueType));
+            }
+
+            foreach (IFieldSymbol field in GetSerializableAggregateFields(aggregateType))
+            {
+                if (field.Type is not INamedTypeSymbol nestedType ||
+                    !IsSerializableAggregateType(field.Type))
+                {
+                    continue;
+                }
+                memberPath.Add(field.Name);
+                AddAggregateFieldInfos(aggregateFields, seenPaths, nestedType, memberPath);
+                memberPath.RemoveAt(memberPath.Count - 1);
+            }
         }
 
         private static readonly Dictionary<string, string> SerializablePrimitiveCategories = new Dictionary<string, string>
@@ -581,7 +1177,7 @@ namespace Acacia.SourceGenerator
         /// <summary>
         /// Collects ALL serializable fields for NativeAOT hot-reload serialization.
         /// </summary>
-        private static List<SerializableFieldInfo> CollectSerializableFields(INamedTypeSymbol symbol)
+        private static List<SerializableFieldInfo> CollectSerializableFields(INamedTypeSymbol symbol, Compilation compilation)
         {
             List<SerializableFieldInfo> fields = new List<SerializableFieldInfo>();
             HashSet<string> seenNames = new HashSet<string>();
@@ -633,6 +1229,24 @@ namespace Acacia.SourceGenerator
                         useAccessor: RequiresFieldAccessor(field));
                     if (info != null)
                     {
+                        bool hasAggregateContract = IsSerializableAggregateType(field.Type) ||
+                            GetCollectionAggregateRoles(field.Type).Count > 0;
+                        bool isAggregateNativeBacked = field.Type is INamedTypeSymbol aggregateType &&
+                            IsSerializableAggregateType(field.Type) &&
+                            TryAnalyzeAggregateType(
+                                aggregateType,
+                                collectionRole: false,
+                                field.Name,
+                                out _,
+                                out _);
+                        info.SetNativeBacked(
+                            IsFixedNativeField(field) || IsNativeBackedDynamicField(info) ||
+                                isAggregateNativeBacked || hasAggregateContract);
+                        FieldDefaultInfo fieldDefault = GetFieldDefaultInfo(field, compilation);
+                        info.SetDefaultValue(
+                            fieldDefault.HasInitializer,
+                            fieldDefault.DefaultValueJson,
+                            fieldDefault.DescriptorDefaultValueJson);
                         List<FieldAttributeData> fieldAttrs = CollectFieldAttributes(field);
                         if (fieldAttrs.Count > 0)
                         {
@@ -821,12 +1435,7 @@ namespace Acacia.SourceGenerator
                 var underlying = enumType.EnumUnderlyingType;
                 string? underlyingName = underlying?.ToDisplayString(ClrTypeFormat)
                     .Replace("global::", string.Empty);
-                List<string> enumVariants = enumType
-                    .GetMembers()
-                    .OfType<IFieldSymbol>()
-                    .Where(member => member.HasConstantValue)
-                    .Select(member => member.Name)
-                    .ToList();
+                List<string> enumVariants = GetEnumVariantsForSymbol(enumType);
                 return new SerializableFieldInfo(fieldName, codeTypeName, "enum",
                     enumUnderlyingType: underlyingName,
                     enumVariants: enumVariants,
@@ -848,13 +1457,19 @@ namespace Acacia.SourceGenerator
                 if (refCat != null || IsSerializableElementType(elemFull, arrayType.ElementType))
                 {
                     string? elemCat = refCat ?? ClassifyElementType(elemFull, arrayType.ElementType);
+                    string? elemComponentTypeDescriptorKey =
+                        elemCat == "componentRef" && arrayType.ElementType is INamedTypeSymbol elemComponent
+                            ? DescriptorKeyForComponentType(elemComponent)
+                            : null;
                     string? elemEnumUnderlying = GetEnumUnderlyingTypeForSymbol(arrayType.ElementType);
                     List<SerializableFieldInfo>? elemSub = refCat != null
                         ? null
                         : DiscoverElementSubFieldsIfSerializable(arrayType.ElementType, depth);
                     return new SerializableFieldInfo(fieldName, codeTypeName, "array",
                         elementTypeName: elemCode, elementCategory: elemCat,
+                        elementComponentTypeDescriptorKey: elemComponentTypeDescriptorKey,
                         elementEnumUnderlyingType: elemEnumUnderlying,
+                        elementEnumVariants: GetEnumVariantsForSymbol(arrayType.ElementType),
                         elementSubFields: elemSub,
                         useAccessor: useAccessor);
                 }
@@ -875,14 +1490,57 @@ namespace Acacia.SourceGenerator
                 if (refCat != null || IsSerializableElementType(elemFull, elemType))
                 {
                     string? elemCat = refCat ?? ClassifyElementType(elemFull, elemType);
+                    string? elemComponentTypeDescriptorKey =
+                        elemCat == "componentRef" && elemType is INamedTypeSymbol elemComponent
+                            ? DescriptorKeyForComponentType(elemComponent)
+                            : null;
                     string? elemEnumUnderlying = GetEnumUnderlyingTypeForSymbol(elemType);
                     List<SerializableFieldInfo>? elemSub = refCat != null
                         ? null
                         : DiscoverElementSubFieldsIfSerializable(elemType, depth);
                     return new SerializableFieldInfo(fieldName, codeTypeName, "list",
                         elementTypeName: elemCode, elementCategory: elemCat,
+                        elementComponentTypeDescriptorKey: elemComponentTypeDescriptorKey,
                         elementEnumUnderlyingType: elemEnumUnderlying,
+                        elementEnumVariants: GetEnumVariantsForSymbol(elemType),
                         elementSubFields: elemSub,
+                        useAccessor: useAccessor);
+                }
+            }
+
+            // HashSet<T>. The native collection uses the platform's default scalar
+            // equality (ordinal for strings), so only scalar/string/enum and UUID
+            // reference elements are accepted.
+            if (typeSymbol is INamedTypeSymbol hashSetType &&
+                hashSetType.IsGenericType &&
+                hashSetType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty) == "System.Collections.Generic.HashSet<T>" &&
+                hashSetType.TypeArguments.Length == 1)
+            {
+                ITypeSymbol elementType = hashSetType.TypeArguments[0];
+                string elementCode = elementType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                string elementFull = elementType.ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty);
+                string? referenceCategory = ClassifyRefElementCategory(elementType);
+                string? elementCategory = referenceCategory ?? ClassifyElementType(elementFull, elementType);
+                if (IsSupportedDynamicScalarCategory(elementCategory) ||
+                    IsRefElementCategory(elementCategory) ||
+                    IsSerializableStructType(elementType))
+                {
+                    string? componentTypeDescriptorKey =
+                        elementCategory == "componentRef" && elementType is INamedTypeSymbol hashSetComponentType
+                            ? DescriptorKeyForComponentType(hashSetComponentType)
+                            : null;
+                    return new SerializableFieldInfo(
+                        fieldName,
+                        codeTypeName,
+                        "hashSet",
+                        elementTypeName: elementCode,
+                        elementCategory: elementCategory,
+                        elementEnumUnderlyingType: GetEnumUnderlyingTypeForSymbol(elementType),
+                        elementEnumVariants: GetEnumVariantsForSymbol(elementType),
+                        elementSubFields: DiscoverElementSubFieldsIfSerializable(elementType, depth),
+                        elementComponentTypeDescriptorKey: componentTypeDescriptorKey,
                         useAccessor: useAccessor);
                 }
             }
@@ -900,21 +1558,29 @@ namespace Acacia.SourceGenerator
                 string valCode = valType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 string keyFull = keyType.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty);
                 string valFull = valType.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty);
-                if (IsSerializableElementType(keyFull, keyType) && IsSerializableElementType(valFull, valType))
+                string? keyCat = ClassifyElementType(keyFull, keyType);
+                string? valueReferenceCategory = ClassifyRefElementCategory(valType);
+                string? valCat = valueReferenceCategory ?? ClassifyElementType(valFull, valType);
+                if ((IsSupportedDynamicScalarCategory(keyCat) || IsSerializableStructType(keyType)) &&
+                    (IsSupportedDynamicScalarCategory(valCat) || IsRefElementCategory(valCat) ||
+                        IsSerializableStructType(valType)))
                 {
-                    string? keyCat = ClassifyElementType(keyFull, keyType);
-                    string? valCat = ClassifyElementType(valFull, valType);
                     string? keyEnumUnderlying = GetEnumUnderlyingTypeForSymbol(keyType);
                     string? valEnumUnderlying = GetEnumUnderlyingTypeForSymbol(valType);
-                    List<SerializableFieldInfo>? keySub = DiscoverElementSubFieldsIfSerializable(keyType, depth);
-                    List<SerializableFieldInfo>? valSub = DiscoverElementSubFieldsIfSerializable(valType, depth);
+                    string? valueComponentTypeDescriptorKey =
+                        valCat == "componentRef" && valType is INamedTypeSymbol valueComponentType
+                            ? DescriptorKeyForComponentType(valueComponentType)
+                            : null;
                     return new SerializableFieldInfo(fieldName, codeTypeName, "dictionary",
                         keyTypeName: keyCode, keyCategory: keyCat,
                         valueTypeName: valCode, valueCategory: valCat,
                         keyEnumUnderlyingType: keyEnumUnderlying,
                         valueEnumUnderlyingType: valEnumUnderlying,
-                        keySubFields: keySub,
-                        valueSubFields: valSub,
+                        keyEnumVariants: GetEnumVariantsForSymbol(keyType),
+                        valueEnumVariants: GetEnumVariantsForSymbol(valType),
+                        keySubFields: DiscoverElementSubFieldsIfSerializable(keyType, depth),
+                        valueSubFields: DiscoverElementSubFieldsIfSerializable(valType, depth),
+                        valueComponentTypeDescriptorKey: valueComponentTypeDescriptorKey,
                         useAccessor: useAccessor);
                 }
             }
@@ -930,7 +1596,12 @@ namespace Acacia.SourceGenerator
             // NodeId Guid and resolved via World.TryGetNode + node.TryGet<T> on read.
             if (typeSymbol is INamedTypeSymbol componentType && InheritsFrom(componentType, "Component"))
             {
-                return new SerializableFieldInfo(fieldName, codeTypeName, "componentRef", useAccessor: useAccessor);
+                return new SerializableFieldInfo(
+                    fieldName,
+                    codeTypeName,
+                    "componentRef",
+                    componentTypeDescriptorKey: DescriptorKeyForComponentType(componentType),
+                    useAccessor: useAccessor);
             }
 
             // AcaciaData subclass. Kept as a distinct category so the existing data-asset
@@ -975,10 +1646,20 @@ namespace Acacia.SourceGenerator
         {
             if (depth >= 16) return null;
             if (typeSymbol is not INamedTypeSymbol namedType) return null;
+            if (typeSymbol.TypeKind != TypeKind.Struct) return null;
             string? cat = ClassifyElementType(
                 typeSymbol.ToDisplayString(ClrTypeFormat).Replace("global::", string.Empty),
                 typeSymbol);
             if (cat != "serializable") return null;
+            if (!TryAnalyzeAggregateType(
+                namedType,
+                collectionRole: true,
+                namedType.Name,
+                out _,
+                out _))
+            {
+                return null;
+            }
             return DiscoverSerializableSubFields(namedType, depth + 1);
         }
 
@@ -1059,6 +1740,19 @@ namespace Acacia.SourceGenerator
             return null;
         }
 
+        private static string DescriptorKeyForComponentType(INamedTypeSymbol componentType)
+        {
+            if (InheritsFrom(componentType, BehaviourName))
+            {
+                string fullName = componentType
+                    .ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty);
+                return ScriptDescriptorKey(fullName);
+            }
+
+            return DefaultDescriptorKeyForComponent(componentType.Name);
+        }
+
         /// <summary>
         /// True for the collection element categories that store a 16-byte UUID per
         /// element (a woven reference element): <c>assetRef</c>, <c>nodeRef</c>,
@@ -1088,6 +1782,19 @@ namespace Acacia.SourceGenerator
             return null;
         }
 
+        private static List<string> GetEnumVariantsForSymbol(ITypeSymbol typeSymbol)
+        {
+            if (typeSymbol.TypeKind != TypeKind.Enum || typeSymbol is not INamedTypeSymbol enumType)
+                return new List<string>();
+
+            return enumType
+                .GetMembers()
+                .OfType<IFieldSymbol>()
+                .Where(member => member.HasConstantValue)
+                .Select(member => member.Name)
+                .ToList();
+        }
+
         private static bool IsSerializableElementType(string fullTypeName, ITypeSymbol typeSymbol)
         {
             if (SerializablePrimitiveCategories.ContainsKey(fullTypeName)) return true;
@@ -1107,6 +1814,22 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
+        private static bool IsSerializableStructType(ITypeSymbol typeSymbol)
+        {
+            return typeSymbol.TypeKind == TypeKind.Struct && HasSerializableAttribute(typeSymbol);
+        }
+
+        private static bool HasSerializableAttribute(ITypeSymbol typeSymbol)
+        {
+            foreach (AttributeData attr in typeSymbol.GetAttributes())
+            {
+                string? attrName = attr.AttributeClass?.Name;
+                if (attrName == "SerializableAttribute" || attrName == "Serializable")
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>
         /// True when the type is the engine's <c>Acacia.Engine.Node</c> world-reference type.
         /// </summary>
@@ -1117,7 +1840,7 @@ namespace Acacia.SourceGenerator
                 named.ContainingNamespace?.ToDisplayString() == "Acacia.Engine";
         }
 
-        private static bool IsFixedSyncField(IFieldSymbol field)
+        private static bool IsFixedNativeField(IFieldSymbol field)
         {
             if (TryGetAssetRefType(field.Type, out _, out _))
                 return true;
@@ -1134,7 +1857,1708 @@ namespace Acacia.SourceGenerator
 
             string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
                 .Replace("global::", string.Empty);
-            return SupportedSyncTypes.ContainsKey(fullTypeName);
+            return SupportedFixedNativeTypes.ContainsKey(fullTypeName);
+        }
+
+        private static FieldDefaultInfo GetFieldDefaultInfo(IFieldSymbol field, Compilation compilation)
+        {
+            string csharpDefault = GetCSharpDefaultValueJson(field.Type);
+            foreach (SyntaxReference syntaxReference in field.DeclaringSyntaxReferences)
+            {
+                SyntaxNode syntax = syntaxReference.GetSyntax();
+                VariableDeclaratorSyntax? declarator = syntax as VariableDeclaratorSyntax;
+                if (declarator == null)
+                {
+                    declarator = syntax.DescendantNodesAndSelf()
+                        .OfType<VariableDeclaratorSyntax>()
+                        .FirstOrDefault(candidate => candidate.Identifier.ValueText == field.Name);
+                }
+
+                if (declarator?.Initializer == null)
+                    continue;
+
+                SemanticModel semanticModel = compilation.GetSemanticModel(declarator.SyntaxTree);
+                IOperation? operation = semanticModel.GetOperation(declarator.Initializer.Value);
+                if (operation != null &&
+                    TrySerializeDefaultOperation(operation, field.Type, out string initializerJson))
+                {
+                    string? descriptorDefault = TrySerializeDescriptorDefaultOperation(
+                        operation, field.Type, out string descriptorJson)
+                        ? descriptorJson
+                        : null;
+                    return new FieldDefaultInfo(true, initializerJson, descriptorDefault);
+                }
+
+                // Keep hasInitializer=false for an initializer outside the deterministic
+                // surface. The IL weaver treats a constructor store with this policy as
+                // a hard error, preventing it from silently dropping a value the
+                // generator could not faithfully encode.
+                return new FieldDefaultInfo(false, csharpDefault, null);
+            }
+
+            string? zeroDescriptorDefault = TrySerializeDescriptorZero(
+                field.Type, out string zeroDescriptorJson)
+                ? zeroDescriptorJson
+                : null;
+            return new FieldDefaultInfo(false, csharpDefault, zeroDescriptorDefault);
+        }
+
+        private static IReadOnlyDictionary<string, FieldDefaultInfo> GetAggregateLeafDefaults(
+            IFieldSymbol rootField,
+            List<AggregateLeafInfo> leaves,
+            Compilation compilation)
+        {
+            if (TryGetAggregateLeafDefaults(
+                rootField,
+                leaves,
+                compilation,
+                out Dictionary<string, FieldDefaultInfo> defaults,
+                out _))
+            {
+                return defaults;
+            }
+
+            var fallback = new Dictionary<string, FieldDefaultInfo>(StringComparer.Ordinal);
+            foreach (AggregateLeafInfo leaf in leaves)
+            {
+                string defaultJson = GetCSharpDefaultValueJson(leaf.Field.Type);
+                string? descriptorJson = TrySerializeDescriptorZero(
+                    leaf.Field.Type,
+                    out string descriptorZero)
+                    ? descriptorZero
+                    : null;
+                fallback[string.Join(".", leaf.RelativePath)] =
+                    new FieldDefaultInfo(false, defaultJson, descriptorJson);
+            }
+            return fallback;
+        }
+
+        private static bool TryGetAggregateLeafDefaults(
+            IFieldSymbol rootField,
+            List<AggregateLeafInfo> leaves,
+            Compilation compilation,
+            out Dictionary<string, FieldDefaultInfo> defaults,
+            out string error)
+        {
+            defaults = new Dictionary<string, FieldDefaultInfo>(StringComparer.Ordinal);
+            IOperation? rootOperation = TryGetFieldInitializerOperation(
+                rootField,
+                compilation,
+                out IOperation? initializer)
+                ? initializer
+                : null;
+            bool rootHasInitializer = rootOperation != null;
+
+            if (rootField.Type is not INamedTypeSymbol rootType)
+            {
+                error = $"aggregate field '{rootField.Name}' does not resolve to a named type";
+                return false;
+            }
+
+            var leafLookup = leaves.ToDictionary(
+                leaf => string.Join(".", leaf.RelativePath),
+                leaf => leaf,
+                StringComparer.Ordinal);
+            return TryEvaluateAggregateDefaults(
+                rootType,
+                rootOperation,
+                rootType.TypeKind == TypeKind.Class,
+                rootHasInitializer,
+                rootField.Name,
+                new List<string>(),
+                leafLookup,
+                compilation,
+                defaults,
+                out error);
+        }
+
+        private static bool TryEvaluateAggregateDefaults(
+            INamedTypeSymbol type,
+            IOperation? valueOperation,
+            bool constructWhenMissing,
+            bool inheritedInitializer,
+            string rootPath,
+            List<string> path,
+            IReadOnlyDictionary<string, AggregateLeafInfo> leaves,
+            Compilation compilation,
+            Dictionary<string, FieldDefaultInfo> defaults,
+            out string error)
+        {
+            valueOperation = valueOperation == null ? null : UnwrapDefaultOperation(valueOperation);
+            IObjectCreationOperation? creation = valueOperation as IObjectCreationOperation;
+            bool isNullOrDefault = valueOperation is IDefaultValueOperation ||
+                (valueOperation?.ConstantValue.HasValue == true &&
+                    valueOperation.ConstantValue.Value == null);
+            bool constructed = creation != null ||
+                (valueOperation == null && constructWhenMissing) ||
+                (isNullOrDefault && type.TypeKind == TypeKind.Class);
+
+            if (creation != null &&
+                !SymbolEqualityComparer.Default.Equals(creation.Type, type))
+            {
+                string currentPath = path.Count == 0
+                    ? rootPath
+                    : rootPath + "." + string.Join(".", path);
+                string declaredType = type.ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty);
+                string constructedType = creation.Type?.ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty) ?? "<unknown>";
+                error = $"aggregate initializer at '{currentPath}' constructs runtime type " +
+                    $"'{constructedType}', but by-value aggregates require the exact declared type " +
+                    $"'{declaredType}'";
+                return false;
+            }
+
+            if (creation != null && creation.Arguments.Length != 0)
+            {
+                string currentPath = path.Count == 0
+                    ? rootPath
+                    : rootPath + "." + string.Join(".", path);
+                error = $"aggregate initializer at '{currentPath}' calls a non-parameterless constructor";
+                return false;
+            }
+            if (valueOperation != null && creation == null && !isNullOrDefault)
+            {
+                string currentPath = path.Count == 0
+                    ? rootPath
+                    : rootPath + "." + string.Join(".", path);
+                error = $"aggregate initializer at '{currentPath}' is not a default or object creation expression";
+                return false;
+            }
+
+            if (!TryGetAggregateObjectInitializerAssignments(
+                creation,
+                out IReadOnlyDictionary<IFieldSymbol, IOperation> assignments))
+            {
+                string currentPath = path.Count == 0
+                    ? rootPath
+                    : rootPath + "." + string.Join(".", path);
+                error = $"aggregate initializer at '{currentPath}' contains a property, member, or collection initializer";
+                return false;
+            }
+            foreach (IFieldSymbol field in GetSerializableAggregateFields(type))
+            {
+                path.Add(field.Name);
+                string relativePath = string.Join(".", path);
+                string fullPath = rootPath + "." + relativePath;
+                IOperation? memberOperation = null;
+                bool memberHasInitializer = inheritedInitializer;
+                if (assignments.TryGetValue(field, out IOperation? assigned))
+                {
+                    memberOperation = assigned;
+                    memberHasInitializer = true;
+                }
+                else if (constructed &&
+                    TryGetFieldInitializerOperation(field, compilation, out IOperation? declaredInitializer))
+                {
+                    memberOperation = declaredInitializer;
+                    memberHasInitializer = true;
+                }
+
+                if (IsSerializableAggregateType(field.Type) && field.Type is INamedTypeSymbol nestedType)
+                {
+                    bool nestedConstructWhenMissing = nestedType.TypeKind == TypeKind.Class;
+                    if (!TryEvaluateAggregateDefaults(
+                        nestedType,
+                        memberOperation,
+                        nestedConstructWhenMissing,
+                        memberHasInitializer,
+                        rootPath,
+                        path,
+                        leaves,
+                        compilation,
+                        defaults,
+                        out error))
+                    {
+                        path.RemoveAt(path.Count - 1);
+                        return false;
+                    }
+                    path.RemoveAt(path.Count - 1);
+                    continue;
+                }
+
+                if (!leaves.TryGetValue(relativePath, out AggregateLeafInfo? leaf))
+                {
+                    error = $"aggregate default path '{fullPath}' is not present in the analyzed layout";
+                    path.RemoveAt(path.Count - 1);
+                    return false;
+                }
+
+                string defaultJson;
+                string? descriptorJson;
+                if (memberOperation != null)
+                {
+                    if (!TrySerializeDefaultOperation(memberOperation, field.Type, out defaultJson))
+                    {
+                        error = $"aggregate initializer at '{fullPath}' cannot be represented in native defaults";
+                        path.RemoveAt(path.Count - 1);
+                        return false;
+                    }
+                    descriptorJson = TrySerializeDescriptorDefaultOperation(
+                        memberOperation,
+                        field.Type,
+                        out string serializedDescriptor)
+                        ? serializedDescriptor
+                        : null;
+                }
+                else
+                {
+                    defaultJson = GetCSharpDefaultValueJson(field.Type);
+                    descriptorJson = TrySerializeDescriptorZero(
+                        field.Type,
+                        out string descriptorZero)
+                        ? descriptorZero
+                        : null;
+                }
+
+                defaults[relativePath] = new FieldDefaultInfo(
+                    memberHasInitializer,
+                    defaultJson,
+                    descriptorJson);
+                path.RemoveAt(path.Count - 1);
+            }
+
+            error = string.Empty;
+            return true;
+        }
+
+        private static bool TryGetAggregateObjectInitializerAssignments(
+            IObjectCreationOperation? creation,
+            out IReadOnlyDictionary<IFieldSymbol, IOperation> assignments)
+        {
+            var collected = new Dictionary<IFieldSymbol, IOperation>(SymbolEqualityComparer.Default);
+            if (creation?.Initializer == null)
+            {
+                assignments = collected;
+                return true;
+            }
+
+            foreach (IOperation initializer in creation.Initializer.Initializers)
+            {
+                if (initializer is not ISimpleAssignmentOperation assignment ||
+                    UnwrapDefaultOperation(assignment.Target) is not IFieldReferenceOperation fieldReference)
+                {
+                    assignments = collected;
+                    return false;
+                }
+                collected[fieldReference.Field] = assignment.Value;
+            }
+            assignments = collected;
+            return true;
+        }
+
+        private static bool TryGetFieldInitializerOperation(
+            IFieldSymbol field,
+            Compilation compilation,
+            out IOperation? operation)
+        {
+            foreach (SyntaxReference syntaxReference in field.DeclaringSyntaxReferences)
+            {
+                SyntaxNode syntax = syntaxReference.GetSyntax();
+                VariableDeclaratorSyntax? declarator = syntax as VariableDeclaratorSyntax;
+                if (declarator == null)
+                {
+                    declarator = syntax.DescendantNodesAndSelf()
+                        .OfType<VariableDeclaratorSyntax>()
+                        .FirstOrDefault(candidate => candidate.Identifier.ValueText == field.Name);
+                }
+                if (declarator?.Initializer == null)
+                    continue;
+                operation = compilation.GetSemanticModel(declarator.SyntaxTree)
+                    .GetOperation(declarator.Initializer.Value);
+                return operation != null;
+            }
+            operation = null;
+            return false;
+        }
+
+        private static string GetCSharpDefaultValueJson(ITypeSymbol type)
+        {
+            if (type.IsReferenceType || type is IArrayTypeSymbol)
+                return "null";
+
+            if (type is INamedTypeSymbol nullableType &&
+                nullableType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+            {
+                return "null";
+            }
+
+            if (type.TypeKind == TypeKind.Enum)
+                return "0";
+
+            switch (type.SpecialType)
+            {
+                case SpecialType.System_Boolean:
+                    return "false";
+                case SpecialType.System_Char:
+                case SpecialType.System_SByte:
+                case SpecialType.System_Byte:
+                case SpecialType.System_Int16:
+                case SpecialType.System_UInt16:
+                case SpecialType.System_Int32:
+                case SpecialType.System_UInt32:
+                case SpecialType.System_Int64:
+                case SpecialType.System_UInt64:
+                    return "0";
+                case SpecialType.System_Single:
+                case SpecialType.System_Double:
+                    return "0.0";
+            }
+
+            string fullTypeName = type.ToDisplayString(ClrTypeFormat)
+                .Replace("global::", string.Empty);
+            switch (fullTypeName)
+            {
+                case "System.Numerics.Vector2":
+                    return "[0.0,0.0]";
+                case "System.Numerics.Vector3":
+                    return "[0.0,0.0,0.0]";
+                case "System.Numerics.Vector4":
+                case "System.Numerics.Quaternion":
+                case "Acacia.Engine.Color":
+                case "Acacia.Engine.Color32":
+                    return "[0.0,0.0,0.0,0.0]";
+                default:
+                    return "null";
+            }
+        }
+
+        private static bool TrySerializeDefaultOperation(
+            IOperation operation,
+            ITypeSymbol targetType,
+            out string json)
+        {
+            operation = UnwrapDefaultOperation(operation);
+
+            if (operation is IDefaultValueOperation)
+            {
+                if (IsSerializableStructType(targetType))
+                    return TrySerializeAggregateZero(targetType, descriptorValues: false, out json);
+                json = GetCSharpDefaultValueJson(targetType);
+                return true;
+            }
+
+            if (operation.ConstantValue.HasValue &&
+                TrySerializeConstant(operation.ConstantValue.Value, targetType, out json))
+            {
+                return true;
+            }
+
+            if (targetType.SpecialType == SpecialType.System_String &&
+                operation is IFieldReferenceOperation stringField &&
+                stringField.Field.IsStatic &&
+                stringField.Field.Name == "Empty" &&
+                stringField.Field.ContainingType.SpecialType == SpecialType.System_String)
+            {
+                json = "\"\"";
+                return true;
+            }
+
+            if (TrySerializeKnownNumericsValue(operation, targetType, out json))
+                return true;
+
+            if (IsSerializableStructType(targetType) &&
+                TrySerializeAggregateValue(operation, targetType, descriptorValues: false, out json))
+            {
+                return true;
+            }
+
+            if (operation is ICollectionExpressionOperation collectionExpression)
+            {
+                return TrySerializeCollectionExpression(
+                    collectionExpression,
+                    targetType,
+                    descriptorValues: false,
+                    out json);
+            }
+
+            if (TryGetAssetRefType(targetType, out _, out _) &&
+                operation is IObjectCreationOperation assetRefCreation &&
+                assetRefCreation.Arguments.Length == 0)
+            {
+                json = "null";
+                return true;
+            }
+
+            if (targetType is IArrayTypeSymbol arrayType)
+            {
+                if (operation is IArrayInitializerOperation arrayInitializer)
+                    return TrySerializeSequence(
+                        arrayInitializer.ElementValues,
+                        arrayType.ElementType,
+                        out json);
+
+                if (operation is IArrayCreationOperation arrayCreation)
+                    return TrySerializeArrayCreation(arrayCreation, arrayType, out json);
+
+                if (operation is IInvocationOperation invocation &&
+                    invocation.TargetMethod.Name == "Empty" &&
+                    invocation.TargetMethod.ContainingType.SpecialType == SpecialType.System_Array &&
+                    invocation.Arguments.Length == 0)
+                {
+                    json = "[]";
+                    return true;
+                }
+            }
+
+            if (IsListType(targetType, out ITypeSymbol? elementType) &&
+                operation is IObjectCreationOperation listCreation)
+            {
+                return TrySerializeListCreation(listCreation, elementType!, out json);
+            }
+
+            if (IsDictionaryType(targetType, out ITypeSymbol? keyType, out ITypeSymbol? valueType) &&
+                operation is IObjectCreationOperation dictionaryCreation)
+            {
+                return TrySerializeDictionaryCreation(
+                    dictionaryCreation,
+                    keyType!,
+                    valueType!,
+                    descriptorValues: false,
+                    out json);
+            }
+
+            if (IsHashSetType(targetType, out ITypeSymbol? setElementType) &&
+                operation is IObjectCreationOperation hashSetCreation)
+            {
+                return TrySerializeHashSetCreation(
+                    hashSetCreation,
+                    setElementType!,
+                    descriptorValues: false,
+                    out json);
+            }
+
+            json = string.Empty;
+            return false;
+        }
+
+        private static IOperation UnwrapDefaultOperation(IOperation operation)
+        {
+            while (true)
+            {
+                if (operation is IConversionOperation conversion)
+                {
+                    operation = conversion.Operand;
+                    continue;
+                }
+
+                if (operation is IParenthesizedOperation parenthesized)
+                {
+                    operation = parenthesized.Operand;
+                    continue;
+                }
+
+                return operation;
+            }
+        }
+
+        private static bool TrySerializeDescriptorDefaultOperation(
+            IOperation operation,
+            ITypeSymbol targetType,
+            out string json)
+        {
+            operation = UnwrapDefaultOperation(operation);
+
+            if (operation is IDefaultValueOperation)
+            {
+                if (IsSerializableStructType(targetType))
+                    return TrySerializeAggregateZero(targetType, descriptorValues: true, out json);
+                return TrySerializeDescriptorZero(targetType, out json);
+            }
+
+            if (operation.ConstantValue.HasValue)
+                return TrySerializeDescriptorConstant(operation.ConstantValue.Value, targetType, out json);
+
+            if (targetType.SpecialType == SpecialType.System_String &&
+                operation is IFieldReferenceOperation stringField &&
+                stringField.Field.IsStatic &&
+                stringField.Field.Name == "Empty" &&
+                stringField.Field.ContainingType.SpecialType == SpecialType.System_String)
+            {
+                json = "\"\"";
+                return true;
+            }
+
+            if (TrySerializeKnownNumericsValue(operation, targetType, out json))
+                return true;
+
+            if (IsSerializableStructType(targetType) &&
+                TrySerializeAggregateValue(operation, targetType, descriptorValues: true, out json))
+            {
+                return true;
+            }
+
+            if (operation is ICollectionExpressionOperation collectionExpression)
+            {
+                return TrySerializeCollectionExpression(
+                    collectionExpression,
+                    targetType,
+                    descriptorValues: true,
+                    out json);
+            }
+
+            if (targetType is IArrayTypeSymbol arrayType)
+            {
+                if (operation is IArrayInitializerOperation arrayInitializer)
+                    return TrySerializeDescriptorSequence(
+                        arrayInitializer.ElementValues,
+                        arrayType.ElementType,
+                        out json);
+
+                if (operation is IArrayCreationOperation arrayCreation)
+                    return TrySerializeDescriptorArrayCreation(arrayCreation, arrayType, out json);
+                if (operation is IInvocationOperation invocation &&
+                    invocation.TargetMethod.Name == "Empty" &&
+                    invocation.TargetMethod.ContainingType.SpecialType == SpecialType.System_Array &&
+                    invocation.Arguments.Length == 0)
+                {
+                    json = "[]";
+                    return true;
+                }
+            }
+
+            if (IsListType(targetType, out ITypeSymbol? elementType) &&
+                operation is IObjectCreationOperation listCreation)
+            {
+                return TrySerializeDescriptorListCreation(listCreation, elementType!, out json);
+            }
+
+            if (IsDictionaryType(targetType, out ITypeSymbol? keyType, out ITypeSymbol? valueType) &&
+                operation is IObjectCreationOperation dictionaryCreation)
+            {
+                return TrySerializeDictionaryCreation(
+                    dictionaryCreation,
+                    keyType!,
+                    valueType!,
+                    descriptorValues: true,
+                    out json);
+            }
+
+            if (IsHashSetType(targetType, out ITypeSymbol? setElementType) &&
+                operation is IObjectCreationOperation hashSetCreation)
+            {
+                return TrySerializeHashSetCreation(
+                    hashSetCreation,
+                    setElementType!,
+                    descriptorValues: true,
+                    out json);
+            }
+
+            json = string.Empty;
+            return false;
+        }
+
+        private static bool TrySerializeAggregateValue(
+            IOperation operation,
+            ITypeSymbol targetType,
+            bool descriptorValues,
+            out string json)
+        {
+            if (targetType is not INamedTypeSymbol aggregateType ||
+                operation.SemanticModel?.Compilation is not Compilation compilation ||
+                !TryAnalyzeAggregateType(
+                    aggregateType,
+                    collectionRole: true,
+                    aggregateType.Name,
+                    out List<AggregateLeafInfo> leaves,
+                    out _))
+            {
+                json = string.Empty;
+                return false;
+            }
+
+            var leafLookup = leaves.ToDictionary(
+                leaf => string.Join(".", leaf.RelativePath),
+                leaf => leaf,
+                StringComparer.Ordinal);
+            var defaults = new Dictionary<string, FieldDefaultInfo>(StringComparer.Ordinal);
+            if (!TryEvaluateAggregateDefaults(
+                aggregateType,
+                operation,
+                constructWhenMissing: false,
+                inheritedInitializer: true,
+                aggregateType.Name,
+                new List<string>(),
+                leafLookup,
+                compilation,
+                defaults,
+                out _))
+            {
+                json = string.Empty;
+                return false;
+            }
+
+            var builder = new StringBuilder();
+            builder.Append('{');
+            for (int i = 0; i < leaves.Count; i++)
+            {
+                if (i > 0)
+                    builder.Append(',');
+                string path = string.Join(".", leaves[i].RelativePath);
+                builder.Append(JsonString(path));
+                builder.Append(':');
+                FieldDefaultInfo value = defaults[path];
+                string? encoded = descriptorValues
+                    ? value.DescriptorDefaultValueJson
+                    : value.DefaultValueJson;
+                if (encoded == null)
+                {
+                    json = string.Empty;
+                    return false;
+                }
+                builder.Append(encoded);
+            }
+            builder.Append('}');
+            json = builder.ToString();
+            return true;
+        }
+
+        private static bool TrySerializeAggregateZero(
+            ITypeSymbol targetType,
+            bool descriptorValues,
+            out string json)
+        {
+            if (targetType is not INamedTypeSymbol aggregateType ||
+                !TryAnalyzeAggregateType(
+                    aggregateType,
+                    collectionRole: true,
+                    aggregateType.Name,
+                    out List<AggregateLeafInfo> leaves,
+                    out _))
+            {
+                json = string.Empty;
+                return false;
+            }
+
+            var builder = new StringBuilder();
+            builder.Append('{');
+            for (int i = 0; i < leaves.Count; i++)
+            {
+                if (i > 0)
+                    builder.Append(',');
+                AggregateLeafInfo leaf = leaves[i];
+                builder.Append(JsonString(string.Join(".", leaf.RelativePath)));
+                builder.Append(':');
+                if (descriptorValues &&
+                    TrySerializeDescriptorZero(leaf.Field.Type, out string descriptorZero))
+                {
+                    builder.Append(descriptorZero);
+                }
+                else
+                {
+                    builder.Append(GetCSharpDefaultValueJson(leaf.Field.Type));
+                }
+            }
+            builder.Append('}');
+            json = builder.ToString();
+            return true;
+        }
+
+        private static bool TrySerializeDescriptorConstant(
+            object? value,
+            ITypeSymbol targetType,
+            out string json)
+        {
+            if (value == null)
+            {
+                json = string.Empty;
+                return false;
+            }
+
+            if (targetType.TypeKind == TypeKind.Enum && targetType is INamedTypeSymbol enumType)
+            {
+                foreach (IFieldSymbol member in enumType.GetMembers().OfType<IFieldSymbol>())
+                {
+                    if (!member.HasConstantValue || member.ConstantValue == null)
+                        continue;
+                    if (TrySerializeConstant(member.ConstantValue, enumType.EnumUnderlyingType!, out string memberJson) &&
+                        TrySerializeConstant(value, enumType.EnumUnderlyingType!, out string valueJson) &&
+                        memberJson == valueJson)
+                    {
+                        json = JsonString(member.Name);
+                        return true;
+                    }
+                }
+                json = string.Empty;
+                return false;
+            }
+
+            if (targetType.SpecialType == SpecialType.System_Char)
+            {
+                char character = Convert.ToChar(value, CultureInfo.InvariantCulture);
+                if (char.IsSurrogate(character))
+                {
+                    json = string.Empty;
+                    return false;
+                }
+                json = JsonString(character.ToString());
+                return true;
+            }
+
+            if (targetType.SpecialType == SpecialType.System_UInt64)
+            {
+                ulong number = Convert.ToUInt64(value, CultureInfo.InvariantCulture);
+                json = number > long.MaxValue
+                    ? JsonString(number.ToString(CultureInfo.InvariantCulture))
+                    : number.ToString(CultureInfo.InvariantCulture);
+                return true;
+            }
+
+            return TrySerializeConstant(value, targetType, out json);
+        }
+
+        private static bool TrySerializeDescriptorZero(ITypeSymbol type, out string json)
+        {
+            if (IsSerializableStructType(type))
+                return TrySerializeAggregateZero(type, descriptorValues: true, out json);
+            if (type.IsReferenceType || type is IArrayTypeSymbol)
+            {
+                json = string.Empty;
+                return false;
+            }
+            if (type.TypeKind == TypeKind.Enum)
+                return TrySerializeDescriptorConstant(0, type, out json);
+            if (type.SpecialType == SpecialType.System_Char)
+            {
+                json = JsonString("\0");
+                return true;
+            }
+            json = GetCSharpDefaultValueJson(type);
+            return json != "null";
+        }
+
+        private static bool TrySerializeDescriptorArrayCreation(
+            IArrayCreationOperation creation,
+            IArrayTypeSymbol arrayType,
+            out string json)
+        {
+            if (creation.Initializer != null)
+                return TrySerializeDescriptorSequence(
+                    creation.Initializer.ElementValues, arrayType.ElementType, out json);
+
+            if (creation.DimensionSizes.Length == 1)
+            {
+                IOperation dimension = UnwrapDefaultOperation(creation.DimensionSizes[0]);
+                if (dimension.ConstantValue.HasValue && dimension.ConstantValue.Value != null)
+                {
+                    int length;
+                    try
+                    {
+                        length = Convert.ToInt32(dimension.ConstantValue.Value, CultureInfo.InvariantCulture);
+                    }
+                    catch (Exception)
+                    {
+                        json = string.Empty;
+                        return false;
+                    }
+                    if (length >= 0 && length <= 65536)
+                    {
+                        if (length == 0)
+                        {
+                            json = "[]";
+                            return true;
+                        }
+                        if (TrySerializeDescriptorZero(arrayType.ElementType, out string element))
+                        {
+                            json = "[" + string.Join(",", Enumerable.Repeat(element, length)) + "]";
+                            return true;
+                        }
+                    }
+                }
+            }
+            json = string.Empty;
+            return false;
+        }
+
+        private static bool TrySerializeDescriptorListCreation(
+            IObjectCreationOperation creation,
+            ITypeSymbol elementType,
+            out string json)
+        {
+            if (creation.Initializer != null && creation.Initializer.Initializers.Length > 0)
+            {
+                var elements = new List<IOperation>();
+                foreach (IOperation initializer in creation.Initializer.Initializers)
+                {
+                    if (initializer is not IInvocationOperation addCall || addCall.Arguments.Length != 1)
+                    {
+                        json = string.Empty;
+                        return false;
+                    }
+                    elements.Add(addCall.Arguments[0].Value);
+                }
+                return TrySerializeDescriptorSequence(elements, elementType, out json);
+            }
+            if (creation.Arguments.Length == 0 ||
+                (creation.Arguments.Length == 1 &&
+                 creation.Arguments[0].Parameter?.Type.SpecialType == SpecialType.System_Int32))
+            {
+                json = "[]";
+                return true;
+            }
+            if (creation.Arguments.Length == 1)
+            {
+                IOperation source = UnwrapDefaultOperation(creation.Arguments[0].Value);
+                if (source is IArrayCreationOperation arrayCreation && arrayCreation.Initializer != null)
+                    return TrySerializeDescriptorSequence(
+                        arrayCreation.Initializer.ElementValues, elementType, out json);
+            }
+            json = string.Empty;
+            return false;
+        }
+
+        private static bool TrySerializeDescriptorSequence(
+            IEnumerable<IOperation> elements,
+            ITypeSymbol elementType,
+            out string json)
+        {
+            var values = new List<string>();
+            foreach (IOperation element in elements)
+            {
+                if (!TrySerializeDescriptorDefaultOperation(element, elementType, out string value))
+                {
+                    json = string.Empty;
+                    return false;
+                }
+                values.Add(value);
+            }
+            json = "[" + string.Join(",", values) + "]";
+            return true;
+        }
+
+        private static bool TrySerializeConstant(object? value, ITypeSymbol targetType, out string json)
+        {
+            if (value == null)
+            {
+                json = "null";
+                return targetType.IsReferenceType ||
+                    targetType is IArrayTypeSymbol ||
+                    targetType.NullableAnnotation == NullableAnnotation.Annotated;
+            }
+
+            if (targetType.TypeKind == TypeKind.Enum && targetType is INamedTypeSymbol enumType)
+            {
+                if (enumType.EnumUnderlyingType != null)
+                    return TrySerializeConstant(value, enumType.EnumUnderlyingType, out json);
+            }
+
+            try
+            {
+                switch (targetType.SpecialType)
+                {
+                    case SpecialType.System_String:
+                        if (value is string text)
+                        {
+                            if (!IsWellFormedUtf16(text))
+                                break;
+                            json = JsonString(text);
+                            return true;
+                        }
+                        break;
+                    case SpecialType.System_Boolean:
+                        json = Convert.ToBoolean(value, CultureInfo.InvariantCulture) ? "true" : "false";
+                        return true;
+                    case SpecialType.System_Char:
+                        if (value is char character && char.IsSurrogate(character))
+                            break;
+                        json = Convert.ToUInt16(value, CultureInfo.InvariantCulture)
+                            .ToString(CultureInfo.InvariantCulture);
+                        return true;
+                    case SpecialType.System_SByte:
+                        json = Convert.ToSByte(value, CultureInfo.InvariantCulture)
+                            .ToString(CultureInfo.InvariantCulture);
+                        return true;
+                    case SpecialType.System_Byte:
+                        json = Convert.ToByte(value, CultureInfo.InvariantCulture)
+                            .ToString(CultureInfo.InvariantCulture);
+                        return true;
+                    case SpecialType.System_Int16:
+                        json = Convert.ToInt16(value, CultureInfo.InvariantCulture)
+                            .ToString(CultureInfo.InvariantCulture);
+                        return true;
+                    case SpecialType.System_UInt16:
+                        json = Convert.ToUInt16(value, CultureInfo.InvariantCulture)
+                            .ToString(CultureInfo.InvariantCulture);
+                        return true;
+                    case SpecialType.System_Int32:
+                        json = Convert.ToInt32(value, CultureInfo.InvariantCulture)
+                            .ToString(CultureInfo.InvariantCulture);
+                        return true;
+                    case SpecialType.System_UInt32:
+                        json = Convert.ToUInt32(value, CultureInfo.InvariantCulture)
+                            .ToString(CultureInfo.InvariantCulture);
+                        return true;
+                    case SpecialType.System_Int64:
+                        json = Convert.ToInt64(value, CultureInfo.InvariantCulture)
+                            .ToString(CultureInfo.InvariantCulture);
+                        return true;
+                    case SpecialType.System_UInt64:
+                        json = Convert.ToUInt64(value, CultureInfo.InvariantCulture)
+                            .ToString(CultureInfo.InvariantCulture);
+                        return true;
+                    case SpecialType.System_Single:
+                    {
+                        float number = Convert.ToSingle(value, CultureInfo.InvariantCulture);
+                        if (float.IsNaN(number) || float.IsInfinity(number))
+                            break;
+                        json = EnsureJsonFloatingPoint(number.ToString("R", CultureInfo.InvariantCulture));
+                        return true;
+                    }
+                    case SpecialType.System_Double:
+                    {
+                        double number = Convert.ToDouble(value, CultureInfo.InvariantCulture);
+                        if (double.IsNaN(number) || double.IsInfinity(number))
+                            break;
+                        json = EnsureJsonFloatingPoint(number.ToString("R", CultureInfo.InvariantCulture));
+                        return true;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // A constant conversion outside the declared field's representable
+                // range is not a deterministic supported initializer.
+            }
+
+            json = string.Empty;
+            return false;
+        }
+
+        private static string EnsureJsonFloatingPoint(string value)
+        {
+            if (value.IndexOf('.') < 0 &&
+                value.IndexOf('e') < 0 &&
+                value.IndexOf('E') < 0)
+            {
+                return value + ".0";
+            }
+            return value;
+        }
+
+        private static bool IsWellFormedUtf16(string value)
+        {
+            for (int i = 0; i < value.Length; i++)
+            {
+                char character = value[i];
+                if (char.IsHighSurrogate(character))
+                {
+                    if (i + 1 >= value.Length || !char.IsLowSurrogate(value[i + 1]))
+                        return false;
+                    i++;
+                }
+                else if (char.IsLowSurrogate(character))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool TrySerializeKnownNumericsValue(
+            IOperation operation,
+            ITypeSymbol targetType,
+            out string json)
+        {
+            string fullTypeName = targetType.ToDisplayString(ClrTypeFormat)
+                .Replace("global::", string.Empty);
+            if (fullTypeName != "System.Numerics.Vector2" &&
+                fullTypeName != "System.Numerics.Vector3" &&
+                fullTypeName != "System.Numerics.Vector4" &&
+                fullTypeName != "System.Numerics.Quaternion")
+            {
+                json = string.Empty;
+                return false;
+            }
+
+            if (operation is IPropertyReferenceOperation propertyReference &&
+                propertyReference.Property.IsStatic &&
+                propertyReference.Property.ContainingType.ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty) == fullTypeName &&
+                TryGetKnownNumericsProperty(fullTypeName, propertyReference.Property.Name, out json))
+            {
+                return true;
+            }
+
+            if (operation is not IObjectCreationOperation creation)
+            {
+                json = string.Empty;
+                return false;
+            }
+
+            if (creation.Arguments.Length == 0)
+            {
+                json = GetCSharpDefaultValueJson(targetType);
+                return true;
+            }
+
+            var values = new List<string>();
+            foreach (IArgumentOperation argument in creation.Arguments)
+            {
+                string argumentType = argument.Parameter?.Type
+                    .ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty) ?? string.Empty;
+                if (argumentType == "System.Numerics.Vector2" ||
+                    argumentType == "System.Numerics.Vector3" ||
+                    argumentType == "System.Numerics.Vector4")
+                {
+                    if (!TrySerializeKnownNumericsValue(
+                            argument.Value,
+                            argument.Parameter!.Type,
+                            out string nestedJson) ||
+                        !TryGetSerializedVectorComponents(nestedJson, out string[] nestedValues))
+                    {
+                        json = string.Empty;
+                        return false;
+                    }
+                    values.AddRange(nestedValues);
+                    continue;
+                }
+
+                if (!TrySerializeFloatingArgument(argument.Value, out string value))
+                {
+                    json = string.Empty;
+                    return false;
+                }
+                values.Add(value);
+            }
+
+            int componentCount = fullTypeName == "System.Numerics.Vector2" ? 2 :
+                fullTypeName == "System.Numerics.Vector3" ? 3 : 4;
+            if (values.Count == 1 && fullTypeName != "System.Numerics.Quaternion")
+            {
+                while (values.Count < componentCount)
+                    values.Add(values[0]);
+            }
+
+            if (values.Count != componentCount)
+            {
+                json = string.Empty;
+                return false;
+            }
+
+            json = "[" + string.Join(",", values) + "]";
+            return true;
+        }
+
+        private static bool TryGetSerializedVectorComponents(
+            string serializedValue,
+            out string[] components)
+        {
+            if (serializedValue.Length < 2 ||
+                serializedValue[0] != '[' ||
+                serializedValue[serializedValue.Length - 1] != ']')
+            {
+                components = Array.Empty<string>();
+                return false;
+            }
+
+            components = serializedValue
+                .Substring(1, serializedValue.Length - 2)
+                .Split(',');
+            return components.Length > 0;
+        }
+
+        private static bool TryGetKnownNumericsProperty(
+            string fullTypeName,
+            string propertyName,
+            out string json)
+        {
+            if (fullTypeName == "System.Numerics.Quaternion" && propertyName == "Identity")
+            {
+                json = "[0.0,0.0,0.0,1.0]";
+                return true;
+            }
+
+            int componentCount = fullTypeName == "System.Numerics.Vector2" ? 2 :
+                fullTypeName == "System.Numerics.Vector3" ? 3 : 4;
+            if (propertyName == "Zero")
+            {
+                json = "[" + string.Join(",", Enumerable.Repeat("0.0", componentCount)) + "]";
+                return true;
+            }
+            if (propertyName == "One")
+            {
+                json = "[" + string.Join(",", Enumerable.Repeat("1.0", componentCount)) + "]";
+                return true;
+            }
+
+            int unitIndex;
+            switch (propertyName)
+            {
+                case "UnitX": unitIndex = 0; break;
+                case "UnitY": unitIndex = 1; break;
+                case "UnitZ": unitIndex = 2; break;
+                case "UnitW": unitIndex = 3; break;
+                default:
+                    json = string.Empty;
+                    return false;
+            }
+
+            if (unitIndex >= componentCount)
+            {
+                json = string.Empty;
+                return false;
+            }
+
+            var components = Enumerable.Repeat("0.0", componentCount).ToArray();
+            components[unitIndex] = "1.0";
+            json = "[" + string.Join(",", components) + "]";
+            return true;
+        }
+
+        private static bool TrySerializeFloatingArgument(IOperation operation, out string json)
+        {
+            operation = UnwrapDefaultOperation(operation);
+            if (!operation.ConstantValue.HasValue || operation.ConstantValue.Value == null)
+            {
+                json = string.Empty;
+                return false;
+            }
+
+            try
+            {
+                float number = Convert.ToSingle(operation.ConstantValue.Value, CultureInfo.InvariantCulture);
+                if (float.IsNaN(number) || float.IsInfinity(number))
+                {
+                    json = string.Empty;
+                    return false;
+                }
+                json = EnsureJsonFloatingPoint(number.ToString("R", CultureInfo.InvariantCulture));
+                return true;
+            }
+            catch (Exception)
+            {
+                json = string.Empty;
+                return false;
+            }
+        }
+
+        private static bool TrySerializeArrayCreation(
+            IArrayCreationOperation creation,
+            IArrayTypeSymbol arrayType,
+            out string json)
+        {
+            if (creation.Initializer != null)
+            {
+                return TrySerializeSequence(
+                    creation.Initializer.ElementValues,
+                    arrayType.ElementType,
+                    out json);
+            }
+
+            if (creation.DimensionSizes.Length == 1)
+            {
+                IOperation dimension = UnwrapDefaultOperation(creation.DimensionSizes[0]);
+                if (dimension.ConstantValue.HasValue &&
+                    dimension.ConstantValue.Value != null)
+                {
+                    try
+                    {
+                        int length = Convert.ToInt32(
+                            dimension.ConstantValue.Value,
+                            CultureInfo.InvariantCulture);
+                        if (length >= 0 && length <= 65536)
+                        {
+                            string elementDefault = IsSerializableStructType(arrayType.ElementType) &&
+                                TrySerializeAggregateZero(
+                                    arrayType.ElementType,
+                                    descriptorValues: false,
+                                    out string aggregateDefault)
+                                ? aggregateDefault
+                                : GetCSharpDefaultValueJson(arrayType.ElementType);
+                            json = "[" + string.Join(",", Enumerable.Repeat(elementDefault, length)) + "]";
+                            return true;
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+            }
+
+            json = string.Empty;
+            return false;
+        }
+
+        private static bool TrySerializeListCreation(
+            IObjectCreationOperation creation,
+            ITypeSymbol elementType,
+            out string json)
+        {
+            if (creation.Initializer != null && creation.Initializer.Initializers.Length > 0)
+            {
+                var elements = new List<IOperation>();
+                foreach (IOperation initializer in creation.Initializer.Initializers)
+                {
+                    if (initializer is not IInvocationOperation addCall ||
+                        addCall.Arguments.Length != 1)
+                    {
+                        json = string.Empty;
+                        return false;
+                    }
+                    elements.Add(addCall.Arguments[0].Value);
+                }
+                return TrySerializeSequence(elements, elementType, out json);
+            }
+
+            if (creation.Arguments.Length == 0 ||
+                (creation.Arguments.Length == 1 &&
+                    creation.Arguments[0].Parameter?.Type.SpecialType == SpecialType.System_Int32))
+            {
+                json = "[]";
+                return true;
+            }
+
+            if (creation.Arguments.Length == 1)
+            {
+                IOperation source = UnwrapDefaultOperation(creation.Arguments[0].Value);
+                if (source is IArrayCreationOperation arrayCreation &&
+                    arrayCreation.Initializer != null)
+                {
+                    return TrySerializeSequence(
+                        arrayCreation.Initializer.ElementValues,
+                        elementType,
+                        out json);
+                }
+            }
+
+            json = string.Empty;
+            return false;
+        }
+
+        private static bool TrySerializeSequence(
+            IEnumerable<IOperation> elements,
+            ITypeSymbol elementType,
+            out string json)
+        {
+            var values = new List<string>();
+            foreach (IOperation element in elements)
+            {
+                if (!TrySerializeDefaultOperation(element, elementType, out string value))
+                {
+                    json = string.Empty;
+                    return false;
+                }
+                values.Add(value);
+            }
+            json = "[" + string.Join(",", values) + "]";
+            return true;
+        }
+
+        private static bool TrySerializeCollectionExpression(
+            ICollectionExpressionOperation collection,
+            ITypeSymbol targetType,
+            bool descriptorValues,
+            out string json)
+        {
+            if (collection.Elements.Any(element => element is ISpreadOperation))
+            {
+                json = string.Empty;
+                return false;
+            }
+
+            if (targetType is IArrayTypeSymbol arrayType)
+            {
+                return descriptorValues
+                    ? TrySerializeDescriptorSequence(
+                        collection.Elements,
+                        arrayType.ElementType,
+                        out json)
+                    : TrySerializeSequence(
+                        collection.Elements,
+                        arrayType.ElementType,
+                        out json);
+            }
+
+            if (IsListType(targetType, out ITypeSymbol? listElementType))
+            {
+                return descriptorValues
+                    ? TrySerializeDescriptorSequence(
+                        collection.Elements,
+                        listElementType!,
+                        out json)
+                    : TrySerializeSequence(
+                        collection.Elements,
+                        listElementType!,
+                        out json);
+            }
+
+            if (IsHashSetType(targetType, out ITypeSymbol? setElementType))
+            {
+                return TrySerializeHashSetElements(
+                    collection.Elements,
+                    setElementType!,
+                    descriptorValues,
+                    out json);
+            }
+
+            if (IsDictionaryType(targetType, out _, out _) && collection.Elements.Length == 0)
+            {
+                json = "[]";
+                return true;
+            }
+
+            json = string.Empty;
+            return false;
+        }
+
+        private static bool TrySerializeDictionaryCreation(
+            IObjectCreationOperation creation,
+            ITypeSymbol keyType,
+            ITypeSymbol valueType,
+            bool descriptorValues,
+            out string json)
+        {
+            if (!HasDefaultCollectionConstructor(creation))
+            {
+                json = string.Empty;
+                return false;
+            }
+
+            var pairs = new List<string>();
+            var pairPositions = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (creation.Initializer != null)
+            {
+                foreach (IOperation initializer in creation.Initializer.Initializers)
+                {
+                    IOperation? keyOperation = null;
+                    IOperation? valueOperation = null;
+                    bool isAddInitializer = false;
+                    if (initializer is IInvocationOperation addCall && addCall.Arguments.Length == 2)
+                    {
+                        keyOperation = addCall.Arguments[0].Value;
+                        valueOperation = addCall.Arguments[1].Value;
+                        isAddInitializer = true;
+                    }
+                    else if (initializer is ISimpleAssignmentOperation assignment &&
+                        UnwrapDefaultOperation(assignment.Target) is IPropertyReferenceOperation indexer &&
+                        indexer.Arguments.Length == 1)
+                    {
+                        keyOperation = indexer.Arguments[0].Value;
+                        valueOperation = assignment.Value;
+                    }
+
+                    if (keyOperation == null ||
+                        valueOperation == null ||
+                        !TrySerializeCollectionElement(
+                            keyOperation,
+                            keyType,
+                            descriptorValues,
+                            out string keyJson) ||
+                        !TrySerializeCollectionElement(
+                            valueOperation,
+                            valueType,
+                            descriptorValues,
+                            out string valueJson))
+                    {
+                        json = string.Empty;
+                        return false;
+                    }
+
+                    string canonicalKey = CanonicalHashCollectionValue(
+                        keyOperation,
+                        keyType,
+                        keyJson);
+                    if (isAddInitializer && pairPositions.ContainsKey(canonicalKey))
+                    {
+                        json = string.Empty;
+                        return false;
+                    }
+
+                    string pairJson = descriptorValues
+                        ? "{\"Key\":" + keyJson + ",\"Value\":" + valueJson + "}"
+                        : "[" + keyJson + "," + valueJson + "]";
+                    if (pairPositions.TryGetValue(canonicalKey, out int pairIndex))
+                    {
+                        pairs[pairIndex] = pairJson;
+                    }
+                    else
+                    {
+                        pairPositions.Add(canonicalKey, pairs.Count);
+                        pairs.Add(pairJson);
+                    }
+                }
+            }
+
+            json = "[" + string.Join(",", pairs) + "]";
+            return true;
+        }
+
+        private static bool TrySerializeHashSetCreation(
+            IObjectCreationOperation creation,
+            ITypeSymbol elementType,
+            bool descriptorValues,
+            out string json)
+        {
+            var elements = new List<IOperation>();
+            if (creation.Initializer != null)
+            {
+                if (!HasDefaultCollectionConstructor(creation))
+                {
+                    json = string.Empty;
+                    return false;
+                }
+
+                foreach (IOperation initializer in creation.Initializer.Initializers)
+                {
+                    if (initializer is not IInvocationOperation addCall ||
+                        addCall.Arguments.Length != 1)
+                    {
+                        json = string.Empty;
+                        return false;
+                    }
+                    elements.Add(addCall.Arguments[0].Value);
+                }
+            }
+            else if (creation.Arguments.Length == 0 ||
+                HasDefaultCollectionConstructor(creation))
+            {
+            }
+            else if (creation.Arguments.Length == 1)
+            {
+                IOperation source = UnwrapDefaultOperation(creation.Arguments[0].Value);
+                if (source is not IArrayCreationOperation arrayCreation ||
+                    arrayCreation.Initializer == null)
+                {
+                    json = string.Empty;
+                    return false;
+                }
+                elements.AddRange(arrayCreation.Initializer.ElementValues);
+            }
+            else
+            {
+                json = string.Empty;
+                return false;
+            }
+
+            return TrySerializeHashSetElements(
+                elements,
+                elementType,
+                descriptorValues,
+                out json);
+        }
+
+        private static bool TrySerializeHashSetElements(
+            IEnumerable<IOperation> elements,
+            ITypeSymbol elementType,
+            bool descriptorValues,
+            out string json)
+        {
+            var values = new List<string>();
+            var seenValues = new HashSet<string>(StringComparer.Ordinal);
+            foreach (IOperation element in elements)
+            {
+                if (!TrySerializeCollectionElement(
+                    element,
+                    elementType,
+                    descriptorValues,
+                    out string valueJson))
+                {
+                    json = string.Empty;
+                    return false;
+                }
+                string canonicalValue = CanonicalHashCollectionValue(
+                    element,
+                    elementType,
+                    valueJson);
+                if (!seenValues.Add(canonicalValue))
+                    continue;
+                values.Add(valueJson);
+            }
+            json = "[" + string.Join(",", values) + "]";
+            return true;
+        }
+
+        private static bool TrySerializeCollectionElement(
+            IOperation operation,
+            ITypeSymbol type,
+            bool descriptorValue,
+            out string json)
+        {
+            return descriptorValue
+                ? TrySerializeDescriptorDefaultOperation(operation, type, out json)
+                : TrySerializeDefaultOperation(operation, type, out json);
+        }
+
+        private static bool HasDefaultCollectionConstructor(IObjectCreationOperation creation)
+        {
+            return creation.Arguments.Length == 0 ||
+                (creation.Arguments.Length == 1 &&
+                    (IsCapacityArgument(creation.Arguments[0]) ||
+                        IsDefaultComparerArgument(creation.Arguments[0]))) ||
+                (creation.Arguments.Length == 2 &&
+                    IsCapacityArgument(creation.Arguments[0]) &&
+                    IsDefaultComparerArgument(creation.Arguments[1]));
+        }
+
+        private static bool IsCapacityArgument(IArgumentOperation argument)
+        {
+            if (argument.Parameter?.Type.SpecialType != SpecialType.System_Int32)
+                return false;
+
+            IOperation operation = UnwrapDefaultOperation(argument.Value);
+            return operation.ConstantValue.HasValue &&
+                operation.ConstantValue.Value is int capacity &&
+                capacity >= 0;
+        }
+
+        private static string CanonicalHashCollectionValue(
+            IOperation operation,
+            ITypeSymbol keyType,
+            string serializedKey)
+        {
+            operation = UnwrapDefaultOperation(operation);
+            string fullTypeName = keyType.ToDisplayString(ClrTypeFormat)
+                .Replace("global::", string.Empty);
+            if (fullTypeName == "System.Numerics.Vector2" ||
+                fullTypeName == "System.Numerics.Vector3" ||
+                fullTypeName == "System.Numerics.Vector4" ||
+                fullTypeName == "System.Numerics.Quaternion")
+            {
+                return CanonicalizeFloatingVectorJson(serializedKey);
+            }
+
+            if (!operation.ConstantValue.HasValue || operation.ConstantValue.Value == null)
+                return serializedKey;
+
+            if (keyType.SpecialType == SpecialType.System_Single)
+            {
+                float value = Convert.ToSingle(
+                    operation.ConstantValue.Value,
+                    CultureInfo.InvariantCulture);
+                return value == 0.0f ? "0.0" : serializedKey;
+            }
+            if (keyType.SpecialType == SpecialType.System_Double)
+            {
+                double value = Convert.ToDouble(
+                    operation.ConstantValue.Value,
+                    CultureInfo.InvariantCulture);
+                return value == 0.0 ? "0.0" : serializedKey;
+            }
+            return serializedKey;
+        }
+
+        private static string CanonicalizeFloatingVectorJson(string serializedValue)
+        {
+            if (serializedValue.Length < 2 ||
+                serializedValue[0] != '[' ||
+                serializedValue[serializedValue.Length - 1] != ']')
+            {
+                return serializedValue;
+            }
+
+            string[] components = serializedValue
+                .Substring(1, serializedValue.Length - 2)
+                .Split(',');
+            for (int i = 0; i < components.Length; i++)
+            {
+                if (float.TryParse(
+                    components[i],
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out float value) &&
+                    value == 0.0f)
+                {
+                    components[i] = "0.0";
+                }
+            }
+            return "[" + string.Join(",", components) + "]";
+        }
+
+        private static bool IsDefaultComparerArgument(IArgumentOperation argument)
+        {
+            if (argument.Parameter?.Type is not INamedTypeSymbol parameterType ||
+                !parameterType.IsGenericType ||
+                parameterType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty) !=
+                    "System.Collections.Generic.IEqualityComparer<T>")
+            {
+                return false;
+            }
+
+            IOperation operation = UnwrapDefaultOperation(argument.Value);
+            if (operation is IDefaultValueOperation ||
+                (operation.ConstantValue.HasValue && operation.ConstantValue.Value == null))
+            {
+                return true;
+            }
+            if (operation is not IPropertyReferenceOperation property || !property.Property.IsStatic)
+                return false;
+
+            string containingType = property.Property.ContainingType
+                .ToDisplayString(ClrTypeFormat)
+                .Replace("global::", string.Empty);
+            if (property.Property.Name == "Ordinal" &&
+                containingType == "System.StringComparer")
+            {
+                return true;
+            }
+
+            string constructedFrom = property.Property.ContainingType.IsGenericType
+                ? property.Property.ContainingType.ConstructedFrom
+                    .ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty)
+                : string.Empty;
+            return property.Property.Name == "Default" &&
+                constructedFrom == "System.Collections.Generic.EqualityComparer<T>";
+        }
+
+        private static bool IsListType(ITypeSymbol type, out ITypeSymbol? elementType)
+        {
+            elementType = null;
+            if (type is not INamedTypeSymbol namedType ||
+                !namedType.IsGenericType ||
+                namedType.TypeArguments.Length != 1)
+            {
+                return false;
+            }
+
+            string constructedFrom = namedType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
+                .Replace("global::", string.Empty);
+            if (constructedFrom != "System.Collections.Generic.List<T>")
+                return false;
+
+            elementType = namedType.TypeArguments[0];
+            return true;
+        }
+
+        private static bool IsDictionaryType(
+            ITypeSymbol type,
+            out ITypeSymbol? keyType,
+            out ITypeSymbol? valueType)
+        {
+            keyType = null;
+            valueType = null;
+            if (type is not INamedTypeSymbol namedType ||
+                !namedType.IsGenericType ||
+                namedType.TypeArguments.Length != 2 ||
+                namedType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty) !=
+                    "System.Collections.Generic.Dictionary<TKey, TValue>")
+            {
+                return false;
+            }
+
+            keyType = namedType.TypeArguments[0];
+            valueType = namedType.TypeArguments[1];
+            return true;
+        }
+
+        private static bool IsHashSetType(ITypeSymbol type, out ITypeSymbol? elementType)
+        {
+            elementType = null;
+            if (type is not INamedTypeSymbol namedType ||
+                !namedType.IsGenericType ||
+                namedType.TypeArguments.Length != 1 ||
+                namedType.ConstructedFrom.ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty) !=
+                    "System.Collections.Generic.HashSet<T>")
+            {
+                return false;
+            }
+
+            elementType = namedType.TypeArguments[0];
+            return true;
         }
 
         private static bool TryGetAssetRefType(
@@ -1188,46 +3612,43 @@ namespace Acacia.SourceGenerator
             return assetType.Name;
         }
 
-        private static bool IsSupportedDynamicField(SerializableFieldInfo field)
+        private static bool IsNativeBackedDynamicField(SerializableFieldInfo field)
         {
             if (field.Category == "string")
                 return true;
 
             if ((field.Category == "array" || field.Category == "list") &&
                 (IsSupportedDynamicScalarCategory(field.ElementCategory) ||
-                    IsRefElementCategory(field.ElementCategory)))
+                    IsRefElementCategory(field.ElementCategory) ||
+                    (field.ElementCategory == "serializable" && field.ElementSubFields != null)))
                 return true;
 
             if (field.Category == "dictionary" &&
-                IsSupportedDynamicScalarCategory(field.KeyCategory) &&
-                IsSupportedDynamicScalarCategory(field.ValueCategory))
+                (IsSupportedDynamicScalarCategory(field.KeyCategory) ||
+                    (field.KeyCategory == "serializable" && field.KeySubFields != null)) &&
+                (IsSupportedDynamicScalarCategory(field.ValueCategory) ||
+                    IsRefElementCategory(field.ValueCategory) ||
+                    (field.ValueCategory == "serializable" && field.ValueSubFields != null)))
+                return true;
+
+            if (field.Category == "hashSet" &&
+                (IsSupportedDynamicScalarCategory(field.ElementCategory) ||
+                    IsRefElementCategory(field.ElementCategory) ||
+                    (field.ElementCategory == "serializable" && field.ElementSubFields != null)))
                 return true;
 
             return false;
         }
 
-        /// <summary>
-        /// True when a top-level script field type is representable by the generated
-        /// opaque AOT serializer and therefore must NOT raise ACACIA002. This is broader
-        /// than <see cref="IsSupportedDynamicField"/> (which gates the native ECS dynamic
-        /// manifest): it also accepts the reference categories that serialize a Guid as an
-        /// opaque UTF8 string and eager-resolve on read — Node/component world references
-        /// and bare Asset library references — none of which emit a native field manifest.
-        /// </summary>
         private static bool IsSerializerSupportedField(SerializableFieldInfo field)
         {
-            if (IsReferenceCategory(field.Category))
+            if (IsSerializerReferenceCategory(field.Category))
                 return true;
 
-            return IsSupportedDynamicField(field);
+            return IsNativeBackedDynamicField(field);
         }
 
-        /// <summary>
-        /// The opaque reference categories: a Guid serialized as a UTF8 string that is
-        /// eager-resolved to a live object on read. These persist via the saved-node TOML
-        /// and survive hot-reload without any native type tag.
-        /// </summary>
-        private static bool IsReferenceCategory(string? category)
+        private static bool IsSerializerReferenceCategory(string? category)
         {
             switch (category)
             {
@@ -1258,6 +3679,10 @@ namespace Acacia.SourceGenerator
                 case "ulong":
                 case "string":
                 case "enum":
+                case "Vector2":
+                case "Vector3":
+                case "Vector4":
+                case "Quaternion":
                     return true;
                 default:
                     return false;
@@ -1309,6 +3734,9 @@ namespace Acacia.SourceGenerator
                 case "uint": return new EcsFixedFieldManifest("u32", 4, 4, 6);
                 case "ulong": return new EcsFixedFieldManifest("u64", 8, 8, 7);
                 case "byte": return new EcsFixedFieldManifest("u8", 1, 1, 12);
+                case "sbyte": return new EcsFixedFieldManifest("i8", 1, 1, 14);
+                case "ushort": return new EcsFixedFieldManifest("u16", 2, 2, 15);
+                case "char": return new EcsFixedFieldManifest("u16", 2, 2, 16);
                 case "System.Numerics.Vector2": return new EcsFixedFieldManifest("[f32; 2]", 8, 4, 8);
                 case "System.Numerics.Vector3": return new EcsFixedFieldManifest("[f32; 3]", 12, 4, 9);
                 case "System.Numerics.Vector4": return new EcsFixedFieldManifest("[f32; 4]", 16, 4, 10);
@@ -1338,7 +3766,13 @@ namespace Acacia.SourceGenerator
                         3,
                         0,
                         DynamicTagForCategory(field.KeyCategory, field.KeyEnumUnderlyingType),
-                        DynamicTagForCategory(field.ValueCategory, field.ValueEnumUnderlyingType));
+                        DynamicElementTag(field.ValueCategory, field.ValueEnumUnderlyingType));
+                case "hashSet":
+                    return new EcsDynamicFieldManifest(
+                        4,
+                        DynamicElementTag(field.ElementCategory, field.ElementEnumUnderlyingType),
+                        0,
+                        0);
                 default:
                     throw new InvalidOperationException("Unsupported ECS dynamic field category: " + field.Category);
             }
@@ -1358,6 +3792,7 @@ namespace Acacia.SourceGenerator
                 case "assetRef": return 17;
                 case "nodeRef":
                 case "componentRef": return 18;
+                case "serializable": return 19;
                 default: return DynamicTagForCategory(category, enumUnderlyingType);
             }
         }
@@ -1377,11 +3812,16 @@ namespace Acacia.SourceGenerator
                 case "short": return 5;
                 case "uint": return 6;
                 case "ulong": return 7;
+                case "Vector2": return 8;
+                case "Vector3": return 9;
+                case "Vector4": return 10;
+                case "Quaternion": return 11;
                 case "byte": return 12;
                 case "string": return 13;
                 case "sbyte": return 14;
                 case "ushort": return 15;
                 case "char": return 16;
+                case "serializable": return 19;
                 default:
                     throw new InvalidOperationException("Unsupported ECS dynamic scalar category: " + category);
             }
@@ -1411,7 +3851,7 @@ namespace Acacia.SourceGenerator
         /// <summary>
         /// Check for serialized fields that cannot be represented by the ECS data layer.
         /// </summary>
-        private static SyncFieldViolation? GetSyncFieldViolation(GeneratorSyntaxContext ctx)
+        private static NativeFieldViolation? GetNativeFieldViolation(GeneratorSyntaxContext ctx)
         {
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
 
@@ -1435,7 +3875,7 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            var violations = new List<SyncFieldViolationEntry>();
+            var violations = new List<NativeFieldViolationEntry>();
             foreach (ISymbol member in symbol.GetMembers())
             {
                 if (member is not IFieldSymbol field)
@@ -1452,7 +3892,7 @@ namespace Acacia.SourceGenerator
                 if (!isPublic && !hasSerializeField)
                     continue;
 
-                if (IsFixedSyncField(field))
+                if (IsFixedNativeField(field))
                     continue;
 
                 string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
@@ -1461,9 +3901,11 @@ namespace Acacia.SourceGenerator
                 string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 SerializableFieldInfo? info = ClassifySerializableField(field.Name, codeTypeName, fullTypeName, field.Type);
 
-                if (info == null || !IsSerializerSupportedField(info))
+                bool hasAggregateContract = IsSerializableAggregateType(field.Type) ||
+                    GetCollectionAggregateRoles(field.Type).Count > 0;
+                if (!hasAggregateContract && (info == null || !IsSerializerSupportedField(info)))
                 {
-                    violations.Add(new SyncFieldViolationEntry(field.Name, fullTypeName));
+                    violations.Add(new NativeFieldViolationEntry(field.Name, fullTypeName));
                 }
             }
 
@@ -1472,10 +3914,163 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            return new SyncFieldViolation(
+            return new NativeFieldViolation(
                 symbol.Name,
                 violations,
                 classDecl.Identifier.GetLocation());
+        }
+
+        private static NativeAggregateViolation? GetNativeAggregateViolation(GeneratorSyntaxContext ctx)
+        {
+            ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
+            if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol ||
+                symbol.IsAbstract ||
+                !InheritsFrom(symbol, BehaviourName) ||
+                IsUnsupportedScriptShape(symbol))
+            {
+                return null;
+            }
+
+            var sites = new List<NativeAggregateViolationSite>();
+            Compilation compilation = ctx.SemanticModel.Compilation;
+            foreach (IFieldSymbol field in GetSerializedScriptFields(symbol))
+            {
+                Location fieldLocation = field.Locations.FirstOrDefault(
+                    location => location.IsInSource) ?? classDecl.Identifier.GetLocation();
+                if (field.Type is INamedTypeSymbol aggregateType &&
+                    IsSerializableAggregateType(field.Type))
+                {
+                    if (!TryAnalyzeAggregateType(
+                        aggregateType,
+                        collectionRole: false,
+                        field.Name,
+                        out List<AggregateLeafInfo> leaves,
+                        out string layoutError))
+                    {
+                        sites.Add(new NativeAggregateViolationSite(
+                            field.Name,
+                            layoutError,
+                            isInitializer: false,
+                            fieldLocation));
+                        continue;
+                    }
+
+                    if (!TryGetAggregateLeafDefaults(
+                        field,
+                        leaves,
+                        compilation,
+                        out _,
+                        out string initializerError))
+                    {
+                        sites.Add(new NativeAggregateViolationSite(
+                            field.Name,
+                            initializerError,
+                            isInitializer: true,
+                            GetFieldInitializerLocation(field) ?? fieldLocation));
+                    }
+                    continue;
+                }
+
+                List<AggregateRoleInfo> roles = GetCollectionAggregateRoles(field.Type);
+                bool rolesValid = roles.Count > 0;
+                foreach (AggregateRoleInfo role in roles)
+                {
+                    if (!TryAnalyzeAggregateType(
+                        role.Type,
+                        collectionRole: true,
+                        field.Name + "." + role.Name,
+                        out _,
+                        out string roleError))
+                    {
+                        rolesValid = false;
+                        sites.Add(new NativeAggregateViolationSite(
+                            field.Name + "." + role.Name,
+                            roleError,
+                            isInitializer: false,
+                            fieldLocation));
+                    }
+                }
+
+                if (roles.Count > 0 && rolesValid &&
+                    TryGetFieldInitializerOperation(field, compilation, out IOperation? initializer) &&
+                    initializer != null &&
+                    !TrySerializeDefaultOperation(initializer, field.Type, out _))
+                {
+                    sites.Add(new NativeAggregateViolationSite(
+                        field.Name,
+                        $"aggregate collection initializer at '{field.Name}' contains a non-defaultable value",
+                        isInitializer: true,
+                        GetFieldInitializerLocation(field) ?? fieldLocation));
+                }
+            }
+
+            return sites.Count == 0
+                ? null
+                : new NativeAggregateViolation(
+                    symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
+                    sites);
+        }
+
+        private static List<AggregateRoleInfo> GetCollectionAggregateRoles(ITypeSymbol type)
+        {
+            var roles = new List<AggregateRoleInfo>();
+            if (type is IArrayTypeSymbol array &&
+                array.Rank == 1 &&
+                array.ElementType is INamedTypeSymbol arrayElement &&
+                IsSerializableAggregateType(arrayElement))
+            {
+                roles.Add(new AggregateRoleInfo("element", arrayElement));
+                return roles;
+            }
+
+            if (IsListType(type, out ITypeSymbol? listElement) &&
+                listElement is INamedTypeSymbol listAggregate &&
+                IsSerializableAggregateType(listAggregate))
+            {
+                roles.Add(new AggregateRoleInfo("element", listAggregate));
+                return roles;
+            }
+
+            if (IsHashSetType(type, out ITypeSymbol? setElement) &&
+                setElement is INamedTypeSymbol setAggregate &&
+                IsSerializableAggregateType(setAggregate))
+            {
+                roles.Add(new AggregateRoleInfo("element", setAggregate));
+                return roles;
+            }
+
+            if (IsDictionaryType(type, out ITypeSymbol? keyType, out ITypeSymbol? valueType))
+            {
+                if (keyType is INamedTypeSymbol keyAggregate &&
+                    IsSerializableAggregateType(keyAggregate))
+                {
+                    roles.Add(new AggregateRoleInfo("key", keyAggregate));
+                }
+                if (valueType is INamedTypeSymbol valueAggregate &&
+                    IsSerializableAggregateType(valueAggregate))
+                {
+                    roles.Add(new AggregateRoleInfo("value", valueAggregate));
+                }
+            }
+            return roles;
+        }
+
+        private static Location? GetFieldInitializerLocation(IFieldSymbol field)
+        {
+            foreach (SyntaxReference syntaxReference in field.DeclaringSyntaxReferences)
+            {
+                SyntaxNode syntax = syntaxReference.GetSyntax();
+                VariableDeclaratorSyntax? declarator = syntax as VariableDeclaratorSyntax;
+                if (declarator == null)
+                {
+                    declarator = syntax.DescendantNodesAndSelf()
+                        .OfType<VariableDeclaratorSyntax>()
+                        .FirstOrDefault(candidate => candidate.Identifier.ValueText == field.Name);
+                }
+                if (declarator?.Initializer != null)
+                    return declarator.Initializer.GetLocation();
+            }
+            return null;
         }
 
         private static PartialRequirementViolation? GetPartialRequirementViolation(GeneratorSyntaxContext ctx)
@@ -1579,6 +4174,207 @@ namespace Acacia.SourceGenerator
             return new UnsupportedScriptShapeViolation(
                 symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
                 classDecl.Identifier.GetLocation());
+        }
+
+        private static ConstructorFieldWriteViolation? GetConstructorFieldWriteViolation(
+            GeneratorSyntaxContext ctx)
+        {
+            ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
+            if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol ||
+                !InheritsFrom(symbol, BehaviourName) ||
+                IsUnsupportedScriptShape(symbol))
+            {
+                return null;
+            }
+
+            var sites = new List<ConstructorFieldWriteSite>();
+            foreach (ConstructorDeclarationSyntax constructor in
+                classDecl.Members.OfType<ConstructorDeclarationSyntax>())
+            {
+                IOperation? root = ctx.SemanticModel.GetOperation(constructor);
+                if (root == null)
+                    continue;
+
+                foreach (IOperation operation in EnumerateOperations(root))
+                {
+                    IFieldSymbol? field = GetWrittenField(operation);
+                    if (field == null || !IsWovenSerializedScriptField(field))
+                        continue;
+
+                    sites.Add(new ConstructorFieldWriteSite(
+                        field.Name,
+                        operation.Syntax.GetLocation()));
+                }
+            }
+
+            if (sites.Count == 0)
+                return null;
+
+            return new ConstructorFieldWriteViolation(
+                symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
+                sites);
+        }
+
+        private static NativeCollectionInitializerViolation? GetNativeCollectionInitializerViolation(
+            GeneratorSyntaxContext ctx)
+        {
+            ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
+            if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol ||
+                !InheritsFrom(symbol, BehaviourName) ||
+                IsUnsupportedScriptShape(symbol))
+            {
+                return null;
+            }
+
+            var sites = new List<NativeCollectionInitializerSite>();
+            foreach (IFieldSymbol field in symbol.GetMembers().OfType<IFieldSymbol>())
+            {
+                if (!IsSerializedScriptField(field))
+                    continue;
+
+                string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
+                    .Replace("global::", string.Empty);
+                SerializableFieldInfo? info = ClassifySerializableField(
+                    field.Name,
+                    codeTypeName,
+                    fullTypeName,
+                    field.Type,
+                    useAccessor: RequiresFieldAccessor(field));
+                if (info == null ||
+                    (info.Category != "dictionary" && info.Category != "hashSet") ||
+                    !IsNativeBackedDynamicField(info) ||
+                    GetCollectionAggregateRoles(field.Type).Count > 0)
+                {
+                    continue;
+                }
+
+                foreach (SyntaxReference syntaxReference in field.DeclaringSyntaxReferences)
+                {
+                    SyntaxNode syntax = syntaxReference.GetSyntax();
+                    VariableDeclaratorSyntax? declarator = syntax as VariableDeclaratorSyntax;
+                    if (declarator == null)
+                    {
+                        declarator = syntax.DescendantNodesAndSelf()
+                            .OfType<VariableDeclaratorSyntax>()
+                            .FirstOrDefault(candidate => candidate.Identifier.ValueText == field.Name);
+                    }
+                    if (declarator?.Initializer == null)
+                        continue;
+
+                    SemanticModel semanticModel = ctx.SemanticModel.Compilation
+                        .GetSemanticModel(declarator.SyntaxTree);
+                    IOperation? operation = semanticModel.GetOperation(declarator.Initializer.Value);
+                    if (operation == null ||
+                        !TrySerializeDefaultOperation(operation, field.Type, out _))
+                    {
+                        sites.Add(new NativeCollectionInitializerSite(
+                            field.Name,
+                            declarator.Initializer.GetLocation()));
+                    }
+                }
+            }
+
+            return sites.Count == 0
+                ? null
+                : new NativeCollectionInitializerViolation(
+                    symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
+                    sites);
+        }
+
+        private static IEnumerable<IOperation> EnumerateOperations(IOperation root)
+        {
+            var pending = new Stack<IOperation>();
+            pending.Push(root);
+            while (pending.Count > 0)
+            {
+                IOperation operation = pending.Pop();
+                if (operation is IAnonymousFunctionOperation ||
+                    operation is ILocalFunctionOperation)
+                {
+                    continue;
+                }
+                yield return operation;
+                foreach (IOperation child in operation.ChildOperations)
+                    pending.Push(child);
+            }
+        }
+
+        private static IFieldSymbol? GetWrittenField(IOperation operation)
+        {
+            IOperation? target = null;
+            if (operation is ISimpleAssignmentOperation assignment)
+                target = assignment.Target;
+            else if (operation is ICompoundAssignmentOperation compoundAssignment)
+                target = compoundAssignment.Target;
+            else if (operation is IIncrementOrDecrementOperation incrementOrDecrement)
+                target = incrementOrDecrement.Target;
+
+            if (target == null)
+                return null;
+
+            target = UnwrapDefaultOperation(target);
+            if (target is not IFieldReferenceOperation fieldReference ||
+                fieldReference.Instance == null ||
+                UnwrapDefaultOperation(fieldReference.Instance) is not IInstanceReferenceOperation)
+            {
+                return null;
+            }
+            return fieldReference.Field;
+        }
+
+        private static bool IsSerializedScriptField(IFieldSymbol field)
+        {
+            if (field.IsStatic || field.IsConst ||
+                HasAttribute(field, "NonSerializedAttribute", "NonSerialized"))
+            {
+                return false;
+            }
+
+            return field.DeclaredAccessibility == Accessibility.Public ||
+                HasAttribute(field, "SerializeFieldAttribute", "SerializeField");
+        }
+
+        private static IEnumerable<IFieldSymbol> GetSerializedScriptFields(INamedTypeSymbol symbol)
+        {
+            INamedTypeSymbol? current = symbol;
+            while (current != null && current.Name != BehaviourName)
+            {
+                foreach (IFieldSymbol field in current.GetMembers().OfType<IFieldSymbol>())
+                {
+                    if (IsSerializedScriptField(field))
+                        yield return field;
+                }
+                current = current.BaseType;
+            }
+        }
+
+        private static bool IsWovenSerializedScriptField(IFieldSymbol field)
+        {
+            if (!IsSerializedScriptField(field))
+                return false;
+            if (IsFixedNativeField(field))
+                return true;
+
+            string codeTypeName = field.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            string fullTypeName = field.Type.ToDisplayString(ClrTypeFormat)
+                .Replace("global::", string.Empty);
+            SerializableFieldInfo? info = ClassifySerializableField(
+                field.Name,
+                codeTypeName,
+                fullTypeName,
+                field.Type,
+                useAccessor: RequiresFieldAccessor(field));
+            if (info != null && IsNativeBackedDynamicField(info))
+                return true;
+            return field.Type is INamedTypeSymbol aggregateType &&
+                IsSerializableAggregateType(field.Type) &&
+                TryAnalyzeAggregateType(
+                    aggregateType,
+                    collectionRole: false,
+                    field.Name,
+                    out _,
+                    out _);
         }
 
         private static bool IsUnsupportedScriptShape(INamedTypeSymbol symbol)
@@ -1708,7 +4504,7 @@ namespace Acacia.SourceGenerator
         // A `partial class` declared across multiple files reaches the syntax
         // provider once per declaration but resolves to a single symbol — keep the
         // first hit per fully qualified name so we don't emit duplicate
-        // Deserialize/Sync/Factory members.
+        // Deserialize/Factory members.
         private static List<BehaviourInfo> DedupBehaviours(ImmutableArray<BehaviourInfo?> behavioursArray)
         {
             List<BehaviourInfo> behaviours = new List<BehaviourInfo>();
@@ -1766,9 +4562,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            global::Acacia.Engine.DataRegistration.RegisterAll();");
             sb.AppendLine("        }");
             sb.AppendLine();
-            sb.AppendLine("        public static void RegisterSyncAndSerializers()");
+            sb.AppendLine("        public static void RegisterSerializers()");
             sb.AppendLine("        {");
-            sb.AppendLine("            global::Acacia.Engine.ScriptSync.RegisterAll();");
             sb.AppendLine("            global::Acacia.Engine.GeneratedScriptSerializer.Register();");
             sb.AppendLine("        }");
             sb.AppendLine("    }");
@@ -2061,7 +4856,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"acacia_managed_version\")]");
             sb.AppendLine("        public static int NativeVersion()");
             sb.AppendLine("        {");
-            sb.AppendLine("            return 1;");
+            sb.AppendLine("            return 2;");
             sb.AppendLine("        }");
             sb.AppendLine();
             // Script-callback entry points route through ScriptBridge.Guard for
@@ -2086,8 +4881,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
             sb.AppendLine("        // The batched phase crossing: Rust walks the script slots once per");
             sb.AppendLine("        // phase and hands the ordered entry array to this single export;");
-            sb.AppendLine("        // ScriptBridge.InvokeDispatchBatch loops sync-in/Start/callback/");
-            sb.AppendLine("        // sync-out with per-script guard isolation and overlay bracketing.");
+            sb.AppendLine("        // ScriptBridge.InvokeDispatchBatch loops Start/callback work with");
+            sb.AppendLine("        // per-script guard isolation and overlay bracketing.");
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_dispatch_batch\")]");
             sb.AppendLine("        public static void NativeDispatchBatch(nint entriesPtr, int count, uint phase, float deltaTime) => ScriptBridge.InvokeDispatchBatch(entriesPtr, count, phase, deltaTime);");
             sb.AppendLine();
@@ -2113,9 +4908,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_trigger_2d\")]");
             sb.AppendLine("        public static void NativeOnTrigger2D(ulong gcHandle, ulong entityBits, ulong otherEntityBits, byte kind) => ScriptBridge.Guard(\"OnTrigger2D\", gcHandle, () => ScriptBridge.InvokeTrigger2D(gcHandle, entityBits, otherEntityBits, kind));");
             sb.AppendLine("#endif");
-            sb.AppendLine();
-            sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_sync_from_ecs\")]");
-            sb.AppendLine("        public static void NativeSyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize) => ScriptBridge.Guard(\"SyncFromEcs\", gcHandle, () => ScriptBridge.InvokeSyncFromEcs(gcHandle, blobPtr, blobSize));");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_swap_events\")]");
             sb.AppendLine("        public static void NativeSwapEvents() => ScriptBridge.Guard(\"SwapEvents\", 0, ScriptBridge.InvokeSwapEvents);");
@@ -2167,9 +4959,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("                    ScriptRegistration.RegisterManagedFactories();");
             AppendModuleCalls("                    ", "RegisterScriptFactoriesManagedOnly");
             sb.AppendLine("                }");
-            sb.AppendLine("                ScriptSync.RegisterAll();");
             sb.AppendLine("                GeneratedScriptSerializer.Register();");
-            AppendModuleCalls("                ", "RegisterSyncAndSerializers");
+            AppendModuleCalls("                ", "RegisterSerializers");
             sb.AppendLine("                return 0;");
             sb.AppendLine("            }");
             sb.AppendLine("            catch (System.Exception ex)");
@@ -2190,9 +4981,8 @@ namespace Acacia.SourceGenerator
             AppendModuleCalls("                ", "RegisterScriptsForNativeHost");
             sb.AppendLine("                DataRegistration.RegisterAll();");
             AppendModuleCalls("                ", "RegisterData");
-            sb.AppendLine("                ScriptSync.RegisterAll();");
             sb.AppendLine("                GeneratedScriptSerializer.Register();");
-            AppendModuleCalls("                ", "RegisterSyncAndSerializers");
+            AppendModuleCalls("                ", "RegisterSerializers");
             sb.AppendLine("                return 0;");
             sb.AppendLine("            }");
             sb.AppendLine("            catch (System.Exception ex)");
@@ -2208,9 +4998,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             sb.AppendLine("            ScriptRegistration.RegisterManagedFactories();");
             AppendModuleCalls("            ", "RegisterScriptFactoriesManagedOnly");
-            sb.AppendLine("            ScriptSync.RegisterAll();");
             sb.AppendLine("            GeneratedScriptSerializer.Register();");
-            AppendModuleCalls("            ", "RegisterSyncAndSerializers");
+            AppendModuleCalls("            ", "RegisterSerializers");
             sb.AppendLine("        }");
             sb.AppendLine("    }");
             sb.AppendLine("}");
@@ -2341,40 +5130,10 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>
-        /// Whether a dynamic (variable-size) serialized field is woven into a
-        /// native-storage-backed property rather than copy-synced. At this tier
-        /// that is exactly the scalar strings; arrays, lists, dictionaries and the
-        /// remaining dynamic scalars still round-trip through the sync closures and
-        /// the managed serializer.
-        /// </summary>
-        private static bool IsWovenDynamicField(SerializableFieldInfo field)
-        {
-            // A scalar string is woven into a version-stamped native-storage-backed
-            // property.
-            if (field.Category == "string")
-                return true;
-
-            // A single-dimension array or a List<T> whose element is a woven scalar
-            // (numeric, bool, enum, char, or string) OR a world/asset reference
-            // (AssetRef<T>, Node, Component — each a 16-byte UUID element) is woven
-            // into native-storage-backed accessors: the field weaver rewrites its
-            // element loads/stores, length/count reads, member calls, foreach, and
-            // whole-collection assignments to go straight through the entity's
-            // DynamicScriptFields payload. Dictionaries are not yet woven and still
-            // sync through the managed path.
-            if ((field.Category == "array" || field.Category == "list") &&
-                (IsSupportedDynamicScalarCategory(field.ElementCategory) ||
-                    IsRefElementCategory(field.ElementCategory)))
-                return true;
-
-            return false;
-        }
-
-        /// <summary>
         /// The inline serializable fields the managed serializer must still persist:
         /// everything except the fields the weaver backs elsewhere. Every fixed field
-        /// — value tags 0..12 and the asset/node/component references (17/18) — is
-        /// woven into a blob-backed property, and every scalar string into a native
+        /// — value tags 0..12/14..16 and the asset/node/component references (17/18) — is
+        /// woven into a blob-backed property, and every supported dynamic field into a native
         /// DynamicScriptFields-backed property; both live in native ECS storage and
         /// survive an ALC hot-reload there, so persisting them through managed
         /// reflection would fight the authoritative native value.
@@ -2382,251 +5141,29 @@ namespace Acacia.SourceGenerator
         private static List<SerializableFieldInfo> GetPersistedInlineFields(BehaviourInfo b)
         {
             HashSet<string> wovenNames = new HashSet<string>();
-            foreach (SyncFieldInfo field in b.SyncFields)
+            foreach (FixedNativeFieldInfo field in b.FixedNativeFields)
             {
                 wovenNames.Add(field.Name);
             }
 
-            // A woven string field's value lives in native DynamicScriptFields and
+            // A woven dynamic field's value lives in native DynamicScriptFields and
             // survives an ALC hot-reload there, so persisting it through the managed
             // serializer would both fail to find a backing field and fight the
             // authoritative native value on restore. Skip it like a fixed field.
             foreach (SerializableFieldInfo field in b.DynamicFields)
             {
-                if (IsWovenDynamicField(field))
+                if (IsNativeBackedDynamicField(field))
                     wovenNames.Add(field.Name);
             }
 
             List<SerializableFieldInfo> persisted = new List<SerializableFieldInfo>();
             foreach (SerializableFieldInfo field in GetInlineSerializableFields(b.SerializableFields))
             {
-                if (!wovenNames.Contains(field.Name))
+                if (!field.IsNativeBacked && !wovenNames.Contains(field.Name))
                     persisted.Add(field);
             }
 
             return persisted;
-        }
-
-        private static string BuildSync(List<BehaviourInfo> behaviours)
-        {
-            // Every fixed field — value tags 0..12 and the asset/node/component
-            // references (17/18) — is woven into a blob-backed property, and every
-            // scalar string is woven into a native-storage-backed property, so the
-            // managed sync path copies neither. Re-syncing a woven string every
-            // frame would in fact defeat its read cache: the sync setter would
-            // advance the field's change stamp on every tick. Only the remaining
-            // dynamic fields (collections and non-string scalars) need the sync
-            // closures, so a script whose only dynamic fields are strings needs no
-            // sync registration.
-            List<BehaviourInfo> syncBehaviours = new List<BehaviourInfo>();
-            foreach (BehaviourInfo b in behaviours)
-            {
-                bool hasSyncedDynamicField = false;
-                foreach (SerializableFieldInfo field in b.DynamicFields)
-                {
-                    if (!IsWovenDynamicField(field))
-                    {
-                        hasSyncedDynamicField = true;
-                        break;
-                    }
-                }
-
-                if (hasSyncedDynamicField)
-                {
-                    syncBehaviours.Add(b);
-                }
-            }
-
-            StringBuilder sb = new StringBuilder();
-            sb.AppendLine("// <auto-generated/>");
-            sb.AppendLine("#nullable enable");
-            sb.AppendLine("using System;");
-            sb.AppendLine("using System.IO;");
-            sb.AppendLine("using System.Numerics;");
-            sb.AppendLine("using System.Runtime.CompilerServices;");
-            sb.AppendLine("using System.Runtime.InteropServices;");
-            sb.AppendLine("using System.Text;");
-            sb.AppendLine();
-            sb.AppendLine("namespace Acacia.Engine");
-            sb.AppendLine("{");
-
-            sb.AppendLine("    internal static class ScriptSync");
-            sb.AppendLine("    {");
-            sb.AppendLine("        private static byte[] WriteDynamic(Action<BinaryWriter> writeValue)");
-            sb.AppendLine("        {");
-            sb.AppendLine("            using var ms = new MemoryStream();");
-            sb.AppendLine("            using var writer = new BinaryWriter(ms);");
-            sb.AppendLine("            writeValue(writer);");
-            sb.AppendLine("            writer.Flush();");
-            sb.AppendLine("            return ms.ToArray();");
-            sb.AppendLine("        }");
-            sb.AppendLine();
-            sb.AppendLine("        internal static void RegisterAll()");
-            sb.AppendLine("        {");
-
-            foreach (BehaviourInfo b in syncBehaviours)
-            {
-                // A zero-size blob registration: no fixed bytes ride the ECS blob
-                // (every fixed field is woven), so the two closures move only the
-                // entity-keyed dynamic fields. The blob pointer the closures receive
-                // is unused here.
-                sb.AppendLine($"            SyncRegistry.Register(0x{b.TypeId:X16}UL, 0,");
-                sb.AppendLine("                static (obj, ptr) => { unsafe {");
-                sb.AppendLine($"                    var b = ({b.CodeQualifiedName})obj;");
-                foreach (SerializableFieldInfo field in b.DynamicFields)
-                {
-                    if (IsWovenDynamicField(field))
-                        continue;
-                    EmitDynamicWriteField(sb, "                    ", "b", b.TypeId, field);
-                }
-                sb.AppendLine("                }},");
-                sb.AppendLine("                static (ptr, obj) => { unsafe {");
-                sb.AppendLine($"                    var b = ({b.CodeQualifiedName})obj;");
-                foreach (SerializableFieldInfo field in b.DynamicFields)
-                {
-                    if (IsWovenDynamicField(field))
-                        continue;
-                    EmitDynamicReadField(sb, "                    ", "b", b.TypeId, field);
-                }
-                sb.AppendLine("                }});");
-            }
-
-            sb.AppendLine("        }");
-            sb.AppendLine("    }");
-            sb.AppendLine("}");
-            return sb.ToString();
-        }
-
-        private static void EmitDynamicWriteField(StringBuilder sb, string indent, string varName, ulong typeId, SerializableFieldInfo f)
-        {
-            sb.AppendLine($"{indent}ScriptRuntime.SetDynamicField({varName}.Entity, 0x{typeId:X16}UL, \"{f.Name}\", DynamicFieldEncoding.Binary, WriteDynamic(tw => {{");
-            EmitDynamicRawWriteBody(sb, indent + "    ", varName, f);
-            sb.AppendLine($"{indent}}}));");
-        }
-
-        private static void EmitDynamicRawWriteBody(StringBuilder sb, string indent, string varName, SerializableFieldInfo f)
-        {
-            switch (f.Category)
-            {
-                case "array":
-                {
-                    string elemWrite = GetElementWriteExpression("__arr[__i]", f.ElementCategory, f.ElementTypeName, f.ElementEnumUnderlyingType);
-                    sb.AppendLine($"{indent}var __arr = {GetFieldValueExpression(varName, f)};");
-                    sb.AppendLine($"{indent}if (__arr == null) {{ tw.Write(-1); }}");
-                    sb.AppendLine($"{indent}else {{");
-                    sb.AppendLine($"{indent}    tw.Write(__arr.Length);");
-                    sb.AppendLine($"{indent}    for (int __i = 0; __i < __arr.Length; __i++)");
-                    sb.AppendLine($"{indent}        {elemWrite};");
-                    sb.AppendLine($"{indent}}}");
-                    break;
-                }
-                case "list":
-                {
-                    string elemWrite = GetElementWriteExpression("__lst[__i]", f.ElementCategory, f.ElementTypeName, f.ElementEnumUnderlyingType);
-                    sb.AppendLine($"{indent}var __lst = {GetFieldValueExpression(varName, f)};");
-                    sb.AppendLine($"{indent}if (__lst == null) {{ tw.Write(-1); }}");
-                    sb.AppendLine($"{indent}else {{");
-                    sb.AppendLine($"{indent}    tw.Write(__lst.Count);");
-                    sb.AppendLine($"{indent}    for (int __i = 0; __i < __lst.Count; __i++)");
-                    sb.AppendLine($"{indent}        {elemWrite};");
-                    sb.AppendLine($"{indent}}}");
-                    break;
-                }
-                case "dictionary":
-                {
-                    string keyWrite = GetElementWriteExpression("__kv.Key", f.KeyCategory, f.KeyTypeName, f.KeyEnumUnderlyingType);
-                    string valWrite = GetElementWriteExpression("__kv.Value", f.ValueCategory, f.ValueTypeName, f.ValueEnumUnderlyingType);
-                    sb.AppendLine($"{indent}var __d = {GetFieldValueExpression(varName, f)};");
-                    sb.AppendLine($"{indent}if (__d == null) {{ tw.Write(-1); }}");
-                    sb.AppendLine($"{indent}else {{");
-                    sb.AppendLine($"{indent}    tw.Write(__d.Count);");
-                    sb.AppendLine($"{indent}    foreach (var __kv in __d) {{");
-                    sb.AppendLine($"{indent}        {keyWrite};");
-                    sb.AppendLine($"{indent}        {valWrite};");
-                    sb.AppendLine($"{indent}    }}");
-                    sb.AppendLine($"{indent}}}");
-                    break;
-                }
-                default:
-                {
-                    string writeExpr = GetWriteExpression(varName, f);
-                    sb.AppendLine($"{indent}{writeExpr};");
-                    break;
-                }
-            }
-        }
-
-        private static void EmitDynamicReadField(StringBuilder sb, string indent, string varName, ulong typeId, SerializableFieldInfo f)
-        {
-            string suffix = SanitizeIdentifier(f.Name);
-            sb.AppendLine($"{indent}if (ScriptRuntime.TryGetDynamicField({varName}.Entity, 0x{typeId:X16}UL, \"{f.Name}\", out var __enc_{suffix}, out var __bytes_{suffix}) && __enc_{suffix} == DynamicFieldEncoding.Binary)");
-            sb.AppendLine($"{indent}{{");
-            sb.AppendLine($"{indent}    using var __ms_{suffix} = new MemoryStream(__bytes_{suffix});");
-            sb.AppendLine($"{indent}    using var r = new BinaryReader(__ms_{suffix});");
-            EmitDynamicRawReadBody(sb, indent + "    ", varName, f);
-            sb.AppendLine($"{indent}}}");
-        }
-
-        private static void EmitDynamicRawReadBody(StringBuilder sb, string indent, string varName, SerializableFieldInfo f)
-        {
-            switch (f.Category)
-            {
-                case "array":
-                {
-                    string elemRead = GetElementReadExpression(f.ElementCategory, f.ElementTypeName, f.ElementEnumUnderlyingType);
-                    sb.AppendLine($"{indent}int __c = r.ReadInt32();");
-                    sb.AppendLine($"{indent}if (__c < 0) {{");
-                    sb.AppendLine(GetSetFieldStatement(indent + "    ", varName, f, "null"));
-                    sb.AppendLine($"{indent}}}");
-                    sb.AppendLine($"{indent}else {{");
-                    sb.AppendLine($"{indent}    var __value = new {f.ElementTypeName}[__c];");
-                    sb.AppendLine($"{indent}    for (int __i = 0; __i < __c; __i++)");
-                    sb.AppendLine($"{indent}        __value[__i] = {elemRead};");
-                    sb.AppendLine(GetSetFieldStatement(indent + "    ", varName, f, "__value"));
-                    sb.AppendLine($"{indent}}}");
-                    break;
-                }
-                case "list":
-                {
-                    string elemRead = GetElementReadExpression(f.ElementCategory, f.ElementTypeName, f.ElementEnumUnderlyingType);
-                    sb.AppendLine($"{indent}int __c = r.ReadInt32();");
-                    sb.AppendLine($"{indent}if (__c < 0) {{");
-                    sb.AppendLine(GetSetFieldStatement(indent + "    ", varName, f, "null"));
-                    sb.AppendLine($"{indent}}}");
-                    sb.AppendLine($"{indent}else {{");
-                    sb.AppendLine($"{indent}    var __value = new System.Collections.Generic.List<{f.ElementTypeName}>(__c);");
-                    sb.AppendLine($"{indent}    for (int __i = 0; __i < __c; __i++)");
-                    sb.AppendLine($"{indent}        __value.Add({elemRead});");
-                    sb.AppendLine(GetSetFieldStatement(indent + "    ", varName, f, "__value"));
-                    sb.AppendLine($"{indent}}}");
-                    break;
-                }
-                case "dictionary":
-                {
-                    string keyRead = GetElementReadExpression(f.KeyCategory, f.KeyTypeName, f.KeyEnumUnderlyingType);
-                    string valRead = GetElementReadExpression(f.ValueCategory, f.ValueTypeName, f.ValueEnumUnderlyingType);
-                    sb.AppendLine($"{indent}int __c = r.ReadInt32();");
-                    sb.AppendLine($"{indent}if (__c < 0) {{");
-                    sb.AppendLine(GetSetFieldStatement(indent + "    ", varName, f, "null"));
-                    sb.AppendLine($"{indent}}}");
-                    sb.AppendLine($"{indent}else {{");
-                    sb.AppendLine($"{indent}    var __value = new System.Collections.Generic.Dictionary<{f.KeyTypeName}, {f.ValueTypeName}>(__c);");
-                    sb.AppendLine($"{indent}    for (int __i = 0; __i < __c; __i++) {{");
-                    sb.AppendLine($"{indent}        var __k = {keyRead};");
-                    sb.AppendLine($"{indent}        var __v = {valRead};");
-                    sb.AppendLine($"{indent}        __value[__k] = __v;");
-                    sb.AppendLine($"{indent}    }}");
-                    sb.AppendLine(GetSetFieldStatement(indent + "    ", varName, f, "__value"));
-                    sb.AppendLine($"{indent}}}");
-                    break;
-                }
-                default:
-                {
-                    string readExpr = GetReadExpression(f);
-                    sb.AppendLine(GetSetFieldStatement(indent, varName, f, readExpr));
-                    break;
-                }
-            }
         }
 
         private static string SanitizeIdentifier(string value)
@@ -2815,7 +5352,7 @@ namespace Acacia.SourceGenerator
             var serializableTypes = new Dictionary<string, SerializableTypeInfo>();
             foreach (BehaviourInfo b in serBehaviours)
             {
-                CollectSerializableTypes(b.SerializableFields, serializableTypes);
+                CollectSerializableTypes(GetPersistedInlineFields(b), serializableTypes);
             }
 
             foreach (var kvp in serializableTypes)
@@ -2839,7 +5376,7 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in behaviours)
             {
                 Dictionary<string, string> fields = new Dictionary<string, string>();
-                foreach (SyncFieldInfo field in b.SyncFields)
+                foreach (FixedNativeFieldInfo field in b.FixedNativeFields)
                 {
                     if (!field.UseAccessor)
                         continue;
@@ -2852,6 +5389,14 @@ namespace Acacia.SourceGenerator
                 {
                     if (!field.UseAccessor)
                         continue;
+                    if (IsNativeBackedDynamicField(field) &&
+                        (field.Category == "array" ||
+                            field.Category == "list" ||
+                            field.Category == "dictionary" ||
+                            field.Category == "hashSet"))
+                    {
+                        continue;
+                    }
 
                     fields[field.Name] = field.TypeName;
                 }
@@ -3089,11 +5634,13 @@ namespace Acacia.SourceGenerator
         private static string BuildEcsFieldManifestJson(List<BehaviourInfo> behaviours)
         {
             StringBuilder sb = new StringBuilder();
-            sb.Append("{\"schemaVersion\":1,\"types\":[");
+            sb.Append("{\"schemaVersion\":3,\"types\":[");
             bool firstType = true;
             foreach (BehaviourInfo behaviour in behaviours)
             {
-                if (behaviour.SyncFields.Count == 0 && behaviour.DynamicFields.Count == 0)
+                if (behaviour.FixedNativeFields.Count == 0 &&
+                    behaviour.DynamicFields.Count == 0 &&
+                    behaviour.AggregateFields.Count == 0)
                     continue;
 
                 if (!firstType)
@@ -3105,11 +5652,11 @@ namespace Acacia.SourceGenerator
                 sb.Append(",\"typeId\":");
                 sb.Append(behaviour.TypeId.ToString(CultureInfo.InvariantCulture));
                 sb.Append(",\"fixedFields\":[");
-                for (int i = 0; i < behaviour.SyncFields.Count; i++)
+                for (int i = 0; i < behaviour.FixedNativeFields.Count; i++)
                 {
                     if (i > 0)
                         sb.Append(',');
-                    SyncFieldInfo field = behaviour.SyncFields[i];
+                    FixedNativeFieldInfo field = behaviour.FixedNativeFields[i];
                     var mapped = GetEcsFixedFieldManifest(field.TypeName);
                     sb.Append('{');
                     AppendJsonProperty(sb, "name", field.Name);
@@ -3121,6 +5668,12 @@ namespace Acacia.SourceGenerator
                     sb.Append(mapped.Align.ToString(CultureInfo.InvariantCulture));
                     sb.Append(",\"typeTag\":");
                     sb.Append(mapped.TypeTag.ToString(CultureInfo.InvariantCulture));
+                    sb.Append(",\"hasInitializer\":");
+                    sb.Append(field.HasInitializer ? "true" : "false");
+                    sb.Append(",\"defaultValue\":");
+                    sb.Append(field.DefaultValueJson);
+                    sb.Append(",\"memberPath\":");
+                    AppendStringArrayJson(sb, field.MemberPath);
                     sb.Append('}');
                 }
                 sb.Append("],\"dynamicFields\":[");
@@ -3140,12 +5693,81 @@ namespace Acacia.SourceGenerator
                     sb.Append(mapped.KeyTag.ToString(CultureInfo.InvariantCulture));
                     sb.Append(",\"valueTag\":");
                     sb.Append(mapped.ValueTag.ToString(CultureInfo.InvariantCulture));
+                    sb.Append(",\"hasInitializer\":");
+                    sb.Append(field.HasInitializer ? "true" : "false");
+                    sb.Append(",\"defaultValue\":");
+                    sb.Append(field.DefaultValueJson ?? GetDefaultValueJson(field));
+                    sb.Append(",\"memberPath\":");
+                    AppendStringArrayJson(sb, field.MemberPath);
+                    sb.Append(",\"elementLayout\":");
+                    AppendAggregateLayoutJson(sb, field.ElementCategory, field.ElementSubFields);
+                    sb.Append(",\"keyLayout\":");
+                    AppendAggregateLayoutJson(sb, field.KeyCategory, field.KeySubFields);
+                    sb.Append(",\"valueLayout\":");
+                    AppendAggregateLayoutJson(sb, field.ValueCategory, field.ValueSubFields);
+                    sb.Append('}');
+                }
+                sb.Append("],\"aggregateFields\":[");
+                for (int i = 0; i < behaviour.AggregateFields.Count; i++)
+                {
+                    if (i > 0)
+                        sb.Append(',');
+                    AggregateFieldInfo aggregate = behaviour.AggregateFields[i];
+                    sb.Append('{');
+                    AppendJsonProperty(sb, "name", aggregate.Name);
+                    sb.Append(",\"memberPath\":");
+                    AppendStringArrayJson(sb, aggregate.MemberPath);
+                    sb.Append(',');
+                    AppendJsonProperty(sb, "typeName", aggregate.TypeName);
+                    sb.Append(",\"isValueType\":");
+                    sb.Append(aggregate.IsValueType ? "true" : "false");
                     sb.Append('}');
                 }
                 sb.Append("]}");
             }
             sb.Append("]}");
             return sb.ToString();
+        }
+
+        private static void AppendAggregateLayoutJson(
+            StringBuilder sb,
+            string? category,
+            List<SerializableFieldInfo>? fields)
+        {
+            sb.Append('[');
+            if (category == "serializable" && fields != null)
+            {
+                bool first = true;
+                AppendAggregateLayoutLeavesJson(sb, fields, string.Empty, ref first);
+            }
+            sb.Append(']');
+        }
+
+        private static void AppendAggregateLayoutLeavesJson(
+            StringBuilder sb,
+            List<SerializableFieldInfo> fields,
+            string prefix,
+            ref bool first)
+        {
+            foreach (SerializableFieldInfo field in fields)
+            {
+                string path = prefix.Length == 0 ? field.Name : prefix + "." + field.Name;
+                if (field.Category == "serializable" && field.SubFields != null)
+                {
+                    AppendAggregateLayoutLeavesJson(sb, field.SubFields, path, ref first);
+                    continue;
+                }
+
+                if (!first)
+                    sb.Append(',');
+                first = false;
+                sb.Append('{');
+                AppendJsonProperty(sb, "path", path);
+                sb.Append(",\"tag\":");
+                sb.Append(DynamicElementTag(field.Category, field.EnumUnderlyingType)
+                    .ToString(CultureInfo.InvariantCulture));
+                sb.Append('}');
+            }
         }
 
         private static string BuildComponentSchemasJson(List<BehaviourInfo> behaviours)
@@ -3215,12 +5837,17 @@ namespace Acacia.SourceGenerator
                     sb.Append(',');
 
                 SerializableFieldInfo field = inlineFields[i];
+                string? descriptorDefault = field.IsNativeBacked
+                    ? field.DescriptorDefaultValueJson
+                    : GetDefaultValueJson(field);
                 sb.Append('{');
                 AppendJsonProperty(sb, "name", field.Name);
                 sb.Append(",\"field_type\":");
                 sb.Append(GetComponentSchemaFieldTypeJson(field));
                 sb.Append(",\"default_value\":");
-                sb.Append(GetDefaultValueJson(field));
+                sb.Append(descriptorDefault ?? "null");
+                sb.Append(",\"native_default\":");
+                sb.Append(field.IsNativeBacked ? "true" : "false");
                 sb.Append(",\"attributes\":");
                 AppendSchemaAttributesJson(sb, field.Attributes);
                 sb.Append('}');
@@ -3239,14 +5866,20 @@ namespace Acacia.SourceGenerator
 
                 SerializableFieldInfo field = inlineFields[i];
                 bool hidden = HasFieldAttribute(field, "HideInInspector");
+                string? descriptorDefault = field.IsNativeBacked
+                    ? field.DescriptorDefaultValueJson
+                    : GetDefaultValueJson(field);
                 sb.Append('{');
                 AppendJsonProperty(sb, "name", field.Name);
                 sb.Append(',');
                 AppendJsonProperty(sb, "displayName", DisplayNameFromField(field.Name));
                 sb.Append(",\"ty\":");
                 sb.Append(GetDescriptorFieldTypeJson(field));
-                sb.Append(",\"defaultValue\":");
-                sb.Append(GetDefaultValueJson(field));
+                if (descriptorDefault != null)
+                {
+                    sb.Append(",\"defaultValue\":");
+                    sb.Append(descriptorDefault);
+                }
                 sb.Append(",\"attributes\":");
                 AppendDescriptorAttributesJson(sb, field.Attributes);
                 sb.Append(",\"visibility\":{\"serializable\":true,\"editorVisible\":");
@@ -3299,9 +5932,12 @@ namespace Acacia.SourceGenerator
                 case "assetRefBare":
                     return "{\"AssetRef\":" + JsonString(GetSimpleName(field.TypeName)) + "}";
                 case "nodeRef":
-                    return "\"NodeRef\"";
+                    return "\"EntityRef\"";
                 case "componentRef":
-                    return "{\"ComponentRef\":" + JsonString(GetSimpleName(field.TypeName)) + "}";
+                    return "{\"ComponentRef\":" + DescriptorRefJson(
+                        field.ComponentTypeDescriptorKey
+                            ?? throw new InvalidOperationException(
+                                "Component reference is missing its descriptor key: " + field.TypeName)) + "}";
                 default:
                     return "\"String\"";
             }
@@ -3346,7 +5982,14 @@ namespace Acacia.SourceGenerator
                     return "{\"kind\":\"enum\",\"variants\":" + JsonStringArray(field.EnumVariants) + "}";
                 case "array":
                 case "list":
-                    return "{\"kind\":\"array\",\"element\":" + GetDescriptorElementTypeJson(field.ElementCategory, field.ElementTypeName) + "}";
+                case "hashSet":
+                    return "{\"kind\":\"array\",\"element\":" + GetDescriptorElementTypeJson(
+                        field.ElementCategory,
+                        field.ElementTypeName,
+                        field.ElementComponentTypeDescriptorKey,
+                        field.ElementEnumVariants) + "}";
+                case "dictionary":
+                    return GetDescriptorDictionaryTypeJson(field);
                 case "serializable":
                     return "{\"kind\":\"table\",\"fields\":" + BuildNestedDescriptorFieldsJson(field.SubFields) + "}";
                 case "data":
@@ -3374,18 +6017,51 @@ namespace Acacia.SourceGenerator
                     return "{\"kind\":\"assetRef\",\"asset_type\":null}";
                 }
                 case "nodeRef":
-                    return "{\"kind\":\"nodeRef\"}";
+                    return "{\"kind\":\"entityRef\"}";
                 case "componentRef":
-                    return "{\"kind\":\"componentRef\",\"componentType\":" + JsonString(GetSimpleName(field.TypeName)) + "}";
+                    return "{\"kind\":\"componentRef\",\"component_type\":" + DescriptorRefJson(
+                        field.ComponentTypeDescriptorKey
+                            ?? throw new InvalidOperationException(
+                                "Component reference is missing its descriptor key: " + field.TypeName)) + "}";
                 default:
                     return "{\"kind\":\"string\"}";
             }
         }
 
-        private static string GetDescriptorElementTypeJson(string? category, string? typeName)
+        private static string GetDescriptorElementTypeJson(
+            string? category,
+            string? typeName,
+            string? componentTypeDescriptorKey,
+            IReadOnlyList<string>? enumVariants = null)
         {
-            SerializableFieldInfo pseudo = new SerializableFieldInfo("element", typeName ?? "string", category ?? "string");
+            SerializableFieldInfo pseudo = new SerializableFieldInfo(
+                "element",
+                typeName ?? "string",
+                category ?? "string",
+                enumVariants: enumVariants?.ToList(),
+                componentTypeDescriptorKey: componentTypeDescriptorKey);
             return GetDescriptorFieldTypeJson(pseudo);
+        }
+
+        private static string GetDescriptorDictionaryTypeJson(SerializableFieldInfo field)
+        {
+            string visibility =
+                "{\"serializable\":true,\"editorVisible\":true,\"scriptVisible\":true}";
+            string keyType = GetDescriptorElementTypeJson(
+                field.KeyCategory,
+                field.KeyTypeName,
+                componentTypeDescriptorKey: null,
+                enumVariants: field.KeyEnumVariants);
+            string valueType = GetDescriptorElementTypeJson(
+                field.ValueCategory,
+                field.ValueTypeName,
+                field.ValueComponentTypeDescriptorKey,
+                field.ValueEnumVariants);
+            return "{\"kind\":\"array\",\"element\":{\"kind\":\"table\",\"fields\":[" +
+                "{\"name\":\"Key\",\"displayName\":\"Key\",\"ty\":" + keyType +
+                ",\"visibility\":" + visibility + "}," +
+                "{\"name\":\"Value\",\"displayName\":\"Value\",\"ty\":" + valueType +
+                ",\"visibility\":" + visibility + "}]}}";
         }
 
         private static string BuildNestedDescriptorFieldsJson(List<SerializableFieldInfo>? fields)
@@ -3417,7 +6093,17 @@ namespace Acacia.SourceGenerator
                 case "bool":
                     return "false";
                 case "string":
-                    return "\"\"";
+                case "array":
+                case "list":
+                case "dictionary":
+                case "data":
+                case "assetRefBare":
+                case "nodeRef":
+                case "componentRef":
+                case "serializable":
+                    return "null";
+                case "char":
+                    return "0";
                 case "Vector2":
                     return "[0.0,0.0]";
                 case "Vector3":
@@ -3425,9 +6111,8 @@ namespace Acacia.SourceGenerator
                 case "Vector4":
                 case "Color":
                 case "Color32":
-                    return "[0.0,0.0,0.0,0.0]";
                 case "Quaternion":
-                    return "[0.0,0.0,0.0,1.0]";
+                    return "[0.0,0.0,0.0,0.0]";
                 default:
                     return "null";
             }
@@ -3508,7 +6193,13 @@ namespace Acacia.SourceGenerator
             sb.Append(']');
         }
 
-        private static void AppendStringArrayJson(StringBuilder sb, List<string> values)
+        private static string DescriptorRefJson(string key)
+        {
+            return "{\"id\":" + JsonString(DescriptorIdForKey(key)) +
+                ",\"key\":" + JsonString(key) + "}";
+        }
+
+        private static void AppendStringArrayJson(StringBuilder sb, IReadOnlyList<string> values)
         {
             sb.Append('[');
             for (int i = 0; i < values.Count; i++)
@@ -4626,9 +7317,10 @@ namespace Acacia.SourceGenerator
         }
     }
 
-    internal sealed class SyncFieldInfo
+    internal sealed class FixedNativeFieldInfo
     {
         public string Name { get; }
+        public IReadOnlyList<string> MemberPath { get; }
         /// <summary>The blob struct field type name (e.g., "float", "int", "bool").</summary>
         public string TypeName { get; }
         /// <summary>
@@ -4645,29 +7337,38 @@ namespace Acacia.SourceGenerator
         /// <summary>Whether this field is an enum type.</summary>
         public bool IsEnum { get; }
         public bool UseAccessor { get; }
+        public bool HasInitializer { get; }
+        public string DefaultValueJson { get; }
 
-        public SyncFieldInfo(
+        public FixedNativeFieldInfo(
             string name,
             string typeName,
             string? enumTypeName = null,
             string? assetRefTypeName = null,
             string? refComponentTypeName = null,
             bool isEnum = false,
-            bool useAccessor = false)
+            bool useAccessor = false,
+            bool hasInitializer = false,
+            string defaultValueJson = "null",
+            IReadOnlyList<string>? memberPath = null)
         {
             Name = name;
+            MemberPath = memberPath ?? new[] { name };
             TypeName = typeName;
             EnumTypeName = enumTypeName;
             AssetRefTypeName = assetRefTypeName;
             RefComponentTypeName = refComponentTypeName;
             IsEnum = isEnum;
             UseAccessor = useAccessor;
+            HasInitializer = hasInitializer;
+            DefaultValueJson = defaultValueJson;
         }
     }
 
     internal sealed class SerializableFieldInfo
     {
         public string Name { get; }
+        public IReadOnlyList<string> MemberPath { get; private set; }
         public string TypeName { get; }
         public string Category { get; }
         public string? ElementTypeName { get; }
@@ -4682,6 +7383,9 @@ namespace Acacia.SourceGenerator
         public string? KeyEnumUnderlyingType { get; }
         public string? ValueEnumUnderlyingType { get; }
         public IReadOnlyList<string> EnumVariants { get; }
+        public IReadOnlyList<string> ElementEnumVariants { get; }
+        public IReadOnlyList<string> KeyEnumVariants { get; }
+        public IReadOnlyList<string> ValueEnumVariants { get; }
         /// <summary>
         /// For [Serializable] types, the recursively classified sub-fields.
         /// Null for non-serializable categories.
@@ -4697,7 +7401,14 @@ namespace Acacia.SourceGenerator
         public List<FieldAttributeData> Attributes { get; }
         public string? AssetTypeName { get; }
         public string? AssetTypeDisplayName { get; }
+        public string? ComponentTypeDescriptorKey { get; }
+        public string? ElementComponentTypeDescriptorKey { get; }
+        public string? ValueComponentTypeDescriptorKey { get; }
         public bool UseAccessor { get; }
+        public bool HasInitializer { get; private set; }
+        public string? DefaultValueJson { get; private set; }
+        public string? DescriptorDefaultValueJson { get; private set; }
+        public bool IsNativeBacked { get; private set; }
 
         public SerializableFieldInfo(string name, string typeName, string category,
             string? elementTypeName = null, string? elementCategory = null,
@@ -4708,6 +7419,9 @@ namespace Acacia.SourceGenerator
             string? keyEnumUnderlyingType = null,
             string? valueEnumUnderlyingType = null,
             List<string>? enumVariants = null,
+            List<string>? elementEnumVariants = null,
+            List<string>? keyEnumVariants = null,
+            List<string>? valueEnumVariants = null,
             List<SerializableFieldInfo>? subFields = null,
             List<SerializableFieldInfo>? elementSubFields = null,
             List<SerializableFieldInfo>? keySubFields = null,
@@ -4715,9 +7429,14 @@ namespace Acacia.SourceGenerator
             List<FieldAttributeData>? attributes = null,
             string? assetTypeName = null,
             string? assetTypeDisplayName = null,
-            bool useAccessor = false)
+            string? componentTypeDescriptorKey = null,
+            string? elementComponentTypeDescriptorKey = null,
+            string? valueComponentTypeDescriptorKey = null,
+            bool useAccessor = false,
+            IReadOnlyList<string>? memberPath = null)
         {
             Name = name;
+            MemberPath = memberPath ?? new[] { name };
             TypeName = typeName;
             Category = category;
             ElementTypeName = elementTypeName;
@@ -4731,6 +7450,9 @@ namespace Acacia.SourceGenerator
             KeyEnumUnderlyingType = keyEnumUnderlyingType;
             ValueEnumUnderlyingType = valueEnumUnderlyingType;
             EnumVariants = enumVariants ?? new List<string>();
+            ElementEnumVariants = elementEnumVariants ?? new List<string>();
+            KeyEnumVariants = keyEnumVariants ?? new List<string>();
+            ValueEnumVariants = valueEnumVariants ?? new List<string>();
             SubFields = subFields;
             ElementSubFields = elementSubFields;
             KeySubFields = keySubFields;
@@ -4738,7 +7460,50 @@ namespace Acacia.SourceGenerator
             Attributes = attributes ?? new List<FieldAttributeData>();
             AssetTypeName = assetTypeName;
             AssetTypeDisplayName = assetTypeDisplayName;
+            ComponentTypeDescriptorKey = componentTypeDescriptorKey;
+            ElementComponentTypeDescriptorKey = elementComponentTypeDescriptorKey;
+            ValueComponentTypeDescriptorKey = valueComponentTypeDescriptorKey;
             UseAccessor = useAccessor;
+        }
+
+        public void SetDefaultValue(
+            bool hasInitializer,
+            string defaultValueJson,
+            string? descriptorDefaultValueJson)
+        {
+            HasInitializer = hasInitializer;
+            DefaultValueJson = defaultValueJson;
+            DescriptorDefaultValueJson = descriptorDefaultValueJson;
+        }
+
+        public void SetNativeBacked(bool isNativeBacked)
+        {
+            IsNativeBacked = isNativeBacked;
+        }
+
+        public void SetMemberPath(IReadOnlyList<string> memberPath)
+        {
+            MemberPath = memberPath;
+        }
+    }
+
+    internal sealed class AggregateFieldInfo
+    {
+        public string Name { get; }
+        public IReadOnlyList<string> MemberPath { get; }
+        public string TypeName { get; }
+        public bool IsValueType { get; }
+
+        public AggregateFieldInfo(
+            string name,
+            IReadOnlyList<string> memberPath,
+            string typeName,
+            bool isValueType)
+        {
+            Name = name;
+            MemberPath = memberPath;
+            TypeName = typeName;
+            IsValueType = isValueType;
         }
     }
 
@@ -4751,16 +7516,17 @@ namespace Acacia.SourceGenerator
         public byte CallbackMask { get; }
         public int ExecutionOrder { get; }
         public string Dimension { get; }
-        public List<SyncFieldInfo> SyncFields { get; }
+        public List<FixedNativeFieldInfo> FixedNativeFields { get; }
         public List<SerializableFieldInfo> DynamicFields { get; }
         public List<SerializableFieldInfo> SerializableFields { get; }
+        public List<AggregateFieldInfo> AggregateFields { get; }
         public Location? Location { get; }
         public List<ulong> RequiredComponentTypeIds { get; }
         public List<string> RequiredComponentNames { get; }
         public bool DisallowMultiple { get; }
         public bool IsPartial { get; }
 
-        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, byte callbackMask, int executionOrder, string dimension, List<SyncFieldInfo> syncFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, bool isPartial, Location? location = null, List<ulong>? requiredComponentTypeIds = null, List<string>? requiredComponentNames = null, bool disallowMultiple = false)
+        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, byte callbackMask, int executionOrder, string dimension, List<FixedNativeFieldInfo> fixedNativeFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, List<AggregateFieldInfo> aggregateFields, bool isPartial, Location? location = null, List<ulong>? requiredComponentTypeIds = null, List<string>? requiredComponentNames = null, bool disallowMultiple = false)
         {
             FullyQualifiedName = fullyQualifiedName;
             CodeQualifiedName = codeQualifiedName;
@@ -4769,9 +7535,10 @@ namespace Acacia.SourceGenerator
             CallbackMask = callbackMask;
             ExecutionOrder = executionOrder;
             Dimension = dimension;
-            SyncFields = syncFields;
+            FixedNativeFields = fixedNativeFields;
             DynamicFields = dynamicFields;
             SerializableFields = serializableFields;
+            AggregateFields = aggregateFields;
             Location = location;
             RequiredComponentTypeIds = requiredComponentTypeIds ?? new List<ulong>();
             RequiredComponentNames = requiredComponentNames ?? new List<string>();
@@ -4841,20 +7608,20 @@ namespace Acacia.SourceGenerator
         public override int GetHashCode() => InterfaceName.GetHashCode() ^ RequiredBase.GetHashCode();
     }
 
-    internal sealed class SyncFieldViolation : IEquatable<SyncFieldViolation>
+    internal sealed class NativeFieldViolation : IEquatable<NativeFieldViolation>
     {
         public string ClassName { get; }
-        public List<SyncFieldViolationEntry> Fields { get; }
+        public List<NativeFieldViolationEntry> Fields { get; }
         public Location Location { get; }
 
-        public SyncFieldViolation(string className, List<SyncFieldViolationEntry> fields, Location location)
+        public NativeFieldViolation(string className, List<NativeFieldViolationEntry> fields, Location location)
         {
             ClassName = className;
             Fields = fields;
             Location = location;
         }
 
-        public bool Equals(SyncFieldViolation? other)
+        public bool Equals(NativeFieldViolation? other)
         {
             if (other is null) return false;
             if (ReferenceEquals(this, other)) return true;
@@ -4867,7 +7634,7 @@ namespace Acacia.SourceGenerator
             return true;
         }
 
-        public override bool Equals(object? obj) => Equals(obj as SyncFieldViolation);
+        public override bool Equals(object? obj) => Equals(obj as NativeFieldViolation);
 
         public override int GetHashCode()
         {
@@ -4880,24 +7647,24 @@ namespace Acacia.SourceGenerator
         }
     }
 
-    internal sealed class SyncFieldViolationEntry : IEquatable<SyncFieldViolationEntry>
+    internal sealed class NativeFieldViolationEntry : IEquatable<NativeFieldViolationEntry>
     {
         public string FieldName { get; }
         public string TypeName { get; }
 
-        public SyncFieldViolationEntry(string fieldName, string typeName)
+        public NativeFieldViolationEntry(string fieldName, string typeName)
         {
             FieldName = fieldName;
             TypeName = typeName;
         }
 
-        public bool Equals(SyncFieldViolationEntry? other)
+        public bool Equals(NativeFieldViolationEntry? other)
         {
             if (other is null) return false;
             return FieldName == other.FieldName && TypeName == other.TypeName;
         }
 
-        public override bool Equals(object? obj) => Equals(obj as SyncFieldViolationEntry);
+        public override bool Equals(object? obj) => Equals(obj as NativeFieldViolationEntry);
 
         public override int GetHashCode() => FieldName.GetHashCode() ^ TypeName.GetHashCode();
     }
@@ -4962,6 +7729,268 @@ namespace Acacia.SourceGenerator
         public override bool Equals(object? obj) => Equals(obj as UnsupportedScriptShapeViolation);
 
         public override int GetHashCode() => ClassName.GetHashCode();
+    }
+
+    internal readonly struct FieldDefaultInfo
+    {
+        public bool HasInitializer { get; }
+        public string DefaultValueJson { get; }
+        public string? DescriptorDefaultValueJson { get; }
+
+        public FieldDefaultInfo(
+            bool hasInitializer,
+            string defaultValueJson,
+            string? descriptorDefaultValueJson)
+        {
+            HasInitializer = hasInitializer;
+            DefaultValueJson = defaultValueJson;
+            DescriptorDefaultValueJson = descriptorDefaultValueJson;
+        }
+    }
+
+    internal sealed class AggregateLeafInfo
+    {
+        public IReadOnlyList<string> RelativePath { get; }
+        public IFieldSymbol Field { get; }
+        public SerializableFieldInfo FieldInfo { get; }
+
+        public AggregateLeafInfo(
+            IReadOnlyList<string> relativePath,
+            IFieldSymbol field,
+            SerializableFieldInfo fieldInfo)
+        {
+            RelativePath = relativePath;
+            Field = field;
+            FieldInfo = fieldInfo;
+        }
+    }
+
+    internal sealed class ConstructorFieldWriteViolation : IEquatable<ConstructorFieldWriteViolation>
+    {
+        public string ClassName { get; }
+        public List<ConstructorFieldWriteSite> Sites { get; }
+
+        public ConstructorFieldWriteViolation(
+            string className,
+            List<ConstructorFieldWriteSite> sites)
+        {
+            ClassName = className;
+            Sites = sites;
+        }
+
+        public bool Equals(ConstructorFieldWriteViolation? other)
+        {
+            if (other is null) return false;
+            if (ReferenceEquals(this, other)) return true;
+            if (ClassName != other.ClassName || Sites.Count != other.Sites.Count) return false;
+            for (int i = 0; i < Sites.Count; i++)
+            {
+                if (!Sites[i].Equals(other.Sites[i])) return false;
+            }
+            return true;
+        }
+
+        public override bool Equals(object? obj) => Equals(obj as ConstructorFieldWriteViolation);
+
+        public override int GetHashCode()
+        {
+            int hash = ClassName.GetHashCode();
+            foreach (ConstructorFieldWriteSite site in Sites)
+                hash = hash * 31 + site.GetHashCode();
+            return hash;
+        }
+    }
+
+    internal sealed class ConstructorFieldWriteSite : IEquatable<ConstructorFieldWriteSite>
+    {
+        public string FieldName { get; }
+        public Location Location { get; }
+
+        public ConstructorFieldWriteSite(string fieldName, Location location)
+        {
+            FieldName = fieldName;
+            Location = location;
+        }
+
+        public bool Equals(ConstructorFieldWriteSite? other)
+        {
+            if (other is null) return false;
+            return FieldName == other.FieldName &&
+                Location.SourceSpan.Equals(other.Location.SourceSpan) &&
+                string.Equals(
+                    Location.SourceTree?.FilePath,
+                    other.Location.SourceTree?.FilePath,
+                    StringComparison.Ordinal);
+        }
+
+        public override bool Equals(object? obj) => Equals(obj as ConstructorFieldWriteSite);
+
+        public override int GetHashCode()
+        {
+            int hash = FieldName.GetHashCode();
+            hash = hash * 31 + Location.SourceSpan.GetHashCode();
+            hash = hash * 31 + (Location.SourceTree?.FilePath.GetHashCode() ?? 0);
+            return hash;
+        }
+    }
+
+    internal sealed class NativeCollectionInitializerViolation : IEquatable<NativeCollectionInitializerViolation>
+    {
+        public string ClassName { get; }
+        public List<NativeCollectionInitializerSite> Sites { get; }
+
+        public NativeCollectionInitializerViolation(
+            string className,
+            List<NativeCollectionInitializerSite> sites)
+        {
+            ClassName = className;
+            Sites = sites;
+        }
+
+        public bool Equals(NativeCollectionInitializerViolation? other)
+        {
+            if (other is null) return false;
+            if (ReferenceEquals(this, other)) return true;
+            if (ClassName != other.ClassName || Sites.Count != other.Sites.Count) return false;
+            for (int i = 0; i < Sites.Count; i++)
+            {
+                if (!Sites[i].Equals(other.Sites[i])) return false;
+            }
+            return true;
+        }
+
+        public override bool Equals(object? obj) => Equals(obj as NativeCollectionInitializerViolation);
+
+        public override int GetHashCode()
+        {
+            int hash = ClassName.GetHashCode();
+            foreach (NativeCollectionInitializerSite site in Sites)
+                hash = hash * 31 + site.GetHashCode();
+            return hash;
+        }
+    }
+
+    internal sealed class NativeCollectionInitializerSite : IEquatable<NativeCollectionInitializerSite>
+    {
+        public string FieldName { get; }
+        public Location Location { get; }
+
+        public NativeCollectionInitializerSite(string fieldName, Location location)
+        {
+            FieldName = fieldName;
+            Location = location;
+        }
+
+        public bool Equals(NativeCollectionInitializerSite? other)
+        {
+            if (other is null) return false;
+            return FieldName == other.FieldName &&
+                Location.SourceSpan.Equals(other.Location.SourceSpan) &&
+                string.Equals(
+                    Location.SourceTree?.FilePath,
+                    other.Location.SourceTree?.FilePath,
+                    StringComparison.Ordinal);
+        }
+
+        public override bool Equals(object? obj) => Equals(obj as NativeCollectionInitializerSite);
+
+        public override int GetHashCode()
+        {
+            int hash = FieldName.GetHashCode();
+            hash = hash * 31 + Location.SourceSpan.GetHashCode();
+            hash = hash * 31 + (Location.SourceTree?.FilePath.GetHashCode() ?? 0);
+            return hash;
+        }
+    }
+
+    internal sealed class AggregateRoleInfo
+    {
+        public string Name { get; }
+        public INamedTypeSymbol Type { get; }
+
+        public AggregateRoleInfo(string name, INamedTypeSymbol type)
+        {
+            Name = name;
+            Type = type;
+        }
+    }
+
+    internal sealed class NativeAggregateViolation : IEquatable<NativeAggregateViolation>
+    {
+        public string ClassName { get; }
+        public List<NativeAggregateViolationSite> Sites { get; }
+
+        public NativeAggregateViolation(string className, List<NativeAggregateViolationSite> sites)
+        {
+            ClassName = className;
+            Sites = sites;
+        }
+
+        public bool Equals(NativeAggregateViolation? other)
+        {
+            if (other is null) return false;
+            if (ReferenceEquals(this, other)) return true;
+            if (ClassName != other.ClassName || Sites.Count != other.Sites.Count) return false;
+            for (int i = 0; i < Sites.Count; i++)
+            {
+                if (!Sites[i].Equals(other.Sites[i])) return false;
+            }
+            return true;
+        }
+
+        public override bool Equals(object? obj) => Equals(obj as NativeAggregateViolation);
+
+        public override int GetHashCode()
+        {
+            int hash = ClassName.GetHashCode();
+            foreach (NativeAggregateViolationSite site in Sites)
+                hash = hash * 31 + site.GetHashCode();
+            return hash;
+        }
+    }
+
+    internal sealed class NativeAggregateViolationSite : IEquatable<NativeAggregateViolationSite>
+    {
+        public string AggregatePath { get; }
+        public string Message { get; }
+        public bool IsInitializer { get; }
+        public Location Location { get; }
+
+        public NativeAggregateViolationSite(
+            string aggregatePath,
+            string message,
+            bool isInitializer,
+            Location location)
+        {
+            AggregatePath = aggregatePath;
+            Message = message;
+            IsInitializer = isInitializer;
+            Location = location;
+        }
+
+        public bool Equals(NativeAggregateViolationSite? other)
+        {
+            if (other is null) return false;
+            return AggregatePath == other.AggregatePath &&
+                Message == other.Message &&
+                IsInitializer == other.IsInitializer &&
+                Location.SourceSpan.Equals(other.Location.SourceSpan) &&
+                string.Equals(
+                    Location.SourceTree?.FilePath,
+                    other.Location.SourceTree?.FilePath,
+                    StringComparison.Ordinal);
+        }
+
+        public override bool Equals(object? obj) => Equals(obj as NativeAggregateViolationSite);
+
+        public override int GetHashCode()
+        {
+            int hash = AggregatePath.GetHashCode();
+            hash = hash * 31 + Message.GetHashCode();
+            hash = hash * 31 + IsInitializer.GetHashCode();
+            hash = hash * 31 + Location.SourceSpan.GetHashCode();
+            return hash;
+        }
     }
 
     internal sealed class SerializableTypeInfo

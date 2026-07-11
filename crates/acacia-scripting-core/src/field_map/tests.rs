@@ -4,11 +4,12 @@ use super::container::MAGIC;
 use super::dynamic_field::{dictionary_row, is_null_toml_value, null_toml_value};
 use super::{
     blob_to_toml, dynamic_binary_to_toml, dynamic_toml_to_binary, load_field_map, parse_field_map,
-    toml_to_blob, try_apply_toml_to_blob, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
-    FieldBlobEntry, FieldEntry, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32,
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
-    DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
-    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
+    remap_dynamic_node_refs, toml_to_blob, try_apply_toml_to_blob, validate_dynamic_field_payload,
+    validate_dynamic_role_payload, AggregateLeaf, DynamicFieldDefault, DynamicFieldEntry,
+    DynamicFieldKind, FieldBlobEntry, FieldEntry, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL,
+    DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I32, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION,
+    DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
+    DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
 };
 
 fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
@@ -40,6 +41,9 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             let name_bytes = field.name.as_bytes();
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
             data.extend_from_slice(name_bytes);
+            write_layout(&mut data, &field.element_layout);
+            write_layout(&mut data, &field.key_layout);
+            write_layout(&mut data, &field.value_layout);
         }
 
         let mut defaults = serde_json::Map::new();
@@ -107,6 +111,9 @@ fn build_single_dynamic_field_map(
     data.push(field.value_tag);
     data.extend_from_slice(&(field.name.len() as u16).to_le_bytes());
     data.extend_from_slice(field.name.as_bytes());
+    write_layout(&mut data, &field.element_layout);
+    write_layout(&mut data, &field.key_layout);
+    write_layout(&mut data, &field.value_layout);
 
     let mut defaults = serde_json::Map::new();
     defaults.insert(field.name.clone(), default);
@@ -114,6 +121,15 @@ fn build_single_dynamic_field_map(
     data.extend_from_slice(&(defaults.len() as u32).to_le_bytes());
     data.extend_from_slice(&defaults);
     data
+}
+
+fn write_layout(data: &mut Vec<u8>, layout: &[AggregateLeaf]) {
+    data.extend_from_slice(&(layout.len() as u16).to_le_bytes());
+    for leaf in layout {
+        data.push(leaf.tag);
+        data.extend_from_slice(&(leaf.path.len() as u16).to_le_bytes());
+        data.extend_from_slice(leaf.path.as_bytes());
+    }
 }
 
 #[test]
@@ -163,6 +179,9 @@ fn parse_dynamic_fields() {
         fields: Vec::new(),
         dynamic_fields: vec![
             DynamicFieldEntry {
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
                 kind: DynamicFieldKind::Scalar,
                 element_tag: 0,
                 key_tag: 0,
@@ -170,6 +189,9 @@ fn parse_dynamic_fields() {
                 name: "LabelEmpty".to_owned(),
             },
             DynamicFieldEntry {
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
                 kind: DynamicFieldKind::Scalar,
                 element_tag: 0,
                 key_tag: 0,
@@ -177,6 +199,9 @@ fn parse_dynamic_fields() {
                 name: "LabelNull".to_owned(),
             },
             DynamicFieldEntry {
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
                 kind: DynamicFieldKind::List,
                 element_tag: DYNAMIC_TAG_I32,
                 key_tag: 0,
@@ -184,6 +209,9 @@ fn parse_dynamic_fields() {
                 name: "ScoresEmpty".to_owned(),
             },
             DynamicFieldEntry {
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
                 kind: DynamicFieldKind::List,
                 element_tag: DYNAMIC_TAG_I32,
                 key_tag: 0,
@@ -217,11 +245,8 @@ fn parse_dynamic_fields() {
 }
 
 #[test]
-fn field_map_v3_parses_math_collection_declaration_defaults() {
-    assert_eq!(
-        VERSION, 3,
-        "math element tags do not change the record layout"
-    );
+fn field_map_v4_parses_math_collection_declaration_defaults() {
+    assert_eq!(VERSION, 4);
     let mut default = 1i32.to_le_bytes().to_vec();
     for component in [1.25f32, -2.5, 3.75] {
         default.extend_from_slice(&component.to_le_bytes());
@@ -232,6 +257,9 @@ fn field_map_v3_parses_math_collection_declaration_defaults() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::List,
             element_tag: DYNAMIC_TAG_VECTOR3,
             key_tag: 0,
@@ -257,6 +285,9 @@ fn field_map_rejects_malformed_math_collection_declaration_defaults() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::List,
             element_tag: DYNAMIC_TAG_VECTOR3,
             key_tag: 0,
@@ -286,6 +317,9 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
     let cases = [
         (
             DynamicFieldEntry {
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
                 kind: DynamicFieldKind::Scalar,
                 element_tag: 0,
                 key_tag: 0,
@@ -293,10 +327,13 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
                 name: "Scalar".to_owned(),
             },
             serde_json::Value::Null,
-            "unsupported value tag 23",
+            "unsupported tag 23",
         ),
         (
             DynamicFieldEntry {
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
                 kind: DynamicFieldKind::Array,
                 element_tag: UNSUPPORTED_TAG,
                 key_tag: 0,
@@ -304,10 +341,13 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
                 name: "Array".to_owned(),
             },
             serde_json::Value::Null,
-            "unsupported element tag 23",
+            "unsupported tag 23",
         ),
         (
             DynamicFieldEntry {
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
                 kind: DynamicFieldKind::List,
                 element_tag: UNSUPPORTED_TAG,
                 key_tag: 0,
@@ -315,10 +355,13 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
                 name: "List".to_owned(),
             },
             serde_json::json!([]),
-            "unsupported element tag 23",
+            "unsupported tag 23",
         ),
         (
             DynamicFieldEntry {
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
                 kind: DynamicFieldKind::Dictionary,
                 element_tag: 0,
                 key_tag: UNSUPPORTED_TAG,
@@ -330,6 +373,9 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
         ),
         (
             DynamicFieldEntry {
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
                 kind: DynamicFieldKind::Dictionary,
                 element_tag: 0,
                 key_tag: DYNAMIC_TAG_I32,
@@ -337,10 +383,13 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
                 name: "DictionaryValue".to_owned(),
             },
             serde_json::json!([]),
-            "unsupported value tag 23",
+            "unsupported tag 23",
         ),
         (
             DynamicFieldEntry {
+                element_layout: Vec::new(),
+                key_layout: Vec::new(),
+                value_layout: Vec::new(),
                 kind: DynamicFieldKind::Set,
                 element_tag: UNSUPPORTED_TAG,
                 key_tag: 0,
@@ -348,7 +397,7 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
                 name: "Set".to_owned(),
             },
             serde_json::Value::Null,
-            "unsupported element tag 23",
+            "unsupported tag 23",
         ),
     ];
 
@@ -366,6 +415,9 @@ fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
 fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
     let cases = [
         DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::Scalar,
             element_tag: DYNAMIC_TAG_I32,
             key_tag: DYNAMIC_TAG_I32,
@@ -373,6 +425,9 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             name: "Scalar".to_owned(),
         },
         DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::Array,
             element_tag: DYNAMIC_TAG_VECTOR2,
             key_tag: DYNAMIC_TAG_I32,
@@ -380,6 +435,9 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             name: "Array".to_owned(),
         },
         DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::List,
             element_tag: DYNAMIC_TAG_VECTOR3,
             key_tag: DYNAMIC_TAG_I32,
@@ -387,6 +445,9 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             name: "List".to_owned(),
         },
         DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::Dictionary,
             element_tag: DYNAMIC_TAG_I32,
             key_tag: DYNAMIC_TAG_VECTOR2,
@@ -394,6 +455,9 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
             name: "Dictionary".to_owned(),
         },
         DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::Set,
             element_tag: DYNAMIC_TAG_VECTOR4,
             key_tag: DYNAMIC_TAG_I32,
@@ -420,6 +484,9 @@ fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
 fn field_map_rejects_reference_tags_as_dictionary_keys() {
     for key_tag in [FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF] {
         let field = DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::Dictionary,
             element_tag: 0,
             key_tag,
@@ -445,6 +512,9 @@ fn parse_seeds_native_dictionary_defaults() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::Dictionary,
             element_tag: 0,
             key_tag: DYNAMIC_TAG_STRING,
@@ -470,6 +540,9 @@ fn parse_accepts_ordered_pair_defaults_for_string_key_dictionaries() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::Dictionary,
             element_tag: 0,
             key_tag: DYNAMIC_TAG_STRING,
@@ -506,6 +579,9 @@ fn parse_rejects_json_object_dictionary_declaration_defaults() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::Dictionary,
             element_tag: 0,
             key_tag: DYNAMIC_TAG_STRING,
@@ -530,8 +606,8 @@ fn parse_rejects_json_object_dictionary_declaration_defaults() {
 }
 
 #[test]
-fn field_map_v3_parses_set_kind_and_declaration_default() {
-    assert_eq!(VERSION, 3, "adding Set must not bump the v3 record layout");
+fn field_map_v4_parses_set_kind_and_declaration_default() {
+    assert_eq!(VERSION, 4);
     let mut default = 1i32.to_le_bytes().to_vec();
     default.extend_from_slice(&7i32.to_le_bytes());
     let entry = FieldBlobEntry {
@@ -540,6 +616,9 @@ fn field_map_v3_parses_set_kind_and_declaration_default() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::Set,
             element_tag: DYNAMIC_TAG_I32,
             key_tag: 0,
@@ -565,6 +644,9 @@ fn parse_does_not_seed_unwoven_dynamic_scalar_defaults() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::Scalar,
             element_tag: 0,
             key_tag: 0,
@@ -639,6 +721,9 @@ fn parse_accepts_csharp_round_trip_text_for_f32_max() {
 #[test]
 fn parse_accepts_csharp_round_trip_text_for_dynamic_f32_max() {
     let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Array,
         element_tag: super::DYNAMIC_TAG_F32,
         key_tag: 0,
@@ -673,6 +758,9 @@ fn parse_accepts_csharp_round_trip_text_for_dynamic_f32_max() {
 #[test]
 fn parse_rejects_out_of_range_dynamic_float_default() {
     let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Array,
         element_tag: super::DYNAMIC_TAG_F32,
         key_tag: 0,
@@ -701,6 +789,9 @@ fn parse_rejects_out_of_range_dynamic_float_default() {
 #[test]
 fn parse_rejects_invalid_dynamic_reference_default() {
     let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::List,
         element_tag: FIELD_TAG_NODE_REF,
         key_tag: 0,
@@ -772,12 +863,48 @@ fn bad_magic_returns_error() {
 
 #[test]
 fn unsupported_version_returns_error() {
-    let mut data = Vec::new();
-    data.extend_from_slice(MAGIC);
-    data.extend_from_slice(&99u16.to_le_bytes());
-    data.extend_from_slice(&0u16.to_le_bytes());
-    let result = parse_field_map(&data);
-    assert!(result.is_err());
+    for version in [3u16, 99] {
+        let mut data = Vec::new();
+        data.extend_from_slice(MAGIC);
+        data.extend_from_slice(&version.to_le_bytes());
+        data.extend_from_slice(&0u16.to_le_bytes());
+        let error = parse_field_map(&data).unwrap_err();
+        assert!(error
+            .to_string()
+            .contains(&format!("unsupported field_map version: {version}")));
+    }
+}
+
+#[test]
+fn field_map_v4_rejects_truncated_layouts_and_trailing_bytes() {
+    let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+        kind: DynamicFieldKind::List,
+        element_tag: DYNAMIC_TAG_I32,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Values".to_owned(),
+    };
+    let mut truncated = build_single_dynamic_field_map(&field, serde_json::json!([]));
+    let layout_start = 34 + field.name.len();
+    truncated.truncate(layout_start);
+    truncated.extend_from_slice(&1u16.to_le_bytes());
+    truncated.push(DYNAMIC_TAG_I32);
+    truncated.extend_from_slice(&5u16.to_le_bytes());
+    truncated.extend_from_slice(b"ab");
+    assert_eq!(
+        parse_field_map(&truncated).unwrap_err().kind(),
+        std::io::ErrorKind::UnexpectedEof
+    );
+
+    let mut trailing = build_field_map_bin(&[]);
+    trailing.push(0);
+    assert!(parse_field_map(&trailing)
+        .unwrap_err()
+        .to_string()
+        .contains("trailing bytes"));
 }
 
 #[test]
@@ -1083,6 +1210,9 @@ fn u64_values_above_i64_max_round_trip_as_toml_strings() {
 #[test]
 fn dynamic_binary_toml_round_trip() {
     let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::List,
         element_tag: DYNAMIC_TAG_STRING,
         key_tag: 0,
@@ -1120,6 +1250,9 @@ fn dynamic_math_collections_round_trip_exact_nested_vectors() {
         (DYNAMIC_TAG_QUATERNION, vector(&[0.1, 0.2, 0.3, 0.9]), 16),
     ] {
         let field = DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::List,
             element_tag: tag,
             key_tag: 0,
@@ -1136,6 +1269,9 @@ fn dynamic_math_collections_round_trip_exact_nested_vectors() {
 #[test]
 fn dynamic_math_values_require_exact_component_counts_and_payload_widths() {
     let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::List,
         element_tag: DYNAMIC_TAG_VECTOR3,
         key_tag: 0,
@@ -1158,6 +1294,9 @@ fn vector_dictionary_and_set_normalization_match_managed_equality() {
     let vector =
         |x: f64, y: f64| toml::Value::Array(vec![toml::Value::Float(x), toml::Value::Float(y)]);
     let dictionary = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
         key_tag: DYNAMIC_TAG_VECTOR2,
@@ -1182,6 +1321,9 @@ fn vector_dictionary_and_set_normalization_match_managed_equality() {
     );
 
     let set = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Set,
         element_tag: DYNAMIC_TAG_QUATERNION,
         key_tag: 0,
@@ -1209,6 +1351,9 @@ fn vector_dictionary_and_set_normalization_match_managed_equality() {
 #[test]
 fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
     let string_field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
         key_tag: DYNAMIC_TAG_STRING,
@@ -1227,6 +1372,9 @@ fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
     assert_eq!(dynamic_binary_to_toml(&bytes, &string_field), Some(rows));
 
     let integer_field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
         key_tag: DYNAMIC_TAG_I32,
@@ -1259,6 +1407,9 @@ fn dictionary_wire_uses_ordered_row_tables_for_every_key_type() {
 #[test]
 fn string_dictionary_null_marker_key_round_trips_without_becoming_null() {
     let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
         key_tag: DYNAMIC_TAG_STRING,
@@ -1291,6 +1442,9 @@ fn string_dictionary_null_marker_key_round_trips_without_becoming_null() {
 #[test]
 fn dictionary_duplicate_keys_keep_first_position_and_last_value() {
     let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
         key_tag: DYNAMIC_TAG_F32,
@@ -1322,6 +1476,9 @@ fn dictionary_duplicate_keys_keep_first_position_and_last_value() {
 #[test]
 fn hash_set_null_empty_values_strings_and_references_round_trip() {
     let integer_field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Set,
         element_tag: DYNAMIC_TAG_I32,
         key_tag: 0,
@@ -1340,6 +1497,9 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
     ));
 
     let string_field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Set,
         element_tag: DYNAMIC_TAG_STRING,
         key_tag: 0,
@@ -1355,6 +1515,9 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
     assert_eq!(dynamic_binary_to_toml(&bytes, &string_field), Some(strings));
 
     let reference_field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Set,
         element_tag: FIELD_TAG_NODE_REF,
         key_tag: 0,
@@ -1381,6 +1544,9 @@ fn hash_set_null_empty_values_strings_and_references_round_trip() {
 #[test]
 fn collection_toml_rejects_invalid_references_and_multichar_chars() {
     let reference_set = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Set,
         element_tag: FIELD_TAG_NODE_REF,
         key_tag: 0,
@@ -1396,6 +1562,9 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
     );
 
     let reference_dictionary = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
         key_tag: DYNAMIC_TAG_STRING,
@@ -1412,6 +1581,9 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
     );
 
     let char_set = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Set,
         element_tag: DYNAMIC_TAG_CHAR,
         key_tag: 0,
@@ -1430,6 +1602,9 @@ fn collection_toml_rejects_invalid_references_and_multichar_chars() {
 #[test]
 fn hash_set_duplicate_float_values_normalize_with_managed_equality() {
     let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Set,
         element_tag: DYNAMIC_TAG_F32,
         key_tag: 0,
@@ -1457,6 +1632,9 @@ fn hash_set_duplicate_float_values_normalize_with_managed_equality() {
 #[test]
 fn dictionary_and_set_decoders_reject_malformed_payloads() {
     let dictionary = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
         key_tag: DYNAMIC_TAG_I32,
@@ -1464,6 +1642,9 @@ fn dictionary_and_set_decoders_reject_malformed_payloads() {
         name: "Lookup".to_owned(),
     };
     let set = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Set,
         element_tag: DYNAMIC_TAG_STRING,
         key_tag: 0,
@@ -1491,6 +1672,9 @@ fn dictionary_and_set_decoders_reject_malformed_payloads() {
 #[test]
 fn dynamic_null_round_trip_uses_explicit_marker() {
     let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::List,
         element_tag: DYNAMIC_TAG_STRING,
         key_tag: 0,
@@ -1515,6 +1699,9 @@ fn dynamic_scalar_string_wire_format_is_length_prefixed_utf8() {
     // stamp but leaves this serialized format unchanged, so existing .node files
     // still load.
     let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Scalar,
         element_tag: 0,
         key_tag: 0,
@@ -1556,6 +1743,9 @@ fn dynamic_int_array_wire_format_is_unchanged_and_additive() {
     // files — still serializes to the exact same `[i32 count][i32 elem]…` bytes.
     // This byte-pins that existing arrays load unchanged after the cutover.
     let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Array,
         element_tag: DYNAMIC_TAG_I32,
         key_tag: 0,
@@ -1582,6 +1772,9 @@ fn dynamic_node_ref_array_round_trips_as_uuid_strings() {
     // this shape via FIELD_TAG_ASSET_REF.
     for element_tag in [FIELD_TAG_NODE_REF, FIELD_TAG_ASSET_REF] {
         let field = DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout: Vec::new(),
             kind: DynamicFieldKind::Array,
             element_tag,
             key_tag: 0,
@@ -1612,6 +1805,9 @@ fn dynamic_node_ref_array_round_trips_as_uuid_strings() {
 #[test]
 fn dynamic_u64_values_above_i64_max_round_trip_as_toml_strings() {
     let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
         kind: DynamicFieldKind::Scalar,
         element_tag: 0,
         key_tag: 0,
@@ -1672,4 +1868,451 @@ fn field_map_module_is_split() {
     assert!(!parent.contains("pub fn parse_field_map"));
     assert!(!parent.contains("pub fn blob_to_toml"));
     assert!(!parent.contains("struct FieldMapResource"));
+}
+
+fn aggregate_layout() -> Vec<AggregateLeaf> {
+    vec![
+        AggregateLeaf {
+            path: "Number".to_owned(),
+            tag: DYNAMIC_TAG_I32,
+        },
+        AggregateLeaf {
+            path: "Nested.Weight".to_owned(),
+            tag: DYNAMIC_TAG_F32,
+        },
+        AggregateLeaf {
+            path: "Nested.Target".to_owned(),
+            tag: FIELD_TAG_NODE_REF,
+        },
+        AggregateLeaf {
+            path: "Label".to_owned(),
+            tag: DYNAMIC_TAG_STRING,
+        },
+    ]
+}
+
+fn aggregate_value(number: i64, weight: f64, target: &str, label: &str) -> toml::Value {
+    toml::Value::Table(toml::Table::from_iter([
+        ("Number".to_owned(), toml::Value::Integer(number)),
+        ("Nested.Weight".to_owned(), toml::Value::Float(weight)),
+        (
+            "Nested.Target".to_owned(),
+            toml::Value::String(target.to_owned()),
+        ),
+        ("Label".to_owned(), toml::Value::String(label.to_owned())),
+    ]))
+}
+
+#[test]
+fn field_map_v4_round_trips_aggregate_role_layouts_and_defaults() {
+    let target = "12345678-1234-5678-9abc-def012345678";
+    let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: vec![AggregateLeaf {
+            path: "Code".to_owned(),
+            tag: DYNAMIC_TAG_I32,
+        }],
+        value_layout: aggregate_layout(),
+        kind: DynamicFieldKind::Dictionary,
+        element_tag: 0,
+        key_tag: DYNAMIC_TAG_AGGREGATE,
+        value_tag: DYNAMIC_TAG_AGGREGATE,
+        name: "Lookup".to_owned(),
+    };
+    let defaults = serde_json::json!([[
+        {"Code": 7},
+        {
+            "Number": 9,
+            "Nested.Weight": -0.0,
+            "Nested.Target": target,
+            "Label": "ready"
+        }
+    ]]);
+
+    let parsed = parse_field_map(&build_single_dynamic_field_map(&field, defaults)).unwrap();
+    assert_eq!(parsed[0].dynamic_fields, vec![field.clone()]);
+    let encoded = &parsed[0].dynamic_defaults[0].bytes;
+    let restored = dynamic_binary_to_toml(encoded, &field).unwrap();
+    let value = restored.as_array().unwrap()[0]
+        .as_table()
+        .unwrap()
+        .get("Value")
+        .unwrap()
+        .as_table()
+        .unwrap();
+    assert_eq!(
+        value.get("Number").and_then(toml::Value::as_integer),
+        Some(9)
+    );
+    assert_eq!(
+        value.get("Nested.Target").and_then(toml::Value::as_str),
+        Some(target)
+    );
+
+    let weight_offset = 4 + 8 + 4 + 4;
+    assert_eq!(
+        u32::from_le_bytes(
+            encoded[weight_offset..weight_offset + 4]
+                .try_into()
+                .unwrap()
+        ),
+        0,
+        "aggregate JSON defaults canonicalize negative zero"
+    );
+}
+
+#[test]
+fn field_map_v4_rejects_malformed_aggregate_layout_contracts() {
+    let leaf = AggregateLeaf {
+        path: "Value".to_owned(),
+        tag: DYNAMIC_TAG_I32,
+    };
+    let cases = [
+        (
+            DYNAMIC_TAG_AGGREGATE,
+            Vec::new(),
+            "requires a nonempty layout",
+        ),
+        (
+            DYNAMIC_TAG_I32,
+            vec![leaf.clone()],
+            "requires an empty layout",
+        ),
+        (
+            DYNAMIC_TAG_AGGREGATE,
+            vec![AggregateLeaf {
+                path: "".to_owned(),
+                tag: DYNAMIC_TAG_I32,
+            }],
+            "invalid leaf path",
+        ),
+        (
+            DYNAMIC_TAG_AGGREGATE,
+            vec![leaf.clone(), leaf.clone()],
+            "duplicate leaf path",
+        ),
+        (
+            DYNAMIC_TAG_AGGREGATE,
+            vec![AggregateLeaf {
+                path: "Nested".to_owned(),
+                tag: DYNAMIC_TAG_AGGREGATE,
+            }],
+            "unsupported scalar tag 19",
+        ),
+        (
+            DYNAMIC_TAG_AGGREGATE,
+            vec![
+                AggregateLeaf {
+                    path: "Nested".to_owned(),
+                    tag: DYNAMIC_TAG_I32,
+                },
+                AggregateLeaf {
+                    path: "Nested.Value".to_owned(),
+                    tag: DYNAMIC_TAG_F32,
+                },
+            ],
+            "conflicts with a nested leaf",
+        ),
+    ];
+
+    for (tag, value_layout, expected) in cases {
+        let field = DynamicFieldEntry {
+            element_layout: Vec::new(),
+            key_layout: Vec::new(),
+            value_layout,
+            kind: DynamicFieldKind::Scalar,
+            element_tag: 0,
+            key_tag: 0,
+            value_tag: tag,
+            name: "Aggregate".to_owned(),
+        };
+        let error = parse_field_map(&build_single_dynamic_field_map(
+            &field,
+            serde_json::json!({}),
+        ))
+        .unwrap_err();
+        assert!(
+            error.to_string().contains(expected),
+            "unexpected error: {error}"
+        );
+    }
+}
+
+#[test]
+fn aggregate_toml_accepts_nested_tables_and_emits_canonical_dotted_tables() {
+    let field = DynamicFieldEntry {
+        element_layout: aggregate_layout(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+        kind: DynamicFieldKind::List,
+        element_tag: DYNAMIC_TAG_AGGREGATE,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Values".to_owned(),
+    };
+    let target = "12345678-1234-5678-9abc-def012345678";
+    let nested = toml::Value::Table(toml::Table::from_iter([
+        ("Number".to_owned(), toml::Value::Integer(5)),
+        (
+            "Nested".to_owned(),
+            toml::Value::Table(toml::Table::from_iter([
+                ("Weight".to_owned(), toml::Value::Float(2.5)),
+                ("Target".to_owned(), toml::Value::String(target.to_owned())),
+            ])),
+        ),
+        ("Label".to_owned(), toml::Value::String("ok".to_owned())),
+    ]));
+    let authored = toml::Value::Array(vec![nested]);
+    let bytes = dynamic_toml_to_binary(&authored, &field).unwrap();
+    assert_eq!(
+        dynamic_binary_to_toml(&bytes, &field),
+        Some(toml::Value::Array(vec![aggregate_value(
+            5, 2.5, target, "ok"
+        )]))
+    );
+
+    let missing = toml::Value::Array(vec![toml::Value::Table(toml::Table::new())]);
+    assert_eq!(dynamic_toml_to_binary(&missing, &field), None);
+    let mut trailing = bytes.clone();
+    trailing.push(0);
+    assert_eq!(dynamic_binary_to_toml(&trailing, &field), None);
+    let mut wrong_body_len = bytes;
+    wrong_body_len[4..8].copy_from_slice(&1i32.to_le_bytes());
+    assert_eq!(dynamic_binary_to_toml(&wrong_body_len, &field), None);
+}
+
+#[test]
+fn aggregate_hash_normalization_canonicalizes_float_zero_and_nan() {
+    let field = DynamicFieldEntry {
+        element_layout: vec![AggregateLeaf {
+            path: "Value".to_owned(),
+            tag: DYNAMIC_TAG_F32,
+        }],
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+        kind: DynamicFieldKind::Set,
+        element_tag: DYNAMIC_TAG_AGGREGATE,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Values".to_owned(),
+    };
+    let aggregate = |value| {
+        toml::Value::Table(toml::Table::from_iter([(
+            "Value".to_owned(),
+            toml::Value::Float(value),
+        )]))
+    };
+    let values = toml::Value::Array(vec![
+        aggregate(0.0),
+        aggregate(-0.0),
+        aggregate(f64::from(f32::from_bits(0x7fc0_0001))),
+        aggregate(f64::from(f32::from_bits(0x7fc0_1234))),
+    ]);
+    let bytes = dynamic_toml_to_binary(&values, &field).unwrap();
+    assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 2);
+    assert_eq!(
+        dynamic_binary_to_toml(&bytes, &field)
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+}
+
+#[test]
+fn aggregate_wire_validation_rejects_noncanonical_and_malformed_leaves() {
+    let layout = vec![
+        AggregateLeaf {
+            path: "Number".to_owned(),
+            tag: DYNAMIC_TAG_F32,
+        },
+        AggregateLeaf {
+            path: "Enabled".to_owned(),
+            tag: DYNAMIC_TAG_BOOL,
+        },
+        AggregateLeaf {
+            path: "Label".to_owned(),
+            tag: DYNAMIC_TAG_STRING,
+        },
+        AggregateLeaf {
+            path: "CodeUnit".to_owned(),
+            tag: DYNAMIC_TAG_CHAR,
+        },
+    ];
+    let aggregate = |float_bits: u32, boolean: u8, string_length: i32, text: &[u8]| {
+        let mut body = float_bits.to_le_bytes().to_vec();
+        body.push(boolean);
+        body.extend_from_slice(&string_length.to_le_bytes());
+        body.extend_from_slice(text);
+        body.extend_from_slice(&0xd83du16.to_le_bytes());
+        let mut payload = (body.len() as i32).to_le_bytes().to_vec();
+        payload.extend_from_slice(&body);
+        payload
+    };
+
+    let canonical = aggregate(0x7fc0_0000, 1, 2, b"ok");
+    assert!(validate_dynamic_role_payload(
+        &canonical,
+        DYNAMIC_TAG_AGGREGATE,
+        &layout
+    ));
+    assert!(!validate_dynamic_role_payload(
+        &aggregate((-0.0f32).to_bits(), 1, 2, b"ok"),
+        DYNAMIC_TAG_AGGREGATE,
+        &layout
+    ));
+    assert!(!validate_dynamic_role_payload(
+        &aggregate(0x7fc0_1234, 1, 2, b"ok"),
+        DYNAMIC_TAG_AGGREGATE,
+        &layout
+    ));
+    assert!(!validate_dynamic_role_payload(
+        &aggregate(0, 2, 2, b"ok"),
+        DYNAMIC_TAG_AGGREGATE,
+        &layout
+    ));
+    assert!(!validate_dynamic_role_payload(
+        &aggregate(0, 1, -2, b""),
+        DYNAMIC_TAG_AGGREGATE,
+        &layout
+    ));
+    assert!(!validate_dynamic_role_payload(
+        &aggregate(0, 1, 2, &[0xc3, 0x28]),
+        DYNAMIC_TAG_AGGREGATE,
+        &layout
+    ));
+
+    let field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Array,
+        element_tag: DYNAMIC_TAG_AGGREGATE,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Values".to_owned(),
+        element_layout: layout.clone(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+    };
+    let mut array = 1i32.to_le_bytes().to_vec();
+    array.extend_from_slice(&canonical);
+    assert!(validate_dynamic_field_payload(&array, &field));
+    assert_eq!(
+        dynamic_binary_to_toml(&array, &field)
+            .unwrap()
+            .as_array()
+            .unwrap()[0]
+            .as_table()
+            .unwrap()["CodeUnit"]
+            .as_integer(),
+        Some(0xd83d),
+        "C# char is a raw UTF-16 code unit, including lone surrogates"
+    );
+
+    let mut trailing = array;
+    trailing.push(0);
+    assert!(!validate_dynamic_field_payload(&trailing, &field));
+}
+
+#[test]
+fn fixed_aggregate_leaves_accept_authored_nested_tables() {
+    let fields = vec![FieldEntry {
+        type_tag: DYNAMIC_TAG_I32,
+        ecs_offset: 0,
+        name: "Stats.Nested.Count".to_owned(),
+    }];
+    let authored: toml::Table = toml::from_str(
+        r#"
+[Stats.Nested]
+Count = 42
+"#,
+    )
+    .unwrap();
+    let blob = toml_to_blob(&authored, &fields, 4);
+    assert_eq!(i32::from_le_bytes(blob.try_into().unwrap()), 42);
+
+    let mut strict_blob = vec![0; 4];
+    try_apply_toml_to_blob(&authored, &fields, &mut strict_blob).unwrap();
+    assert_eq!(i32::from_le_bytes(strict_blob.try_into().unwrap()), 42);
+}
+
+#[test]
+fn aggregate_node_refs_remap_in_dictionary_keys_and_values() {
+    let old = "12345678-1234-5678-9abc-def012345678";
+    let new = "87654321-4321-8765-cba9-876543210fed";
+    let layout = vec![AggregateLeaf {
+        path: "Nested.Target".to_owned(),
+        tag: FIELD_TAG_NODE_REF,
+    }];
+    let field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: layout.clone(),
+        value_layout: layout,
+        kind: DynamicFieldKind::Dictionary,
+        element_tag: 0,
+        key_tag: DYNAMIC_TAG_AGGREGATE,
+        value_tag: DYNAMIC_TAG_AGGREGATE,
+        name: "Lookup".to_owned(),
+    };
+    let role = || {
+        toml::Value::Table(toml::Table::from_iter([(
+            "Nested.Target".to_owned(),
+            toml::Value::String(old.to_owned()),
+        )]))
+    };
+    let mut value = toml::Value::Array(vec![dictionary_row(role(), role())]);
+    remap_dynamic_node_refs(&mut value, &field, |stored| {
+        (stored == old).then(|| new.to_owned())
+    });
+    let row = value.as_array().unwrap()[0].as_table().unwrap();
+    for role_name in ["Key", "Value"] {
+        assert_eq!(
+            row.get(role_name)
+                .unwrap()
+                .as_table()
+                .unwrap()
+                .get("Nested.Target")
+                .and_then(toml::Value::as_str),
+            Some(new)
+        );
+    }
+
+    let mut positional = toml::Value::Array(vec![toml::Value::Array(vec![role(), role()])]);
+    remap_dynamic_node_refs(&mut positional, &field, |stored| {
+        (stored == old).then(|| new.to_owned())
+    });
+    for role in positional.as_array().unwrap()[0].as_array().unwrap() {
+        assert_eq!(
+            role.as_table()
+                .unwrap()
+                .get("Nested.Target")
+                .and_then(toml::Value::as_str),
+            Some(new)
+        );
+    }
+
+    let direct_field = DynamicFieldEntry {
+        element_layout: Vec::new(),
+        key_layout: Vec::new(),
+        value_layout: Vec::new(),
+        kind: DynamicFieldKind::Dictionary,
+        element_tag: 0,
+        key_tag: DYNAMIC_TAG_STRING,
+        value_tag: FIELD_TAG_NODE_REF,
+        name: "Direct".to_owned(),
+    };
+    let mut string_keyed = toml::Value::Table(toml::Table::from_iter([(
+        "target".to_owned(),
+        toml::Value::String(old.to_owned()),
+    )]));
+    remap_dynamic_node_refs(&mut string_keyed, &direct_field, |stored| {
+        (stored == old).then(|| new.to_owned())
+    });
+    assert_eq!(
+        string_keyed
+            .as_table()
+            .unwrap()
+            .get("target")
+            .and_then(toml::Value::as_str),
+        Some(new)
+    );
 }

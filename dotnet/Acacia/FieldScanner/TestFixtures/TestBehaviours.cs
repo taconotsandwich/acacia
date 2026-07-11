@@ -80,6 +80,66 @@ public partial class AssetRefScript : AcaciaScript
     [SerializeField] private AssetRef<NodeAsset> _node_asset;
 }
 
+[Serializable]
+public struct AggregatePair
+{
+    public int X;
+    public string Label;
+}
+
+[Serializable]
+public struct NestedAggregatePair
+{
+    public AggregatePair Nested;
+    public bool Enabled;
+}
+
+/// <summary>Script exercising aggregate element, dictionary key/value, and set layouts.</summary>
+public partial class AggregateCollectionScript : AcaciaScript
+{
+    public AggregatePair[] Points =
+    [
+        new AggregatePair { X = 1, Label = "a" },
+    ];
+    public List<NestedAggregatePair> Trail =
+    [
+        new NestedAggregatePair
+        {
+            Nested = new AggregatePair { X = 2, Label = "b" },
+            Enabled = true,
+        },
+    ];
+    public Dictionary<AggregatePair, AggregatePair> Lookup = new()
+    {
+        [new AggregatePair { X = 3, Label = "k" }] = new AggregatePair { X = 4, Label = "v" },
+    };
+    public HashSet<AggregatePair> Unique =
+    [
+        new AggregatePair { X = 5, Label = "s" },
+    ];
+}
+
+[Serializable]
+public sealed class AggregateRootSettings
+{
+    public int Health = 7;
+    public string Label = "scanner";
+    public List<int> Levels = [1, 2];
+}
+
+[Serializable]
+public struct AggregateRootMotion
+{
+    public float Speed;
+}
+
+public partial class AggregateRootScript : AcaciaScript
+{
+    public AggregateRootSettings Stats = new();
+    public AggregateRootMotion Motion = new() { Speed = 2.5f };
+    public int stats__health = 11;
+}
+
 /// <summary>Data asset mirroring BrowserQuest's WeaponStatsData -- scalar fields.</summary>
 public class WeaponStatsData : AcaciaData
 {

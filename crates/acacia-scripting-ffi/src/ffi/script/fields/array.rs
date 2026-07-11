@@ -23,7 +23,8 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::field_map::{
-    array_get_element, array_len, array_set_element, DynamicFieldKind, FieldMapResource,
+    array_get_element_slice, array_len, array_set_element, validate_dynamic_role_payload,
+    DynamicFieldEntry, DynamicFieldKind, FieldMapResource,
 };
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
@@ -36,13 +37,13 @@ use super::ensure_dynamic_script_fields;
 /// with the runtime field map. Array element/length FFI is shared by arrays and
 /// lists, so `expected_kind == None` accepts either sequence kind; list-only
 /// structural operations pass `Some(List)`.
-pub(super) fn validate_declared_sequence_field(
-    world: &acacia_ecs::World,
+pub(super) fn validate_declared_sequence_field<'a>(
+    world: &'a acacia_ecs::World,
     type_id: u64,
     field_name: &str,
     expected_kind: Option<DynamicFieldKind>,
     element_tag: Option<u8>,
-) -> Result<(), StatusCode> {
+) -> Result<&'a DynamicFieldEntry, StatusCode> {
     let Some(entry) = world
         .get_resource::<FieldMapResource>()
         .and_then(|map| map.get_by_id(type_id))
@@ -67,14 +68,17 @@ pub(super) fn validate_declared_sequence_field(
         set_last_error("script sequence kind or element tag does not match the field map");
         return Err(StatusCode::InvalidArgument);
     }
-    Ok(())
+    Ok(field)
 }
 
 /// Decode the field name argument, which callers have already checked is a
 /// non-null pointer to `len` bytes. Shared with the sibling `list` structural FFI.
-pub(super) unsafe fn field_name_from_raw(ptr: *const u8, len: i32) -> Result<String, StatusCode> {
+pub(super) unsafe fn field_name_from_raw<'a>(
+    ptr: *const u8,
+    len: i32,
+) -> Result<&'a str, StatusCode> {
     match std::str::from_utf8(unsafe { std::slice::from_raw_parts(ptr, len as usize) }) {
-        Ok(s) => Ok(s.to_owned()),
+        Ok(s) => Ok(s),
         Err(_) => {
             set_last_error("field name is not valid UTF-8");
             Err(StatusCode::InvalidArgument)
@@ -152,14 +156,14 @@ pub unsafe extern "C" fn acacia_script_get_array_length(
             Ok(tid) => tid,
             Err(status) => return status,
         };
-        if let Err(status) = validate_declared_sequence_field(world, tid.0, &field_name, None, None)
+        if let Err(status) = validate_declared_sequence_field(world, tid.0, field_name, None, None)
         {
             return status;
         }
 
         let len = world
             .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
-            .and_then(|fields| fields.get(tid.0, &field_name))
+            .and_then(|fields| fields.get(tid.0, field_name))
             .and_then(|value| array_len(&value.bytes))
             .unwrap_or(-1);
 
@@ -218,7 +222,7 @@ pub unsafe extern "C" fn acacia_script_get_array_element(
             Err(status) => return status,
         };
         if let Err(status) =
-            validate_declared_sequence_field(world, tid.0, &field_name, None, Some(element_tag))
+            validate_declared_sequence_field(world, tid.0, field_name, None, Some(element_tag))
         {
             return status;
         }
@@ -226,7 +230,7 @@ pub unsafe extern "C" fn acacia_script_get_array_element(
         let e = acacia_core::Entity::from(entity);
         let Some(value) = world
             .get_component::<DynamicScriptFields>(e)
-            .and_then(|fields| fields.get(tid.0, &field_name))
+            .and_then(|fields| fields.get(tid.0, field_name))
         else {
             set_last_error("array field is null");
             unsafe {
@@ -244,7 +248,7 @@ pub unsafe extern "C" fn acacia_script_get_array_element(
             return StatusCode::ComponentNotFound;
         }
 
-        let Some(element) = array_get_element(&value.bytes, element_tag, index) else {
+        let Some(element) = array_get_element_slice(&value.bytes, element_tag, index) else {
             set_last_error("array element index out of range");
             unsafe {
                 *out_len = 0;
@@ -324,9 +328,9 @@ pub unsafe extern "C" fn acacia_script_set_array_element(
     };
 
     let new_element = if data_len == 0 {
-        Vec::new()
+        &[][..]
     } else {
-        unsafe { std::slice::from_raw_parts(data_ptr, data_len as usize) }.to_vec()
+        unsafe { std::slice::from_raw_parts(data_ptr, data_len as usize) }
     };
 
     match with_world_mut(|world| {
@@ -334,28 +338,37 @@ pub unsafe extern "C" fn acacia_script_set_array_element(
             Ok(tid) => tid,
             Err(status) => return status,
         };
-        if let Err(status) =
-            validate_declared_sequence_field(world, tid.0, &field_name, None, Some(element_tag))
-        {
-            return status;
+        let declared = match validate_declared_sequence_field(
+            world,
+            tid.0,
+            field_name,
+            None,
+            Some(element_tag),
+        ) {
+            Ok(field) => field,
+            Err(status) => return status,
+        };
+        if !validate_dynamic_role_payload(new_element, element_tag, &declared.element_layout) {
+            set_last_error("array element violates its field-map wire layout");
+            return StatusCode::InvalidArgument;
         }
 
         let e = acacia_core::Entity::from(entity);
-        let Some((encoding, bytes)) = world
+        let Some(value) = world
             .get_component::<DynamicScriptFields>(e)
-            .and_then(|fields| fields.get(tid.0, &field_name))
-            .map(|value| (value.encoding, value.bytes.clone()))
+            .and_then(|fields| fields.get(tid.0, field_name))
         else {
             set_last_error("array field is null");
             return StatusCode::ComponentNotFound;
         };
 
-        if array_len(&bytes) == Some(-1) {
+        if array_len(&value.bytes) == Some(-1) {
             set_last_error("array field is null");
             return StatusCode::ComponentNotFound;
         }
 
-        let Some(updated) = array_set_element(&bytes, element_tag, index, &new_element) else {
+        let encoding = value.encoding;
+        let Some(updated) = array_set_element(&value.bytes, element_tag, index, new_element) else {
             set_last_error("array element index out of range or malformed element");
             return StatusCode::InvalidArgument;
         };
@@ -366,7 +379,7 @@ pub unsafe extern "C" fn acacia_script_set_array_element(
             .expect("DynamicScriptFields present after ensure");
         fields.set(
             tid.0,
-            field_name,
+            field_name.to_owned(),
             DynamicFieldValue {
                 encoding,
                 bytes: updated,
