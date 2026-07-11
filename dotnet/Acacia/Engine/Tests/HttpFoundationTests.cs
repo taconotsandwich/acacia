@@ -626,10 +626,19 @@ public sealed class HttpFoundationTests
             MaxWorldWorkBytesPerPump = 3,
         });
         FakeHttpServerBackend backend = Assert.Single(backends);
+        HttpBackendResponse oversized = await backend.SendAsync(
+            "POST",
+            "/ordered",
+            new byte[] { 9, 0, 0, 0 },
+            execution: HttpBackendExecution.World);
+
+        Assert.Equal(413, oversized.StatusCode);
+        Assert.Empty(order);
+
         ValueTask<HttpBackendResponse> first = backend.SendAsync(
             "POST",
             "/ordered",
-            new byte[] { 1, 0, 0 },
+            new byte[] { 1, 0 },
             execution: HttpBackendExecution.World);
         ValueTask<HttpBackendResponse> second = backend.SendAsync(
             "POST",

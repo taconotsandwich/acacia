@@ -779,6 +779,10 @@ internal sealed class HttpServerRun
             return HttpBackendResponse.FromResult(HttpResults.BadRequest());
         }
 
+        bool usesWorld = endpoint.Definition.WorldHandler is not null;
+        if (usesWorld && request.Body.Length > _options.MaxWorldWorkBytesPerPump)
+            return HttpBackendResponse.FromResult(HttpResults.Status(413));
+
         if (!_concurrency.Wait(0))
             return HttpBackendResponse.FromResult(HttpResults.TooManyRequests());
 
@@ -803,7 +807,6 @@ internal sealed class HttpServerRun
                 return HttpBackendResponse.FromResult(HttpResults.BadRequest());
             }
 
-            bool usesWorld = endpoint.Definition.WorldHandler is not null;
             if ((request.Execution == HttpBackendExecution.World) != usesWorld)
                 return HttpBackendResponse.FromResult(HttpResults.InternalServerError());
 
@@ -1062,7 +1065,7 @@ internal sealed class HttpWorldRequestQueue
                 if (node is null)
                     break;
                 long requestBytes = node.Value.Context.Request.Body.Length;
-                if (handled > 0 && workBytes + requestBytes > maxBytes)
+                if (requestBytes > maxBytes - workBytes)
                     break;
                 _pending.Remove(node);
                 pending = node.Value;
