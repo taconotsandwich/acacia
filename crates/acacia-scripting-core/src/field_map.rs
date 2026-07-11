@@ -12,6 +12,7 @@
 //! - [`fixed_blob`]: fixed-layout blob <-> TOML (`blob_to_toml`/`toml_to_blob`).
 //! - [`dynamic_field`]: variable-size field wire format <-> TOML.
 //! - [`array_element`]: in-place element access over the array/list payload.
+//! - [`hash_collection`]: indexed dictionary/hash-set payload access.
 //! - [`cursor`]: little-endian byte-cursor primitives.
 //! - [`resource`]: the ECS `FieldMapResource` world resource.
 
@@ -25,6 +26,8 @@ mod cursor;
 mod dynamic_field;
 #[path = "field_map/fixed_blob.rs"]
 mod fixed_blob;
+#[path = "field_map/hash_collection.rs"]
+mod hash_collection;
 #[path = "field_map/resource.rs"]
 mod resource;
 #[path = "field_map/types.rs"]
@@ -47,6 +50,12 @@ pub use container::{load_field_map, parse_field_map};
 pub use fixed_blob::{apply_toml_to_blob, blob_to_toml, toml_to_blob, try_apply_toml_to_blob};
 
 pub use dynamic_field::{dynamic_binary_to_toml, dynamic_toml_to_binary};
+
+pub use hash_collection::{DictionaryUpsertOutcome, HashCollectionError};
+
+pub(crate) use hash_collection::{
+    build_hash_collection_index, validate_standalone, HashCollectionIndex, HashCollectionSpec,
+};
 
 pub use array_element::{
     array_get_element, array_insert_element, array_len, array_remove_element, array_set_element,

@@ -284,6 +284,22 @@ fn retain_managed_pinvoke_exports() {
                 u8,
             ) -> StatusCode,
     );
+    // Dictionary/HashSet storage uses hand-written indexed collection exports;
+    // keep every symbol in this test host just as the runtime host does.
+    std::hint::black_box([
+        acacia_scripting::ffi::script::acacia_script_dictionary_get_count as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_dictionary_try_get as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_dictionary_upsert as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_dictionary_remove as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_dictionary_get_entry as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_dictionary_clear as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_hash_set_get_count as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_hash_set_contains as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_hash_set_add as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_hash_set_remove as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_hash_set_get_element as *const () as usize,
+        acacia_scripting::ffi::script::acacia_script_hash_set_clear as *const () as usize,
+    ]);
     std::hint::black_box(
         acacia_scripting::ffi::script::acacia_script_report_engine_access_fatal
             as unsafe extern "C" fn(u64, u64, u32, *const u8, i32),

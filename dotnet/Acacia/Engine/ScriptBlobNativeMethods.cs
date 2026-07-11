@@ -171,6 +171,157 @@ internal static partial class NativeMethods
         int index,
         byte elementTag);
 
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_dictionary_get_count(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        byte keyTag,
+        byte valueTag,
+        out int outCount);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_dictionary_try_get(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        byte keyTag,
+        byte valueTag,
+        IntPtr keyPtr,
+        int keyLen,
+        IntPtr outBuf,
+        int bufLen,
+        out int outLen,
+        out byte outFound);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_dictionary_upsert(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        byte keyTag,
+        byte valueTag,
+        IntPtr keyPtr,
+        int keyLen,
+        IntPtr valuePtr,
+        int valueLen,
+        byte addOnly,
+        out byte outInserted);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_dictionary_remove(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        byte keyTag,
+        byte valueTag,
+        IntPtr keyPtr,
+        int keyLen,
+        out byte outRemoved);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_dictionary_get_entry(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        byte keyTag,
+        byte valueTag,
+        int index,
+        IntPtr outKey,
+        int keyBufLen,
+        out int outKeyLen,
+        IntPtr outValue,
+        int valueBufLen,
+        out int outValueLen);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_dictionary_clear(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        byte keyTag,
+        byte valueTag);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_hash_set_get_count(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        byte elementTag,
+        out int outCount);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_hash_set_contains(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        byte elementTag,
+        IntPtr elementPtr,
+        int elementLen,
+        out byte outContains);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_hash_set_add(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        byte elementTag,
+        IntPtr elementPtr,
+        int elementLen,
+        out byte outAdded);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_hash_set_remove(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        byte elementTag,
+        IntPtr elementPtr,
+        int elementLen,
+        out byte outRemoved);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_hash_set_get_element(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        byte elementTag,
+        int index,
+        IntPtr outBuf,
+        int bufLen,
+        out int outLen);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_script_hash_set_clear(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLen,
+        byte elementTag);
+
     /// <summary>
     /// Report an engine-access fatal (a script touched engine state it must not)
     /// to the native fatal channel. The native runtime records the violation and

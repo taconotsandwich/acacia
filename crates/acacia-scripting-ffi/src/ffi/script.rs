@@ -13,11 +13,16 @@ pub use attach::{
 pub use blob::{acacia_script_get_blob_ptr, acacia_world_structural_epoch, FfiScriptBlobView};
 pub use fatal::acacia_script_report_engine_access_fatal;
 pub use fields::{
-    acacia_field_map_load, acacia_script_get_array_element, acacia_script_get_array_length,
+    acacia_field_map_load, acacia_script_dictionary_clear, acacia_script_dictionary_get_count,
+    acacia_script_dictionary_get_entry, acacia_script_dictionary_remove,
+    acacia_script_dictionary_try_get, acacia_script_dictionary_upsert,
+    acacia_script_get_array_element, acacia_script_get_array_length,
     acacia_script_get_dynamic_field, acacia_script_get_dynamic_field_version,
-    acacia_script_list_insert_element, acacia_script_list_remove_element,
-    acacia_script_register_field_blob, acacia_script_set_array_element,
-    acacia_script_set_dynamic_field,
+    acacia_script_hash_set_add, acacia_script_hash_set_clear, acacia_script_hash_set_contains,
+    acacia_script_hash_set_get_count, acacia_script_hash_set_get_element,
+    acacia_script_hash_set_remove, acacia_script_list_insert_element,
+    acacia_script_list_remove_element, acacia_script_register_field_blob,
+    acacia_script_set_array_element, acacia_script_set_dynamic_field,
 };
 #[cfg(test)]
 use fields::{align_up, pending_script_blob};

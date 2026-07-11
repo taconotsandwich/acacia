@@ -25,6 +25,7 @@ pub enum DynamicFieldKind {
     Array = 1,
     List = 2,
     Dictionary = 3,
+    Set = 4,
 }
 
 impl DynamicFieldKind {
@@ -34,6 +35,7 @@ impl DynamicFieldKind {
             1 => Ok(Self::Array),
             2 => Ok(Self::List),
             3 => Ok(Self::Dictionary),
+            4 => Ok(Self::Set),
             _ => Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 format!("unsupported dynamic field kind: {value}"),
@@ -74,7 +76,7 @@ pub const FIELD_TAG_NODE_REF: u8 = 18;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DynamicFieldEntry {
     pub kind: DynamicFieldKind,
-    /// Element tag for arrays/lists, otherwise 0.
+    /// Element tag for arrays/lists/sets, otherwise 0.
     pub element_tag: u8,
     /// Key tag for dictionaries, otherwise 0.
     pub key_tag: u8,

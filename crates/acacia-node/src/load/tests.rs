@@ -1356,3 +1356,116 @@ scale = [1.0, 1.0, 1.0]
         "in-asset node-ref elements must be remapped to fresh NodeIds; the external ref stays"
     );
 }
+
+/// Set elements and dictionary values use the same tag-18 NodeId payload as
+/// arrays/lists. Remapping must cover both dictionary TOML representations while
+/// leaving keys, external ids, malformed strings, and tag-17 asset refs intact.
+#[cfg(feature = "scripting")]
+#[test]
+fn remap_node_ref_fields_walks_sets_and_dictionary_values_only() {
+    use acacia_scripting_core::field_map::{
+        DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource, DYNAMIC_TAG_I32,
+        DYNAMIC_TAG_STRING, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    };
+
+    let dynamic = |name: &str, kind, element_tag, key_tag, value_tag| DynamicFieldEntry {
+        kind,
+        element_tag,
+        key_tag,
+        value_tag,
+        name: name.to_owned(),
+    };
+    let entry = FieldBlobEntry {
+        type_id: 0xF00D_0004,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![
+            dynamic("NodeSet", DynamicFieldKind::Set, FIELD_TAG_NODE_REF, 0, 0),
+            dynamic(
+                "NodesByName",
+                DynamicFieldKind::Dictionary,
+                0,
+                DYNAMIC_TAG_STRING,
+                FIELD_TAG_NODE_REF,
+            ),
+            dynamic(
+                "NodesById",
+                DynamicFieldKind::Dictionary,
+                0,
+                DYNAMIC_TAG_I32,
+                FIELD_TAG_NODE_REF,
+            ),
+            dynamic("AssetSet", DynamicFieldKind::Set, FIELD_TAG_ASSET_REF, 0, 0),
+            dynamic(
+                "AssetsByName",
+                DynamicFieldKind::Dictionary,
+                0,
+                DYNAMIC_TAG_STRING,
+                FIELD_TAG_ASSET_REF,
+            ),
+        ],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    };
+    let mut field_map = FieldMapResource::from_entries(vec![entry]);
+    field_map.register_name("MapSetRefs".to_owned(), 0xF00D_0004);
+
+    let mut world = setup_world();
+    world.insert_resource(field_map);
+
+    let authored = Uuid::parse_str("00000000-0000-0000-0000-0000000000a1").unwrap();
+    let spawned = Uuid::parse_str("10000000-0000-0000-0000-0000000000a1").unwrap();
+    let external = Uuid::parse_str("00000000-0000-0000-0000-0000000000ff").unwrap();
+    let mut remap = HashMap::new();
+    remap.insert(authored, spawned);
+
+    let mut fields: toml::Value = toml::from_str(&format!(
+        r#"
+NodeSet = ["{authored}", "{external}", "not-a-uuid"]
+NodesByName = {{ internal = "{authored}", external = "{external}" }}
+NodesById = [[1, "{authored}"], [2, "{external}"]]
+AssetSet = ["{authored}"]
+AssetsByName = {{ asset = "{authored}" }}
+"#
+    ))
+    .unwrap();
+
+    remap_node_ref_fields(&world, "MapSetRefs", &mut fields, &remap);
+
+    let table = fields.as_table().unwrap();
+    let node_set = table["NodeSet"].as_array().unwrap();
+    assert_eq!(node_set[0].as_str(), Some(spawned.to_string().as_str()));
+    assert_eq!(node_set[1].as_str(), Some(external.to_string().as_str()));
+    assert_eq!(node_set[2].as_str(), Some("not-a-uuid"));
+
+    let by_name = table["NodesByName"].as_table().unwrap();
+    assert_eq!(
+        by_name["internal"].as_str(),
+        Some(spawned.to_string().as_str())
+    );
+    assert_eq!(
+        by_name["external"].as_str(),
+        Some(external.to_string().as_str())
+    );
+
+    let by_id = table["NodesById"].as_array().unwrap();
+    assert_eq!(by_id[0].as_array().unwrap()[0].as_integer(), Some(1));
+    assert_eq!(
+        by_id[0].as_array().unwrap()[1].as_str(),
+        Some(spawned.to_string().as_str())
+    );
+    assert_eq!(
+        by_id[1].as_array().unwrap()[1].as_str(),
+        Some(external.to_string().as_str())
+    );
+
+    assert_eq!(
+        table["AssetSet"].as_array().unwrap()[0].as_str(),
+        Some(authored.to_string().as_str())
+    );
+    assert_eq!(
+        table["AssetsByName"].as_table().unwrap()["asset"].as_str(),
+        Some(authored.to_string().as_str())
+    );
+}

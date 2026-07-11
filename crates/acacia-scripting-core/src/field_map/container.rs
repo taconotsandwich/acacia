@@ -131,7 +131,7 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
                     ),
                 )
             })?;
-            if !is_woven_dynamic_field(field) {
+            if !has_native_declaration_default(field) {
                 continue;
             }
             let toml_value = dynamic_default_to_toml(value, field)?;
@@ -164,11 +164,13 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
     Ok(entries)
 }
 
-fn is_woven_dynamic_field(field: &DynamicFieldEntry) -> bool {
+fn has_native_declaration_default(field: &DynamicFieldEntry) -> bool {
     match field.kind {
         DynamicFieldKind::Scalar => field.value_tag == DYNAMIC_TAG_STRING,
-        DynamicFieldKind::Array | DynamicFieldKind::List => true,
-        DynamicFieldKind::Dictionary => false,
+        DynamicFieldKind::Array
+        | DynamicFieldKind::List
+        | DynamicFieldKind::Dictionary
+        | DynamicFieldKind::Set => true,
     }
 }
 
@@ -340,7 +342,7 @@ fn dynamic_default_to_toml(
 
     match field.kind {
         DynamicFieldKind::Scalar => json_scalar_to_toml(value, field.value_tag),
-        DynamicFieldKind::Array | DynamicFieldKind::List => {
+        DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
             let values = value.as_array().ok_or_else(|| {
                 io::Error::new(
                     io::ErrorKind::InvalidData,

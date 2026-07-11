@@ -1,5 +1,5 @@
-//! Variable-size ("dynamic") field wire format: scalars, arrays/lists, and
-//! dictionaries serialized to/from TOML. A leading `-1` length encodes a null
+//! Variable-size ("dynamic") field wire format: scalars and collections
+//! serialized to/from TOML. A leading `-1` length encodes a null
 //! collection/string; null is surfaced to TOML through an explicit marker table
 //! so `Option<T>` fields round-trip distinctly from an empty collection.
 
@@ -9,6 +9,7 @@ use super::cursor::{
     read_exact, read_f32, read_f64, read_i16, read_i32, read_i64, read_i8, read_u16, read_u32,
     read_u64, read_u8, write_i32,
 };
+use super::hash_collection::{build_hash_collection_index, HashCollectionSpec};
 use super::types::{
     toml_to_u64, u64_to_toml, DynamicFieldEntry, DynamicFieldKind, DYNAMIC_TAG_BOOL,
     DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32,
@@ -25,11 +26,9 @@ pub(crate) fn null_toml_value() -> toml::Value {
 }
 
 pub(crate) fn is_null_toml_value(value: &toml::Value) -> bool {
-    value
-        .as_table()
-        .and_then(|table| table.get(NULL_MARKER_KEY))
-        .and_then(toml::Value::as_bool)
-        .unwrap_or(false)
+    value.as_table().is_some_and(|table| {
+        table.len() == 1 && table.get(NULL_MARKER_KEY).and_then(toml::Value::as_bool) == Some(true)
+    })
 }
 
 /// Convert a TOML field value into the generated binary dynamic-field format.
@@ -62,7 +61,13 @@ pub fn dynamic_toml_to_binary(value: &toml::Value, field: &DynamicFieldEntry) ->
                         write_dynamic_string(&mut bytes, key);
                         write_dynamic_scalar(&mut bytes, field.value_tag, item)?;
                     }
-                    return Some(bytes);
+                    return normalize_collection_payload(
+                        bytes,
+                        HashCollectionSpec::Dictionary {
+                            key_tag: field.key_tag,
+                            value_tag: field.value_tag,
+                        },
+                    );
                 }
             }
 
@@ -70,12 +75,36 @@ pub fn dynamic_toml_to_binary(value: &toml::Value, field: &DynamicFieldEntry) ->
             write_i32(&mut bytes, i32::try_from(arr.len()).ok()?);
             for pair in arr {
                 let pair = pair.as_array()?;
-                if pair.len() < 2 {
+                if pair.len() != 2 {
                     return None;
                 }
                 write_dynamic_scalar(&mut bytes, field.key_tag, &pair[0])?;
                 write_dynamic_scalar(&mut bytes, field.value_tag, &pair[1])?;
             }
+            return normalize_collection_payload(
+                bytes,
+                HashCollectionSpec::Dictionary {
+                    key_tag: field.key_tag,
+                    value_tag: field.value_tag,
+                },
+            );
+        }
+        DynamicFieldKind::Set => {
+            if is_null_toml_value(value) {
+                write_i32(&mut bytes, -1);
+                return Some(bytes);
+            }
+            let arr = value.as_array()?;
+            write_i32(&mut bytes, i32::try_from(arr.len()).ok()?);
+            for item in arr {
+                write_dynamic_scalar(&mut bytes, field.element_tag, item)?;
+            }
+            return normalize_collection_payload(
+                bytes,
+                HashCollectionSpec::Set {
+                    element_tag: field.element_tag,
+                },
+            );
         }
     }
     Some(bytes)
@@ -85,43 +114,117 @@ pub fn dynamic_toml_to_binary(value: &toml::Value, field: &DynamicFieldEntry) ->
 pub fn dynamic_binary_to_toml(bytes: &[u8], field: &DynamicFieldEntry) -> Option<toml::Value> {
     let mut cursor = Cursor::new(bytes);
     match field.kind {
-        DynamicFieldKind::Scalar => read_dynamic_scalar(&mut cursor, field.value_tag),
+        DynamicFieldKind::Scalar => {
+            let value = read_dynamic_scalar(&mut cursor, field.value_tag)?;
+            cursor_at_end(&cursor).then_some(value)
+        }
         DynamicFieldKind::Array | DynamicFieldKind::List => {
             let count = read_i32(&mut cursor)?;
-            if count < 0 {
-                return Some(null_toml_value());
+            if count == -1 {
+                return cursor_at_end(&cursor).then(null_toml_value);
+            }
+            if count < -1 {
+                return None;
             }
             let mut values = Vec::with_capacity(count as usize);
             for _ in 0..count {
                 values.push(read_dynamic_scalar(&mut cursor, field.element_tag)?);
             }
-            Some(toml::Value::Array(values))
+            cursor_at_end(&cursor).then_some(toml::Value::Array(values))
         }
         DynamicFieldKind::Dictionary => {
-            let count = read_i32(&mut cursor)?;
-            if count < 0 {
+            if null_collection_payload(bytes)? {
                 return Some(null_toml_value());
             }
+            let index = build_hash_collection_index(
+                bytes,
+                HashCollectionSpec::Dictionary {
+                    key_tag: field.key_tag,
+                    value_tag: field.value_tag,
+                },
+            )
+            .ok()?;
 
             if field.key_tag == DYNAMIC_TAG_STRING {
                 let mut table = toml::Table::new();
-                for _ in 0..count {
-                    let key = read_dynamic_string(&mut cursor)?;
-                    let value = read_dynamic_scalar(&mut cursor, field.value_tag)?;
+                for entry in index.entries {
+                    let key = read_scalar_slice(bytes.get(entry.key)?, field.key_tag)?
+                        .as_str()?
+                        .to_owned();
+                    let value = read_scalar_slice(bytes.get(entry.value?)?, field.value_tag)?;
                     table.insert(key, value);
+                }
+                if table.len() == 1
+                    && table.get(NULL_MARKER_KEY).and_then(toml::Value::as_bool) == Some(true)
+                {
+                    let value = table.remove(NULL_MARKER_KEY)?;
+                    return Some(toml::Value::Array(vec![toml::Value::Array(vec![
+                        toml::Value::String(NULL_MARKER_KEY.to_owned()),
+                        value,
+                    ])]));
                 }
                 return Some(toml::Value::Table(table));
             }
 
-            let mut pairs = Vec::with_capacity(count as usize);
-            for _ in 0..count {
-                let key = read_dynamic_scalar(&mut cursor, field.key_tag)?;
-                let value = read_dynamic_scalar(&mut cursor, field.value_tag)?;
+            let mut pairs = Vec::with_capacity(index.entries.len());
+            for entry in index.entries {
+                let key = read_scalar_slice(bytes.get(entry.key)?, field.key_tag)?;
+                let value = read_scalar_slice(bytes.get(entry.value?)?, field.value_tag)?;
                 pairs.push(toml::Value::Array(vec![key, value]));
             }
             Some(toml::Value::Array(pairs))
         }
+        DynamicFieldKind::Set => {
+            if null_collection_payload(bytes)? {
+                return Some(null_toml_value());
+            }
+            let index = build_hash_collection_index(
+                bytes,
+                HashCollectionSpec::Set {
+                    element_tag: field.element_tag,
+                },
+            )
+            .ok()?;
+            let values = index
+                .entries
+                .into_iter()
+                .map(|entry| read_scalar_slice(bytes.get(entry.key)?, field.element_tag))
+                .collect::<Option<Vec<_>>>()?;
+            Some(toml::Value::Array(values))
+        }
     }
+}
+
+fn normalize_collection_payload(bytes: Vec<u8>, spec: HashCollectionSpec) -> Option<Vec<u8>> {
+    let index = build_hash_collection_index(&bytes, spec).ok()?;
+    let mut normalized = Vec::with_capacity(bytes.len());
+    write_i32(&mut normalized, i32::try_from(index.entries.len()).ok()?);
+    for entry in index.entries {
+        normalized.extend_from_slice(bytes.get(entry.key)?);
+        if let Some(value) = entry.value {
+            normalized.extend_from_slice(bytes.get(value)?);
+        }
+    }
+    Some(normalized)
+}
+
+fn null_collection_payload(bytes: &[u8]) -> Option<bool> {
+    let count = i32::from_le_bytes(bytes.get(..4)?.try_into().ok()?);
+    match count {
+        -1 => Some(bytes.len() == 4),
+        count if count < -1 => None,
+        _ => Some(false),
+    }
+}
+
+fn cursor_at_end(cursor: &Cursor<&[u8]>) -> bool {
+    cursor.position() as usize == cursor.get_ref().len()
+}
+
+fn read_scalar_slice(bytes: &[u8], tag: u8) -> Option<toml::Value> {
+    let mut cursor = Cursor::new(bytes);
+    let value = read_dynamic_scalar(&mut cursor, tag)?;
+    cursor_at_end(&cursor).then_some(value)
 }
 
 fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Option<()> {
@@ -183,7 +286,11 @@ fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Opti
             let v = if let Some(value) = value.as_integer() {
                 u16::try_from(value).ok()?
             } else {
-                let ch = value.as_str()?.chars().next()?;
+                let mut chars = value.as_str()?.chars();
+                let ch = chars.next()?;
+                if chars.next().is_some() {
+                    return None;
+                }
                 u16::try_from(ch as u32).ok()?
             };
             out.extend_from_slice(&v.to_le_bytes());
@@ -194,7 +301,7 @@ fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Opti
         // stored in a fixed field share a byte-for-byte representation and both
         // flow through the same instantiate-time node-ref remap.
         FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => {
-            write_dynamic_ref(out, value);
+            write_dynamic_ref(out, value)?;
         }
         _ => return None,
     }
@@ -228,17 +335,19 @@ fn read_dynamic_scalar(cursor: &mut Cursor<&[u8]>, tag: u8) -> Option<toml::Valu
 }
 
 /// Write one 16-byte world/asset reference element: the raw UUID bytes, or all
-/// zero for an empty (null) reference. Any non-UUID TOML value (including the
-/// explicit null marker table) is treated as the empty reference, matching the
-/// fixed-blob slot behaviour.
-fn write_dynamic_ref(out: &mut Vec<u8>, value: &toml::Value) {
+/// zero for an empty string or explicit null marker. Other TOML values and
+/// malformed UUID strings are rejected, matching strict fixed-blob hydration.
+fn write_dynamic_ref(out: &mut Vec<u8>, value: &toml::Value) -> Option<()> {
     let mut bytes = [0u8; 16];
-    if let Some(text) = value.as_str() {
-        if let Ok(uuid) = uuid::Uuid::parse_str(text) {
+    if !is_null_toml_value(value) {
+        let text = value.as_str()?;
+        if !text.is_empty() {
+            let uuid = uuid::Uuid::parse_str(text).ok()?;
             bytes.copy_from_slice(uuid.as_bytes());
         }
     }
     out.extend_from_slice(&bytes);
+    Some(())
 }
 
 /// Read one 16-byte world/asset reference element back into a UUID string, or an
@@ -258,22 +367,6 @@ fn write_dynamic_string(out: &mut Vec<u8>, value: &str) {
     let bytes = value.as_bytes();
     write_i32(out, i32::try_from(bytes.len()).unwrap_or(i32::MAX));
     out.extend_from_slice(bytes);
-}
-
-fn read_dynamic_string(cursor: &mut Cursor<&[u8]>) -> Option<String> {
-    let len = read_i32(cursor)?;
-    if len < 0 {
-        return Some(String::new());
-    }
-    let len = len as usize;
-    let pos = cursor.position() as usize;
-    let data = cursor.get_ref();
-    if pos.checked_add(len)? > data.len() {
-        return None;
-    }
-    let bytes = data[pos..pos + len].to_vec();
-    cursor.set_position((pos + len) as u64);
-    String::from_utf8(bytes).ok()
 }
 
 fn read_dynamic_string_value(cursor: &mut Cursor<&[u8]>) -> Option<toml::Value> {

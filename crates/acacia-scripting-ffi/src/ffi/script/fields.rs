@@ -105,6 +105,16 @@ pub use dynamic::{
     acacia_script_set_dynamic_field,
 };
 
+mod hash_collection;
+pub use hash_collection::{
+    acacia_script_dictionary_clear, acacia_script_dictionary_get_count,
+    acacia_script_dictionary_get_entry, acacia_script_dictionary_remove,
+    acacia_script_dictionary_try_get, acacia_script_dictionary_upsert, acacia_script_hash_set_add,
+    acacia_script_hash_set_clear, acacia_script_hash_set_contains,
+    acacia_script_hash_set_get_count, acacia_script_hash_set_get_element,
+    acacia_script_hash_set_remove,
+};
+
 mod loader;
 pub use loader::acacia_field_map_load;
 

@@ -45,6 +45,18 @@ fn retain_script_blob_exports() {
         fn acacia_script_set_array_element();
         fn acacia_script_list_insert_element();
         fn acacia_script_list_remove_element();
+        fn acacia_script_dictionary_get_count();
+        fn acacia_script_dictionary_try_get();
+        fn acacia_script_dictionary_upsert();
+        fn acacia_script_dictionary_remove();
+        fn acacia_script_dictionary_get_entry();
+        fn acacia_script_dictionary_clear();
+        fn acacia_script_hash_set_get_count();
+        fn acacia_script_hash_set_contains();
+        fn acacia_script_hash_set_add();
+        fn acacia_script_hash_set_remove();
+        fn acacia_script_hash_set_get_element();
+        fn acacia_script_hash_set_clear();
         fn acacia_script_report_engine_access_fatal();
         fn acacia_script_overlay_begin();
         fn acacia_script_overlay_end();
@@ -64,6 +76,18 @@ fn retain_script_blob_exports() {
     // bindgen API model, back `List<T>.Add` / `Insert` / `RemoveAt` / `Remove`.
     retain_ffi_symbol(acacia_script_list_insert_element as *const () as usize);
     retain_ffi_symbol(acacia_script_list_remove_element as *const () as usize);
+    retain_ffi_symbol(acacia_script_dictionary_get_count as *const () as usize);
+    retain_ffi_symbol(acacia_script_dictionary_try_get as *const () as usize);
+    retain_ffi_symbol(acacia_script_dictionary_upsert as *const () as usize);
+    retain_ffi_symbol(acacia_script_dictionary_remove as *const () as usize);
+    retain_ffi_symbol(acacia_script_dictionary_get_entry as *const () as usize);
+    retain_ffi_symbol(acacia_script_dictionary_clear as *const () as usize);
+    retain_ffi_symbol(acacia_script_hash_set_get_count as *const () as usize);
+    retain_ffi_symbol(acacia_script_hash_set_contains as *const () as usize);
+    retain_ffi_symbol(acacia_script_hash_set_add as *const () as usize);
+    retain_ffi_symbol(acacia_script_hash_set_remove as *const () as usize);
+    retain_ffi_symbol(acacia_script_hash_set_get_element as *const () as usize);
+    retain_ffi_symbol(acacia_script_hash_set_clear as *const () as usize);
     retain_ffi_symbol(acacia_script_report_engine_access_fatal as *const () as usize);
     retain_ffi_symbol(acacia_script_overlay_begin as *const () as usize);
     retain_ffi_symbol(acacia_script_overlay_end as *const () as usize);

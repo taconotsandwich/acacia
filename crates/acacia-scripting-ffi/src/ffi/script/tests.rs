@@ -11,8 +11,8 @@ use acacia_scripting_core::ffi::entity::{acacia_entity_create, acacia_entity_des
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::field_map::{
     dynamic_binary_to_toml, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
-    FieldBlobEntry, FieldEntry, FieldMapResource, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_I32,
-    DYNAMIC_TAG_STRING, VERSION,
+    FieldBlobEntry, FieldEntry, FieldMapResource, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, FIELD_TAG_NODE_REF, VERSION,
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
@@ -3778,6 +3778,720 @@ fn attach_hydrates_toml_list_and_grows_it() {
         get_array_element(entity, "Values", 0, DYNAMIC_TAG_I32).1,
         2i32.to_le_bytes().to_vec()
     );
+
+    clear_world_ptr();
+}
+
+// --- Indexed Dictionary/HashSet FFI -----------------------------------------
+
+fn collection_field(
+    name: &str,
+    kind: DynamicFieldKind,
+    element_tag: u8,
+    key_tag: u8,
+    value_tag: u8,
+) -> DynamicFieldEntry {
+    DynamicFieldEntry {
+        kind,
+        element_tag,
+        key_tag,
+        value_tag,
+        name: name.to_owned(),
+    }
+}
+
+fn install_collection_field_map(world: &mut World, fields: Vec<DynamicFieldEntry>) {
+    let mut map = FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: fields,
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    }]);
+    map.register_name("TestScript".to_owned(), TYPE_ID.0);
+    world.insert_resource(map);
+}
+
+fn encoded_string(value: Option<&str>) -> Vec<u8> {
+    let Some(value) = value else {
+        return (-1i32).to_le_bytes().to_vec();
+    };
+    let mut bytes = (value.len() as i32).to_le_bytes().to_vec();
+    bytes.extend_from_slice(value.as_bytes());
+    bytes
+}
+
+fn dictionary_i32_string_payload(values: &[(i32, Option<&str>)]) -> Vec<u8> {
+    let mut payload = (values.len() as i32).to_le_bytes().to_vec();
+    for (key, value) in values {
+        payload.extend_from_slice(&key.to_le_bytes());
+        payload.extend_from_slice(&encoded_string(*value));
+    }
+    payload
+}
+
+fn dictionary_count(
+    entity: FfiEntity,
+    field: &str,
+    key_tag: u8,
+    value_tag: u8,
+) -> (StatusCode, i32) {
+    let mut count = -99;
+    let status = unsafe {
+        acacia_script_dictionary_get_count(
+            entity,
+            TYPE_ID,
+            field.as_ptr(),
+            field.len() as i32,
+            key_tag,
+            value_tag,
+            &mut count,
+        )
+    };
+    (status, count)
+}
+
+fn dictionary_try_get(
+    entity: FfiEntity,
+    field: &str,
+    key_tag: u8,
+    value_tag: u8,
+    key: &[u8],
+) -> (StatusCode, bool, Vec<u8>) {
+    let mut required = -1;
+    let mut found = FfiBool::FALSE;
+    let mut status = unsafe {
+        acacia_script_dictionary_try_get(
+            entity,
+            TYPE_ID,
+            field.as_ptr(),
+            field.len() as i32,
+            key_tag,
+            value_tag,
+            key.as_ptr(),
+            key.len() as i32,
+            std::ptr::null_mut(),
+            0,
+            &mut required,
+            &mut found,
+        )
+    };
+    if status != StatusCode::Ok || !bool::from(found) {
+        return (status, bool::from(found), Vec::new());
+    }
+
+    let mut value = vec![0; required as usize];
+    status = unsafe {
+        acacia_script_dictionary_try_get(
+            entity,
+            TYPE_ID,
+            field.as_ptr(),
+            field.len() as i32,
+            key_tag,
+            value_tag,
+            key.as_ptr(),
+            key.len() as i32,
+            value.as_mut_ptr(),
+            value.len() as i32,
+            &mut required,
+            &mut found,
+        )
+    };
+    (status, bool::from(found), value)
+}
+
+fn dictionary_upsert(
+    entity: FfiEntity,
+    field: &str,
+    key_tag: u8,
+    value_tag: u8,
+    key: &[u8],
+    value: &[u8],
+    add_only: bool,
+) -> (StatusCode, bool) {
+    let mut inserted = FfiBool::FALSE;
+    let status = unsafe {
+        acacia_script_dictionary_upsert(
+            entity,
+            TYPE_ID,
+            field.as_ptr(),
+            field.len() as i32,
+            key_tag,
+            value_tag,
+            key.as_ptr(),
+            key.len() as i32,
+            value.as_ptr(),
+            value.len() as i32,
+            FfiBool::from(add_only),
+            &mut inserted,
+        )
+    };
+    (status, bool::from(inserted))
+}
+
+fn dictionary_remove_key(
+    entity: FfiEntity,
+    field: &str,
+    key_tag: u8,
+    value_tag: u8,
+    key: &[u8],
+) -> (StatusCode, bool) {
+    let mut removed = FfiBool::FALSE;
+    let status = unsafe {
+        acacia_script_dictionary_remove(
+            entity,
+            TYPE_ID,
+            field.as_ptr(),
+            field.len() as i32,
+            key_tag,
+            value_tag,
+            key.as_ptr(),
+            key.len() as i32,
+            &mut removed,
+        )
+    };
+    (status, bool::from(removed))
+}
+
+fn hash_set_membership_call(
+    operation: unsafe extern "C" fn(
+        FfiEntity,
+        FfiScriptTypeId,
+        *const u8,
+        i32,
+        u8,
+        *const u8,
+        i32,
+        *mut FfiBool,
+    ) -> StatusCode,
+    entity: FfiEntity,
+    field: &str,
+    tag: u8,
+    element: &[u8],
+) -> (StatusCode, bool) {
+    let mut result = FfiBool::FALSE;
+    let status = unsafe {
+        operation(
+            entity,
+            TYPE_ID,
+            field.as_ptr(),
+            field.len() as i32,
+            tag,
+            element.as_ptr(),
+            element.len() as i32,
+            &mut result,
+        )
+    };
+    (status, bool::from(result))
+}
+
+#[test]
+fn dictionary_ffi_lookup_upsert_remove_enumerate_clear_and_restamp() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    install_collection_field_map(
+        &mut world,
+        vec![collection_field(
+            "Names",
+            DynamicFieldKind::Dictionary,
+            0,
+            DYNAMIC_TAG_I32,
+            DYNAMIC_TAG_STRING,
+        )],
+    );
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    seed_dynamic_payload(
+        entity,
+        "Names",
+        &dictionary_i32_string_payload(&[(1, Some("one")), (2, None)]),
+    );
+
+    assert_eq!(
+        dictionary_count(entity, "Names", DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING),
+        (StatusCode::Ok, 2)
+    );
+    let (status, found, value) = dictionary_try_get(
+        entity,
+        "Names",
+        DYNAMIC_TAG_I32,
+        DYNAMIC_TAG_STRING,
+        &1i32.to_le_bytes(),
+    );
+    assert_eq!(status, StatusCode::Ok);
+    assert!(found);
+    assert_eq!(value, encoded_string(Some("one")));
+    assert!(
+        !dictionary_try_get(
+            entity,
+            "Names",
+            DYNAMIC_TAG_I32,
+            DYNAMIC_TAG_STRING,
+            &99i32.to_le_bytes(),
+        )
+        .1
+    );
+
+    let e = acacia_core::Entity::from(entity);
+    let before = world
+        .get_component::<DynamicScriptFields>(e)
+        .unwrap()
+        .get_version(TYPE_ID.0, "Names")
+        .unwrap();
+    assert_eq!(
+        dictionary_upsert(
+            entity,
+            "Names",
+            DYNAMIC_TAG_I32,
+            DYNAMIC_TAG_STRING,
+            &1i32.to_le_bytes(),
+            &encoded_string(Some("uno")),
+            false,
+        ),
+        (StatusCode::Ok, false)
+    );
+    let replaced = world
+        .get_component::<DynamicScriptFields>(e)
+        .unwrap()
+        .get_version(TYPE_ID.0, "Names")
+        .unwrap();
+    assert!(replaced > before);
+    assert_eq!(
+        dictionary_upsert(
+            entity,
+            "Names",
+            DYNAMIC_TAG_I32,
+            DYNAMIC_TAG_STRING,
+            &1i32.to_le_bytes(),
+            &encoded_string(Some("ignored")),
+            true,
+        ),
+        (StatusCode::AlreadyExists, false)
+    );
+    assert_eq!(
+        world
+            .get_component::<DynamicScriptFields>(e)
+            .unwrap()
+            .get_version(TYPE_ID.0, "Names"),
+        Some(replaced),
+        "duplicate Add must not restamp"
+    );
+
+    assert_eq!(
+        dictionary_upsert(
+            entity,
+            "Names",
+            DYNAMIC_TAG_I32,
+            DYNAMIC_TAG_STRING,
+            &3i32.to_le_bytes(),
+            &encoded_string(Some("three")),
+            true,
+        ),
+        (StatusCode::Ok, true)
+    );
+    assert_eq!(
+        dictionary_count(entity, "Names", DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING).1,
+        3
+    );
+
+    let mut key_len = 0;
+    let mut value_len = 0;
+    assert_eq!(
+        unsafe {
+            acacia_script_dictionary_get_entry(
+                entity,
+                TYPE_ID,
+                b"Names".as_ptr(),
+                5,
+                DYNAMIC_TAG_I32,
+                DYNAMIC_TAG_STRING,
+                0,
+                std::ptr::null_mut(),
+                0,
+                &mut key_len,
+                std::ptr::null_mut(),
+                0,
+                &mut value_len,
+            )
+        },
+        StatusCode::Ok
+    );
+    let mut key = vec![0; key_len as usize];
+    let mut value = vec![0; value_len as usize];
+    assert_eq!(
+        unsafe {
+            acacia_script_dictionary_get_entry(
+                entity,
+                TYPE_ID,
+                b"Names".as_ptr(),
+                5,
+                DYNAMIC_TAG_I32,
+                DYNAMIC_TAG_STRING,
+                0,
+                key.as_mut_ptr(),
+                key.len() as i32,
+                &mut key_len,
+                value.as_mut_ptr(),
+                value.len() as i32,
+                &mut value_len,
+            )
+        },
+        StatusCode::Ok
+    );
+    assert_eq!(key, 1i32.to_le_bytes());
+    assert_eq!(value, encoded_string(Some("uno")));
+
+    let version = world
+        .get_component::<DynamicScriptFields>(e)
+        .unwrap()
+        .get_version(TYPE_ID.0, "Names")
+        .unwrap();
+    assert_eq!(
+        dictionary_remove_key(
+            entity,
+            "Names",
+            DYNAMIC_TAG_I32,
+            DYNAMIC_TAG_STRING,
+            &99i32.to_le_bytes(),
+        ),
+        (StatusCode::Ok, false)
+    );
+    assert_eq!(
+        world
+            .get_component::<DynamicScriptFields>(e)
+            .unwrap()
+            .get_version(TYPE_ID.0, "Names"),
+        Some(version),
+        "missing remove must not restamp"
+    );
+    assert!(
+        dictionary_remove_key(
+            entity,
+            "Names",
+            DYNAMIC_TAG_I32,
+            DYNAMIC_TAG_STRING,
+            &2i32.to_le_bytes(),
+        )
+        .1
+    );
+
+    assert_eq!(
+        unsafe {
+            acacia_script_dictionary_clear(
+                entity,
+                TYPE_ID,
+                b"Names".as_ptr(),
+                5,
+                DYNAMIC_TAG_I32,
+                DYNAMIC_TAG_STRING,
+            )
+        },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        dictionary_count(entity, "Names", DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING).1,
+        0
+    );
+    let empty_version = world
+        .get_component::<DynamicScriptFields>(e)
+        .unwrap()
+        .get_version(TYPE_ID.0, "Names")
+        .unwrap();
+    assert_eq!(
+        unsafe {
+            acacia_script_dictionary_clear(
+                entity,
+                TYPE_ID,
+                b"Names".as_ptr(),
+                5,
+                DYNAMIC_TAG_I32,
+                DYNAMIC_TAG_STRING,
+            )
+        },
+        StatusCode::Ok
+    );
+    assert_eq!(
+        world
+            .get_component::<DynamicScriptFields>(e)
+            .unwrap()
+            .get_version(TYPE_ID.0, "Names"),
+        Some(empty_version),
+        "empty Clear must not restamp"
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn hash_set_ffi_uses_managed_float_equality_and_mutation_stamps() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    install_collection_field_map(
+        &mut world,
+        vec![collection_field(
+            "Weights",
+            DynamicFieldKind::Set,
+            DYNAMIC_TAG_F32,
+            0,
+            0,
+        )],
+    );
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let nan = f32::from_bits(0x7fc0_0001);
+    let mut payload = 2i32.to_le_bytes().to_vec();
+    payload.extend_from_slice(&0.0f32.to_le_bytes());
+    payload.extend_from_slice(&nan.to_le_bytes());
+    seed_dynamic_payload(entity, "Weights", &payload);
+
+    let contains = |value: f32| {
+        hash_set_membership_call(
+            acacia_script_hash_set_contains,
+            entity,
+            "Weights",
+            DYNAMIC_TAG_F32,
+            &value.to_le_bytes(),
+        )
+    };
+    assert_eq!(contains(-0.0), (StatusCode::Ok, true));
+    assert_eq!(
+        contains(f32::from_bits(0x7fa0_1234)),
+        (StatusCode::Ok, true),
+        "all NaN bit patterns compare equal under Single.Equals"
+    );
+
+    let e = acacia_core::Entity::from(entity);
+    let before = world
+        .get_component::<DynamicScriptFields>(e)
+        .unwrap()
+        .get_version(TYPE_ID.0, "Weights")
+        .unwrap();
+    assert_eq!(
+        hash_set_membership_call(
+            acacia_script_hash_set_add,
+            entity,
+            "Weights",
+            DYNAMIC_TAG_F32,
+            &(-0.0f32).to_le_bytes(),
+        ),
+        (StatusCode::Ok, false)
+    );
+    assert_eq!(
+        world
+            .get_component::<DynamicScriptFields>(e)
+            .unwrap()
+            .get_version(TYPE_ID.0, "Weights"),
+        Some(before)
+    );
+    assert_eq!(
+        hash_set_membership_call(
+            acacia_script_hash_set_add,
+            entity,
+            "Weights",
+            DYNAMIC_TAG_F32,
+            &1.5f32.to_le_bytes(),
+        ),
+        (StatusCode::Ok, true)
+    );
+    let added = world
+        .get_component::<DynamicScriptFields>(e)
+        .unwrap()
+        .get_version(TYPE_ID.0, "Weights")
+        .unwrap();
+    assert!(added > before);
+    assert_eq!(
+        hash_set_membership_call(
+            acacia_script_hash_set_remove,
+            entity,
+            "Weights",
+            DYNAMIC_TAG_F32,
+            &7.0f32.to_le_bytes(),
+        ),
+        (StatusCode::Ok, false)
+    );
+    assert_eq!(
+        world
+            .get_component::<DynamicScriptFields>(e)
+            .unwrap()
+            .get_version(TYPE_ID.0, "Weights"),
+        Some(added)
+    );
+
+    let mut count = -1;
+    assert_eq!(
+        unsafe {
+            acacia_script_hash_set_get_count(
+                entity,
+                TYPE_ID,
+                b"Weights".as_ptr(),
+                7,
+                DYNAMIC_TAG_F32,
+                &mut count,
+            )
+        },
+        StatusCode::Ok
+    );
+    assert_eq!(count, 3);
+    let mut element_len = 0;
+    assert_eq!(
+        unsafe {
+            acacia_script_hash_set_get_element(
+                entity,
+                TYPE_ID,
+                b"Weights".as_ptr(),
+                7,
+                DYNAMIC_TAG_F32,
+                2,
+                std::ptr::null_mut(),
+                0,
+                &mut element_len,
+            )
+        },
+        StatusCode::Ok
+    );
+    let mut element = vec![0; element_len as usize];
+    assert_eq!(
+        unsafe {
+            acacia_script_hash_set_get_element(
+                entity,
+                TYPE_ID,
+                b"Weights".as_ptr(),
+                7,
+                DYNAMIC_TAG_F32,
+                2,
+                element.as_mut_ptr(),
+                element.len() as i32,
+                &mut element_len,
+            )
+        },
+        StatusCode::Ok
+    );
+    assert_eq!(element, 1.5f32.to_le_bytes());
+    assert_eq!(
+        unsafe {
+            acacia_script_hash_set_clear(entity, TYPE_ID, b"Weights".as_ptr(), 7, DYNAMIC_TAG_F32)
+        },
+        StatusCode::Ok
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn collection_ffi_hydrates_string_and_reference_toml_and_rejects_bad_shapes() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    install_collection_field_map(
+        &mut world,
+        vec![
+            collection_field(
+                "Aliases",
+                DynamicFieldKind::Dictionary,
+                0,
+                DYNAMIC_TAG_STRING,
+                FIELD_TAG_NODE_REF,
+            ),
+            collection_field("Targets", DynamicFieldKind::Set, FIELD_TAG_NODE_REF, 0, 0),
+            collection_field(
+                "Broken",
+                DynamicFieldKind::Dictionary,
+                0,
+                DYNAMIC_TAG_I32,
+                DYNAMIC_TAG_I32,
+            ),
+        ],
+    );
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    let target = uuid::Uuid::parse_str("01234567-89ab-cdef-0123-456789abcdef").unwrap();
+    let mut pending = PendingScriptFields::default();
+    pending.scripts.insert(
+        "TestScript".to_owned(),
+        format!("Aliases = {{ boss = \"{target}\" }}\nTargets = [\"{target}\", \"\"]\n")
+            .into_bytes(),
+    );
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    world.add_component(acacia_core::Entity::from(entity), pending);
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let (status, found, value) = dictionary_try_get(
+        entity,
+        "Aliases",
+        DYNAMIC_TAG_STRING,
+        FIELD_TAG_NODE_REF,
+        &encoded_string(Some("boss")),
+    );
+    assert_eq!(status, StatusCode::Ok);
+    assert!(found);
+    assert_eq!(value, target.as_bytes());
+    assert_eq!(
+        hash_set_membership_call(
+            acacia_script_hash_set_contains,
+            entity,
+            "Targets",
+            FIELD_TAG_NODE_REF,
+            target.as_bytes(),
+        ),
+        (StatusCode::Ok, true)
+    );
+    assert_eq!(
+        hash_set_membership_call(
+            acacia_script_hash_set_contains,
+            entity,
+            "Targets",
+            FIELD_TAG_NODE_REF,
+            &[0; 16],
+        ),
+        (StatusCode::Ok, true)
+    );
+
+    // A wrong caller tag is rejected against the field map before walking bytes.
+    assert_eq!(
+        dictionary_count(entity, "Aliases", DYNAMIC_TAG_I32, FIELD_TAG_NODE_REF).0,
+        StatusCode::InvalidArgument
+    );
+
+    seed_dynamic_payload(entity, "Broken", &[1, 0, 0, 0, 1]);
+    assert_eq!(
+        dictionary_count(entity, "Broken", DYNAMIC_TAG_I32, DYNAMIC_TAG_I32).0,
+        StatusCode::InvalidArgument
+    );
+    seed_dynamic_payload(entity, "Broken", &(-1i32).to_le_bytes());
+    assert_eq!(
+        dictionary_count(entity, "Broken", DYNAMIC_TAG_I32, DYNAMIC_TAG_I32).0,
+        StatusCode::ComponentNotFound
+    );
+
+    for invalid_toml in [
+        "Targets = [\"not-a-uuid\"]\n",
+        "Aliases = { boss = \"not-a-uuid\" }\n",
+    ] {
+        let invalid_entity = acacia_entity_create();
+        let mut pending = PendingScriptFields::default();
+        pending
+            .scripts
+            .insert("TestScript".to_owned(), invalid_toml.as_bytes().to_vec());
+        world.add_component(acacia_core::Entity::from(invalid_entity), pending);
+        assert_eq!(
+            acacia_script_attach(invalid_entity, TYPE_ID, GC_HANDLE),
+            StatusCode::InvalidArgument,
+            "invalid collection references must fail strict authored TOML hydration"
+        );
+    }
 
     clear_world_ptr();
 }

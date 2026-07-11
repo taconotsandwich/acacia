@@ -5,8 +5,8 @@ use super::dynamic_field::{is_null_toml_value, null_toml_value};
 use super::{
     blob_to_toml, dynamic_binary_to_toml, dynamic_toml_to_binary, load_field_map, parse_field_map,
     toml_to_blob, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
-    FieldEntry, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U64,
-    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
+    FieldEntry, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I32,
+    DYNAMIC_TAG_STRING, DYNAMIC_TAG_U64, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
 };
 
 fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
@@ -187,7 +187,7 @@ fn parse_dynamic_fields() {
 }
 
 #[test]
-fn parse_does_not_seed_unwoven_dictionary_defaults() {
+fn parse_seeds_native_dictionary_defaults() {
     let entry = FieldBlobEntry {
         type_id: 0xD1C7,
         blob_size: 0,
@@ -201,7 +201,38 @@ fn parse_does_not_seed_unwoven_dictionary_defaults() {
             name: "Lookup".to_owned(),
         }],
         default_blob: Vec::new(),
-        dynamic_defaults: Vec::new(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "Lookup".to_owned(),
+            bytes: (-1i32).to_le_bytes().to_vec(),
+        }],
+    };
+
+    let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
+    assert_eq!(parsed, vec![entry]);
+}
+
+#[test]
+fn field_map_v3_parses_set_kind_and_declaration_default() {
+    assert_eq!(VERSION, 3, "adding Set must not bump the v3 record layout");
+    let mut default = 1i32.to_le_bytes().to_vec();
+    default.extend_from_slice(&7i32.to_le_bytes());
+    let entry = FieldBlobEntry {
+        type_id: 0x5E7,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![DynamicFieldEntry {
+            kind: DynamicFieldKind::Set,
+            element_tag: DYNAMIC_TAG_I32,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Values".to_owned(),
+        }],
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "Values".to_owned(),
+            bytes: default,
+        }],
     };
 
     let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
@@ -690,6 +721,269 @@ fn dynamic_binary_toml_round_trip() {
     let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
 
     assert_eq!(restored, value);
+}
+
+#[test]
+fn dictionary_wire_is_byte_compatible_and_supports_both_toml_shapes() {
+    let string_field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Dictionary,
+        element_tag: 0,
+        key_tag: DYNAMIC_TAG_STRING,
+        value_tag: DYNAMIC_TAG_I32,
+        name: "Lookup".to_owned(),
+    };
+    let mut table = toml::Table::new();
+    table.insert("one".to_owned(), toml::Value::Integer(10));
+    let bytes = dynamic_toml_to_binary(&toml::Value::Table(table.clone()), &string_field).unwrap();
+    assert_eq!(
+        bytes,
+        vec![1, 0, 0, 0, 3, 0, 0, 0, b'o', b'n', b'e', 10, 0, 0, 0]
+    );
+    assert_eq!(
+        dynamic_binary_to_toml(&bytes, &string_field),
+        Some(toml::Value::Table(table))
+    );
+
+    let integer_field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Dictionary,
+        element_tag: 0,
+        key_tag: DYNAMIC_TAG_I32,
+        value_tag: DYNAMIC_TAG_I32,
+        name: "Lookup".to_owned(),
+    };
+    let pairs = toml::Value::Array(vec![
+        toml::Value::Array(vec![toml::Value::Integer(1), toml::Value::Integer(10)]),
+        toml::Value::Array(vec![toml::Value::Integer(2), toml::Value::Integer(20)]),
+    ]);
+    let bytes = dynamic_toml_to_binary(&pairs, &integer_field).unwrap();
+    assert_eq!(
+        bytes,
+        vec![2, 0, 0, 0, 1, 0, 0, 0, 10, 0, 0, 0, 2, 0, 0, 0, 20, 0, 0, 0,]
+    );
+    assert_eq!(dynamic_binary_to_toml(&bytes, &integer_field), Some(pairs));
+}
+
+#[test]
+fn string_dictionary_null_marker_key_round_trips_without_becoming_null() {
+    let field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Dictionary,
+        element_tag: 0,
+        key_tag: DYNAMIC_TAG_STRING,
+        value_tag: DYNAMIC_TAG_BOOL,
+        name: "Lookup".to_owned(),
+    };
+    let marker_entry = toml::Value::Array(vec![toml::Value::Array(vec![
+        toml::Value::String("__acacia_null".to_owned()),
+        toml::Value::Boolean(true),
+    ])]);
+
+    let bytes = dynamic_toml_to_binary(&marker_entry, &field).unwrap();
+    assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 1);
+    assert_eq!(dynamic_binary_to_toml(&bytes, &field), Some(marker_entry));
+
+    let mut table = toml::Table::new();
+    table.insert("__acacia_null".to_owned(), toml::Value::Boolean(true));
+    table.insert("other".to_owned(), toml::Value::Boolean(false));
+    let bytes = dynamic_toml_to_binary(&toml::Value::Table(table), &field).unwrap();
+    assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 2);
+}
+
+#[test]
+fn dictionary_duplicate_keys_keep_first_position_and_last_value() {
+    let field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Dictionary,
+        element_tag: 0,
+        key_tag: DYNAMIC_TAG_F32,
+        value_tag: DYNAMIC_TAG_I32,
+        name: "Lookup".to_owned(),
+    };
+    let pairs = toml::Value::Array(vec![
+        toml::Value::Array(vec![toml::Value::Float(0.0), toml::Value::Integer(10)]),
+        toml::Value::Array(vec![toml::Value::Float(-0.0), toml::Value::Integer(20)]),
+        toml::Value::Array(vec![toml::Value::Float(1.0), toml::Value::Integer(30)]),
+    ]);
+    let bytes = dynamic_toml_to_binary(&pairs, &field).unwrap();
+    assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 2);
+    assert_eq!(f32::from_le_bytes(bytes[4..8].try_into().unwrap()), 0.0);
+    assert_eq!(i32::from_le_bytes(bytes[8..12].try_into().unwrap()), 20);
+
+    let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
+    let restored = restored.as_array().unwrap();
+    assert_eq!(restored.len(), 2);
+    assert_eq!(restored[0].as_array().unwrap()[1].as_integer(), Some(20));
+}
+
+#[test]
+fn hash_set_null_empty_values_strings_and_references_round_trip() {
+    let integer_field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Set,
+        element_tag: DYNAMIC_TAG_I32,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Values".to_owned(),
+    };
+    let empty = toml::Value::Array(Vec::new());
+    assert_eq!(
+        dynamic_toml_to_binary(&empty, &integer_field),
+        Some(0i32.to_le_bytes().to_vec())
+    );
+    let null = dynamic_toml_to_binary(&null_toml_value(), &integer_field).unwrap();
+    assert_eq!(null, (-1i32).to_le_bytes());
+    assert!(is_null_toml_value(
+        &dynamic_binary_to_toml(&null, &integer_field).unwrap()
+    ));
+
+    let string_field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Set,
+        element_tag: DYNAMIC_TAG_STRING,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Tags".to_owned(),
+    };
+    let strings = toml::Value::Array(vec![
+        null_toml_value(),
+        toml::Value::String(String::new()),
+        toml::Value::String("alpha".to_owned()),
+    ]);
+    let bytes = dynamic_toml_to_binary(&strings, &string_field).unwrap();
+    assert_eq!(dynamic_binary_to_toml(&bytes, &string_field), Some(strings));
+
+    let reference_field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Set,
+        element_tag: FIELD_TAG_NODE_REF,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Nodes".to_owned(),
+    };
+    let id = uuid::Uuid::from_u128(0x0123_4567_89ab_cdef_0123_4567_89ab_cdef);
+    let references = toml::Value::Array(vec![
+        toml::Value::String(id.to_string()),
+        toml::Value::String(String::new()),
+    ]);
+    let bytes = dynamic_toml_to_binary(&references, &reference_field).unwrap();
+    assert_eq!(bytes.len(), 4 + 2 * 16);
+    assert_eq!(
+        dynamic_binary_to_toml(&bytes, &reference_field),
+        Some(references)
+    );
+
+    let null_reference = toml::Value::Array(vec![null_toml_value()]);
+    let bytes = dynamic_toml_to_binary(&null_reference, &reference_field).unwrap();
+    assert_eq!(bytes, [1i32.to_le_bytes().as_slice(), &[0; 16]].concat());
+}
+
+#[test]
+fn collection_toml_rejects_invalid_references_and_multichar_chars() {
+    let reference_set = DynamicFieldEntry {
+        kind: DynamicFieldKind::Set,
+        element_tag: FIELD_TAG_NODE_REF,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Nodes".to_owned(),
+    };
+    assert_eq!(
+        dynamic_toml_to_binary(
+            &toml::Value::Array(vec![toml::Value::String("not-a-uuid".to_owned())]),
+            &reference_set,
+        ),
+        None
+    );
+
+    let reference_dictionary = DynamicFieldEntry {
+        kind: DynamicFieldKind::Dictionary,
+        element_tag: 0,
+        key_tag: DYNAMIC_TAG_STRING,
+        value_tag: FIELD_TAG_NODE_REF,
+        name: "NodesByName".to_owned(),
+    };
+    let mut invalid_dictionary = toml::Table::new();
+    invalid_dictionary.insert(
+        "target".to_owned(),
+        toml::Value::String("not-a-uuid".to_owned()),
+    );
+    assert_eq!(
+        dynamic_toml_to_binary(
+            &toml::Value::Table(invalid_dictionary),
+            &reference_dictionary,
+        ),
+        None
+    );
+
+    let char_set = DynamicFieldEntry {
+        kind: DynamicFieldKind::Set,
+        element_tag: DYNAMIC_TAG_CHAR,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Letters".to_owned(),
+    };
+    assert_eq!(
+        dynamic_toml_to_binary(
+            &toml::Value::Array(vec![toml::Value::String("ab".to_owned())]),
+            &char_set,
+        ),
+        None
+    );
+}
+
+#[test]
+fn hash_set_duplicate_float_values_normalize_with_managed_equality() {
+    let field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Set,
+        element_tag: DYNAMIC_TAG_F32,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Values".to_owned(),
+    };
+    let values = toml::Value::Array(vec![
+        toml::Value::Float(0.0),
+        toml::Value::Float(-0.0),
+        toml::Value::Float(f64::NAN),
+        toml::Value::Float(-f64::NAN),
+    ]);
+    let bytes = dynamic_toml_to_binary(&values, &field).unwrap();
+    assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 2);
+    assert_eq!(
+        dynamic_binary_to_toml(&bytes, &field)
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+}
+
+#[test]
+fn dictionary_and_set_decoders_reject_malformed_payloads() {
+    let dictionary = DynamicFieldEntry {
+        kind: DynamicFieldKind::Dictionary,
+        element_tag: 0,
+        key_tag: DYNAMIC_TAG_I32,
+        value_tag: DYNAMIC_TAG_I32,
+        name: "Lookup".to_owned(),
+    };
+    let set = DynamicFieldEntry {
+        kind: DynamicFieldKind::Set,
+        element_tag: DYNAMIC_TAG_STRING,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Tags".to_owned(),
+    };
+    assert_eq!(
+        dynamic_binary_to_toml(&(-2i32).to_le_bytes(), &dictionary),
+        None
+    );
+    assert_eq!(dynamic_binary_to_toml(&[0, 0, 0, 0, 1], &dictionary), None);
+    assert_eq!(
+        dynamic_binary_to_toml(&[1, 0, 0, 0, 1, 0, 0], &dictionary),
+        None
+    );
+    let mut null_with_trailing = (-1i32).to_le_bytes().to_vec();
+    null_with_trailing.push(0);
+    assert_eq!(dynamic_binary_to_toml(&null_with_trailing, &set), None);
+    assert_eq!(
+        dynamic_binary_to_toml(&[1, 0, 0, 0, 2, 0, 0, 0, b'a'], &set),
+        None
+    );
 }
 
 #[test]

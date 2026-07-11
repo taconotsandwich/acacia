@@ -1292,26 +1292,57 @@ fn remap_node_ref_fields(
         }
     }
 
-    // Dynamic collections whose elements are node/component refs: an `array` or
-    // `list` of node refs stores its authoring UUIDs as a TOML array of strings.
-    // Asset-ref elements (tag 17, stable ids) and scalar collections carry no
-    // node UUID and are skipped.
+    // Dynamic collections whose elements/values are node/component refs. Arrays,
+    // lists, and sets store their elements as TOML arrays. A dictionary stores
+    // string-keyed values in a TOML table and other keys as `[key, value]` pairs.
+    // Dictionary keys cannot be world references, so only values are walked.
+    // Asset refs (tag 17, stable ids) and scalar collections are skipped.
     for field in &entry.dynamic_fields {
-        let is_node_ref_collection =
-            matches!(field.kind, DynamicFieldKind::Array | DynamicFieldKind::List)
-                && field.element_tag == FIELD_TAG_NODE_REF;
-        if !is_node_ref_collection {
-            continue;
-        }
-        if let Some(toml::Value::Array(items)) = table.get_mut(&field.name) {
-            for item in items.iter_mut() {
-                if let toml::Value::String(stored) = item {
-                    if let Some(remapped) = remap_authoring_uuid(stored, authoring_to_new) {
-                        *item = toml::Value::String(remapped);
+        match field.kind {
+            DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set
+                if field.element_tag == FIELD_TAG_NODE_REF =>
+            {
+                if let Some(toml::Value::Array(items)) = table.get_mut(&field.name) {
+                    for item in items {
+                        remap_toml_node_ref(item, authoring_to_new);
                     }
                 }
             }
+            DynamicFieldKind::Dictionary if field.value_tag == FIELD_TAG_NODE_REF => {
+                let Some(value) = table.get_mut(&field.name) else {
+                    continue;
+                };
+                match value {
+                    toml::Value::Table(entries) => {
+                        for (_, item) in entries.iter_mut() {
+                            remap_toml_node_ref(item, authoring_to_new);
+                        }
+                    }
+                    toml::Value::Array(pairs) => {
+                        for pair in pairs {
+                            let Some(pair) = pair.as_array_mut() else {
+                                continue;
+                            };
+                            if let Some(item) = pair.get_mut(1) {
+                                remap_toml_node_ref(item, authoring_to_new);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
         }
+    }
+}
+
+#[cfg(feature = "scripting")]
+fn remap_toml_node_ref(value: &mut toml::Value, authoring_to_new: &HashMap<Uuid, Uuid>) {
+    let toml::Value::String(stored) = value else {
+        return;
+    };
+    if let Some(remapped) = remap_authoring_uuid(stored, authoring_to_new) {
+        *stored = remapped;
     }
 }
 
