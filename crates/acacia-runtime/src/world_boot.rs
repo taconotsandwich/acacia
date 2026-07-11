@@ -381,19 +381,21 @@ fn spawn_default_camera(app: &mut App) {
         },
     );
     app.world.add_component(entity, transform);
-    let mut camera = acacia_render::Camera3D::default();
-    camera.clear_mode = acacia_render::CameraClearMode::SolidColor;
-    camera.clear_color = [0.035, 0.04, 0.055, 1.0];
+    let camera = acacia_render::Camera3D {
+        clear_mode: acacia_render::CameraClearMode::SolidColor,
+        clear_color: [0.035, 0.04, 0.055, 1.0],
+        ..Default::default()
+    };
     app.world.add_component(entity, camera);
 }
 
 #[cfg(feature = "acacia-render3d")]
 fn spawn_default_cube(app: &mut App) {
     let mesh_id = acacia_core::AssetId::from_uuid(uuid::Uuid::from_u128(
-        0xacac_1a00_0000_0000_0000_000000000001,
+        0xacac_1a00_0000_0000_0000_0000_0000_0001,
     ));
     let material_id = acacia_render::MaterialId(acacia_core::AssetId::from_uuid(
-        uuid::Uuid::from_u128(0xacac_1a00_0000_0000_0000_000000000002),
+        uuid::Uuid::from_u128(0xacac_1a00_0000_0000_0000_0000_0000_0002),
     ));
 
     let mesh = acacia_loader::Handle::<acacia_mesh::Mesh>::new(mesh_id);

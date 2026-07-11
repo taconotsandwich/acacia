@@ -461,8 +461,10 @@ mod tests {
         ));
 
         let mut app = App::new();
-        let mut fixed = FixedTimestep::default();
-        fixed.max_iterations = 0;
+        let fixed = FixedTimestep {
+            max_iterations: 0,
+            ..Default::default()
+        };
         app.add_resource(fixed);
         let error = prepare_app(&mut app).unwrap_err();
         assert!(matches!(error, ServerLoopError::FixedUpdateDisabled));
