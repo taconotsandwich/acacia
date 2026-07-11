@@ -25,8 +25,10 @@
 
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+#[cfg(test)]
+use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
@@ -35,7 +37,7 @@ use quinn::crypto::rustls::{QuicClientConfig, QuicServerConfig};
 use quinn::{ClientConfig, Endpoint, ServerConfig};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use tokio::runtime::Runtime;
-use tokio::sync::{watch, OwnedSemaphorePermit, Semaphore};
+use tokio::sync::{oneshot, watch, OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinSet;
 use zeroize::Zeroizing;
 
@@ -95,6 +97,13 @@ pub const ACCEPTED_SENDER_QUEUE_CAPACITY: usize = MAX_ACCEPTED_CONNECTIONS;
 /// Maximum time a TLS-established peer may spend presenting and validating
 /// its first-stream application credential.
 pub const AUTH_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Maximum aggregate time for graceful connection-driver completion,
+/// endpoint idle, and owned-runtime shutdown. Every phase and connection
+/// shares one deadline so teardown latency is independent of peer count.
+const CONNECTION_DRIVER_SHUTDOWN_TIMEOUT: Duration = Duration::from_millis(500);
+const AUTH_VERIFIER_WORKERS: usize = 4;
+const AUTH_VERIFIER_QUEUE_CAPACITY: usize = 64;
 
 const AUTH_PROTOCOL_MAGIC: u32 = 0x4143_4E41; // "ACNA"
 const AUTH_PROTOCOL_VERSION: u8 = 1;
@@ -829,12 +838,179 @@ struct ConnectionSender {
     byte_budget: Arc<ByteBudget>,
     shutdown: watch::Sender<bool>,
     authenticated: Arc<AtomicBool>,
+    driver_finished: Option<mpsc::Receiver<()>>,
 }
 
 impl Drop for ConnectionSender {
     fn drop(&mut self) {
         self.shutdown.send_replace(true);
     }
+}
+
+struct DriverCompletionGuard(Option<mpsc::Sender<()>>);
+
+impl Drop for DriverCompletionGuard {
+    fn drop(&mut self) {
+        if let Some(finished) = self.0.take() {
+            let _ = finished.send(());
+        }
+    }
+}
+
+fn shutdown_runtime_until(runtime: Runtime, deadline: Instant) {
+    let (runtime_tx, runtime_rx) = mpsc::sync_channel::<Runtime>(1);
+    let (finished_tx, finished_rx) = mpsc::channel();
+    let worker = match std::thread::Builder::new()
+        .name("Acacia QUIC shutdown".to_string())
+        .spawn(move || {
+            let Ok(runtime) = runtime_rx.recv() else {
+                return;
+            };
+            runtime.shutdown_timeout(deadline.saturating_duration_since(Instant::now()));
+            let _ = finished_tx.send(());
+        }) {
+        Ok(worker) => worker,
+        Err(error) => {
+            tracing::warn!(%error, "failed to start dedicated QUIC shutdown thread");
+            runtime.shutdown_background();
+            return;
+        }
+    };
+
+    if let Err(error) = runtime_tx.send(runtime) {
+        tracing::warn!("dedicated QUIC shutdown thread stopped before receiving the runtime");
+        error.0.shutdown_background();
+        let _ = worker.join();
+        return;
+    }
+
+    match finished_rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        Ok(()) => {
+            if worker.join().is_err() {
+                tracing::warn!("dedicated QUIC shutdown thread panicked");
+            }
+        }
+        Err(mpsc::RecvTimeoutError::Disconnected) => {
+            let _ = worker.join();
+            tracing::warn!("dedicated QUIC shutdown thread stopped without completion");
+        }
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            tracing::warn!("QUIC runtime exceeded the shared shutdown deadline");
+        }
+    }
+}
+
+struct AuthVerificationRequest {
+    authenticator: Arc<dyn AuthHandler>,
+    addr: SocketAddr,
+    ticket: Zeroizing<Vec<u8>>,
+    result: oneshot::Sender<AuthResult>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AuthVerifierSubmitError {
+    Saturated,
+    Unavailable,
+}
+
+impl std::fmt::Display for AuthVerifierSubmitError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::Saturated => "authentication verifier capacity reached",
+            Self::Unavailable => "authentication verifier pool unavailable",
+        })
+    }
+}
+
+#[derive(Clone)]
+struct AuthVerifierPool {
+    requests: mpsc::SyncSender<AuthVerificationRequest>,
+    #[cfg(test)]
+    started_workers: Arc<AtomicUsize>,
+}
+
+impl AuthVerifierPool {
+    fn new(worker_count: usize, queue_capacity: usize, thread_name: &str) -> Result<Self, String> {
+        if worker_count == 0 || queue_capacity == 0 {
+            return Err("authentication verifier limits must be non-zero".to_string());
+        }
+
+        let (requests, request_rx) = mpsc::sync_channel(queue_capacity);
+        let request_rx = Arc::new(Mutex::new(request_rx));
+        #[cfg(test)]
+        let started_workers = Arc::new(AtomicUsize::new(0));
+        for index in 0..worker_count {
+            let request_rx = request_rx.clone();
+            #[cfg(test)]
+            let worker_counter = started_workers.clone();
+            std::thread::Builder::new()
+                .name(format!("{thread_name} {index}"))
+                .spawn(move || {
+                    #[cfg(test)]
+                    worker_counter.fetch_add(1, Ordering::Release);
+                    loop {
+                        let request = request_rx
+                            .lock()
+                            .unwrap_or_else(|error| error.into_inner())
+                            .recv();
+                        let Ok(request): Result<AuthVerificationRequest, _> = request else {
+                            return;
+                        };
+                        if request.result.is_closed() {
+                            continue;
+                        }
+                        let result = request
+                            .authenticator
+                            .authorize(request.addr, request.ticket.as_slice());
+                        let _ = request.result.send(result);
+                    }
+                })
+                .map_err(|error| format!("start authentication verifier worker: {error}"))?;
+        }
+
+        Ok(Self {
+            requests,
+            #[cfg(test)]
+            started_workers,
+        })
+    }
+
+    fn submit(
+        &self,
+        authenticator: Arc<dyn AuthHandler>,
+        addr: SocketAddr,
+        ticket: Zeroizing<Vec<u8>>,
+    ) -> Result<oneshot::Receiver<AuthResult>, AuthVerifierSubmitError> {
+        let (result, receiver) = oneshot::channel();
+        let request = AuthVerificationRequest {
+            authenticator,
+            addr,
+            ticket,
+            result,
+        };
+        match self.requests.try_send(request) {
+            Ok(()) => Ok(receiver),
+            Err(mpsc::TrySendError::Full(_)) => Err(AuthVerifierSubmitError::Saturated),
+            Err(mpsc::TrySendError::Disconnected(_)) => Err(AuthVerifierSubmitError::Unavailable),
+        }
+    }
+
+    #[cfg(test)]
+    fn started_workers(&self) -> usize {
+        self.started_workers.load(Ordering::Acquire)
+    }
+}
+
+fn process_auth_verifier_pool() -> Result<AuthVerifierPool, String> {
+    static POOL: OnceLock<Result<AuthVerifierPool, String>> = OnceLock::new();
+    POOL.get_or_init(|| {
+        AuthVerifierPool::new(
+            AUTH_VERIFIER_WORKERS,
+            AUTH_VERIFIER_QUEUE_CAPACITY,
+            "Acacia auth verifier",
+        )
+    })
+    .clone()
 }
 
 struct AcceptedConnection {
@@ -1015,6 +1191,7 @@ async fn authenticate_quic_server(
     connection: &quinn::Connection,
     addr: SocketAddr,
     authenticator: &Arc<dyn AuthHandler>,
+    verifier_pool: &AuthVerifierPool,
 ) -> Result<crate::core::auth::ClientData, String> {
     tokio::time::timeout(AUTH_HANDSHAKE_TIMEOUT, async {
         let (mut send, mut receive) = connection
@@ -1051,7 +1228,17 @@ async fn authenticate_quic_server(
             .read_to_end(0)
             .await
             .map_err(|error| format!("authentication request has trailing bytes: {error}"))?;
-        match authenticator.authorize(addr, ticket.as_slice()) {
+        // Synchronous user verification runs on one process-wide fixed pool.
+        // The callback itself is non-cancellable, but stuck callbacks, queued
+        // ticket memory, and worker count remain bounded across every
+        // transport and restart. A timed-out queued request is skipped before
+        // user code when a worker eventually reaches it.
+        let auth_result = verifier_pool
+            .submit(authenticator.clone(), addr, ticket)
+            .map_err(|error| error.to_string())?
+            .await
+            .map_err(|_| "authentication verifier result was cancelled".to_string())?;
+        match auth_result {
             AuthResult::Accept(client_data) => {
                 write_auth_ack(&mut send, AUTH_ACK_ACCEPTED).await?;
                 Ok(client_data)
@@ -1120,13 +1307,16 @@ impl Default for ServerAdmissionLimits {
 /// for accepting / driving connections; the synchronous `poll` method
 /// drains an inbound flume channel.
 pub struct QuicTransport {
-    runtime: Arc<Runtime>,
+    runtime: Option<Runtime>,
     endpoint: Endpoint,
     inbound_rx: Receiver<QueuedInboundEvent>,
     inbound_tx: FlumeSender<QueuedInboundEvent>,
     inbound_byte_budget: Arc<ByteBudget>,
     /// Per-connection send command channels.
     senders: HashMap<QuicConnId, ConnectionSender>,
+    /// Completion latches retained after nonblocking disconnect so transport
+    /// teardown can give the corresponding drivers one bounded grace window.
+    retiring_drivers: Vec<mpsc::Receiver<()>>,
     /// Validated server-side identity metadata awaiting transfer into the
     /// engine connection-id namespace. Entries are consumed exactly once by
     /// the runtime when it handles the corresponding Connected event.
@@ -1179,15 +1369,30 @@ impl QuicTransport {
         auth: Arc<dyn AuthHandler>,
         admission_limits: ServerAdmissionLimits,
     ) -> Result<Self, TransportError> {
+        let verifier_pool = process_auth_verifier_pool().map_err(TransportError::Other)?;
+        Self::listen_with_config_limits_and_verifier(
+            addr,
+            server_cfg,
+            auth,
+            admission_limits,
+            verifier_pool,
+        )
+    }
+
+    fn listen_with_config_limits_and_verifier(
+        addr: SocketAddr,
+        server_cfg: ServerConfig,
+        auth: Arc<dyn AuthHandler>,
+        admission_limits: ServerAdmissionLimits,
+        verifier_pool: AuthVerifierPool,
+    ) -> Result<Self, TransportError> {
         let _ = rustls::crypto::ring::default_provider().install_default();
 
-        let runtime = Arc::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(1)
-                .enable_all()
-                .build()
-                .map_err(|e| TransportError::Other(format!("tokio: {e}")))?,
-        );
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .map_err(|e| TransportError::Other(format!("tokio: {e}")))?;
         let endpoint = {
             let _guard = runtime.enter();
             Endpoint::server(server_cfg, addr)
@@ -1196,18 +1401,19 @@ impl QuicTransport {
         let (inbound_tx, inbound_rx) = flume::bounded(INBOUND_QUEUE_CAPACITY);
         let inbound_byte_budget = ByteBudget::new(INBOUND_QUEUE_BYTE_BUDGET);
         let mut this = Self {
-            runtime,
+            runtime: Some(runtime),
             endpoint,
             inbound_rx,
             inbound_tx,
             inbound_byte_budget,
             senders: HashMap::new(),
+            retiring_drivers: Vec::new(),
             authenticated_clients: HashMap::new(),
             auth_handler: Some(auth),
             client_credentials: None,
             server_name: None,
         };
-        this.spawn_acceptor(admission_limits);
+        this.spawn_acceptor(admission_limits, verifier_pool);
         Ok(this)
     }
 
@@ -1339,13 +1545,11 @@ impl QuicTransport {
     ) -> Result<Self, TransportError> {
         let _ = rustls::crypto::ring::default_provider().install_default();
 
-        let runtime = Arc::new(
-            tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(1)
-                .enable_all()
-                .build()
-                .map_err(|e| TransportError::Other(format!("tokio: {e}")))?,
-        );
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .map_err(|e| TransportError::Other(format!("tokio: {e}")))?;
         let mut endpoint = {
             let _guard = runtime.enter();
             Endpoint::client(bind_addr)
@@ -1355,12 +1559,13 @@ impl QuicTransport {
         let (inbound_tx, inbound_rx) = flume::bounded(INBOUND_QUEUE_CAPACITY);
         let inbound_byte_budget = ByteBudget::new(INBOUND_QUEUE_BYTE_BUDGET);
         Ok(Self {
-            runtime,
+            runtime: Some(runtime),
             endpoint,
             inbound_rx,
             inbound_tx,
             inbound_byte_budget,
             senders: HashMap::new(),
+            retiring_drivers: Vec::new(),
             authenticated_clients: HashMap::new(),
             auth_handler: None,
             client_credentials: credentials,
@@ -1377,6 +1582,59 @@ impl QuicTransport {
 
     pub(crate) fn take_client_data(&mut self, conn: QuicConnId) -> Option<ClientData> {
         self.authenticated_clients.remove(&conn)
+    }
+
+    fn runtime(&self) -> &Runtime {
+        self.runtime
+            .as_ref()
+            .expect("QUIC runtime is available before transport teardown")
+    }
+
+    fn retire_sender(&mut self, mut sender: ConnectionSender) {
+        sender.shutdown.send_replace(true);
+        if let Some(driver_finished) = sender.driver_finished.take() {
+            self.retiring_drivers.push(driver_finished);
+        }
+    }
+
+    fn retire_connection(&mut self, conn: QuicConnId) {
+        if let Some(sender) = self.senders.remove(&conn) {
+            self.retire_sender(sender);
+        }
+    }
+
+    fn reap_retiring_drivers(&mut self) {
+        self.retiring_drivers.retain(|driver_finished| {
+            matches!(driver_finished.try_recv(), Err(mpsc::TryRecvError::Empty))
+        });
+    }
+
+    fn wait_for_retiring_drivers(&mut self, deadline: Instant) {
+        let drivers = std::mem::take(&mut self.retiring_drivers);
+        let driver_count = drivers.len();
+        if driver_count == 0 {
+            return;
+        }
+
+        for (index, driver_finished) in drivers.into_iter().enumerate() {
+            let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+                tracing::warn!(
+                    pending = driver_count - index,
+                    "QUIC connection drivers exceeded the shared shutdown deadline"
+                );
+                return;
+            };
+            match driver_finished.recv_timeout(remaining) {
+                Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => {}
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    tracing::warn!(
+                        pending = driver_count - index,
+                        "QUIC connection drivers exceeded the shared shutdown deadline"
+                    );
+                    return;
+                }
+            }
+        }
     }
 
     /// Initiate an outbound connection. Returns the local `QuicConnId`.
@@ -1396,6 +1654,7 @@ impl QuicTransport {
             .unwrap_or_else(|| peer.ip().to_string());
         let (cmd_tx, cmd_rx) = flume::bounded::<SendCmd>(1024);
         let (shutdown, _) = watch::channel(false);
+        let (driver_finished_tx, driver_finished_rx) = mpsc::channel();
         let authenticated = Arc::new(AtomicBool::new(false));
         self.senders.insert(
             conn_id,
@@ -1404,10 +1663,12 @@ impl QuicTransport {
                 byte_budget: ByteBudget::new(OUTBOUND_BYTE_BUDGET_PER_CONNECTION),
                 shutdown: shutdown.clone(),
                 authenticated: authenticated.clone(),
+                driver_finished: Some(driver_finished_rx),
             },
         );
 
-        self.runtime.spawn(async move {
+        self.runtime().spawn(async move {
+            let _driver_completion = DriverCompletionGuard(Some(driver_finished_tx));
             let connecting = match endpoint.connect(peer, &server_name) {
                 Ok(connecting) => connecting,
                 Err(e) => {
@@ -1511,7 +1772,11 @@ impl QuicTransport {
         Ok(conn_id)
     }
 
-    fn spawn_acceptor(&mut self, admission_limits: ServerAdmissionLimits) {
+    fn spawn_acceptor(
+        &mut self,
+        admission_limits: ServerAdmissionLimits,
+        verifier_pool: AuthVerifierPool,
+    ) {
         let endpoint = self.endpoint.clone();
         let inbound_tx = self.inbound_tx.clone();
         let inbound_byte_budget = self.inbound_byte_budget.clone();
@@ -1524,7 +1789,7 @@ impl QuicTransport {
         let admission_last_warn: LastWarn = Arc::new(Mutex::new(None));
         let accepted_publications = Arc::new(Semaphore::new(admission_limits.sender_queue));
 
-        self.runtime.spawn(async move {
+        self.runtime().spawn(async move {
             loop {
                 let incoming = match endpoint.accept().await {
                     Some(i) => i,
@@ -1549,6 +1814,7 @@ impl QuicTransport {
                 let inbound_tx = inbound_tx.clone();
                 let inbound_byte_budget = inbound_byte_budget.clone();
                 let auth = auth.clone();
+                let verifier_pool = verifier_pool.clone();
                 let active_connections = active_connections.clone();
                 let accepted_publications = accepted_publications.clone();
                 let admission_last_warn = admission_last_warn.clone();
@@ -1575,7 +1841,9 @@ impl QuicTransport {
                                 }
                             };
                             let client_data =
-                                match authenticate_quic_server(&conn, addr, &auth).await {
+                                match authenticate_quic_server(&conn, addr, &auth, &verifier_pool)
+                                    .await
+                                {
                                     Ok(client_data) => client_data,
                                     Err(reason) => {
                                         let truncated = truncate_reason(reason.as_bytes());
@@ -1595,11 +1863,15 @@ impl QuicTransport {
                             let conn_id = next_conn_id();
                             let (cmd_tx, cmd_rx) = flume::bounded::<SendCmd>(1024);
                             let (shutdown, _) = watch::channel(false);
+                            let (driver_finished_tx, driver_finished_rx) = mpsc::channel();
+                            let _driver_completion =
+                                DriverCompletionGuard(Some(driver_finished_tx));
                             let connection_sender = ConnectionSender {
                                 commands: cmd_tx,
                                 byte_budget: ByteBudget::new(OUTBOUND_BYTE_BUDGET_PER_CONNECTION),
                                 shutdown: shutdown.clone(),
                                 authenticated: Arc::new(AtomicBool::new(true)),
+                                driver_finished: Some(driver_finished_rx),
                             };
                             let publication_permit = match accepted_publications.try_acquire_owned()
                             {
@@ -1658,12 +1930,49 @@ impl QuicTransport {
 
 impl Drop for QuicTransport {
     fn drop(&mut self) {
-        // Wake connection setup/driver tasks before the owned runtime begins
-        // shutting down. Closing the endpoint also wakes the accept loop and
-        // every Quinn I/O future; neither operation waits on an engine queue.
-        self.senders.clear();
-        self.authenticated_clients.clear();
+        let deadline = Instant::now() + CONNECTION_DRIVER_SHUTDOWN_TIMEOUT;
+        // Close admission and every Quinn connection first. This is the
+        // global fence for accept/auth/publication races; per-driver signals
+        // below preserve graceful local-close work for handles already known
+        // to the engine.
         self.endpoint.close(0u32.into(), b"transport dropped");
+
+        // Detach the engine-facing receiver before waiting so final lifecycle
+        // publication cannot consume the grace window behind a stalled queue.
+        // Accepted senders already queued are retained for completion; a
+        // publication racing this detach fails and is covered by endpoint
+        // close plus wait_idle.
+        let replacement_rx = flume::bounded::<QueuedInboundEvent>(1).1;
+        let inbound_rx = std::mem::replace(&mut self.inbound_rx, replacement_rx);
+        let senders = std::mem::take(&mut self.senders);
+        for sender in senders.into_values() {
+            self.retire_sender(sender);
+        }
+        while let Ok(queued) = inbound_rx.try_recv() {
+            if let Some(accepted) = queued.accepted {
+                self.retire_sender(accepted.sender);
+            }
+        }
+        drop(inbound_rx);
+        self.authenticated_clients.clear();
+
+        // All drivers run concurrently; this is one aggregate deadline, not
+        // one timeout per connection. Keep the endpoint driver and owned
+        // runtime alive until close frames have had a chance to execute.
+        self.wait_for_retiring_drivers(deadline);
+        if let Some(runtime) = self.runtime.take() {
+            let endpoint = self.endpoint.clone();
+            let (idle_tx, idle_rx) = mpsc::channel();
+            runtime.spawn(async move {
+                endpoint.wait_idle().await;
+                let _ = idle_tx.send(());
+            });
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if idle_rx.recv_timeout(remaining).is_err() {
+                tracing::warn!("QUIC endpoint exceeded the shared shutdown deadline");
+            }
+            shutdown_runtime_until(runtime, deadline);
+        }
     }
 }
 
@@ -1687,11 +1996,12 @@ impl Transport for QuicTransport {
                     .insert(*conn, accepted.client_data);
             }
             if let TransportEvent::Disconnected { conn, .. } = &ev {
-                self.senders.remove(conn);
+                self.retire_connection(*conn);
             }
             ctx.push(ev);
             drop(_reservation);
         }
+        self.reap_retiring_drivers();
     }
 
     fn send(
@@ -1733,11 +2043,11 @@ impl Transport for QuicTransport {
 
     fn disconnect(&mut self, conn: Self::ConnectionId) {
         self.authenticated_clients.remove(&conn);
-        if let Some(sender) = self.senders.remove(&conn) {
-            // Dropping the handle flips its out-of-band cancellation signal;
-            // this never waits for space in the command queue.
-            drop(sender);
-        }
+        // Retiring the handle flips its out-of-band cancellation signal and
+        // retains only a completion latch; this never waits for space in the
+        // command queue or for the driver itself.
+        self.retire_connection(conn);
+        self.reap_retiring_drivers();
     }
 
     fn connect(&mut self, addr: SocketAddr) -> Result<Self::ConnectionId, TransportError> {
@@ -2118,6 +2428,7 @@ mod byte_budget_tests {
                 byte_budget: byte_budget.clone(),
                 shutdown: watch::channel(false).0,
                 authenticated: Arc::new(AtomicBool::new(true)),
+                driver_finished: None,
             },
         );
 
@@ -2160,6 +2471,7 @@ mod byte_budget_tests {
         let (commands, command_rx) = flume::bounded(1);
         let byte_budget = ByteBudget::new(OUTBOUND_BYTE_BUDGET_PER_CONNECTION);
         let (shutdown, mut shutdown_rx) = watch::channel(false);
+        let (driver_finished_tx, driver_finished_rx) = mpsc::channel();
         transport.senders.insert(
             conn,
             ConnectionSender {
@@ -2167,6 +2479,7 @@ mod byte_budget_tests {
                 byte_budget: byte_budget.clone(),
                 shutdown,
                 authenticated: Arc::new(AtomicBool::new(true)),
+                driver_finished: Some(driver_finished_rx),
             },
         );
         transport
@@ -2190,6 +2503,9 @@ mod byte_budget_tests {
         assert!(*shutdown_rx.borrow_and_update());
 
         let transport = handle.join().expect("disconnect thread");
+        driver_finished_tx
+            .send(())
+            .expect("complete inert connection driver");
         drop(command_rx);
         assert_eq!(byte_budget.reserved_bytes(), 0);
         drop(transport);
@@ -2201,6 +2517,8 @@ mod byte_budget_tests {
         let conn = 9004;
         let (commands, command_rx) = flume::bounded(1);
         let byte_budget = ByteBudget::new(OUTBOUND_BYTE_BUDGET_PER_CONNECTION);
+        let (driver_finished_tx, driver_finished_rx) = mpsc::channel();
+        let mut stalled_driver_txs = vec![driver_finished_tx];
         transport.senders.insert(
             conn,
             ConnectionSender {
@@ -2208,6 +2526,7 @@ mod byte_budget_tests {
                 byte_budget: byte_budget.clone(),
                 shutdown: watch::channel(false).0,
                 authenticated: Arc::new(AtomicBool::new(true)),
+                driver_finished: Some(driver_finished_rx),
             },
         );
         transport
@@ -2218,18 +2537,55 @@ mod byte_budget_tests {
             )
             .expect("fill one-slot command queue");
 
+        for extra_conn in [9005, 9006] {
+            let (commands, _commands_rx) = flume::bounded(1);
+            let (driver_finished_tx, driver_finished_rx) = mpsc::channel();
+            stalled_driver_txs.push(driver_finished_tx);
+            transport.senders.insert(
+                extra_conn,
+                ConnectionSender {
+                    commands,
+                    byte_budget: ByteBudget::new(OUTBOUND_BYTE_BUDGET_PER_CONNECTION),
+                    shutdown: watch::channel(false).0,
+                    authenticated: Arc::new(AtomicBool::new(true)),
+                    driver_finished: Some(driver_finished_rx),
+                },
+            );
+        }
+
         let (done_tx, done_rx) = std::sync::mpsc::channel();
         let handle = std::thread::spawn(move || {
             drop(transport);
             let _ = done_tx.send(());
         });
-        assert!(
-            done_rx.recv_timeout(Duration::from_secs(1)).is_ok(),
-            "transport drop blocked on a saturated command queue"
-        );
+        let finished_within_aggregate_deadline =
+            done_rx.recv_timeout(Duration::from_millis(900)).is_ok();
+        drop(stalled_driver_txs);
         handle.join().expect("drop thread");
+        assert!(
+            finished_within_aggregate_deadline,
+            "transport drop multiplied the shared deadline across stalled drivers"
+        );
         drop(command_rx);
         assert_eq!(byte_budget.reserved_bytes(), 0);
+    }
+
+    #[test]
+    fn transport_drop_inside_unrelated_tokio_context_is_bounded() {
+        let outer_runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("outer Tokio runtime");
+        let started = Instant::now();
+
+        outer_runtime.block_on(async {
+            drop(inert_client());
+        });
+
+        assert!(
+            started.elapsed() < Duration::from_millis(900),
+            "dropping QUIC transport inside Tokio exceeded the shutdown bound"
+        );
     }
 
     #[test]
@@ -2245,6 +2601,7 @@ mod byte_budget_tests {
                 byte_budget: byte_budget.clone(),
                 shutdown: watch::channel(false).0,
                 authenticated: Arc::new(AtomicBool::new(true)),
+                driver_finished: None,
             },
         );
 
@@ -2314,6 +2671,7 @@ mod byte_budget_tests {
                         byte_budget: ByteBudget::new(1024),
                         shutdown,
                         authenticated: Arc::new(AtomicBool::new(true)),
+                        driver_finished: None,
                     },
                     expected.clone(),
                     publication_permit,
@@ -2407,6 +2765,12 @@ mod cert_verifier_tests {
 
     struct ExactTokenAuthenticator;
 
+    struct SaturatingAuthenticator {
+        invocations: Arc<AtomicUsize>,
+        entered: mpsc::Sender<()>,
+        release: Mutex<mpsc::Receiver<()>>,
+    }
+
     fn expected_client_data() -> ClientData {
         ClientData {
             join_ticket: Some(JoinTicketIdentity {
@@ -2426,6 +2790,19 @@ mod cert_verifier_tests {
             } else {
                 AuthResult::Reject(RejectReason::new("invalid test credential"))
             }
+        }
+    }
+
+    impl AuthHandler for SaturatingAuthenticator {
+        fn authorize(&self, _addr: SocketAddr, _token: &[u8]) -> AuthResult {
+            self.invocations.fetch_add(1, Ordering::Relaxed);
+            let _ = self.entered.send(());
+            let _ = self
+                .release
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .recv();
+            AuthResult::Reject(RejectReason::new("saturated verifier released"))
         }
     }
 
@@ -2694,6 +3071,109 @@ mod cert_verifier_tests {
     }
 
     #[test]
+    fn verifier_pool_bounds_stuck_callbacks_queue_and_transport_drop() {
+        const WORKERS: usize = 2;
+        const QUEUE_CAPACITY: usize = 2;
+
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let verifier_pool =
+            AuthVerifierPool::new(WORKERS, QUEUE_CAPACITY, "Acacia saturated verifier test")
+                .expect("test verifier pool");
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let invocations = Arc::new(AtomicUsize::new(0));
+        let authenticator: Arc<dyn AuthHandler> = Arc::new(SaturatingAuthenticator {
+            invocations: invocations.clone(),
+            entered: entered_tx,
+            release: Mutex::new(release_rx),
+        });
+        let server_config =
+            make_server_config(&development.server_identity()).expect("test server configuration");
+        let server = QuicTransport::listen_with_config_limits_and_verifier(
+            "127.0.0.1:0".parse().expect("loopback address"),
+            server_config,
+            authenticator.clone(),
+            ServerAdmissionLimits::default(),
+            verifier_pool.clone(),
+        )
+        .expect("saturated-verifier server");
+        let address = server.local_addr().expect("server local address");
+        let mut clients = Vec::with_capacity(WORKERS);
+        for _ in 0..WORKERS {
+            let mut client = local_client(&development.client_trust());
+            client.connect(address).expect("connect issue");
+            clients.push(client);
+        }
+        for _ in 0..WORKERS {
+            entered_rx
+                .recv_timeout(Duration::from_secs(5))
+                .expect("verifier worker did not enter user callback");
+        }
+        assert_eq!(verifier_pool.started_workers(), WORKERS);
+        assert_eq!(invocations.load(Ordering::Acquire), WORKERS);
+
+        for _ in 0..QUEUE_CAPACITY {
+            let cancelled = verifier_pool
+                .submit(
+                    authenticator.clone(),
+                    address,
+                    Zeroizing::new(TEST_TOKEN.to_vec()),
+                )
+                .expect("queue verifier request");
+            drop(cancelled);
+        }
+        assert!(matches!(
+            verifier_pool.submit(
+                authenticator.clone(),
+                address,
+                Zeroizing::new(TEST_TOKEN.to_vec()),
+            ),
+            Err(AuthVerifierSubmitError::Saturated)
+        ));
+
+        let (drop_finished_tx, drop_finished_rx) = mpsc::channel();
+        let drop_handle = std::thread::spawn(move || {
+            drop(server);
+            let _ = drop_finished_tx.send(());
+        });
+        let finished_within_deadline = drop_finished_rx
+            .recv_timeout(Duration::from_millis(900))
+            .is_ok();
+        for _ in 0..WORKERS {
+            let _ = release_tx.send(());
+        }
+        drop_handle.join().expect("server drop thread");
+
+        let sentinel_authenticator: Arc<dyn AuthHandler> = Arc::new(ExactTokenAuthenticator);
+        let sentinel_deadline = Instant::now() + Duration::from_secs(5);
+        let sentinel = loop {
+            match verifier_pool.submit(
+                sentinel_authenticator.clone(),
+                address,
+                Zeroizing::new(TEST_TOKEN.to_vec()),
+            ) {
+                Ok(receiver) => break receiver,
+                Err(AuthVerifierSubmitError::Saturated) if Instant::now() < sentinel_deadline => {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                Err(error) => panic!("sentinel verifier request failed: {error}"),
+            }
+        };
+        assert!(matches!(
+            sentinel.blocking_recv().expect("sentinel verifier result"),
+            AuthResult::Accept(_)
+        ));
+        assert!(
+            finished_within_deadline,
+            "saturated verifier pool made QUIC transport drop unbounded"
+        );
+        assert_eq!(verifier_pool.started_workers(), WORKERS);
+        assert_eq!(invocations.load(Ordering::Acquire), WORKERS);
+        drop(clients);
+    }
+
+    #[test]
     fn endpoint_factory_binds_ipv4_clients_for_ipv4_peers_across_restarts() {
         let development =
             QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
@@ -2798,6 +3278,55 @@ mod cert_verifier_tests {
         }
         assert!(client_closed_locally, "client did not report local close");
         assert!(server_disconnected, "server did not observe remote close");
+    }
+
+    #[test]
+    fn disconnect_then_immediate_transport_drop_reaches_the_remote_peer() {
+        let development =
+            QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
+        let mut server = local_server(&development.server_identity());
+        let addr = server.local_addr().expect("server local address");
+        let mut client = local_client(&development.client_trust());
+        let client_conn = client.connect(addr).expect("connect issue");
+
+        let connect_deadline = Instant::now() + Duration::from_secs(5);
+        let mut client_connected = false;
+        let mut server_connected = false;
+        while Instant::now() < connect_deadline && !(client_connected && server_connected) {
+            client_connected |= poll_events(&mut client)
+                .iter()
+                .any(|event| matches!(event, TransportEvent::Connected { .. }));
+            server_connected |= poll_events(&mut server)
+                .iter()
+                .any(|event| matches!(event, TransportEvent::Connected { .. }));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(client_connected && server_connected);
+
+        // Runtime/session stop performs this exact sequence. Disconnect must
+        // remain nonblocking, while transport teardown supplies the bounded
+        // grace window in which the driver and endpoint flush the close frame.
+        client.disconnect(client_conn);
+        drop(client);
+
+        let disconnect_deadline = Instant::now() + Duration::from_secs(5);
+        let mut server_observed_remote_close = false;
+        while Instant::now() < disconnect_deadline && !server_observed_remote_close {
+            server_observed_remote_close |= poll_events(&mut server).iter().any(|event| {
+                matches!(
+                    event,
+                    TransportEvent::Disconnected {
+                        reason: DisconnectReason::RemoteClose,
+                        ..
+                    }
+                )
+            });
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(
+            server_observed_remote_close,
+            "server did not observe the immediate-drop client's close frame"
+        );
     }
 
     #[test]
