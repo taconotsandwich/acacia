@@ -68,7 +68,7 @@ fn ref_count_cleanup_system(
     mut commands: Commands,
 ) {
     tick.frame = tick.frame.wrapping_add(1);
-    if tick.frame % tick.cadence.max(1) != 0 {
+    if !tick.frame.is_multiple_of(tick.cadence.max(1)) {
         return;
     }
 
