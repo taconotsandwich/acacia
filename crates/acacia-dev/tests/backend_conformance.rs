@@ -233,7 +233,7 @@ impl ProcessGuard {
     fn terminate_group(&mut self) -> bool {
         #[cfg(unix)]
         {
-            return self.signal_group(libc::SIGTERM);
+            self.signal_group(libc::SIGTERM)
         }
         #[cfg(not(unix))]
         {
@@ -244,7 +244,7 @@ impl ProcessGuard {
     fn kill_group(&mut self) -> bool {
         #[cfg(unix)]
         {
-            return self.signal_group(libc::SIGKILL);
+            self.signal_group(libc::SIGKILL)
         }
         #[cfg(not(unix))]
         {
