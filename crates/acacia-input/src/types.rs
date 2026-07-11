@@ -317,8 +317,9 @@ fn quaternion_angle_from_identity(bytes: &[u8], offset: usize) -> Option<f32> {
     Some(2.0 * normalized_w.acos())
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub enum ActionValue {
+    #[default]
     None,
     Bool(bool),
     Axis(f32),
@@ -336,12 +337,6 @@ pub enum ActionValue {
         actuation_amount: f32,
         bytes: Vec<u8>,
     },
-}
-
-impl Default for ActionValue {
-    fn default() -> Self {
-        ActionValue::None
-    }
 }
 
 impl ActionValue {
