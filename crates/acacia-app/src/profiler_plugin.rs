@@ -37,7 +37,7 @@ fn drain_pending_gpu_pass_timings(
     pending: &mut PendingGpuPassTimings,
 ) -> Vec<acacia_profiler::GpuPassTiming> {
     let mut drained = Vec::with_capacity(pending.0.len());
-    drained.extend(pending.0.drain(..));
+    drained.append(&mut pending.0);
     drained
 }
 
