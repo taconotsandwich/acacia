@@ -220,11 +220,9 @@ pub(crate) fn save_node_with_root_policy(
         let refs = SerializedReferenceTable::new();
 
         // Persist node instance data if the entity is a node instance root.
-        let instance = if let Some(inst) = world.get_component::<NodeInstance>(entity) {
-            Some(inst.source_path.clone())
-        } else {
-            None
-        };
+        let instance = world
+            .get_component::<NodeInstance>(entity)
+            .map(|inst| inst.source_path.clone());
 
         nodes.push(NodeData {
             id: uuid,

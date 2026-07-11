@@ -22,7 +22,7 @@ pub use registry::{LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimensio
 pub use runtime::{
     create_node, ensure_node_runtime, is_node_entity, loaded_node_id_for_root, mark_node_entities,
     mark_node_entity, mark_node_subtree, node_dimension, register_node_runtime_components,
-    remove_loaded_node_owner_subtree, validate_dimension_edge_kinds,
+    remove_loaded_node_owner_subtree, validate_dimension_edge_kinds, InvalidDimensionEdgeKinds,
 };
 pub use world_io::{
     load_node_file_into_world, load_node_file_into_world_with_sources, load_node_into_world,
