@@ -732,7 +732,7 @@ impl PhysicsBackend2D for RapierBackend2D {
 
     fn drain_collision_events(&mut self) -> Vec<CollisionEvent2D> {
         let mut drained = Vec::with_capacity(self.pending_collision_events.len());
-        drained.extend(self.pending_collision_events.drain(..));
+        drained.append(&mut self.pending_collision_events);
         drained
     }
 
@@ -746,7 +746,7 @@ impl PhysicsBackend2D for RapierBackend2D {
 
     fn drain_trigger_events(&mut self) -> Vec<TriggerEvent2D> {
         let mut drained = Vec::with_capacity(self.pending_trigger_events.len());
-        drained.extend(self.pending_trigger_events.drain(..));
+        drained.append(&mut self.pending_trigger_events);
         drained
     }
 

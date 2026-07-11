@@ -1063,9 +1063,7 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
         .resource_mut::<PhysicsWorlds2D>()
         .get_mut(World2DId(0))
         .expect("the default 2D world should exist")
-        .get_body_mut(entity)
-        .expect("the first fixed tick should create the body")
-        .set_linvel(rapier2d::prelude::Vector::new(1.0, 0.0), true);
+        .set_linear_velocity(entity, Vec2::X);
 
     for _ in 0..60 {
         app.update();
@@ -1075,15 +1073,16 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
     let world = worlds
         .get(World2DId(0))
         .expect("the default 2D world should remain available");
-    let body = world
-        .get_body(entity)
-        .expect("body should remain in the 2D physics world");
-    let simulated_x = body.position().translation.x;
+    let simulated_x = body_pos(&app, entity).x;
     assert!(
         (simulated_x - 1.0).abs() < 1e-3,
         "60 canonical ticks should simulate one second, got x={simulated_x}"
     );
-    assert_eq!(world.integration_parameters.dt, DEFAULT_FIXED_DELTA_SECS);
+    let backend = world
+        .backend_as_any()
+        .downcast_ref::<RapierBackend2D>()
+        .expect("the default world should use the Rapier backend");
+    assert_eq!(backend.integration_parameters.dt, DEFAULT_FIXED_DELTA_SECS);
 }
 
 // -------------------------------------------------------------------
@@ -2308,8 +2307,8 @@ fn apply_collision_matrix_2d_system_copies_bridge_into_runtime_matrix() {
     use acacia_ecs::tags::CollisionMatrices;
     let mut app = make_app();
     let mut bridge = CollisionMatrices::default();
-    bridge.matrix_2d[1] = u32::MAX & !(1 << 2);
-    bridge.matrix_2d[2] = u32::MAX & !(1 << 1);
+    bridge.matrix_2d[1] = !(1 << 2);
+    bridge.matrix_2d[2] = !(1 << 1);
     app.world.insert_resource(bridge);
 
     app.update();
@@ -2324,8 +2323,8 @@ fn disabled_layer_pair_produces_no_contact_2d() {
     use acacia_ecs::tags::CollisionMatrices;
     let mut app = make_app();
     let mut bridge = CollisionMatrices::default();
-    bridge.matrix_2d[1] = u32::MAX & !(1 << 2);
-    bridge.matrix_2d[2] = u32::MAX & !(1 << 1);
+    bridge.matrix_2d[1] = !(1 << 2);
+    bridge.matrix_2d[2] = !(1 << 1);
     app.world.insert_resource(bridge);
 
     let a = spawn_layered_body_2d(&mut app, Vec2::ZERO, 1);
@@ -2396,8 +2395,8 @@ fn exclusive_simulate_applies_authored_matrix_2d() {
     let mut app = make_app();
     app.world.resource_mut::<Physics2DConfig>().simulation_mode = SimulationMode::Script;
     let mut bridge = CollisionMatrices::default();
-    bridge.matrix_2d[1] = u32::MAX & !(1 << 2);
-    bridge.matrix_2d[2] = u32::MAX & !(1 << 1);
+    bridge.matrix_2d[1] = !(1 << 2);
+    bridge.matrix_2d[2] = !(1 << 1);
     app.world.insert_resource(bridge);
 
     spawn_layered_body_2d(&mut app, Vec2::ZERO, 1);
