@@ -315,6 +315,149 @@ public sealed class NetworkAuthenticationTests
     }
 
     [Fact]
+    public void NativeBackend_StopFailureStillRevokesValidatorAndRemainsRetryable()
+    {
+        var lifecycle = new RecordingNativeLifecycle();
+        var backend = new NativeNetBackend(lifecycle);
+        var primary = new NetException("injected native stop failure", NetError.Transport);
+        backend.AttachAuthorityLeaseForTesting(new object(), validatorLease: 41);
+        lifecycle.StopFailure = primary;
+
+        try
+        {
+            NetException failure = Assert.Throws<NetException>(() => backend.Stop());
+
+            Assert.Same(primary, failure);
+            Assert.Equal(1, lifecycle.StopCalls);
+            Assert.Equal(1, lifecycle.RevokeCalls);
+            Assert.Equal((ulong)41, lifecycle.LastRevokedLease);
+            Assert.True(backend.IsActiveForTesting);
+            Assert.False(backend.HasAuthenticatorHandleForTesting);
+
+            lifecycle.StopFailure = null;
+            backend.Stop();
+
+            Assert.Equal(2, lifecycle.StopCalls);
+            Assert.Equal(1, lifecycle.RevokeCalls);
+            Assert.False(backend.IsActiveForTesting);
+        }
+        finally
+        {
+            lifecycle.StopFailure = null;
+            lifecycle.RevokeFailure = null;
+            backend.Dispose();
+        }
+    }
+
+    [Fact]
+    public void NativeBackend_RevokeFailureRetainsHandleAndRetrySkipsNativeStop()
+    {
+        var lifecycle = new RecordingNativeLifecycle();
+        var backend = new NativeNetBackend(lifecycle);
+        var failure = new NetException("injected validator revoke failure", NetError.Transport);
+        backend.AttachAuthorityLeaseForTesting(new object(), validatorLease: 59);
+        lifecycle.RevokeFailure = failure;
+
+        try
+        {
+            NetException thrown = Assert.Throws<NetException>(() => backend.Stop());
+
+            Assert.Same(failure, thrown);
+            Assert.Equal(1, lifecycle.StopCalls);
+            Assert.Equal(1, lifecycle.RevokeCalls);
+            Assert.Equal((ulong)59, lifecycle.LastRevokedLease);
+            Assert.False(backend.IsActiveForTesting);
+            Assert.True(backend.HasAuthenticatorHandleForTesting);
+
+            lifecycle.RevokeFailure = null;
+            backend.Stop();
+
+            Assert.Equal(1, lifecycle.StopCalls);
+            Assert.Equal(2, lifecycle.RevokeCalls);
+            Assert.False(backend.IsActiveForTesting);
+            Assert.False(backend.HasAuthenticatorHandleForTesting);
+        }
+        finally
+        {
+            lifecycle.StopFailure = null;
+            lifecycle.RevokeFailure = null;
+            backend.Dispose();
+        }
+    }
+
+    [Fact]
+    public void NativeBackend_RevokeFailureRetainsHandleWithoutMaskingStopFailure()
+    {
+        var lifecycle = new RecordingNativeLifecycle();
+        var backend = new NativeNetBackend(lifecycle);
+        var primary = new NetException("injected native stop failure", NetError.Transport);
+        var secondary = new NetException("injected validator revoke failure", NetError.Transport);
+        backend.AttachAuthorityLeaseForTesting(new object(), validatorLease: 73);
+        lifecycle.StopFailure = primary;
+        lifecycle.RevokeFailure = secondary;
+
+        try
+        {
+            NetException failure = Assert.Throws<NetException>(() => backend.Stop());
+
+            Assert.Same(primary, failure);
+            Assert.Equal(1, lifecycle.StopCalls);
+            Assert.Equal(1, lifecycle.RevokeCalls);
+            Assert.True(backend.IsActiveForTesting);
+            Assert.True(backend.HasAuthenticatorHandleForTesting);
+
+            lifecycle.StopFailure = null;
+            lifecycle.RevokeFailure = null;
+            backend.Stop();
+
+            Assert.Equal(2, lifecycle.StopCalls);
+            Assert.Equal(2, lifecycle.RevokeCalls);
+            Assert.False(backend.IsActiveForTesting);
+            Assert.False(backend.HasAuthenticatorHandleForTesting);
+        }
+        finally
+        {
+            lifecycle.StopFailure = null;
+            lifecycle.RevokeFailure = null;
+            backend.Dispose();
+        }
+    }
+
+    [Fact]
+    public void NativeBackend_DisposeRevokesValidatorAfterStopFailure()
+    {
+        var lifecycle = new RecordingNativeLifecycle
+        {
+            StopFailure = new NetException("injected native stop failure", NetError.Transport),
+        };
+        var backend = new NativeNetBackend(lifecycle);
+        backend.AttachAuthorityLeaseForTesting(new object(), validatorLease: 97);
+
+        try
+        {
+            backend.Dispose();
+
+            Assert.Equal(1, lifecycle.StopCalls);
+            Assert.Equal(1, lifecycle.RevokeCalls);
+            Assert.True(backend.IsActiveForTesting);
+            Assert.False(backend.HasAuthenticatorHandleForTesting);
+
+            lifecycle.StopFailure = null;
+            backend.Dispose();
+
+            Assert.Equal(2, lifecycle.StopCalls);
+            Assert.Equal(1, lifecycle.RevokeCalls);
+            Assert.False(backend.IsActiveForTesting);
+        }
+        finally
+        {
+            lifecycle.StopFailure = null;
+            lifecycle.RevokeFailure = null;
+            backend.Dispose();
+        }
+    }
+
+    [Fact]
     public async Task WebSocket_ConnectedIsPublishedOnlyAfterAuthenticationAndIdentity()
     {
         int port = PickFreePort();
@@ -734,6 +877,30 @@ public sealed class NetworkAuthenticationTests
     }
 
     private readonly record struct QuicClientOutcome(bool Connected, bool Errored);
+
+    private sealed class RecordingNativeLifecycle : INativeNetBackendLifecycle
+    {
+        internal Exception? StopFailure { get; set; }
+        internal Exception? RevokeFailure { get; set; }
+        internal int StopCalls { get; private set; }
+        internal int RevokeCalls { get; private set; }
+        internal ulong LastRevokedLease { get; private set; }
+
+        public void Stop()
+        {
+            StopCalls++;
+            if (StopFailure is not null)
+                throw StopFailure;
+        }
+
+        public void RevokeValidator(ulong validatorLease)
+        {
+            RevokeCalls++;
+            LastRevokedLease = validatorLease;
+            if (RevokeFailure is not null)
+                throw RevokeFailure;
+        }
+    }
 
     private sealed class MutableTimeProvider : TimeProvider
     {
