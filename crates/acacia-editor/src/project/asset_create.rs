@@ -168,7 +168,10 @@ fn default_field_toml(ty: &acacia_api_desc::FieldType) -> String {
         FieldType::Bool => "false".to_string(),
         FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => "0".to_string(),
         FieldType::F32 | FieldType::F64 => "0.0".to_string(),
-        FieldType::String | FieldType::AssetRef { .. } | FieldType::EntityRef => "\"\"".to_string(),
+        FieldType::String
+        | FieldType::AssetRef { .. }
+        | FieldType::EntityRef
+        | FieldType::ComponentRef { .. } => "\"\"".to_string(),
         FieldType::Vec2 => "[0.0, 0.0]".to_string(),
         FieldType::Vec3 => "[0.0, 0.0, 0.0]".to_string(),
         FieldType::Vec4 | FieldType::Quat => "[0.0, 0.0, 0.0, 0.0]".to_string(),

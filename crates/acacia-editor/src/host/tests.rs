@@ -520,6 +520,15 @@ fn audio_listener_host() -> (EditorHost, String) {
     descriptor
         .fields
         .push(FieldDescriptor::new("volume", "Volume", FieldType::F32));
+    descriptor.fields.push(FieldDescriptor::new(
+        "targetEmitter",
+        "Target Emitter",
+        FieldType::ComponentRef {
+            component_type: acacia_api_desc::DescriptorRef::new(
+                DescriptorKey::new("acacia.audio.AudioEmitter").unwrap(),
+            ),
+        },
+    ));
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(descriptor);
     let mut emitter = ComponentDescriptor::new(
@@ -539,6 +548,10 @@ fn audio_listener_host() -> (EditorHost, String) {
     let mut node = Node::new(node_id.clone(), "Audio Core");
     let mut listener = toml::Table::new();
     listener.insert("volume".to_string(), toml::Value::Float(1.0));
+    listener.insert(
+        "targetEmitter".to_string(),
+        toml::Value::String(node_id.clone()),
+    );
     node.components
         .insert("AudioListener".to_string(), toml::Value::Table(listener));
 
@@ -2925,11 +2938,16 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
     assert_eq!(string_field(&schemas[0], "displayName"), "Audio Listener");
     let properties = list_field(&schemas[0], "properties");
     assert_eq!(string_field(&properties[0], "kind"), "Float");
+    assert_eq!(string_field(&properties[1], "kind"), "Node");
+    assert_eq!(
+        string_field(&properties[1], "typeName"),
+        "acacia.audio.AudioEmitter"
+    );
 
     let value = host.dispatch(
         EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetValue")
             .with_argument("node", node_id.clone().into())
-            .with_argument("componentType", listener_ref)
+            .with_argument("componentType", listener_ref.clone())
             .with_argument("path", "volume".into()),
     );
     assert!(value.is_success());
@@ -2938,6 +2956,37 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
         "Double"
     );
     assert_eq!(f64_field(value.value.as_ref().unwrap(), "doubleValue"), 1.0);
+
+    let target_value = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetValue")
+            .with_argument("node", node_id.clone().into())
+            .with_argument("componentType", listener_ref.clone())
+            .with_argument("path", "targetEmitter".into()),
+    );
+    assert!(target_value.is_success());
+    let target_value = target_value.value.as_ref().unwrap();
+    assert_eq!(string_field(target_value, "kind"), "Node");
+    assert_eq!(string_field(target_value, "nodeValue"), node_id);
+    assert_eq!(
+        string_field(target_value, "typeName"),
+        "acacia.audio.AudioEmitter"
+    );
+
+    let clear_target = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.SetValue")
+            .with_argument("node", node_id.clone().into())
+            .with_argument("componentType", listener_ref)
+            .with_argument("path", "targetEmitter".into())
+            .with_argument(
+                "value",
+                object([
+                    ("kind", "Node".into()),
+                    ("nodeValue", String::new().into()),
+                    ("typeName", "ignored.by.edit.transport".into()),
+                ]),
+            ),
+    );
+    assert!(clear_target.is_success());
 
     let attachable = host.dispatch(
         EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetAttachableComponents")

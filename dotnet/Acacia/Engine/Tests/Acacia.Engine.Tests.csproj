@@ -37,6 +37,9 @@
     <ProjectReference Include="../../SourceGenerator/Acacia.SourceGenerator.csproj"
                       OutputItemType="Analyzer" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
   <!--
     Build and stage the acacia-net FFI cdylib into the test output dir so

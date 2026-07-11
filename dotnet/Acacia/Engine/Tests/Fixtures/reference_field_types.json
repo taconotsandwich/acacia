@@ -1,0 +1,58 @@
+{
+  "descriptorTypes": {
+    "TargetNode": { "kind": "entityRef" },
+    "TargetCamera": {
+      "kind": "componentRef",
+      "component_type": {
+        "id": "01bfae27-0bc1-51a8-9272-286fbf041589",
+        "key": "acacia.render3d.Camera3D"
+      }
+    },
+    "TargetScript": {
+      "kind": "componentRef",
+      "component_type": {
+        "id": "a0d7d7ea-781e-51af-ad1f-c9ad0e18fdb0",
+        "key": "script://GameAssembly/MyGame.OtherScript"
+      }
+    },
+    "TargetNodes": {
+      "kind": "array",
+      "element": { "kind": "entityRef" }
+    },
+    "TargetCameras": {
+      "kind": "array",
+      "element": {
+        "kind": "componentRef",
+        "component_type": {
+          "id": "01bfae27-0bc1-51a8-9272-286fbf041589",
+          "key": "acacia.render3d.Camera3D"
+        }
+      }
+    },
+    "TargetScripts": {
+      "kind": "array",
+      "element": {
+        "kind": "componentRef",
+        "component_type": {
+          "id": "a0d7d7ea-781e-51af-ad1f-c9ad0e18fdb0",
+          "key": "script://GameAssembly/MyGame.OtherScript"
+        }
+      }
+    }
+  },
+  "componentSchemaTypes": {
+    "TargetNode": "EntityRef",
+    "TargetCamera": {
+      "ComponentRef": {
+        "id": "01bfae27-0bc1-51a8-9272-286fbf041589",
+        "key": "acacia.render3d.Camera3D"
+      }
+    },
+    "TargetScript": {
+      "ComponentRef": {
+        "id": "a0d7d7ea-781e-51af-ad1f-c9ad0e18fdb0",
+        "key": "script://GameAssembly/MyGame.OtherScript"
+      }
+    }
+  }
+}

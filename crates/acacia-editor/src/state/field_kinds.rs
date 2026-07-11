@@ -27,7 +27,7 @@ pub(crate) fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String
         FieldType::Quat => ("quat", Vec::new(), true),
         FieldType::Color => ("color", Vec::new(), true),
         FieldType::AssetRef { .. } => ("asset", Vec::new(), true),
-        FieldType::EntityRef => ("node", Vec::new(), true),
+        FieldType::EntityRef | FieldType::ComponentRef { .. } => ("node", Vec::new(), true),
         FieldType::Table { .. }
         | FieldType::Array { .. }
         | FieldType::Bytes
@@ -147,6 +147,7 @@ pub fn asset_type_for_field(ty: &FieldType) -> Option<String> {
         FieldType::AssetRef { asset_type } => asset_type
             .as_ref()
             .map(|asset_type| asset_type.key.as_str().to_string()),
+        FieldType::ComponentRef { component_type } => Some(component_type.key.as_str().to_string()),
         _ => None,
     }
 }

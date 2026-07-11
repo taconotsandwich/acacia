@@ -73,6 +73,10 @@ fn property_value_from_toml(ty: &FieldType, value: &toml::Value) -> EditorHostVa
             "nodeValue",
             value.as_str().unwrap_or_default().to_string().into(),
         ),
+        FieldType::ComponentRef { component_type } => property_component_ref_value(
+            value.as_str().unwrap_or_default(),
+            component_type.key.as_str(),
+        ),
         FieldType::Table { .. }
         | FieldType::Array { .. }
         | FieldType::Bytes
@@ -141,6 +145,10 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
             "nodeValue",
             value.as_str().unwrap_or_default().to_string().into(),
         ),
+        FieldType::ComponentRef { component_type } => property_component_ref_value(
+            value.as_str().unwrap_or_default(),
+            component_type.key.as_str(),
+        ),
         FieldType::Table { .. }
         | FieldType::Array { .. }
         | FieldType::Bytes
@@ -190,6 +198,9 @@ fn property_default_value(ty: &FieldType) -> EditorHostValue {
             EditorHostValue::Object(fields)
         }
         FieldType::EntityRef => property_scalar_value("Node", "nodeValue", String::new().into()),
+        FieldType::ComponentRef { component_type } => {
+            property_component_ref_value("", component_type.key.as_str())
+        }
         FieldType::Table { .. }
         | FieldType::Array { .. }
         | FieldType::Bytes
@@ -218,6 +229,13 @@ fn property_scalar_value(
 fn property_text_value(kind: &'static str, value: &str) -> EditorHostValue {
     let mut fields = property_value_fields(kind);
     fields.insert("textValue".to_string(), value.to_string().into());
+    EditorHostValue::Object(fields)
+}
+
+fn property_component_ref_value(value: &str, component_type: &str) -> EditorHostValue {
+    let mut fields = property_value_fields("Node");
+    fields.insert("nodeValue".to_string(), value.to_string().into());
+    fields.insert("typeName".to_string(), component_type.to_string().into());
     EditorHostValue::Object(fields)
 }
 

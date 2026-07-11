@@ -135,7 +135,7 @@ fn field_type_default_toml(ty: &FieldType) -> Option<toml::Value> {
             .cloned()
             .map(toml::Value::String)
             .or_else(|| Some(toml::Value::String(String::new()))),
-        FieldType::AssetRef { .. } | FieldType::EntityRef => {
+        FieldType::AssetRef { .. } | FieldType::EntityRef | FieldType::ComponentRef { .. } => {
             Some(toml::Value::String(String::new()))
         }
         FieldType::Table { fields } => {

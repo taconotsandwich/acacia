@@ -121,7 +121,7 @@ pub(crate) fn parse_component_field_value(
                 ))
             }
         }
-        FieldType::AssetRef { .. } | FieldType::EntityRef => {
+        FieldType::AssetRef { .. } | FieldType::EntityRef | FieldType::ComponentRef { .. } => {
             Ok(toml::Value::String(value.trim().to_string()))
         }
         FieldType::Table { .. }

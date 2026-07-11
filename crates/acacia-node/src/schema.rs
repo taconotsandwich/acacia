@@ -75,6 +75,8 @@ pub enum FieldType {
     Color,
     Enum(Vec<std::string::String>),
     AssetRef(std::string::String),
+    EntityRef,
+    ComponentRef(desc::DescriptorRef),
     U8,
     BVec3,
     U64,
@@ -161,7 +163,9 @@ impl FieldType {
             FieldType::Enum(variants) => {
                 toml::Value::String(variants.first().cloned().unwrap_or_default())
             }
-            FieldType::AssetRef(_) => toml::Value::String(std::string::String::new()),
+            FieldType::AssetRef(_) | FieldType::EntityRef | FieldType::ComponentRef(_) => {
+                toml::Value::String(std::string::String::new())
+            }
             FieldType::BVec3 => toml::Value::Array(vec![toml::Value::Boolean(false); 3]),
             FieldType::U64 => toml::Value::Integer(0),
         }
@@ -182,6 +186,10 @@ impl FieldType {
                 variants: variants.clone(),
             },
             FieldType::AssetRef(_) => desc::FieldType::AssetRef { asset_type: None },
+            FieldType::EntityRef => desc::FieldType::EntityRef,
+            FieldType::ComponentRef(component_type) => desc::FieldType::ComponentRef {
+                component_type: component_type.clone(),
+            },
             FieldType::U8 => desc::FieldType::U32,
             FieldType::BVec3 => desc::FieldType::Array {
                 element: Box::new(desc::FieldType::Bool),
@@ -418,7 +426,17 @@ pub fn component_type_id_from_name(name: &str) -> ComponentTypeId {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
+
+    #[derive(serde::Deserialize)]
+    struct ReferenceFieldTypeFixture {
+        #[serde(rename = "descriptorTypes")]
+        descriptor_types: BTreeMap<String, desc::FieldType>,
+        #[serde(rename = "componentSchemaTypes")]
+        component_schema_types: BTreeMap<String, FieldType>,
+    }
 
     fn sample_schema_json() -> &'static str {
         r#"{
@@ -448,6 +466,70 @@ mod tests {
         assert_eq!(
             schema.fields[5].field_type,
             FieldType::Enum(vec!["Red".into(), "Blue".into(), "Green".into()])
+        );
+    }
+
+    #[test]
+    fn generated_reference_field_type_fixture_parses_in_rust() {
+        let fixture: ReferenceFieldTypeFixture = serde_json::from_str(include_str!(
+            "../../../dotnet/Acacia/Engine/Tests/Fixtures/reference_field_types.json"
+        ))
+        .unwrap();
+        let camera =
+            desc::DescriptorRef::new(desc::DescriptorKey::new("acacia.render3d.Camera3D").unwrap());
+        let script = desc::DescriptorRef::new(
+            desc::DescriptorKey::new("script://GameAssembly/MyGame.OtherScript").unwrap(),
+        );
+
+        assert_eq!(
+            fixture.descriptor_types["TargetNode"],
+            desc::FieldType::EntityRef
+        );
+        assert_eq!(
+            fixture.descriptor_types["TargetCamera"],
+            desc::FieldType::ComponentRef {
+                component_type: camera.clone(),
+            }
+        );
+        assert_eq!(
+            fixture.descriptor_types["TargetScript"],
+            desc::FieldType::ComponentRef {
+                component_type: script.clone(),
+            }
+        );
+        assert_eq!(
+            fixture.descriptor_types["TargetNodes"],
+            desc::FieldType::Array {
+                element: Box::new(desc::FieldType::EntityRef),
+            }
+        );
+        assert_eq!(
+            fixture.descriptor_types["TargetCameras"],
+            desc::FieldType::Array {
+                element: Box::new(desc::FieldType::ComponentRef {
+                    component_type: camera.clone(),
+                }),
+            }
+        );
+        assert_eq!(
+            fixture.descriptor_types["TargetScripts"],
+            desc::FieldType::Array {
+                element: Box::new(desc::FieldType::ComponentRef {
+                    component_type: script.clone(),
+                }),
+            }
+        );
+        assert_eq!(
+            fixture.component_schema_types["TargetNode"],
+            FieldType::EntityRef
+        );
+        assert_eq!(
+            fixture.component_schema_types["TargetCamera"],
+            FieldType::ComponentRef(camera)
+        );
+        assert_eq!(
+            fixture.component_schema_types["TargetScript"],
+            FieldType::ComponentRef(script)
         );
     }
 

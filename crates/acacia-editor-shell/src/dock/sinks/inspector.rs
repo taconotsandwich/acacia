@@ -337,8 +337,8 @@ pub(super) fn inspector_row(field: &InspectorField, options: &InspectorOptions) 
     // Classify the accepted asset kind into a Heroicon token so the reference
     // field's leading glyph reads as the slot's kind. An any-asset slot (no
     // expected kind) leaves this empty and the field falls back to `folder`.
-    let icon_token = match field.asset_type.as_deref() {
-        Some(kind) if !kind.is_empty() => SharedString::from(asset_kind_icon(kind)),
+    let icon_token = match (field.editor_kind.as_str(), field.asset_type.as_deref()) {
+        ("asset", Some(kind)) if !kind.is_empty() => SharedString::from(asset_kind_icon(kind)),
         _ => SharedString::new(),
     };
 

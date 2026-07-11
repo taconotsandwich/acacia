@@ -159,9 +159,10 @@ pub(super) fn default_toml_for_type(ty: &FieldType) -> toml::Value {
             toml::Value::Integer(0)
         }
         FieldType::F32 | FieldType::F64 => toml::Value::Float(0.0),
-        FieldType::String | FieldType::AssetRef { .. } | FieldType::EntityRef => {
-            toml::Value::String(String::new())
-        }
+        FieldType::String
+        | FieldType::AssetRef { .. }
+        | FieldType::EntityRef
+        | FieldType::ComponentRef { .. } => toml::Value::String(String::new()),
         FieldType::Enum { variants } => {
             toml::Value::String(variants.first().cloned().unwrap_or_default())
         }

@@ -230,7 +230,7 @@ fn inspector_field_kind(ty: &FieldType) -> &'static str {
         FieldType::Color => "Color",
         FieldType::Enum { .. } => "Enum",
         FieldType::AssetRef { .. } => "Asset",
-        FieldType::EntityRef => "Node",
+        FieldType::EntityRef | FieldType::ComponentRef { .. } => "Node",
         FieldType::Table { .. } => "Object",
         FieldType::Array { .. } => "Array",
         FieldType::Bytes | FieldType::Custom { .. } => "Object",
@@ -258,6 +258,7 @@ fn inspector_type_name(ty: &FieldType) -> String {
             .map(|asset_type| asset_type.key.as_str().to_string())
             .unwrap_or_else(|| "Asset".to_string()),
         FieldType::EntityRef => "NodeRef".to_string(),
+        FieldType::ComponentRef { component_type } => component_type.key.as_str().to_string(),
         FieldType::Table { .. } => "Table".to_string(),
         FieldType::Array { element } => format!("Array<{}>", inspector_type_name(element)),
         FieldType::Bytes => "bytes".to_string(),
@@ -301,5 +302,6 @@ fn field_is_inline_editable(ty: &FieldType) -> bool {
             | FieldType::Enum { .. }
             | FieldType::AssetRef { .. }
             | FieldType::EntityRef
+            | FieldType::ComponentRef { .. }
     )
 }

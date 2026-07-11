@@ -320,9 +320,11 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
     {
         string? generated = RunAndGetSource(DiagnosticStubs + RefScript, "GeneratedDescriptorManifest.g.cs");
         Assert.NotNull(generated);
-        Assert.Contains("nodeRef", generated);
+        Assert.Contains("entityRef", generated);
+        Assert.DoesNotContain("nodeRef", generated);
         Assert.Contains("componentRef", generated);
-        Assert.Contains("Camera3D", generated);
+        Assert.Contains("component_type", generated);
+        Assert.Contains("acacia.render3d.Camera3D", generated);
         Assert.Contains("NodeAsset", generated);
     }
 
