@@ -33,7 +33,10 @@ pub(crate) fn configure_fixed_timestep(
 
     #[cfg(feature = "acacia-physics3d")]
     if config.has_package("acacia-physics3d") {
-        if let Some(physics) = app.world.get_resource::<acacia_physics::PhysicsConfig>() {
+        if let Some(physics) = app
+            .world
+            .get_resource::<acacia_physics3d::Physics3DConfig>()
+        {
             configured.push(("physics", physics.fixed_timestep));
         }
     }
@@ -104,16 +107,76 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "acacia-physics3d")]
+    #[test]
+    fn authored_3d_physics_rate_configures_the_canonical_clock() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings_dir = dir.path().join("ProjectSettings");
+        std::fs::create_dir_all(&settings_dir).unwrap();
+        std::fs::write(
+            settings_dir.join("physics.acaciadata"),
+            "fixed_timestep = 0.008333333\n",
+        )
+        .unwrap();
+
+        let mut app = App::new();
+        app.add_plugins(DefaultPlugins);
+        app.register_settings::<acacia_physics3d::Physics3DConfig>();
+        acacia_app::load_all_settings(&mut app.world, dir.path());
+        let config = RuntimeConfig {
+            engine_packages: vec!["acacia-physics3d".to_string()],
+            ..RuntimeConfig::default()
+        };
+
+        configure_fixed_timestep(&mut app, &config).unwrap();
+
+        assert_eq!(
+            app.world
+                .resource::<acacia_ecs::FixedTimestep>()
+                .fixed_delta_secs,
+            app.world
+                .resource::<acacia_physics3d::Physics3DConfig>()
+                .fixed_timestep
+        );
+    }
+
+    #[cfg(feature = "acacia-physics3d")]
+    #[test]
+    fn invalid_3d_physics_rate_names_the_real_settings_file() {
+        let mut app = App::new();
+        app.add_plugins(DefaultPlugins);
+        app.world
+            .insert_resource(acacia_physics3d::Physics3DConfig {
+                fixed_timestep: 0.2,
+                ..Default::default()
+            });
+        let config = RuntimeConfig {
+            engine_packages: vec!["acacia-physics3d".to_string()],
+            ..RuntimeConfig::default()
+        };
+
+        let error = configure_fixed_timestep(&mut app, &config).unwrap_err();
+
+        assert_eq!(
+            error,
+            "ProjectSettings/physics.acaciadata fixed_timestep must be finite and within 0.00001..=0.1 seconds"
+        );
+    }
+
     #[cfg(all(feature = "acacia-physics2d", feature = "acacia-physics3d"))]
     #[test]
     fn conflicting_physics_rates_are_rejected() {
         let mut app = App::new();
         app.add_plugins(DefaultPlugins);
-        let mut physics2d = acacia_physics2d::Physics2DConfig::default();
-        physics2d.fixed_timestep = 1.0 / 120.0;
+        let physics2d = acacia_physics2d::Physics2DConfig {
+            fixed_timestep: 1.0 / 120.0,
+            ..Default::default()
+        };
         app.world.insert_resource(physics2d);
-        let mut physics3d = acacia_physics::PhysicsConfig::default();
-        physics3d.fixed_timestep = 1.0 / 60.0;
+        let physics3d = acacia_physics3d::Physics3DConfig {
+            fixed_timestep: 1.0 / 60.0,
+            ..Default::default()
+        };
         app.world.insert_resource(physics3d);
         let config = RuntimeConfig {
             engine_packages: vec![
