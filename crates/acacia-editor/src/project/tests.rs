@@ -995,9 +995,10 @@ fn open_fresh_project_with_scripts_reports_manifest_as_warning() {
 
 #[test]
 fn open_fresh_project_without_scripts_reports_manifest_as_info() {
-    // Remove the scaffold's C# sources before the first open so the asset
-    // registry never registers a Script asset. With no scripts, the missing
-    // manifest is purely informational.
+    // Remove the scaffold's C# sources before the first open. The registry
+    // intentionally preserves the stable asset entry as SourceMissing, but a
+    // missing source is not a live script, so the missing manifest is purely
+    // informational.
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     scaffold::create_project(
@@ -1011,14 +1012,19 @@ fn open_fresh_project_without_scripts_reports_manifest_as_info() {
     }
 
     let state = open_first_project(&project_dir);
+    let snapshot = state.snapshot();
+    let script_assets = snapshot
+        .assets
+        .iter()
+        .filter(|asset| asset.kind == "Script")
+        .collect::<Vec<_>>();
 
     assert!(
-        !state
-            .snapshot()
-            .assets
-            .iter()
-            .any(|asset| asset.kind == "Script"),
-        "no .cs files should leave the registry without Script assets",
+        !script_assets.is_empty()
+            && script_assets
+                .iter()
+                .all(|asset| asset.lifecycle_state == AssetLifecycleState::SourceMissing),
+        "removed .cs files must remain registry tombstones, not live Script assets",
     );
     let levels = scripting_console_levels(&state);
     assert!(

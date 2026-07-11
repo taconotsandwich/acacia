@@ -1,7 +1,7 @@
 import { Theme, LogRow } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AlignedIcon, FlatField, FlatButton, MonoCheck } from "../widgets.slint";
-import { TooltipBubble } from "../tooltip.slint";
+import { Tooltips, TooltipBubble } from "../tooltip.slint";
 import { ListView } from "std-widgets.slint";
 
 // Log panel: a compact event list with a selected-entry detail pane. Tasks stay
@@ -168,6 +168,7 @@ export component LogPanel inherits Rectangle {
             changed viewport-y => {
                 root.pinned-to-bottom = log-list.viewport-y
                     <= (log-list.visible-height - log-list.viewport-height) + 4px;
+                Tooltips.tooltip-text = "";
             }
             for row in root.rows: Rectangle {
                 width: parent.width;

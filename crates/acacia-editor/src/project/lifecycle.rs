@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use acacia_node::{read_node_file, write_node_file, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
-use crate::state::{ConsoleLevel, EditorState, Node};
+use crate::state::{AssetLifecycleState, ConsoleLevel, EditorState, Node};
 
 use super::{
     existing_project_relative_file, load_asset_registry, load_script_behavior_manifest,
@@ -43,7 +43,9 @@ pub fn open_project_into_state(
     } else {
         state.set_nodes(Vec::new());
     }
-    let project_has_scripts = assets.iter().any(|asset| asset.kind == "Script");
+    let project_has_scripts = assets.iter().any(|asset| {
+        asset.kind == "Script" && asset.lifecycle_state != AssetLifecycleState::SourceMissing
+    });
     state.set_assets(assets);
     refresh_data_asset_type_names(state, &project_dir);
     match script_behaviors {

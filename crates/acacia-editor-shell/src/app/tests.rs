@@ -3384,10 +3384,10 @@ fn authoring_hierarchies_use_world_and_asset_structure_surfaces() {
         "Asset Structure must be the single asset-local authoring surface"
     );
     assert!(
-        hierarchy_src.contains("title: \"World Hierarchy\";")
+        hierarchy_src.contains("title: \"World\";")
             && hierarchy_src.contains("title: \"Asset Structure\";")
             && hierarchy_src.contains("EditorBridge.asset-structure-kind + \" | \""),
-        "hierarchy panels must visibly distinguish live world nodes from opened asset structure"
+        "hierarchy scope headers must visibly distinguish live world nodes from opened asset structure"
     );
     assert!(
         hierarchy_src.contains("placeholder: \"Filter Asset Structure\";"),
@@ -3830,7 +3830,7 @@ fn ui_document_asset_preview_is_ui_package_gated() {
         "#[cfg(feature = \"editor-package-acacia-ui\")]\npub(super) fn is_ui_document_preview_asset",
         "#[cfg(not(feature = \"editor-package-acacia-ui\"))]\npub(super) fn is_ui_document_preview_asset",
         "#[cfg(feature = \"editor-package-acacia-ui\")]\nfn ui_document_preview_surface_world",
-        "#[cfg(feature = \"editor-package-acacia-ui\")]\npub(super) fn ui_document_preview_world",
+        "#[cfg(feature = \"editor-package-acacia-ui\")]\n#[cfg_attr(not(test), allow(dead_code))]\npub(super) fn ui_document_preview_world",
         "#[cfg(feature = \"editor-package-acacia-ui\")]\n    UiDocument",
         "#[cfg(feature = \"editor-package-acacia-ui\")]\nuse super::{UiDocumentPreviewMode",
     ] {
@@ -5753,11 +5753,11 @@ fn conditional_panel_bodies_keep_an_unconditional_stretchy_host() {
             .join(" ")
     }
 
-    for (name, src, list_name, empty_message, body_height) in [
+    for (name, src, non_empty_body, empty_message, body_height) in [
         (
             "panels/tasks.slint",
             include_str!("../../ui/panels/tasks.slint"),
-            "tasks-list",
+            "tasks-list := ListView",
             "No queued tasks",
             // Tasks only reserves the bottom strip while jobs exist.
             "Math.max(0px, root.height - Theme.row-height - (root.rows.length > 0 ? Theme.toolbar-height : 0px))",
@@ -5765,7 +5765,7 @@ fn conditional_panel_bodies_keep_an_unconditional_stretchy_host() {
         (
             "panels/debugger.slint",
             include_str!("../../ui/panels/debugger.slint"),
-            "debugger-list",
+            "Rectangle",
             "No runtime diagnostics",
             "Math.max(0px, root.height - Theme.row-height)",
         ),
@@ -5777,7 +5777,7 @@ fn conditional_panel_bodies_keep_an_unconditional_stretchy_host() {
              height: {body_height}; \
              if root.rows.length == 0: PanelEmptyState {{ \
              width: 100%; height: 100%; message: \"{empty_message}\"; }} \
-             if root.rows.length > 0: {list_name} := ListView {{ \
+             if root.rows.length > 0: {non_empty_body} {{ \
              width: 100%; height: 100%;"
         );
         assert!(
@@ -5797,6 +5797,16 @@ fn conditional_panel_bodies_keep_an_unconditional_stretchy_host() {
              its children's `height: 100%` to 0px"
         );
     }
+
+    let debugger_flat = normalized(include_str!("../../ui/panels/debugger.slint"));
+    assert!(
+        debugger_flat.contains(
+            "debugger-list := ListView { y: Theme.row-height; width: 100%; \
+             height: Math.max(0px, parent.height - Theme.row-height);"
+        ),
+        "panels/debugger.slint: the non-empty body wrapper must size its diagnostics \
+         list from the concrete wrapper height"
+    );
 
     // The Tasks footer only stays visible because it is pinned to the bottom
     // edge with the same concrete math; a layout would push it offscreen the
@@ -6045,6 +6055,11 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
             4,
         ),
         (
+            "panels/log.slint",
+            include_str!("../../ui/panels/log.slint"),
+            1,
+        ),
+        (
             "panels/tasks.slint",
             include_str!("../../ui/panels/tasks.slint"),
             2,
@@ -6057,7 +6072,7 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
         (
             "panels/assets.slint",
             include_str!("../../ui/panels/assets.slint"),
-            2,
+            4,
         ),
     ] {
         let guard_sites = [
@@ -6100,13 +6115,12 @@ fn per_row_tooltip_lists_clear_the_claim_on_content_change() {
         "the tasks rows guard must invalidate the tooltip claim, not just clear the text"
     );
 
-    // log.slint/debugger.slint/profiler.slint host no per-row TooltipBubble
+    // debugger.slint/profiler.slint host no per-row TooltipBubble
     // today (their rows are plain Text with no hover-claimed bubble), so they
     // need no guard; asserting that here catches a future per-row tooltip
     // being added to one of them without its matching guard.
-    for name in ["log.slint", "debugger.slint", "profiler.slint"] {
+    for name in ["debugger.slint", "profiler.slint"] {
         let src = match name {
-            "log.slint" => include_str!("../../ui/panels/log.slint"),
             "debugger.slint" => include_str!("../../ui/panels/debugger.slint"),
             "profiler.slint" => include_str!("../../ui/panels/profiler.slint"),
             _ => unreachable!(),
