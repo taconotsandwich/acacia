@@ -32,6 +32,7 @@ use crate::settings::RenderPipelineSettings;
 use crate::systems::frustum_cull_system;
 use crate::systems::sync_referenced_mesh_assets;
 use crate::target_settings::RenderTargetSettings;
+use crate::visibility::VisibilityBitset;
 
 /// Plugin that inserts a `RenderGraph` resource and registers render
 /// components with the World and serialization registry.
@@ -104,6 +105,9 @@ impl Plugin for RenderCorePlugin {
         app.add_resource(LodConfig::default());
         if app.world.get_resource::<InstanceBuffer>().is_none() {
             app.add_resource(InstanceBuffer::new());
+        }
+        if app.world.get_resource::<VisibilityBitset>().is_none() {
+            app.add_resource(VisibilityBitset::new());
         }
 
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
@@ -256,6 +260,7 @@ mod tests {
 
         app.world.resource::<RenderPipelineSettings>();
         app.world.resource::<CameraSourceProviders>();
+        app.world.resource::<VisibilityBitset>();
         let registry = app.world.resource::<acacia_app::SettingsRegistry>();
         assert!(registry.get(RenderPipelineSettings::KEY).is_some());
     }
