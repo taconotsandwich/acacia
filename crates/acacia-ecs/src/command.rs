@@ -33,7 +33,7 @@ impl CommandQueue {
         if self.commands.is_empty() {
             return false;
         }
-        self.applying.extend(self.commands.drain(..));
+        self.applying.append(&mut self.commands);
         self.applying.reverse();
 
         struct PanicGuard<'a> {
