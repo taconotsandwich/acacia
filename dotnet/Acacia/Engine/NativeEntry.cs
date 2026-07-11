@@ -29,7 +29,6 @@ public static class NativeEntry
                 ScriptRegistration.RegisterManagedFactories();
             }
 
-            ScriptSync.RegisterAll();
             GeneratedScriptSerializer.Register();
             return 0;
         }
@@ -46,6 +45,6 @@ public static class NativeEntry
     [UnmanagedCallersOnly(EntryPoint = "acacia_managed_version")]
     public static int GetVersion()
     {
-        return 1;
+        return 2;
     }
 }

@@ -297,7 +297,7 @@ class Oops : IHandle<DamageEvent>
     // ---- Unified field model tests ----
 
     [Fact]
-    public void ScriptSync_WithNoPublicFields_EmitsEmptyRegisterAll()
+    public void Generator_DoesNotEmitRemovedCopyLayerSource()
     {
         string source = FieldStubs + @"
 class SimpleScript : AcaciaScript, IUpdate
@@ -306,14 +306,12 @@ class SimpleScript : AcaciaScript, IUpdate
     public void Update() {}
 }
 ";
-        string? generated = RunGeneratorAndGetSource(source, "ScriptSync.g.cs");
-        Assert.NotNull(generated);
-        Assert.Contains("internal static void RegisterAll()", generated);
-        Assert.DoesNotContain("SyncRegistry.Register", generated);
+        string? generated = RunGeneratorAndGetSource(source, "Script" + "Sync.g.cs");
+        Assert.Null(generated);
     }
 
     [Fact]
-    public void FixedFields_PublicWithoutAttribute_CollectedInManifest_NotSynced()
+    public void FixedFields_PublicWithoutAttribute_CollectedInManifest()
     {
         string source = FieldStubs + @"
 partial class PlayerController : AcaciaScript
@@ -328,17 +326,10 @@ partial class PlayerController : AcaciaScript
         Assert.NotNull(manifest);
         Assert.Contains("Speed", manifest);
         Assert.Contains("Health", manifest);
-
-        // Being woven into blob-backed properties, they get no overlay struct and no
-        // per-type sync registration: the ECS blob is authoritative, not a sync copy.
-        string? sync = RunGeneratorAndGetSource(source, "ScriptSync.g.cs");
-        Assert.NotNull(sync);
-        Assert.DoesNotContain("PlayerControllerFields", sync);
-        Assert.DoesNotContain("SyncRegistry.Register", sync);
     }
 
     [Fact]
-    public void FixedField_Bool_IsOneByteSlotInManifest_NotSynced()
+    public void FixedField_Bool_IsOneByteSlotInManifest()
     {
         string source = FieldStubs + @"
 partial class ToggleScript : AcaciaScript
@@ -353,12 +344,6 @@ partial class ToggleScript : AcaciaScript
         Assert.Contains("IsActive", manifest);
         Assert.Contains("\"\"rustType\"\":\"\"u8\"\"", manifest);
         Assert.Contains("\"\"size\"\":1", manifest);
-
-        // Woven, not copy-synced: no overlay struct, no marshaling closure.
-        string? sync = RunGeneratorAndGetSource(source, "ScriptSync.g.cs");
-        Assert.NotNull(sync);
-        Assert.DoesNotContain("ToggleScriptFields", sync);
-        Assert.DoesNotContain("SyncRegistry.Register", sync);
     }
 
     [Fact]
@@ -378,7 +363,7 @@ partial class MixedScript : AcaciaScript
     }
 
     [Fact]
-    public void ScriptSync_UnsupportedSerializedField_ReportsAcacia002()
+    public void NativeField_UnsupportedSerializedField_ReportsAcacia002()
     {
         string source = FieldStubs + @"
 class BadScript : AcaciaScript
@@ -394,7 +379,7 @@ class BadScript : AcaciaScript
     }
 
     [Fact]
-    public void FixedField_Enum_IsUnderlyingTypeSlotInManifest_NotSynced()
+    public void FixedField_Enum_IsUnderlyingTypeSlotInManifest()
     {
         string source = FieldStubs + @"
 enum MyState { Idle, Running, Jumping }
@@ -408,16 +393,10 @@ partial class EnumScript : AcaciaScript
         Assert.NotNull(manifest);
         Assert.Contains("State", manifest);
         Assert.Contains("\"\"rustType\"\":\"\"i32\"\"", manifest);
-
-        // Woven, not copy-synced.
-        string? sync = RunGeneratorAndGetSource(source, "ScriptSync.g.cs");
-        Assert.NotNull(sync);
-        Assert.DoesNotContain("EnumScriptFields", sync);
-        Assert.DoesNotContain("SyncRegistry.Register", sync);
     }
 
     [Fact]
-    public void ScriptSync_EnumField_NoDiagnostic()
+    public void NativeField_EnumField_NoDiagnostic()
     {
         string source = FieldStubs + @"
 enum MyState { Idle, Running }
@@ -444,12 +423,6 @@ partial class PrivateFieldScript : AcaciaScript
         Assert.NotNull(manifest);
         Assert.Contains("_hp", manifest);
 
-        // Woven: no overlay struct, no per-type sync registration.
-        string? sync = RunGeneratorAndGetSource(source, "ScriptSync.g.cs");
-        Assert.NotNull(sync);
-        Assert.DoesNotContain("PrivateFieldScriptFields", sync);
-        Assert.DoesNotContain("SyncRegistry.Register", sync);
-
         // The field accessors are still emitted: the weaver rewrites in-class field
         // reads/writes of a private serialized field through them.
         string? accessors = RunGeneratorAndGetSource(source, "ScriptFieldAccessors.g.cs");
@@ -460,7 +433,7 @@ partial class PrivateFieldScript : AcaciaScript
     }
 
     [Fact]
-    public void ScriptSync_PrivateSerializedFieldOnNonPartialClass_ReportsAcacia004()
+    public void NativeField_PrivateSerializedFieldOnNonPartialClass_ReportsAcacia004()
     {
         string source = FieldStubs + @"
 class BadPrivateFieldScript : AcaciaScript
@@ -492,7 +465,7 @@ partial class ExcludedScript : AcaciaScript
     }
 
     [Fact]
-    public void ScriptSync_SupportedDynamicField_NoDiagnostic()
+    public void NativeField_SupportedDynamicField_NoDiagnostic()
     {
         string source = FieldStubs + @"
 partial class SafeScript : AcaciaScript
@@ -506,7 +479,7 @@ partial class SafeScript : AcaciaScript
     }
 
     [Fact]
-    public void ScriptSync_WovenDictionary_IsExcludedFromLegacyDynamicSync()
+    public void NativeField_WovenDictionary_DoesNotEmitRemovedCopyLayerSource()
     {
         string source = FieldStubs + @"
 partial class DynamicScript : AcaciaScript
@@ -515,16 +488,12 @@ partial class DynamicScript : AcaciaScript
     public System.Collections.Generic.Dictionary<string, int> Scores = new();
 }
         ";
-        string? generated = RunGeneratorAndGetSource(source, "ScriptSync.g.cs");
-        Assert.NotNull(generated);
-        Assert.DoesNotContain("SyncRegistry.Register", generated);
-        Assert.DoesNotContain("ScriptRuntime.SetDynamicField", generated);
-        Assert.DoesNotContain("ScriptRuntime.TryGetDynamicField", generated);
-        Assert.DoesNotContain("internal struct DynamicScriptFields", generated);
+        string? generated = RunGeneratorAndGetSource(source, "Script" + "Sync.g.cs");
+        Assert.Null(generated);
     }
 
     [Fact]
-    public void FixedField_AssetRef_IsSixteenByteBlobSlot_NotSynced()
+    public void FixedField_AssetRef_IsSixteenByteBlobSlot()
     {
         string source = FieldStubs + @"
 partial class AssetSpawner : AcaciaScript
@@ -541,16 +510,6 @@ partial class AssetSpawner : AcaciaScript
         Assert.Contains("_node_asset", manifest);
         Assert.Contains("[u8; 16]", manifest);
         Assert.Contains("\"\"typeTag\"\":17", manifest);
-
-        // Woven into a blob-backed property, the reference no longer generates the
-        // ScriptAssetRefBlob helper, an overlay struct, a sync registration, or any
-        // dynamic-field surface: the blob GUID slot is authoritative.
-        string? sync = RunGeneratorAndGetSource(source, "ScriptSync.g.cs");
-        Assert.NotNull(sync);
-        Assert.DoesNotContain("ScriptAssetRefBlob", sync);
-        Assert.DoesNotContain("AssetSpawnerFields", sync);
-        Assert.DoesNotContain("SyncRegistry.Register", sync);
-        Assert.DoesNotContain("ScriptRuntime.SetDynamicField", sync);
 
         string? accessors = RunGeneratorAndGetSource(source, "ScriptFieldAccessors.g.cs");
         Assert.NotNull(accessors);

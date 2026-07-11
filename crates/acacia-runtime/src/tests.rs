@@ -655,11 +655,8 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
 }
 
 #[test]
-fn attach_pending_managed_scripts_syncs_authored_field_blob() {
+fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_native_storage() {
     use std::alloc::Layout;
-    use std::sync::Mutex;
-
-    static SYNCED_BLOB: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 
     const SCRIPT_NAME: &str = "Game.Scripts.Spawned";
     const ASSET_ID: &str = "00000000-0000-0000-0000-000000000001";
@@ -691,13 +688,6 @@ fn attach_pending_managed_scripts_syncs_authored_field_blob() {
             }
         }
     }
-    unsafe extern "C" fn fake_sync_from_ecs(_gc_handle: u64, blob_ptr: *const u8, blob_size: u32) {
-        let bytes = unsafe { std::slice::from_raw_parts(blob_ptr, blob_size as usize) }.to_vec();
-        *SYNCED_BLOB.lock().unwrap() = Some(bytes);
-    }
-
-    *SYNCED_BLOB.lock().unwrap() = None;
-
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
         enter: fake_enter,
@@ -752,9 +742,7 @@ fn attach_pending_managed_scripts_syncs_authored_field_blob() {
     field_map.register_name(SCRIPT_NAME.to_string(), type_id.0);
     world.insert_resource(field_map);
 
-    let mut dispatcher = acacia_scripting::dispatch::ScriptDispatcher::new();
-    dispatcher.on_sync_from_ecs = Some(fake_sync_from_ecs);
-    world.insert_resource(dispatcher);
+    world.insert_resource(acacia_scripting::dispatch::ScriptDispatcher::new());
 
     let entity = world.spawn();
     world.register_component::<acacia_scripting_core::PendingScriptFields>("PendingScriptFields");
@@ -777,10 +765,16 @@ fn attach_pending_managed_scripts_syncs_authored_field_blob() {
         "pending script fields must still be consumed after attach"
     );
     let expected = uuid::Uuid::parse_str(ASSET_ID).unwrap();
+    let blob_ptr = unsafe {
+        world
+            .get_component_ptr_mut_by_id(entity, blob_component_id)
+            .expect("attach must materialize the native field blob")
+    };
+    let blob = unsafe { std::slice::from_raw_parts(blob_ptr as *const u8, 16) };
     assert_eq!(
-        SYNCED_BLOB.lock().unwrap().as_deref(),
-        Some(expected.as_bytes().as_slice()),
-        "attached script must receive authored field bytes during SyncFromEcs"
+        blob,
+        expected.as_bytes(),
+        "authored fields must hydrate directly into native ECS storage"
     );
 }
 

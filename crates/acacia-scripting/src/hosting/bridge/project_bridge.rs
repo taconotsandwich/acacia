@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::callback::resolve_callback;
+use super::callback::{require_managed_abi_version, resolve_callback};
 use super::CoreClrHost;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 #[cfg(feature = "acacia-physics2d")]
@@ -14,7 +14,7 @@ use crate::dispatch::OnTrigger3DFn;
 use crate::dispatch::{
     DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn,
     ManagedPlayExitFn, ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn,
-    OnSyncFromEcsFn, ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
+    ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
 };
 use crate::hosting::runtime::ScriptingError;
 
@@ -25,6 +25,8 @@ impl CoreClrHost {
         assembly_stem: &str,
     ) -> Result<(ScriptDispatcher, DataDispatcher, ManagedPlayDispatcher), ScriptingError> {
         let bootstrap_type = format!("Acacia.Engine.GeneratedRuntimeBootstrap, {assembly_stem}");
+
+        require_managed_abi_version(&self.runtime, assembly, &bootstrap_type, "NativeVersion")?;
 
         let on_awake = resolve_callback::<OnAwakeFn>(
             &self.runtime,
@@ -95,12 +97,6 @@ impl CoreClrHost {
             assembly,
             &bootstrap_type,
             "NativeOnTrigger2D",
-        )?;
-        let on_sync_from_ecs = resolve_callback::<OnSyncFromEcsFn>(
-            &self.runtime,
-            assembly,
-            &bootstrap_type,
-            "NativeSyncFromEcs",
         )?;
         let swap_events = resolve_callback::<SwapEventsFn>(
             &self.runtime,
@@ -178,7 +174,6 @@ impl CoreClrHost {
                 on_trigger_2d: Some(on_trigger_2d),
                 #[cfg(not(feature = "acacia-physics2d"))]
                 on_trigger_2d: None,
-                on_sync_from_ecs: Some(on_sync_from_ecs),
                 swap_events: Some(swap_events),
                 begin_script_frame: Some(begin_script_frame),
                 end_script_frame: Some(end_script_frame),

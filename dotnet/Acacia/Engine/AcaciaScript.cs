@@ -14,9 +14,8 @@ public abstract class AcaciaScript : Component
     private ulong _scriptTypeId;
 
     /// <summary>
-    /// Cached xxHash64 of the fully qualified type name. Used by the sync
-    /// system to look up ECS-backed serialized field registration without
-    /// per-callback hashing.
+    /// Cached xxHash64 of the fully qualified type name. Used to look up
+    /// ECS-backed serialized fields without repeated hashing.
     /// </summary>
     internal ulong ScriptTypeId
     {
@@ -26,7 +25,7 @@ public abstract class AcaciaScript : Component
                 !ScriptRuntime.TryGetScriptTypeId(this, out _scriptTypeId))
             {
                 throw new InvalidOperationException(
-                    "Script type is not registered. Build the gameplay assembly with Acacia.SourceGenerator before using script ECS sync.");
+                    "Script type is not registered. Build the gameplay assembly with Acacia.SourceGenerator before accessing ECS-backed script fields.");
             }
             return _scriptTypeId;
         }
@@ -59,9 +58,9 @@ public abstract class AcaciaScript : Component
     // -----------------------------------------------------------------
     // ECS-backed field blob (script weaver)
     //
-    // The IL field weaver (a later commit) reads and writes this script's
-    // serialized fields directly through the blob's native storage instead of
-    // copy-syncing. A raw pointer into ECS component storage is only valid until
+    // The IL field weaver reads and writes this script's serialized fields
+    // directly through the blob's native storage. A raw pointer into ECS
+    // component storage is only valid until
     // the world's structural epoch advances (a spawn/despawn/add/remove can
     // relocate the column), so the pointer is cached alongside the epoch it was
     // taken at and re-fetched the moment that epoch no longer matches.
@@ -281,7 +280,7 @@ public abstract class AcaciaScript : Component
     // DynamicScriptFields storage is the AUTHORITATIVE home for the string (there
     // is no managed backing field). Like the reference slots, that value survives
     // an ALC hot-reload in native ECS storage, so the generated serializer skips
-    // it and the generated per-frame sync no longer copies it.
+    // it.
     //
     // A string is variable-size and cannot ride the fixed blob or be read through
     // a raw span, so each read would otherwise re-marshal UTF-8 bytes into a fresh
@@ -473,7 +472,7 @@ public abstract class AcaciaScript : Component
     // a whole-array assignment (`arr = new T[n]`, `arr = null`) rewrites the entire
     // payload. Like the woven string and reference fields, the value lives in native
     // ECS storage and survives an ALC hot-reload there, so the generated serializer
-    // and per-frame sync skip it.
+    // skips it.
     //
     // Null semantics mirror a C# array reference: a null array (no value stored, or
     // a stored null collection) reports length -1 and refuses element access, which
@@ -810,8 +809,8 @@ public abstract class AcaciaScript : Component
     }
 
     /// <summary>
-    /// Encode a string to the dynamic scalar-string wire format the native side
-    /// and the generated sync writer share: a little-endian <c>Int32</c> length
+    /// Encode a string to the native dynamic scalar-string wire format: a
+    /// little-endian <c>Int32</c> length
     /// prefix (<c>-1</c> for null) followed by the UTF-8 bytes.
     /// </summary>
     private static byte[] EncodeStringPayload(string? value)

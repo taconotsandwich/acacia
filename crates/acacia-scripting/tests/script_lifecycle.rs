@@ -219,6 +219,19 @@ fn retain_managed_pinvoke_exports() {
                 *mut u64,
             ) -> StatusCode,
     );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_get_dynamic_field
+            as unsafe extern "C" fn(
+                FfiEntity,
+                acacia_scripting_core::FfiScriptTypeId,
+                *const u8,
+                i32,
+                *mut u8,
+                *mut u8,
+                i32,
+                *mut i32,
+            ) -> StatusCode,
+    );
     // The woven single-dimension array element/length accessors that back
     // `arr[i]` / `arr[i] = v` / `arr.Length` on the managed hot path.
     std::hint::black_box(
@@ -897,6 +910,137 @@ fn end_to_end_start_counter_with_real_gc_handle() {
     );
 
     assert!(is_script_started(&mut world, entity, tid));
+}
+
+#[test]
+fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
+    use acacia_scripting_core::field_map::{
+        DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
+        FieldMapResource, DYNAMIC_TAG_STRING,
+    };
+    use acacia_scripting_core::PendingScriptFields;
+
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+
+    let on_awake: acacia_scripting::dispatch::OnAwakeFn = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ProxyOnAwake")
+                .expect("ProxyOnAwake must be resolvable"),
+        )
+    };
+    let on_destroy: acacia_scripting::dispatch::OnDestroyFn = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
+                .expect("ProxyOnDestroy must be resolvable"),
+        )
+    };
+    let create: extern "C" fn() -> u64 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "CreateAwakeFieldReader")
+                .expect("CreateAwakeFieldReader must be resolvable"),
+        )
+    };
+    let reset: extern "C" fn() = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ResetAwakeFieldReader")
+                .expect("ResetAwakeFieldReader must be resolvable"),
+        )
+    };
+    let observed_speed: extern "C" fn() -> f32 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "GetAwakeObservedSpeed")
+                .expect("GetAwakeObservedSpeed must be resolvable"),
+        )
+    };
+    let observed_default_label: extern "C" fn() -> i32 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "AwakeObservedDefaultLabel")
+                .expect("AwakeObservedDefaultLabel must be resolvable"),
+        )
+    };
+
+    let mut world = World::new();
+    world.insert_resource(ScriptDispatcher {
+        on_awake: Some(on_awake),
+        on_destroy: Some(on_destroy),
+        ..ScriptDispatcher::new()
+    });
+    world.insert_resource(ScriptTypeMap::new());
+
+    let type_name = "ScriptTestAssembly.AwakeFieldReader";
+    let type_id = managed_script_type_id(type_name);
+    let label = b"awake-default";
+    let mut label_default = (label.len() as i32).to_le_bytes().to_vec();
+    label_default.extend_from_slice(label);
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: type_id.0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "Speed".to_string(),
+        }],
+        dynamic_fields: vec![DynamicFieldEntry {
+            kind: DynamicFieldKind::Scalar,
+            element_tag: 0,
+            key_tag: 0,
+            value_tag: DYNAMIC_TAG_STRING,
+            name: "Label".to_string(),
+        }],
+        default_blob: 2.5f32.to_le_bytes().to_vec(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "Label".to_string(),
+            bytes: label_default,
+        }],
+    }]));
+
+    PendingScriptFields::register(&mut world);
+    let entity = world.spawn();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored(type_name.to_string(), b"Speed = 7.25\n".to_vec());
+    world.add_component(entity, pending);
+
+    let _world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+        .expect("ambient world must install");
+    let mask = CallbackMask(CallbackMask::CB_AWAKE | CallbackMask::CB_DESTROY);
+    let register_status = unsafe {
+        acacia_scripting::ffi::script::acacia_script_register_type(
+            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            type_name.as_ptr(),
+            type_name.len() as i32,
+            mask.0,
+        )
+    };
+    assert_eq!(register_status, acacia_scripting::StatusCode::Ok);
+
+    reset();
+    let gc_handle = create();
+    assert_ne!(gc_handle, 0);
+    let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+    let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
+        acacia_scripting::types::FfiEntity(entity_bits),
+        acacia_scripting::types::FfiScriptTypeId(type_id.0),
+        acacia_scripting::types::FfiGCHandle(gc_handle),
+    );
+    assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+    assert_eq!(observed_speed(), 7.25);
+    assert_eq!(observed_default_label(), 1);
+
+    let detach_status = acacia_scripting::ffi::script::acacia_script_detach(
+        acacia_scripting::types::FfiEntity(entity_bits),
+        acacia_scripting::types::FfiScriptTypeId(type_id.0),
+    );
+    assert_eq!(detach_status, acacia_scripting::StatusCode::Ok);
 }
 
 #[test]

@@ -18,7 +18,8 @@
 //! stamps -- and drops the neutralized slot. The runtime's existing
 //! `attach_pending_managed_scripts` pass then instantiates a fresh managed shell
 //! for each pending script and routes it through the normal attach machinery
-//! (Awake/OnEnable, blob sync from ECS), identical to a node-loaded script.
+//! (Awake/OnEnable after native field storage is installed), identical to a
+//! node-loaded script.
 //!
 //! Registered once per world by [`ScriptingPlugin`], mirroring the teardown
 //! observer.

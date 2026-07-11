@@ -25,7 +25,7 @@ fn next_dynamic_version() -> u64 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum DynamicFieldEncoding {
-    /// Generated managed binary format for efficient runtime sync.
+    /// Authoritative generated binary storage shared with managed field accessors.
     Binary = 0,
 }
 

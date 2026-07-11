@@ -697,7 +697,9 @@ fn js_string(value: &str) -> String {
     out
 }
 
-const WEB_BRIDGE_JS_RUNTIME: &str = r#"export function installAcaciaWebBridge(rust) {
+const WEB_BRIDGE_JS_RUNTIME: &str = r#"const ACACIA_MANAGED_ABI_VERSION = 2;
+
+export function installAcaciaWebBridge(rust) {
   const bridge = new AcaciaWebBridge(rust);
   globalThis.__acaciaWebBridge = bridge;
   return bridge;
@@ -908,6 +910,10 @@ class AcaciaManagedBridge {
   constructor(dotnetApi, exportsRoot, rust) {
     this.dotnetApi = dotnetApi;
     this.exports = resolveManagedExports(exportsRoot);
+    const managedVersion = Number(this.exports.BrowserManagedVersion());
+    if (managedVersion !== ACACIA_MANAGED_ABI_VERSION) {
+      throw new Error(`Acacia managed browser ABI mismatch: expected ${ACACIA_MANAGED_ABI_VERSION}, got ${managedVersion}`);
+    }
     this.rust = rust;
     this.responseAllocations = new Map();
     this.module = dotnetApi.Module ?? dotnetApi.module;
@@ -949,8 +955,6 @@ class AcaciaManagedBridge {
         this.exports.BrowserOnTrigger2D(toManagedI64Bits(gc), toManagedI64Bits(entity), toManagedI64Bits(other), Number(kind)));
     globalThis.__acaciaManagedOnCollision2D = (gc, entity, other, kind, contactsPtr, contactsLen, normalImpulse, tangentImpulse) =>
       this.invokeManagedVoid("BrowserOnCollision2D", () => this.invokeCollision2D(gc, entity, other, kind, contactsPtr, contactsLen, normalImpulse, tangentImpulse));
-    globalThis.__acaciaManagedSyncFromEcs = (gc, blobPtr, blobSize) => this.syncFromEcs(gc, blobPtr, blobSize);
-    globalThis.__acaciaManagedSyncToEcs = (gc, blobPtr, blobSize) => this.syncToEcs(gc, blobPtr, blobSize);
     globalThis.__acaciaManagedSwapEvents = () =>
       this.invokeManagedVoid("BrowserSwapEvents", () => this.exports.BrowserSwapEvents());
     globalThis.__acaciaManagedDataLoad = (assetPtr, assetLen, typeId, tomlPtr, tomlLen) =>
@@ -1004,25 +1008,6 @@ class AcaciaManagedBridge {
         Number(normalImpulse),
         Number(tangentImpulse)
       );
-    } finally {
-      this.managedFree(managedPtr);
-    }
-  }
-
-  syncFromEcs(gc, blobPtr, blobSize) {
-    const managedPtr = this.copyRustToManaged(blobPtr, blobSize);
-    try {
-      this.exports.BrowserSyncFromEcs(toManagedI64Bits(gc), managedPtr, Number(blobSize));
-    } finally {
-      this.managedFree(managedPtr);
-    }
-  }
-
-  syncToEcs(gc, blobPtr, blobSize) {
-    const managedPtr = this.copyRustToManaged(blobPtr, blobSize);
-    try {
-      this.exports.BrowserSyncToEcs(toManagedI64Bits(gc), managedPtr, Number(blobSize));
-      this.rustHeap().set(this.managedHeap().subarray(managedPtr, managedPtr + Number(blobSize)), Number(blobPtr));
     } finally {
       this.managedFree(managedPtr);
     }
@@ -1224,6 +1209,7 @@ function writeU32(view, ptr, value) {
 
 function resolveManagedExports(exportsRoot) {
   const names = [
+    "BrowserManagedVersion",
     "BrowserInitializeForAcaciaHost",
     "BrowserOnAwake",
     "BrowserBeginScriptFrame",
@@ -1235,8 +1221,6 @@ function resolveManagedExports(exportsRoot) {
     "BrowserOnFixedUpdate",
     "BrowserOnLateUpdate",
     "BrowserOnDestroy",
-    "BrowserSyncToEcs",
-    "BrowserSyncFromEcs",
     "BrowserSwapEvents",
     "BrowserPlayEnter",
     "BrowserPlayExit",
@@ -1629,6 +1613,36 @@ assert(dotView.getBigUint64(hitOutPtr, true) === 0x30000000en, "hit-test output 
         assert!(content.contains("function reportManagedBridgeError(name, error)"));
         assert!(content.contains("globalThis.__acaciaManagedBridgeLastError = text;"));
         assert!(content.contains("globalThis.__acaciaShowError(text);"));
+    }
+
+    #[test]
+    fn js_managed_contract_is_v2_without_copy_sync() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "i32"
+            kind = "primitive"
+        "#,
+        )
+        .unwrap();
+
+        let content = emit_web_bridge_js(&model);
+        assert!(content.contains("const ACACIA_MANAGED_ABI_VERSION = 2;"));
+        assert!(content.contains("this.exports.BrowserManagedVersion()"));
+        assert!(content.contains("\"BrowserManagedVersion\""));
+        for removed in [
+            "BrowserSyncToEcs",
+            "BrowserSyncFromEcs",
+            "__acaciaManagedSyncToEcs",
+            "__acaciaManagedSyncFromEcs",
+            "syncToEcs(",
+            "syncFromEcs(",
+        ] {
+            assert!(
+                !content.contains(removed),
+                "managed ABI v2 must not contain legacy copy-sync symbol {removed}"
+            );
+        }
     }
 
     fn run_js_module(script: &str) {

@@ -1,7 +1,29 @@
 use std::ffi::c_void;
 use std::path::Path;
 
+use crate::hosting::nativeaot::{ManagedVersionFn, MANAGED_ABI_VERSION};
 use crate::hosting::runtime::{CoreClrRuntime, ScriptingError};
+
+pub(super) fn require_managed_abi_version(
+    runtime: &CoreClrRuntime,
+    assembly_path: &Path,
+    type_name: &str,
+    method_name: &str,
+) -> Result<(), ScriptingError> {
+    let version =
+        resolve_callback::<ManagedVersionFn>(runtime, assembly_path, type_name, method_name)?;
+    let actual = unsafe { version() };
+    validate_managed_abi_version(actual)
+}
+
+fn validate_managed_abi_version(actual: i32) -> Result<(), ScriptingError> {
+    if actual == MANAGED_ABI_VERSION {
+        return Ok(());
+    }
+    Err(ScriptingError::ManagedLoadFailed(format!(
+        "managed ABI version mismatch: expected {MANAGED_ABI_VERSION}, got {actual}"
+    )))
+}
 
 /// Resolve a single managed callback function pointer by type and method name.
 ///
@@ -36,4 +58,25 @@ pub(super) fn resolve_callback<T>(
     // as *mut c_void. The caller is responsible for ensuring T matches the
     // actual managed function signature.
     Ok(unsafe { std::mem::transmute_copy::<*mut c_void, T>(&ptr) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn managed_abi_accepts_version_two() {
+        assert!(validate_managed_abi_version(2).is_ok());
+    }
+
+    #[test]
+    fn managed_abi_rejects_stale_version_one() {
+        let error = validate_managed_abi_version(1)
+            .expect_err("CoreCLR managed ABI version 1 must be rejected");
+        assert!(matches!(
+            error,
+            ScriptingError::ManagedLoadFailed(message)
+                if message == "managed ABI version mismatch: expected 2, got 1"
+        ));
+    }
 }

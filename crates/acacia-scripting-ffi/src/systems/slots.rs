@@ -16,10 +16,6 @@ pub(super) struct SlotSnapshot {
     pub(super) started: u8,
     pub(super) component_id: ComponentTypeId,
     pub(super) execution_order: i32,
-    /// Optional field blob ComponentTypeId for [Sync] fields.
-    pub(super) field_blob_component_id: Option<ComponentTypeId>,
-    /// Total size of the field blob in bytes. Zero when no field blob.
-    pub(super) field_blob_size: u32,
     pub(super) active_in_hierarchy: bool,
 }
 
@@ -29,8 +25,7 @@ pub(super) struct ScriptDispatchScratch {
     pub(super) all_slots: Vec<SlotSnapshot>,
     pub(super) live: HashSet<(Entity, ComponentTypeId)>,
     pub(super) transitions: Vec<(u64, u64, u8, bool)>,
-    /// Reused backing storage for the per-phase batch crossing. Cleared after
-    /// every crossing so no stale blob pointers survive past their phase.
+    /// Reused backing storage for the per-phase batch crossing.
     pub(super) batch_entries: Vec<acacia_scripting_core::dispatch::ScriptBatchEntry>,
 }
 
@@ -51,15 +46,6 @@ pub(super) fn collect_script_slots_into(
 
     for (comp_id, script_type_id) in script_types.iter_script_components().copied() {
         let execution_order = script_types.execution_order(script_type_id);
-        let field_blob_component_id = script_types.field_blob_component_id(script_type_id);
-        let field_blob_size = {
-            let Ok(field_blob_size) = u32::try_from(script_types.field_blob_size(script_type_id))
-            else {
-                continue;
-            };
-            field_blob_size
-        };
-
         for (entity, ptr) in world.iter_component_by_id(comp_id) {
             let active_in_hierarchy = world.is_active_in_hierarchy(entity);
             if active_only && !active_in_hierarchy {
@@ -81,8 +67,6 @@ pub(super) fn collect_script_slots_into(
                 started: slot.started,
                 component_id: comp_id,
                 execution_order,
-                field_blob_component_id,
-                field_blob_size,
                 active_in_hierarchy,
             });
         }

@@ -105,23 +105,19 @@ public static class ScriptBridge
 
     /// <summary>
     /// One row of the batched dispatch crossing. Layout must match the Rust
-    /// <c>ScriptBatchEntry</c> (<c>#[repr(C)]</c>: offsets 0/8/16/24/28,
-    /// 32 bytes, align 8 on 64-bit targets).
+    /// <c>ScriptBatchEntry</c> (<c>#[repr(C)]</c>: offsets 0/8/16,
+    /// 24 bytes, align 8 on 64-bit targets).
     /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct ScriptBatchEntry
     {
         public ulong GcHandle;
         public ulong EntityBits;
-        public nint BlobPtr;
-        public uint BlobSize;
         public uint Flags;
     }
 
-    private const uint BatchFlagSyncIn = 1u << 0;
-    private const uint BatchFlagStart = 1u << 1;
-    private const uint BatchFlagInvoke = 1u << 2;
-    private const uint BatchFlagSyncOut = 1u << 3;
+    private const uint BatchFlagStart = 1u << 0;
+    private const uint BatchFlagInvoke = 1u << 1;
 
     private const uint BatchPhaseUpdate = 0;
     private const uint BatchPhaseFixedUpdate = 1;
@@ -140,8 +136,7 @@ public static class ScriptBridge
     }
 
     /// <summary>
-    /// Runs the four batch passes (sync-in, Start, phase callback, sync-out)
-    /// over the entry array.
+    /// Runs Start and the phase callback over the entry array.
     ///
     /// The entry array is owned by the native caller and valid only for the
     /// duration of this call -- nothing here may retain <paramref name="entriesPtr"/>.
@@ -168,17 +163,7 @@ public static class ScriptBridge
         EntityFrameCache.Begin();
         try
         {
-            // Pass 1: sync ECS field blobs into managed fields.
-            for (int i = 0; i < count; i++)
-            {
-                var e = entries[i];
-                if ((e.Flags & BatchFlagSyncIn) == 0) continue;
-                if (GuardWithFatalSignal(nameof(InvokeSyncFromEcs), e.GcHandle,
-                        () => InvokeSyncFromEcs(e.GcHandle, e.BlobPtr, e.BlobSize)))
-                    return;
-            }
-
-            // Pass 2 (Update phase only): Start unstarted scripts.
+            // Update phase only: Start unstarted scripts.
             if (phase == BatchPhaseUpdate)
             {
                 for (int i = 0; i < count; i++)
@@ -194,7 +179,7 @@ public static class ScriptBridge
                 }
             }
 
-            // Pass 3: the phase callback.
+            // Dispatch the phase callback.
             for (int i = 0; i < count; i++)
             {
                 var e = entries[i];
@@ -212,16 +197,6 @@ public static class ScriptBridge
                 };
                 NativeMethods.acacia_script_overlay_end();
                 if (fatal)
-                    return;
-            }
-
-            // Pass 4: sync managed fields back into the ECS field blobs.
-            for (int i = 0; i < count; i++)
-            {
-                var e = entries[i];
-                if ((e.Flags & BatchFlagSyncOut) == 0) continue;
-                if (GuardWithFatalSignal(nameof(InvokeSyncToEcs), e.GcHandle,
-                        () => InvokeSyncToEcs(e.GcHandle, e.BlobPtr, e.BlobSize)))
                     return;
             }
         }
@@ -537,32 +512,6 @@ public static class ScriptBridge
         Events.SendTo(behaviour, evt);
     }
 #endif
-
-    /// <summary>Copies managed serialized fields into the ECS blob (managed -> ECS).</summary>
-    public static void InvokeSyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize)
-    {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
-
-        if (SyncRegistry.TryGet(behaviour.ScriptTypeId, out var entry))
-            entry.ToEcs(behaviour, blobPtr);
-    }
-
-    /// <summary>Copies ECS blob into managed serialized fields (ECS -> managed).</summary>
-    [UnmanagedCallersOnly(EntryPoint = "managed_sync_from_ecs")]
-    public static void SyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize)
-    {
-        Guard(nameof(SyncFromEcs), gcHandle, () => InvokeSyncFromEcs(gcHandle, blobPtr, blobSize));
-    }
-
-    public static void InvokeSyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize)
-    {
-        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
-        if (behaviour == null) return;
-
-        if (SyncRegistry.TryGet(behaviour.ScriptTypeId, out var entry))
-            entry.FromEcs(blobPtr, behaviour);
-    }
 
     private static void BindScript(AcaciaScript behaviour, ulong entityBits)
     {

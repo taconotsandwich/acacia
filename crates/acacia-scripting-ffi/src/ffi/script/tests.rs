@@ -762,6 +762,8 @@ thread_local! {
     static ENABLE_COUNT: Cell<u32> = const { Cell::new(0) };
     static DISABLE_COUNT: Cell<u32> = const { Cell::new(0) };
     static DESTROY_COUNT: Cell<u32> = const { Cell::new(0) };
+    static AWAKE_BLOB_BITS: Cell<Option<u32>> = const { Cell::new(None) };
+    static AWAKE_DYNAMIC_FIELD: RefCell<Option<(u8, Vec<u8>)>> = const { RefCell::new(None) };
     static CALLBACK_ORDER: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -770,6 +772,8 @@ fn reset_lifecycle_counts() {
     ENABLE_COUNT.with(|c| c.set(0));
     DISABLE_COUNT.with(|c| c.set(0));
     DESTROY_COUNT.with(|c| c.set(0));
+    AWAKE_BLOB_BITS.with(|c| c.set(None));
+    AWAKE_DYNAMIC_FIELD.with(|c| *c.borrow_mut() = None);
     CALLBACK_ORDER.with(|c| c.borrow_mut().clear());
 }
 
@@ -791,8 +795,57 @@ unsafe extern "C" fn mock_destroy(_gc: u64, _e: u64) {
     DESTROY_COUNT.with(|c| c.set(c.get() + 1));
 }
 
-unsafe extern "C" fn mock_sync_from(_gc: u64, _ptr: *const u8, _sz: u32) {
-    CALLBACK_ORDER.with(|c| c.borrow_mut().push("sync_from"));
+fn capture_awake_blob(entity_bits: u64) {
+    let mut view = FfiScriptBlobView {
+        base: std::ptr::null_mut(),
+        len: 0,
+        epoch: 0,
+    };
+    let status = unsafe { acacia_script_get_blob_ptr(FfiEntity(entity_bits), TYPE_ID, &mut view) };
+    if status == StatusCode::Ok && view.len >= 4 {
+        let bits = unsafe { std::ptr::read_unaligned(view.base.cast::<u32>()) };
+        AWAKE_BLOB_BITS.with(|cell| cell.set(Some(bits)));
+    }
+}
+
+unsafe extern "C" fn mock_awake_reads_blob(_gc: u64, entity_bits: u64) {
+    capture_awake_blob(entity_bits);
+    mock_awake(_gc, entity_bits);
+}
+
+fn capture_awake_dynamic_label(entity_bits: u64) {
+    let field_name = b"Label";
+    let mut encoding = 0u8;
+    let mut bytes = [0u8; 64];
+    let mut len = 0i32;
+    let status = unsafe {
+        acacia_script_get_dynamic_field(
+            FfiEntity(entity_bits),
+            TYPE_ID,
+            field_name.as_ptr(),
+            field_name.len() as i32,
+            &mut encoding,
+            bytes.as_mut_ptr(),
+            bytes.len() as i32,
+            &mut len,
+        )
+    };
+    if status == StatusCode::Ok {
+        AWAKE_DYNAMIC_FIELD.with(|cell| {
+            *cell.borrow_mut() = Some((encoding, bytes[..len as usize].to_vec()));
+        });
+    }
+}
+
+unsafe extern "C" fn mock_awake_reads_dynamic_label(_gc: u64, entity_bits: u64) {
+    capture_awake_dynamic_label(entity_bits);
+    mock_awake(_gc, entity_bits);
+}
+
+unsafe extern "C" fn mock_awake_reads_native_defaults(_gc: u64, entity_bits: u64) {
+    capture_awake_blob(entity_bits);
+    capture_awake_dynamic_label(entity_bits);
+    mock_awake(_gc, entity_bits);
 }
 
 fn setup_world_with_lifecycle() -> World {
@@ -849,10 +902,10 @@ fn attach_fires_awake_then_enable() {
 }
 
 #[test]
-fn attach_syncs_ecs_blob_before_awake() {
+fn attach_installs_authored_ecs_blob_before_awake() {
     reset_lifecycle_counts();
     let mut world = setup_world_with_lifecycle();
-    world.resource_mut::<ScriptDispatcher>().on_sync_from_ecs = Some(mock_sync_from);
+    world.resource_mut::<ScriptDispatcher>().on_awake = Some(mock_awake_reads_blob);
     set_world_ptr(&mut world as *mut World);
 
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
@@ -885,10 +938,15 @@ fn attach_syncs_ecs_blob_before_awake() {
     CALLBACK_ORDER.with(|order| {
         assert_eq!(
             order.borrow().as_slice(),
-            ["sync_from", "awake", "enable"],
-            "scene field blob must be copied to managed before Awake"
+            ["awake", "enable"],
+            "Awake and OnEnable must retain lifecycle order"
         );
     });
+    assert_eq!(
+        AWAKE_BLOB_BITS.with(|cell| cell.get()),
+        Some(3.5f32.to_bits()),
+        "authored fixed storage must be installed before Awake"
+    );
 
     let tid = ScriptTypeId::from(TYPE_ID);
     let map = world.resource::<ScriptTypeMap>();
@@ -907,6 +965,62 @@ fn attach_syncs_ecs_blob_before_awake() {
     };
     assert_eq!(copied, Some(blob_size));
     assert_eq!(f32::from_le_bytes(blob[0..4].try_into().unwrap()), 3.5);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_to_world_installs_native_defaults_before_awake() {
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    world.resource_mut::<ScriptDispatcher>().on_awake = Some(mock_awake_reads_native_defaults);
+    set_world_ptr(&mut world as *mut World);
+
+    let label_field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Scalar,
+        element_tag: 0,
+        key_tag: 0,
+        value_tag: DYNAMIC_TAG_STRING,
+        name: "Label".to_string(),
+    };
+    let mut label_default = 5i32.to_le_bytes().to_vec();
+    label_default.extend_from_slice(b"Ready");
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "speed".to_string(),
+        }],
+        dynamic_fields: vec![label_field.clone()],
+        default_blob: 12.5f32.to_le_bytes().to_vec(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "Label".to_string(),
+            bytes: label_default,
+        }],
+    }]));
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    let status = unsafe {
+        acacia_script_attach_to_world(&mut world as *mut World, entity, TYPE_ID, GC_HANDLE)
+    };
+    assert_eq!(status, StatusCode::Ok);
+    assert_eq!(
+        AWAKE_BLOB_BITS.with(|cell| cell.get()),
+        Some(12.5f32.to_bits()),
+        "fixed declaration defaults must be installed before Awake"
+    );
+    let (encoding, bytes) = AWAKE_DYNAMIC_FIELD
+        .with(|cell| cell.borrow().clone())
+        .expect("dynamic declaration defaults must be installed before Awake");
+    assert_eq!(encoding, DynamicFieldEncoding::Binary as u8);
+    assert_eq!(
+        dynamic_binary_to_toml(&bytes, &label_field),
+        Some(toml::Value::String("Ready".to_string()))
+    );
 
     clear_world_ptr();
 }
@@ -1313,7 +1427,9 @@ fn attach_rejects_field_map_default_blob_layout_mismatch() {
 
 #[test]
 fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
-    let mut world = setup_world();
+    reset_lifecycle_counts();
+    let mut world = setup_world_with_lifecycle();
+    world.resource_mut::<ScriptDispatcher>().on_awake = Some(mock_awake_reads_dynamic_label);
     set_world_ptr(&mut world as *mut World);
 
     let string_field = |name: &str| DynamicFieldEntry {
@@ -1379,6 +1495,15 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
         StatusCode::Ok
     );
 
+    let (awake_encoding, awake_label) = AWAKE_DYNAMIC_FIELD
+        .with(|cell| cell.borrow().clone())
+        .expect("authored dynamic storage must be installed before Awake");
+    assert_eq!(awake_encoding, DynamicFieldEncoding::Binary as u8);
+    assert_eq!(
+        dynamic_binary_to_toml(&awake_label, &dynamic_fields[0]),
+        Some(toml::Value::String("Override".to_string()))
+    );
+
     let fields = world
         .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
         .expect("dynamic fields attached");
@@ -1407,10 +1532,8 @@ fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
 }
 
 #[test]
-fn attach_sync_seeds_fixed_default_without_seeding_unwoven_dynamic_fields() {
-    CALLBACK_ORDER.with(|order| order.borrow_mut().clear());
+fn attach_seeds_fixed_default_without_seeding_absent_dynamic_defaults() {
     let mut world = setup_world();
-    world.resource_mut::<ScriptDispatcher>().on_sync_from_ecs = Some(mock_sync_from);
     set_world_ptr(&mut world as *mut World);
 
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
@@ -1448,8 +1571,6 @@ fn attach_sync_seeds_fixed_default_without_seeding_unwoven_dynamic_fields() {
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
         StatusCode::Ok
     );
-    CALLBACK_ORDER.with(|order| assert_eq!(order.borrow().as_slice(), ["sync_from"]));
-
     let tid = ScriptTypeId::from(TYPE_ID);
     let blob_id = world
         .resource::<ScriptTypeMap>()
@@ -1472,11 +1593,11 @@ fn attach_sync_seeds_fixed_default_without_seeding_unwoven_dynamic_fields() {
         .expect("dynamic field storage attached");
     assert!(
         dynamic.get(TYPE_ID.0, "Lookup").is_none(),
-        "unwoven dictionary stays absent so sync-from-ECS preserves its managed constructor value"
+        "un-authored dictionary remains absent from native dynamic storage"
     );
     assert!(
         dynamic.get(TYPE_ID.0, "Letter").is_none(),
-        "unwoven scalar stays absent so sync-from-ECS preserves its managed constructor value"
+        "un-authored scalar remains absent from native dynamic storage"
     );
 
     clear_world_ptr();
@@ -2847,8 +2968,8 @@ fn get_blob_ptr_type_without_field_blob_returns_component_not_found() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
-    // Registered script type, but it declared no [Sync] fields, so there is no
-    // blob component to point at.
+    // Registered script type, but it declared no fixed native fields, so there
+    // is no blob component to point at.
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
     let entity = acacia_entity_create();
     assert_eq!(

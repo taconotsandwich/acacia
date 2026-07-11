@@ -73,12 +73,6 @@ extern "C" {
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnTrigger2D)]
     fn js_managed_on_trigger_2d(gc_handle: u64, entity_bits: u64, other_entity_bits: u64, kind: u8);
 
-    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedSyncFromEcs)]
-    fn js_managed_sync_from_ecs(gc_handle: u64, blob_ptr: u32, blob_size: u32);
-
-    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedSyncToEcs)]
-    fn js_managed_sync_to_ecs(gc_handle: u64, blob_ptr: u32, blob_size: u32);
-
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedSwapEvents)]
     fn js_managed_swap_events();
 
@@ -169,7 +163,6 @@ pub(super) fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeErr
             on_trigger_2d: Some(web_managed_on_trigger_2d),
             #[cfg(not(feature = "acacia-physics2d"))]
             on_trigger_2d: None,
-            on_sync_from_ecs: Some(web_managed_sync_from_ecs),
             swap_events: Some(web_managed_swap_events),
         });
     app.world
@@ -215,7 +208,7 @@ unsafe extern "C" fn web_managed_on_disable(gc_handle: u64, entity_bits: u64) {
 /// There is exactly ONE Rust dispatch path (the batched `dispatch_batch`
 /// contract); this is the web host's implementation of it. The browser
 /// managed runtime is reached through per-script JS glue exports, so the
-/// four-pass loop that CoreCLR/NativeAOT hosts run in managed code runs here
+/// two-pass loop that CoreCLR/NativeAOT hosts run in managed code runs here
 /// on the Rust side of the JS boundary instead, calling the same glue imports
 /// the per-script path used. The pass structure, overlay bracketing, and
 /// fatal-stop semantics mirror `ScriptBridge.InvokeDispatchBatch` exactly.
@@ -241,23 +234,13 @@ fn web_dispatch_batch_passes(
     delta_time: f32,
 ) {
     use acacia_scripting::dispatch::{
-        BATCH_FLAG_INVOKE, BATCH_FLAG_START, BATCH_FLAG_SYNC_IN, BATCH_FLAG_SYNC_OUT,
-        BATCH_PHASE_FIXED_UPDATE, BATCH_PHASE_LATE_UPDATE, BATCH_PHASE_UPDATE,
+        BATCH_FLAG_INVOKE, BATCH_FLAG_START, BATCH_PHASE_FIXED_UPDATE, BATCH_PHASE_LATE_UPDATE,
+        BATCH_PHASE_UPDATE,
     };
     use acacia_scripting::script_commands;
     use acacia_scripting_core::script_fatal;
 
-    // Pass 1: sync ECS field blobs into managed fields.
-    for e in entries {
-        if e.flags & BATCH_FLAG_SYNC_IN != 0 {
-            js_managed_sync_from_ecs(e.gc_handle, e.blob_ptr as u32, e.blob_size);
-            if script_fatal::is_pending() {
-                return;
-            }
-        }
-    }
-
-    // Pass 2 (Update phase only): Start unstarted scripts.
+    // Pass 1 (Update phase only): Start unstarted scripts.
     if phase == BATCH_PHASE_UPDATE {
         for e in entries {
             if e.flags & BATCH_FLAG_START != 0 {
@@ -271,7 +254,7 @@ fn web_dispatch_batch_passes(
         }
     }
 
-    // Pass 3: the phase callback.
+    // Pass 2: the phase callback.
     for e in entries {
         if e.flags & BATCH_FLAG_INVOKE != 0 {
             script_commands::begin_script_overlay();
@@ -286,16 +269,6 @@ fn web_dispatch_batch_passes(
                 _ => {}
             }
             script_commands::end_script_overlay();
-            if script_fatal::is_pending() {
-                return;
-            }
-        }
-    }
-
-    // Pass 4: sync managed fields back into the ECS field blobs.
-    for e in entries {
-        if e.flags & BATCH_FLAG_SYNC_OUT != 0 {
-            js_managed_sync_to_ecs(e.gc_handle, e.blob_ptr as u32, e.blob_size);
             if script_fatal::is_pending() {
                 return;
             }
@@ -369,14 +342,6 @@ unsafe extern "C" fn web_managed_on_trigger_2d(
     kind: u8,
 ) {
     js_managed_on_trigger_2d(gc_handle, entity_bits, other_entity_bits, kind);
-}
-
-unsafe extern "C" fn web_managed_sync_from_ecs(
-    gc_handle: u64,
-    blob_ptr: *const u8,
-    blob_size: u32,
-) {
-    js_managed_sync_from_ecs(gc_handle, blob_ptr as u32, blob_size);
 }
 
 unsafe extern "C" fn web_managed_swap_events() {

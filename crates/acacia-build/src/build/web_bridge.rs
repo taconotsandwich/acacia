@@ -38,6 +38,9 @@ namespace Acacia.Engine
     public static partial class BrowserManagedExports
     {
         [JSExport]
+        public static int BrowserManagedVersion() => 2;
+
+        [JSExport]
         public static int BrowserInitializeForAcaciaHost() => GeneratedRuntimeBootstrap.InitializeForAcaciaBrowserHostManaged();
 
         [JSExport]
@@ -126,14 +129,6 @@ namespace Acacia.Engine
 #endif
 
         [JSExport]
-        public static void BrowserSyncToEcs([JSMarshalAs<JSType.BigInt>] long gcHandle, int blobPtr, int blobSize) =>
-            ScriptBridge.Guard(nameof(BrowserSyncToEcs), U64(gcHandle), () => ScriptBridge.InvokeSyncToEcs(U64(gcHandle), (nint)blobPtr, U32(blobSize)));
-
-        [JSExport]
-        public static void BrowserSyncFromEcs([JSMarshalAs<JSType.BigInt>] long gcHandle, int blobPtr, int blobSize) =>
-            ScriptBridge.Guard(nameof(BrowserSyncFromEcs), U64(gcHandle), () => ScriptBridge.InvokeSyncFromEcs(U64(gcHandle), (nint)blobPtr, U32(blobSize)));
-
-        [JSExport]
         public static void BrowserSwapEvents() => ScriptBridge.Guard(nameof(BrowserSwapEvents), 0, ScriptBridge.InvokeSwapEvents);
 
         [JSExport]
@@ -159,8 +154,6 @@ namespace Acacia.Engine
             DataBridge.InvokeReloadDataAsset((nint)assetIdPtr, assetIdLen, (nint)tomlPtr, tomlLen);
 
         private static ulong U64(long value) => unchecked((ulong)value);
-
-        private static uint U32(int value) => unchecked((uint)value);
 
         private static byte U8(int value) => unchecked((byte)value);
     }

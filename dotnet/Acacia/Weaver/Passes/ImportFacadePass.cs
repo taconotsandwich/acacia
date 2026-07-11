@@ -31,9 +31,9 @@ namespace Acacia.Weaver.Passes;
 /// </para>
 /// <para>
 /// Two facade methods are emitted as no-ops on purpose:
-/// <c>RegisterData()</c> and <c>RegisterSyncAndSerializers()</c>. Their
-/// generator equivalents forward to assembly-local generated
-/// <c>DataRegistration</c> / <c>ScriptSync</c> / <c>GeneratedScriptSerializer</c>
+/// <c>RegisterData()</c> and <c>RegisterSerializers()</c>. Their generator
+/// equivalents forward to assembly-local generated
+/// <c>DataRegistration</c> / <c>GeneratedScriptSerializer</c>
 /// types built from cross-assembly field maps that a later stage introduces
 /// (the FieldScanner does not yet merge maps across assemblies). Imported
 /// scripts with serialized fields therefore fail with ACACIAIMPORT001 before
@@ -243,7 +243,7 @@ public sealed class ImportFacadePass : IWeaverPass
         facade.Methods.Add(BuildRegisterFactoriesManagedOnly(module, api, models, factories));
         facade.Methods.Add(BuildRegisterScriptsForNativeHost(module, api, models, factories));
         facade.Methods.Add(BuildNoOp("RegisterData", module));
-        facade.Methods.Add(BuildNoOp("RegisterSyncAndSerializers", module));
+        facade.Methods.Add(BuildNoOp("RegisterSerializers", module));
     }
 
     // Public: RegisterScriptFactoriesManagedOnly() -> the factory loop only,

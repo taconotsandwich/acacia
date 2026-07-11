@@ -57,6 +57,31 @@ public static class TestHelper
         return MarshalHelper.Alloc(counter);
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "create_awake_field_reader")]
+    public static ulong CreateAwakeFieldReader()
+    {
+        EnsureGeneratedRuntime();
+        return MarshalHelper.Alloc(new AwakeFieldReader());
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "reset_awake_field_reader")]
+    public static void ResetAwakeFieldReader()
+    {
+        AwakeFieldReader.ResetObservations();
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "get_awake_observed_speed")]
+    public static float GetAwakeObservedSpeed()
+    {
+        return AwakeFieldReader.ObservedSpeed;
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "awake_observed_default_label")]
+    public static int AwakeObservedDefaultLabel()
+    {
+        return AwakeFieldReader.ObservedLabel == "awake-default" ? 1 : 0;
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "create_lookup_target")]
     public static ulong CreateLookupTarget()
     {
@@ -206,6 +231,16 @@ public static class TestHelper
     /// avoiding the cross-context type identity issues that arise when
     /// Acacia.Engine.dll is loaded into two separate isolated contexts.
     /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "proxy_on_awake")]
+    public static void ProxyOnAwake(ulong gcHandle, ulong entityBits)
+    {
+        MarkScriptThread();
+        var behaviour = MarshalHelper.GetBehaviour(gcHandle);
+        if (behaviour == null) return;
+        Bind(behaviour, entityBits);
+        if (behaviour is IAwake awake) awake.Awake();
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "proxy_on_start")]
     public static void ProxyOnStart(ulong gcHandle, ulong entityBits)
     {
@@ -261,8 +296,8 @@ public static class TestHelper
 
     /// <summary>
     /// Mirrors the native <c>ScriptBatchEntry</c> layout
-    /// (<c>#[repr(C)] { gc_handle: u64, entity_bits: u64, blob_ptr: *mut u8,
-    /// blob_size: u32, flags: u32 }</c>). Defined locally because the engine's
+    /// (<c>#[repr(C)] { gc_handle: u64, entity_bits: u64, flags: u32 }</c>).
+    /// Defined locally because the engine's
     /// <c>ScriptBridge.ScriptBatchEntry</c> is internal to Acacia.Engine.
     /// </summary>
     [StructLayout(LayoutKind.Sequential)]
@@ -270,13 +305,11 @@ public static class TestHelper
     {
         public ulong GcHandle;
         public ulong EntityBits;
-        public nint BlobPtr;
-        public uint BlobSize;
         public uint Flags;
     }
 
-    private const uint BatchFlagStart = 1u << 1;
-    private const uint BatchFlagInvoke = 1u << 2;
+    private const uint BatchFlagStart = 1u << 0;
+    private const uint BatchFlagInvoke = 1u << 1;
     private const uint BatchPhaseUpdate = 0;
     private const uint BatchPhaseFixedUpdate = 1;
     private const uint BatchPhaseLateUpdate = 2;
@@ -285,10 +318,7 @@ public static class TestHelper
     /// Same-ALC replica of <c>ScriptBridge.InvokeDispatchBatch</c> for the
     /// batched dispatch crossing: the Start pass (Update phase only) followed
     /// by the phase-callback pass, honoring the per-entry flags the native
-    /// batch builder set. The sync passes are intentionally omitted, matching
-    /// the pre-batch proxy dispatchers which never wired sync callbacks; the
-    /// fixture scripts' woven fields read the ECS blob directly through their
-    /// accessors.
+    /// batch builder set.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "proxy_dispatch_batch")]
     public static unsafe void ProxyDispatchBatch(nint entriesPtr, int count, uint phase, float deltaTime)

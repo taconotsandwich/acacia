@@ -60,7 +60,7 @@ fn nativeaot_version() {
     let lib = build_nativeaot();
     let runtime = NativeAotRuntime::load(&lib).unwrap();
     let version = unsafe { (runtime.version)() };
-    assert_eq!(version, 1);
+    assert_eq!(version, 2);
 }
 
 #[test]

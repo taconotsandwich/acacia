@@ -2,8 +2,8 @@ use super::{ManagedInitFn, ManagedVersionFn, NativeAotRuntime};
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
     DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn,
-    ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnSyncFromEcsFn,
-    ScriptFrameFn, SwapEventsFn,
+    ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, ScriptFrameFn,
+    SwapEventsFn,
 };
 #[cfg(feature = "acacia-physics2d")]
 use crate::dispatch::{OnCollision2DFn, OnTrigger2DFn};
@@ -49,7 +49,6 @@ impl NativeAotRuntime {
             fn managed_on_collision_2d();
             #[cfg(feature = "acacia-physics2d")]
             fn managed_on_trigger_2d();
-            fn managed_sync_from_ecs();
             fn managed_swap_events();
             fn managed_data_load();
             fn managed_data_evict();
@@ -101,7 +100,6 @@ impl NativeAotRuntime {
                 on_trigger_2d: Some(bind!(managed_on_trigger_2d as OnTrigger2DFn)),
                 #[cfg(not(feature = "acacia-physics2d"))]
                 on_trigger_2d: None,
-                on_sync_from_ecs: bind!(managed_sync_from_ecs as OnSyncFromEcsFn),
                 swap_events: bind!(managed_swap_events as SwapEventsFn),
                 data_load: bind!(managed_data_load as DataLoadFn),
                 data_evict: bind!(managed_data_evict as DataEvictFn),

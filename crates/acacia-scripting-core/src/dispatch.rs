@@ -9,39 +9,19 @@ use acacia_ecs::resource::Resource;
 /// (the dispatch scratch buffer) and is valid only for the duration of the
 /// single crossing; the managed side must not retain the pointer.
 ///
-/// `blob_ptr` is the script's ECS field-blob component pointer, pre-resolved
-/// on the Rust side before the crossing. It cannot dangle mid-batch because
-/// the crossing runs inside the deferred-dispatch window: every structural
-/// world change requested by a script callback (spawn/despawn/attach/detach)
-/// is queued as a command and applied only after the crossing returns, so
-/// component storage never moves while the batch is being walked. Null when
-/// the script has no field blob (`flags` then carries no sync bits).
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct ScriptBatchEntry {
     pub gc_handle: u64,
     pub entity_bits: u64,
-    pub blob_ptr: *mut u8,
-    pub blob_size: u32,
     /// Bitwise OR of the `BATCH_FLAG_*` constants.
     pub flags: u32,
 }
 
-// SAFETY: `blob_ptr` is only produced and dereferenced on the single script
-// dispatch thread, inside the deferred-dispatch window of one phase; the
-// reusable scratch buffer holding entries is cleared before it is parked back
-// in the world, so no live pointer ever crosses a thread boundary.
-unsafe impl Send for ScriptBatchEntry {}
-unsafe impl Sync for ScriptBatchEntry {}
-
-/// Entry wants ECS -> managed field sync before any callback in the phase.
-pub const BATCH_FLAG_SYNC_IN: u32 = 1 << 0;
 /// Entry wants `Start` fired this phase (Update phase only).
-pub const BATCH_FLAG_START: u32 = 1 << 1;
+pub const BATCH_FLAG_START: u32 = 1 << 0;
 /// Entry wants the phase lifecycle callback (Update/FixedUpdate/LateUpdate).
-pub const BATCH_FLAG_INVOKE: u32 = 1 << 2;
-/// Entry wants managed -> ECS field sync after all callbacks in the phase.
-pub const BATCH_FLAG_SYNC_OUT: u32 = 1 << 3;
+pub const BATCH_FLAG_INVOKE: u32 = 1 << 1;
 
 /// `phase` discriminants for [`DispatchBatchFn`].
 pub const BATCH_PHASE_UPDATE: u32 = 0;
@@ -50,8 +30,8 @@ pub const BATCH_PHASE_LATE_UPDATE: u32 = 2;
 
 /// The single managed crossing for one script dispatch phase.
 ///
-/// The callee walks the ordered entry array in four passes (sync-in, start,
-/// phase callback, sync-out), isolates each script with the per-callback
+/// The callee walks the ordered entry array in two passes (start and phase
+/// callback), isolates each script with the per-callback
 /// guard (ordinary exceptions are logged and contained; an
 /// `EngineAccessException` is reported on the fatal channel and stops the
 /// batch), sets the ambient script per iteration, and brackets the whole call
@@ -115,11 +95,6 @@ pub type OnTrigger3DFn =
 pub type OnTrigger2DFn =
     unsafe extern "C" fn(gc_handle: u64, entity_bits: u64, other_entity_bits: u64, kind: u8);
 
-/// Callback invoked before a lifecycle callback to sync the ECS field blob
-/// (user serialized fields) into managed fields.
-pub type OnSyncFromEcsFn =
-    unsafe extern "C" fn(gc_handle: u64, blob_ptr: *const u8, blob_size: u32);
-
 /// Callback invoked once per frame to pump managed global work such as event
 /// buffer swaps, input callback drains, networking, async saves, and
 /// continuations.
@@ -171,7 +146,7 @@ impl Resource for ManagedPlayDispatcher {}
 /// individual lifecycle phases can be left unimplemented.
 pub struct ScriptDispatcher {
     /// The single batched crossing that carries Start/Update/FixedUpdate/
-    /// LateUpdate and the per-phase field-blob sync for every live script.
+    /// LateUpdate for every live script.
     pub dispatch_batch: Option<DispatchBatchFn>,
     pub on_destroy: Option<OnDestroyFn>,
     pub on_awake: Option<OnAwakeFn>,
@@ -181,9 +156,6 @@ pub struct ScriptDispatcher {
     pub on_trigger_3d: Option<OnTrigger3DFn>,
     pub on_collision_2d: Option<OnCollision2DFn>,
     pub on_trigger_2d: Option<OnTrigger2DFn>,
-    /// Per-script ECS -> managed field sync, used outside the batched phases
-    /// (script attach hydrates freshly-created managed shells).
-    pub on_sync_from_ecs: Option<OnSyncFromEcsFn>,
     pub swap_events: Option<SwapEventsFn>,
     pub begin_script_frame: Option<ScriptFrameFn>,
     pub end_script_frame: Option<ScriptFrameFn>,
@@ -201,7 +173,6 @@ impl ScriptDispatcher {
             on_trigger_3d: None,
             on_collision_2d: None,
             on_trigger_2d: None,
-            on_sync_from_ecs: None,
             swap_events: None,
             begin_script_frame: None,
             end_script_frame: None,
@@ -233,7 +204,6 @@ mod tests {
         assert!(d.on_trigger_3d.is_none());
         assert!(d.on_collision_2d.is_none());
         assert!(d.on_trigger_2d.is_none());
-        assert!(d.on_sync_from_ecs.is_none());
         assert!(d.swap_events.is_none());
         assert!(d.begin_script_frame.is_none());
         assert!(d.end_script_frame.is_none());
@@ -250,7 +220,6 @@ mod tests {
         assert!(d.on_trigger_3d.is_none());
         assert!(d.on_collision_2d.is_none());
         assert!(d.on_trigger_2d.is_none());
-        assert!(d.on_sync_from_ecs.is_none());
         assert!(d.swap_events.is_none());
         assert!(d.begin_script_frame.is_none());
         assert!(d.end_script_frame.is_none());
@@ -263,15 +232,8 @@ mod tests {
         // any change here must be mirrored in dotnet/Acacia/Engine/ScriptBridge.cs.
         assert_eq!(offset_of!(ScriptBatchEntry, gc_handle), 0);
         assert_eq!(offset_of!(ScriptBatchEntry, entity_bits), 8);
-        assert_eq!(offset_of!(ScriptBatchEntry, blob_ptr), 16);
-        assert_eq!(
-            offset_of!(ScriptBatchEntry, blob_size),
-            16 + size_of::<*mut u8>()
-        );
-        assert_eq!(
-            offset_of!(ScriptBatchEntry, flags),
-            20 + size_of::<*mut u8>()
-        );
+        assert_eq!(offset_of!(ScriptBatchEntry, flags), 16);
+        assert_eq!(size_of::<ScriptBatchEntry>(), 24);
         assert_eq!(align_of::<ScriptBatchEntry>(), 8);
     }
 

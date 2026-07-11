@@ -4,8 +4,8 @@ use std::cell::{Cell, RefCell};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::world::World;
 use acacia_scripting_core::dispatch::{
-    ScriptBatchEntry, BATCH_FLAG_INVOKE, BATCH_FLAG_START, BATCH_FLAG_SYNC_IN, BATCH_FLAG_SYNC_OUT,
-    BATCH_PHASE_FIXED_UPDATE, BATCH_PHASE_LATE_UPDATE, BATCH_PHASE_UPDATE,
+    ScriptBatchEntry, BATCH_FLAG_INVOKE, BATCH_FLAG_START, BATCH_PHASE_FIXED_UPDATE,
+    BATCH_PHASE_LATE_UPDATE, BATCH_PHASE_UPDATE,
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_fatal;
@@ -22,8 +22,8 @@ use acacia_scripting_core::ffi::world_ptr::{self, clear_world_ptr};
 // Mock managed batch loop.
 //
 // `mock_dispatch_batch` is a faithful Rust port of the managed
-// `ScriptBridge.InvokeDispatchBatch` four-pass loop (sync-in, Start, phase
-// callback, sync-out): same flag gating, same overlay bracketing around Start
+// `ScriptBridge.InvokeDispatchBatch` two-pass loop (Start, then phase callback):
+// same flag gating, same overlay bracketing around Start
 // and the phase callback, same frame bracketing around the whole batch, and
 // the same fatal-stops-batch early return (`GuardWithFatalSignal` returning
 // true maps to `script_fatal::is_pending()` flipping after a callback). The
@@ -33,15 +33,12 @@ use acacia_scripting_core::ffi::world_ptr::{self, clear_world_ptr};
 
 type LifecycleHook = fn(u64, u64);
 type PhaseHook = fn(u64, u64, f32);
-type SyncHook = fn(u64, *mut u8, u32);
 
 thread_local! {
     static HOOK_START: Cell<Option<LifecycleHook>> = const { Cell::new(None) };
     static HOOK_UPDATE: Cell<Option<PhaseHook>> = const { Cell::new(None) };
     static HOOK_FIXED: Cell<Option<PhaseHook>> = const { Cell::new(None) };
     static HOOK_LATE: Cell<Option<PhaseHook>> = const { Cell::new(None) };
-    static HOOK_SYNC_FROM: Cell<Option<SyncHook>> = const { Cell::new(None) };
-    static HOOK_SYNC_TO: Cell<Option<SyncHook>> = const { Cell::new(None) };
     /// One record per managed crossing: (phase, entry count). This is the
     /// crossing-count evidence: one entry per dispatched phase, regardless of
     /// how many scripts are live.
@@ -69,19 +66,7 @@ unsafe extern "C" fn mock_dispatch_batch(
 }
 
 fn mock_batch_passes(entries: &[ScriptBatchEntry], phase: u32, delta_time: f32) {
-    // Pass 1: sync ECS field blobs into managed fields.
-    for e in entries {
-        if e.flags & BATCH_FLAG_SYNC_IN != 0 {
-            if let Some(f) = HOOK_SYNC_FROM.with(|h| h.get()) {
-                f(e.gc_handle, e.blob_ptr, e.blob_size);
-            }
-            if script_fatal::is_pending() {
-                return;
-            }
-        }
-    }
-
-    // Pass 2 (Update phase only): Start unstarted scripts.
+    // Pass 1 (Update phase only): Start unstarted scripts.
     if phase == BATCH_PHASE_UPDATE {
         for e in entries {
             if e.flags & BATCH_FLAG_START != 0 {
@@ -97,7 +82,7 @@ fn mock_batch_passes(entries: &[ScriptBatchEntry], phase: u32, delta_time: f32) 
         }
     }
 
-    // Pass 3: the phase callback.
+    // Pass 2: the phase callback.
     for e in entries {
         if e.flags & BATCH_FLAG_INVOKE != 0 {
             script_commands::begin_script_overlay();
@@ -120,18 +105,6 @@ fn mock_batch_passes(entries: &[ScriptBatchEntry], phase: u32, delta_time: f32) 
                 _ => {}
             }
             script_commands::end_script_overlay();
-            if script_fatal::is_pending() {
-                return;
-            }
-        }
-    }
-
-    // Pass 4: sync managed fields back into the ECS field blobs.
-    for e in entries {
-        if e.flags & BATCH_FLAG_SYNC_OUT != 0 {
-            if let Some(f) = HOOK_SYNC_TO.with(|h| h.get()) {
-                f(e.gc_handle, e.blob_ptr, e.blob_size);
-            }
             if script_fatal::is_pending() {
                 return;
             }
@@ -179,8 +152,6 @@ fn install_counting_hooks() {
     HOOK_UPDATE.with(|h| h.set(Some(hook_count_update)));
     HOOK_FIXED.with(|h| h.set(Some(hook_count_fixed)));
     HOOK_LATE.with(|h| h.set(Some(hook_count_late)));
-    HOOK_SYNC_FROM.with(|h| h.set(None));
-    HOOK_SYNC_TO.with(|h| h.set(None));
 }
 
 fn start_count() -> u32 {
@@ -476,7 +447,7 @@ fn batch_entries_are_cleared_after_every_crossing() {
             .resource::<ScriptDispatchScratch>()
             .batch_entries
             .is_empty(),
-        "no stale blob pointers may survive past the crossing"
+        "no stale batch entries may survive past the crossing"
     );
 
     script_fixed_update(&mut world, 0.02);
@@ -971,67 +942,9 @@ fn script_all_callbacks_fire_with_all_mask() {
 }
 
 // ---------------------------------------------------------------------------
-// [Sync] field synchronization.
 // ---------------------------------------------------------------------------
-
-thread_local! {
-    static SYNC_FROM_COUNT: Cell<u32> = const { Cell::new(0) };
-    static SYNC_TO_COUNT: Cell<u32> = const { Cell::new(0) };
-    static SYNC_ORDER: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
-}
-
-fn hook_sync_from(_gc: u64, _ptr: *mut u8, _sz: u32) {
-    SYNC_FROM_COUNT.with(|c| c.set(c.get() + 1));
-    SYNC_ORDER.with(|v| v.borrow_mut().push("sync_from"));
-}
-
-fn hook_sync_to(_gc: u64, _ptr: *mut u8, _sz: u32) {
-    SYNC_TO_COUNT.with(|c| c.set(c.get() + 1));
-    SYNC_ORDER.with(|v| v.borrow_mut().push("sync_to"));
-}
-
-fn hook_update_sync_order(_gc: u64, _entity: u64, _dt: f32) {
-    UPDATE_COUNT.with(|c| c.set(c.get() + 1));
-    SYNC_ORDER.with(|v| v.borrow_mut().push("update"));
-}
-
-fn hook_fixed_sync_order(_gc: u64, _entity: u64, _dt: f32) {
-    FIXED_COUNT.with(|c| c.set(c.get() + 1));
-    SYNC_ORDER.with(|v| v.borrow_mut().push("fixed_update"));
-}
-
-fn hook_late_sync_order(_gc: u64, _entity: u64, _dt: f32) {
-    LATE_COUNT.with(|c| c.set(c.get() + 1));
-    SYNC_ORDER.with(|v| v.borrow_mut().push("late_update"));
-}
-
-fn reset_sync_counts() {
-    SYNC_FROM_COUNT.with(|c| c.set(0));
-    SYNC_TO_COUNT.with(|c| c.set(0));
-    SYNC_ORDER.with(|v| v.borrow_mut().clear());
-}
-
-fn sync_from_count() -> u32 {
-    SYNC_FROM_COUNT.with(|c| c.get())
-}
-
-fn sync_to_count() -> u32 {
-    SYNC_TO_COUNT.with(|c| c.get())
-}
-
-fn get_sync_order() -> Vec<&'static str> {
-    SYNC_ORDER.with(|v| v.borrow().clone())
-}
-
-fn setup_world_with_sync_dispatcher() -> World {
-    let world = setup_world_with_dispatcher();
-    HOOK_UPDATE.with(|h| h.set(Some(hook_update_sync_order)));
-    HOOK_FIXED.with(|h| h.set(Some(hook_fixed_sync_order)));
-    HOOK_LATE.with(|h| h.set(Some(hook_late_sync_order)));
-    HOOK_SYNC_FROM.with(|h| h.set(Some(hook_sync_from)));
-    HOOK_SYNC_TO.with(|h| h.set(Some(hook_sync_to)));
-    world
-}
+// Authoritative fixed-blob storage remains native during dispatch.
+// ---------------------------------------------------------------------------
 
 fn register_field_blob(
     world: &mut World,
@@ -1068,12 +981,7 @@ fn register_field_blob(
     blob_comp_id
 }
 
-fn add_field_blob(
-    world: &mut World,
-    entity: Entity,
-    blob_comp_id: ComponentTypeId,
-    _user_field_size: usize,
-) {
+fn add_field_blob(world: &mut World, entity: Entity, blob_comp_id: ComponentTypeId) -> usize {
     let blob_size = world
         .component_registry()
         .get(blob_comp_id)
@@ -1084,308 +992,40 @@ fn add_field_blob(
     unsafe {
         let _ = world.add_component_by_id(entity, blob_comp_id, zeroed.as_ptr(), blob_size);
     }
+    blob_size
 }
 
 #[test]
-fn sync_called_around_update_when_field_blob_exists() {
+fn fixed_blob_storage_is_not_part_of_batch_dispatch() {
     clear_world_ptr();
     reset_counts();
-    reset_sync_counts();
 
-    let mut world = setup_world_with_sync_dispatcher();
+    let mut world = setup_world_with_dispatcher();
     let tid = ScriptTypeId(300);
-    let _comp_id = register_script_type(&mut world, tid, "SyncUpdate", CallbackMask::ALL);
+    register_script_type(&mut world, tid, "NativeBlob", CallbackMask::ALL);
     let blob_comp_id = register_field_blob(&mut world, tid, 8);
-
     let entity = world.spawn();
     add_script(&mut world, entity, tid, 3000, CallbackMask::ALL, true, true);
-    add_field_blob(&mut world, entity, blob_comp_id, 8);
+    let blob_size = add_field_blob(&mut world, entity, blob_comp_id);
+
+    unsafe {
+        let ptr = world
+            .get_component_ptr_mut_by_id(entity, blob_comp_id)
+            .expect("fixed blob must be installed");
+        std::ptr::write_bytes(ptr, 0xA5, blob_size);
+    }
 
     script_update(&mut world, 0.016);
 
-    assert_eq!(sync_from_count(), 1, "sync_from_ecs must be called once");
-    assert_eq!(sync_to_count(), 1, "sync_to_ecs must be called once");
-    assert_eq!(
-        get_sync_order(),
-        vec!["sync_from", "update", "sync_to"],
-        "sync_from must precede update, sync_to must follow update"
-    );
-}
-
-#[test]
-fn sync_skips_from_but_fires_to_on_first_frame() {
-    clear_world_ptr();
-    reset_counts();
-    reset_sync_counts();
-
-    let mut world = setup_world_with_sync_dispatcher();
-    let tid = ScriptTypeId(306);
-    register_script_type(&mut world, tid, "SyncFirstFrame", CallbackMask::ALL);
-    let blob_comp_id = register_field_blob(&mut world, tid, 8);
-
-    let entity = world.spawn();
-    add_script(
-        &mut world,
-        entity,
-        tid,
-        3060,
-        CallbackMask::ALL,
-        false,
-        true,
-    );
-    add_field_blob(&mut world, entity, blob_comp_id, 8);
-
-    script_update(&mut world, 0.016);
-
-    // A script starting this frame must not read the blob before Start, but
-    // its post-callback field state must land in ECS.
-    assert_eq!(
-        sync_from_count(),
-        0,
-        "sync_from_ecs skips unstarted script on first frame"
-    );
-    assert_eq!(
-        sync_to_count(),
-        1,
-        "sync_to_ecs must fire after script is started"
-    );
-    assert_eq!(get_sync_order(), vec!["update", "sync_to"]);
-    assert!(is_script_started(&mut world, entity, tid));
-
-    // Second frame: fully started, sync brackets the callback.
-    reset_sync_counts();
-    script_update(&mut world, 0.016);
-    assert_eq!(get_sync_order(), vec!["sync_from", "update", "sync_to"]);
-}
-
-#[test]
-fn sync_not_called_when_no_field_blob() {
-    clear_world_ptr();
-    reset_counts();
-    reset_sync_counts();
-
-    let mut world = setup_world_with_sync_dispatcher();
-    let tid = ScriptTypeId(301);
-    register_script_type(&mut world, tid, "NoBlob", CallbackMask::ALL);
-
-    let entity = world.spawn();
-    add_script(&mut world, entity, tid, 3010, CallbackMask::ALL, true, true);
-
-    script_update(&mut world, 0.016);
-
-    assert_eq!(
-        sync_from_count(),
-        0,
-        "sync_from must not be called without field blob"
-    );
-    assert_eq!(
-        sync_to_count(),
-        0,
-        "sync_to must not be called without field blob"
-    );
-    assert_eq!(update_count(), 1, "update callback must still fire");
-}
-
-#[test]
-fn sync_called_around_fixed_update() {
-    clear_world_ptr();
-    reset_counts();
-    reset_sync_counts();
-
-    let mut world = setup_world_with_sync_dispatcher();
-    let tid = ScriptTypeId(302);
-    register_script_type(&mut world, tid, "SyncFixed", CallbackMask::ALL);
-    let blob_comp_id = register_field_blob(&mut world, tid, 8);
-
-    let entity = world.spawn();
-    add_script(&mut world, entity, tid, 3020, CallbackMask::ALL, true, true);
-    add_field_blob(&mut world, entity, blob_comp_id, 8);
-
-    script_fixed_update(&mut world, 0.02);
-
-    assert_eq!(
-        sync_from_count(),
-        1,
-        "sync_from_ecs must be called once for fixed_update"
-    );
-    assert_eq!(
-        sync_to_count(),
-        1,
-        "sync_to_ecs must be called once for fixed_update"
-    );
-    assert_eq!(
-        get_sync_order(),
-        vec!["sync_from", "fixed_update", "sync_to"],
-        "sync_from must precede fixed_update, sync_to must follow"
-    );
-}
-
-#[test]
-fn sync_called_around_late_update() {
-    clear_world_ptr();
-    reset_counts();
-    reset_sync_counts();
-
-    let mut world = setup_world_with_sync_dispatcher();
-    let tid = ScriptTypeId(303);
-    register_script_type(&mut world, tid, "SyncLate", CallbackMask::ALL);
-    let blob_comp_id = register_field_blob(&mut world, tid, 8);
-
-    let entity = world.spawn();
-    add_script(&mut world, entity, tid, 3030, CallbackMask::ALL, true, true);
-    add_field_blob(&mut world, entity, blob_comp_id, 8);
-
-    script_late_update(&mut world, 0.016);
-
-    assert_eq!(
-        sync_from_count(),
-        1,
-        "sync_from_ecs must be called once for late_update"
-    );
-    assert_eq!(
-        sync_to_count(),
-        1,
-        "sync_to_ecs must be called once for late_update"
-    );
-    assert_eq!(
-        get_sync_order(),
-        vec!["sync_from", "late_update", "sync_to"],
-        "sync_from must precede late_update, sync_to must follow"
-    );
-}
-
-#[test]
-fn sync_not_called_for_disabled_script() {
-    clear_world_ptr();
-    reset_counts();
-    reset_sync_counts();
-
-    let mut world = setup_world_with_sync_dispatcher();
-    let tid = ScriptTypeId(304);
-    register_script_type(&mut world, tid, "SyncDisabled", CallbackMask::ALL);
-    let blob_comp_id = register_field_blob(&mut world, tid, 8);
-
-    let entity = world.spawn();
-    add_script(
-        &mut world,
-        entity,
-        tid,
-        3040,
-        CallbackMask::ALL,
-        true,
-        false,
-    );
-    add_field_blob(&mut world, entity, blob_comp_id, 8);
-
-    script_update(&mut world, 0.016);
-
-    assert_eq!(
-        sync_from_count(),
-        0,
-        "sync_from must not be called for disabled script"
-    );
-    assert_eq!(
-        sync_to_count(),
-        0,
-        "sync_to must not be called for disabled script"
-    );
-}
-
-#[test]
-fn sync_not_called_for_unstarted_script_during_fixed_update() {
-    clear_world_ptr();
-    reset_counts();
-    reset_sync_counts();
-
-    let mut world = setup_world_with_sync_dispatcher();
-    let tid = ScriptTypeId(305);
-    register_script_type(&mut world, tid, "SyncUnstarted", CallbackMask::ALL);
-    let blob_comp_id = register_field_blob(&mut world, tid, 8);
-
-    let entity = world.spawn();
-    add_script(
-        &mut world,
-        entity,
-        tid,
-        3050,
-        CallbackMask::ALL,
-        false,
-        true,
-    );
-    add_field_blob(&mut world, entity, blob_comp_id, 8);
-
-    script_fixed_update(&mut world, 0.02);
-
-    assert_eq!(
-        sync_from_count(),
-        0,
-        "sync_from must not be called for unstarted script during fixed_update"
-    );
-    assert_eq!(
-        sync_to_count(),
-        0,
-        "sync_to must not be called for unstarted script during fixed_update"
-    );
-}
-
-#[test]
-fn script_update_preserves_phase_wide_sync_ordering() {
-    clear_world_ptr();
-    reset_counts();
-    reset_sync_counts();
-
-    let mut world = setup_world_with_sync_dispatcher();
-    let first = ScriptTypeId(404);
-    let second = ScriptTypeId(405);
-    register_script_type(&mut world, first, "SyncOrderFirst", CallbackMask::ALL);
-    register_script_type(&mut world, second, "SyncOrderSecond", CallbackMask::ALL);
-    world
-        .resource_mut::<ScriptTypeMap>()
-        .set_execution_order(first, 0);
-    world
-        .resource_mut::<ScriptTypeMap>()
-        .set_execution_order(second, 10);
-    let first_blob = register_field_blob(&mut world, first, 8);
-    let second_blob = register_field_blob(&mut world, second, 8);
-
-    let first_entity = world.spawn();
-    add_script(
-        &mut world,
-        first_entity,
-        first,
-        4040,
-        CallbackMask::ALL,
-        true,
-        true,
-    );
-    add_field_blob(&mut world, first_entity, first_blob, 8);
-
-    let second_entity = world.spawn();
-    add_script(
-        &mut world,
-        second_entity,
-        second,
-        4050,
-        CallbackMask::ALL,
-        true,
-        true,
-    );
-    add_field_blob(&mut world, second_entity, second_blob, 8);
-
-    script_update(&mut world, 0.016);
-
-    assert_eq!(
-        get_sync_order(),
-        vec![
-            "sync_from",
-            "sync_from",
-            "update",
-            "update",
-            "sync_to",
-            "sync_to"
-        ],
-        "the batch must preserve the SyncIn -> Dispatch -> SyncOut phase ordering",
-    );
+    assert_eq!(update_count(), 1);
+    assert_eq!(batch_calls(), vec![(BATCH_PHASE_UPDATE, 1)]);
+    unsafe {
+        let ptr = world
+            .get_component_ptr_mut_by_id(entity, blob_comp_id)
+            .expect("fixed blob must remain installed");
+        let bytes = std::slice::from_raw_parts(ptr.cast_const(), blob_size);
+        assert!(bytes.iter().all(|byte| *byte == 0xA5));
+    }
 }
 
 // ---------------------------------------------------------------------------

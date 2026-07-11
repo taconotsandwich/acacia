@@ -1,4 +1,3 @@
-use acacia_core::ComponentTypeId;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -16,17 +15,10 @@ use super::fields::{
 struct AttachDispatch {
     bits: u64,
     gc: u64,
-    blob: Option<AttachBlobSync>,
     on_awake: Option<acacia_scripting_core::dispatch::OnAwakeFn>,
     on_enable: Option<acacia_scripting_core::dispatch::OnEnableFn>,
     call_awake: bool,
     call_enable: bool,
-}
-
-struct AttachBlobSync {
-    component_id: ComponentTypeId,
-    size: usize,
-    sync_fn: acacia_scripting_core::dispatch::OnSyncFromEcsFn,
 }
 
 fn attach_script_storage(
@@ -91,7 +83,6 @@ fn attach_script_storage(
     let dispatcher = world.resource::<ScriptDispatcher>();
     let on_awake = dispatcher.on_awake;
     let on_enable = dispatcher.on_enable;
-    let on_sync_from_ecs = dispatcher.on_sync_from_ecs;
 
     let bits = (e.generation() as u64) << 32 | e.index() as u64;
     let gc = gc_handle.0;
@@ -134,13 +125,6 @@ fn attach_script_storage(
     Ok(AttachDispatch {
         bits,
         gc,
-        blob: field_blob_comp_id.and_then(|component_id| {
-            on_sync_from_ecs.map(|sync_fn| AttachBlobSync {
-                component_id,
-                size: field_blob_size,
-                sync_fn,
-            })
-        }),
         on_awake,
         on_enable,
         call_awake: mask.has(CallbackMask::CB_AWAKE),
@@ -148,26 +132,7 @@ fn attach_script_storage(
     })
 }
 
-unsafe fn dispatch_attached_script_with_world(
-    world: *mut acacia_ecs::World,
-    entity: FfiEntity,
-    dispatch: AttachDispatch,
-) -> StatusCode {
-    if let Some(blob) = dispatch.blob {
-        let ptr = {
-            let world = unsafe { &mut *world };
-            let e = acacia_core::Entity::from(entity);
-            unsafe { world.get_component_ptr_mut_by_id(e, blob.component_id) }
-        };
-        let Some(ptr) = ptr else {
-            set_last_error("script field blob missing after attach");
-            return StatusCode::InternalError;
-        };
-        unsafe {
-            (blob.sync_fn)(dispatch.gc, ptr, blob.size as u32);
-        }
-    }
-
+unsafe fn dispatch_attached_script(dispatch: AttachDispatch) -> StatusCode {
     if dispatch.call_awake {
         if let Some(f) = dispatch.on_awake {
             unsafe { f(dispatch.gc, dispatch.bits) };
@@ -208,7 +173,7 @@ pub unsafe fn acacia_script_attach_to_world(
         }
     };
 
-    unsafe { dispatch_attached_script_with_world(world, entity, dispatch) }
+    unsafe { dispatch_attached_script(dispatch) }
 }
 
 /// Attach a script instance (identified by its GC handle) to an entity.
@@ -239,22 +204,6 @@ pub extern "C" fn acacia_script_attach(
                 return StatusCode::InternalError;
             }
         };
-
-    if let Some(blob) = dispatch.blob {
-        let ptr = match with_world_mut(|world| {
-            let e = acacia_core::Entity::from(entity);
-            unsafe { world.get_component_ptr_mut_by_id(e, blob.component_id) }
-        }) {
-            Some(Some(ptr)) => ptr,
-            _ => {
-                set_last_error("script field blob missing after attach");
-                return StatusCode::InternalError;
-            }
-        };
-        unsafe {
-            (blob.sync_fn)(dispatch.gc, ptr, blob.size as u32);
-        }
-    }
 
     if dispatch.call_awake {
         if let Some(f) = dispatch.on_awake {

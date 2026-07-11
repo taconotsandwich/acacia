@@ -15,8 +15,8 @@ pub struct ScriptTypeInfo {
     pub execution_order: i32,
     /// The ECS `ComponentTypeId` allocated for this script type's `ScriptSlot`.
     pub component_id: ComponentTypeId,
-    /// Optional ECS `ComponentTypeId` for the [Sync] field blob. `None` if the
-    /// script type has no `[Sync]` fields.
+    /// Optional ECS `ComponentTypeId` for authoritative fixed serialized fields.
+    /// `None` if the script type has no fixed fields.
     pub field_blob_component_id: Option<ComponentTypeId>,
     /// Total size in bytes of the field blob (user serialized fields, aligned).
     /// Zero when `field_blob_component_id` is `None`.
@@ -176,7 +176,7 @@ impl ScriptTypeMap {
         }
     }
 
-    /// Get the field blob `ComponentTypeId` for a script type, if it has `[Sync]` fields.
+    /// Get the fixed-field blob `ComponentTypeId` for a script type, if present.
     pub fn field_blob_component_id(&self, script_type_id: ScriptTypeId) -> Option<ComponentTypeId> {
         self.type_map
             .get(&script_type_id)

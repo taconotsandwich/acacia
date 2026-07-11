@@ -3,8 +3,8 @@ use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn
 use crate::dispatch::{
     DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn,
     ManagedPlayExitFn, ManagedPlayFreeFn, OnAwakeFn, OnCollision2DFn, OnCollision3DFn, OnDestroyFn,
-    OnDisableFn, OnEnableFn, OnSyncFromEcsFn, OnTrigger2DFn, OnTrigger3DFn, ScriptDispatcher,
-    ScriptFrameFn, SwapEventsFn,
+    OnDisableFn, OnEnableFn, OnTrigger2DFn, OnTrigger3DFn, ScriptDispatcher, ScriptFrameFn,
+    SwapEventsFn,
 };
 
 #[cfg(not(target_os = "ios"))]
@@ -17,11 +17,21 @@ mod static_link;
 /// Function pointer type for the NativeAOT managed init entry point.
 pub type ManagedInitFn = unsafe extern "C" fn() -> i32;
 pub type ManagedVersionFn = unsafe extern "C" fn() -> i32;
+pub const MANAGED_ABI_VERSION: i32 = 2;
 
 /// Function pointer types for the managed native-plugin library registration
 /// entry points. `nint` maps to a raw pointer and `int` to `i32`.
 pub type RegisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32, *const u8, i32);
 pub type UnregisterPluginLibraryFn = unsafe extern "C" fn(*const u8, i32);
+
+fn validate_managed_abi_version(actual: i32) -> Result<(), ScriptingError> {
+    if actual == MANAGED_ABI_VERSION {
+        return Ok(());
+    }
+    Err(ScriptingError::ManagedLoadFailed(format!(
+        "managed ABI version mismatch: expected {MANAGED_ABI_VERSION}, got {actual}"
+    )))
+}
 
 /// A NativeAOT runtime. On most targets it is loaded from a pre-compiled shared
 /// library; on iOS, where `dlopen` of an app-private library is not available,
@@ -45,7 +55,6 @@ pub struct NativeAotRuntime {
     pub on_trigger_3d: Option<OnTrigger3DFn>,
     pub on_collision_2d: Option<OnCollision2DFn>,
     pub on_trigger_2d: Option<OnTrigger2DFn>,
-    pub on_sync_from_ecs: OnSyncFromEcsFn,
     pub swap_events: SwapEventsFn,
     pub data_load: DataLoadFn,
     pub data_evict: DataEvictFn,
@@ -82,6 +91,8 @@ impl NativeAotRuntime {
     /// Call the managed init function and return a populated ScriptDispatcher.
     /// Returns Err if init returns non-zero.
     pub fn initialize(&self) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
+        let actual_version = unsafe { (self.version)() };
+        validate_managed_abi_version(actual_version)?;
         // Safety: The function pointer was resolved from a valid NativeAOT build.
         let rc = unsafe { (self.init)() };
         if rc != 0 {
@@ -100,7 +111,6 @@ impl NativeAotRuntime {
                 on_trigger_3d: self.on_trigger_3d,
                 on_collision_2d: self.on_collision_2d,
                 on_trigger_2d: self.on_trigger_2d,
-                on_sync_from_ecs: Some(self.on_sync_from_ecs),
                 swap_events: Some(self.swap_events),
                 ..ScriptDispatcher::new()
             },
@@ -152,7 +162,18 @@ mod tests {
     }
     unsafe extern "C" fn mock_trigger_3d(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
     unsafe extern "C" fn mock_trigger_2d(_gc: u64, _e: u64, _other: u64, _kind: u8) {}
-    unsafe extern "C" fn mock_sync_from(_gc: u64, _ptr: *const u8, _sz: u32) {}
+
+    #[test]
+    fn managed_abi_requires_version_two() {
+        assert!(validate_managed_abi_version(2).is_ok());
+
+        let error = validate_managed_abi_version(1).expect_err("ABI version 1 must be rejected");
+        assert!(matches!(
+            error,
+            ScriptingError::ManagedLoadFailed(message)
+                if message == "managed ABI version mismatch: expected 2, got 1"
+        ));
+    }
 
     #[test]
     fn dispatcher_from_mock_ptrs_all_some() {
@@ -168,7 +189,6 @@ mod tests {
             on_trigger_3d: Some(mock_trigger_3d),
             on_collision_2d: Some(mock_collision_2d),
             on_trigger_2d: Some(mock_trigger_2d),
-            on_sync_from_ecs: Some(mock_sync_from),
             ..ScriptDispatcher::new()
         };
         assert!(d.dispatch_batch.is_some());
@@ -182,6 +202,5 @@ mod tests {
         assert!(d.on_trigger_3d.is_some());
         assert!(d.on_collision_2d.is_some());
         assert!(d.on_trigger_2d.is_some());
-        assert!(d.on_sync_from_ecs.is_some());
     }
 }

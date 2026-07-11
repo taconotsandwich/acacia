@@ -194,18 +194,16 @@ public class EngineAccessExceptionTests
 
     /// <summary>
     /// Pins the managed mirror of the native <c>ScriptBatchEntry</c>
-    /// (<c>#[repr(C)]</c>, offsets 0/8/16/24/28, 32 bytes on 64-bit): the
+    /// (<c>#[repr(C)]</c>, offsets 0/8/16, 24 bytes on 64-bit): the
     /// batched crossing reinterprets the native array in place, so any drift
     /// here silently corrupts every per-script dispatch.
     /// </summary>
     [Fact]
     public void ScriptBatchEntry_LayoutMatchesNativeContract()
     {
-        Assert.Equal(32, Marshal.SizeOf<ScriptBridge.ScriptBatchEntry>());
+        Assert.Equal(24, Marshal.SizeOf<ScriptBridge.ScriptBatchEntry>());
         Assert.Equal((nint)0, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("GcHandle"));
         Assert.Equal((nint)8, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("EntityBits"));
-        Assert.Equal((nint)16, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("BlobPtr"));
-        Assert.Equal((nint)24, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("BlobSize"));
-        Assert.Equal((nint)28, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("Flags"));
+        Assert.Equal((nint)16, Marshal.OffsetOf<ScriptBridge.ScriptBatchEntry>("Flags"));
     }
 }

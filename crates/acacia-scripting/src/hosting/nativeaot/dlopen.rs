@@ -9,8 +9,8 @@ use super::{
 use crate::data_dispatch::{DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
     DispatchBatchFn, ManagedApplyProjectRendererFn, ManagedPlayEnterFn, ManagedPlayExitFn,
-    ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnSyncFromEcsFn,
-    ScriptFrameFn, SwapEventsFn,
+    ManagedPlayFreeFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, ScriptFrameFn,
+    SwapEventsFn,
 };
 #[cfg(feature = "acacia-physics2d")]
 use crate::dispatch::{OnCollision2DFn, OnTrigger2DFn};
@@ -148,12 +148,6 @@ impl NativeAotRuntime {
         )?);
         #[cfg(not(feature = "acacia-physics2d"))]
         let on_trigger_2d = None;
-        let on_sync_from_ecs = load_symbol::<OnSyncFromEcsFn>(
-            &library,
-            b"managed_sync_from_ecs\0",
-            "ScriptBridge",
-            "managed_sync_from_ecs",
-        )?;
         let swap_events = load_symbol::<SwapEventsFn>(
             &library,
             b"managed_swap_events\0",
@@ -230,7 +224,6 @@ impl NativeAotRuntime {
             on_trigger_3d,
             on_collision_2d,
             on_trigger_2d,
-            on_sync_from_ecs,
             swap_events,
             data_load,
             data_evict,

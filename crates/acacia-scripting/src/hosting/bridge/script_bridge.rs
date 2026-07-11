@@ -1,11 +1,11 @@
 use std::path::Path;
 
-use super::callback::resolve_callback;
+use super::callback::{require_managed_abi_version, resolve_callback};
 use super::CoreClrHost;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    DispatchBatchFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnSyncFromEcsFn,
-    ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
+    DispatchBatchFn, OnAwakeFn, OnDestroyFn, OnDisableFn, OnEnableFn, ScriptDispatcher,
+    ScriptFrameFn, SwapEventsFn,
 };
 use crate::hosting::runtime::{CoreClrRuntime, ScriptingError};
 
@@ -22,6 +22,13 @@ fn resolve_dispatchers(
     runtime: &CoreClrRuntime,
     engine_dll: &Path,
 ) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
+    require_managed_abi_version(
+        runtime,
+        engine_dll,
+        "Acacia.Engine.NativeEntry, Acacia.Engine",
+        "GetVersion",
+    )?;
+
     let bridge_type = "Acacia.Engine.ScriptBridge, Acacia.Engine";
 
     let dispatch_batch =
@@ -36,8 +43,6 @@ fn resolve_dispatchers(
     let on_enable = resolve_callback::<OnEnableFn>(runtime, engine_dll, bridge_type, "OnEnable")?;
     let on_disable =
         resolve_callback::<OnDisableFn>(runtime, engine_dll, bridge_type, "OnDisable")?;
-    let on_sync_from_ecs =
-        resolve_callback::<OnSyncFromEcsFn>(runtime, engine_dll, bridge_type, "SyncFromEcs")?;
     let swap_events =
         resolve_callback::<SwapEventsFn>(runtime, engine_dll, bridge_type, "SwapEvents")?;
 
@@ -57,7 +62,6 @@ fn resolve_dispatchers(
             on_awake: Some(on_awake),
             on_enable: Some(on_enable),
             on_disable: Some(on_disable),
-            on_sync_from_ecs: Some(on_sync_from_ecs),
             swap_events: Some(swap_events),
             begin_script_frame: Some(begin_script_frame),
             end_script_frame: Some(end_script_frame),

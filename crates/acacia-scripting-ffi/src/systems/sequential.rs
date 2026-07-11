@@ -16,8 +16,8 @@ use super::slots::{collect_script_slots_into, ScriptDispatchScratch};
 ///
 /// Walks the script slots once, builds the ordered `(gc_handle, ctx)` entry
 /// array, and makes ONE managed crossing carrying the whole phase: the managed
-/// side loops sync-in -> Start -> Update -> sync-out with per-script exception
-/// isolation. `DeferredDispatchGuard` brackets the single call, and the fatal
+/// side loops Start -> Update with per-script exception isolation.
+/// `DeferredDispatchGuard` brackets the single call, and the fatal
 /// channel is checked once the crossing returns.
 pub fn script_update(world: &mut World, delta_time: f32) {
     let Some(dispatch_batch) = world.resource::<ScriptDispatcher>().dispatch_batch else {
@@ -27,7 +27,7 @@ pub fn script_update(world: &mut World, delta_time: f32) {
         .remove_resource::<ScriptDispatchScratch>()
         .unwrap_or_default();
     collect_script_slots_into(world, true, &mut scratch.active_slots);
-    build_update_batch(world, &scratch.active_slots, &mut scratch.batch_entries);
+    build_update_batch(&scratch.active_slots, &mut scratch.batch_entries);
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
             scratch.batch_entries.clear();
@@ -66,7 +66,7 @@ pub fn script_active_transitions(world: &mut World) {
 }
 
 /// Run the fixed-timestep script dispatch with exclusive World access as one
-/// managed crossing (sync-in -> FixedUpdate -> sync-out on the managed side).
+/// managed crossing.
 pub fn script_fixed_update(world: &mut World, fixed_delta_time: f32) {
     dispatch_tick_phase(
         world,
@@ -77,7 +77,7 @@ pub fn script_fixed_update(world: &mut World, fixed_delta_time: f32) {
 }
 
 /// Run the late-update script dispatch with exclusive World access as one
-/// managed crossing (sync-in -> LateUpdate -> sync-out on the managed side).
+/// managed crossing.
 pub fn script_late_update(world: &mut World, delta_time: f32) {
     dispatch_tick_phase(
         world,
@@ -95,12 +95,7 @@ fn dispatch_tick_phase(world: &mut World, delta_time: f32, phase: u32, mask_bit:
         .remove_resource::<ScriptDispatchScratch>()
         .unwrap_or_default();
     collect_script_slots_into(world, true, &mut scratch.active_slots);
-    build_tick_batch(
-        world,
-        &scratch.active_slots,
-        &mut scratch.batch_entries,
-        mask_bit,
-    );
+    build_tick_batch(&scratch.active_slots, &mut scratch.batch_entries, mask_bit);
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
             scratch.batch_entries.clear();

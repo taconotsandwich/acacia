@@ -99,6 +99,8 @@ fn web_bundle_browser_policy_adopts_viewport() {
     assert!(main.contains("await ensureWebGpuAvailable();"));
     assert!(main.contains(r#"gpu.requestAdapter({ powerPreference: "high-performance" })"#));
     assert!(main.contains("globalThis.__acaciaShowError = showAcaciaError;"));
+    assert!(!main.contains("__acaciaManagedSyncToEcs"));
+    assert!(!main.contains("__acaciaManagedSyncFromEcs"));
 }
 
 #[test]
@@ -307,8 +309,6 @@ fn web_browser_exports_guard_script_boundaries() {
         "BrowserOnTrigger3D",
         "BrowserOnCollision2D",
         "BrowserOnTrigger2D",
-        "BrowserSyncToEcs",
-        "BrowserSyncFromEcs",
         "BrowserSwapEvents",
     ] {
         assert!(
@@ -318,7 +318,10 @@ fn web_browser_exports_guard_script_boundaries() {
     }
     assert!(!generated.contains("=>\n            ScriptBridge.InvokeStart"));
     assert!(!generated.contains("=>\n            ScriptBridge.InvokeUpdate"));
-    assert!(!generated.contains("=>\n            ScriptBridge.InvokeSyncToEcs"));
+    assert!(generated.contains("public static int BrowserManagedVersion() => 2;"));
+    assert!(!generated.contains("BrowserSyncToEcs"));
+    assert!(!generated.contains("BrowserSyncFromEcs"));
+    assert!(!generated.contains("unsafe"));
 }
 
 #[test]
@@ -1236,6 +1239,7 @@ fn browser_targets_use_absolute_generated_paths() {
 
     assert!(targets.contains(&cwd.join(extra_compile).display().to_string()));
     assert!(targets.contains(&cwd.join(engine_dll).display().to_string()));
+    assert!(!targets.contains("AllowUnsafeBlocks"));
 
     injected.cleanup().unwrap();
     assert!(!targets_path.exists());
