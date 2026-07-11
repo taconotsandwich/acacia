@@ -310,7 +310,7 @@ public abstract class AcaciaScript : Component
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
 
-        ulong version = FetchStringFieldVersion(name);
+        ulong version = FetchDynamicFieldVersion(name);
         if (cache.HasValue && cache.Version == version)
             return cache.Value;
 
@@ -334,7 +334,7 @@ public abstract class AcaciaScript : Component
 
         StoreStringField(name, value);
         cache.Value = value;
-        cache.Version = FetchStringFieldVersion(name);
+        cache.Version = FetchDynamicFieldVersion(name);
         cache.HasValue = true;
     }
 
@@ -344,8 +344,11 @@ public abstract class AcaciaScript : Component
     /// <see cref="EngineAccessException"/> the blob accessors raise; an attached
     /// script with no stored value yields the reserved <c>0</c> stamp.
     /// </summary>
-    private ulong FetchStringFieldVersion(string name)
+    private ulong FetchDynamicFieldVersion(string name)
     {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+
         byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
         StatusCode status;
         ulong version;
@@ -1054,7 +1057,7 @@ public abstract class AcaciaScript : Component
     internal int ListCount(string name) => ReadArrayLength(name);
 
     /// <summary>The list field's native change stamp, polled by an enumerator for invalidation.</summary>
-    internal ulong ListVersion(string name) => FetchStringFieldVersion(name);
+    internal ulong ListVersion(string name) => FetchDynamicFieldVersion(name);
 
     /// <summary>Read one fixed-width (value) element, marshaling without an <c>unmanaged</c> constraint.</summary>
     internal T ListGetValueElement<T>(string name, int index, byte tag)
@@ -1383,6 +1386,601 @@ public abstract class AcaciaScript : Component
         }
 
         return payload;
+    }
+
+    internal virtual ulong CollectionVersion(string name) => FetchDynamicFieldVersion(name);
+
+    internal virtual int DictionaryCount(string name, byte keyTag, byte valueTag)
+    {
+        RequireCollectionThread();
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        StatusCode status;
+        int count;
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            {
+                status = NativeMethods.acacia_script_dictionary_get_count(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    keyTag,
+                    valueTag,
+                    out count);
+            }
+        }
+        ThrowOnHashCollectionStatus(status, name, "Dictionary");
+        return count;
+    }
+
+    internal virtual bool DictionaryTryGet(
+        string name,
+        byte keyTag,
+        byte valueTag,
+        byte[] key,
+        out byte[] value)
+    {
+        RequireCollectionThread();
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            fixed (byte* keyPtr = key)
+            {
+                StatusCode status = NativeMethods.acacia_script_dictionary_try_get(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    keyTag,
+                    valueTag,
+                    (IntPtr)keyPtr,
+                    key.Length,
+                    IntPtr.Zero,
+                    0,
+                    out int required,
+                    out byte found);
+                ThrowOnHashCollectionStatus(status, name, "Dictionary");
+                if (found == 0)
+                {
+                    value = System.Array.Empty<byte>();
+                    return false;
+                }
+
+                value = new byte[required];
+                fixed (byte* valuePtr = value)
+                {
+                    status = NativeMethods.acacia_script_dictionary_try_get(
+                        Entity.Inner,
+                        new ScriptTypeId { Id = ScriptTypeId },
+                        (IntPtr)namePtr,
+                        nameBytes.Length,
+                        keyTag,
+                        valueTag,
+                        (IntPtr)keyPtr,
+                        key.Length,
+                        (IntPtr)valuePtr,
+                        value.Length,
+                        out required,
+                        out found);
+                }
+                ThrowOnHashCollectionStatus(status, name, "Dictionary");
+                if (found == 0)
+                {
+                    value = System.Array.Empty<byte>();
+                    return false;
+                }
+                return true;
+            }
+        }
+    }
+
+    internal virtual DictionaryWriteResult DictionaryUpsert(
+        string name,
+        byte keyTag,
+        byte valueTag,
+        byte[] key,
+        byte[] value,
+        bool addOnly)
+    {
+        RequireCollectionThread();
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        StatusCode status;
+        byte inserted;
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            fixed (byte* keyPtr = key)
+            fixed (byte* valuePtr = value)
+            {
+                status = NativeMethods.acacia_script_dictionary_upsert(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    keyTag,
+                    valueTag,
+                    (IntPtr)keyPtr,
+                    key.Length,
+                    (IntPtr)valuePtr,
+                    value.Length,
+                    (byte)(addOnly ? 1 : 0),
+                    out inserted);
+            }
+        }
+
+        if (status == StatusCode.AlreadyExists)
+            return DictionaryWriteResult.AlreadyExists;
+        ThrowOnHashCollectionStatus(status, name, "Dictionary");
+        return inserted != 0 ? DictionaryWriteResult.Inserted : DictionaryWriteResult.Replaced;
+    }
+
+    internal virtual bool DictionaryRemove(string name, byte keyTag, byte valueTag, byte[] key)
+    {
+        RequireCollectionThread();
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        StatusCode status;
+        byte removed;
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            fixed (byte* keyPtr = key)
+            {
+                status = NativeMethods.acacia_script_dictionary_remove(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    keyTag,
+                    valueTag,
+                    (IntPtr)keyPtr,
+                    key.Length,
+                    out removed);
+            }
+        }
+        ThrowOnHashCollectionStatus(status, name, "Dictionary");
+        return removed != 0;
+    }
+
+    internal virtual (byte[] Key, byte[] Value) DictionaryEntry(
+        string name,
+        byte keyTag,
+        byte valueTag,
+        int index)
+    {
+        RequireCollectionThread();
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            {
+                StatusCode status = NativeMethods.acacia_script_dictionary_get_entry(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    keyTag,
+                    valueTag,
+                    index,
+                    IntPtr.Zero,
+                    0,
+                    out int keyLength,
+                    IntPtr.Zero,
+                    0,
+                    out int valueLength);
+                ThrowOnHashCollectionStatus(status, name, "Dictionary");
+
+                byte[] key = new byte[keyLength];
+                byte[] value = new byte[valueLength];
+                fixed (byte* keyPtr = key)
+                fixed (byte* valuePtr = value)
+                {
+                    status = NativeMethods.acacia_script_dictionary_get_entry(
+                        Entity.Inner,
+                        new ScriptTypeId { Id = ScriptTypeId },
+                        (IntPtr)namePtr,
+                        nameBytes.Length,
+                        keyTag,
+                        valueTag,
+                        index,
+                        (IntPtr)keyPtr,
+                        key.Length,
+                        out keyLength,
+                        (IntPtr)valuePtr,
+                        value.Length,
+                        out valueLength);
+                }
+                ThrowOnHashCollectionStatus(status, name, "Dictionary");
+                return (key, value);
+            }
+        }
+    }
+
+    internal virtual void DictionaryClear(string name, byte keyTag, byte valueTag)
+    {
+        RequireCollectionThread();
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        StatusCode status;
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            {
+                status = NativeMethods.acacia_script_dictionary_clear(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    keyTag,
+                    valueTag);
+            }
+        }
+        ThrowOnHashCollectionStatus(status, name, "Dictionary");
+    }
+
+    internal virtual int HashSetCount(string name, byte elementTag)
+    {
+        RequireCollectionThread();
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        StatusCode status;
+        int count;
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            {
+                status = NativeMethods.acacia_script_hash_set_get_count(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    elementTag,
+                    out count);
+            }
+        }
+        ThrowOnHashCollectionStatus(status, name, "HashSet");
+        return count;
+    }
+
+    internal virtual bool HashSetContains(string name, byte elementTag, byte[] element)
+        => HashSetMembership(name, elementTag, element, NativeMethods.acacia_script_hash_set_contains);
+
+    internal virtual bool HashSetAdd(string name, byte elementTag, byte[] element)
+        => HashSetMembership(name, elementTag, element, NativeMethods.acacia_script_hash_set_add);
+
+    internal virtual bool HashSetRemove(string name, byte elementTag, byte[] element)
+        => HashSetMembership(name, elementTag, element, NativeMethods.acacia_script_hash_set_remove);
+
+    private delegate StatusCode HashSetMembershipOperation(
+        Entity entity,
+        ScriptTypeId typeId,
+        IntPtr fieldNamePtr,
+        int fieldNameLength,
+        byte elementTag,
+        IntPtr elementPtr,
+        int elementLength,
+        out byte result);
+
+    private unsafe bool HashSetMembership(
+        string name,
+        byte elementTag,
+        byte[] element,
+        HashSetMembershipOperation operation)
+    {
+        RequireCollectionThread();
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        StatusCode status;
+        byte result;
+        fixed (byte* namePtr = nameBytes)
+        fixed (byte* elementPtr = element)
+        {
+            status = operation(
+                Entity.Inner,
+                new ScriptTypeId { Id = ScriptTypeId },
+                (IntPtr)namePtr,
+                nameBytes.Length,
+                elementTag,
+                (IntPtr)elementPtr,
+                element.Length,
+                out result);
+        }
+        ThrowOnHashCollectionStatus(status, name, "HashSet");
+        return result != 0;
+    }
+
+    internal virtual byte[] HashSetElement(string name, byte elementTag, int index)
+    {
+        RequireCollectionThread();
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            {
+                StatusCode status = NativeMethods.acacia_script_hash_set_get_element(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    elementTag,
+                    index,
+                    IntPtr.Zero,
+                    0,
+                    out int required);
+                ThrowOnHashCollectionStatus(status, name, "HashSet");
+
+                byte[] element = new byte[required];
+                fixed (byte* elementPtr = element)
+                {
+                    status = NativeMethods.acacia_script_hash_set_get_element(
+                        Entity.Inner,
+                        new ScriptTypeId { Id = ScriptTypeId },
+                        (IntPtr)namePtr,
+                        nameBytes.Length,
+                        elementTag,
+                        index,
+                        (IntPtr)elementPtr,
+                        element.Length,
+                        out required);
+                }
+                ThrowOnHashCollectionStatus(status, name, "HashSet");
+                return element;
+            }
+        }
+    }
+
+    internal virtual void HashSetClear(string name, byte elementTag)
+    {
+        RequireCollectionThread();
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        StatusCode status;
+        unsafe
+        {
+            fixed (byte* namePtr = nameBytes)
+            {
+                status = NativeMethods.acacia_script_hash_set_clear(
+                    Entity.Inner,
+                    new ScriptTypeId { Id = ScriptTypeId },
+                    (IntPtr)namePtr,
+                    nameBytes.Length,
+                    elementTag);
+            }
+        }
+        ThrowOnHashCollectionStatus(status, name, "HashSet");
+    }
+
+    protected AcaciaScriptDictionary<TKey, TValue> CreateDictionaryShim<TKey, TValue>(
+        string name,
+        byte keyTag,
+        byte valueTag)
+        where TKey : notnull
+        => new(this, name, ScriptCollectionCodec<TKey>.CreateValue(keyTag), ScriptCollectionCodec<TValue>.CreateValue(valueTag));
+
+    protected AcaciaScriptDictionary<TKey, TValue> CreateAssetRefDictionaryShim<TKey, TValue>(
+        string name,
+        byte keyTag)
+        where TKey : notnull
+        => new(
+            this,
+            name,
+            ScriptCollectionCodec<TKey>.CreateValue(keyTag),
+            ScriptCollectionCodec<TValue>.CreateReference(17, GuidToAssetRef<TValue>, AssetRefToGuid<TValue>));
+
+    protected AcaciaScriptDictionary<TKey, TValue> CreateNodeRefDictionaryShim<TKey, TValue>(
+        string name,
+        byte keyTag)
+        where TKey : notnull
+        where TValue : Node
+        => new(
+            this,
+            name,
+            ScriptCollectionCodec<TKey>.CreateValue(keyTag),
+            ScriptCollectionCodec<TValue>.CreateReference(18, ResolveNodeElement<TValue>, ExtractNodeElement));
+
+    protected AcaciaScriptDictionary<TKey, TValue> CreateComponentRefDictionaryShim<TKey, TValue>(
+        string name,
+        byte keyTag)
+        where TKey : notnull
+        where TValue : Component
+        => new(
+            this,
+            name,
+            ScriptCollectionCodec<TKey>.CreateValue(keyTag),
+            ScriptCollectionCodec<TValue>.CreateReference(18, ResolveComponentElement<TValue>, ExtractComponentElement));
+
+    protected AcaciaScriptHashSet<T> CreateHashSetShim<T>(string name, byte elementTag)
+        => new(this, name, ScriptCollectionCodec<T>.CreateValue(elementTag));
+
+    protected AcaciaScriptHashSet<T> CreateAssetRefHashSetShim<T>(string name)
+        => new(this, name, ScriptCollectionCodec<T>.CreateReference(17, GuidToAssetRef<T>, AssetRefToGuid<T>));
+
+    protected AcaciaScriptHashSet<T> CreateNodeRefHashSetShim<T>(string name) where T : Node
+        => new(this, name, ScriptCollectionCodec<T>.CreateReference(18, ResolveNodeElement<T>, ExtractNodeElement));
+
+    protected AcaciaScriptHashSet<T> CreateComponentRefHashSetShim<T>(string name) where T : Component
+        => new(this, name, ScriptCollectionCodec<T>.CreateReference(18, ResolveComponentElement<T>, ExtractComponentElement));
+
+    protected void WriteWholeDictionaryValue<TKey, TValue>(
+        string name,
+        byte keyTag,
+        byte valueTag,
+        System.Collections.Generic.Dictionary<TKey, TValue>? value)
+        where TKey : notnull
+        => WriteWholeDictionary(
+            name,
+            value,
+            ScriptCollectionCodec<TKey>.CreateValue(keyTag),
+            ScriptCollectionCodec<TValue>.CreateValue(valueTag));
+
+    protected void WriteWholeDictionaryAssetRefs<TKey, TValue>(
+        string name,
+        byte keyTag,
+        System.Collections.Generic.Dictionary<TKey, TValue>? value)
+        where TKey : notnull
+        => WriteWholeDictionary(
+            name,
+            value,
+            ScriptCollectionCodec<TKey>.CreateValue(keyTag),
+            ScriptCollectionCodec<TValue>.CreateReference(17, GuidToAssetRef<TValue>, AssetRefToGuid<TValue>));
+
+    protected void WriteWholeDictionaryNodeRefs<TKey, TValue>(
+        string name,
+        byte keyTag,
+        System.Collections.Generic.Dictionary<TKey, TValue>? value)
+        where TKey : notnull
+        where TValue : Node
+        => WriteWholeDictionary(
+            name,
+            value,
+            ScriptCollectionCodec<TKey>.CreateValue(keyTag),
+            ScriptCollectionCodec<TValue>.CreateReference(18, ResolveNodeElement<TValue>, ExtractNodeElement));
+
+    protected void WriteWholeDictionaryComponentRefs<TKey, TValue>(
+        string name,
+        byte keyTag,
+        System.Collections.Generic.Dictionary<TKey, TValue>? value)
+        where TKey : notnull
+        where TValue : Component
+        => WriteWholeDictionary(
+            name,
+            value,
+            ScriptCollectionCodec<TKey>.CreateValue(keyTag),
+            ScriptCollectionCodec<TValue>.CreateReference(18, ResolveComponentElement<TValue>, ExtractComponentElement));
+
+    protected void WriteWholeHashSetValue<T>(
+        string name,
+        byte elementTag,
+        System.Collections.Generic.HashSet<T>? value)
+        => WriteWholeHashSet(name, value, ScriptCollectionCodec<T>.CreateValue(elementTag));
+
+    protected void WriteWholeHashSetAssetRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
+        => WriteWholeHashSet(
+            name,
+            value,
+            ScriptCollectionCodec<T>.CreateReference(17, GuidToAssetRef<T>, AssetRefToGuid<T>));
+
+    protected void WriteWholeHashSetNodeRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
+        where T : Node
+        => WriteWholeHashSet(
+            name,
+            value,
+            ScriptCollectionCodec<T>.CreateReference(18, ResolveNodeElement<T>, ExtractNodeElement));
+
+    protected void WriteWholeHashSetComponentRefs<T>(string name, System.Collections.Generic.HashSet<T>? value)
+        where T : Component
+        => WriteWholeHashSet(
+            name,
+            value,
+            ScriptCollectionCodec<T>.CreateReference(18, ResolveComponentElement<T>, ExtractComponentElement));
+
+    private void WriteWholeDictionary<TKey, TValue>(
+        string name,
+        System.Collections.Generic.Dictionary<TKey, TValue>? value,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec)
+        where TKey : notnull
+    {
+        RequireCollectionThread();
+        if (value != null)
+            ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
+        byte[] payload = EncodeDictionaryPayload(value, keyCodec, valueCodec);
+        StoreDynamicFieldPayload(name, payload);
+    }
+
+    private void WriteWholeHashSet<T>(
+        string name,
+        System.Collections.Generic.HashSet<T>? value,
+        ScriptCollectionCodec<T> codec)
+    {
+        RequireCollectionThread();
+        if (value != null)
+            ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
+        byte[] payload = EncodeHashSetPayload(value, codec);
+        StoreDynamicFieldPayload(name, payload);
+    }
+
+    private static byte[] EncodeDictionaryPayload<TKey, TValue>(
+        System.Collections.Generic.Dictionary<TKey, TValue>? value,
+        ScriptCollectionCodec<TKey> keyCodec,
+        ScriptCollectionCodec<TValue> valueCodec)
+        where TKey : notnull
+    {
+        if (value == null)
+            return EncodeNullCollectionPayload();
+
+        var entries = new (byte[] Key, byte[] Value)[value.Count];
+        int length = 4;
+        int index = 0;
+        foreach ((TKey key, TValue itemValue) in value)
+        {
+            if (key is null)
+                throw new ArgumentNullException(nameof(value), "Dictionary keys cannot be null.");
+            byte[] encodedKey = keyCodec.Encode(key);
+            byte[] encodedValue = valueCodec.Encode(itemValue);
+            entries[index++] = (encodedKey, encodedValue);
+            length = checked(length + encodedKey.Length + encodedValue.Length);
+        }
+
+        byte[] payload = new byte[length];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, value.Count);
+        int position = 4;
+        foreach ((byte[] key, byte[] itemValue) in entries)
+        {
+            key.CopyTo(payload, position);
+            position += key.Length;
+            itemValue.CopyTo(payload, position);
+            position += itemValue.Length;
+        }
+        return payload;
+    }
+
+    private static byte[] EncodeHashSetPayload<T>(
+        System.Collections.Generic.HashSet<T>? value,
+        ScriptCollectionCodec<T> codec)
+    {
+        if (value == null)
+            return EncodeNullCollectionPayload();
+
+        var elements = new byte[value.Count][];
+        int length = 4;
+        int index = 0;
+        foreach (T element in value)
+        {
+            byte[] encoded = codec.Encode(element);
+            elements[index++] = encoded;
+            length = checked(length + encoded.Length);
+        }
+
+        byte[] payload = new byte[length];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, value.Count);
+        int position = 4;
+        foreach (byte[] element in elements)
+        {
+            element.CopyTo(payload, position);
+            position += element.Length;
+        }
+        return payload;
+    }
+
+    private static byte[] EncodeNullCollectionPayload()
+    {
+        byte[] payload = new byte[4];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(payload, -1);
+        return payload;
+    }
+
+    private void RequireCollectionThread()
+    {
+        if (!ScriptThread.IsCurrent)
+            throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
+    }
+
+    private void ThrowOnHashCollectionStatus(StatusCode status, string name, string collection)
+    {
+        if (status == StatusCode.Ok)
+            return;
+        if (status == StatusCode.ComponentNotFound)
+            throw new NullReferenceException(
+                $"{collection} field '{name}' on script '{GetType().FullName}' is null.");
+        throw EngineAccessException.ForBlobFailure(GetType(), Entity.Inner.Bits, CachedScriptTypeId, status);
     }
 
     /// <summary>

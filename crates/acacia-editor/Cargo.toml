@@ -149,5 +149,6 @@ libc = "=0.2.186"
 
 [dev-dependencies]
 acacia-editor-manifest = { path = "../acacia-editor-manifest" }
+acacia-scripting-core = { path = "../acacia-scripting-core" }
 insta.workspace = true
 tempfile.workspace = true

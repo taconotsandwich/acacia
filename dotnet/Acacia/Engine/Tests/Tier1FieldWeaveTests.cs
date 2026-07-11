@@ -75,14 +75,14 @@ public class Tier1FieldWeaveTests
                 // the intended loud break for code that reflected over the field.
                 Assert.Null(type.GetField(woven.Name, any));
 
-                // A woven single-dimension array (tag 19) or List<T> (tag 20) has no
+                // A woven array/list/dictionary/set (tags 19..22) has no
                 // fixed blob width and, unlike a scalar, no same-named property: its
                 // element loads/stores, length/count reads, member calls, and foreach
                 // were rewritten in place to native accessors (an array is fused; a list
                 // is redirected onto the live AcaciaScriptList<T> view), so nothing
                 // survives to reflect over beyond the field removal checked above. It is
-                // recorded as 0:0:19 (array) or 0:0:20 (list).
-                if (woven.Tag is 19 or 20)
+                // recorded with offset and size zero.
+                if (woven.Tag is 19 or 20 or 21 or 22)
                 {
                     Assert.Equal(0, woven.Size);
                     Assert.Equal(0, woven.Offset);
@@ -145,11 +145,12 @@ public class Tier1FieldWeaveTests
             foreach (var woven in ParseWovenTable(type))
             {
                 // Dynamic string fields (tag 13), dynamic single-dimension arrays
-                // (tag 19), and dynamic List<T> fields (tag 20) are not fixed-blob
+                // (tag 19), List<T> (tag 20), Dictionary<K,V> (tag 21), and
+                // HashSet<T> (tag 22) fields are not fixed-blob
                 // fields, so they carry no repr(C) offset and are absent from the
                 // manifest's fixedFields — the offset reconstruction below is only over
                 // those.
-                if (woven.Tag is 13 or 19 or 20)
+                if (woven.Tag is 13 or 19 or 20 or 21 or 22)
                 {
                     continue;
                 }

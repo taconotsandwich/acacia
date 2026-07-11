@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde_json::Value as JsonValue;
 
-use super::dynamic_field::{dynamic_toml_to_binary, null_toml_value};
+use super::dynamic_field::{dictionary_row, dynamic_toml_to_binary, null_toml_value};
 use super::types::{
     DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
     DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16,
@@ -372,22 +372,6 @@ fn dynamic_default_to_toml(
                 .collect::<io::Result<Vec<_>>>()
                 .map(toml::Value::Array)
         }
-        DynamicFieldKind::Dictionary if field.key_tag == DYNAMIC_TAG_STRING => {
-            let values = value.as_object().ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!(
-                        "declaration default for {} must be an object or null",
-                        field.name
-                    ),
-                )
-            })?;
-            values
-                .iter()
-                .map(|(key, value)| Ok((key.clone(), json_scalar_to_toml(value, field.value_tag)?)))
-                .collect::<io::Result<toml::Table>>()
-                .map(toml::Value::Table)
-        }
         DynamicFieldKind::Dictionary => {
             let pairs = value.as_array().ok_or_else(|| {
                 io::Error::new(
@@ -413,10 +397,10 @@ fn dynamic_default_to_toml(
                                 ),
                             )
                         })?;
-                    Ok(toml::Value::Array(vec![
+                    Ok(dictionary_row(
                         json_scalar_to_toml(&pair[0], field.key_tag)?,
                         json_scalar_to_toml(&pair[1], field.value_tag)?,
-                    ]))
+                    ))
                 })
                 .collect::<io::Result<Vec<_>>>()
                 .map(toml::Value::Array)

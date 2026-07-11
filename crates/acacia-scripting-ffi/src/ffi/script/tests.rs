@@ -3832,6 +3832,74 @@ fn dictionary_i32_string_payload(values: &[(i32, Option<&str>)]) -> Vec<u8> {
     payload
 }
 
+#[test]
+fn attach_hydrates_canonical_dictionary_rows_and_round_trips_nested_null_marker() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let names_field = collection_field(
+        "Names",
+        DynamicFieldKind::Dictionary,
+        0,
+        DYNAMIC_TAG_STRING,
+        DYNAMIC_TAG_STRING,
+    );
+    install_collection_field_map(&mut world, vec![names_field.clone()]);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    let authored = br#"Names = [
+    { Key = "beta", Value = "two" },
+    { Key = "alpha", Value = { __acacia_null = true } },
+]
+"#;
+    let mut pending = PendingScriptFields::default();
+    pending
+        .scripts
+        .insert("TestScript".to_owned(), authored.to_vec());
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    world.add_component(acacia_core::Entity::from(entity), pending);
+
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let dynamic_fields = world
+        .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
+        .expect("dictionary hydration should attach dynamic fields");
+    let stored = dynamic_fields
+        .get(TYPE_ID.0, "Names")
+        .expect("authored dictionary should be materialized");
+    assert_eq!(stored.encoding, DynamicFieldEncoding::Binary);
+
+    let mut expected_payload = 2i32.to_le_bytes().to_vec();
+    expected_payload.extend_from_slice(&encoded_string(Some("beta")));
+    expected_payload.extend_from_slice(&encoded_string(Some("two")));
+    expected_payload.extend_from_slice(&encoded_string(Some("alpha")));
+    expected_payload.extend_from_slice(&encoded_string(None));
+    assert_eq!(stored.bytes, expected_payload);
+
+    let row = |key: &str, value: toml::Value| {
+        let mut table = toml::Table::new();
+        table.insert("Key".to_owned(), toml::Value::String(key.to_owned()));
+        table.insert("Value".to_owned(), value);
+        toml::Value::Table(table)
+    };
+    let mut null_marker = toml::Table::new();
+    null_marker.insert("__acacia_null".to_owned(), toml::Value::Boolean(true));
+    let expected_toml = toml::Value::Array(vec![
+        row("beta", toml::Value::String("two".to_owned())),
+        row("alpha", toml::Value::Table(null_marker)),
+    ]);
+    assert_eq!(
+        dynamic_binary_to_toml(&stored.bytes, &names_field),
+        Some(expected_toml)
+    );
+
+    clear_world_ptr();
+}
+
 fn dictionary_count(
     entity: FfiEntity,
     field: &str,
@@ -4418,8 +4486,10 @@ fn collection_ffi_hydrates_string_and_reference_toml_and_rejects_bad_shapes() {
     let mut pending = PendingScriptFields::default();
     pending.scripts.insert(
         "TestScript".to_owned(),
-        format!("Aliases = {{ boss = \"{target}\" }}\nTargets = [\"{target}\", \"\"]\n")
-            .into_bytes(),
+        format!(
+            "Aliases = [{{ Key = \"boss\", Value = \"{target}\" }}]\nTargets = [\"{target}\", \"\"]\n"
+        )
+        .into_bytes(),
     );
     world.register_component::<PendingScriptFields>("PendingScriptFields");
     world.add_component(acacia_core::Entity::from(entity), pending);
@@ -4478,7 +4548,7 @@ fn collection_ffi_hydrates_string_and_reference_toml_and_rejects_bad_shapes() {
 
     for invalid_toml in [
         "Targets = [\"not-a-uuid\"]\n",
-        "Aliases = { boss = \"not-a-uuid\" }\n",
+        "Aliases = [{ Key = \"boss\", Value = \"not-a-uuid\" }]\n",
     ] {
         let invalid_entity = acacia_entity_create();
         let mut pending = PendingScriptFields::default();

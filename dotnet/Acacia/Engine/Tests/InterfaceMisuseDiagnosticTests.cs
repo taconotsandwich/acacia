@@ -506,24 +506,20 @@ partial class SafeScript : AcaciaScript
     }
 
     [Fact]
-    public void ScriptSync_SupportedDynamicField_UsesDynamicRuntimeSurface()
+    public void ScriptSync_WovenDictionary_IsExcludedFromLegacyDynamicSync()
     {
-        // A Dictionary<K,V> of supported scalars is not woven (unlike a string, array,
-        // or List<T>, which now live in native DynamicScriptFields), so it still syncs
-        // through the dynamic runtime surface.
         string source = FieldStubs + @"
 partial class DynamicScript : AcaciaScript
 {
     public string Label;
     public System.Collections.Generic.Dictionary<string, int> Scores = new();
 }
-";
+        ";
         string? generated = RunGeneratorAndGetSource(source, "ScriptSync.g.cs");
         Assert.NotNull(generated);
-        Assert.Contains("SyncRegistry.Register", generated);
-        Assert.Contains("ScriptRuntime.SetDynamicField", generated);
-        Assert.Contains("ScriptRuntime.TryGetDynamicField", generated);
-        Assert.Contains("DynamicFieldEncoding.Binary", generated);
+        Assert.DoesNotContain("SyncRegistry.Register", generated);
+        Assert.DoesNotContain("ScriptRuntime.SetDynamicField", generated);
+        Assert.DoesNotContain("ScriptRuntime.TryGetDynamicField", generated);
         Assert.DoesNotContain("internal struct DynamicScriptFields", generated);
     }
 

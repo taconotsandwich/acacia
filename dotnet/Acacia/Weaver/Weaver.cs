@@ -17,7 +17,7 @@ public static class Weaver
     /// an engine that loads a stale-woven assembly can detect the mismatch via the
     /// <see cref="MarkerPass.MarkerFullName"/> marker.
     /// </summary>
-    public const int Version = 4;
+    public const int Version = 5;
 
     /// <summary>
     /// The ordered pass list for a compile-time weave of an assembly the source

@@ -345,6 +345,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-node",
  "acacia-project",
+ "acacia-scripting-core",
  "acacia-shader",
  "acacia-video",
  "bincode 1.3.3",
