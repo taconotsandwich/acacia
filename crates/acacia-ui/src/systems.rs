@@ -22,7 +22,7 @@ use crate::canvas_state::{UICanvasState, UiDocumentStore, UiFontAssets};
 #[cfg(test)]
 use crate::dom::DomTree;
 #[cfg(test)]
-use crate::geometry_cache::GeometryCache;
+use crate::geometry_cache::{GeometryCache, NodeGeometry};
 #[cfg(test)]
 use crate::integration::ResolvedUiImage;
 #[cfg(test)]
@@ -51,7 +51,7 @@ pub use canvas_sync::{
     build_canvas_state_from_doc, replace_canvas_state_document, ui_canvas_sync_system,
 };
 #[cfg(test)]
-use gpu_upload::nine_slice_instance_uvs;
+use gpu_upload::{nine_slice_instance_uvs, ordinary_image_resolution};
 #[cfg(test)]
 use gpu_upload::{resolved_ui_image_instances_into, ui_image_keys_into};
 pub use gpu_upload::{ui_gpu_upload_system, ui_gpu_upload_with_device};
@@ -73,13 +73,22 @@ pub use paint::ui_paint_system;
 use paint::{build_nine_slice, line_text_offset_x};
 #[cfg(test)]
 use std::collections::HashSet;
-#[cfg(test)]
-use style::resolve_styles_for_canvas;
 pub(crate) use style::UiTransitionScratch;
+#[cfg(test)]
+use style::{resolve_styles_for_canvas, tick_transitions_for_canvas};
 pub use style::{
     ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system, ui_transition_system,
 };
 pub use text::{ui_font_asset_sync_system, ui_text_shaping_system};
+
+/// Begin a new UI event frame. Consumers can read the previous frame's queue
+/// during earlier phases; LateUpdate then clears it before canvas sync and
+/// input enqueue this frame's mounted/pointer events.
+pub fn ui_event_queue_begin_frame_system(world: &mut World) {
+    if let Some(queue) = world.get_resource_mut::<UiEventQueue>() {
+        queue.events.clear();
+    }
+}
 
 #[derive(Default, Clone)]
 pub struct UiFrameContext {

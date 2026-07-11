@@ -50,8 +50,13 @@ fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_core::
         shaped_text_atlas_keys: HashMap::new(),
         measure_cache: HashMap::new(),
         stylesheets: Vec::new(),
+        inline_stylesheet_count: 0,
+        document_key: None,
+        external_css_keys: Vec::new(),
         pending_css_keys: Vec::new(),
         css_handles: Vec::new(),
+        css_asset_orders: HashMap::new(),
+        external_stylesheets: Vec::new(),
         needs_full_rebuild: false,
         last_layout_size: None,
         render_mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
@@ -111,6 +116,30 @@ fn canvas_sync_reuses_entity_scratch_capacity() {
     assert!(scratch.stale_entities.is_empty());
     assert!(scratch.active_entities.capacity() >= active_capacity);
     assert!(scratch.stale_entities.capacity() >= stale_capacity);
+}
+
+#[test]
+fn ui_event_queue_begin_frame_prevents_cross_frame_accumulation() {
+    let mut world = World::new();
+    world.insert_resource(UiEventQueue::new());
+    let canvas = world.spawn();
+
+    for _ in 0..4 {
+        ui_event_queue_begin_frame_system(&mut world);
+        world.resource_mut::<UiEventQueue>().push(UiEvent {
+            event_type: UiEventType::Click,
+            canvas,
+            dom_index: 0,
+            position: [0.0, 0.0],
+            delta: [0.0, 0.0],
+            button: 0,
+        });
+        assert_eq!(
+            world.resource::<UiEventQueue>().events.len(),
+            1,
+            "each frame should retain only events enqueued since its begin step"
+        );
+    }
 }
 
 #[test]
@@ -993,6 +1022,36 @@ fn build_canvas_state_drops_css_hrefs_without_document_key() {
 }
 
 #[test]
+fn identical_linked_document_replacement_preserves_loaded_state_and_cache() {
+    let doc = empty_doc(vec!["theme.css".to_string()]);
+    let mut state = build_test_state(&doc, Some("ui/menu.html"));
+    state.pending_css_keys.clear();
+    state.geometry_cache.insert(0, NodeGeometry::default());
+
+    replace_canvas_state_document(&mut state, &doc);
+
+    assert!(state.geometry_cache.get(0).is_some());
+    assert!(state.pending_css_keys.is_empty());
+    assert_eq!(state.external_css_keys, vec!["ui/theme.css".to_string()]);
+    assert_eq!(state.document_key.as_deref(), Some("ui/menu.html"));
+}
+
+#[test]
+fn changed_linked_document_replacement_reuses_key_and_requests_relative_css() {
+    let original = empty_doc(vec!["old.css".to_string()]);
+    let mut state = build_test_state(&original, Some("ui/menu.html"));
+    state.pending_css_keys.clear();
+
+    let mut changed = empty_doc(vec!["theme.css".to_string()]);
+    changed.dom.nodes[changed.dom.root as usize].text_content = Some("changed".to_string());
+    replace_canvas_state_document(&mut state, &changed);
+
+    assert_eq!(state.pending_css_keys, vec!["ui/theme.css".to_string()]);
+    assert_eq!(state.external_css_keys, state.pending_css_keys);
+    assert_eq!(state.document_key.as_deref(), Some("ui/menu.html"));
+}
+
+#[test]
 fn authored_css_display_rules_resolve_for_preview_state() {
     let doc = crate::parse_ui_document(
         r#"
@@ -1349,9 +1408,10 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
         inline_count + 1,
         "loaded external sheet should be appended after inline sheets"
     );
-    assert!(
-        state.css_handles.is_empty(),
-        "loaded handle should be removed once consumed"
+    assert_eq!(
+        state.css_handles.len(),
+        1,
+        "loaded handle should remain bound for external stylesheet hot reload"
     );
     assert!(
         state
@@ -1360,6 +1420,164 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
             .dirty
             .contains(DirtyFlags::STYLE_DIRTY),
         "root should be marked STYLE_DIRTY so styles re-resolve"
+    );
+}
+
+#[test]
+fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
+    let mut server = AssetServer::new();
+    server.register_loader(crate::css_loader::CssLoader);
+    let css_id = acacia_core::AssetId::new();
+    let handle = server.load_from_bytes::<ExternalStylesheet>(css_id, b".x { color: red; }");
+    let reload_handle = handle.clone();
+
+    let mut world = World::new();
+    world.register_event::<acacia_loader::AssetEvent>();
+    world.insert_resource(UiDocumentStore::new());
+    let entity = world.spawn();
+    let mut state = build_test_state(&empty_doc(Vec::new()), None);
+    state.css_handles.push(handle);
+    world
+        .resource_mut::<UiDocumentStore>()
+        .insert(entity, state);
+
+    ui_css_restyle_system(&mut world);
+    let mounted_order = *world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .unwrap()
+        .css_asset_orders
+        .get(&css_id)
+        .expect("loaded external stylesheet should have a mounted slot");
+    let replacement = acacia_ui_style::parse_stylesheet(".x { color: blue; }").unwrap();
+    assert!(reload_handle.reload_with(ExternalStylesheet {
+        stylesheet: replacement.clone(),
+    }));
+    world.send_event(acacia_loader::AssetEvent::Reloaded { id: css_id });
+    world.swap_events();
+
+    ui_css_restyle_system(&mut world);
+
+    let state = world.resource::<UiDocumentStore>().get(entity).unwrap();
+    assert_eq!(state.stylesheets.len(), 1);
+    assert_eq!(
+        state.external_stylesheets[mounted_order],
+        Some(replacement.clone())
+    );
+    assert_eq!(state.stylesheets[0], replacement);
+    assert!(
+        state
+            .dom
+            .node(state.dom.root)
+            .dirty
+            .contains(DirtyFlags::STYLE_DIRTY),
+        "replacing an external sheet should restyle the mounted canvas"
+    );
+}
+
+#[test]
+fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
+    let mut server = AssetServer::new();
+    server.register_loader(crate::css_loader::CssLoader);
+    let css_id = acacia_core::AssetId::new();
+    let handle = server.load_from_bytes::<ExternalStylesheet>(css_id, b".x { color: red; }");
+    let removal_handle = handle.clone();
+
+    let mut state = build_test_state(&empty_doc(Vec::new()), None);
+    state.css_handles.push(handle);
+    let mut world = World::new();
+    world.insert_resource(UiDocumentStore::new());
+    let entity = world.spawn();
+    world
+        .resource_mut::<UiDocumentStore>()
+        .insert(entity, state);
+
+    ui_css_restyle_system(&mut world);
+    assert_eq!(
+        world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .unwrap()
+            .stylesheets
+            .len(),
+        1
+    );
+    for node in &mut world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .dom
+        .nodes
+    {
+        node.dirty = DirtyFlags::empty();
+    }
+
+    assert!(removal_handle.set_missing());
+    ui_css_restyle_system(&mut world);
+
+    let state = world.resource::<UiDocumentStore>().get(entity).unwrap();
+    assert!(state.stylesheets.is_empty());
+    assert!(state.external_stylesheets.iter().all(Option::is_none));
+    assert!(state.css_handles.is_empty());
+    assert!(
+        state
+            .dom
+            .node(state.dom.root)
+            .dirty
+            .contains(DirtyFlags::STYLE_DIRTY),
+        "removing a mounted external sheet must restyle the canvas"
+    );
+}
+
+#[test]
+fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
+    let first_id = acacia_core::AssetId::new();
+    let second_id = acacia_core::AssetId::new();
+    let first_handle = acacia_loader::Handle::<ExternalStylesheet>::new(first_id);
+    assert!(first_handle.set_loading());
+
+    let mut server = AssetServer::new();
+    server.register_loader(crate::css_loader::CssLoader);
+    let second_handle =
+        server.load_from_bytes::<ExternalStylesheet>(second_id, b".x { color: blue; }");
+    let first_sheet = acacia_ui_style::parse_stylesheet(".x { color: red; }").unwrap();
+    let second_sheet = second_handle.get().unwrap().stylesheet.clone();
+
+    let mut state = build_test_state(&empty_doc(Vec::new()), None);
+    state.external_css_keys = vec!["first.css".to_string(), "second.css".to_string()];
+    state.external_stylesheets = vec![None, None];
+    state.css_asset_orders.insert(first_id, 0);
+    state.css_asset_orders.insert(second_id, 1);
+    state.css_handles = vec![first_handle.clone(), second_handle];
+
+    let mut world = World::new();
+    world.insert_resource(UiDocumentStore::new());
+    let entity = world.spawn();
+    world
+        .resource_mut::<UiDocumentStore>()
+        .insert(entity, state);
+
+    ui_css_restyle_system(&mut world);
+    assert_eq!(
+        world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .unwrap()
+            .stylesheets,
+        vec![second_sheet.clone()],
+        "the later sheet may render progressively while the first is loading"
+    );
+
+    assert!(first_handle.set_loaded(ExternalStylesheet {
+        stylesheet: first_sheet.clone(),
+    }));
+    ui_css_restyle_system(&mut world);
+
+    let state = world.resource::<UiDocumentStore>().get(entity).unwrap();
+    assert_eq!(
+        state.stylesheets,
+        vec![first_sheet, second_sheet],
+        "loaded sheets must be rebuilt in authored link order, not completion order"
     );
 }
 
@@ -1518,6 +1736,38 @@ fn native_checked_toggle_paints_a_checkmark() {
 }
 
 #[test]
+fn native_control_decoration_paints_over_image_backed_box_art() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#t {
+  width: 24px;
+  height: 24px;
+  background-image: url("fill.png");
+  border-width: 4px;
+  border-image: url("frame.png") 4 fill / 4px;
+}
+</style></head><body><toggle id="t" checked="true"></toggle></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 200, 200);
+
+    ui_paint_system(&mut world);
+
+    let batches = &world.resource::<UiDrawList>().batches;
+    let final_image = batches
+        .iter()
+        .rposition(|batch| batch.kind == BatchKind::Image)
+        .expect("image-backed control should emit image batches");
+    let overlay_rect = batches
+        .iter()
+        .enumerate()
+        .skip(final_image + 1)
+        .find(|(_, batch)| batch.kind == BatchKind::Rect);
+    assert!(
+        overlay_rect.is_some(),
+        "native control decoration must be batched after background and nine-slice art: {batches:?}"
+    );
+}
+
+#[test]
 fn native_disabled_toggle_ignores_click() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
@@ -1531,6 +1781,54 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     assert!(
         !canvas(&world, entity).dom.node(t).is_checked(),
         "a disabled toggle must not respond to clicks"
+    );
+    assert!(
+        world
+            .resource::<UiEventQueue>()
+            .events
+            .iter()
+            .all(|event| !matches!(
+                event.event_type,
+                UiEventType::PointerDown | UiEventType::PointerUp | UiEventType::Click
+            )),
+        "a disabled toggle must not dispatch activation pointer events"
+    );
+}
+
+#[test]
+fn disabled_control_descendant_is_inert_and_does_not_steal_focus() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#f { width: 80px; height: 24px; }
+#b { width: 80px; height: 24px; }
+#inner { width: 80px; height: 24px; }
+</style></head><body><input id="f"></input><button id="b" disabled="true"><span id="inner">No</span></button></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 100);
+    let input = node_index(&world, entity, "#f");
+
+    pointer_frame(&mut world, [20.0, 12.0], &["Left"]);
+    pointer_frame(&mut world, [20.0, 12.0], &[]);
+    assert_eq!(canvas(&world, entity).focused_node, Some(input));
+    world.resource_mut::<UiEventQueue>().events.clear();
+
+    pointer_frame(&mut world, [100.0, 12.0], &["Left"]);
+    pointer_frame(&mut world, [100.0, 12.0], &[]);
+
+    assert_eq!(
+        canvas(&world, entity).focused_node,
+        Some(input),
+        "a disabled subtree must not mutate focus"
+    );
+    assert!(
+        world
+            .resource::<UiEventQueue>()
+            .events
+            .iter()
+            .all(|event| !matches!(
+                event.event_type,
+                UiEventType::PointerDown | UiEventType::PointerUp | UiEventType::Click
+            )),
+        "a disabled subtree must not dispatch activation pointer events"
     );
 }
 
@@ -1557,12 +1855,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         "unchecked toggle should not carry the :checked background"
     );
 
-    // A click flips `checked` and marks STYLE_DIRTY; resolving styles then
-    // applies the `:checked` rule immediately.
+    // The input pass flips `checked` and resolves the newly dirty style before
+    // it returns, so the `:checked` rule is visible in this same frame.
     pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(canvas(&world, entity).dom.node(t).is_checked());
-    ui_style_resolution_system(&mut world);
     let bg = canvas(&world, entity)
         .dom
         .node(t)
@@ -1577,7 +1874,6 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     assert!(!canvas(&world, entity).dom.node(t).is_checked());
-    ui_style_resolution_system(&mut world);
     assert!(
         canvas(&world, entity)
             .dom
@@ -1587,6 +1883,68 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
             .a
             < 0.01,
         "unchecking should drop the :checked background"
+    );
+}
+
+#[test]
+fn post_input_checked_transition_paints_its_start_value_without_a_jump() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#t { width: 20px; height: 20px; background-color: transparent; transition: background-color 1s linear; }
+#t:checked { background-color: red; }
+</style></head><body><toggle id="t"></toggle></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let toggle = node_index(&world, entity, "#t");
+
+    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &[]);
+
+    {
+        let state = canvas(&world, entity);
+        let background = state.dom.node(toggle).computed_style.background_color;
+        assert!(
+            background.a < 0.01,
+            "a newly detected transition must paint its start value in the interaction frame, got {background:?}"
+        );
+        assert!(
+            state.transitions.contains_key(&toggle),
+            "the checked transition should remain active for subsequent frames"
+        );
+    }
+
+    let mut empty_nodes = Vec::new();
+    let state = world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap();
+    tick_transitions_for_canvas(state, 0.5, &mut empty_nodes);
+    let halfway = state.dom.node(toggle).computed_style.background_color;
+    assert!(
+        (halfway.r - 0.5).abs() < 0.02 && (halfway.a - 0.5).abs() < 0.02,
+        "the transition should advance smoothly from its start on the next tick, got {halfway:?}"
+    );
+}
+
+#[test]
+fn checked_descendant_style_invalidates_cached_paint_geometry() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#t { width: 40px; height: 20px; }
+#inner { width: 20px; height: 20px; }
+#t:checked #inner { background-color: red; }
+</style></head><body><toggle id="t"><span id="inner"></span></toggle></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let inner = node_index(&world, entity, "#inner");
+    ui_paint_system(&mut world);
+    assert_eq!(node_rect_count(&world, entity, inner), 0);
+
+    pointer_frame(&mut world, [10.0, 10.0], &["Left"]);
+    pointer_frame(&mut world, [10.0, 10.0], &[]);
+    ui_paint_system(&mut world);
+
+    assert!(
+        node_rect_count(&world, entity, inner) > 0,
+        "a descendant restyled by :checked must invalidate its cached paint geometry"
     );
 }
 
@@ -1776,6 +2134,34 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 }
 
 #[test]
+fn native_slider_pointer_write_stays_finite_for_extreme_f32_endpoints() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#s { width: 100px; height: 10px; }
+</style></head><body><slider id="s" min="-3.4e38" max="3.4e38"></slider></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let slider = node_index(&world, entity, "#s");
+
+    pointer_frame(&mut world, [25.0, 5.0], &["Left"]);
+
+    let value: f32 = canvas(&world, entity)
+        .dom
+        .node(slider)
+        .attribute("value")
+        .expect("pointer interaction should write a slider value")
+        .parse()
+        .unwrap();
+    assert!(
+        value.is_finite(),
+        "extreme finite endpoints must produce a finite value"
+    );
+    assert!(
+        value < 0.0,
+        "a quarter-track pointer should remain within the negative half"
+    );
+}
+
+#[test]
 fn native_text_input_focus_type_edit_and_blur() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
@@ -1824,6 +2210,33 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         None,
         "clicking outside the input should blur it"
     );
+}
+
+#[test]
+fn focused_input_blurs_without_mutation_when_it_becomes_disabled() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#f { width: 160px; height: 28px; }
+</style></head><body><input id="f">seed</input></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 300, 200);
+    let input = node_index(&world, entity, "#f");
+    let initial_text = canvas(&world, entity).dom.node(input).text_content.clone();
+    pointer_frame(&mut world, [20.0, 14.0], &["Left"]);
+    assert_eq!(canvas(&world, entity).focused_node, Some(input));
+
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .dom
+        .node_mut(input)
+        .set_attribute("disabled", "true");
+    type_frame(&mut world, [20.0, 14.0], "x");
+
+    let state = canvas(&world, entity);
+    assert_eq!(state.focused_node, None);
+    assert_eq!(state.caret, 0);
+    assert_eq!(state.dom.node(input).text_content, initial_text);
 }
 
 #[test]
@@ -1912,6 +2325,26 @@ fn native_control_state_resets_on_document_reload() {
 // -----------------------------------------------------------------------
 // Nine-slice (`border-image`) geometry + source-UV finalization
 // -----------------------------------------------------------------------
+
+#[test]
+fn ordinary_image_resolution_carries_full_uv_and_natural_size() {
+    let image = acacia_image::Image {
+        width: 96,
+        height: 48,
+        format: acacia_image::ImageFormat::Rgba8,
+        data: Vec::new(),
+        mips: Vec::new(),
+    };
+
+    assert_eq!(
+        ordinary_image_resolution(&image),
+        ResolvedUiImage {
+            uv_min: [0.0, 0.0],
+            uv_max: [1.0, 1.0],
+            size_px: [96.0, 48.0],
+        }
+    );
+}
 
 fn approx(a: f32, b: f32) {
     assert!((a - b).abs() < 1e-4, "expected {b}, got {a}");

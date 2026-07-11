@@ -443,16 +443,26 @@ fn resolve_referenced_ui_images_into(
                 continue;
             }
         }
-        if gpu_buffers.image_bind_group(key).is_some() {
-            continue;
-        }
         let Ok(handle) = asset_server.load_key::<Image>(key) else {
             continue;
         };
         let Some(image) = handle.get() else {
             continue;
         };
-        gpu_buffers.ensure_image_texture(device, queue, pipeline_res, key, &image);
+        if gpu_buffers.image_bind_group(key).is_none() {
+            gpu_buffers.ensure_image_texture(device, queue, pipeline_res, key, &image);
+        }
+        if gpu_buffers.image_bind_group(key).is_some() {
+            sprite_uvs.insert(key.clone(), ordinary_image_resolution(&image));
+        }
+    }
+}
+
+pub(super) fn ordinary_image_resolution(image: &Image) -> ResolvedUiImage {
+    ResolvedUiImage {
+        uv_min: [0.0, 0.0],
+        uv_max: [1.0, 1.0],
+        size_px: [image.width as f32, image.height as f32],
     }
 }
 

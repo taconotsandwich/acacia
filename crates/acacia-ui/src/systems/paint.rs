@@ -552,6 +552,13 @@ fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut DrawListBuilde
             builder.push_nine_slice(&ns.key, ns.source, &ns.quads);
         }
     }
+    for r in &geo.control_rects {
+        let mut r = *r;
+        if apply {
+            r.color[3] *= opacity;
+        }
+        builder.push_rect(r);
+    }
     for t in &geo.text {
         let mut t = *t;
         if apply {
@@ -658,12 +665,18 @@ fn emit_borders_to_geo(
 
     if has_radius && uniform {
         if let Some(color) = uniform_color {
+            let visible_widths = [
+                if ct[3] > 0.0 { top } else { 0.0 },
+                if cr[3] > 0.0 { right } else { 0.0 },
+                if cb[3] > 0.0 { bottom } else { 0.0 },
+                if cl[3] > 0.0 { left } else { 0.0 },
+            ];
             rects.push(UiRectInstance::border_ring(
                 [x, y],
                 [w, h],
                 color,
                 corner_radii,
-                [top, right, bottom, left],
+                visible_widths,
             ));
         }
         return;
@@ -1090,6 +1103,29 @@ mod border_geometry_tests {
         // Outer radii preserved per corner; per-side widths reach the shader.
         assert_eq!(ring.corner_radii, radii);
         assert_eq!(ring.border_widths, [2.0, 4.0, 6.0, 8.0]);
+    }
+
+    #[test]
+    fn rounded_ring_zeroes_transparent_side_widths() {
+        let color = opaque(0.2, 0.4, 0.6);
+        let mut transparent = color;
+        transparent.a = 0.0;
+        let style = ComputedStyle {
+            border_width: Sides::all(px(4.0)),
+            border_color: Sides {
+                top: color,
+                right: transparent,
+                bottom: color,
+                left: transparent,
+            },
+            ..Default::default()
+        };
+
+        let mut rects = Vec::new();
+        emit_borders_to_geo(&style, 0.0, 0.0, 100.0, 50.0, 1.0, [8.0; 4], &mut rects);
+
+        assert_eq!(rects.len(), 1);
+        assert_eq!(rects[0].border_widths, [4.0, 0.0, 4.0, 0.0]);
     }
 
     #[test]

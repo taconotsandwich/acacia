@@ -10,7 +10,10 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use crate::canvas_state::{UICanvasState, UiDocumentStore, UiEventQueue, UiEventType};
 use crate::dom::DomTree;
 
-use super::controls::{self, control_kind, nearest_interactive_control, ControlKind, TextEditKeys};
+use super::controls::{
+    self, control_kind, is_within_disabled_control, nearest_interactive_control, ControlKind,
+    TextEditKeys,
+};
 use super::{
     authoring_screen_camera_target, canvas_layout_size, push_ui_event,
     screen_camera_viewport_for_state, ui_frame_context_ptr,
@@ -310,6 +313,9 @@ pub(super) fn canvas_pointer_position(
 }
 
 pub fn ui_input_system(world: &mut World) {
+    let time_secs = world
+        .get_resource::<acacia_app::Time>()
+        .map_or(0.0, |time| time.total_secs());
     let mut fallback_context = None;
     let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
     let frame_context = unsafe { &*frame_context_ptr };
@@ -414,6 +420,7 @@ pub fn ui_input_system(world: &mut World) {
     // Whether any primary-window canvas ends the frame with a focused text
     // input. Drives the window's text-input (IME) enable state after the loop.
     let mut any_focused_input = false;
+    let mut transition_empty_nodes = Vec::new();
 
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
         return;
@@ -422,6 +429,13 @@ pub fn ui_input_system(world: &mut World) {
     for (&entity, state) in store.iter_mut() {
         if state.target_window != PRIMARY_WINDOW_ID {
             continue;
+        }
+        if let Some(focused) = state.focused_node {
+            if is_within_disabled_control(&state.dom, focused) {
+                state.focused_node = None;
+                state.caret = 0;
+                state.dom.mark_dirty(focused, DirtyFlags::PAINT_DIRTY);
+            }
         }
         let canvas_position = if state.render_mode == crate::canvas::RenderMode::WorldSpace {
             world_space_pointer_positions
@@ -441,6 +455,9 @@ pub fn ui_input_system(world: &mut World) {
 
         // Hit-test: depth-first order means later (deeper) nodes overwrite earlier ones
         let hovered_node = canvas_position.and_then(|position| hit_test_canvas_at(state, position));
+        let disabled_target = hovered_node
+            .map(|target| is_within_disabled_control(&state.dom, target))
+            .unwrap_or(false);
         if state.hovered_node != hovered_node {
             if let Some(previous) = state.hovered_node {
                 push_ui_event(
@@ -467,24 +484,26 @@ pub fn ui_input_system(world: &mut World) {
             state.hovered_node = hovered_node;
         }
 
-        if let (Some(button), Some(target)) = (pointer_down, hovered_node) {
-            state.pressed_node = Some(target);
-            push_ui_event(
-                event_queue_ptr,
-                UiEventType::PointerDown,
-                entity,
-                target,
-                event_position,
-                [0.0, 0.0],
-                button,
-            );
+        if !disabled_target {
+            if let (Some(button), Some(target)) = (pointer_down, hovered_node) {
+                state.pressed_node = Some(target);
+                push_ui_event(
+                    event_queue_ptr,
+                    UiEventType::PointerDown,
+                    entity,
+                    target,
+                    event_position,
+                    [0.0, 0.0],
+                    button,
+                );
+            }
         }
 
         // Native control focus: a pointer press focuses a text input, and a
         // press anywhere else (another control, or empty space) blurs. Focus is
         // canvas-level runtime state, mirrored onto `PseudoState::FOCUS` in the
         // pseudo pass below so `:focus` keeps resolving.
-        if pointer_down.is_some() {
+        if pointer_down.is_some() && !disabled_target {
             let focus_target = hovered_node
                 .and_then(|hovered| nearest_interactive_control(&state.dom, hovered))
                 .filter(|&idx| {
@@ -511,13 +530,16 @@ pub fn ui_input_system(world: &mut World) {
         // frame is also a held frame, this covers click-on-track too.
         if any_held {
             if let Some(pressed) = state.pressed_node {
-                if let Some(slider) =
-                    nearest_interactive_control(&state.dom, pressed).filter(|&idx| {
-                        control_kind(&state.dom.nodes[idx as usize]) == Some(ControlKind::Slider)
-                    })
-                {
-                    if let Some(position) = canvas_position {
-                        controls::set_slider_value_from_pointer(state, slider, position[0]);
+                if !is_within_disabled_control(&state.dom, pressed) {
+                    if let Some(slider) =
+                        nearest_interactive_control(&state.dom, pressed).filter(|&idx| {
+                            control_kind(&state.dom.nodes[idx as usize])
+                                == Some(ControlKind::Slider)
+                        })
+                    {
+                        if let Some(position) = canvas_position {
+                            controls::set_slider_value_from_pointer(state, slider, position[0]);
+                        }
                     }
                 }
             }
@@ -525,43 +547,47 @@ pub fn ui_input_system(world: &mut World) {
 
         if let Some(button) = pointer_up {
             if let Some(target) = state.pressed_node {
-                push_ui_event(
-                    event_queue_ptr,
-                    UiEventType::PointerUp,
-                    entity,
-                    target,
-                    event_position,
-                    [0.0, 0.0],
-                    button,
-                );
-                if hovered_node == Some(target) {
+                if !is_within_disabled_control(&state.dom, target) {
                     push_ui_event(
                         event_queue_ptr,
-                        UiEventType::Click,
+                        UiEventType::PointerUp,
                         entity,
                         target,
                         event_position,
                         [0.0, 0.0],
                         button,
                     );
-                    // Native toggle: a click (press+release on the same node)
-                    // flips the runtime `checked` attribute. Runtime-only -- the
-                    // authored `.html` is never rewritten. Marking STYLE_DIRTY
-                    // (alongside PAINT_DIRTY) re-resolves styles so a
-                    // `.toggle:checked { ... }` rule applies immediately; the
-                    // STYLE_DIRTY flag also fans out to descendants so a
-                    // `:checked` rule targeting inner parts restyles too.
-                    if let Some(control) = nearest_interactive_control(&state.dom, target) {
-                        if control_kind(&state.dom.nodes[control as usize])
-                            == Some(ControlKind::Toggle)
-                        {
-                            let checked = state.dom.nodes[control as usize].is_checked();
-                            state.dom.nodes[control as usize]
-                                .set_attribute("checked", if checked { "false" } else { "true" });
-                            state.dom.mark_dirty(
-                                control,
-                                DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY,
-                            );
+                    if hovered_node == Some(target) {
+                        push_ui_event(
+                            event_queue_ptr,
+                            UiEventType::Click,
+                            entity,
+                            target,
+                            event_position,
+                            [0.0, 0.0],
+                            button,
+                        );
+                        // Native toggle: a click (press+release on the same node)
+                        // flips the runtime `checked` attribute. Runtime-only -- the
+                        // authored `.html` is never rewritten. Marking STYLE_DIRTY
+                        // (alongside PAINT_DIRTY) re-resolves styles so a
+                        // `.toggle:checked { ... }` rule applies immediately; the
+                        // STYLE_DIRTY flag also fans out to descendants so a
+                        // `:checked` rule targeting inner parts restyles too.
+                        if let Some(control) = nearest_interactive_control(&state.dom, target) {
+                            if control_kind(&state.dom.nodes[control as usize])
+                                == Some(ControlKind::Toggle)
+                            {
+                                let checked = state.dom.nodes[control as usize].is_checked();
+                                state.dom.nodes[control as usize].set_attribute(
+                                    "checked",
+                                    if checked { "false" } else { "true" },
+                                );
+                                state.dom.mark_dirty(
+                                    control,
+                                    DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY,
+                                );
+                            }
                         }
                     }
                 }
@@ -636,6 +662,16 @@ pub fn ui_input_system(world: &mut World) {
                 }
             }
         }
+
+        // Input changes pseudo-classes and native control attributes after the
+        // regular LateUpdate style pass. Resolve just the dirty nodes now so
+        // `:checked`, `:active`, and `:focus` paint with their new style in the
+        // same frame instead of visibly lagging one frame behind interaction.
+        super::style::resolve_styles_for_canvas(state, time_secs);
+        // The regular transition tick already ran earlier in LateUpdate. Apply
+        // transitions detected by the post-input resolve at this same timestamp
+        // so the frame paints their start value and advances smoothly next frame.
+        super::style::tick_transitions_for_canvas(state, time_secs, &mut transition_empty_nodes);
 
         if state.focused_node.is_some() {
             any_focused_input = true;

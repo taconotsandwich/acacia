@@ -1127,6 +1127,7 @@ fn geometry_cache_replay_produces_identical_geometry() {
         ],
         images: vec![],
         nine_slices: vec![],
+        control_rects: vec![],
         text: vec![],
     };
     cache.insert(0, geo.clone());

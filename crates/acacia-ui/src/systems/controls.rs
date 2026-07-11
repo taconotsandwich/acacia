@@ -70,6 +70,22 @@ pub(super) fn nearest_interactive_control(dom: &DomTree, start: u32) -> Option<u
     None
 }
 
+/// Whether `start` is a disabled native control or is contained by one.
+/// Events targeted at descendants of disabled controls are suppressed as a
+/// unit; otherwise a nested decorative element could still activate the
+/// disabled control's enabled ancestor or leak pointer events to consumers.
+pub(super) fn is_within_disabled_control(dom: &DomTree, start: u32) -> bool {
+    let mut current = Some(start);
+    while let Some(idx) = current {
+        let node = &dom.nodes[idx as usize];
+        if control_kind(node).is_some() && node.is_disabled() {
+            return true;
+        }
+        current = node.parent;
+    }
+    false
+}
+
 /// Absolute layout rect of a node in canvas space, accumulated from the root by
 /// summing each ancestor's relative layout offset -- the same origin threading
 /// the paint and hit-test paths use (scroll offsets excluded, matching them).
@@ -106,6 +122,7 @@ pub(super) fn absolute_layout_rect(state: &UICanvasState, idx: u32) -> Option<La
 fn parse_attr_f32(node: &DomNode, name: &str, default: f32) -> f32 {
     node.attribute(name)
         .and_then(|value| value.trim().parse::<f32>().ok())
+        .filter(|value| value.is_finite())
         .unwrap_or(default)
 }
 
@@ -132,10 +149,18 @@ pub(super) fn slider_value(node: &DomNode) -> f32 {
 pub(super) fn slider_fraction(node: &DomNode) -> f32 {
     let (min, max) = slider_range(node);
     if max > min {
-        ((slider_value(node) - min) / (max - min)).clamp(0.0, 1.0)
+        let span = f64::from(max) - f64::from(min);
+        ((f64::from(slider_value(node)) - f64::from(min)) / span).clamp(0.0, 1.0) as f32
     } else {
         0.0
     }
+}
+
+fn slider_value_at_fraction(min: f32, max: f32, fraction: f32) -> f32 {
+    let min = f64::from(min);
+    let max = f64::from(max);
+    let fraction = f64::from(fraction.clamp(0.0, 1.0));
+    (min + (max - min) * fraction).clamp(min, max) as f32
 }
 
 /// Map a pointer x (canvas space) onto the slider track and write the resulting
@@ -153,7 +178,7 @@ pub(super) fn set_slider_value_from_pointer(state: &mut UICanvasState, idx: u32,
     } else {
         0.0
     };
-    let value = min + (max - min) * fraction;
+    let value = slider_value_at_fraction(min, max, fraction);
     let formatted = format!("{value}");
     let node = &mut state.dom.nodes[idx as usize];
     if node.attribute("value") != Some(formatted.as_str()) {
@@ -292,7 +317,7 @@ pub(super) fn append_control_parts(
             let width = (layout.width - 2.0 * inset).max(0.0);
             let height = (layout.height - 2.0 * inset).max(0.0);
             if width > 0.0 && height > 0.0 {
-                geo.rects.push(fill_rect(
+                geo.control_rects.push(fill_rect(
                     layout.x + inset,
                     layout.y + inset,
                     width,
@@ -305,7 +330,7 @@ pub(super) fn append_control_parts(
             let fraction = slider_fraction(node);
             let fill_width = layout.width * fraction;
             if fill_width > 0.0 && layout.height > 0.0 {
-                geo.rects.push(fill_rect(
+                geo.control_rects.push(fill_rect(
                     layout.x,
                     layout.y,
                     fill_width,
@@ -314,7 +339,7 @@ pub(super) fn append_control_parts(
                 ));
             }
             let knob = (layout.height * 2.0).max(12.0);
-            geo.rects.push(fill_rect(
+            geo.control_rects.push(fill_rect(
                 layout.x + fill_width - knob * 0.5,
                 layout.y + layout.height * 0.5 - knob * 0.5,
                 knob,
@@ -339,7 +364,7 @@ pub(super) fn append_control_parts(
             };
             let color = node.computed_style.color;
             let alpha = if color.a > 0.0 { color.a } else { 1.0 };
-            geo.rects.push(fill_rect(
+            geo.control_rects.push(fill_rect(
                 caret_x,
                 caret_y,
                 CARET_WIDTH,
@@ -422,6 +447,33 @@ mod tests {
         node.set_attribute("min", "5");
         node.set_attribute("max", "5");
         assert_eq!(slider_fraction(&node), 0.0);
+    }
+
+    #[test]
+    fn slider_rejects_non_finite_numeric_attributes() {
+        let mut node = DomNode::new("slider");
+        node.set_attribute("min", "NaN");
+        node.set_attribute("max", "inf");
+        node.set_attribute("value", "-inf");
+
+        assert_eq!(slider_range(&node), (0.0, 1.0));
+        assert_eq!(slider_value(&node), 0.0);
+        assert_eq!(slider_fraction(&node), 0.0);
+    }
+
+    #[test]
+    fn slider_math_stays_finite_when_f32_range_span_overflows() {
+        let min = -3.4e38_f32;
+        let max = 3.4e38_f32;
+        let mut node = DomNode::new("slider");
+        node.set_attribute("min", &min.to_string());
+        node.set_attribute("max", &max.to_string());
+        node.set_attribute("value", "0");
+
+        assert!((slider_fraction(&node) - 0.5).abs() < 1e-6);
+        assert!(slider_value_at_fraction(min, max, 0.25).is_finite());
+        assert_eq!(slider_value_at_fraction(min, max, 0.0), min);
+        assert_eq!(slider_value_at_fraction(min, max, 1.0), max);
     }
 
     #[test]

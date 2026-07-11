@@ -57,6 +57,9 @@ pub struct UiEvent {
 }
 
 pub struct UiEventQueue {
+    /// Events produced during the most recent UI frame. The UI plugin clears
+    /// this at the start of LateUpdate, after earlier phases had a full frame
+    /// in which to inspect the previous contents.
     pub events: Vec<UiEvent>,
 }
 
@@ -160,12 +163,28 @@ pub struct UICanvasState {
     /// inputs reuse the cached shape instead of re-shaping.
     pub measure_cache: HashMap<TextMeasureKey, ShapedText>,
     pub stylesheets: Vec<Stylesheet>,
+    /// Number of authored inline sheets at the front of `stylesheets`.
+    /// External sheets are appended after this prefix as they load.
+    pub inline_stylesheet_count: usize,
+    /// Catalog key of the document that produced this state. Retained so a
+    /// runtime document replacement can resolve relative linked stylesheets.
+    pub document_key: Option<String>,
+    /// Full, deduplicated set of resolved external stylesheet keys authored by
+    /// the document. Unlike `pending_css_keys`, this survives loading and is
+    /// therefore also the stable snapshot used by hot-reload comparisons.
+    pub external_css_keys: Vec<String>,
     /// External stylesheet catalog keys resolved from `<link>` hrefs that have
     /// not yet been requested from the asset server.
     pub pending_css_keys: Vec<String>,
     /// Requested `ExternalStylesheet` handles awaiting load. Polled each frame;
-    /// once loaded their stylesheets are appended to `stylesheets`.
+    /// loaded handles stay retained so an asset reload can replace the cloned
+    /// stylesheet already mounted in `stylesheets`.
     pub css_handles: Vec<Handle<ExternalStylesheet>>,
+    /// Stable authored-link slot for each requested external asset.
+    pub css_asset_orders: HashMap<AssetId, usize>,
+    /// Loaded external sheets in authored `<link>` order. Empty slots let a
+    /// later link finish first without changing its eventual cascade order.
+    pub external_stylesheets: Vec<Option<Stylesheet>>,
     pub needs_full_rebuild: bool,
     pub last_layout_size: Option<[f32; 2]>,
     pub render_mode: crate::canvas::RenderMode,

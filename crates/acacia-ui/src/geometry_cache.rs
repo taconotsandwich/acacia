@@ -25,6 +25,9 @@ pub struct NodeGeometry {
     pub rects: Vec<UiRectInstance>,
     pub images: Vec<UiImageInstance>,
     pub nine_slices: Vec<NineSliceGeometry>,
+    /// Native control chrome painted after image-backed box art but before
+    /// text, so toggles/sliders/carets stay visible over backgrounds.
+    pub control_rects: Vec<UiRectInstance>,
     pub text: Vec<UiTextInstance>,
 }
 
@@ -71,6 +74,15 @@ impl NodeGeometry {
                 ns
             })
             .collect();
+        let control_rects = self
+            .control_rects
+            .iter()
+            .map(|r| {
+                let mut r = *r;
+                r.color[3] *= opacity;
+                r
+            })
+            .collect();
         let text = self
             .text
             .iter()
@@ -85,6 +97,7 @@ impl NodeGeometry {
             rects,
             images,
             nine_slices,
+            control_rects,
             text,
         }
     }
@@ -204,6 +217,7 @@ mod tests {
                 },
             }],
             nine_slices: Vec::new(),
+            control_rects: Vec::new(),
             text: vec![UiTextInstance {
                 position: [10.0, 10.0],
                 size: [8.0, 12.0],

@@ -50,8 +50,19 @@ pub fn ui_css_load_system(world: &mut World) {
         // SAFETY: AssetServer is a separate resource from UiDocumentStore.
         let server = unsafe { &*server_ptr };
         for key in pending {
+            let order = state
+                .external_css_keys
+                .iter()
+                .position(|external_key| external_key == &key)
+                .unwrap_or(state.external_stylesheets.len());
+            if order == state.external_stylesheets.len() {
+                state.external_stylesheets.push(None);
+            }
             match server.load_key::<ExternalStylesheet>(&key) {
-                Ok(handle) => state.css_handles.push(handle),
+                Ok(handle) => {
+                    state.css_asset_orders.insert(handle.id(), order);
+                    state.css_handles.push(handle);
+                }
                 Err(err) => {
                     tracing::warn!("failed to load external stylesheet '{key}': {err}");
                 }
@@ -62,8 +73,11 @@ pub fn ui_css_load_system(world: &mut World) {
 
 /// Poll requested external stylesheet handles; append loaded sheets to the
 /// canvas (after inline sheets) and mark the tree STYLE_DIRTY so styles
-/// re-resolve. Drop handles that failed or went missing.
+/// re-resolve. Loaded handles remain bound so reload events can replace their
+/// mounted clone; failed or missing handles are dropped and any mounted clone
+/// is removed from the cascade.
 pub fn ui_css_restyle_system(world: &mut World) {
+    let reloaded_assets = super::canvas_sync::reloaded_asset_ids(world);
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
         return;
     };
@@ -78,27 +92,59 @@ pub fn ui_css_restyle_system(world: &mut World) {
         while i < state.css_handles.len() {
             match state.css_handles[i].state() {
                 acacia_loader::HandleState::Loaded => {
-                    if let Some(sheet) = state.css_handles[i].get() {
-                        // Append after all inline sheets to give external
-                        // sheets precedence in the cascade.
-                        state.stylesheets.push(sheet.stylesheet.clone());
+                    let id = state.css_handles[i].id();
+                    let order = match state.css_asset_orders.get(&id).copied() {
+                        Some(order) => order,
+                        None => {
+                            let order = state.external_stylesheets.len();
+                            state.external_stylesheets.push(None);
+                            state.css_asset_orders.insert(id, order);
+                            order
+                        }
+                    };
+                    if state.external_stylesheets[order].is_none() || reloaded_assets.contains(&id)
+                    {
+                        if let Some(sheet) = state.css_handles[i].get() {
+                            state.external_stylesheets[order] = Some(sheet.stylesheet.clone());
+                            restyled = true;
+                        }
                     }
-                    state.css_handles.swap_remove(i);
-                    restyled = true;
+                    // Keep the handle: its shared asset slot is updated by hot
+                    // reload, and the event above tells us when to refresh the
+                    // cloned stylesheet mounted in this canvas.
+                    i += 1;
                 }
                 acacia_loader::HandleState::Failed | acacia_loader::HandleState::Missing => {
+                    let id = state.css_handles[i].id();
                     let error = state.css_handles[i]
                         .error()
                         .map(|e| e.to_string())
                         .unwrap_or_else(|| "unknown error".to_string());
                     tracing::warn!("external stylesheet failed to load: {error}");
                     state.css_handles.swap_remove(i);
+                    if let Some(order) = state.css_asset_orders.remove(&id) {
+                        if state
+                            .external_stylesheets
+                            .get(order)
+                            .is_some_and(Option::is_some)
+                        {
+                            state.external_stylesheets[order] = None;
+                            restyled = true;
+                        }
+                    }
                 }
                 _ => i += 1,
             }
         }
 
         if restyled {
+            state.stylesheets.truncate(state.inline_stylesheet_count);
+            state.stylesheets.extend(
+                state
+                    .external_stylesheets
+                    .iter()
+                    .filter_map(|sheet| sheet.as_ref().cloned()),
+            );
             state
                 .dom
                 .mark_dirty(state.dom.root, DirtyFlags::STYLE_DIRTY);
@@ -146,7 +192,9 @@ pub(super) fn resolve_styles_for_canvas(state: &mut UICanvasState, time_secs: f6
 
         state.dom.nodes[i].computed_style = computed;
         state.dom.nodes[i].dirty.remove(DirtyFlags::STYLE_DIRTY);
-        state.dom.nodes[i].dirty.insert(DirtyFlags::LAYOUT_DIRTY);
+        state.dom.nodes[i]
+            .dirty
+            .insert(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
 
         let taffy_style = computed_to_taffy(&state.dom.nodes[i].computed_style);
         if let Some(taffy_id) = state.dom.nodes[i].taffy_node {
@@ -172,96 +220,100 @@ pub fn ui_transition_system(world: &mut World) {
 
     for (_entity, state) in store.iter_mut() {
         scratch.empty_nodes.clear();
+        tick_transitions_for_canvas(state, time_secs, &mut scratch.empty_nodes);
+    }
 
-        for (&node_idx, transitions) in state.transitions.iter_mut() {
-            let node = match state.dom.nodes.get_mut(node_idx as usize) {
-                Some(n) => n,
-                None => {
-                    scratch.empty_nodes.push(node_idx);
-                    continue;
-                }
-            };
+    world.insert_resource(scratch);
+}
 
-            let mut any_layout = false;
-            let mut any_paint = false;
-            // Track whether a compositor-promoted opacity transition completed
-            // this frame so we can bake the final value back into the cache.
-            let mut compositor_opacity_completed = false;
+pub(super) fn tick_transitions_for_canvas(
+    state: &mut UICanvasState,
+    time_secs: f64,
+    empty_nodes: &mut Vec<u32>,
+) {
+    empty_nodes.clear();
+    for (&node_idx, transitions) in state.transitions.iter_mut() {
+        let node = match state.dom.nodes.get_mut(node_idx as usize) {
+            Some(node) => node,
+            None => {
+                empty_nodes.push(node_idx);
+                continue;
+            }
+        };
 
-            transitions.retain(|ts| {
-                let elapsed = (time_secs - ts.start_time_secs) as f32;
-                let raw_t = (elapsed / ts.duration_secs).clamp(0.0, 1.0);
-                let eased_t = transition::apply_easing(ts.timing_function, raw_t);
-                let value = transition::interpolate(&ts.start_value, &ts.end_value, eased_t);
+        let mut any_layout = false;
+        let mut any_paint = false;
+        // Track whether a compositor-promoted opacity transition completed
+        // this frame so we can bake the final value back into the cache.
+        let mut compositor_opacity_completed = false;
 
-                // Compositor layer promotion: opacity transitions update a
-                // separate multiplier instead of dirtying the paint cache.
-                if transition::is_compositor_promoted(&ts.property) {
-                    if let transition::AnimatableValue::Float(v) = &value {
-                        if raw_t < 1.0 {
-                            // Mid-transition: store the interpolated opacity
-                            // without marking the node dirty.
-                            state.compositor_opacity.insert(node_idx, *v);
-                            // Still apply to computed_style so reads reflect
-                            // the current value, but do NOT mark paint dirty.
-                            transition::apply_animatable(
-                                &mut node.computed_style,
-                                &ts.property,
-                                &value,
-                            );
-                            return true; // keep transition alive
-                        }
-                        // Transition complete: apply final value and schedule
-                        // a repaint so the geometry cache bakes the final
-                        // opacity into the instances.
+        transitions.retain(|ts| {
+            let elapsed = (time_secs - ts.start_time_secs) as f32;
+            let raw_t = (elapsed / ts.duration_secs).clamp(0.0, 1.0);
+            let eased_t = transition::apply_easing(ts.timing_function, raw_t);
+            let value = transition::interpolate(&ts.start_value, &ts.end_value, eased_t);
+
+            // Compositor layer promotion: opacity transitions update a
+            // separate multiplier instead of dirtying the paint cache.
+            if transition::is_compositor_promoted(&ts.property) {
+                if let transition::AnimatableValue::Float(v) = &value {
+                    if raw_t < 1.0 {
+                        // Mid-transition: store the interpolated opacity
+                        // without marking the node dirty.
+                        state.compositor_opacity.insert(node_idx, *v);
+                        // Still apply to computed_style so reads reflect
+                        // the current value, but do NOT mark paint dirty.
                         transition::apply_animatable(
                             &mut node.computed_style,
                             &ts.property,
                             &value,
                         );
-                        compositor_opacity_completed = true;
-                        return false; // remove transition
+                        return true; // keep transition alive
                     }
-                }
-
-                transition::apply_animatable(&mut node.computed_style, &ts.property, &value);
-
-                if transition::is_layout_affecting(&ts.property) {
-                    any_layout = true;
-                }
-                any_paint = true;
-
-                // Keep the transition if not yet complete.
-                raw_t < 1.0
-            });
-
-            if compositor_opacity_completed {
-                state.compositor_opacity.remove(&node_idx);
-                any_paint = true;
-            }
-
-            if any_paint {
-                node.dirty.insert(DirtyFlags::PAINT_DIRTY);
-            }
-            if any_layout {
-                node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
-                // Also update the taffy style so layout reflects the
-                // interpolated value.
-                let taffy_style = computed_to_taffy(&node.computed_style);
-                if let Some(taffy_id) = node.taffy_node {
-                    state.layout_tree.set_style(taffy_id, taffy_style);
+                    // Transition complete: apply final value and schedule
+                    // a repaint so the geometry cache bakes the final
+                    // opacity into the instances.
+                    transition::apply_animatable(&mut node.computed_style, &ts.property, &value);
+                    compositor_opacity_completed = true;
+                    return false; // remove transition
                 }
             }
 
-            if transitions.is_empty() {
-                scratch.empty_nodes.push(node_idx);
+            transition::apply_animatable(&mut node.computed_style, &ts.property, &value);
+
+            if transition::is_layout_affecting(&ts.property) {
+                any_layout = true;
+            }
+            any_paint = true;
+
+            // Keep the transition if not yet complete.
+            raw_t < 1.0
+        });
+
+        if compositor_opacity_completed {
+            state.compositor_opacity.remove(&node_idx);
+            any_paint = true;
+        }
+
+        if any_paint {
+            node.dirty.insert(DirtyFlags::PAINT_DIRTY);
+        }
+        if any_layout {
+            node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
+            // Also update the taffy style so layout reflects the
+            // interpolated value.
+            let taffy_style = computed_to_taffy(&node.computed_style);
+            if let Some(taffy_id) = node.taffy_node {
+                state.layout_tree.set_style(taffy_id, taffy_style);
             }
         }
 
-        for idx in scratch.empty_nodes.drain(..) {
-            state.transitions.remove(&idx);
+        if transitions.is_empty() {
+            empty_nodes.push(node_idx);
         }
     }
 
-    world.insert_resource(scratch);
+    for idx in empty_nodes.drain(..) {
+        state.transitions.remove(&idx);
+    }
 }
