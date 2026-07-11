@@ -1044,6 +1044,138 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
 }
 
 #[test]
+fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
+    use acacia_scripting_core::field_map::{
+        DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
+        FieldMapResource, DYNAMIC_TAG_I32,
+    };
+
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+
+    let dispatch_batch: acacia_scripting::dispatch::DispatchBatchFn = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
+                .expect("ProxyDispatchBatch must be resolvable"),
+        )
+    };
+    let on_destroy: acacia_scripting::dispatch::OnDestroyFn = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
+                .expect("ProxyOnDestroy must be resolvable"),
+        )
+    };
+    let create: extern "C" fn() -> u64 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "CreateRmwFieldScript")
+                .expect("CreateRmwFieldScript must be resolvable"),
+        )
+    };
+    let reset: extern "C" fn() = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ResetRmwFieldScript")
+                .expect("ResetRmwFieldScript must be resolvable"),
+        )
+    };
+    let observed: extern "C" fn() -> i32 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "RmwFieldScriptObserved")
+                .expect("RmwFieldScriptObserved must be resolvable"),
+        )
+    };
+
+    let mut world = World::new();
+    world.insert_resource(ScriptDispatcher {
+        dispatch_batch: Some(dispatch_batch),
+        on_destroy: Some(on_destroy),
+        ..ScriptDispatcher::new()
+    });
+    world.insert_resource(ScriptTypeMap::new());
+
+    let type_name = "ScriptTestAssembly.RmwFieldScript";
+    let type_id = managed_script_type_id(type_name);
+    let mut position_default = Vec::new();
+    position_default.extend_from_slice(&1f32.to_le_bytes());
+    position_default.extend_from_slice(&2f32.to_le_bytes());
+    position_default.extend_from_slice(&3f32.to_le_bytes());
+    let mut counters_default = 2i32.to_le_bytes().to_vec();
+    counters_default.extend_from_slice(&10i32.to_le_bytes());
+    counters_default.extend_from_slice(&20i32.to_le_bytes());
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: type_id.0,
+        blob_size: 12,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 9,
+            ecs_offset: 0,
+            name: "Position".to_string(),
+        }],
+        dynamic_fields: vec![DynamicFieldEntry {
+            kind: DynamicFieldKind::Array,
+            element_tag: DYNAMIC_TAG_I32,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Counters".to_string(),
+        }],
+        default_blob: position_default,
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "Counters".to_string(),
+            bytes: counters_default,
+        }],
+    }]));
+
+    let entity = world.spawn();
+    let world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+        .expect("ambient world must install");
+    let mask = CallbackMask(
+        CallbackMask::CB_START | CallbackMask::CB_UPDATE | CallbackMask::CB_DESTROY,
+    );
+    let register_status = unsafe {
+        acacia_scripting::ffi::script::acacia_script_register_type(
+            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            type_name.as_ptr(),
+            type_name.len() as i32,
+            mask.0,
+        )
+    };
+    assert_eq!(register_status, acacia_scripting::StatusCode::Ok);
+
+    reset();
+    let gc_handle = create();
+    assert_ne!(gc_handle, 0);
+    let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+    let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
+        acacia_scripting::types::FfiEntity(entity_bits),
+        acacia_scripting::types::FfiScriptTypeId(type_id.0),
+        acacia_scripting::types::FfiGCHandle(gc_handle),
+    );
+    assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+
+    drop(world_scope);
+    script_update(&mut world, 0.016);
+    assert_eq!(
+        observed(),
+        0b11_1111,
+        "RMW observation bits are X, Y, unchanged Z, array value, single index evaluation, and caught RHS throw",
+    );
+
+    let _world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+        .expect("ambient world must reinstall for detach");
+    let detach_status = acacia_scripting::ffi::script::acacia_script_detach(
+        acacia_scripting::types::FfiEntity(entity_bits),
+        acacia_scripting::types::FfiScriptTypeId(type_id.0),
+    );
+    assert_eq!(detach_status, acacia_scripting::StatusCode::Ok);
+}
+
+#[test]
 fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
     let (assembly_dll, _) = build_and_get_paths();
 

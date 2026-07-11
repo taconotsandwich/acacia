@@ -1,5 +1,6 @@
 using System.Text;
 using System.Runtime.InteropServices;
+using System.Numerics;
 using Acacia.Engine;
 
 namespace ScriptTestAssembly;
@@ -80,6 +81,39 @@ public static class TestHelper
     public static int AwakeObservedDefaultLabel()
     {
         return AwakeFieldReader.ObservedLabel == "awake-default" ? 1 : 0;
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "create_rmw_field_script")]
+    public static ulong CreateRmwFieldScript()
+    {
+        EnsureGeneratedRuntime();
+        return MarshalHelper.Alloc(new RmwFieldScript());
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "reset_rmw_field_script")]
+    public static void ResetRmwFieldScript()
+    {
+        RmwFieldScript.ResetObservations();
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rmw_field_script_observed")]
+    public static int RmwFieldScriptObserved()
+    {
+        Vector3 position = RmwFieldScript.ObservedPosition;
+        int flags = 0;
+        if (position.X == 6f)
+            flags |= 1 << 0;
+        if (position.Y == 40f)
+            flags |= 1 << 1;
+        if (position.Z == 3f)
+            flags |= 1 << 2;
+        if (RmwFieldScript.ObservedCounter == 11)
+            flags |= 1 << 3;
+        if (RmwFieldScript.IndexEvaluations == 1)
+            flags |= 1 << 4;
+        if (RmwFieldScript.ThrowWasCaught)
+            flags |= 1 << 5;
+        return flags;
     }
 
     [UnmanagedCallersOnly(EntryPoint = "create_lookup_target")]
