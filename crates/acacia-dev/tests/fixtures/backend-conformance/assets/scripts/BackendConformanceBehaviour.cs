@@ -1,0 +1,38 @@
+using Acacia.Engine;
+
+namespace BackendConformance;
+
+public sealed class BackendConformanceBehaviour : AcaciaScript, IStart, IUpdate, IOnDestroy
+{
+    public void Start()
+    {
+        string role = Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_ROLE") ?? "";
+        switch (role)
+        {
+            case "server":
+                ConformanceServerRole.Start();
+                break;
+            case "client":
+                ConformanceClientRole.RunOnOwningWorker();
+                break;
+            case "runtime-client":
+                ConformanceRuntimeClientRole.Start();
+                break;
+            default:
+                throw new InvalidOperationException(
+                    "ACACIA_CONFORMANCE_ROLE must be 'server', 'client', or 'runtime-client'.");
+        }
+    }
+
+    public void Update()
+    {
+        ConformanceServerRole.Update();
+        ConformanceRuntimeClientRole.Update();
+    }
+
+    public void OnDestroy()
+    {
+        ConformanceServerRole.Stop();
+        ConformanceRuntimeClientRole.Stop();
+    }
+}

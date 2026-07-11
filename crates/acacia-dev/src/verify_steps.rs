@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::{Step, UiPlatform};
+use super::{HostPlatform, Step, UiPlatform};
 
 pub(crate) fn headless_validation_steps() -> Vec<Step> {
     let mut steps = fast_steps();
@@ -687,7 +687,28 @@ pub(crate) fn ui_mac_steps() -> Vec<Step> {
 }
 
 pub(crate) fn dogfood_steps() -> Vec<Step> {
-    Vec::new()
+    vec![Step::command(
+        "backend client/server conformance",
+        "cargo",
+        vec![
+            "test",
+            "--locked",
+            "-p",
+            "acacia-dev",
+            "--test",
+            "backend_conformance",
+            "backend_conformance",
+            "--",
+            "--ignored",
+            "--exact",
+            "--test-threads=1",
+            "--nocapture",
+        ],
+    )
+    .requiring_host(HostPlatform::LinuxX86_64)
+    .with_env("CARGO_BUILD_JOBS", "2")
+    .with_env("RUST_TEST_THREADS", "1")
+    .with_timeout(Duration::from_secs(1_800))]
 }
 
 pub(crate) fn dogfood_runtime_steps() -> Vec<Step> {

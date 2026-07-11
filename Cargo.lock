@@ -282,6 +282,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-dev-bundle",
  "acacia-engine-packages",
+ "libc",
  "serde_json",
  "tempfile",
  "toml 0.8.23",

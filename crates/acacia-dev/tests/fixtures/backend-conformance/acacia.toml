@@ -1,0 +1,22 @@
+[project]
+name = "backend-conformance"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = [
+    "acacia-net",
+    "acacia-http",
+    "acacia-ui",
+    "acacia-platform-build",
+    "acacia-platform-linux",
+]
+
+[build]
+startup_world = "assets/worlds/main.acacia"
+
+[scripting]
+runtime = "coreclr"
+entry_assembly = "GameAssembly"

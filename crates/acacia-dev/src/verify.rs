@@ -530,7 +530,13 @@ fn print_summary(summary: &VerifySummary) {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum StepKind {
     Command,
+    HostRequired(HostPlatform),
     UiSessionRequired(UiPlatform),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum HostPlatform {
+    LinuxX86_64,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -581,6 +587,11 @@ impl Step {
         }
     }
 
+    pub(super) fn requiring_host(mut self, platform: HostPlatform) -> Self {
+        self.kind = StepKind::HostRequired(platform);
+        self
+    }
+
     fn with_env(mut self, key: &'static str, value: &'static str) -> Self {
         self.env.push((key, value));
         self
@@ -598,6 +609,7 @@ impl Step {
     fn display_with_timeout(&self, timeout: Duration) -> String {
         let marker = match self.kind {
             StepKind::Command => "",
+            StepKind::HostRequired(HostPlatform::LinuxX86_64) => "[requires-linux-x86_64] ",
             StepKind::UiSessionRequired(UiPlatform::LinuxKde) => "[requires-linux-kde-gui] ",
             StepKind::UiSessionRequired(UiPlatform::MacOs) => "[requires-macos-gui] ",
         };
@@ -617,6 +629,7 @@ impl Step {
     fn required_environment(&self) -> &'static str {
         match self.kind {
             StepKind::Command => "headless",
+            StepKind::HostRequired(HostPlatform::LinuxX86_64) => "linux-x86_64",
             StepKind::UiSessionRequired(UiPlatform::LinuxKde) => "linux-kde-gui",
             StepKind::UiSessionRequired(UiPlatform::MacOs) => "macos-gui",
         }
@@ -628,17 +641,20 @@ impl Step {
         config: &StepRunConfig<'_>,
     ) -> Result<StepReport, String> {
         let started = Instant::now();
-        if let StepKind::UiSessionRequired(platform) = self.kind {
-            if let Some(message) = ui_session_unavailable(platform) {
-                return Ok(StepReport {
-                    name: self.name.to_string(),
-                    command: self.command_words(),
-                    duration: started.elapsed(),
-                    outcome: StepOutcome::Unavailable(message),
-                    stdout_log: None,
-                    stderr_log: None,
-                });
-            }
+        let unavailable = match self.kind {
+            StepKind::Command => None,
+            StepKind::HostRequired(platform) => host_unavailable(platform),
+            StepKind::UiSessionRequired(platform) => ui_session_unavailable(platform),
+        };
+        if let Some(message) = unavailable {
+            return Ok(StepReport {
+                name: self.name.to_string(),
+                command: self.command_words(),
+                duration: started.elapsed(),
+                outcome: StepOutcome::Unavailable(message),
+                stdout_log: None,
+                stderr_log: None,
+            });
         }
         let log_paths = config
             .log_dir
@@ -657,6 +673,7 @@ impl Step {
             command.stdout(Stdio::from(stdout));
             command.stderr(Stdio::from(stderr));
         }
+        isolate_process_group(&mut command);
         let mut child = command.spawn().map_err(|err| {
             format!(
                 "failed to start '{}': {err} ({})",
@@ -664,14 +681,15 @@ impl Step {
                 self.display_with_timeout(config.timeout)
             )
         })?;
-        let status = match child
-            .wait_timeout(config.timeout)
-            .map_err(|err| format!("failed while waiting for '{}': {err}", self.name))?
-        {
-            Some(status) => status,
-            None => {
-                let _ = child.kill();
-                let _ = child.wait();
+        let wait_result = child.wait_timeout(config.timeout);
+        let status = match wait_result {
+            Err(err) => {
+                terminate_process_group(&mut child);
+                return Err(format!("failed while waiting for '{}': {err}", self.name));
+            }
+            Ok(Some(status)) => status,
+            Ok(None) => {
+                terminate_process_group(&mut child);
                 return Ok(StepReport {
                     name: self.name.to_string(),
                     command: self.command_words(),
@@ -685,7 +703,9 @@ impl Step {
         let outcome = if status.success() {
             StepOutcome::Passed
         } else {
-            StepOutcome::Failed(exit_status_label(status))
+            let label = exit_status_label(status);
+            terminate_process_group(&mut child);
+            StepOutcome::Failed(label)
         };
         Ok(StepReport {
             name: self.name.to_string(),
@@ -695,6 +715,42 @@ impl Step {
             stdout_log: log_paths.as_ref().map(|(stdout, _)| stdout.clone()),
             stderr_log: log_paths.as_ref().map(|(_, stderr)| stderr.clone()),
         })
+    }
+}
+
+fn isolate_process_group(command: &mut Command) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = command;
+    }
+}
+
+fn terminate_process_group(child: &mut std::process::Child) {
+    #[cfg(unix)]
+    {
+        let process_group = -(child.id() as i32);
+        // SAFETY: the child was spawned as the leader of a fresh process group.
+        unsafe {
+            libc::kill(process_group, libc::SIGKILL);
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+fn host_unavailable(platform: HostPlatform) -> Option<String> {
+    match platform {
+        HostPlatform::LinuxX86_64 if cfg!(all(target_os = "linux", target_arch = "x86_64")) => None,
+        HostPlatform::LinuxX86_64 => Some(format!(
+            "requires an x86_64 Linux host; current host is {} {}",
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        )),
     }
 }
 

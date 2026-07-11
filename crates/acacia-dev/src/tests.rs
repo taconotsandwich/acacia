@@ -406,6 +406,117 @@ fn step_run_classifies_timeout() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn step_timeout_stops_descendant_processes() {
+    let temp = tempfile::tempdir().unwrap();
+    let step = Step::command(
+        "process tree timeout",
+        "sh",
+        vec![
+            "-c",
+            "i=0; while true; do i=$((i + 1)); printf '%s\\n' \"$i\" > heartbeat; sleep 0.1; done & wait",
+        ],
+    );
+
+    let report = step
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 3,
+                timeout: Duration::from_secs(1),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+
+    assert_eq!(
+        report.outcome,
+        StepOutcome::TimedOut(Duration::from_secs(1))
+    );
+    std::thread::sleep(Duration::from_millis(100));
+    let heartbeat = temp.path().join("heartbeat");
+    let stopped_at = std::fs::read(&heartbeat).expect("heartbeat process should have started");
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(
+        std::fs::read(&heartbeat).unwrap(),
+        stopped_at,
+        "timed-out step left its heartbeat-writing descendant alive"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn step_failure_stops_descendant_processes() {
+    let temp = tempfile::tempdir().unwrap();
+    let step = Step::command(
+        "process tree failure",
+        "sh",
+        vec![
+            "-c",
+            "i=0; while true; do i=$((i + 1)); printf '%s\\n' \"$i\" > heartbeat; sleep 0.1; done & while [ ! -s heartbeat ]; do sleep 0.01; done; exit 7",
+        ],
+    );
+
+    let report = step
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 4,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+
+    assert_eq!(
+        report.outcome,
+        StepOutcome::Failed("exit status 7".to_string())
+    );
+    std::thread::sleep(Duration::from_millis(100));
+    let heartbeat = temp.path().join("heartbeat");
+    let stopped_at = std::fs::read(&heartbeat).expect("heartbeat process should have started");
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(
+        std::fs::read(&heartbeat).unwrap(),
+        stopped_at,
+        "failed step left its heartbeat-writing descendant alive"
+    );
+}
+
+#[test]
+fn linux_x86_64_host_requirement_reports_unavailable_elsewhere() {
+    let temp = tempfile::tempdir().unwrap();
+    let step = Step::command("host-gated command", "sh", vec!["-c", "true"])
+        .requiring_host(HostPlatform::LinuxX86_64);
+
+    let report = step
+        .run(
+            temp.path(),
+            &StepRunConfig {
+                index: 3,
+                timeout: Duration::from_secs(5),
+                log_dir: Some(temp.path()),
+            },
+        )
+        .unwrap();
+
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        assert_eq!(report.outcome, StepOutcome::Passed);
+    } else {
+        assert_eq!(
+            report.outcome,
+            StepOutcome::Unavailable(format!(
+                "requires an x86_64 Linux host; current host is {} {}",
+                std::env::consts::OS,
+                std::env::consts::ARCH
+            ))
+        );
+        assert!(report.stdout_log.is_none());
+        assert!(report.stderr_log.is_none());
+    }
+}
+
 #[test]
 fn coreclr_steps_are_process_isolated() {
     let steps = coreclr_steps();
@@ -741,9 +852,31 @@ fn mac_ui_tier_is_graphical_session_gated() {
 }
 
 #[test]
-fn dogfood_tier_has_no_sample_backed_steps() {
+fn dogfood_tier_runs_backend_conformance_in_isolation() {
     let steps = dogfood_steps();
-    assert!(steps.is_empty());
+    assert_eq!(steps.len(), 1);
+    assert!(steps[0].args.contains(&"backend_conformance"));
+    assert!(steps[0].args.contains(&"--locked"));
+    assert!(steps[0].args.contains(&"--ignored"));
+    assert!(steps[0].args.contains(&"--exact"));
+    assert!(steps[0].args.contains(&"--test-threads=1"));
+    assert!(steps[0].env.contains(&("CARGO_BUILD_JOBS", "2")));
+    assert!(steps[0].env.contains(&("RUST_TEST_THREADS", "1")));
+    assert!(!steps[0]
+        .env
+        .iter()
+        .any(|(key, _)| *key == "ACACIA_CONFORMANCE_SOAK_SECONDS"));
+    assert_eq!(
+        steps[0].kind,
+        StepKind::HostRequired(HostPlatform::LinuxX86_64)
+    );
+    let options = VerifyOptions::parse(vec!["dogfood".into(), "--dry-run".into()]).unwrap();
+    let plan = verify_plan_json(options.tier, &steps, &options);
+    assert_eq!(plan["steps"][0]["requires"], "linux-x86_64");
+    assert!(plan["steps"][0]["display"]
+        .as_str()
+        .unwrap()
+        .starts_with("[requires-linux-x86_64] "));
 }
 
 #[test]
@@ -1893,10 +2026,12 @@ unsafe extern "C" {
     fn CFRelease(cf: *const std::ffi::c_void);
 }
 
+#[cfg(target_os = "macos")]
 const MAC_EVENT_TAP_HID: u32 = 0;
 const MAC_EVENT_LEFT_MOUSE_DOWN: u32 = 1;
 const MAC_EVENT_LEFT_MOUSE_UP: u32 = 2;
 const MAC_EVENT_MOUSE_MOVED: u32 = 5;
+#[cfg(target_os = "macos")]
 const MAC_MOUSE_BUTTON_LEFT: u32 = 0;
 
 #[cfg(target_os = "macos")]
