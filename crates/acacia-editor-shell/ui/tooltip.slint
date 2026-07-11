@@ -24,6 +24,10 @@ export global Tooltips {
     in-out property <length> tooltip-x;
     in-out property <length> tooltip-y;
     in-out property <int> tooltip-claim;
+    // Stable publisher ownership lets a recycled list invalidate only its own
+    // live row tooltip instead of clearing whichever unrelated tooltip happens
+    // to be visible when the model or viewport changes.
+    in-out property <string> tooltip-owner;
     // Liveness beacon: bumped by every TooltipBubble publish (including the
     // 150ms refresh-timer re-publishes), watched by TooltipLayer's watchdog. A
     // reporter torn down while shown -- job row swapped out, dock tab destroyed
@@ -52,6 +56,7 @@ export global Tooltips {
 export component TooltipBubble inherits Rectangle {
     in property <string> text;
     in property <bool> shown: false;
+    in property <string> owner;
 
     width: Math.min(260px, tip-label.preferred-width + 16px);
     height: 24px;
@@ -73,6 +78,7 @@ export component TooltipBubble inherits Rectangle {
     // handlers below AND from a live-refresh Timer so a long-held hover
     // self-heals within one tick regardless of what moved it.
     function publish() {
+        Tooltips.tooltip-owner = root.owner;
         Tooltips.tooltip-text = root.text;
         Tooltips.tooltip-x = self.absolute-position.x;
         Tooltips.tooltip-y = self.absolute-position.y;
@@ -90,6 +96,7 @@ export component TooltipBubble inherits Rectangle {
             root.my-claim = Tooltips.tooltip-claim;
             root.publish();
         } else if (Tooltips.tooltip-claim == root.my-claim) {
+            Tooltips.tooltip-owner = "";
             Tooltips.tooltip-text = "";
         }
     }
@@ -160,6 +167,7 @@ export component TooltipLayer inherits Rectangle {
                 // Invalidate the dead reporter's claim before wiping the text
                 // so a stale my-claim can never match and republish.
                 Tooltips.tooltip-claim += 1;
+                Tooltips.tooltip-owner = "";
                 Tooltips.tooltip-text = "";
             } else {
                 root.last-heartbeat = Tooltips.tooltip-heartbeat;

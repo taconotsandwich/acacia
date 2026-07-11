@@ -44,6 +44,13 @@ export component LogPanel inherits Rectangle {
     // means once the user scrolls up to read a past entry, new rows streaming
     // in (e.g. during Play) no longer yank the view back down; scrolling back
     // to the bottom re-pins it (see `log-list`'s `changed viewport-y`).
+    changed rows => {
+        if (Tooltips.tooltip-owner == "log-row") {
+            Tooltips.tooltip-claim += 1;
+            Tooltips.tooltip-owner = "";
+            Tooltips.tooltip-text = "";
+        }
+    }
     property <int> row-count: root.rows.length;
     changed row-count => {
         if (root.pinned-to-bottom) {
@@ -166,6 +173,11 @@ export component LogPanel inherits Rectangle {
             // re-landing here. Anything scrolled further up is a strictly
             // larger (less negative) `viewport-y`, so it reads as unpinned.
             changed viewport-y => {
+                if (Tooltips.tooltip-owner == "log-row") {
+                    Tooltips.tooltip-claim += 1;
+                    Tooltips.tooltip-owner = "";
+                    Tooltips.tooltip-text = "";
+                }
                 root.pinned-to-bottom = log-list.viewport-y
                     <= (log-list.visible-height - log-list.viewport-height) + 4px;
                 Tooltips.tooltip-text = "";
@@ -223,6 +235,7 @@ export component LogPanel inherits Rectangle {
                     y: Theme.row-height + 5px;
                     text: row.summary;
                     shown: row-touch.has-hover;
+                    owner: "log-row";
                 }
             }
         }
