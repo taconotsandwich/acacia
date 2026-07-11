@@ -104,6 +104,12 @@ pub enum PointerEvents {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Visibility {
+    Visible,
+    Hidden,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cursor {
     Default,
     Pointer,
@@ -204,6 +210,57 @@ pub struct GridLine {
     pub end: i16,
 }
 
+/// A single `border-image-slice` value. A bare number is a length in **source
+/// image pixels**; a percentage is relative to the source image's size.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BorderImageSliceValue {
+    /// Pixels of the source image.
+    Number(f32),
+    /// Percentage of the source image (0-100), relative to width for the
+    /// horizontal slices and height for the vertical slices.
+    Percent(f32),
+}
+
+/// A single `border-image-width` value: the size of the destination border-image
+/// area edge, in the element's coordinate space.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BorderImageWidthValue {
+    /// Length in pixels.
+    Px(f32),
+    /// Multiple of the element's corresponding `border-width`.
+    Number(f32),
+    /// `auto`: use the slice's intrinsic size. Pixel slices resolve to their
+    /// pixel value; percent slices fall back to the element's `border-width`
+    /// (the source image's natural size is not known at paint time).
+    Auto,
+}
+
+/// Resolved `border-image` properties. `source` empty means no border image is
+/// set and nine-slice painting is skipped.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BorderImage {
+    /// Image key/url, or empty for `none`.
+    pub source: String,
+    /// Slice insets `[top, right, bottom, left]`.
+    pub slice: Sides<BorderImageSliceValue>,
+    /// `fill` keyword: when set, the middle region is painted too.
+    pub fill: bool,
+    /// Destination edge widths `[top, right, bottom, left]`.
+    pub width: Sides<BorderImageWidthValue>,
+}
+
+impl Default for BorderImage {
+    fn default() -> Self {
+        Self {
+            source: String::new(),
+            // CSS initial slice is 100%; width `auto` defers to the slice.
+            slice: Sides::all(BorderImageSliceValue::Percent(100.0)),
+            fill: false,
+            width: Sides::all(BorderImageWidthValue::Auto),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum CssProperty {
     Display(Display),
@@ -261,7 +318,13 @@ pub enum CssProperty {
 
     Color(Color),
     BackgroundColor(Color),
-    BorderColor(Color),
+
+    BorderTopColor(Color),
+    BorderRightColor(Color),
+    BorderBottomColor(Color),
+    BorderLeftColor(Color),
+    /// Shorthand: top, right, bottom, left.
+    BorderColor(Color, Color, Color, Color),
 
     BorderTopLeftRadius(LengthPercentage),
     BorderTopRightRadius(LengthPercentage),
@@ -285,6 +348,7 @@ pub enum CssProperty {
     TextAlign(TextAlign),
     Overflow(Overflow),
     PointerEvents(PointerEvents),
+    Visibility(Visibility),
     Cursor(Cursor),
 
     GridTemplateColumns(Vec<TrackSize>),
@@ -301,4 +365,13 @@ pub enum CssProperty {
     Transition(Vec<Transition>),
     BackgroundImage(String),
     BoxShadow(Vec<BoxShadow>),
+
+    BorderImageSource(String),
+    /// Sides plus the `fill` keyword.
+    BorderImageSlice(Sides<BorderImageSliceValue>, bool),
+    BorderImageWidth(Sides<BorderImageWidthValue>),
+    /// `border-image-repeat` is accepted but only stretch is honored (v1).
+    BorderImageRepeat,
+    /// The `border-image` shorthand, resolved to the full struct.
+    BorderImage(BorderImage),
 }

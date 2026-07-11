@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.UI;
 
 namespace Acacia.Editor.Windows;
 
@@ -45,12 +44,6 @@ public sealed record MenuItemDescriptor(
 /// <summary>Base class for C# editor windows rendered by the editor declaration UI.</summary>
 public abstract class EditorWindow
 {
-    private readonly UiPanel panel = new();
-
-    public UiPanel Panel => panel;
-
-    public VisualElement Root => panel.Root;
-
     public string Title { get; protected set; } = string.Empty;
 
     public Vector2 MinSize { get; protected set; } = new(240.0f, 120.0f);

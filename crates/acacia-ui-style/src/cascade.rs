@@ -174,6 +174,7 @@ fn inherited_from(parent: &ComputedStyle) -> ComputedStyle {
         text_align: parent.text_align,
         cursor: parent.cursor,
         pointer_events: parent.pointer_events,
+        visibility: parent.visibility,
         ..ComputedStyle::default()
     }
 }
@@ -232,7 +233,17 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
 
         CssProperty::Color(v) => style.color = *v,
         CssProperty::BackgroundColor(v) => style.background_color = *v,
-        CssProperty::BorderColor(v) => style.border_color = *v,
+
+        CssProperty::BorderTopColor(v) => style.border_color.top = *v,
+        CssProperty::BorderRightColor(v) => style.border_color.right = *v,
+        CssProperty::BorderBottomColor(v) => style.border_color.bottom = *v,
+        CssProperty::BorderLeftColor(v) => style.border_color.left = *v,
+        CssProperty::BorderColor(t, r, b, l) => {
+            style.border_color.top = *t;
+            style.border_color.right = *r;
+            style.border_color.bottom = *b;
+            style.border_color.left = *l;
+        }
 
         CssProperty::BorderTopLeftRadius(v) => style.border_radius.top_left = *v,
         CssProperty::BorderTopRightRadius(v) => style.border_radius.top_right = *v,
@@ -260,6 +271,7 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
         CssProperty::TextAlign(v) => style.text_align = *v,
         CssProperty::Overflow(v) => style.overflow = *v,
         CssProperty::PointerEvents(v) => style.pointer_events = *v,
+        CssProperty::Visibility(v) => style.visibility = *v,
         CssProperty::Cursor(v) => style.cursor = *v,
 
         CssProperty::GridTemplateColumns(v) => style.grid_template_columns = v.clone(),
@@ -276,5 +288,70 @@ fn apply_property(style: &mut ComputedStyle, prop: &CssProperty) {
         CssProperty::Transition(v) => style.transition = v.clone(),
         CssProperty::BackgroundImage(v) => style.background_image = v.clone(),
         CssProperty::BoxShadow(v) => style.box_shadow = v.clone(),
+
+        CssProperty::BorderImageSource(v) => style.border_image.source = v.clone(),
+        CssProperty::BorderImageSlice(sides, fill) => {
+            style.border_image.slice = sides.clone();
+            style.border_image.fill = *fill;
+        }
+        CssProperty::BorderImageWidth(sides) => style.border_image.width = sides.clone(),
+        // `border-image-repeat` is accepted for authoring compatibility but only
+        // stretch is honored in v1, so it maps to nothing.
+        CssProperty::BorderImageRepeat => {}
+        CssProperty::BorderImage(v) => style.border_image = v.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::property::{BorderImageSliceValue, BorderImageWidthValue, Sides};
+
+    #[test]
+    fn border_image_longhands_flow_into_computed_style() {
+        let mut style = ComputedStyle::default();
+        apply_property(
+            &mut style,
+            &CssProperty::BorderImageSource("ui/panel.png".to_string()),
+        );
+        apply_property(
+            &mut style,
+            &CssProperty::BorderImageSlice(Sides::all(BorderImageSliceValue::Number(16.0)), true),
+        );
+        apply_property(
+            &mut style,
+            &CssProperty::BorderImageWidth(Sides::all(BorderImageWidthValue::Px(12.0))),
+        );
+
+        assert_eq!(style.border_image.source, "ui/panel.png");
+        assert!(style.border_image.fill);
+        assert_eq!(
+            style.border_image.slice.top,
+            BorderImageSliceValue::Number(16.0)
+        );
+        assert_eq!(
+            style.border_image.width.left,
+            BorderImageWidthValue::Px(12.0)
+        );
+    }
+
+    #[test]
+    fn border_image_shorthand_replaces_whole_struct() {
+        let mut style = ComputedStyle::default();
+        // A prior longhand that the shorthand should reset.
+        apply_property(
+            &mut style,
+            &CssProperty::BorderImageWidth(Sides::all(BorderImageWidthValue::Px(99.0))),
+        );
+        let bi = crate::property::BorderImage {
+            source: "ui/frame.png".to_string(),
+            slice: Sides::all(BorderImageSliceValue::Number(8.0)),
+            ..Default::default()
+        };
+        apply_property(&mut style, &CssProperty::BorderImage(bi));
+
+        assert_eq!(style.border_image.source, "ui/frame.png");
+        // width reset back to initial `auto`, not the earlier 99px.
+        assert_eq!(style.border_image.width.top, BorderImageWidthValue::Auto);
     }
 }

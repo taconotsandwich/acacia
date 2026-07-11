@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_ecs::{Resource, World};
-use acacia_loader::AssetServer;
+use acacia_loader::{AssetEvent, AssetServer};
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
 use acacia_ui_paint::PaintList;
 use acacia_window::WindowId;
@@ -28,6 +28,12 @@ impl Resource for UiCanvasSyncScratch {}
 // ---------------------------------------------------------------------------
 
 pub fn ui_canvas_sync_system(world: &mut World) {
+    // Snapshot the asset ids that reloaded this frame. A mounted canvas whose
+    // bound document asset appears here rebuilds its state from the reloaded
+    // content so the running world reflects on-disk edits (hot reload).
+    // Collected up front as an owned set so it does not alias the store borrow.
+    let reloaded_assets = reloaded_asset_ids(world);
+
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
         return;
     };
@@ -92,6 +98,29 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 || old_world_placement != state.world_placement
             {
                 mark_canvas_layout_dirty(state);
+            }
+
+            // Hot reload: the bound document asset changed on disk this frame.
+            // Rebuild the canvas state from the reloaded content, keeping the
+            // just-synced canvas component settings above. This is a no-op when
+            // the reloaded document is byte-identical, so unchanged reloads
+            // preserve the shaped-text and geometry caches
+            // (see `replace_canvas_state_document`).
+            if !reloaded_assets.is_empty() && reloaded_assets.contains(&canvas.document.id()) {
+                if let Some(document) = canvas.document.get() {
+                    let document_key = if server_ptr.is_null() {
+                        state.document_key.clone()
+                    } else {
+                        unsafe { &*server_ptr }
+                            .id_to_path(canvas.document.id())
+                            .or_else(|| state.document_key.clone())
+                    };
+                    replace_canvas_state_document_with_key(
+                        state,
+                        &document,
+                        document_key.as_deref(),
+                    );
+                }
             }
             return;
         }
@@ -186,6 +215,27 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     world.insert_resource(scratch);
 }
 
+/// Snapshot the asset ids that emitted an `AssetEvent::Reloaded` this frame.
+///
+/// Returned as an owned set so it does not alias the borrows the sync pass
+/// relies on. Empty when the asset-event type is unregistered (e.g. a UI world
+/// assembled without the asset loader plugin), in which case hot reload is a
+/// no-op rather than a panic.
+pub(super) fn reloaded_asset_ids(world: &World) -> HashSet<acacia_core::AssetId> {
+    world
+        .read_events::<AssetEvent>()
+        .map(|events| {
+            events
+                .iter()
+                .filter_map(|event| match event {
+                    AssetEvent::Reloaded { id } => Some(*id),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub(super) fn mark_canvas_layout_dirty(state: &mut UICanvasState) {
     for node in &mut state.dom.nodes {
         node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
@@ -248,30 +298,9 @@ pub fn build_canvas_state_from_doc(
     // Resolve external `<link>` hrefs into catalog keys relative to the
     // document's own key. Drop them (with a warning) when the document key
     // cannot be resolved, and dedup so each href is requested only once.
-    let pending_css_keys = if doc.css_hrefs.is_empty() {
-        Vec::new()
-    } else {
-        match document_key {
-            Some(base) => {
-                let mut seen = HashSet::new();
-                let mut keys = Vec::new();
-                for href in &doc.css_hrefs {
-                    let key = resolve_css_href(base, href);
-                    if seen.insert(key.clone()) {
-                        keys.push(key);
-                    }
-                }
-                keys
-            }
-            None => {
-                tracing::warn!(
-                    "UI document key could not be resolved; dropping {} external stylesheet href(s)",
-                    doc.css_hrefs.len()
-                );
-                Vec::new()
-            }
-        }
-    };
+    let external_css_keys = resolve_document_css_keys(doc, document_key);
+    let pending_css_keys = external_css_keys.clone();
+    let external_stylesheets = vec![None; external_css_keys.len()];
 
     UICanvasState {
         dom,
@@ -282,8 +311,13 @@ pub fn build_canvas_state_from_doc(
         shaped_text_atlas_keys: HashMap::new(),
         measure_cache: HashMap::new(),
         stylesheets: doc.stylesheets.clone(),
+        inline_stylesheet_count: doc.stylesheets.len(),
+        document_key: document_key.map(str::to_owned),
+        external_css_keys,
         pending_css_keys,
         css_handles: Vec::new(),
+        css_asset_orders: HashMap::new(),
+        external_stylesheets,
         needs_full_rebuild: true,
         last_layout_size: None,
         render_mode: mode,
@@ -303,17 +337,33 @@ pub fn build_canvas_state_from_doc(
         geometry_cache: GeometryCache::new(),
         hovered_node: None,
         pressed_node: None,
+        // Runtime control state starts cleared: a freshly built (or reloaded)
+        // canvas resets focus/caret to the authored baseline. `checked`/`value`
+        // control state rides on DOM attributes, which the document rebuild
+        // above already reset to their authored values.
+        focused_node: None,
+        caret: 0,
         compositor_opacity: HashMap::new(),
     }
 }
 
 pub fn replace_canvas_state_document(state: &mut UICanvasState, doc: &crate::document::UIDocument) {
-    if canvas_state_document_matches(state, doc) {
+    let document_key = state.document_key.clone();
+    replace_canvas_state_document_with_key(state, doc, document_key.as_deref());
+}
+
+pub(super) fn replace_canvas_state_document_with_key(
+    state: &mut UICanvasState,
+    doc: &crate::document::UIDocument,
+    document_key: Option<&str>,
+) {
+    let external_css_keys = resolve_document_css_keys(doc, document_key);
+    if canvas_state_document_matches(state, doc, &external_css_keys) {
         return;
     }
     *state = build_canvas_state_from_doc(
         doc,
-        None,
+        document_key,
         state.render_mode,
         state.scale_mode,
         state.target_window,
@@ -330,12 +380,41 @@ pub fn replace_canvas_state_document(state: &mut UICanvasState, doc: &crate::doc
     );
 }
 
-fn canvas_state_document_matches(state: &UICanvasState, doc: &crate::document::UIDocument) -> bool {
+fn canvas_state_document_matches(
+    state: &UICanvasState,
+    doc: &crate::document::UIDocument,
+    external_css_keys: &[String],
+) -> bool {
     dom_content_matches(&state.dom, &doc.dom)
-        && state.stylesheets == doc.stylesheets
-        // Runtime replacement has no document key, so external hrefs would be
-        // dropped on rebuild. Resolved stylesheet content is compared above.
-        && state.pending_css_keys.is_empty()
+        && state.inline_stylesheet_count == doc.stylesheets.len()
+        && state.stylesheets.get(..state.inline_stylesheet_count) == Some(&doc.stylesheets)
+        && state.external_css_keys == external_css_keys
+}
+
+fn resolve_document_css_keys(
+    doc: &crate::document::UIDocument,
+    document_key: Option<&str>,
+) -> Vec<String> {
+    if doc.css_hrefs.is_empty() {
+        return Vec::new();
+    }
+    let Some(base) = document_key else {
+        tracing::warn!(
+            "UI document key could not be resolved; dropping {} external stylesheet href(s)",
+            doc.css_hrefs.len()
+        );
+        return Vec::new();
+    };
+
+    let mut seen = HashSet::new();
+    let mut keys = Vec::new();
+    for href in &doc.css_hrefs {
+        let key = resolve_css_href(base, href);
+        if seen.insert(key.clone()) {
+            keys.push(key);
+        }
+    }
+    keys
 }
 
 fn dom_content_matches(left: &DomTree, right: &DomTree) -> bool {

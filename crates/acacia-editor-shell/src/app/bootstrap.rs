@@ -195,6 +195,10 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         &viewport_frame_requests,
     );
 
+    // Click-to-select in the rendered UIDocument Asset Preview (editor-only).
+    #[cfg(feature = "editor-package-acacia-ui")]
+    viewport_preview::wire_asset_preview_input(&window, &asset_preview_renderer);
+
     let viewport_timer = render_timer::start_viewport_timer(
         &window,
         log_rx,

@@ -117,7 +117,6 @@ internal sealed class ManagedEditorWindowHost
             return EditorHostResponse.Success();
         }
 
-        window.Panel.Document.Root.DetachFromPanel();
         window.OnDisable();
         return EditorHostResponse.Success();
     }

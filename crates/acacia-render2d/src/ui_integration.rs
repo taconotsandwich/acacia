@@ -79,6 +79,13 @@ fn sprite_ui_image_uv(sprite: &Sprite, atlas: &TextureAtlas) -> ResolvedUiImage 
             sprite.rect.max.x / atlas_width,
             sprite.rect.max.y / atlas_height,
         ],
+        // Natural (unpacked) source size in pixels, from the sprite's atlas rect.
+        // Nine-slice batches use this to turn pixel `border-image-slice` insets
+        // into source UV fractions.
+        size_px: [
+            (sprite.rect.max.x - sprite.rect.min.x).max(0.0),
+            (sprite.rect.max.y - sprite.rect.min.y).max(0.0),
+        ],
     }
 }
 

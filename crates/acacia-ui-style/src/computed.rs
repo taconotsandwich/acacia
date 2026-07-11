@@ -1,7 +1,7 @@
 use crate::property::{
-    AlignItems, BoxShadow, Color, Corners, Cursor, Display, FlexDirection, FlexWrap, GridLine,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow, PointerEvents, Position,
-    Sides, TextAlign, TrackSize, Transition,
+    AlignItems, BorderImage, BoxShadow, Color, Corners, Cursor, Display, FlexDirection, FlexWrap,
+    GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow, PointerEvents,
+    Position, Sides, TextAlign, TrackSize, Transition, Visibility,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -29,7 +29,7 @@ pub struct ComputedStyle {
 
     pub color: Color,
     pub background_color: Color,
-    pub border_color: Color,
+    pub border_color: Sides<Color>,
     pub border_radius: Corners<LengthPercentage>,
 
     pub opacity: f32,
@@ -42,6 +42,10 @@ pub struct ComputedStyle {
     pub text_align: TextAlign,
     pub overflow: Overflow,
     pub pointer_events: PointerEvents,
+    /// CSS `visibility`. Inherited: a `Hidden` element occupies layout space
+    /// but paints nothing and is not hit-testable, while a `Visible` descendant
+    /// of a hidden ancestor reveals itself.
+    pub visibility: Visibility,
     pub cursor: Cursor,
 
     pub grid_template_columns: Vec<TrackSize>,
@@ -55,6 +59,8 @@ pub struct ComputedStyle {
     pub transition: Vec<Transition>,
     pub background_image: String,
     pub box_shadow: Vec<BoxShadow>,
+    /// CSS `border-image` (nine-slice). `source` empty when unset.
+    pub border_image: BorderImage,
 }
 
 impl Default for ComputedStyle {
@@ -83,7 +89,7 @@ impl Default for ComputedStyle {
 
             color: Color::BLACK,
             background_color: Color::TRANSPARENT,
-            border_color: Color::BLACK,
+            border_color: Sides::all(Color::BLACK),
             border_radius: Corners::all(LengthPercentage::Px(0.0)),
 
             opacity: 1.0,
@@ -96,6 +102,7 @@ impl Default for ComputedStyle {
             text_align: TextAlign::Left,
             overflow: Overflow::Visible,
             pointer_events: PointerEvents::Auto,
+            visibility: Visibility::Visible,
             cursor: Cursor::Default,
 
             grid_template_columns: Vec::new(),
@@ -109,6 +116,7 @@ impl Default for ComputedStyle {
             transition: Vec::new(),
             background_image: String::new(),
             box_shadow: Vec::new(),
+            border_image: BorderImage::default(),
         }
     }
 }

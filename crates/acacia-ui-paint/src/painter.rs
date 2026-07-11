@@ -56,13 +56,12 @@ impl UiPainter {
                 return;
             }
         }
-        list.rects.push(UiRectInstance {
-            position: [x, y],
-            size: [w, h],
+        list.rects.push(UiRectInstance::fill(
+            [x, y],
+            [w, h],
             color,
-            corner_radius,
-            _padding: [0.0; 3],
-        });
+            [corner_radius; 4],
+        ));
     }
 
     #[allow(clippy::too_many_arguments)]

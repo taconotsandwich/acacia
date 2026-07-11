@@ -38,7 +38,6 @@ pub(super) enum ViewportPreviewKey {
     UiDocument {
         asset_id: String,
         source_path: String,
-        selected_element_id: String,
         preview_mode: &'static str,
         render_size: [u32; 2],
         source_stamp: ViewportSourceStamp,
@@ -55,6 +54,48 @@ struct ViewportPreviewWorld {
     key: ViewportPreviewKey,
     world: NodeFile,
     selection: Option<String>,
+    #[cfg(feature = "editor-package-acacia-ui")]
+    ui_selection: Option<String>,
+}
+
+fn preview_content_matches(
+    active_key: Option<&ViewportPreviewKey>,
+    preview_key: &ViewportPreviewKey,
+) -> bool {
+    active_key == Some(preview_key)
+}
+
+/// Wire click-to-select for the rendered UIDocument Asset Preview.
+///
+/// The panel converts a click into a normalized preview-texture coordinate and
+/// emits `preview-pick-element`; here the preview renderer hit-tests that point
+/// against its single canvas and drives the same selection path the Asset
+/// Structure outline uses, so a preview click and an outline click are
+/// indistinguishable downstream. A miss changes nothing, matching the outline's
+/// empty-space left-click.
+#[cfg(feature = "editor-package-acacia-ui")]
+pub(super) fn wire_asset_preview_input(
+    window: &MainWindow,
+    asset_preview_renderer: &Rc<RefCell<ViewportRenderer>>,
+) {
+    let bridge = window.global::<EditorBridge>();
+    let renderer = Rc::clone(asset_preview_renderer);
+    let weak = window.as_weak();
+    bridge.on_preview_pick_element(move |nx, ny| {
+        let Some(window) = weak.upgrade() else {
+            return;
+        };
+        let bridge = window.global::<EditorBridge>();
+        if !bridge.get_asset_preview_ui_document() {
+            return;
+        }
+        if let Some(id) = renderer
+            .borrow()
+            .ui_document_element_at_normalized([nx, ny])
+        {
+            bridge.invoke_select_asset_structure_row(slint::SharedString::from(id.as_str()));
+        }
+    });
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -110,9 +151,11 @@ pub(super) fn sync_authoring_viewport_preview(
         key: ViewportPreviewKey::World,
         world,
         selection: (!snapshot.selected_node_id.is_empty()).then(|| snapshot.selected_node_id),
+        #[cfg(feature = "editor-package-acacia-ui")]
+        ui_selection: None,
     };
     renderer.set_selection(preview.selection.clone());
-    if active_key.borrow().as_ref() == Some(&preview.key) {
+    if preview_content_matches(active_key.borrow().as_ref(), &preview.key) {
         return Ok(false);
     }
 
@@ -132,7 +175,13 @@ pub(super) fn sync_asset_preview(
     let bridge = window.global::<EditorBridge>();
     let preview = asset_preview_world(&bridge, &snapshot)?;
     renderer.set_selection(preview.selection.clone());
-    if active_key.borrow().as_ref() == Some(&preview.key) {
+    // Mirror the Asset Structure element selection into the UI-document preview
+    // highlight, independent of the node-gizmo selection above. Kept in sync on
+    // every call (even when the preview key is unchanged) so switching to a
+    // non-UI asset clears any prior element highlight.
+    #[cfg(feature = "editor-package-acacia-ui")]
+    renderer.set_ui_selection_highlight(preview.ui_selection.clone());
+    if preview_content_matches(active_key.borrow().as_ref(), &preview.key) {
         return Ok(false);
     }
 
@@ -329,6 +378,8 @@ fn node_asset_preview_world(
         },
         world,
         selection: (!selected_node_id.is_empty()).then_some(selected_node_id),
+        #[cfg(feature = "editor-package-acacia-ui")]
+        ui_selection: None,
     })
 }
 
@@ -349,18 +400,17 @@ fn ui_document_preview_surface_world(
         .ok_or_else(|| format!("UIDocument source '{source}' was not found."))?;
     let canvas_settings = ui_document_canvas_preview_settings(snapshot, asset.id.as_str());
     let render_size = canvas_settings.render_size();
-    let selected_element_id = selected_element_id.to_string();
     Ok(ViewportPreviewWorld {
         key: ViewportPreviewKey::UiDocument {
             asset_id: asset.id.clone(),
             source_path: source,
-            selected_element_id,
             preview_mode: preview_mode.key(),
             render_size,
             source_stamp: viewport_source_stamp(&source_file)?,
         },
         world: ui_document_preview_world_with_settings(asset, preview_mode, canvas_settings)?,
         selection: None,
+        ui_selection: (!selected_element_id.is_empty()).then(|| selected_element_id.to_string()),
     })
 }
 
@@ -639,5 +689,34 @@ fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
             }],
         },
         selection: None,
+        #[cfg(feature = "editor-package-acacia-ui")]
+        ui_selection: None,
+    }
+}
+
+#[cfg(all(test, feature = "editor-package-acacia-ui"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ui_document_selection_change_keeps_preview_content_current() {
+        let mut preview = empty_viewport_preview_world("asset");
+        preview.key = ViewportPreviewKey::UiDocument {
+            asset_id: "document-id".to_string(),
+            source_path: "ui/hud.html".to_string(),
+            preview_mode: "document",
+            render_size: [1920, 1080],
+            source_stamp: ViewportSourceStamp {
+                len: 42,
+                modified_nanos: 7,
+            },
+        };
+        preview.ui_selection = Some("first".to_string());
+        let active_key = preview.key.clone();
+
+        preview.ui_selection = Some("second".to_string());
+
+        assert_eq!(preview.ui_selection.as_deref(), Some("second"));
+        assert!(preview_content_matches(Some(&active_key), &preview.key));
     }
 }

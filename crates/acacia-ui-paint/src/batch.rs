@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use acacia_ecs::Resource;
 
 use crate::instance::{UiRectInstance, UiShadowInstance, UiTextInstance};
@@ -8,6 +10,24 @@ pub enum BatchKind {
     Text,
     Shadow,
     Image,
+}
+
+/// Source-space slice metadata for a nine-slice (`border-image`) image batch.
+///
+/// A nine-slice batch always carries exactly nine image instances in row-major
+/// order (`[top-left, top-center, top-right, mid-left, center, mid-right,
+/// bottom-left, bottom-center, bottom-right]`). Their destination rects are
+/// baked at paint time; the source UV sub-rects are finalized at GPU-upload time
+/// from this descriptor plus the resolved atlas rect and the source image's
+/// natural pixel size (which is only known once the image is loaded).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NineSliceSource {
+    /// Slice insets `[top, right, bottom, left]`. Interpreted as source pixels
+    /// unless the matching `percent` flag is set, in which case it is a
+    /// percentage (0-100) of the source image's size along that axis.
+    pub slices: [f32; 4],
+    /// Whether each of `slices` is a percentage rather than a pixel count.
+    pub percent: [bool; 4],
 }
 
 #[derive(Debug, Clone)]
@@ -29,6 +49,11 @@ pub struct UiDrawList {
     pub text_instances: Vec<UiTextInstance>,
     pub shadow_instances: Vec<UiShadowInstance>,
     pub image_instances: Vec<UiTextInstance>,
+    /// Nine-slice source descriptors, keyed by the index into `batches` of the
+    /// owning `Image` batch. Only nine-slice batches appear here; plain image
+    /// batches (a single full-image quad) are absent and use the resolved atlas
+    /// rect directly.
+    pub nine_slice: HashMap<usize, NineSliceSource>,
 }
 
 #[derive(Debug, Clone)]
@@ -119,6 +144,7 @@ impl UiDrawList {
             text_instances: Vec::new(),
             shadow_instances: Vec::new(),
             image_instances: Vec::new(),
+            nine_slice: HashMap::new(),
         }
     }
 
@@ -128,6 +154,7 @@ impl UiDrawList {
         self.text_instances.clear();
         self.shadow_instances.clear();
         self.image_instances.clear();
+        self.nine_slice.clear();
     }
 }
 
@@ -161,13 +188,8 @@ mod tests {
             scissor: None,
             image_key: None,
         });
-        list.rect_instances.push(UiRectInstance {
-            position: [0.0, 0.0],
-            size: [10.0, 10.0],
-            color: [1.0; 4],
-            corner_radius: 0.0,
-            _padding: [0.0; 3],
-        });
+        list.rect_instances
+            .push(UiRectInstance::solid([0.0, 0.0], [10.0, 10.0], [1.0; 4]));
         list.clear();
         assert!(list.batches.is_empty());
         assert!(list.rect_instances.is_empty());

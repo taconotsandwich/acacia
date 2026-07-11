@@ -1,7 +1,7 @@
 use acacia_core::{Asset, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_style::{parse_stylesheet, Stylesheet};
+use acacia_ui_style::{parse_stylesheet_with_diagnostics, Stylesheet};
 
 /// A parsed external stylesheet, loaded from a `.css` file referenced by a
 /// `<link rel="stylesheet" href="...">` tag.
@@ -19,11 +19,20 @@ pub struct CssLoader;
 impl AssetLoader for CssLoader {
     type Asset = ExternalStylesheet;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<ExternalStylesheet, AssetError> {
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<ExternalStylesheet, AssetError> {
         let css = String::from_utf8(bytes.to_vec())
             .map_err(|e| AssetError::Deserialize(e.to_string()))?;
-        let stylesheet =
-            parse_stylesheet(&css).map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        let (stylesheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
+        // The runtime drops CSS it cannot honor exactly as before; surface why
+        // so authors are not left staring at a silently-ignored rule. The asset
+        // id identifies which `.css` file the diagnostics belong to.
+        for diagnostic in &diagnostics {
+            tracing::warn!(
+                target: "acacia_ui::css",
+                asset = %ctx.asset_id,
+                "dropped CSS in stylesheet: {diagnostic}"
+            );
+        }
         Ok(ExternalStylesheet { stylesheet })
     }
 

@@ -607,6 +607,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-animation",
  "acacia-api-desc",
+ "acacia-app",
  "acacia-asset",
  "acacia-audio",
  "acacia-core",
@@ -1447,6 +1448,7 @@ dependencies = [
  "html5ever",
  "markup5ever",
  "taffy 0.7.7",
+ "tracing",
 ]
 
 [[package]]

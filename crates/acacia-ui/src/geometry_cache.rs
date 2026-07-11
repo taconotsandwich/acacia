@@ -1,6 +1,19 @@
 use std::collections::HashMap;
 
-use acacia_ui_paint::{UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
+use acacia_ui_paint::{
+    NineSliceSource, UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance,
+};
+
+/// A nine-slice (`border-image`) draw: nine destination quads in row-major order
+/// sharing one source image `key`, plus the source-space slice descriptor. The
+/// destination rects are final; the source UV sub-rects are finalized at GPU
+/// upload from `source` and the resolved atlas rect.
+#[derive(Debug, Clone)]
+pub struct NineSliceGeometry {
+    pub key: String,
+    pub source: NineSliceSource,
+    pub quads: [UiTextInstance; 9],
+}
 
 /// Cached rendered geometry for a single DOM node.
 ///
@@ -11,6 +24,10 @@ pub struct NodeGeometry {
     pub shadows: Vec<UiShadowInstance>,
     pub rects: Vec<UiRectInstance>,
     pub images: Vec<UiImageInstance>,
+    pub nine_slices: Vec<NineSliceGeometry>,
+    /// Native control chrome painted after image-backed box art but before
+    /// text, so toggles/sliders/carets stay visible over backgrounds.
+    pub control_rects: Vec<UiRectInstance>,
     pub text: Vec<UiTextInstance>,
 }
 
@@ -46,6 +63,26 @@ impl NodeGeometry {
                 i
             })
             .collect();
+        let nine_slices = self
+            .nine_slices
+            .iter()
+            .map(|ns| {
+                let mut ns = ns.clone();
+                for q in &mut ns.quads {
+                    q.color[3] *= opacity;
+                }
+                ns
+            })
+            .collect();
+        let control_rects = self
+            .control_rects
+            .iter()
+            .map(|r| {
+                let mut r = *r;
+                r.color[3] *= opacity;
+                r
+            })
+            .collect();
         let text = self
             .text
             .iter()
@@ -59,6 +96,8 @@ impl NodeGeometry {
             shadows,
             rects,
             images,
+            nine_slices,
+            control_rects,
             text,
         }
     }
@@ -112,8 +151,8 @@ mod tests {
                 position: [10.0, 20.0],
                 size: [100.0, 50.0],
                 color: [1.0, 0.0, 0.0, 1.0],
-                corner_radius: 4.0,
-                _padding: [0.0; 3],
+                corner_radii: [4.0; 4],
+                border_widths: [0.0; 4],
             }],
             ..Default::default()
         };
@@ -155,8 +194,8 @@ mod tests {
                 position: [0.0, 0.0],
                 size: [100.0, 50.0],
                 color: [1.0, 0.0, 0.0, 1.0],
-                corner_radius: 0.0,
-                _padding: [0.0; 3],
+                corner_radii: [0.0; 4],
+                border_widths: [0.0; 4],
             }],
             shadows: vec![UiShadowInstance {
                 position: [0.0, 0.0],
@@ -177,6 +216,8 @@ mod tests {
                     color: [1.0, 1.0, 1.0, 1.0],
                 },
             }],
+            nine_slices: Vec::new(),
+            control_rects: Vec::new(),
             text: vec![UiTextInstance {
                 position: [10.0, 10.0],
                 size: [8.0, 12.0],
@@ -209,8 +250,8 @@ mod tests {
                 position: [0.0, 0.0],
                 size: [10.0, 10.0],
                 color: [1.0, 1.0, 1.0, 1.0],
-                corner_radius: 0.0,
-                _padding: [0.0; 3],
+                corner_radii: [0.0; 4],
+                border_widths: [0.0; 4],
             }],
             ..Default::default()
         };
@@ -228,8 +269,8 @@ mod tests {
                 position: [0.0, 0.0],
                 size: [10.0, 10.0],
                 color: [1.0, 0.0, 0.0, 0.8],
-                corner_radius: 0.0,
-                _padding: [0.0; 3],
+                corner_radii: [0.0; 4],
+                border_widths: [0.0; 4],
             }],
             ..Default::default()
         };
@@ -245,8 +286,8 @@ mod tests {
                 position: [5.0, 10.0],
                 size: [20.0, 30.0],
                 color: [0.5, 0.6, 0.7, 0.8],
-                corner_radius: 2.0,
-                _padding: [0.0; 3],
+                corner_radii: [2.0; 4],
+                border_widths: [0.0; 4],
             }],
             ..Default::default()
         };
@@ -263,8 +304,8 @@ mod tests {
                 position: [0.0; 2],
                 size: [10.0; 2],
                 color: [1.0; 4],
-                corner_radius: 0.0,
-                _padding: [0.0; 3],
+                corner_radii: [0.0; 4],
+                border_widths: [0.0; 4],
             }],
             ..Default::default()
         };
@@ -277,15 +318,15 @@ mod tests {
                     position: [0.0; 2],
                     size: [20.0; 2],
                     color: [0.5; 4],
-                    corner_radius: 0.0,
-                    _padding: [0.0; 3],
+                    corner_radii: [0.0; 4],
+                    border_widths: [0.0; 4],
                 },
                 UiRectInstance {
                     position: [5.0; 2],
                     size: [15.0; 2],
                     color: [0.0; 4],
-                    corner_radius: 2.0,
-                    _padding: [0.0; 3],
+                    corner_radii: [2.0; 4],
+                    border_widths: [0.0; 4],
                 },
             ],
             ..Default::default()

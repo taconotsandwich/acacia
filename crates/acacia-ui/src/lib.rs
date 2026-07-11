@@ -14,7 +14,8 @@ pub use acacia_ui_core::{
 pub use canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 pub use canvas_serde::register_ui_canvas_descriptor;
 pub use canvas_state::{
-    UICanvasState, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue, UiEventType,
+    UICanvasState, UiDebugHighlight, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue,
+    UiEventType,
 };
 pub use integration::{ResolvedUiImage, UiImageResolveContext, UiImageResolver, UiImageResolvers};
 pub use plugin::UiPlugin;

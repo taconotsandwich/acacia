@@ -355,21 +355,106 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void UICanvas_RejectsInvalidRenderModeBeforeNativeCall()
+    public void UICanvas_RejectsInvalidValuesBeforeNativeCall()
     {
-        var canvas = new UICanvas(TestEntity(70));
+        var referenceResolution = new Vector2(960.0f, 540.0f);
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => canvas.Mode = (RenderMode)255);
+        Assert.Throws<ArgumentException>(
+            () => UICanvas.Add(
+                default,
+                Guid.Empty,
+                RenderMode.ScreenSpaceOverlay,
+                CanvasScaleMode.ConstantPixelSize,
+                referenceResolution,
+                CanvasScreenMatchMode.MatchWidthOrHeight,
+                0.5f));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => UICanvas.Add(
-                TestEntity(71),
+                default,
                 Guid.NewGuid(),
                 (RenderMode)255,
                 CanvasScaleMode.ConstantPixelSize,
-                new Vector2(960.0f, 540.0f),
+                referenceResolution,
                 CanvasScreenMatchMode.MatchWidthOrHeight,
                 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => UICanvas.Add(
+                default,
+                Guid.NewGuid(),
+                RenderMode.ScreenSpaceOverlay,
+                (CanvasScaleMode)255,
+                referenceResolution,
+                CanvasScreenMatchMode.MatchWidthOrHeight,
+                0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => UICanvas.Add(
+                default,
+                Guid.NewGuid(),
+                RenderMode.ScreenSpaceOverlay,
+                CanvasScaleMode.ConstantPixelSize,
+                referenceResolution,
+                (CanvasScreenMatchMode)255,
+                0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => UICanvas.Add(
+                default,
+                Guid.NewGuid(),
+                RenderMode.ScreenSpaceOverlay,
+                CanvasScaleMode.ConstantPixelSize,
+                Vector2.Zero,
+                CanvasScreenMatchMode.MatchWidthOrHeight,
+                0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => UICanvas.Add(
+                default,
+                Guid.NewGuid(),
+                RenderMode.ScreenSpaceOverlay,
+                CanvasScaleMode.ConstantPixelSize,
+                referenceResolution,
+                CanvasScreenMatchMode.MatchWidthOrHeight,
+                2.0f));
+        Assert.Throws<InvalidOperationException>(
+            () => UICanvas.Add(
+                default,
+                Guid.NewGuid(),
+                RenderMode.ScreenSpaceCamera,
+                CanvasScaleMode.ConstantPixelSize,
+                referenceResolution,
+                CanvasScreenMatchMode.MatchWidthOrHeight,
+                0.5f));
+        Assert.Throws<InvalidOperationException>(
+            () => UICanvas.Add(
+                default,
+                Guid.NewGuid(),
+                RenderMode.WorldSpace,
+                CanvasScaleMode.ConstantPixelSize,
+                referenceResolution,
+                CanvasScreenMatchMode.MatchWidthOrHeight,
+                0.5f));
+        Assert.Throws<InvalidEntityException>(
+            () => UICanvas.Add(
+                default,
+                Guid.NewGuid(),
+                RenderMode.ScreenSpaceOverlay,
+                CanvasScaleMode.ConstantPixelSize,
+                referenceResolution,
+                CanvasScreenMatchMode.MatchWidthOrHeight,
+                0.5f));
+        Assert.Throws<InvalidEntityException>(() => UICanvas.Remove(default));
+
+        var canvas = new UICanvas(default);
+        Assert.Throws<ArgumentException>(() => canvas.DocumentId = Guid.Empty);
+        Assert.Throws<ArgumentOutOfRangeException>(() => canvas.Mode = (RenderMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => canvas.ScaleMode = (CanvasScaleMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => canvas.ScreenMatchMode = (CanvasScreenMatchMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => canvas.ReferenceResolution = Vector2.Zero);
+        Assert.Throws<ArgumentOutOfRangeException>(() => canvas.MatchWidthOrHeight = -1.0f);
+        Assert.Throws<InvalidEntityException>(() => canvas.TargetCamera = default(CameraRef));
+        Assert.Throws<InvalidEntityException>(
+            () => canvas.WorldPlacement = default(UIWorldPlacement));
+        Assert.Throws<ArgumentOutOfRangeException>(() => canvas.PixelsPerUnit = 0.0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => canvas.WorldSize = default);
     }
 
     [Fact]

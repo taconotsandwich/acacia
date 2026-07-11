@@ -6,6 +6,10 @@ use acacia_ui_paint::{UiGpuBuffers, UiPipelineRes};
 pub struct ResolvedUiImage {
     pub uv_min: [f32; 2],
     pub uv_max: [f32; 2],
+    /// Natural size of the source image in pixels `[width, height]`. Used to
+    /// convert pixel-valued `border-image-slice` insets into source UV
+    /// fractions for nine-slice batches. `[0.0, 0.0]` when unknown.
+    pub size_px: [f32; 2],
 }
 
 pub struct UiImageResolveContext<'a> {

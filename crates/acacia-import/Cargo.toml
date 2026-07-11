@@ -107,6 +107,7 @@ acacia-light2d = ["acacia-render2d"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
+acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }

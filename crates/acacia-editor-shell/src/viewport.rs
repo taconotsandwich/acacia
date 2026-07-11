@@ -78,6 +78,12 @@ mod transforms;
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 #[path = "viewport/ui_debug.rs"]
 mod ui_debug;
+#[cfg(feature = "editor-package-acacia-ui")]
+#[path = "viewport/ui_hit_test.rs"]
+mod ui_hit_test;
+#[cfg(feature = "editor-package-acacia-ui")]
+#[path = "viewport/ui_selection_highlight.rs"]
+mod ui_selection_highlight;
 #[path = "viewport/world_hydration.rs"]
 mod world_hydration;
 #[path = "viewport/world_loading.rs"]
@@ -197,6 +203,12 @@ pub struct ViewportRenderer {
     completed_readbacks: u64,
     scale_factor: f64,
     current_surface: RenderSurface,
+    /// The `data-acacia-id` of the element highlighted in the UI-document Asset
+    /// Preview, mirrored from the Asset Structure selection. `None` clears the
+    /// highlight. Only ever set on the asset-preview renderer; the world
+    /// viewport leaves it `None`, so its worlds are never touched.
+    #[cfg(feature = "editor-package-acacia-ui")]
+    ui_selection_highlight_id: Option<String>,
 }
 
 #[cfg(test)]

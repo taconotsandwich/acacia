@@ -8,8 +8,8 @@ pub mod painter;
 pub mod pipeline;
 
 pub use batch::{
-    BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList,
-    UiWorldSpaceDrawList,
+    BatchKind, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList,
+    UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 pub use batcher::build_draw_list;
 pub use feature::{

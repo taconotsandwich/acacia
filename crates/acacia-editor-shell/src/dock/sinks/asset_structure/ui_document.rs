@@ -30,6 +30,17 @@ pub fn set_ui_document_structure(
             bridge.set_asset_structure_selected_id(SharedString::from(selected.as_str()));
             bridge.set_ui_document_selected_asset_id(SharedString::from(asset.id.as_str()));
             bridge.set_ui_document_selected_element_id(SharedString::from(selected.as_str()));
+            // The selected element's current HTML `id`, seeding the outline's
+            // inline id-rename field (empty when nothing is selected or the
+            // element carries no `id`).
+            let selected_html_id = outline
+                .iter()
+                .find(|row| row.id == selected)
+                .map(|row| row.html_id.clone())
+                .unwrap_or_default();
+            bridge.set_asset_structure_selected_html_id(SharedString::from(
+                selected_html_id.as_str(),
+            ));
             let rows = flatten_ui_structure(
                 &outline,
                 selected.as_str(),
@@ -46,6 +57,7 @@ pub fn set_ui_document_structure(
         Err(message) => {
             bridge.set_asset_structure_rows(vec_model(Vec::<HierarchyRow>::new()));
             bridge.set_asset_structure_selected_id(SharedString::new());
+            bridge.set_asset_structure_selected_html_id(SharedString::new());
             bridge.set_asset_structure_authorable(false);
             bridge.set_asset_structure_status(SharedString::from(message.as_str()));
         }

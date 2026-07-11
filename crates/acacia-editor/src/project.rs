@@ -180,9 +180,11 @@ pub use timeline::{
 };
 #[cfg(feature = "editor-package-acacia-ui")]
 pub use ui_authoring::{
-    create_ui_document_asset, edit_ui_document_element_field_journaled,
+    create_ui_document_asset, delete_ui_document_element_journaled,
+    duplicate_ui_document_element_journaled, edit_ui_document_element_field_journaled,
     edit_ui_document_stylesheet_field_journaled, insert_ui_document_element_template_journaled,
-    prepare_ui_document_authoring_ids_journaled, set_ui_document_style_property_journaled,
+    move_ui_document_element_journaled, prepare_ui_document_authoring_ids_journaled,
+    rename_ui_document_element_id_journaled, set_ui_document_style_property_journaled,
 };
 #[cfg(test)]
 use video_inspector::video_inspector_fields;

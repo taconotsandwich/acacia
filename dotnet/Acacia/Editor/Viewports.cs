@@ -1,7 +1,6 @@
 using System.Numerics;
 using Acacia.Editor.World;
 using Acacia.Engine;
-using Acacia.UI;
 
 namespace Acacia.Editor.Viewports;
 
@@ -107,8 +106,6 @@ public abstract class EditorOverlay
     public virtual void OnDisable(Viewport viewport)
     {
     }
-
-    public abstract VisualElement CreateOverlay(WorldGuiContext context);
 }
 
 /// <summary>Base class for editor gizmo and world-handle tools.</summary>
@@ -136,11 +133,6 @@ public static class EditorOverlayRegistry
 
     public static IReadOnlyList<EditorOverlayDescriptor> GetRegisteredOverlays() =>
         EditorApi.NotReady<IReadOnlyList<EditorOverlayDescriptor>>();
-
-    public static VisualElement CreateOverlay(string id, WorldGuiContext context) =>
-        EditorApi.NotReady<VisualElement>(
-            EditorApi.Arg("id", id),
-            EditorApi.Arg("context", context));
 }
 
 public static class EditorGizmos

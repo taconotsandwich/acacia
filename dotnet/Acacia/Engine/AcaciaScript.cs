@@ -57,8 +57,8 @@ public abstract class AcaciaScript : Component
     /// <summary>
     /// The script currently executing a lifecycle callback (Awake, Start,
     /// Update, FixedUpdate, LateUpdate). Set by <see cref="ScriptBridge"/>
-    /// before each callback and cleared after, so ambient APIs such as
-    /// <c>UI.Query</c> can resolve the calling script's entity.
+    /// before each callback and cleared after, so ambient APIs can resolve
+    /// the calling script's entity.
     /// </summary>
     [ThreadStatic]
     internal static AcaciaScript? Current;

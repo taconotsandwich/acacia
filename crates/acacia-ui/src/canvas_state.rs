@@ -57,6 +57,9 @@ pub struct UiEvent {
 }
 
 pub struct UiEventQueue {
+    /// Events produced during the most recent UI frame. The UI plugin clears
+    /// this at the start of LateUpdate, after earlier phases had a full frame
+    /// in which to inspect the previous contents.
     pub events: Vec<UiEvent>,
 }
 
@@ -160,12 +163,28 @@ pub struct UICanvasState {
     /// inputs reuse the cached shape instead of re-shaping.
     pub measure_cache: HashMap<TextMeasureKey, ShapedText>,
     pub stylesheets: Vec<Stylesheet>,
+    /// Number of authored inline sheets at the front of `stylesheets`.
+    /// External sheets are appended after this prefix as they load.
+    pub inline_stylesheet_count: usize,
+    /// Catalog key of the document that produced this state. Retained so a
+    /// runtime document replacement can resolve relative linked stylesheets.
+    pub document_key: Option<String>,
+    /// Full, deduplicated set of resolved external stylesheet keys authored by
+    /// the document. Unlike `pending_css_keys`, this survives loading and is
+    /// therefore also the stable snapshot used by hot-reload comparisons.
+    pub external_css_keys: Vec<String>,
     /// External stylesheet catalog keys resolved from `<link>` hrefs that have
     /// not yet been requested from the asset server.
     pub pending_css_keys: Vec<String>,
     /// Requested `ExternalStylesheet` handles awaiting load. Polled each frame;
-    /// once loaded their stylesheets are appended to `stylesheets`.
+    /// loaded handles stay retained so an asset reload can replace the cloned
+    /// stylesheet already mounted in `stylesheets`.
     pub css_handles: Vec<Handle<ExternalStylesheet>>,
+    /// Stable authored-link slot for each requested external asset.
+    pub css_asset_orders: HashMap<AssetId, usize>,
+    /// Loaded external sheets in authored `<link>` order. Empty slots let a
+    /// later link finish first without changing its eventual cascade order.
+    pub external_stylesheets: Vec<Option<Stylesheet>>,
     pub needs_full_rebuild: bool,
     pub last_layout_size: Option<[f32; 2]>,
     pub render_mode: crate::canvas::RenderMode,
@@ -190,6 +209,18 @@ pub struct UICanvasState {
     pub geometry_cache: GeometryCache,
     pub hovered_node: Option<u32>,
     pub pressed_node: Option<u32>,
+    /// DOM node index of the control that currently holds keyboard focus (a
+    /// focused `<input>`), or `None`. This is *runtime* state -- like a
+    /// transform, it lives only on the in-memory canvas instance and is never
+    /// written back to the authored `.html`. It mirrors onto the focused node's
+    /// `PseudoState::FOCUS` so the selector engine keeps resolving `:focus`, and
+    /// a canvas reload rebuilds the DOM from the authored document, resetting
+    /// focus to none.
+    pub focused_node: Option<u32>,
+    /// Caret position within the focused input's text, as a char index in
+    /// `0..=text.chars().count()`. Only meaningful while `focused_node` is
+    /// `Some`. Runtime-only, reset on reload.
+    pub caret: usize,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
     ///
     /// When a node has an active opacity transition it is promoted to a
@@ -251,3 +282,27 @@ impl Default for UiDocumentStore {
         Self::new()
     }
 }
+
+/// Editor-only debug overlay: a single outline rectangle the UI paint path
+/// draws on top of the mounted canvas content, expressed in canvas layout space
+/// so it inherits the canvas's per-mode transform in every render mode.
+///
+/// The runtime never inserts this resource and shipped games never see it. The
+/// editor shell inserts it into its in-process UI-document preview world to
+/// outline the element selected in the Asset Structure outline. There is
+/// deliberately no runtime concept of a "selected element": the shell owns
+/// selection and submits only a plain rect, colour, and thickness here.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct UiDebugHighlight {
+    /// Absolute canvas-layout-space rect `[x, y, width, height]` to outline, or
+    /// `None` to draw nothing -- selection cleared, or the id resolved to no live
+    /// element this frame (e.g. a document edit removed it).
+    pub rect: Option<[f32; 4]>,
+    /// Outline colour as straight sRGB-normalized RGBA, matching the CSS colour
+    /// convention the rest of the UI paint path stores colours in.
+    pub color: [f32; 4],
+    /// Outline thickness, in layout pixels.
+    pub thickness: f32,
+}
+
+impl Resource for UiDebugHighlight {}

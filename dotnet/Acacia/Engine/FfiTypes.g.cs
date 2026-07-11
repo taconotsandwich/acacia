@@ -881,21 +881,6 @@ internal unsafe struct FfiUiCanvas
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiUiEvent
-{
-    public byte EventType;
-    public ulong CanvasEntity;
-    public ulong ElementHandle;
-    public float X;
-    public float Y;
-    public float Dx;
-    public float Dy;
-    public byte Button;
-}
-
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiVideoPlayer

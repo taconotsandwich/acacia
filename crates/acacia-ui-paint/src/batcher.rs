@@ -98,20 +98,17 @@ mod tests {
     #[test]
     fn rects_only_single_batch() {
         let mut list = PaintList::new();
-        list.rects.push(UiRectInstance {
-            position: [0.0, 0.0],
-            size: [100.0, 50.0],
-            color: [1.0, 0.0, 0.0, 1.0],
-            corner_radius: 4.0,
-            _padding: [0.0; 3],
-        });
-        list.rects.push(UiRectInstance {
-            position: [10.0, 10.0],
-            size: [80.0, 30.0],
-            color: [0.0, 1.0, 0.0, 1.0],
-            corner_radius: 0.0,
-            _padding: [0.0; 3],
-        });
+        list.rects.push(UiRectInstance::fill(
+            [0.0, 0.0],
+            [100.0, 50.0],
+            [1.0, 0.0, 0.0, 1.0],
+            [4.0; 4],
+        ));
+        list.rects.push(UiRectInstance::solid(
+            [10.0, 10.0],
+            [80.0, 30.0],
+            [0.0, 1.0, 0.0, 1.0],
+        ));
 
         let painter = UiPainter::new();
         let draw_list = build_draw_list(&list, &painter);
@@ -177,27 +174,16 @@ mod tests {
     #[test]
     fn mixed_rects_and_text_two_batches() {
         let mut list = PaintList::new();
-        list.rects.push(UiRectInstance {
-            position: [0.0, 0.0],
-            size: [100.0, 50.0],
-            color: [1.0; 4],
-            corner_radius: 0.0,
-            _padding: [0.0; 3],
-        });
-        list.rects.push(UiRectInstance {
-            position: [10.0, 10.0],
-            size: [80.0, 30.0],
-            color: [0.5; 4],
-            corner_radius: 2.0,
-            _padding: [0.0; 3],
-        });
-        list.rects.push(UiRectInstance {
-            position: [20.0, 20.0],
-            size: [60.0, 20.0],
-            color: [0.2; 4],
-            corner_radius: 0.0,
-            _padding: [0.0; 3],
-        });
+        list.rects
+            .push(UiRectInstance::solid([0.0, 0.0], [100.0, 50.0], [1.0; 4]));
+        list.rects.push(UiRectInstance::fill(
+            [10.0, 10.0],
+            [80.0, 30.0],
+            [0.5; 4],
+            [2.0; 4],
+        ));
+        list.rects
+            .push(UiRectInstance::solid([20.0, 20.0], [60.0, 20.0], [0.2; 4]));
         list.text.push(UiTextInstance {
             position: [5.0, 5.0],
             size: [8.0, 12.0],
@@ -227,13 +213,8 @@ mod tests {
     #[test]
     fn scissor_propagated_to_batches() {
         let mut list = PaintList::new();
-        list.rects.push(UiRectInstance {
-            position: [0.0, 0.0],
-            size: [50.0, 50.0],
-            color: [1.0; 4],
-            corner_radius: 0.0,
-            _padding: [0.0; 3],
-        });
+        list.rects
+            .push(UiRectInstance::solid([0.0, 0.0], [50.0, 50.0], [1.0; 4]));
 
         let mut painter = UiPainter::new();
         painter.push_clip(10.0, 20.0, 100.0, 80.0);

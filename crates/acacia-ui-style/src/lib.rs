@@ -8,13 +8,15 @@ pub mod selector;
 pub use cascade::StyleResolver;
 pub use computed::ComputedStyle;
 pub use parser::{
-    parse_inline_declaration, parse_inline_style, parse_stylesheet, Declaration, StyleParseError,
-    StyleRule, Stylesheet,
+    parse_inline_declaration, parse_inline_style, parse_inline_style_with_diagnostics,
+    parse_stylesheet, parse_stylesheet_with_diagnostics, CssDiagnostic, CssDropReason, CssLocation,
+    Declaration, StyleParseError, StyleRule, Stylesheet,
 };
 pub use property::{
-    AlignItems, BoxShadow, Color, Corners, CssProperty, Cursor, Display, FlexDirection, FlexWrap,
-    GridLine, JustifyContent, LengthPercentage, LengthPercentageAuto, Overflow, PointerEvents,
-    Position, Sides, TextAlign, TimingFunction, TrackSize, Transition,
+    AlignItems, BorderImage, BorderImageSliceValue, BorderImageWidthValue, BoxShadow, Color,
+    Corners, CssProperty, Cursor, Display, FlexDirection, FlexWrap, GridLine, JustifyContent,
+    LengthPercentage, LengthPercentageAuto, Overflow, PointerEvents, Position, Sides, TextAlign,
+    TimingFunction, TrackSize, Transition, Visibility,
 };
 pub use pseudo::PseudoState;
 pub use selector::DomAccess;
@@ -35,6 +37,8 @@ mod tests {
         inline_style: Option<String>,
         inline_style_properties: Vec<(String, String)>,
         pseudo_state: PseudoState,
+        checked: bool,
+        disabled: bool,
         parent: Option<u32>,
         children: Vec<u32>,
     }
@@ -49,6 +53,8 @@ mod tests {
                     inline_style: None,
                     inline_style_properties: Vec::new(),
                     pseudo_state: PseudoState::empty(),
+                    checked: false,
+                    disabled: false,
                     parent: None,
                     children: Vec::new(),
                 }],
@@ -74,6 +80,16 @@ mod tests {
             self.nodes[0]
                 .inline_style_properties
                 .push((property.to_owned(), value.to_owned()));
+            self
+        }
+
+        fn with_checked(mut self, checked: bool) -> Self {
+            self.nodes[0].checked = checked;
+            self
+        }
+
+        fn with_disabled(mut self, disabled: bool) -> Self {
+            self.nodes[0].disabled = disabled;
             self
         }
     }
@@ -102,6 +118,12 @@ mod tests {
         }
         fn inline_style_properties(&self, idx: u32) -> Vec<(String, String)> {
             self.nodes[idx as usize].inline_style_properties.clone()
+        }
+        fn is_checked(&self, idx: u32) -> bool {
+            self.nodes[idx as usize].checked
+        }
+        fn is_disabled(&self, idx: u32) -> bool {
+            self.nodes[idx as usize].disabled
         }
     }
 
@@ -339,6 +361,8 @@ mod tests {
                 inline_style: None,
                 inline_style_properties: Vec::new(),
                 pseudo_state: PseudoState::empty(),
+                checked: false,
+                disabled: false,
                 parent,
                 children: Vec::new(),
             });
@@ -350,6 +374,11 @@ mod tests {
 
         fn set_pseudo(&mut self, idx: u32, ps: PseudoState) {
             self.nodes[idx as usize].pseudo_state = ps;
+        }
+
+        fn set_control(&mut self, idx: u32, checked: bool, disabled: bool) {
+            self.nodes[idx as usize].checked = checked;
+            self.nodes[idx as usize].disabled = disabled;
         }
 
         fn build(self) -> TestDom {
@@ -527,6 +556,120 @@ mod tests {
             style.background_color.r.abs() < 0.01,
             "non-hovered .btn should NOT get hover styles, got {:?}",
             style.background_color
+        );
+    }
+
+    #[test]
+    fn checked_pseudo_class_matches_checked_control() {
+        let css = ".toggle:checked { background-color: red; }";
+        let sheet = parse_stylesheet(css).unwrap();
+
+        let checked = TestDom::single("toggle")
+            .with_class("toggle")
+            .with_checked(true);
+        let style = StyleResolver::resolve(&checked, 0, None, std::slice::from_ref(&sheet));
+        assert!(
+            (style.background_color.r - 1.0).abs() < 0.01,
+            "checked .toggle should get background-color:red, got {:?}",
+            style.background_color
+        );
+
+        let unchecked = TestDom::single("toggle").with_class("toggle");
+        let style = StyleResolver::resolve(&unchecked, 0, None, &[sheet]);
+        assert!(
+            style.background_color.r.abs() < 0.01,
+            "unchecked .toggle must NOT match :checked, got {:?}",
+            style.background_color
+        );
+    }
+
+    #[test]
+    fn disabled_pseudo_class_matches_disabled_control() {
+        let css = "input:disabled { opacity: 0.4; }";
+        let sheet = parse_stylesheet(css).unwrap();
+
+        let disabled = TestDom::single("input").with_disabled(true);
+        let style = StyleResolver::resolve(&disabled, 0, None, std::slice::from_ref(&sheet));
+        assert!(
+            (style.opacity - 0.4).abs() < 0.01,
+            "disabled input should get opacity:0.4, got {}",
+            style.opacity
+        );
+
+        let enabled = TestDom::single("input");
+        let style = StyleResolver::resolve(&enabled, 0, None, &[sheet]);
+        assert!(
+            (style.opacity - 1.0).abs() < 0.01,
+            "enabled input must NOT match :disabled, got {}",
+            style.opacity
+        );
+    }
+
+    #[test]
+    fn checked_and_disabled_compose_with_combinators() {
+        // DOM: form > toggle(checked, disabled)
+        let mut b = TestDom::multi();
+        let form = b.add_node("form", None, &[], None);
+        let toggle = b.add_node("toggle", None, &["t"], Some(form));
+        b.set_control(toggle, true, true);
+        let dom = b.build();
+
+        let css = "form > .t:checked:disabled { background-color: red; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        let style = StyleResolver::resolve(&dom, toggle, None, &[sheet]);
+        assert!(
+            (style.background_color.r - 1.0).abs() < 0.01,
+            "a checked+disabled child should match the compound selector, got {:?}",
+            style.background_color
+        );
+    }
+
+    // -----------------------------------------------------------------------
+    // visibility: parsing, defaults, and inheritance
+    // -----------------------------------------------------------------------
+
+    #[test]
+    fn visibility_defaults_to_visible() {
+        let dom = TestDom::single("div");
+        let style = StyleResolver::resolve(&dom, 0, None, &[]);
+        assert_eq!(style.visibility, Visibility::Visible);
+    }
+
+    #[test]
+    fn visibility_hidden_applies() {
+        let css = ".x { visibility: hidden; }";
+        let sheet = parse_stylesheet(css).unwrap();
+        let dom = TestDom::single("div").with_class("x");
+        let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+        assert_eq!(style.visibility, Visibility::Hidden);
+    }
+
+    #[test]
+    fn visibility_inherits_and_visible_child_reveals() {
+        // A hidden parent passes `hidden` down; a child that sets
+        // `visibility: visible` overrides the inherited value.
+        let hidden_parent = {
+            let dom = TestDom::single("div").with_inline_style("visibility: hidden;");
+            StyleResolver::resolve(&dom, 0, None, &[])
+        };
+        assert_eq!(hidden_parent.visibility, Visibility::Hidden);
+
+        // Child with no rules inherits `hidden`.
+        let inheriting_child = TestDom::single("span");
+        let child_style = StyleResolver::resolve(&inheriting_child, 0, Some(&hidden_parent), &[]);
+        assert_eq!(
+            child_style.visibility,
+            Visibility::Hidden,
+            "visibility should inherit from a hidden parent"
+        );
+
+        // Child that explicitly sets `visible` reveals itself.
+        let revealing_child = TestDom::single("span").with_inline_style("visibility: visible;");
+        let revealed = StyleResolver::resolve(&revealing_child, 0, Some(&hidden_parent), &[]);
+        assert_eq!(
+            revealed.visibility,
+            Visibility::Visible,
+            "an explicit `visibility: visible` child must reveal itself"
         );
     }
 

@@ -74,13 +74,20 @@ pub(super) fn sync_viewport_view_mode(window: &MainWindow, mode: ViewportViewMod
 }
 
 pub(super) fn sync_asset_preview_frame_surfaces(window: &MainWindow, frame: slint::Image) {
-    window
-        .global::<EditorBridge>()
-        .set_asset_preview_frame(frame.clone());
+    // The rendered texture's natural pixel size lets the panel undo the Image's
+    // `contain` letterbox when it maps a preview click to a texture coordinate.
+    let size = frame.size();
+    let render_width = size.width as f32;
+    let render_height = size.height as f32;
+    let bridge = window.global::<EditorBridge>();
+    bridge.set_asset_preview_frame(frame.clone());
+    bridge.set_asset_preview_render_width(render_width);
+    bridge.set_asset_preview_render_height(render_height);
     for_each_floating_window(|floating| {
-        floating
-            .global::<EditorBridge>()
-            .set_asset_preview_frame(frame.clone());
+        let bridge = floating.global::<EditorBridge>();
+        bridge.set_asset_preview_frame(frame.clone());
+        bridge.set_asset_preview_render_width(render_width);
+        bridge.set_asset_preview_render_height(render_height);
     });
 }
 

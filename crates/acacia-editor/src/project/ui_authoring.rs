@@ -1,4 +1,5 @@
 use crate::state::EditorState;
+use crate::ui_document::html_spans::InsertPosition;
 
 use super::paths::{
     is_ui_document_path, open_project_dir_from_state, parse_asset_id, resolve_asset_source_file,
@@ -197,6 +198,152 @@ pub fn insert_ui_document_element_template_journaled(
         },
         inserted_id,
     ))
+}
+
+/// Move a UIDocument element before/after/into a target element and journal the
+/// rewrite for undo/redo. Moving an element into its own subtree is rejected and
+/// leaves the file untouched.
+pub fn move_ui_document_element_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+    element_id: &str,
+    target_id: &str,
+    position: InsertPosition,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let label = format!("Move UI document {asset_id}.{element_id}");
+    let report = format!("Moved UI element {element_id}.");
+    rewrite_ui_document_element_journaled(state, asset_id, label, report, |markup| {
+        Ok(crate::ui_document::move_ui_element(
+            markup, element_id, target_id, position,
+        )?)
+    })
+}
+
+/// Delete a UIDocument element (and its subtree) and journal the rewrite for
+/// undo/redo.
+pub fn delete_ui_document_element_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+    element_id: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let label = format!("Delete UI document {asset_id}.{element_id}");
+    let report = format!("Deleted UI element {element_id}.");
+    rewrite_ui_document_element_journaled(state, asset_id, label, report, |markup| {
+        Ok(crate::ui_document::delete_ui_element(markup, element_id)?)
+    })
+}
+
+/// Duplicate a UIDocument element as its following sibling — with fresh
+/// `data-acacia-id`s on the copied subtree — and journal the rewrite for
+/// undo/redo. Returns the operation and the copied root's new id so the caller
+/// can select the copy.
+pub fn duplicate_ui_document_element_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+    element_id: &str,
+) -> Result<(AssetFilesystemOperation, String), EditorProjectError> {
+    let label = format!("Duplicate UI document {asset_id}.{element_id}");
+    let report = format!("Duplicated UI element {element_id}.");
+    let mut new_root_id = String::new();
+    let operation =
+        rewrite_ui_document_element_journaled(state, asset_id, label, report, |markup| {
+            let (after, id) = crate::ui_document::duplicate_ui_element(markup, element_id)?;
+            new_root_id = id;
+            Ok(after)
+        })?;
+    Ok((operation, new_root_id))
+}
+
+/// Set (or, for an empty value, remove) the author-facing HTML `id` attribute of
+/// a UIDocument element and journal the rewrite for undo/redo. This never
+/// touches the immutable `data-acacia-id` identity key.
+pub fn rename_ui_document_element_id_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+    element_id: &str,
+    new_html_id: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let label = format!("Rename UI document {asset_id}.{element_id} id");
+    let report = format!("Renamed UI element {element_id} id.");
+    rewrite_ui_document_element_journaled(state, asset_id, label, report, |markup| {
+        Ok(crate::ui_document::rename_ui_element_html_id(
+            markup,
+            element_id,
+            new_html_id,
+        )?)
+    })
+}
+
+/// Shared journaled-rewrite core for single-file UIDocument element operations
+/// (move/delete/duplicate/rename). Resolves the asset to its source file, applies
+/// `edit` to the current markup, and — when the bytes change — writes atomically,
+/// reimports, and records the rewrite under `label` for byte-exact undo/redo,
+/// exactly like the other UI-authoring edits. An `edit` that returns unchanged
+/// markup yields an effect-free operation.
+fn rewrite_ui_document_element_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+    label: String,
+    report: String,
+    edit: impl FnOnce(&str) -> Result<String, EditorProjectError>,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let id = parse_asset_id(asset_id)?;
+    let entry = registry
+        .lookup(id)
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+
+    let source_path = source_path_from_registry_path(&entry.path);
+    if !is_ui_document_path(&source_path) {
+        return Err(EditorProjectError::NotEditableUiDocument(
+            asset_id.to_string(),
+        ));
+    }
+    let source_file = resolve_asset_source_file(&project_dir, &source_path)?
+        .ok_or_else(|| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
+
+    let before_bytes = std::fs::read(&source_file)?;
+    let markup = String::from_utf8(before_bytes.clone())
+        .map_err(|_| EditorProjectError::NotEditableUiDocument(asset_id.to_string()))?;
+    let after_bytes = edit(&markup)?.into_bytes();
+    let registry_toml = registry.to_toml()?;
+
+    if after_bytes == before_bytes {
+        return Ok(AssetFilesystemOperation {
+            label,
+            project_dir,
+            before_registry_toml: registry_toml.clone(),
+            after_registry_toml: registry_toml,
+            moves: Vec::new(),
+            rewrites: Vec::new(),
+        });
+    }
+
+    write_project_file_atomically(&source_file, &after_bytes)?;
+    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+
+    state.replace_assets_undoable(
+        label.clone(),
+        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+    );
+    state.report_info(report, "ui");
+
+    Ok(AssetFilesystemOperation {
+        label,
+        project_dir,
+        before_registry_toml: registry_toml.clone(),
+        after_registry_toml: registry_toml,
+        moves: Vec::new(),
+        rewrites: vec![AssetFileRewrite {
+            file: source_file.clone(),
+            reimport_file: source_file,
+            asset_id: id,
+            created: false,
+            before_bytes,
+            after_bytes,
+        }],
+    })
 }
 
 /// Add explicit `data-acacia-id` attributes to authored elements in a UIDocument
