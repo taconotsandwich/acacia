@@ -35,15 +35,16 @@ mod types;
 mod tests;
 
 pub use types::{
-    DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, DYNAMIC_TAG_BOOL,
-    DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32,
-    DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32,
-    DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
+    DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
+    DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
+    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    VERSION,
 };
 
 pub use container::{load_field_map, parse_field_map};
 
-pub use fixed_blob::{blob_to_toml, toml_to_blob};
+pub use fixed_blob::{apply_toml_to_blob, blob_to_toml, toml_to_blob, try_apply_toml_to_blob};
 
 pub use dynamic_field::{dynamic_binary_to_toml, dynamic_toml_to_binary};
 

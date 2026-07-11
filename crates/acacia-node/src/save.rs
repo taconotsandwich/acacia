@@ -15,7 +15,7 @@ use acacia_scripting_core::script_type_map::ScriptTypeMap;
 #[cfg(feature = "scripting")]
 use acacia_scripting_core::DynamicScriptFields;
 #[cfg(feature = "scripting")]
-use acacia_scripting_core::PendingScriptFields;
+use acacia_scripting_core::{PendingScriptFieldOrigin, PendingScriptFields};
 use uuid::Uuid;
 
 use crate::error::NodeError;
@@ -301,6 +301,30 @@ pub(crate) fn collect_script_tables(world: &World, entity: Entity) -> toml::Tabl
     if let Some(pending) = world.get_component::<PendingScriptFields>(entity) {
         for (script_name, blob) in &pending.scripts {
             if scripts.contains_key(script_name) {
+                continue;
+            }
+            if pending.origin(script_name) == Some(PendingScriptFieldOrigin::MaterializedBlob) {
+                let Some(entry) = world
+                    .get_resource::<FieldMapResource>()
+                    .and_then(|field_map| field_map.get_by_name(script_name))
+                else {
+                    continue;
+                };
+                if blob.len() != entry.blob_size as usize {
+                    continue;
+                }
+                let mut fields = blob_to_toml(blob, &entry.fields);
+                if let Some(dynamic) = world.get_component::<DynamicScriptFields>(entity) {
+                    for field in &entry.dynamic_fields {
+                        let Some(value) = dynamic.get(entry.type_id, &field.name) else {
+                            continue;
+                        };
+                        if let Some(value) = dynamic_binary_to_toml(&value.bytes, field) {
+                            fields.insert(field.name.clone(), value);
+                        }
+                    }
+                }
+                scripts.insert(script_name.clone(), toml::Value::Table(fields));
                 continue;
             }
             let toml_str = String::from_utf8_lossy(blob);
@@ -859,6 +883,8 @@ mod tests {
                 value_tag: DYNAMIC_TAG_STRING,
                 name: "label".to_string(),
             }],
+            default_blob: vec![0; 4],
+            dynamic_defaults: Vec::new(),
         }]));
 
         let script_marker = 1u8;
@@ -898,6 +924,59 @@ mod tests {
             script.get("label").and_then(toml::Value::as_str),
             Some("brute")
         );
+    }
+
+    #[cfg(feature = "scripting")]
+    #[test]
+    fn save_materialized_clone_before_reattach_decodes_fixed_and_dynamic_fields() {
+        let mut world = setup_world();
+        let registry = NodeComponentRegistry::new();
+        let entity = spawn_3d(&mut world, LocalTransform3D::default());
+        world.assign_id(entity);
+
+        let type_id = 0xC10E_u64;
+        let mut field_map = FieldMapResource::from_entries(vec![FieldBlobEntry {
+            type_id,
+            blob_size: 4,
+            blob_alignment: 4,
+            fields: vec![FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "speed".to_string(),
+            }],
+            dynamic_fields: vec![DynamicFieldEntry {
+                kind: DynamicFieldKind::Scalar,
+                element_tag: 0,
+                key_tag: 0,
+                value_tag: DYNAMIC_TAG_STRING,
+                name: "label".to_string(),
+            }],
+            default_blob: vec![0; 4],
+            dynamic_defaults: Vec::new(),
+        }]);
+        field_map.register_name("EnemyAI".to_string(), type_id);
+        world.insert_resource(field_map);
+
+        let mut pending = PendingScriptFields::default();
+        pending.insert_materialized("EnemyAI".to_string(), 2.5f32.to_le_bytes().to_vec());
+        PendingScriptFields::register(&mut world);
+        world.add_component(entity, pending);
+
+        let mut dynamic = DynamicScriptFields::default();
+        let mut label = 5i32.to_le_bytes().to_vec();
+        label.extend_from_slice(b"brute");
+        dynamic.set(
+            type_id,
+            "label".to_string(),
+            DynamicFieldValue::binary(label),
+        );
+        world.register_component::<DynamicScriptFields>("DynamicScriptFields");
+        world.add_component(entity, dynamic);
+
+        let tree = save_node(&world, &registry, Uuid::new_v4(), "Clone", &[entity]).unwrap();
+        let script = tree.nodes[0].scripts["EnemyAI"].as_table().unwrap();
+        assert_eq!(script["speed"].as_float(), Some(2.5));
+        assert_eq!(script["label"].as_str(), Some("brute"));
     }
 
     #[test]

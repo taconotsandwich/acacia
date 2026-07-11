@@ -7,8 +7,8 @@ namespace Acacia.FieldScanner.TestFixtures;
 /// <summary>Simple script with two ECS-backed serialized fields (float and int).</summary>
 public partial class SimpleScript : AcaciaScript
 {
-    public float Speed;
-    public int Health;
+    public float Speed = 12.5f;
+    public int Health = 42;
 }
 
 /// <summary>Script exercising all 13 supported fixed serialized field types.</summary>
@@ -53,7 +53,9 @@ public partial class EnumScript : AcaciaScript
 public partial class DynamicScript : AcaciaScript
 {
     public string Label = "";
-    public List<int> Scores = new();
+    public string NullLabel;
+    public List<int> Scores = new() { 3, 5 };
+    public List<int> NullScores;
 }
 
 /// <summary>Script with an authored asset reference.</summary>

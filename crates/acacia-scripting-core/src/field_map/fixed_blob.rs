@@ -163,6 +163,12 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
 /// Missing keys in the TOML table leave those bytes as zero (default).
 pub fn toml_to_blob(table: &toml::Table, fields: &[FieldEntry], blob_size: usize) -> Vec<u8> {
     let mut blob = vec![0u8; blob_size];
+    apply_toml_to_blob(table, fields, &mut blob);
+    blob
+}
+
+/// Overlay matching TOML keys onto an existing field blob.
+pub fn apply_toml_to_blob(table: &toml::Table, fields: &[FieldEntry], blob: &mut [u8]) {
     for field in fields {
         let value = match table.get(&field.name) {
             Some(v) => v,
@@ -313,5 +319,153 @@ pub fn toml_to_blob(table: &toml::Table, fields: &[FieldEntry], blob_size: usize
             _ => {}
         }
     }
-    blob
+}
+
+pub fn try_apply_toml_to_blob(
+    table: &toml::Table,
+    fields: &[FieldEntry],
+    blob: &mut [u8],
+) -> Result<(), String> {
+    for field in fields {
+        let Some(value) = table.get(&field.name) else {
+            continue;
+        };
+        let offset = field.ecs_offset as usize;
+        match field.type_tag {
+            0 => {
+                let value = strict_number(value, field)? as f32;
+                if !value.is_finite() {
+                    return Err(field_error(field, "must be a finite f32"));
+                }
+                write_strict(blob, offset, &value.to_le_bytes(), field)?;
+            }
+            1 => {
+                let value = value
+                    .as_integer()
+                    .and_then(|value| i32::try_from(value).ok())
+                    .ok_or_else(|| field_error(field, "must be an i32"))?;
+                write_strict(blob, offset, &value.to_le_bytes(), field)?;
+            }
+            2 => {
+                let value = value
+                    .as_bool()
+                    .ok_or_else(|| field_error(field, "must be a boolean"))?;
+                write_strict(blob, offset, &[u8::from(value)], field)?;
+            }
+            3 => {
+                let value = strict_number(value, field)?;
+                if !value.is_finite() {
+                    return Err(field_error(field, "must be a finite f64"));
+                }
+                write_strict(blob, offset, &value.to_le_bytes(), field)?;
+            }
+            4 => {
+                let value = value
+                    .as_integer()
+                    .ok_or_else(|| field_error(field, "must be an i64"))?;
+                write_strict(blob, offset, &value.to_le_bytes(), field)?;
+            }
+            5 => {
+                let value = value
+                    .as_integer()
+                    .and_then(|value| i16::try_from(value).ok())
+                    .ok_or_else(|| field_error(field, "must be an i16"))?;
+                write_strict(blob, offset, &value.to_le_bytes(), field)?;
+            }
+            6 => {
+                let value = value
+                    .as_integer()
+                    .and_then(|value| u32::try_from(value).ok())
+                    .ok_or_else(|| field_error(field, "must be a u32"))?;
+                write_strict(blob, offset, &value.to_le_bytes(), field)?;
+            }
+            7 => {
+                let value =
+                    toml_to_u64(value).ok_or_else(|| field_error(field, "must be a u64"))?;
+                write_strict(blob, offset, &value.to_le_bytes(), field)?;
+            }
+            8 => write_strict_vector(blob, offset, value, field, 2)?,
+            9 => write_strict_vector(blob, offset, value, field, 3)?,
+            10 | 11 => write_strict_vector(blob, offset, value, field, 4)?,
+            12 => {
+                let value = value
+                    .as_integer()
+                    .and_then(|value| u8::try_from(value).ok())
+                    .ok_or_else(|| field_error(field, "must be a u8"))?;
+                write_strict(blob, offset, &[value], field)?;
+            }
+            FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => {
+                let value = value
+                    .as_str()
+                    .ok_or_else(|| field_error(field, "must be a UUID string"))?;
+                let bytes = if value.is_empty() {
+                    [0; 16]
+                } else {
+                    *uuid::Uuid::parse_str(value)
+                        .map_err(|_| field_error(field, "contains an invalid UUID"))?
+                        .as_bytes()
+                };
+                write_strict(blob, offset, &bytes, field)?;
+            }
+            tag => {
+                return Err(field_error(
+                    field,
+                    &format!("uses unsupported fixed type tag {tag}"),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn strict_number(value: &toml::Value, field: &FieldEntry) -> Result<f64, String> {
+    value
+        .as_float()
+        .or_else(|| value.as_integer().map(|value| value as f64))
+        .ok_or_else(|| field_error(field, "must be numeric"))
+}
+
+fn write_strict_vector(
+    blob: &mut [u8],
+    offset: usize,
+    value: &toml::Value,
+    field: &FieldEntry,
+    component_count: usize,
+) -> Result<(), String> {
+    let values = value
+        .as_array()
+        .filter(|values| values.len() == component_count)
+        .ok_or_else(|| {
+            field_error(
+                field,
+                &format!("must contain exactly {component_count} numeric components"),
+            )
+        })?;
+    let mut encoded = Vec::with_capacity(component_count * 4);
+    for value in values {
+        let value = strict_number(value, field)? as f32;
+        if !value.is_finite() {
+            return Err(field_error(field, "contains a non-finite f32 component"));
+        }
+        encoded.extend_from_slice(&value.to_le_bytes());
+    }
+    write_strict(blob, offset, &encoded, field)
+}
+
+fn write_strict(
+    blob: &mut [u8],
+    offset: usize,
+    bytes: &[u8],
+    field: &FieldEntry,
+) -> Result<(), String> {
+    let end = offset
+        .checked_add(bytes.len())
+        .filter(|end| *end <= blob.len())
+        .ok_or_else(|| field_error(field, "does not fit the registered blob layout"))?;
+    blob[offset..end].copy_from_slice(bytes);
+    Ok(())
+}
+
+fn field_error(field: &FieldEntry, reason: &str) -> String {
+    format!("fixed script field {} {reason}", field.name)
 }

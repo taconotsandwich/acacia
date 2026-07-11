@@ -9,7 +9,7 @@ use acacia_scripting_core::DynamicScriptFields;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
 
 use super::fields::{
-    ensure_dynamic_script_fields, hydrate_pending_dynamic_fields, resolve_pending_blob,
+    hydrate_resolved_dynamic_fields, resolve_pending_blob, resolve_pending_dynamic_fields,
     script_has_dynamic_fields,
 };
 
@@ -96,6 +96,21 @@ fn attach_script_storage(
     let bits = (e.generation() as u64) << 32 | e.index() as u64;
     let gc = gc_handle.0;
 
+    let resolved_blob = if let Some(blob_cid) = field_blob_comp_id {
+        if world.has_component_by_id(e, blob_cid) {
+            None
+        } else {
+            Some(resolve_pending_blob(world, e, tid, field_blob_size)?)
+        }
+    } else {
+        None
+    };
+    let resolved_dynamic = if script_has_dynamic_fields(world, tid) {
+        Some(resolve_pending_dynamic_fields(world, e, tid)?)
+    } else {
+        None
+    };
+
     let slot = ScriptSlot::new(GCHandle::from(gc_handle), bits, mask);
     unsafe {
         let _ = world.add_component_by_id(
@@ -106,13 +121,11 @@ fn attach_script_storage(
         );
     }
 
-    if script_has_dynamic_fields(world, tid) {
-        ensure_dynamic_script_fields(world, e);
-        hydrate_pending_dynamic_fields(world, e, tid);
+    if let Some(resolved) = resolved_dynamic {
+        hydrate_resolved_dynamic_fields(world, e, tid, resolved);
     }
 
-    if let Some(blob_cid) = field_blob_comp_id {
-        let blob = resolve_pending_blob(world, e, tid, field_blob_size);
+    if let (Some(blob_cid), Some(blob)) = (field_blob_comp_id, resolved_blob) {
         unsafe {
             let _ = world.add_component_by_id(e, blob_cid, blob.as_ptr(), field_blob_size);
         }

@@ -5,7 +5,16 @@
 use std::io::{self, Read};
 use std::path::Path;
 
-use super::types::{DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, VERSION};
+use serde_json::Value as JsonValue;
+
+use super::dynamic_field::{dynamic_toml_to_binary, null_toml_value};
+use super::types::{
+    DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
+    DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
+    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    VERSION,
+};
 
 pub(crate) const MAGIC: &[u8; 4] = b"ACSF";
 
@@ -97,16 +106,400 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
             });
         }
 
+        let defaults_len = read_u32_le(&mut cursor)? as usize;
+        let mut defaults_bytes = vec![0u8; defaults_len];
+        cursor.read_exact(&mut defaults_bytes)?;
+        let defaults = serde_json::from_slice::<JsonValue>(&defaults_bytes)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+        let defaults = defaults.as_object().ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "field-map declaration defaults must be a JSON object",
+            )
+        })?;
+
+        let default_blob = encode_fixed_defaults(defaults, &fields, blob_size as usize)?;
+
+        let mut dynamic_defaults = Vec::with_capacity(dynamic_fields.len());
+        for field in &dynamic_fields {
+            let value = defaults.get(&field.name).ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "missing declaration default for dynamic field {}",
+                        field.name
+                    ),
+                )
+            })?;
+            if !is_woven_dynamic_field(field) {
+                continue;
+            }
+            let toml_value = dynamic_default_to_toml(value, field)?;
+            let bytes = dynamic_toml_to_binary(&toml_value, field).ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "invalid declaration default for dynamic field {}",
+                        field.name
+                    ),
+                )
+            })?;
+            dynamic_defaults.push(DynamicFieldDefault {
+                name: field.name.clone(),
+                bytes,
+            });
+        }
+
         entries.push(FieldBlobEntry {
             type_id,
             blob_size,
             blob_alignment,
             fields,
             dynamic_fields,
+            default_blob,
+            dynamic_defaults,
         });
     }
 
     Ok(entries)
+}
+
+fn is_woven_dynamic_field(field: &DynamicFieldEntry) -> bool {
+    match field.kind {
+        DynamicFieldKind::Scalar => field.value_tag == DYNAMIC_TAG_STRING,
+        DynamicFieldKind::Array | DynamicFieldKind::List => true,
+        DynamicFieldKind::Dictionary => false,
+    }
+}
+
+fn encode_fixed_defaults(
+    defaults: &serde_json::Map<String, JsonValue>,
+    fields: &[FieldEntry],
+    blob_size: usize,
+) -> io::Result<Vec<u8>> {
+    let mut blob = vec![0u8; blob_size];
+    for field in fields {
+        let value = defaults.get(&field.name).ok_or_else(|| {
+            invalid_default(field, "is missing from the declaration-default object")
+        })?;
+        let offset = field.ecs_offset as usize;
+        match field.type_tag {
+            0 => {
+                let value = json_f64(value, field)?;
+                let value = value as f32;
+                if !value.is_finite() {
+                    return Err(invalid_default(field, "is outside the finite f32 range"));
+                }
+                write_fixed(&mut blob, offset, &value.to_le_bytes(), field)?;
+            }
+            1 => {
+                let value = value
+                    .as_i64()
+                    .and_then(|value| i32::try_from(value).ok())
+                    .ok_or_else(|| invalid_default(field, "must be an i32"))?;
+                write_fixed(&mut blob, offset, &value.to_le_bytes(), field)?;
+            }
+            2 => {
+                let value = value
+                    .as_bool()
+                    .ok_or_else(|| invalid_default(field, "must be a boolean"))?;
+                write_fixed(&mut blob, offset, &[u8::from(value)], field)?;
+            }
+            3 => {
+                let value = json_f64(value, field)?;
+                if !value.is_finite() {
+                    return Err(invalid_default(field, "must be a finite f64"));
+                }
+                write_fixed(&mut blob, offset, &value.to_le_bytes(), field)?;
+            }
+            4 => {
+                let value = value
+                    .as_i64()
+                    .ok_or_else(|| invalid_default(field, "must be an i64"))?;
+                write_fixed(&mut blob, offset, &value.to_le_bytes(), field)?;
+            }
+            5 => {
+                let value = value
+                    .as_i64()
+                    .and_then(|value| i16::try_from(value).ok())
+                    .ok_or_else(|| invalid_default(field, "must be an i16"))?;
+                write_fixed(&mut blob, offset, &value.to_le_bytes(), field)?;
+            }
+            6 => {
+                let value = value
+                    .as_u64()
+                    .and_then(|value| u32::try_from(value).ok())
+                    .ok_or_else(|| invalid_default(field, "must be a u32"))?;
+                write_fixed(&mut blob, offset, &value.to_le_bytes(), field)?;
+            }
+            7 => {
+                let value = value
+                    .as_u64()
+                    .ok_or_else(|| invalid_default(field, "must be a u64"))?;
+                write_fixed(&mut blob, offset, &value.to_le_bytes(), field)?;
+            }
+            8 => encode_float_vector(value, field, 2, &mut blob, offset)?,
+            9 => encode_float_vector(value, field, 3, &mut blob, offset)?,
+            10 | 11 => encode_float_vector(value, field, 4, &mut blob, offset)?,
+            12 => {
+                let value = value
+                    .as_u64()
+                    .and_then(|value| u8::try_from(value).ok())
+                    .ok_or_else(|| invalid_default(field, "must be a u8"))?;
+                write_fixed(&mut blob, offset, &[value], field)?;
+            }
+            FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => {
+                if value.is_null() {
+                    write_fixed(&mut blob, offset, &[0; 16], field)?;
+                } else {
+                    let text = value
+                        .as_str()
+                        .ok_or_else(|| invalid_default(field, "must be null or a UUID string"))?;
+                    if text.is_empty() {
+                        write_fixed(&mut blob, offset, &[0; 16], field)?;
+                    } else {
+                        let uuid = uuid::Uuid::parse_str(text)
+                            .map_err(|_| invalid_default(field, "contains an invalid UUID"))?;
+                        write_fixed(&mut blob, offset, uuid.as_bytes(), field)?;
+                    }
+                }
+            }
+            tag => {
+                return Err(invalid_default(
+                    field,
+                    &format!("uses unsupported fixed type tag {tag}"),
+                ));
+            }
+        }
+    }
+    Ok(blob)
+}
+
+fn encode_float_vector(
+    value: &JsonValue,
+    field: &FieldEntry,
+    component_count: usize,
+    blob: &mut [u8],
+    offset: usize,
+) -> io::Result<()> {
+    let values = value
+        .as_array()
+        .filter(|values| values.len() == component_count)
+        .ok_or_else(|| {
+            invalid_default(
+                field,
+                &format!("must be an array of exactly {component_count} numbers"),
+            )
+        })?;
+    let mut encoded = Vec::with_capacity(component_count * 4);
+    for value in values {
+        let value = json_f64(value, field)? as f32;
+        if !value.is_finite() {
+            return Err(invalid_default(
+                field,
+                "contains a component outside the finite f32 range",
+            ));
+        }
+        encoded.extend_from_slice(&value.to_le_bytes());
+    }
+    write_fixed(blob, offset, &encoded, field)
+}
+
+fn json_f64(value: &JsonValue, field: &FieldEntry) -> io::Result<f64> {
+    value
+        .as_f64()
+        .ok_or_else(|| invalid_default(field, "must be a JSON number"))
+}
+
+fn write_fixed(blob: &mut [u8], offset: usize, bytes: &[u8], field: &FieldEntry) -> io::Result<()> {
+    let end = offset
+        .checked_add(bytes.len())
+        .filter(|end| *end <= blob.len())
+        .ok_or_else(|| invalid_default(field, "does not fit in the declared fixed blob layout"))?;
+    blob[offset..end].copy_from_slice(bytes);
+    Ok(())
+}
+
+fn invalid_default(field: &FieldEntry, reason: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!(
+            "declaration default for fixed field {} {reason}",
+            field.name
+        ),
+    )
+}
+
+fn dynamic_default_to_toml(
+    value: &JsonValue,
+    field: &DynamicFieldEntry,
+) -> io::Result<toml::Value> {
+    if value.is_null() {
+        return Ok(null_toml_value());
+    }
+
+    match field.kind {
+        DynamicFieldKind::Scalar => json_scalar_to_toml(value, field.value_tag),
+        DynamicFieldKind::Array | DynamicFieldKind::List => {
+            let values = value.as_array().ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "declaration default for {} must be an array or null",
+                        field.name
+                    ),
+                )
+            })?;
+            values
+                .iter()
+                .map(|value| json_scalar_to_toml(value, field.element_tag))
+                .collect::<io::Result<Vec<_>>>()
+                .map(toml::Value::Array)
+        }
+        DynamicFieldKind::Dictionary if field.key_tag == DYNAMIC_TAG_STRING => {
+            let values = value.as_object().ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "declaration default for {} must be an object or null",
+                        field.name
+                    ),
+                )
+            })?;
+            values
+                .iter()
+                .map(|(key, value)| Ok((key.clone(), json_scalar_to_toml(value, field.value_tag)?)))
+                .collect::<io::Result<toml::Table>>()
+                .map(toml::Value::Table)
+        }
+        DynamicFieldKind::Dictionary => {
+            let pairs = value.as_array().ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!(
+                        "declaration default for {} must be an array or null",
+                        field.name
+                    ),
+                )
+            })?;
+            pairs
+                .iter()
+                .map(|pair| {
+                    let pair = pair
+                        .as_array()
+                        .filter(|pair| pair.len() == 2)
+                        .ok_or_else(|| {
+                            io::Error::new(
+                                io::ErrorKind::InvalidData,
+                                format!(
+                                    "declaration default for {} has an invalid pair",
+                                    field.name
+                                ),
+                            )
+                        })?;
+                    Ok(toml::Value::Array(vec![
+                        json_scalar_to_toml(&pair[0], field.key_tag)?,
+                        json_scalar_to_toml(&pair[1], field.value_tag)?,
+                    ]))
+                })
+                .collect::<io::Result<Vec<_>>>()
+                .map(toml::Value::Array)
+        }
+    }
+}
+
+fn json_scalar_to_toml(value: &JsonValue, tag: u8) -> io::Result<toml::Value> {
+    if value.is_null() {
+        return if matches!(
+            tag,
+            DYNAMIC_TAG_STRING | FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF
+        ) {
+            Ok(null_toml_value())
+        } else {
+            Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("null is not valid for dynamic scalar tag {tag}"),
+            ))
+        };
+    }
+
+    match tag {
+        DYNAMIC_TAG_F32 => {
+            let value = value.as_f64().filter(|value| (*value as f32).is_finite());
+            value
+                .map(toml::Value::Float)
+                .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a finite f32"))
+        }
+        DYNAMIC_TAG_I32 => integer_in_range::<i32>(value, tag),
+        DYNAMIC_TAG_BOOL => value
+            .as_bool()
+            .map(toml::Value::Boolean)
+            .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a boolean")),
+        DYNAMIC_TAG_F64 => value
+            .as_f64()
+            .filter(|value| value.is_finite())
+            .map(toml::Value::Float)
+            .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a finite f64")),
+        DYNAMIC_TAG_I64 => value
+            .as_i64()
+            .map(toml::Value::Integer)
+            .ok_or_else(|| invalid_dynamic_scalar(tag, "must be an i64")),
+        DYNAMIC_TAG_I16 => integer_in_range::<i16>(value, tag),
+        DYNAMIC_TAG_U32 => unsigned_in_range::<u32>(value, tag),
+        DYNAMIC_TAG_U64 => value
+            .as_u64()
+            .map(super::types::u64_to_toml)
+            .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a u64")),
+        DYNAMIC_TAG_U8 => unsigned_in_range::<u8>(value, tag),
+        DYNAMIC_TAG_STRING => value
+            .as_str()
+            .map(|value| toml::Value::String(value.to_owned()))
+            .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a string")),
+        DYNAMIC_TAG_I8 => integer_in_range::<i8>(value, tag),
+        DYNAMIC_TAG_U16 => unsigned_in_range::<u16>(value, tag),
+        DYNAMIC_TAG_CHAR => unsigned_in_range::<u16>(value, tag),
+        FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => {
+            let text = value
+                .as_str()
+                .ok_or_else(|| invalid_dynamic_scalar(tag, "must be null or a UUID string"))?;
+            if !text.is_empty() {
+                uuid::Uuid::parse_str(text)
+                    .map_err(|_| invalid_dynamic_scalar(tag, "contains an invalid UUID"))?;
+            }
+            Ok(toml::Value::String(text.to_owned()))
+        }
+        _ => Err(invalid_dynamic_scalar(tag, "uses an unsupported tag")),
+    }
+}
+
+fn integer_in_range<T>(value: &JsonValue, tag: u8) -> io::Result<toml::Value>
+where
+    T: TryFrom<i64>,
+{
+    value
+        .as_i64()
+        .filter(|value| T::try_from(*value).is_ok())
+        .map(toml::Value::Integer)
+        .ok_or_else(|| invalid_dynamic_scalar(tag, "is outside the signed integer range"))
+}
+
+fn unsigned_in_range<T>(value: &JsonValue, tag: u8) -> io::Result<toml::Value>
+where
+    T: TryFrom<u64>,
+{
+    value
+        .as_u64()
+        .filter(|value| T::try_from(*value).is_ok())
+        .and_then(|value| i64::try_from(value).ok())
+        .map(toml::Value::Integer)
+        .ok_or_else(|| invalid_dynamic_scalar(tag, "is outside the unsigned integer range"))
+}
+
+fn invalid_dynamic_scalar(tag: u8, reason: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("declaration default for dynamic scalar tag {tag} {reason}"),
+    )
 }
 
 fn read_u16_le(r: &mut impl Read) -> io::Result<u16> {

@@ -117,7 +117,7 @@ fn stage_reload_pending_script_fields(
                     })?
                     .into_bytes()
             };
-            pending.scripts.insert(script_name.clone(), bytes);
+            pending.insert_authored(script_name.clone(), bytes);
             staged += 1;
         }
 
@@ -127,7 +127,7 @@ fn stage_reload_pending_script_fields(
         PendingScriptFields::register(world);
         if let Some(existing) = world.get_component_mut::<PendingScriptFields>(entity) {
             for (script_name, bytes) in pending.scripts {
-                existing.scripts.insert(script_name, bytes);
+                existing.insert_authored(script_name, bytes);
             }
         } else {
             world.add_component(entity, pending);

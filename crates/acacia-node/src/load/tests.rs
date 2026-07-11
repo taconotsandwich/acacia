@@ -1078,6 +1078,8 @@ fn instantiate_remaps_node_ref_to_freshly_spawned_sibling() {
             name: "TargetNode".to_owned(),
         }],
         dynamic_fields: Vec::new(),
+        default_blob: vec![0; 16],
+        dynamic_defaults: Vec::new(),
     };
     let type_id = entry.type_id;
     let mut field_map = FieldMapResource::from_entries(vec![entry]);
@@ -1174,6 +1176,8 @@ fn instantiate_leaves_external_node_ref_untouched() {
             name: "TargetNode".to_owned(),
         }],
         dynamic_fields: Vec::new(),
+        default_blob: vec![0; 16],
+        dynamic_defaults: Vec::new(),
     };
     let type_id = entry.type_id;
     let mut field_map = FieldMapResource::from_entries(vec![entry]);
@@ -1252,6 +1256,8 @@ fn instantiate_remaps_node_ref_collection_elements() {
             value_tag: 0,
             name: "Targets".to_owned(),
         }],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
     };
     let type_id = entry.type_id;
     let mut field_map = FieldMapResource::from_entries(vec![entry]);

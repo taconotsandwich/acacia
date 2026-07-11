@@ -213,7 +213,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         Assert.Equal((byte)'F', bytes[3]);
 
         var version = BitConverter.ToUInt16(bytes, 4);
-        Assert.Equal((ushort)2, version);
+        Assert.Equal((ushort)3, version);
 
         var entryCount = BitConverter.ToUInt16(bytes, 6);
         Assert.Equal((ushort)5, entryCount); // SimpleScript + AllTypesScript + EnumScript + DynamicScript + AssetRefScript
@@ -284,6 +284,9 @@ public class ScannerTests : IClassFixture<ScannerFixture>
                 offset += 2;
                 offset += nameLen;
             }
+
+            var defaultsLength = BitConverter.ToUInt32(bytes, offset);
+            offset += 4 + checked((int)defaultsLength);
         }
 
         Assert.True(expectedIds.SetEquals(foundIds),
@@ -333,10 +336,15 @@ public class ScannerTests : IClassFixture<ScannerFixture>
                 if (typeId == targetId)
                     dynamicFields.Add((name, kind, elementTag, keyTag, valueTag));
             }
+
+            var defaultsLength = BitConverter.ToUInt32(bytes, offset);
+            offset += 4 + checked((int)defaultsLength);
         }
 
         Assert.Contains(dynamicFields, f => f == ("Label", 0, 0, 0, 13));
+        Assert.Contains(dynamicFields, f => f == ("NullLabel", 0, 0, 0, 13));
         Assert.Contains(dynamicFields, f => f == ("Scores", 2, 1, 0, 0));
+        Assert.Contains(dynamicFields, f => f == ("NullScores", 2, 1, 0, 0));
     }
 
     [Fact]
@@ -386,10 +394,36 @@ public class ScannerTests : IClassFixture<ScannerFixture>
                 offset += 2;
                 offset += nameLen;
             }
+
+            var defaultsLength = BitConverter.ToUInt32(bytes, offset);
+            offset += 4 + checked((int)defaultsLength);
         }
 
         Assert.Contains(fields, f => f == ("_node_asset", 17, 0));
         Assert.Equal((ushort)0, dynamicCountForTarget);
+    }
+
+    [Fact]
+    public void BinaryOutput_Carries_Fixed_And_Dynamic_Declaration_Defaults()
+    {
+        var bytes = File.ReadAllBytes(_f.BinFile);
+        var defaults = ReadDefaultsByTypeId(
+            bytes,
+            XxHash64.HashToUInt64(
+                Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.SimpleScript")));
+
+        Assert.Equal(12.5, defaults.GetProperty("Speed").GetDouble());
+        Assert.Equal(42, defaults.GetProperty("Health").GetInt32());
+
+        defaults = ReadDefaultsByTypeId(
+            bytes,
+            XxHash64.HashToUInt64(
+                Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.DynamicScript")));
+
+        Assert.Equal("", defaults.GetProperty("Label").GetString());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, defaults.GetProperty("NullLabel").ValueKind);
+        Assert.Equal(new[] { 3, 5 }, defaults.GetProperty("Scores").EnumerateArray().Select(v => v.GetInt32()));
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, defaults.GetProperty("NullScores").ValueKind);
     }
 
     [Fact]
@@ -521,6 +555,47 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         // "acacia://descriptor/Node") = 26019c5c-09cf-5fd7-9eb5-0778d487afc3.
         Assert.Equal("26019c5c-09cf-5fd7-9eb5-0778d487afc3",
             assetType.GetProperty("id").GetString());
+    }
+
+    private static System.Text.Json.JsonElement ReadDefaultsByTypeId(byte[] bytes, ulong targetId)
+    {
+        var offset = 8;
+        var entryCount = BitConverter.ToUInt16(bytes, 6);
+        for (var i = 0; i < entryCount; i++)
+        {
+            var typeId = BitConverter.ToUInt64(bytes, offset);
+            offset += 16;
+
+            var fieldCount = BitConverter.ToUInt16(bytes, offset);
+            offset += 2;
+            for (var f = 0; f < fieldCount; f++)
+            {
+                offset += 3;
+                var nameLength = BitConverter.ToUInt16(bytes, offset);
+                offset += 2 + nameLength;
+            }
+
+            var dynamicCount = BitConverter.ToUInt16(bytes, offset);
+            offset += 2;
+            for (var f = 0; f < dynamicCount; f++)
+            {
+                offset += 4;
+                var nameLength = BitConverter.ToUInt16(bytes, offset);
+                offset += 2 + nameLength;
+            }
+
+            var defaultsLength = checked((int)BitConverter.ToUInt32(bytes, offset));
+            offset += 4;
+            if (typeId == targetId)
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(
+                    new ReadOnlyMemory<byte>(bytes, offset, defaultsLength));
+                return doc.RootElement.Clone();
+            }
+            offset += defaultsLength;
+        }
+
+        throw new InvalidOperationException($"No field-map entry found for type ID {targetId}.");
     }
 
     private static System.Text.Json.JsonElement FindDataType(

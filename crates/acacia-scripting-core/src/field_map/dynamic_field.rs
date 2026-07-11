@@ -180,8 +180,12 @@ fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Opti
             out.extend_from_slice(&v.to_le_bytes());
         }
         DYNAMIC_TAG_CHAR => {
-            let ch = value.as_str()?.chars().next()?;
-            let v = u16::try_from(ch as u32).ok()?;
+            let v = if let Some(value) = value.as_integer() {
+                u16::try_from(value).ok()?
+            } else {
+                let ch = value.as_str()?.chars().next()?;
+                u16::try_from(ch as u32).ok()?
+            };
             out.extend_from_slice(&v.to_le_bytes());
         }
         // Asset refs and node/component refs are a 16-byte UUID, all-zero for an

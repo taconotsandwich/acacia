@@ -753,7 +753,7 @@ fn load_parsed(
                 let Some(script_table) = value.as_table() else {
                     match toml::to_string(value) {
                         Ok(s) => {
-                            pending.scripts.insert(script_name.clone(), s.into_bytes());
+                            pending.insert_authored(script_name.clone(), s.into_bytes());
                         }
                         Err(e) => {
                             warnings.push(format!(
@@ -769,7 +769,7 @@ fn load_parsed(
                 }
                 match toml::to_string(&script_fields_without_metadata(script_table)) {
                     Ok(s) => {
-                        pending.scripts.insert(script_name.clone(), s.into_bytes());
+                        pending.insert_authored(script_name.clone(), s.into_bytes());
                     }
                     Err(e) => {
                         warnings.push(format!(
@@ -1177,7 +1177,7 @@ fn instantiate_node_file_internal(
                     remap_node_ref_fields(world, script_name, &mut value, &authoring_to_new);
                     match toml::to_string(&value) {
                         Ok(s) => {
-                            pending.scripts.insert(script_name.clone(), s.into_bytes());
+                            pending.insert_authored(script_name.clone(), s.into_bytes());
                         }
                         Err(e) => {
                             warnings.push(format!(
@@ -1195,7 +1195,7 @@ fn instantiate_node_file_internal(
                 remap_node_ref_fields(world, script_name, &mut value, &authoring_to_new);
                 match toml::to_string(&value) {
                     Ok(s) => {
-                        pending.scripts.insert(script_name.clone(), s.into_bytes());
+                        pending.insert_authored(script_name.clone(), s.into_bytes());
                     }
                     Err(e) => {
                         warnings.push(format!(

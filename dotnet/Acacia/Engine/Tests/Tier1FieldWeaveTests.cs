@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using Acacia.Engine;
+using Acacia.Engine.Cinemachine;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -158,6 +159,22 @@ public class Tier1FieldWeaveTests
                 Assert.Equal(offset, woven.Offset);
             }
         }
+    }
+
+    [Fact]
+    public void Engine_manifest_preserves_virtual_camera_declaration_defaults()
+    {
+        using var document = JsonDocument.Parse(ReadManifestJson());
+        Assert.Equal(2, document.RootElement.GetProperty("schemaVersion").GetInt32());
+        var camera = document.RootElement.GetProperty("types").EnumerateArray()
+            .Single(type => type.GetProperty("fullName").GetString() == typeof(VirtualCamera3D).FullName);
+        var fields = camera.GetProperty("fixedFields").EnumerateArray()
+            .ToDictionary(field => field.GetProperty("name").GetString()!);
+
+        Assert.True(fields[nameof(VirtualCamera3D.FieldOfView)].GetProperty("hasInitializer").GetBoolean());
+        Assert.Equal(60f, fields[nameof(VirtualCamera3D.FieldOfView)].GetProperty("defaultValue").GetSingle());
+        Assert.Equal(0.1f, fields[nameof(VirtualCamera3D.NearClip)].GetProperty("defaultValue").GetSingle());
+        Assert.Equal(1000f, fields[nameof(VirtualCamera3D.FarClip)].GetProperty("defaultValue").GetSingle());
     }
 
     // ------------------------------------------------------------------

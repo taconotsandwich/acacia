@@ -6,7 +6,9 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::field_map::FieldMapResource;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields, PendingScriptFields};
+use acacia_scripting_core::{
+    DynamicFieldValue, DynamicScriptFields, PendingScriptFieldOrigin, PendingScriptFields,
+};
 use acacia_scripting_core::{FfiScriptTypeId, StatusCode};
 
 pub(super) fn align_up(value: usize, align: usize) -> Option<usize> {
@@ -156,124 +158,176 @@ pub extern "C" fn acacia_script_register_field_blob(
 ///
 /// If the entity has pending script field data (from scene load) and a
 /// `FieldMapResource` is available, converts the TOML field values into a
-/// blob. Otherwise returns a zeroed blob.
+/// blob. Otherwise returns the declaration-default blob.
 pub(super) fn resolve_pending_blob(
     world: &mut acacia_ecs::World,
     entity: acacia_core::Entity,
     script_type_id: ScriptTypeId,
     blob_size: usize,
-) -> Vec<u8> {
-    // Look up the script type name from ScriptTypeMap.
-    let type_name = world
-        .get_resource::<ScriptTypeMap>()
-        .and_then(|stm| stm.type_name(script_type_id).map(|s| s.to_owned()));
-
-    let type_name = match type_name {
-        Some(n) => n,
-        None => return vec![0u8; blob_size],
-    };
-
-    // Check if entity has PendingScriptFields with data for this script type.
-    let blob = pending_script_blob(world, entity, &type_name);
-
-    let blob = match blob {
-        Some(b) => b,
-        None => return vec![0u8; blob_size],
-    };
-
-    // If the stored blob is already the right size, use it directly.
-    if blob.len() == blob_size {
-        return blob;
-    }
-
-    // Otherwise try to interpret as TOML text and convert to blob.
-    let toml_str = match String::from_utf8(blob) {
-        Ok(s) => s,
-        Err(_) => return vec![0u8; blob_size],
-    };
-
-    // Look up field entries from FieldMapResource.
-    let field_entries = world
+) -> Result<Vec<u8>, StatusCode> {
+    let Some(entry) = world
         .get_resource::<FieldMapResource>()
-        .and_then(|fmr| fmr.get_by_name(&type_name))
-        .map(|entry| entry.fields.clone());
+        .and_then(|fmr| fmr.get_by_id(script_type_id.0))
+    else {
+        set_last_error("registered script field blob has no field-map entry");
+        return Err(StatusCode::InternalError);
+    };
+    if entry.blob_size as usize != blob_size || entry.default_blob.len() != blob_size {
+        set_last_error("script field-map default blob does not match the registered blob layout");
+        return Err(StatusCode::InternalError);
+    }
+    let field_entries = entry.fields.clone();
+    let mut resolved = entry.default_blob.clone();
 
-    let field_entries = match field_entries {
-        Some(f) => f,
-        None => return vec![0u8; blob_size],
+    let Some(type_name) = world
+        .get_resource::<ScriptTypeMap>()
+        .and_then(|stm| stm.type_name(script_type_id).map(|s| s.to_owned()))
+    else {
+        return Ok(resolved);
     };
 
-    // Parse TOML and convert to blob.
-    match toml::from_str::<toml::Table>(&toml_str) {
-        Ok(table) => {
-            acacia_scripting_core::field_map::toml_to_blob(&table, &field_entries, blob_size)
+    let Some((blob, origin)) = pending_script_payload(world, entity, &type_name) else {
+        return Ok(resolved);
+    };
+
+    if origin == PendingScriptFieldOrigin::MaterializedBlob {
+        if blob.len() != blob_size {
+            set_last_error(
+                "materialized script field blob size does not match the registered layout",
+            );
+            return Err(StatusCode::InternalError);
         }
-        Err(_) => vec![0u8; blob_size],
+        return Ok(blob);
     }
+
+    let toml_str = String::from_utf8(blob).map_err(|_| {
+        set_last_error("authored script fields are not valid UTF-8 TOML");
+        StatusCode::InvalidArgument
+    })?;
+    let table = toml::from_str::<toml::Table>(&toml_str).map_err(|_| {
+        set_last_error("authored script fields contain invalid TOML");
+        StatusCode::InvalidArgument
+    })?;
+    acacia_scripting_core::field_map::try_apply_toml_to_blob(&table, &field_entries, &mut resolved)
+        .map_err(|error| {
+            set_last_error(&error);
+            StatusCode::InvalidArgument
+        })?;
+    Ok(resolved)
 }
 
+fn pending_script_payload(
+    world: &acacia_ecs::World,
+    entity: acacia_core::Entity,
+    type_name: &str,
+) -> Option<(Vec<u8>, PendingScriptFieldOrigin)> {
+    let pending = world.get_component::<PendingScriptFields>(entity)?;
+    if let Some(blob) = pending.scripts.get(type_name) {
+        return Some((blob.clone(), pending.origin(type_name)?));
+    }
+    let simple_name = type_name.rsplit('.').next()?;
+    Some((
+        pending.scripts.get(simple_name)?.clone(),
+        pending.origin(simple_name)?,
+    ))
+}
+
+#[cfg(test)]
 pub(super) fn pending_script_blob(
     world: &acacia_ecs::World,
     entity: acacia_core::Entity,
     type_name: &str,
 ) -> Option<Vec<u8>> {
-    let pending = world.get_component::<PendingScriptFields>(entity)?;
-    if let Some(blob) = pending.scripts.get(type_name) {
-        return Some(blob.clone());
-    }
-    let simple_name = type_name.rsplit('.').next()?;
-    pending.scripts.get(simple_name).cloned()
+    pending_script_payload(world, entity, type_name).map(|(blob, _)| blob)
 }
 
-pub(super) fn hydrate_pending_dynamic_fields(
-    world: &mut acacia_ecs::World,
+pub(super) struct ResolvedDynamicFields {
+    defaults: Vec<(String, Vec<u8>)>,
+    overlays: Vec<(String, Vec<u8>)>,
+}
+
+pub(super) fn resolve_pending_dynamic_fields(
+    world: &acacia_ecs::World,
     entity: acacia_core::Entity,
     script_type_id: ScriptTypeId,
-) {
+) -> Result<ResolvedDynamicFields, StatusCode> {
     let Some(type_name) = world
         .get_resource::<ScriptTypeMap>()
         .and_then(|stm| stm.type_name(script_type_id).map(str::to_owned))
     else {
-        return;
+        set_last_error("registered script type has no name");
+        return Err(StatusCode::InternalError);
     };
 
-    let Some(toml_bytes) = pending_script_blob(world, entity, &type_name) else {
-        return;
-    };
-
-    let Ok(toml_str) = String::from_utf8(toml_bytes) else {
-        return;
-    };
-    let Ok(table) = toml::from_str::<toml::Table>(&toml_str) else {
-        return;
-    };
-
-    let dynamic_entries = world
+    let (dynamic_entries, dynamic_defaults) = world
         .get_resource::<FieldMapResource>()
-        .and_then(|fmr| fmr.get_by_name(&type_name))
-        .map(|entry| entry.dynamic_fields.clone())
+        .and_then(|fmr| fmr.get_by_id(script_type_id.0))
+        .map(|entry| (entry.dynamic_fields.clone(), entry.dynamic_defaults.clone()))
         .unwrap_or_default();
 
     if dynamic_entries.is_empty() {
-        return;
+        return Ok(ResolvedDynamicFields {
+            defaults: Vec::new(),
+            overlays: Vec::new(),
+        });
     }
 
+    let pending_table = match pending_script_payload(world, entity, &type_name) {
+        Some((_, PendingScriptFieldOrigin::MaterializedBlob)) | None => None,
+        Some((toml_bytes, PendingScriptFieldOrigin::AuthoredToml)) => {
+            let toml_str = String::from_utf8(toml_bytes).map_err(|_| {
+                set_last_error("authored script fields are not valid UTF-8 TOML");
+                StatusCode::InvalidArgument
+            })?;
+            Some(toml::from_str::<toml::Table>(&toml_str).map_err(|_| {
+                set_last_error("authored script fields contain invalid TOML");
+                StatusCode::InvalidArgument
+            })?)
+        }
+    };
+
+    let mut overlays = Vec::new();
+    if let Some(table) = pending_table {
+        for entry in &dynamic_entries {
+            let Some(value) = table.get(&entry.name) else {
+                continue;
+            };
+            let bytes = acacia_scripting_core::field_map::dynamic_toml_to_binary(value, entry)
+                .ok_or_else(|| {
+                    set_last_error("authored dynamic script field has an invalid value");
+                    StatusCode::InvalidArgument
+                })?;
+            overlays.push((entry.name.clone(), bytes));
+        }
+    }
+
+    Ok(ResolvedDynamicFields {
+        defaults: dynamic_defaults
+            .into_iter()
+            .map(|default| (default.name, default.bytes))
+            .collect(),
+        overlays,
+    })
+}
+
+pub(super) fn hydrate_resolved_dynamic_fields(
+    world: &mut acacia_ecs::World,
+    entity: acacia_core::Entity,
+    script_type_id: ScriptTypeId,
+    resolved: ResolvedDynamicFields,
+) {
     ensure_dynamic_script_fields(world, entity);
     let Some(fields) = world.get_component_mut::<DynamicScriptFields>(entity) else {
         return;
     };
 
-    for entry in dynamic_entries {
-        let Some(value) = table.get(&entry.name) else {
-            continue;
-        };
-        if let Some(bytes) = acacia_scripting_core::field_map::dynamic_toml_to_binary(value, &entry)
-        {
-            fields.set(
-                script_type_id.0,
-                entry.name,
-                DynamicFieldValue::binary(bytes),
-            );
+    for (name, bytes) in resolved.defaults {
+        if fields.get(script_type_id.0, &name).is_none() {
+            fields.set(script_type_id.0, name, DynamicFieldValue::binary(bytes));
         }
+    }
+
+    for (name, bytes) in resolved.overlays {
+        fields.set(script_type_id.0, name, DynamicFieldValue::binary(bytes));
     }
 }

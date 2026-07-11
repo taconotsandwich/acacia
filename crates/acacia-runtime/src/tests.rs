@@ -745,6 +745,8 @@ fn attach_pending_managed_scripts_syncs_authored_field_blob() {
                 name: "MusicLoop".to_string(),
             }],
             dynamic_fields: Vec::new(),
+            default_blob: vec![0; 16],
+            dynamic_defaults: Vec::new(),
         },
     ]);
     field_map.register_name(SCRIPT_NAME.to_string(), type_id.0);

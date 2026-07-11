@@ -10,8 +10,9 @@ use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::field_map::{
-    dynamic_binary_to_toml, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
-    FieldMapResource, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, VERSION,
+    dynamic_binary_to_toml, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
+    FieldBlobEntry, FieldEntry, FieldMapResource, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_I32,
+    DYNAMIC_TAG_STRING, VERSION,
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
@@ -84,6 +85,9 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
             data.extend_from_slice(name_bytes);
         }
+
+        data.extend_from_slice(&2u32.to_le_bytes());
+        data.extend_from_slice(b"{}");
     }
 
     data
@@ -117,6 +121,18 @@ fn call_field_map_load(path: &PathBuf) -> StatusCode {
 fn field_map_layout(user_field_size: usize, requested_alignment: usize) -> (usize, usize) {
     let total_blob_size = align_up(user_field_size, requested_alignment).unwrap();
     (requested_alignment, total_blob_size)
+}
+
+fn empty_blob_field_map(blob_size: u32, blob_alignment: u32) -> FieldMapResource {
+    FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size,
+        blob_alignment,
+        fields: Vec::new(),
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; blob_size as usize],
+        dynamic_defaults: Vec::new(),
+    }])
 }
 
 #[test]
@@ -210,6 +226,8 @@ fn field_map_load_before_register_uses_layout_and_name_lookup() {
         blob_alignment: 16,
         fields: Vec::new(),
         dynamic_fields: Vec::new(),
+        default_blob: vec![0; 12],
+        dynamic_defaults: Vec::new(),
     };
     let path = write_field_map(std::slice::from_ref(&entry));
     let status = call_field_map_load(&path);
@@ -256,6 +274,8 @@ fn field_map_load_after_register_updates_layout() {
         blob_alignment: 32,
         fields: Vec::new(),
         dynamic_fields: Vec::new(),
+        default_blob: vec![0; 7],
+        dynamic_defaults: Vec::new(),
     };
     let path = write_field_map(std::slice::from_ref(&entry));
     let status = call_field_map_load(&path);
@@ -845,6 +865,8 @@ fn attach_syncs_ecs_blob_before_awake() {
             name: "speed".to_string(),
         }],
         dynamic_fields: Vec::new(),
+        default_blob: vec![0; 4],
+        dynamic_defaults: Vec::new(),
     }]));
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -901,12 +923,19 @@ fn attach_hydrates_pending_dynamic_fields() {
         value_tag: DYNAMIC_TAG_STRING,
         name: "label".to_string(),
     };
+    let mut label_default = 7i32.to_le_bytes().to_vec();
+    label_default.extend_from_slice(b"Default");
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![label_field.clone()],
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "label".to_string(),
+            bytes: label_default,
+        }],
     }]));
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -932,6 +961,522 @@ fn attach_hydrates_pending_dynamic_fields() {
     assert_eq!(
         dynamic_binary_to_toml(&value.bytes, &label_field),
         Some(toml::Value::String("Spawned".to_string()))
+    );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_seeds_fixed_defaults_before_partial_toml_overlay() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let mut default_blob = Vec::new();
+    default_blob.extend_from_slice(&12.5f32.to_le_bytes());
+    default_blob.extend_from_slice(&42i32.to_le_bytes());
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 8,
+        blob_alignment: 4,
+        fields: vec![
+            FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "speed".to_string(),
+            },
+            FieldEntry {
+                type_tag: 1,
+                ecs_offset: 4,
+                name: "health".to_string(),
+            },
+        ],
+        dynamic_fields: Vec::new(),
+        default_blob,
+        dynamic_defaults: Vec::new(),
+    }]));
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    let mut pending = PendingScriptFields::default();
+    pending
+        .scripts
+        .insert("TestScript".to_string(), b"health = 7\n".to_vec());
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    world.add_component(acacia_core::Entity::from(entity), pending);
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let tid = ScriptTypeId::from(TYPE_ID);
+    let blob_id = world
+        .resource::<ScriptTypeMap>()
+        .field_blob_component_id(tid)
+        .expect("field blob registered");
+    let mut blob = [0u8; 8];
+    let copied = unsafe {
+        world.get_component_bytes_by_id(
+            acacia_core::Entity::from(entity),
+            blob_id,
+            blob.as_mut_ptr(),
+            blob.len(),
+        )
+    };
+    assert_eq!(copied, Some(blob.len()));
+    assert_eq!(f32::from_le_bytes(blob[0..4].try_into().unwrap()), 12.5);
+    assert_eq!(i32::from_le_bytes(blob[4..8].try_into().unwrap()), 7);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_parses_authored_toml_even_when_its_length_matches_blob_size() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 12,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "speed".to_string(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 12],
+        dynamic_defaults: Vec::new(),
+    }]));
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let authored = b"speed = 3.5\n".to_vec();
+    assert_eq!(authored.len(), 12);
+    let entity = acacia_entity_create();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored("TestScript".to_string(), authored);
+    PendingScriptFields::register(&mut world);
+    world.add_component(acacia_core::Entity::from(entity), pending);
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let blob_id = world
+        .resource::<ScriptTypeMap>()
+        .field_blob_component_id(ScriptTypeId::from(TYPE_ID))
+        .expect("field blob registered");
+    let mut blob = [0u8; 12];
+    let copied = unsafe {
+        world.get_component_bytes_by_id(
+            acacia_core::Entity::from(entity),
+            blob_id,
+            blob.as_mut_ptr(),
+            blob.len(),
+        )
+    };
+    assert_eq!(copied, Some(blob.len()));
+    assert_eq!(f32::from_le_bytes(blob[0..4].try_into().unwrap()), 3.5);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_uses_explicit_materialized_blob_origin_verbatim() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "speed".to_string(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: 12.5f32.to_le_bytes().to_vec(),
+        dynamic_defaults: Vec::new(),
+    }]));
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_materialized("TestScript".to_string(), 3.5f32.to_le_bytes().to_vec());
+    PendingScriptFields::register(&mut world);
+    world.add_component(acacia_core::Entity::from(entity), pending);
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let blob_id = world
+        .resource::<ScriptTypeMap>()
+        .field_blob_component_id(ScriptTypeId::from(TYPE_ID))
+        .expect("field blob registered");
+    let mut blob = [0u8; 4];
+    let copied = unsafe {
+        world.get_component_bytes_by_id(
+            acacia_core::Entity::from(entity),
+            blob_id,
+            blob.as_mut_ptr(),
+            blob.len(),
+        )
+    };
+    assert_eq!(copied, Some(blob.len()));
+    assert_eq!(f32::from_le_bytes(blob), 3.5);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn failed_materialized_attach_is_atomic_and_retry_succeeds() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "speed".to_string(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: 12.5f32.to_le_bytes().to_vec(),
+        dynamic_defaults: Vec::new(),
+    }]));
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    let entity_id = acacia_core::Entity::from(entity);
+    let mut pending = PendingScriptFields::default();
+    pending.insert_materialized("TestScript".to_string(), vec![1, 2]);
+    PendingScriptFields::register(&mut world);
+    world.add_component(entity_id, pending);
+
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::InternalError
+    );
+    let map = world.resource::<ScriptTypeMap>();
+    let script_id = map
+        .component_id(ScriptTypeId::from(TYPE_ID))
+        .expect("script component registered");
+    let blob_id = map
+        .field_blob_component_id(ScriptTypeId::from(TYPE_ID))
+        .expect("blob component registered");
+    assert!(!world.has_component_by_id(entity_id, script_id));
+    assert!(!world.has_component_by_id(entity_id, blob_id));
+    assert!(world
+        .get_component::<DynamicScriptFields>(entity_id)
+        .is_none());
+
+    world
+        .get_component_mut::<PendingScriptFields>(entity_id)
+        .expect("pending fields retained after failed attach")
+        .insert_materialized("TestScript".to_string(), 3.5f32.to_le_bytes().to_vec());
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    assert!(world.has_component_by_id(entity_id, script_id));
+    assert!(world.has_component_by_id(entity_id, blob_id));
+
+    clear_world_ptr();
+}
+
+#[test]
+fn invalid_authored_fixed_fields_fail_atomically_and_can_be_retried() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 1,
+            ecs_offset: 0,
+            name: "count".to_string(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: 42i32.to_le_bytes().to_vec(),
+        dynamic_defaults: Vec::new(),
+    }]));
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    PendingScriptFields::register(&mut world);
+
+    let map = world.resource::<ScriptTypeMap>();
+    let script_id = map
+        .component_id(ScriptTypeId::from(TYPE_ID))
+        .expect("script component registered");
+    let blob_id = map
+        .field_blob_component_id(ScriptTypeId::from(TYPE_ID))
+        .expect("blob component registered");
+
+    let invalid_payloads = [
+        vec![0xff],
+        b"count = [".to_vec(),
+        b"count = 2147483648\n".to_vec(),
+        b"count = \"oops\"\n".to_vec(),
+    ];
+    let mut retry_entity = None;
+    for payload in invalid_payloads {
+        let entity = acacia_entity_create();
+        let entity_id = acacia_core::Entity::from(entity);
+        let mut pending = PendingScriptFields::default();
+        pending.insert_authored("TestScript".to_string(), payload);
+        world.add_component(entity_id, pending);
+
+        assert_eq!(
+            acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+            StatusCode::InvalidArgument
+        );
+        assert!(!world.has_component_by_id(entity_id, script_id));
+        assert!(!world.has_component_by_id(entity_id, blob_id));
+        retry_entity = Some((entity, entity_id));
+    }
+
+    let (entity, entity_id) = retry_entity.expect("invalid fixture entity");
+    world
+        .get_component_mut::<PendingScriptFields>(entity_id)
+        .expect("pending fields retained after failed attach")
+        .insert_authored("TestScript".to_string(), b"count = 7\n".to_vec());
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    let mut blob = [0u8; 4];
+    let copied = unsafe {
+        world.get_component_bytes_by_id(entity_id, blob_id, blob.as_mut_ptr(), blob.len())
+    };
+    assert_eq!(copied, Some(blob.len()));
+    assert_eq!(i32::from_le_bytes(blob), 7);
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_rejects_registered_blob_without_field_map_entry() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    assert_eq!(
+        acacia_script_register_field_blob(TYPE_ID, 4, 4),
+        StatusCode::Ok
+    );
+
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::InternalError
+    );
+    let script_id = world
+        .resource::<ScriptTypeMap>()
+        .component_id(ScriptTypeId::from(TYPE_ID))
+        .expect("script component registered");
+    assert!(!world.has_component_by_id(acacia_core::Entity::from(entity), script_id));
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_rejects_field_map_default_blob_layout_mismatch() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "speed".to_string(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    }]));
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::InternalError
+    );
+    let script_id = world
+        .resource::<ScriptTypeMap>()
+        .component_id(ScriptTypeId::from(TYPE_ID))
+        .expect("script component registered");
+    assert!(!world.has_component_by_id(acacia_core::Entity::from(entity), script_id));
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_seeds_dynamic_defaults_with_null_distinct_from_empty() {
+    let mut world = setup_world();
+    set_world_ptr(&mut world as *mut World);
+
+    let string_field = |name: &str| DynamicFieldEntry {
+        kind: DynamicFieldKind::Scalar,
+        element_tag: 0,
+        key_tag: 0,
+        value_tag: DYNAMIC_TAG_STRING,
+        name: name.to_string(),
+    };
+    let list_field = |name: &str| DynamicFieldEntry {
+        kind: DynamicFieldKind::List,
+        element_tag: DYNAMIC_TAG_I32,
+        key_tag: 0,
+        value_tag: 0,
+        name: name.to_string(),
+    };
+    let dynamic_fields = vec![
+        string_field("Label"),
+        string_field("OptionalLabel"),
+        list_field("Scores"),
+        list_field("OptionalScores"),
+    ];
+    let mut scores = 2i32.to_le_bytes().to_vec();
+    scores.extend_from_slice(&3i32.to_le_bytes());
+    scores.extend_from_slice(&5i32.to_le_bytes());
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: dynamic_fields.clone(),
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![
+            DynamicFieldDefault {
+                name: "Label".to_string(),
+                bytes: 0i32.to_le_bytes().to_vec(),
+            },
+            DynamicFieldDefault {
+                name: "OptionalLabel".to_string(),
+                bytes: (-1i32).to_le_bytes().to_vec(),
+            },
+            DynamicFieldDefault {
+                name: "Scores".to_string(),
+                bytes: scores,
+            },
+            DynamicFieldDefault {
+                name: "OptionalScores".to_string(),
+                bytes: (-1i32).to_le_bytes().to_vec(),
+            },
+        ],
+    }]));
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    let mut pending = PendingScriptFields::default();
+    pending
+        .scripts
+        .insert("TestScript".to_string(), b"Label = \"Override\"\n".to_vec());
+    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    world.add_component(acacia_core::Entity::from(entity), pending);
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let fields = world
+        .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
+        .expect("dynamic fields attached");
+    let read = |name: &str| {
+        fields
+            .get(TYPE_ID.0, name)
+            .expect("declaration default seeded")
+            .bytes
+            .clone()
+    };
+    assert_eq!(
+        dynamic_binary_to_toml(&read("Label"), &dynamic_fields[0]),
+        Some(toml::Value::String("Override".to_string()))
+    );
+    assert_eq!(read("OptionalLabel"), (-1i32).to_le_bytes());
+    assert_eq!(
+        dynamic_binary_to_toml(&read("Scores"), &dynamic_fields[2]),
+        Some(toml::Value::Array(vec![
+            toml::Value::Integer(3),
+            toml::Value::Integer(5),
+        ]))
+    );
+    assert_eq!(read("OptionalScores"), (-1i32).to_le_bytes());
+
+    clear_world_ptr();
+}
+
+#[test]
+fn attach_sync_seeds_fixed_default_without_seeding_unwoven_dynamic_fields() {
+    CALLBACK_ORDER.with(|order| order.borrow_mut().clear());
+    let mut world = setup_world();
+    world.resource_mut::<ScriptDispatcher>().on_sync_from_ecs = Some(mock_sync_from);
+    set_world_ptr(&mut world as *mut World);
+
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "speed".to_string(),
+        }],
+        dynamic_fields: vec![
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Dictionary,
+                element_tag: 0,
+                key_tag: DYNAMIC_TAG_STRING,
+                value_tag: DYNAMIC_TAG_I32,
+                name: "Lookup".to_string(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Scalar,
+                element_tag: 0,
+                key_tag: 0,
+                value_tag: DYNAMIC_TAG_CHAR,
+                name: "Letter".to_string(),
+            },
+        ],
+        default_blob: 12.5f32.to_le_bytes().to_vec(),
+        dynamic_defaults: Vec::new(),
+    }]));
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+    CALLBACK_ORDER.with(|order| assert_eq!(order.borrow().as_slice(), ["sync_from"]));
+
+    let tid = ScriptTypeId::from(TYPE_ID);
+    let blob_id = world
+        .resource::<ScriptTypeMap>()
+        .field_blob_component_id(tid)
+        .expect("fixed field blob registered");
+    let mut blob = [0u8; 4];
+    let copied = unsafe {
+        world.get_component_bytes_by_id(
+            acacia_core::Entity::from(entity),
+            blob_id,
+            blob.as_mut_ptr(),
+            blob.len(),
+        )
+    };
+    assert_eq!(copied, Some(blob.len()));
+    assert_eq!(f32::from_le_bytes(blob), 12.5);
+
+    let dynamic = world
+        .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
+        .expect("dynamic field storage attached");
+    assert!(
+        dynamic.get(TYPE_ID.0, "Lookup").is_none(),
+        "unwoven dictionary stays absent so sync-from-ECS preserves its managed constructor value"
+    );
+    assert!(
+        dynamic.get(TYPE_ID.0, "Letter").is_none(),
+        "unwoven scalar stays absent so sync-from-ECS preserves its managed constructor value"
     );
 
     clear_world_ptr();
@@ -1423,6 +1968,8 @@ fn speed_field_map() -> FieldMapResource {
             name: "speed".to_string(),
         }],
         dynamic_fields: Vec::new(),
+        default_blob: 12.5f32.to_le_bytes().to_vec(),
+        dynamic_defaults: Vec::new(),
     }])
 }
 
@@ -1512,6 +2059,28 @@ fn clone_neutralizes_slot_and_stages_pending_fields() {
         .expect("pending entry for the cloned script");
     assert_eq!(blob.len(), 4, "raw fixed-field blob is staged verbatim");
     assert_eq!(f32::from_le_bytes(blob[..].try_into().unwrap()), 3.5);
+
+    assert_eq!(
+        acacia_script_attach(FfiEntity::from(clone), TYPE_ID, FfiGCHandle(0xCAFE)),
+        StatusCode::Ok
+    );
+    let (_, blob_cid) = script_component_ids(&world);
+    let blob_cid = blob_cid.expect("field blob registered");
+    let mut attached_blob = [0u8; 4];
+    let copied = unsafe {
+        world.get_component_bytes_by_id(
+            clone,
+            blob_cid,
+            attached_blob.as_mut_ptr(),
+            attached_blob.len(),
+        )
+    };
+    assert_eq!(copied, Some(attached_blob.len()));
+    assert_eq!(
+        f32::from_le_bytes(attached_blob),
+        3.5,
+        "reattaching a clone preserves its exact blob instead of reapplying defaults"
+    );
 
     clear_world_ptr();
 }
@@ -1830,12 +2399,19 @@ fn clone_deep_copies_dynamic_script_fields() {
         value_tag: DYNAMIC_TAG_STRING,
         name: "label".to_string(),
     };
+    let mut label_default = 7i32.to_le_bytes().to_vec();
+    label_default.extend_from_slice(b"Default");
     world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
         type_id: TYPE_ID.0,
         blob_size: 0,
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![label_field.clone()],
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "label".to_string(),
+            bytes: label_default,
+        }],
     }]));
     crate::systems::install_script_clone_observer(&mut world);
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -1870,6 +2446,18 @@ fn clone_deep_copies_dynamic_script_fields() {
         dynamic_binary_to_toml(&clone_value, &label_field),
         Some(toml::Value::String("Spawned".to_string()))
     );
+
+    assert_eq!(
+        acacia_script_attach(FfiEntity::from(clone), TYPE_ID, FfiGCHandle(0xCAFE)),
+        StatusCode::Ok
+    );
+    let attached_clone_value = world
+        .get_component::<DynamicScriptFields>(clone)
+        .and_then(|fields| fields.get(TYPE_ID.0, "label"))
+        .expect("clone keeps its dynamic value through reattach")
+        .bytes
+        .clone();
+    assert_eq!(attached_clone_value, clone_value);
 
     // Mutating the source's dynamic fields must not touch the clone's copy.
     world
@@ -2159,11 +2747,8 @@ fn get_blob_ptr_success_returns_pointer_len_and_epoch() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
+    world.insert_resource(empty_blob_field_map(8, 8));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
-    assert_eq!(
-        acacia_script_register_field_blob(TYPE_ID, 8, 8),
-        StatusCode::Ok
-    );
     let entity = acacia_entity_create();
     assert_eq!(
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
@@ -2224,11 +2809,8 @@ fn get_blob_ptr_dead_entity_returns_entity_dead() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
+    world.insert_resource(empty_blob_field_map(8, 8));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
-    assert_eq!(
-        acacia_script_register_field_blob(TYPE_ID, 8, 8),
-        StatusCode::Ok
-    );
     let entity = acacia_entity_create();
     assert_eq!(
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
@@ -2321,11 +2903,8 @@ fn blob_ptr_and_epoch_are_stable_across_a_deferred_window() {
     let mut world = setup_world();
     set_world_ptr(&mut world as *mut World);
 
+    world.insert_resource(empty_blob_field_map(8, 8));
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
-    assert_eq!(
-        acacia_script_register_field_blob(TYPE_ID, 8, 8),
-        StatusCode::Ok
-    );
     let entity = acacia_entity_create();
     assert_eq!(
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
@@ -2912,6 +3491,8 @@ fn attach_hydrates_and_reads_int_array_elements() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![scores_field],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
     }]));
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -3164,6 +3745,8 @@ fn attach_hydrates_toml_list_and_grows_it() {
         blob_alignment: 1,
         fields: Vec::new(),
         dynamic_fields: vec![values_field],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
     }]));
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);

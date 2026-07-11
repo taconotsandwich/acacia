@@ -4,8 +4,9 @@ use super::container::MAGIC;
 use super::dynamic_field::{is_null_toml_value, null_toml_value};
 use super::{
     blob_to_toml, dynamic_binary_to_toml, dynamic_toml_to_binary, load_field_map, parse_field_map,
-    toml_to_blob, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry, DYNAMIC_TAG_I32,
-    DYNAMIC_TAG_STRING, DYNAMIC_TAG_U64, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
+    toml_to_blob, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
+    FieldEntry, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U64,
+    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
 };
 
 fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
@@ -38,8 +39,50 @@ fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
             data.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
             data.extend_from_slice(name_bytes);
         }
+
+        let mut defaults = serde_json::Map::new();
+        for (name, value) in blob_to_toml(&entry.default_blob, &entry.fields) {
+            defaults.insert(name, serde_json::to_value(value).unwrap());
+        }
+        for field in &entry.dynamic_fields {
+            let value = if let Some(default) = entry
+                .dynamic_defaults
+                .iter()
+                .find(|default| default.name == field.name)
+            {
+                let value = dynamic_binary_to_toml(&default.bytes, field).unwrap();
+                if is_null_toml_value(&value) {
+                    serde_json::Value::Null
+                } else {
+                    serde_json::to_value(value).unwrap()
+                }
+            } else {
+                match field.kind {
+                    DynamicFieldKind::Dictionary => serde_json::Value::Null,
+                    DynamicFieldKind::Scalar if field.value_tag == DYNAMIC_TAG_CHAR => {
+                        serde_json::json!(65)
+                    }
+                    _ => panic!("missing encoded default for woven field {}", field.name),
+                }
+            };
+            defaults.insert(field.name.clone(), value);
+        }
+        let defaults = serde_json::to_vec(&defaults).unwrap();
+        data.extend_from_slice(&(defaults.len() as u32).to_le_bytes());
+        data.extend_from_slice(&defaults);
     }
 
+    data
+}
+
+fn replace_single_entry_defaults(mut data: Vec<u8>, json: &str) -> Vec<u8> {
+    let defaults_start = data
+        .iter()
+        .rposition(|byte| *byte == b'{')
+        .expect("defaults object");
+    data.truncate(defaults_start - 4);
+    data.extend_from_slice(&(json.len() as u32).to_le_bytes());
+    data.extend_from_slice(json.as_bytes());
     data
 }
 
@@ -52,6 +95,9 @@ fn parse_empty_field_map() {
 
 #[test]
 fn parse_single_entry() {
+    let mut default_blob = Vec::new();
+    default_blob.extend_from_slice(&12.5f32.to_le_bytes());
+    default_blob.extend_from_slice(&42i32.to_le_bytes());
     let entry = FieldBlobEntry {
         type_id: 0xDEADBEEF,
         blob_size: 8,
@@ -69,6 +115,8 @@ fn parse_single_entry() {
             },
         ],
         dynamic_fields: Vec::new(),
+        default_blob,
+        dynamic_defaults: Vec::new(),
     };
     let data = build_field_map_bin(std::slice::from_ref(&entry));
     let parsed = parse_field_map(&data).unwrap();
@@ -89,20 +137,246 @@ fn parse_dynamic_fields() {
                 element_tag: 0,
                 key_tag: 0,
                 value_tag: DYNAMIC_TAG_STRING,
-                name: "Label".to_owned(),
+                name: "LabelEmpty".to_owned(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Scalar,
+                element_tag: 0,
+                key_tag: 0,
+                value_tag: DYNAMIC_TAG_STRING,
+                name: "LabelNull".to_owned(),
             },
             DynamicFieldEntry {
                 kind: DynamicFieldKind::List,
                 element_tag: DYNAMIC_TAG_I32,
                 key_tag: 0,
                 value_tag: 0,
-                name: "Scores".to_owned(),
+                name: "ScoresEmpty".to_owned(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::List,
+                element_tag: DYNAMIC_TAG_I32,
+                key_tag: 0,
+                value_tag: 0,
+                name: "ScoresNull".to_owned(),
+            },
+        ],
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![
+            DynamicFieldDefault {
+                name: "LabelEmpty".to_owned(),
+                bytes: 0i32.to_le_bytes().to_vec(),
+            },
+            DynamicFieldDefault {
+                name: "LabelNull".to_owned(),
+                bytes: (-1i32).to_le_bytes().to_vec(),
+            },
+            DynamicFieldDefault {
+                name: "ScoresEmpty".to_owned(),
+                bytes: 0i32.to_le_bytes().to_vec(),
+            },
+            DynamicFieldDefault {
+                name: "ScoresNull".to_owned(),
+                bytes: (-1i32).to_le_bytes().to_vec(),
             },
         ],
     };
     let data = build_field_map_bin(std::slice::from_ref(&entry));
     let parsed = parse_field_map(&data).unwrap();
     assert_eq!(parsed, vec![entry]);
+}
+
+#[test]
+fn parse_does_not_seed_unwoven_dictionary_defaults() {
+    let entry = FieldBlobEntry {
+        type_id: 0xD1C7,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![DynamicFieldEntry {
+            kind: DynamicFieldKind::Dictionary,
+            element_tag: 0,
+            key_tag: DYNAMIC_TAG_STRING,
+            value_tag: DYNAMIC_TAG_I32,
+            name: "Lookup".to_owned(),
+        }],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    };
+
+    let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
+    assert_eq!(parsed, vec![entry]);
+}
+
+#[test]
+fn parse_does_not_seed_unwoven_dynamic_scalar_defaults() {
+    let entry = FieldBlobEntry {
+        type_id: 0xD1C8,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![DynamicFieldEntry {
+            kind: DynamicFieldKind::Scalar,
+            element_tag: 0,
+            key_tag: 0,
+            value_tag: DYNAMIC_TAG_CHAR,
+            name: "Letter".to_owned(),
+        }],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    };
+
+    let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
+    assert_eq!(parsed, vec![entry]);
+}
+
+#[test]
+fn parse_rejects_malformed_fixed_declaration_default() {
+    let entry = FieldBlobEntry {
+        type_id: 0xBAD1,
+        blob_size: 4,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            type_tag: 0,
+            ecs_offset: 0,
+            name: "Speed".to_owned(),
+        }],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 4],
+        dynamic_defaults: Vec::new(),
+    };
+    let data =
+        replace_single_entry_defaults(build_field_map_bin(&[entry]), r#"{"Speed":"not-a-number"}"#);
+    let error = parse_field_map(&data).unwrap_err();
+    assert!(error.to_string().contains("fixed field Speed"));
+}
+
+#[test]
+fn parse_accepts_csharp_round_trip_text_for_f32_max() {
+    let entry = FieldBlobEntry {
+        type_id: 0xF32A,
+        blob_size: 12,
+        blob_alignment: 4,
+        fields: vec![
+            FieldEntry {
+                type_tag: 0,
+                ecs_offset: 0,
+                name: "Scalar".to_owned(),
+            },
+            FieldEntry {
+                type_tag: 8,
+                ecs_offset: 4,
+                name: "Vector".to_owned(),
+            },
+        ],
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 12],
+        dynamic_defaults: Vec::new(),
+    };
+    let data = replace_single_entry_defaults(
+        build_field_map_bin(&[entry]),
+        r#"{"Scalar":3.4028235e38,"Vector":[3.4028235e38,-3.4028235e38]}"#,
+    );
+    let parsed = parse_field_map(&data).unwrap();
+    let blob = &parsed[0].default_blob;
+    assert_eq!(f32::from_le_bytes(blob[0..4].try_into().unwrap()), f32::MAX);
+    assert_eq!(f32::from_le_bytes(blob[4..8].try_into().unwrap()), f32::MAX);
+    assert_eq!(
+        f32::from_le_bytes(blob[8..12].try_into().unwrap()),
+        -f32::MAX
+    );
+}
+
+#[test]
+fn parse_accepts_csharp_round_trip_text_for_dynamic_f32_max() {
+    let field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Array,
+        element_tag: super::DYNAMIC_TAG_F32,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Values".to_owned(),
+    };
+    let entry = FieldBlobEntry {
+        type_id: 0xF32B,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![field],
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "Values".to_owned(),
+            bytes: 0i32.to_le_bytes().to_vec(),
+        }],
+    };
+    let data = replace_single_entry_defaults(
+        build_field_map_bin(&[entry]),
+        r#"{"Values":[3.4028235e38]}"#,
+    );
+    let parsed = parse_field_map(&data).unwrap();
+    let bytes = &parsed[0].dynamic_defaults[0].bytes;
+    assert_eq!(i32::from_le_bytes(bytes[0..4].try_into().unwrap()), 1);
+    assert_eq!(
+        f32::from_le_bytes(bytes[4..8].try_into().unwrap()),
+        f32::MAX
+    );
+}
+
+#[test]
+fn parse_rejects_out_of_range_dynamic_float_default() {
+    let field = DynamicFieldEntry {
+        kind: DynamicFieldKind::Array,
+        element_tag: super::DYNAMIC_TAG_F32,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Values".to_owned(),
+    };
+    let mut bytes = 1i32.to_le_bytes().to_vec();
+    bytes.extend_from_slice(&1.0f32.to_le_bytes());
+    let entry = FieldBlobEntry {
+        type_id: 0xBAD2,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![field],
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "Values".to_owned(),
+            bytes,
+        }],
+    };
+    let data =
+        replace_single_entry_defaults(build_field_map_bin(&[entry]), r#"{"Values":[1e300]}"#);
+    assert!(parse_field_map(&data).is_err());
+}
+
+#[test]
+fn parse_rejects_invalid_dynamic_reference_default() {
+    let field = DynamicFieldEntry {
+        kind: DynamicFieldKind::List,
+        element_tag: FIELD_TAG_NODE_REF,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Targets".to_owned(),
+    };
+    let mut bytes = 1i32.to_le_bytes().to_vec();
+    bytes.extend_from_slice(&[0; 16]);
+    let entry = FieldBlobEntry {
+        type_id: 0xBAD3,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![field],
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "Targets".to_owned(),
+            bytes,
+        }],
+    };
+    let data = replace_single_entry_defaults(
+        build_field_map_bin(&[entry]),
+        r#"{"Targets":["not-a-uuid"]}"#,
+    );
+    assert!(parse_field_map(&data).is_err());
 }
 
 #[test]
@@ -118,6 +392,8 @@ fn parse_multiple_entries() {
                 name: "Value".to_owned(),
             }],
             dynamic_fields: Vec::new(),
+            default_blob: vec![0; 4],
+            dynamic_defaults: Vec::new(),
         },
         FieldBlobEntry {
             type_id: 2,
@@ -129,6 +405,8 @@ fn parse_multiple_entries() {
                 name: "Position".to_owned(),
             }],
             dynamic_fields: Vec::new(),
+            default_blob: vec![0; 16],
+            dynamic_defaults: Vec::new(),
         },
     ];
     let data = build_field_map_bin(&entries);
@@ -570,6 +848,8 @@ fn round_trip_via_file() {
             name: "Score".to_owned(),
         }],
         dynamic_fields: Vec::new(),
+        default_blob: vec![0; 4],
+        dynamic_defaults: Vec::new(),
     };
     let data = build_field_map_bin(std::slice::from_ref(&entry));
     std::fs::write(&path, &data).unwrap();

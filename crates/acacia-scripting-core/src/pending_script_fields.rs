@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use acacia_core::ComponentTypeId;
 use acacia_ecs::world::World;
@@ -13,9 +13,35 @@ use acacia_ecs::world::World;
 pub struct PendingScriptFields {
     /// Script type name -> byte blob (e.g. "EnemyAI" -> serialized field data)
     pub scripts: HashMap<String, Vec<u8>>,
+    materialized_scripts: HashSet<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PendingScriptFieldOrigin {
+    AuthoredToml,
+    MaterializedBlob,
 }
 
 impl PendingScriptFields {
+    pub fn insert_authored(&mut self, name: String, bytes: Vec<u8>) {
+        self.materialized_scripts.remove(&name);
+        self.scripts.insert(name, bytes);
+    }
+
+    pub fn insert_materialized(&mut self, name: String, bytes: Vec<u8>) {
+        self.materialized_scripts.insert(name.clone());
+        self.scripts.insert(name, bytes);
+    }
+
+    pub fn origin(&self, name: &str) -> Option<PendingScriptFieldOrigin> {
+        self.scripts.get(name)?;
+        Some(if self.materialized_scripts.contains(name) {
+            PendingScriptFieldOrigin::MaterializedBlob
+        } else {
+            PendingScriptFieldOrigin::AuthoredToml
+        })
+    }
+
     /// Register `PendingScriptFields` on `world` with deep-clone glue.
     ///
     /// This component owns a `HashMap<String, Vec<u8>>`, so it must be
@@ -51,5 +77,14 @@ mod tests {
         let blob = vec![0x42, 0x00, 0x80, 0xBF];
         p.scripts.insert("EnemyAI".to_string(), blob.clone());
         assert_eq!(p.scripts.get("EnemyAI").unwrap(), &blob);
+        assert_eq!(
+            p.origin("EnemyAI"),
+            Some(PendingScriptFieldOrigin::AuthoredToml)
+        );
+        p.insert_materialized("Clone".to_string(), blob);
+        assert_eq!(
+            p.origin("Clone"),
+            Some(PendingScriptFieldOrigin::MaterializedBlob)
+        );
     }
 }

@@ -31,6 +31,8 @@ pub struct FieldSchema {
     pub field_type: FieldType,
     pub default_value: Option<toml::Value>,
     #[serde(default)]
+    pub native_default: bool,
+    #[serde(default)]
     pub attributes: Vec<FieldAttribute>,
 }
 
@@ -90,12 +92,11 @@ impl ComponentSchema {
     pub fn default_toml_table(&self) -> toml::map::Map<std::string::String, toml::Value> {
         let mut table = toml::map::Map::new();
         for field in &self.fields {
-            let value = if let Some(ref default) = field.default_value {
-                default.clone()
-            } else {
-                field.field_type.default_toml_value()
-            };
-            table.insert(field.name.clone(), value);
+            if let Some(ref default) = field.default_value {
+                table.insert(field.name.clone(), default.clone());
+            } else if !field.native_default {
+                table.insert(field.name.clone(), field.field_type.default_toml_value());
+            }
         }
         table
     }
@@ -607,6 +608,22 @@ mod tests {
     }
 
     #[test]
+    fn native_default_without_toml_value_does_not_emit_type_fallback() {
+        let json = r#"{
+            "name":"Script",
+            "base_class":"AcaciaScript",
+            "fields":[
+                {"name":"Label","field_type":"String","default_value":null,"native_default":true},
+                {"name":"Managed","field_type":"String","default_value":null,"native_default":false}
+            ]
+        }"#;
+        let schema: ComponentSchema = serde_json::from_str(json).unwrap();
+        let defaults = schema.default_toml_table();
+        assert!(!defaults.contains_key("Label"));
+        assert_eq!(defaults["Managed"].as_str(), Some(""));
+    }
+
+    #[test]
     fn schema_serialize_roundtrip() {
         let schema = ComponentSchema {
             name: "TestComp".into(),
@@ -618,12 +635,14 @@ mod tests {
                     name: "speed".into(),
                     field_type: FieldType::Float,
                     default_value: Some(toml::Value::Float(5.0)),
+                    native_default: false,
                     attributes: vec![],
                 },
                 FieldSchema {
                     name: "count".into(),
                     field_type: FieldType::Int,
                     default_value: None,
+                    native_default: false,
                     attributes: vec![],
                 },
             ],
@@ -756,6 +775,7 @@ mod tests {
             name: "test".into(),
             field_type: FieldType::Float,
             default_value: None,
+            native_default: false,
             attributes: attrs.clone(),
         };
 

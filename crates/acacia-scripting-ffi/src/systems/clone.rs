@@ -123,7 +123,7 @@ fn reshell_cloned_scripts(world: &mut World, _source: Entity, cloned: Entity) {
                 }
                 _ => Vec::new(),
             };
-            pending.scripts.insert(type_name, blob);
+            pending.insert_materialized(type_name, blob);
         } else {
             // A disabled authored script gets no managed instance at node load;
             // a disabled clone matches that by carrying no script for this type
@@ -157,7 +157,7 @@ fn reshell_cloned_scripts(world: &mut World, _source: Entity, cloned: Entity) {
         // the attach pass build two managed shells for one script.
         if let Some(existing) = world.get_component_mut::<PendingScriptFields>(cloned) {
             for (type_name, blob) in pending.scripts {
-                existing.scripts.insert(type_name, blob);
+                existing.insert_materialized(type_name, blob);
             }
         } else {
             world.add_component(cloned, pending);

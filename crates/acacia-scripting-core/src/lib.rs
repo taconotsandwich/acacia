@@ -24,7 +24,7 @@ pub use dispatch::ScriptDispatcher;
 pub use dynamic_script_fields::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
 pub use error_buffer::{acacia_clear_error, acacia_get_last_error};
 pub use host_marker::acacia_ffi_main_program_marker;
-pub use pending_script_fields::PendingScriptFields;
+pub use pending_script_fields::{PendingScriptFieldOrigin, PendingScriptFields};
 pub use script_host::{CallbackMask, GCHandle, ScriptTypeId};
 pub use script_slot::ScriptSlot;
 pub use script_type_map::ScriptTypeMap;
