@@ -8,7 +8,10 @@ use super::native_plugins::{
     native_plugin_staticlib_output_path, snapshot_native_plugin_artifact,
     staticlib_filename_for_target,
 };
-use super::runtime::runtime_target_abi_matches_host;
+use super::runtime::{
+    remove_runtime_build_receipt, runtime_target_abi_matches_host, write_runtime_build_receipt,
+    RuntimeBuildReceipt, RUNTIME_BUILD_RECEIPT,
+};
 use super::runtime_manifest::RuntimeManifest;
 use super::runtime_toolchain::windows_gnu_cross_toolchain_required;
 use super::*;
@@ -1882,6 +1885,30 @@ fn step4_compile_runtime_uses_rustc_only_for_ios() {
     assert_eq!(runtime_cargo_subcommand(TargetPlatform::Android), "build");
     assert_eq!(runtime_cargo_subcommand(TargetPlatform::MacOS), "build");
     assert_eq!(runtime_cargo_subcommand(TargetPlatform::Web), "build");
+}
+
+#[test]
+fn runtime_build_receipt_records_exact_locked_cargo_input() {
+    let dir = tempfile::tempdir().unwrap();
+    write_runtime_build_receipt(dir.path(), "build", Some("acacia-core,acacia-net,server"))
+        .unwrap();
+
+    let encoded = std::fs::read_to_string(dir.path().join(RUNTIME_BUILD_RECEIPT)).unwrap();
+    let receipt: RuntimeBuildReceipt = toml::from_str(&encoded).unwrap();
+    assert_eq!(
+        receipt,
+        RuntimeBuildReceipt {
+            version: 1,
+            package: "acacia-runtime".to_string(),
+            subcommand: "build".to_string(),
+            locked: true,
+            default_features: true,
+            cargo_features: Some("acacia-core,acacia-net,server".to_string()),
+        }
+    );
+
+    remove_runtime_build_receipt(dir.path()).unwrap();
+    assert!(!dir.path().join(RUNTIME_BUILD_RECEIPT).exists());
 }
 
 #[test]

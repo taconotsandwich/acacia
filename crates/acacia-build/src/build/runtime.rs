@@ -16,6 +16,19 @@ use super::{
     workspace_root, BuildContext, CliError,
 };
 
+pub(super) const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
+
+#[derive(Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+pub(super) struct RuntimeBuildReceipt {
+    pub(super) version: u32,
+    pub(super) package: String,
+    pub(super) subcommand: String,
+    pub(super) locked: bool,
+    pub(super) default_features: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) cargo_features: Option<String>,
+}
+
 pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     let target_triple = ctx.target.rust_target();
     eprintln!(
@@ -56,9 +69,12 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
         None
     };
 
+    remove_runtime_build_receipt(&ctx.build_dir)?;
+    let cargo_subcommand = runtime_cargo_subcommand(ctx.target);
     let mut command = std::process::Command::new("cargo");
     command
-        .arg(runtime_cargo_subcommand(ctx.target))
+        .arg(cargo_subcommand)
+        .arg("--locked")
         .arg("--manifest-path")
         .arg(workspace_root().join("Cargo.toml"))
         .arg("-p")
@@ -75,8 +91,9 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
     append_explicit_jobs(&mut command);
     let features =
         runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
-    if !features.is_empty() {
-        command.arg("--features").arg(features.join(","));
+    let cargo_features = (!features.is_empty()).then(|| features.join(","));
+    if let Some(features) = cargo_features.as_deref() {
+        command.arg("--features").arg(features);
     }
     // RELEASE static linking (the design notes): hand the native-plugin staticlib
     // archives to `acacia-runtime/build.rs`, which force-loads each whole
@@ -111,9 +128,39 @@ pub(super) fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliErr
     } else {
         cargo_artifact_dir
     };
+    write_runtime_build_receipt(&ctx.build_dir, cargo_subcommand, cargo_features.as_deref())?;
 
     eprintln!("  runtime compiled to {}", artifact_dir.display());
     Ok(artifact_dir)
+}
+
+pub(super) fn remove_runtime_build_receipt(build_dir: &Path) -> Result<(), CliError> {
+    let path = build_dir.join(RUNTIME_BUILD_RECEIPT);
+    match std::fs::remove_file(&path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
+}
+
+pub(super) fn write_runtime_build_receipt(
+    build_dir: &Path,
+    subcommand: &str,
+    cargo_features: Option<&str>,
+) -> Result<(), CliError> {
+    let receipt = RuntimeBuildReceipt {
+        version: 1,
+        package: "acacia-runtime".to_string(),
+        subcommand: subcommand.to_string(),
+        locked: true,
+        default_features: true,
+        cargo_features: cargo_features.map(str::to_string),
+    };
+    let encoded = toml::to_string_pretty(&receipt)
+        .map_err(|error| CliError::Other(format!("serialize runtime build receipt: {error}")))?;
+    std::fs::create_dir_all(build_dir)?;
+    std::fs::write(build_dir.join(RUNTIME_BUILD_RECEIPT), encoded)?;
+    Ok(())
 }
 
 const HEADLESS_RUNTIME_FEATURE_EXCLUSIONS: &[&str] = &[
