@@ -236,6 +236,28 @@ fn insert_element_before_sibling_matches_indentation() {
 }
 
 #[test]
+fn insert_element_before_inline_target_stays_in_parent_and_order() {
+    let markup = r#"<html><body><panel data-acacia-id="parent"><label data-acacia-id="first">First</label><button data-acacia-id="target">Target</button></panel></body></html>"#;
+    let fragment = r#"<label data-acacia-id="inserted">Inserted</label>"#;
+    let edited = insert_element(markup, "target", InsertPosition::Before, fragment).unwrap();
+
+    assert_eq!(
+        edited,
+        r#"<html><body><panel data-acacia-id="parent"><label data-acacia-id="first">First</label><label data-acacia-id="inserted">Inserted</label><button data-acacia-id="target">Target</button></panel></body></html>"#
+    );
+    let root = parse_ui_document(&edited).unwrap();
+    let parent = find_child(&root, "parent").expect("parent panel");
+    assert_eq!(
+        parent
+            .children
+            .iter()
+            .map(|child| child.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["first", "inserted", "target"]
+    );
+}
+
+#[test]
 fn insert_element_after_sibling_matches_indentation() {
     let fragment = r#"<button data-acacia-id="pause">Pause</button>"#;
     let edited = insert_element(SMALL, "start", InsertPosition::After, fragment).unwrap();
@@ -344,6 +366,29 @@ fn move_element_reorders_siblings() {
     let mut ids = document_ids(&edited);
     ids.sort();
     assert_eq!(ids, vec!["panel", "quit", "start", "title"]);
+}
+
+#[test]
+fn move_element_before_inline_target_reparents_without_escaping_parent() {
+    let markup = r#"<html><body><panel data-acacia-id="left"><label data-acacia-id="moving">Moving</label></panel><panel data-acacia-id="right"><label data-acacia-id="target">Target</label><label data-acacia-id="last">Last</label></panel></body></html>"#;
+    let edited = move_element(markup, "moving", "target", InsertPosition::Before).unwrap();
+
+    assert_eq!(
+        edited,
+        r#"<html><body><panel data-acacia-id="left"></panel><panel data-acacia-id="right"><label data-acacia-id="moving">Moving</label><label data-acacia-id="target">Target</label><label data-acacia-id="last">Last</label></panel></body></html>"#
+    );
+    let root = parse_ui_document(&edited).unwrap();
+    let left = find_child(&root, "left").expect("left panel");
+    assert!(left.children.is_empty());
+    let right = find_child(&root, "right").expect("right panel");
+    assert_eq!(
+        right
+            .children
+            .iter()
+            .map(|child| child.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["moving", "target", "last"]
+    );
 }
 
 #[test]

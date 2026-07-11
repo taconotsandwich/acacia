@@ -3981,6 +3981,42 @@ fn ui_document_preview_world_builds_camera_and_world_modes_with_required_refs() 
 }
 
 #[test]
+fn ui_document_selection_preserves_asset_preview_content_and_transform() {
+    let asset_preview_src = include_str!("../../ui/panels/asset_preview.slint");
+    let viewport_preview_src = include_str!("viewport_preview.rs");
+
+    let preview_key_line = asset_preview_src
+        .lines()
+        .find(|line| line.contains("property <string> preview-key:"))
+        .expect("Asset Preview must declare its transform-reset content key");
+    assert!(preview_key_line.contains("EditorBridge.selected-asset-path"));
+    assert!(preview_key_line.contains("EditorBridge.asset-preview-label"));
+    assert!(
+        !preview_key_line.contains("asset-structure-selected-id"),
+        "element selection must not reset Asset Preview zoom/pan"
+    );
+
+    let sync_start = viewport_preview_src
+        .find("pub(super) fn sync_asset_preview(")
+        .expect("asset preview sync must exist");
+    let sync_end = viewport_preview_src[sync_start..]
+        .find("pub(super) fn asset_preview_uses_runtime_surface")
+        .expect("asset preview sync should end before runtime-surface helpers")
+        + sync_start;
+    let sync = &viewport_preview_src[sync_start..sync_end];
+    let highlight_pos = sync
+        .find("renderer.set_ui_selection_highlight(preview.ui_selection.clone());")
+        .expect("element selection must update the live preview highlight");
+    let cache_hit_pos = sync
+        .find("preview_content_matches(active_key.borrow().as_ref(), &preview.key)")
+        .expect("asset preview sync must retain its content cache guard");
+    assert!(
+        highlight_pos < cache_hit_pos,
+        "selection highlight must update before an unchanged content key skips reload"
+    );
+}
+
+#[test]
 fn asset_structure_ui_templates_live_on_native_context_menu() {
     let hierarchy_src = include_str!("../../ui/panels/hierarchy.slint");
     let inspector_src = include_str!("../../ui/panels/inspector.slint");
@@ -4086,6 +4122,25 @@ fn asset_structure_ui_templates_live_on_native_context_menu() {
                 && panel.contains("ui-template-ctx.show({"),
             "empty-space and row right-clicks must expose the same template menu only for authorable documents"
         );
+
+    let bg_start = panel
+        .find("bg-context-touch := TouchArea {")
+        .expect("empty-space context target must exist");
+    let bg_end = panel[bg_start..]
+        .find("VerticalLayout {")
+        .expect("empty-space context target should end before panel content")
+        + bg_start;
+    let bg_context = &panel[bg_start..bg_end];
+    let clear_pos = bg_context
+        .find("EditorBridge.select-asset-structure-row(\"\");")
+        .expect("empty-space right-click must clear the selected element target");
+    let show_pos = bg_context
+        .find("ui-template-ctx.show(")
+        .expect("empty-space right-click must show the UI template menu");
+    assert!(
+        clear_pos < show_pos,
+        "empty-space right-click must target <body> before the native menu blocks"
+    );
 }
 
 /// INVARIANT: hierarchy row actions live on a NATIVE right-click context menu,

@@ -52,10 +52,9 @@ impl UiElementTemplate {
             Self::Label => "label",
             Self::Button => "button",
             Self::Image => "div",
-            // Control tags recognized by the runtime's element vocabulary
-            // (`dotnet/.../UiDocument.cs` maps `input`/`toggle`/`slider` to the
-            // TextField/Toggle/Slider controls); each parses and lays out as a
-            // styled box today, with native interaction arriving in Phase 3.
+            // Control tags recognized by the native UI runtime. Its control
+            // systems map these authored tags to interactive text-input,
+            // toggle, and slider behavior while retaining normal style/layout.
             Self::Input => "input",
             Self::Toggle => "toggle",
             Self::Slider => "slider",

@@ -11,7 +11,9 @@ export component AssetPreviewPanel inherits Rectangle {
     property <length> pan-y: 0px;
     property <length> last-pan-x: 0px;
     property <length> last-pan-y: 0px;
-    property <string> preview-key: EditorBridge.selected-asset-path + "|" + EditorBridge.asset-preview-label + "|" + EditorBridge.asset-structure-selected-id;
+    // Content identity only: selecting an element updates the renderer's
+    // highlight in place and must not reset the user's zoom/pan transform.
+    property <string> preview-key: EditorBridge.selected-asset-path + "|" + EditorBridge.asset-preview-label;
     property <string> last-preview-key: root.preview-key;
     property <length> preview-image-width: preview-cell.width * root.preview-scale;
     property <length> preview-image-height: preview-cell.height * root.preview-scale;

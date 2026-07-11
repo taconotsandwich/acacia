@@ -624,7 +624,18 @@ fn build_insertion(
         InsertPosition::Before => {
             let line_start = line_start_of(bytes, target.open_span.start);
             let block = place_block(raw_block, &target_indent);
-            Ok((line_start, format!("{block}\n")))
+            if bytes[line_start..target.open_span.start]
+                .iter()
+                .all(u8::is_ascii_whitespace)
+            {
+                Ok((line_start, format!("{block}\n")))
+            } else {
+                // The target shares its line with preceding markup. Inserting at
+                // the line start would escape the target's parent (and can even
+                // put the fragment before `<html>` in a minified document).
+                // Keep inline markup inline and splice directly before the tag.
+                Ok((target.open_span.start, block))
+            }
         }
         InsertPosition::After => {
             let block = place_block(raw_block, &target_indent);
