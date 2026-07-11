@@ -149,6 +149,18 @@ impl ImportManifest {
         self.entries.insert(key, entry);
     }
 
+    pub fn remove_asset(&mut self, id: AssetId) -> Vec<ManifestEntry> {
+        let keys: Vec<ManifestKey> = self
+            .entries
+            .keys()
+            .filter(|key| key.asset_id == id)
+            .cloned()
+            .collect();
+        keys.into_iter()
+            .filter_map(|key| self.entries.remove(&key))
+            .collect()
+    }
+
     /// Look up an entry for a specific profile. Use [`get_any`] when callers
     /// only need any cached entry regardless of profile.
     pub fn get_for_profile(&self, id: AssetId, profile_name: &str) -> Option<&ManifestEntry> {
@@ -342,6 +354,29 @@ dependencies = []
                 .expect("mobile entry")
                 .input_fingerprint,
             "mobile-fp"
+        );
+    }
+
+    #[test]
+    fn remove_asset_removes_all_profiles_and_preserves_other_assets() {
+        let mut manifest = ImportManifest::new();
+        let removed_id = AssetId::new();
+        let retained_id = AssetId::new();
+        manifest.update(make_entry(removed_id, "desktop", "desktop-fp", vec![]));
+        manifest.update(make_entry(removed_id, "mobile", "mobile-fp", vec![]));
+        manifest.update(make_entry(retained_id, "desktop", "retained-fp", vec![]));
+
+        let removed = manifest.remove_asset(removed_id);
+
+        assert_eq!(removed.len(), 2);
+        assert!(removed.iter().all(|entry| entry.asset_id == removed_id));
+        assert!(manifest.get_for_profile(removed_id, "desktop").is_none());
+        assert!(manifest.get_for_profile(removed_id, "mobile").is_none());
+        assert_eq!(
+            manifest
+                .get_for_profile(retained_id, "desktop")
+                .map(|entry| entry.input_fingerprint.as_str()),
+            Some("retained-fp")
         );
     }
 

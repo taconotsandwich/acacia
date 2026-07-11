@@ -118,6 +118,16 @@ impl ThumbnailCache {
             .retain(|key, _| live_keys.contains(key));
     }
 
+    /// Drop every GPU-rendered model thumbnail.
+    ///
+    /// A render can depend on imported material or texture subassets whose
+    /// fingerprint is not part of the top-level model row's cache key. The
+    /// import watcher calls this before refreshing asset-browser surfaces so
+    /// those rows immediately fall back to placeholders until recaptured.
+    pub fn clear_renders(&self) {
+        self.renders.borrow_mut().clear();
+    }
+
     fn placeholder_for_kind(&self, kind: &str) -> Image {
         if let Some(image) = self.placeholders.borrow().get(kind) {
             return image.clone();
@@ -440,6 +450,18 @@ mod tests {
 
         assert!(cache.has_render("keep", "fp"));
         assert!(!cache.has_render("drop", "fp"));
+    }
+
+    #[test]
+    fn clearing_renders_evicts_dependency_stale_model_thumbnails() {
+        let cache = ThumbnailCache::default();
+        cache.insert_render("model-1", "same-fp", solid_swatch_sized([0, 0, 0, 255], 96));
+        cache.insert_render("model-2", "same-fp", solid_swatch_sized([0, 0, 0, 255], 96));
+
+        cache.clear_renders();
+
+        assert!(!cache.has_render("model-1", "same-fp"));
+        assert!(!cache.has_render("model-2", "same-fp"));
     }
 
     fn solid_swatch_sized(rgba: [u8; 4], edge: u32) -> Image {

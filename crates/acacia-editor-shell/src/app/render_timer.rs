@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use acacia_console::LogCollectorReceiver;
 use acacia_editor::host::EditorHost;
 use acacia_editor::project::BuildCancelHandle;
-use acacia_editor::service::EditorJobId;
+use acacia_editor::service::{EditorJobId, EditorRefreshHint};
 use acacia_editor_runtime::RuntimePlayBackend;
 use glam::Vec3;
 use slint::ComponentHandle;
@@ -24,7 +24,7 @@ use super::console::{log_entry_to_console, push_console_error, sync_console};
 use super::game_view::{
     game_view_render_metrics, game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
 };
-use super::import_watcher::ImportWatcher;
+use super::import_watcher::{ImportWatcher, ImportedAssetFingerprintTracker};
 use super::model_thumbnails::{drive_thumbnail_surface, ThumbnailQueue};
 use super::play_runtime::{step_play_world, LivePlayFrame};
 use super::play_session::{
@@ -34,15 +34,21 @@ use super::render_timer_surfaces::{
     drive_asset_preview_surface, drive_game_view_surface, drive_world_viewport_surface,
     SurfaceFrame,
 };
-use super::surface_sync::{sync_game_view_camera_status_surfaces, sync_profiler_surfaces};
+use super::surface_sync::{
+    sync_game_view_camera_status_surfaces, sync_hints_surfaces, sync_profiler_surfaces,
+};
 use super::viewport_input::ViewportInput;
 use super::viewport_preview::ViewportPreviewKey;
+use super::viewport_reflect::reflect_world_to_viewport;
 use super::viewport_surfaces::{
     asset_preview_size_from_surfaces, game_view_size_from_surfaces,
     sync_asset_preview_frame_surfaces, sync_game_view_frame_surfaces, sync_viewport_frame_surfaces,
     viewport_size_from_surfaces,
 };
-use super::EDITOR_VIEWPORT_FRAME_INTERVAL_MS;
+use super::{
+    request_viewport_frames, EDITOR_VIEWPORT_FRAME_INTERVAL_MS, THUMBS,
+    VIEWPORT_SETTLE_FRAME_REQUESTS,
+};
 
 pub(super) fn start_viewport_timer(
     window: &MainWindow,
@@ -76,6 +82,9 @@ pub(super) fn start_viewport_timer(
     let weak = window.as_weak();
     let viewport_timer = slint::Timer::default();
     let mut last_tick = Instant::now();
+    let initial_assets = host.borrow().service().snapshot().assets;
+    let mut imported_asset_fingerprints = ImportedAssetFingerprintTracker::new(&initial_assets);
+    let mut last_import_fingerprint_scan = Instant::now();
     viewport_timer.start(
     slint::TimerMode::Repeated,
     Duration::from_millis(EDITOR_VIEWPORT_FRAME_INTERVAL_MS),
@@ -348,8 +357,52 @@ pub(super) fn start_viewport_timer(
 
             // Absorb filesystem events, resolve finished import workers, and spawn
             // the next debounced batch. Cheap when idle (drains empty channels).
-            if let Some(watcher) = import_watcher.as_mut() {
-                watcher.tick(&window, &host);
+            let mut asset_changes = import_watcher
+                .as_mut()
+                .map(|watcher| watcher.tick(&window, &host))
+                .unwrap_or_default();
+            let fingerprint_scan_due = now.duration_since(last_import_fingerprint_scan)
+                >= Duration::from_millis(400);
+            if !asset_changes.is_empty() || fingerprint_scan_due {
+                let assets = host.borrow().service().snapshot().assets;
+                asset_changes.extend(imported_asset_fingerprints.update(&assets));
+                last_import_fingerprint_scan = now;
+            }
+            if !asset_changes.is_empty() {
+                for persistent_renderer in [
+                    &renderer,
+                    &asset_preview_renderer,
+                    &play_renderer,
+                    &thumbnail_renderer,
+                ] {
+                    persistent_renderer.borrow_mut().refresh_imported_assets(
+                        &asset_changes.changed,
+                        &asset_changes.removed,
+                    );
+                }
+
+                // A model render also depends on material and texture subassets,
+                // whose ids/fingerprints are not represented in the top-level
+                // model thumbnail key. Drop all rendered-model state and refresh
+                // the asset surfaces now so stale pixels disappear immediately.
+                thumbnail_queue.invalidate_all();
+                THUMBS.with(|thumbs| thumbs.clear_renders());
+                let snapshot = host.borrow().service().snapshot();
+                sync_hints_surfaces(&window, &snapshot, &[EditorRefreshHint::Assets]);
+                *active_asset_preview_key.borrow_mut() = None;
+                request_viewport_frames(
+                    &viewport_frame_requests,
+                    VIEWPORT_SETTLE_FRAME_REQUESTS,
+                );
+                request_viewport_frames(
+                    &asset_preview_frame_requests,
+                    VIEWPORT_SETTLE_FRAME_REQUESTS,
+                );
+                request_viewport_frames(
+                    &game_view_frame_requests,
+                    VIEWPORT_SETTLE_FRAME_REQUESTS,
+                );
+                reflect_world_to_viewport(&window, &host);
             }
 
             // Advance the model-thumbnail pipeline by one step (renders at most

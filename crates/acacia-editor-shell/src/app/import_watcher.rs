@@ -35,11 +35,13 @@ use std::time::{Duration, Instant};
 
 use std::cell::RefCell;
 
+use acacia_core::AssetId;
 use acacia_editor::host::EditorHost;
 use acacia_editor::project::{self, ProjectImportOptions, ProjectImportOutcome};
 use acacia_editor::service::{
     EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorRefreshHint,
 };
+use acacia_editor::state::AssetEntry;
 use acacia_editor::state::ConsoleEntry;
 use acacia_import::{AssetWatcher, WatchEvent};
 
@@ -83,6 +85,113 @@ pub(super) enum ImportWorkerMessage {
 pub(super) struct ImportFailure {
     pub(super) path: String,
     pub(super) error: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct ImportedAssetChanges {
+    pub(super) changed: Vec<AssetId>,
+    pub(super) removed: Vec<AssetId>,
+}
+
+impl ImportedAssetChanges {
+    pub(super) fn is_empty(&self) -> bool {
+        self.changed.is_empty() && self.removed.is_empty()
+    }
+
+    pub(super) fn extend(&mut self, other: Self) {
+        self.changed.extend(other.changed);
+        self.removed.extend(other.removed);
+        self.changed.sort_by_key(ToString::to_string);
+        self.changed.dedup();
+        self.removed.sort_by_key(ToString::to_string);
+        self.removed.dedup();
+    }
+}
+
+pub(super) struct ImportedAssetFingerprintTracker {
+    fingerprints: HashMap<AssetId, String>,
+}
+
+impl ImportedAssetFingerprintTracker {
+    pub(super) fn new(assets: &[AssetEntry]) -> Self {
+        Self {
+            fingerprints: asset_fingerprints(assets),
+        }
+    }
+
+    pub(super) fn update(&mut self, assets: &[AssetEntry]) -> ImportedAssetChanges {
+        let next = asset_fingerprints(assets);
+        let mut changes = ImportedAssetChanges {
+            changed: next
+                .iter()
+                .filter_map(|(id, fingerprint)| {
+                    (self.fingerprints.get(id) != Some(fingerprint)).then_some(*id)
+                })
+                .collect(),
+            removed: self
+                .fingerprints
+                .keys()
+                .filter(|id| !next.contains_key(id))
+                .copied()
+                .collect(),
+        };
+        changes.changed.sort_by_key(ToString::to_string);
+        changes.removed.sort_by_key(ToString::to_string);
+        self.fingerprints = next;
+        changes
+    }
+}
+
+fn asset_fingerprints(assets: &[AssetEntry]) -> HashMap<AssetId, String> {
+    assets
+        .iter()
+        .filter_map(|asset| {
+            asset
+                .id
+                .parse::<AssetId>()
+                .ok()
+                .map(|id| (id, asset.import_fingerprint.clone()))
+        })
+        .collect()
+}
+
+fn imported_asset_changes(before: &[AssetEntry], after: &[AssetEntry]) -> ImportedAssetChanges {
+    let before: HashMap<AssetId, &str> = before
+        .iter()
+        .filter_map(|asset| {
+            asset
+                .id
+                .parse::<AssetId>()
+                .ok()
+                .map(|id| (id, asset.import_fingerprint.as_str()))
+        })
+        .collect();
+    let after: HashMap<AssetId, &str> = after
+        .iter()
+        .filter_map(|asset| {
+            asset
+                .id
+                .parse::<AssetId>()
+                .ok()
+                .map(|id| (id, asset.import_fingerprint.as_str()))
+        })
+        .collect();
+    let mut changes = ImportedAssetChanges {
+        changed: after
+            .iter()
+            .filter_map(|(id, fingerprint)| {
+                (before.get(id).copied() != Some(*fingerprint)).then_some(*id)
+            })
+            .collect(),
+        removed: before
+            .keys()
+            .filter(|id| !after.contains_key(id))
+            .copied()
+            .collect(),
+    };
+    changes.changed.sort_by_key(ToString::to_string);
+    changes.removed.sort_by_key(ToString::to_string);
+    changes
 }
 
 /// How a filesystem event routes: ignore it, import this path, or reimport the
@@ -283,13 +392,18 @@ impl ImportWatcher {
 
     /// Drive one tick: absorb events, resolve completed workers, and spawn the
     /// next batch when the slot is free.
-    pub(super) fn tick(&mut self, window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
+    pub(super) fn tick(
+        &mut self,
+        window: &MainWindow,
+        host: &Rc<RefCell<EditorHost>>,
+    ) -> ImportedAssetChanges {
         let now = Instant::now();
         self.drain_fs_events(now);
-        self.drain_worker_messages(window, host);
+        let changes = self.drain_worker_messages(window, host);
         if let Some(batch) = self.debouncer.next_batch(now, self.in_flight.is_some()) {
             self.spawn_batch(window, host, batch);
         }
+        changes
     }
 
     fn drain_fs_events(&mut self, now: Instant) {
@@ -340,7 +454,12 @@ impl ImportWatcher {
         );
     }
 
-    fn drain_worker_messages(&mut self, window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
+    fn drain_worker_messages(
+        &mut self,
+        window: &MainWindow,
+        host: &Rc<RefCell<EditorHost>>,
+    ) -> ImportedAssetChanges {
+        let mut changes = ImportedAssetChanges::default();
         while let Ok(message) = self.rx.try_recv() {
             match message {
                 ImportWorkerMessage::Started { job_id, count } => {
@@ -366,10 +485,13 @@ impl ImportWatcher {
                     self.in_flight = None;
                     // Reload the registry the worker already wrote, preserving
                     // undo history, and log the per-asset / batch line.
+                    let before = host.borrow().service().snapshot().assets;
                     {
                         let mut host = host.borrow_mut();
                         host.service_mut().apply_background_import(&outcomes);
                     }
+                    let after = host.borrow().service().snapshot().assets;
+                    changes.extend(imported_asset_changes(&before, &after));
                     for failure in &failures {
                         push_console_entry_synced(
                             window,
@@ -434,6 +556,7 @@ impl ImportWatcher {
                 }
             }
         }
+        changes
     }
 }
 
@@ -675,5 +798,79 @@ mod tests {
             skipped: false,
         }];
         assert_eq!(completed_message(&single), "Auto-imported hero.fbx.");
+    }
+
+    #[test]
+    fn fingerprint_diff_reports_changed_added_and_removed_asset_ids() {
+        let unchanged = AssetId::new();
+        let changed = AssetId::new();
+        let removed = AssetId::new();
+        let added = AssetId::new();
+        let entry = |id: AssetId, fingerprint: &str| {
+            AssetEntry::new(id.to_string(), "asset", "Model", "assets/asset.glb")
+                .with_import_fingerprint(fingerprint)
+        };
+        let before = vec![
+            entry(unchanged, "same"),
+            entry(changed, "old"),
+            entry(removed, "old"),
+        ];
+        let after = vec![
+            entry(unchanged, "same"),
+            entry(changed, "new"),
+            entry(added, "new"),
+        ];
+
+        let changes = imported_asset_changes(&before, &after);
+
+        assert_eq!(changes.changed.len(), 2);
+        assert!(changes.changed.contains(&changed));
+        assert!(changes.changed.contains(&added));
+        assert_eq!(changes.removed, vec![removed]);
+    }
+
+    #[test]
+    fn fingerprint_tracker_is_idempotent_between_asset_refreshes() {
+        let id = AssetId::new();
+        let assets = vec![
+            AssetEntry::new(id.to_string(), "asset", "Model", "assets/asset.glb")
+                .with_import_fingerprint("first"),
+        ];
+        let mut tracker = ImportedAssetFingerprintTracker::new(&assets);
+
+        assert!(tracker.update(&assets).is_empty());
+        let reimported =
+            vec![
+                AssetEntry::new(id.to_string(), "asset", "Model", "assets/asset.glb")
+                    .with_import_fingerprint("second"),
+            ];
+        assert_eq!(tracker.update(&reimported).changed, vec![id]);
+        assert!(tracker.update(&reimported).is_empty());
+    }
+
+    #[test]
+    fn fingerprint_diff_surfaces_a_disappearing_model_subasset_for_refresh() {
+        let model_id = AssetId::new();
+        let child_id = AssetId::new();
+        let before = vec![
+            AssetEntry::new(model_id.to_string(), "hero", "Model", "assets/hero.glb")
+                .with_import_fingerprint("old-model"),
+            AssetEntry::new(
+                child_id.to_string(),
+                "walk",
+                "AnimationClip3D",
+                "assets/hero.glb#animation/1.animclip",
+            )
+            .with_import_fingerprint("old-model"),
+        ];
+        let after = vec![
+            AssetEntry::new(model_id.to_string(), "hero", "Model", "assets/hero.glb")
+                .with_import_fingerprint("new-model"),
+        ];
+
+        let changes = imported_asset_changes(&before, &after);
+
+        assert_eq!(changes.changed, vec![model_id]);
+        assert_eq!(changes.removed, vec![child_id]);
     }
 }

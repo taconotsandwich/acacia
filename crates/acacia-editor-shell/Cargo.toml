@@ -24,6 +24,7 @@ acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features 
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app", features = ["profiler-gpu"] }
+acacia-animation = { path = "../acacia-animation", default-features = false, optional = true }
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["zstd"] }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-console = { path = "../acacia-console", features = ["tracing-layer"] }
@@ -75,6 +76,7 @@ objc2-app-kit = { version = "=0.3.2", features = ["NSScreen", "NSWindow", "NSVie
 raw-window-handle = "=0.6.2"
 
 [dev-dependencies]
+bincode = { workspace = true }
 tempfile = { workspace = true }
 uuid = { workspace = true }
 
@@ -138,6 +140,7 @@ editor-package-acacia-render2d = [
 ]
 editor-package-acacia-render3d = [
     "editor-package-acacia-render",
+    "acacia-animation?/runtime-render",
     "acacia-editor?/editor-package-acacia-render3d",
     "acacia-editor-manifest/editor-package-acacia-render3d",
     "acacia-editor-runtime/editor-package-acacia-render3d",
@@ -193,6 +196,8 @@ editor-package-acacia-cloth = [
     "acacia-editor-runtime/editor-package-acacia-cloth",
 ]
 editor-package-acacia-animation = [
+    "dep:acacia-animation",
+    "acacia-animation/runtime",
     "acacia-editor?/editor-package-acacia-animation",
     "acacia-editor-manifest/editor-package-acacia-animation",
     "acacia-editor-runtime/editor-package-acacia-animation",

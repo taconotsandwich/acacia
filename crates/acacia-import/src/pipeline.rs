@@ -171,6 +171,67 @@ mod tests {
         }
     }
 
+    struct ShrinkingOutputImporter;
+
+    impl Importer for ShrinkingOutputImporter {
+        fn extensions(&self) -> &[&str] {
+            &["shrink"]
+        }
+
+        fn import(&self, ctx: &mut ImportContext) -> Result<ImportResult, AssetRegistryError> {
+            let mode = fs::read_to_string(&ctx.source_path)?;
+            let primary_bytes = mode.as_bytes();
+            let primary_path = ctx.cache_path(ctx.asset_id);
+            if let Some(parent) = Path::new(&primary_path).parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(&primary_path, primary_bytes)?;
+
+            let mut outputs = vec![acacia_asset::ImportOutput {
+                asset_id: ctx.asset_id,
+                subasset: None,
+                type_name: "Parent".to_string(),
+                output_path: primary_path.clone(),
+                output_hash: acacia_asset::hash_bytes(primary_bytes),
+                dependencies: Vec::new(),
+            }];
+
+            if mode == "with-child" {
+                let fragment = "child/0.tex";
+                let child_id = ctx.subasset_id(fragment);
+                let child_path = PathBuf::from(ctx.cache_path(child_id)).with_extension("tex");
+                fs::write(&child_path, b"child")?;
+                outputs.push(acacia_asset::ImportOutput {
+                    asset_id: child_id,
+                    subasset: Some(fragment.to_string()),
+                    type_name: "Texture".to_string(),
+                    output_path: child_path.to_string_lossy().to_string(),
+                    output_hash: acacia_asset::hash_bytes(b"child"),
+                    dependencies: vec![ctx.asset_id],
+                });
+            } else if mode == "invalid" {
+                let fragment = "broken/0.tex";
+                let broken_id = ctx.subasset_id(fragment);
+                let missing_path = PathBuf::from(ctx.cache_path(broken_id)).with_extension("tex");
+                outputs.push(acacia_asset::ImportOutput {
+                    asset_id: broken_id,
+                    subasset: Some(fragment.to_string()),
+                    type_name: "Texture".to_string(),
+                    output_path: missing_path.to_string_lossy().to_string(),
+                    output_hash: acacia_asset::hash_bytes(b"missing"),
+                    dependencies: vec![ctx.asset_id],
+                });
+            }
+
+            Ok(ImportResult {
+                output_path: primary_path,
+                output_hash: acacia_asset::hash_bytes(primary_bytes),
+                dependencies: Vec::new(),
+                outputs,
+            })
+        }
+    }
+
     struct StubTextureImporter;
 
     impl Importer for StubTextureImporter {
@@ -389,6 +450,84 @@ mod tests {
             vec![primary_id]
         );
         assert!(pipeline.stale_assets().expect("stale assets").is_empty());
+
+        fs::remove_dir_all(&asset_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn reimport_reconciles_disappearing_subassets_after_all_outputs_validate() {
+        let asset_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+        let source_path = asset_dir.join("hero.shrink");
+        let unrelated_path = asset_dir.join("other.shrink");
+        fs::write(&source_path, "with-child").expect("write source");
+        fs::write(&unrelated_path, "with-child").expect("write unrelated source");
+
+        let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+        pipeline.register_importer(ShrinkingOutputImporter);
+        pipeline.import_file(&source_path).expect("first import");
+        pipeline
+            .import_file(&unrelated_path)
+            .expect("unrelated import");
+
+        let child_path = "hero.shrink#child/0.tex";
+        let child_id = pipeline
+            .registry()
+            .lookup_by_path(child_path)
+            .expect("child registry entry")
+            .id;
+        let child_cache = cache_dir.join("desktop").join(format!("{child_id}.tex"));
+        let mobile_cache = cache_dir.join("mobile").join(format!("{child_id}.anim"));
+        fs::create_dir_all(mobile_cache.parent().unwrap()).expect("mobile cache dir");
+        fs::write(&mobile_cache, b"mobile child").expect("mobile child cache");
+        pipeline.manifest.update(acacia_asset::ManifestEntry {
+            asset_id: child_id,
+            profile_name: "mobile".to_string(),
+            input_fingerprint: "mobile-fingerprint".to_string(),
+            output_hash: acacia_asset::hash_bytes(b"mobile child"),
+            dependencies: Vec::new(),
+        });
+
+        let unrelated_child_id = pipeline
+            .registry()
+            .lookup_by_path("other.shrink#child/0.tex")
+            .expect("unrelated child")
+            .id;
+        let unrelated_cache = cache_dir
+            .join("desktop")
+            .join(format!("{unrelated_child_id}.tex"));
+        assert!(child_cache.exists());
+        assert!(mobile_cache.exists());
+        assert!(unrelated_cache.exists());
+
+        // A failed replacement validates its primary first, then fails on a
+        // missing child artifact. Reconciliation must not run in this case.
+        fs::write(&source_path, "invalid").expect("write invalid source");
+        assert!(pipeline.import_file(&source_path).is_err());
+        assert!(pipeline.registry().lookup(child_id).is_some());
+        assert!(pipeline.manifest().get(child_id).is_some());
+        assert!(child_cache.exists());
+        assert!(mobile_cache.exists());
+
+        fs::write(&source_path, "without-child").expect("write shrunken source");
+        pipeline
+            .import_file(&source_path)
+            .expect("successful shrinking reimport");
+
+        assert!(pipeline.registry().lookup(child_id).is_none());
+        assert!(pipeline.registry().lookup_by_path(child_path).is_none());
+        assert!(pipeline.manifest().get(child_id).is_none());
+        assert!(pipeline
+            .manifest()
+            .get_for_profile(child_id, "mobile")
+            .is_none());
+        assert!(!child_cache.exists(), "non-bin desktop artifact is removed");
+        assert!(!mobile_cache.exists(), "other profile artifact is removed");
+
+        assert!(pipeline.registry().lookup(unrelated_child_id).is_some());
+        assert!(pipeline.manifest().get(unrelated_child_id).is_some());
+        assert!(unrelated_cache.exists(), "unrelated source cache survives");
 
         fs::remove_dir_all(&asset_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();
@@ -936,6 +1075,35 @@ dependencies = []
                     .next()
                     .is_none(),
             "failed import should remove files created in the cache dir"
+        );
+
+        fs::remove_dir_all(&asset_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn failed_reimport_restores_overwritten_cache_artifact_bytes() {
+        let asset_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+        let source_path = asset_dir.join("hero.shrink");
+        fs::write(&source_path, "with-child").expect("write valid source");
+
+        let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+        pipeline.register_importer(ShrinkingOutputImporter);
+        let primary_id = pipeline.import_file(&source_path).expect("first import");
+        let primary_cache = pipeline.cache_path(primary_id);
+        assert_eq!(
+            fs::read(&primary_cache).expect("read initial cache artifact"),
+            b"with-child"
+        );
+
+        fs::write(&source_path, "invalid").expect("write invalid source");
+        assert!(pipeline.import_file(&source_path).is_err());
+
+        assert_eq!(
+            fs::read(&primary_cache).expect("read restored cache artifact"),
+            b"with-child",
+            "failed reimport must leave the last successful cache bytes intact"
         );
 
         fs::remove_dir_all(&asset_dir).ok();

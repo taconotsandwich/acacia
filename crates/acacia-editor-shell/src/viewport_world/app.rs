@@ -19,6 +19,16 @@ pub fn build_editor_viewport_app() -> App {
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(acacia_image::ImagePlugin);
     render3d::add_plugins(&mut app);
+    #[cfg(all(
+        feature = "editor-package-acacia-animation",
+        feature = "editor-package-acacia-render3d"
+    ))]
+    app.add_plugin(acacia_animation::AnimationPlugin);
+    #[cfg(all(
+        feature = "editor-package-acacia-animation",
+        not(feature = "editor-package-acacia-render3d")
+    ))]
+    app.add_plugin(acacia_animation::AnimationRuntimePlugin);
     #[cfg(feature = "editor-package-acacia-render2d")]
     render2d::add_plugins(&mut app);
     #[cfg(feature = "editor-package-acacia-physics2d")]
@@ -85,6 +95,19 @@ mod tests {
             assert!(
                 pipeline_src.contains(marker),
                 "editor viewport pipeline module must own `{marker}` routing"
+            );
+        }
+    }
+
+    #[cfg(feature = "editor-package-acacia-animation")]
+    #[test]
+    fn editor_viewport_registers_imported_animation_components() {
+        let app = build_editor_viewport_app();
+        let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
+        for name in ["SkeletonRef", "SkinRef", "MorphTargetRef", "Animator3D"] {
+            assert!(
+                registry.get_by_name(name).is_some(),
+                "viewport must preserve imported animation component {name}"
             );
         }
     }

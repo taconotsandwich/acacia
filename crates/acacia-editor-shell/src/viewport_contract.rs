@@ -68,6 +68,12 @@ pub struct ViewportDebugStats {
     pub completed_readbacks: u64,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ImportedAssetRefresh {
+    pub(crate) meshes: usize,
+    pub(crate) materials: usize,
+}
+
 #[cfg(feature = "editor-package-acacia-render")]
 #[cfg_attr(test, allow(unused_imports))]
 pub use crate::viewport::ViewportRenderer;

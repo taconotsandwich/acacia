@@ -311,6 +311,8 @@ impl EditorState {
     pub fn set_assets(&mut self, assets: Vec<AssetEntry>) {
         self.assets = assets;
         self.saved_assets = self.assets.clone();
+        self.node_asset_sources.clear();
+        self.rebuild_expanded();
         self.history.clear();
         self.clear_stale_asset_selection();
         self.clear_stale_asset_browser_folder();
@@ -342,6 +344,8 @@ impl EditorState {
     pub fn set_assets_preserving_history(&mut self, assets: Vec<AssetEntry>) {
         self.assets = assets;
         self.saved_assets = self.assets.clone();
+        self.node_asset_sources.clear();
+        self.rebuild_expanded();
         self.clear_stale_asset_selection();
         self.clear_stale_asset_browser_folder();
         self.clear_stale_inspector_lock();

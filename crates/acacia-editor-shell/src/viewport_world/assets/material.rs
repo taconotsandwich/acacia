@@ -1,13 +1,21 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, Resource};
 use acacia_ecs::World;
 use acacia_image::{Image, ImageLoader};
 use acacia_loader::{AssetLoader, Handle, LoadContext};
+use acacia_material::material::PBR_TEXTURE_SLOT_COUNT;
 use acacia_material::{
     Material, MaterialLoader, MaterialStore, PbrMaterialLoader, StylizedMaterialLoader,
 };
 use acacia_render::components::{MaterialId, MeshRenderer};
+
+#[derive(Default)]
+struct DirectHydratedMaterialIds {
+    ids: HashSet<MaterialId>,
+}
+
+impl Resource for DirectHydratedMaterialIds {}
 
 /// The viewport's material equivalent of `hydrate_mesh_assets`.
 ///
@@ -62,10 +70,30 @@ pub fn hydrate_material_assets(
         };
         if let Some(dependencies) = insert_material_from_bytes(world, asset_id, &bytes) {
             loaded += 1;
+            record_direct_hydrated_material(world, MaterialId(asset_id));
             hydrate_material_textures(world, asset_id, &dependencies, &resolve_texture);
         }
     }
     loaded
+}
+
+pub fn clear_direct_hydrated_material_assets(world: &mut World) -> usize {
+    let Some(owned) = world.remove_resource::<DirectHydratedMaterialIds>() else {
+        return 0;
+    };
+    let Some(store) = world.get_resource_mut::<MaterialStore>() else {
+        return 0;
+    };
+    owned.ids.into_iter().filter(|id| store.remove(*id)).count()
+}
+
+fn record_direct_hydrated_material(world: &mut World, id: MaterialId) {
+    if world.get_resource::<DirectHydratedMaterialIds>().is_none() {
+        world.insert_resource(DirectHydratedMaterialIds::default());
+    }
+    if let Some(owned) = world.get_resource_mut::<DirectHydratedMaterialIds>() {
+        owned.ids.insert(id);
+    }
 }
 
 /// Decode each of `dependencies` once and load the resulting [`Image`] onto the
@@ -76,7 +104,7 @@ pub fn hydrate_material_assets(
 /// the same texture id can appear behind several distinct handles. `set_loaded`
 /// must be called on the very handle instance the material stores - calling it
 /// on a fresh `Handle::new(id)` would not affect the rendered material - so this
-/// walks the six texture accessor slots and loads each `Some(handle)` whose id
+/// walks every texture accessor slot and loads each `Some(handle)` whose id
 /// matches and which is not already loaded. Bytes are decoded at most once per
 /// id (cached) and cloned per handle. Missing or undecodable textures leave the
 /// handle unloaded; the bind-group builder keeps the white fallback for those.
@@ -84,39 +112,42 @@ fn hydrate_material_textures(
     world: &mut World,
     material_id: AssetId,
     dependencies: &[AssetId],
-    resolve_texture: impl Fn(AssetId) -> Option<Vec<u8>>,
-) {
+    resolve_texture: &impl Fn(AssetId) -> Option<Vec<u8>>,
+) -> usize {
     if dependencies.is_empty() {
-        return;
+        return 0;
     }
     let Some(store) = world.get_resource::<MaterialStore>() else {
-        return;
+        return 0;
     };
     let Some(material) = store.material(MaterialId(material_id)) else {
-        return;
+        return 0;
     };
 
+    let mut loaded = 0;
     let mut decoded: HashMap<AssetId, Option<Image>> = HashMap::new();
     for handle in material_texture_handles(material).into_iter().flatten() {
         let id = handle.id();
-        if id == AssetId::NIL || !dependencies.contains(&id) || handle.get().is_some() {
+        if id == AssetId::NIL {
+            continue;
+        }
+        if !dependencies.contains(&id) || handle.get().is_some() {
             continue;
         }
         let image = decoded
             .entry(id)
-            .or_insert_with(|| decode_texture(id, &resolve_texture));
+            .or_insert_with(|| decode_texture(id, resolve_texture));
         let Some(image) = image.as_ref() else {
             continue;
         };
-        handle.set_loading();
-        handle.set_loaded(image.clone());
+        let updated = handle.set_loading() && handle.set_loaded(image.clone());
+        if updated {
+            loaded += 1;
+        }
     }
+    loaded
 }
 
-/// Resolve and decode a single texture id into an [`Image`], or `None` when the
-/// bytes are missing or fail to decode. `ImageLoader` accepts both the engine's
-/// `ATEX` container (the `.tex` import cache) and raw source images (PNG, JPEG,
-/// ...) named by `assets.registry`, so a single decode path covers both.
 fn decode_texture(
     id: AssetId,
     resolve_texture: impl Fn(AssetId) -> Option<Vec<u8>>,
@@ -132,8 +163,10 @@ fn decode_texture(
     }
 }
 
-/// The six optional texture handles a material can carry, in slot order.
-fn material_texture_handles(material: &dyn Material) -> [Option<&Handle<Image>>; 6] {
+/// The optional texture handles a material can carry, in shader-slot order.
+fn material_texture_handles(
+    material: &dyn Material,
+) -> [Option<&Handle<Image>>; PBR_TEXTURE_SLOT_COUNT] {
     [
         material.base_texture(),
         material.normal_texture(),
@@ -141,6 +174,15 @@ fn material_texture_handles(material: &dyn Material) -> [Option<&Handle<Image>>;
         material.occlusion_texture(),
         material.emissive_texture(),
         material.alpha_texture(),
+        material.clearcoat_texture(),
+        material.clearcoat_roughness_texture(),
+        material.clearcoat_normal_texture(),
+        material.sheen_color_texture(),
+        material.sheen_roughness_texture(),
+        material.specular_texture(),
+        material.transmission_texture(),
+        material.thickness_texture(),
+        material.anisotropy_texture(),
     ]
 }
 
@@ -203,6 +245,7 @@ fn material_type_header(bytes: &[u8]) -> Option<String> {
 mod tests {
     use super::*;
     use acacia_image::ImageFormat;
+    use acacia_material::PbrMaterial;
 
     fn world_with_material_renderer(material_id: AssetId) -> World {
         let mut world = World::new();
@@ -224,6 +267,15 @@ mod tests {
             "type = \"acacia.material.pbr\"\n\n\
              base_color = [1.0, 1.0, 1.0, 1.0]\n\
              albedo_texture = \"{texture_id}\"\n"
+        )
+        .into_bytes()
+    }
+
+    fn pbr_material_with_anisotropy(texture_id: AssetId) -> Vec<u8> {
+        format!(
+            "type = \"acacia.material.pbr\"\n\n\
+             base_color = [1.0, 1.0, 1.0, 1.0]\n\
+             anisotropy_texture = \"{texture_id}\"\n"
         )
         .into_bytes()
     }
@@ -318,6 +370,61 @@ mod tests {
             .get()
             .unwrap();
         assert_eq!(image.data, vec![200, 100, 50, 255]);
+    }
+
+    #[test]
+    fn hydrates_an_extension_texture_handle() {
+        let material_id = AssetId::new();
+        let texture_id = AssetId::new();
+        let material_bytes = pbr_material_with_anisotropy(texture_id);
+        let tex_bytes = atex_1x1([10, 20, 30, 255]);
+        let mut world = world_with_material_renderer(material_id);
+
+        let loaded = hydrate_material_assets(
+            &mut world,
+            |id| (id == material_id).then(|| material_bytes.clone()),
+            |id| (id == texture_id).then(|| tex_bytes.clone()),
+        );
+
+        assert_eq!(loaded, 1);
+        let store = world.get_resource::<MaterialStore>().unwrap();
+        let image = store
+            .material(MaterialId(material_id))
+            .unwrap()
+            .anisotropy_texture()
+            .unwrap()
+            .get()
+            .expect("the extension texture handle should be hydrated");
+        assert_eq!(image.data, vec![10, 20, 30, 255]);
+    }
+
+    #[test]
+    fn direct_hydration_cleanup_preserves_programmatic_materials() {
+        let imported_id = AssetId::new();
+        let retained_id = AssetId::new();
+        let texture_id = AssetId::new();
+        let material_bytes = pbr_material_with_albedo(texture_id);
+        let texture_bytes = atex_1x1([10, 20, 30, 255]);
+        let mut world = world_with_material_renderer(imported_id);
+        world
+            .get_resource_mut::<MaterialStore>()
+            .unwrap()
+            .insert(MaterialId(retained_id), PbrMaterial::default());
+
+        assert_eq!(
+            hydrate_material_assets(
+                &mut world,
+                |id| (id == imported_id).then(|| material_bytes.clone()),
+                |id| (id == texture_id).then(|| texture_bytes.clone()),
+            ),
+            1
+        );
+        assert_eq!(clear_direct_hydrated_material_assets(&mut world), 1);
+
+        let store = world.get_resource::<MaterialStore>().unwrap();
+        assert!(!store.contains(MaterialId(imported_id)));
+        assert!(store.contains(MaterialId(retained_id)));
+        assert_eq!(clear_direct_hydrated_material_assets(&mut world), 0);
     }
 
     #[test]

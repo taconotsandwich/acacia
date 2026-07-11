@@ -226,6 +226,26 @@ impl AssetRegistry {
     pub fn all_entries(&self) -> &[RegistryEntry] {
         &self.entries
     }
+
+    pub fn remove(&mut self, id: AssetId) -> Option<RegistryEntry> {
+        let index = self.by_id.get(&id).copied()?;
+        let removed = self.entries.remove(index);
+        self.rebuild_indexes();
+        Some(removed)
+    }
+
+    fn rebuild_indexes(&mut self) {
+        self.by_id.clear();
+        self.by_path.clear();
+        self.by_key.clear();
+        for (index, entry) in self.entries.iter().enumerate() {
+            self.by_id.insert(entry.id, index);
+            self.by_path.insert(entry.path.clone(), index);
+            if let Some(key) = &entry.key {
+                self.by_key.insert(key.clone(), index);
+            }
+        }
+    }
 }
 
 fn project_key_for_path(path: &str) -> Result<AssetKey, AssetRegistryError> {
@@ -303,6 +323,53 @@ path = "meshes/hero.glb"
             .expect("by path");
         assert_eq!(by_id.id, by_path.id);
         assert_eq!(by_id.path, by_path.path);
+    }
+
+    #[test]
+    fn remove_reindexes_remaining_id_path_and_key_lookups() {
+        let mut registry = AssetRegistry::new();
+        let first_id = registry.register("textures/first.png");
+        let removed_id = registry.register("textures/removed.png");
+        let last_id = registry.register("textures/last.png");
+
+        let removed = registry.remove(removed_id).expect("removed entry");
+
+        assert_eq!(removed.id, removed_id);
+        assert_eq!(removed.path, "textures/removed.png");
+        assert!(registry.lookup(removed_id).is_none());
+        assert!(registry.lookup_by_path("textures/removed.png").is_none());
+        assert!(registry
+            .lookup_by_key(&AssetKey::project("assets/textures/removed.png").unwrap())
+            .is_none());
+
+        for (id, path) in [
+            (first_id, "textures/first.png"),
+            (last_id, "textures/last.png"),
+        ] {
+            assert_eq!(
+                registry.lookup(id).map(|entry| entry.path.as_str()),
+                Some(path)
+            );
+            assert_eq!(
+                registry.lookup_by_path(path).map(|entry| entry.id),
+                Some(id)
+            );
+            assert_eq!(
+                registry
+                    .lookup_by_key(&AssetKey::project(format!("assets/{path}")).unwrap())
+                    .map(|entry| entry.id),
+                Some(id)
+            );
+        }
+
+        assert_eq!(
+            registry
+                .all_entries()
+                .iter()
+                .map(|entry| entry.id)
+                .collect::<Vec<_>>(),
+            vec![first_id, last_id]
+        );
     }
 
     #[test]

@@ -154,6 +154,21 @@ impl ThumbnailQueue {
         live
     }
 
+    /// Abandon every queued or in-flight render and force an immediate rescan.
+    ///
+    /// A model thumbnail depends on more than its top-level model asset id: an
+    /// external texture or material can change while the model's own browser
+    /// fingerprint stays stable. Imported-asset refresh therefore invalidates
+    /// this whole small cache instead of trying to map dependency ids back to
+    /// their owning model rows.
+    pub(super) fn invalidate_all(&mut self) {
+        self.pending.clear();
+        self.queued.clear();
+        self.failed.clear();
+        self.in_flight = None;
+        self.last_rescan = None;
+    }
+
     #[cfg(test)]
     fn pending_ids(&self) -> Vec<String> {
         self.pending
@@ -427,6 +442,28 @@ mod tests {
         let reimported = renderable_thumbnail_targets(&reimported);
         queue.enqueue_missing(&reimported, |_| false);
         assert_eq!(queue.pending_ids(), vec!["m1".to_string()]);
+    }
+
+    #[test]
+    fn invalidating_imported_content_drops_all_queue_state_and_rescans_immediately() {
+        let mut queue = ThumbnailQueue::new();
+        let assets = vec![
+            model("m1", "fp1", "assets/a.fbx"),
+            node("assets/a.fbx#node.acacia"),
+            model("m2", "fp2", "assets/b.fbx"),
+            node("assets/b.fbx#node.acacia"),
+        ];
+        let targets = renderable_thumbnail_targets(&assets);
+        queue.enqueue_missing(&targets, |_| false);
+        queue.failed.insert(("old".to_string(), "fp".to_string()));
+        queue.last_rescan = Some(Instant::now());
+
+        queue.invalidate_all();
+
+        assert!(queue.pending.is_empty());
+        assert!(queue.queued.is_empty());
+        assert!(queue.failed.is_empty());
+        assert!(queue.last_rescan.is_none());
     }
 
     #[test]

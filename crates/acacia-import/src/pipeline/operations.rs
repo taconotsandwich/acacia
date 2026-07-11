@@ -4,7 +4,7 @@ use std::path::Path;
 use acacia_asset::{AssetKey, AssetRegistryError, ImportContext, ImportResult, ManifestEntry};
 use acacia_core::AssetId;
 
-use super::cache_rollback::{cleanup_new_cache_files, snapshot_cache_files};
+use super::cache_rollback::{remove_asset_cache_files, CacheWriteTransaction};
 use super::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImportPipeline};
 
 impl ImportPipeline {
@@ -105,7 +105,6 @@ impl ImportPipeline {
 
         let before_registry = self.registry.clone();
         let before_manifest = self.manifest.clone();
-        let before_cache_files = snapshot_cache_files(&self.cache_dir)?;
         let id = self.registry.register(&relative_path);
 
         if !options.force
@@ -122,13 +121,19 @@ impl ImportPipeline {
         }
 
         let import_result = (|| {
-            let per_profile_cache_dir = self.cache_dir.join(&self.active_profile.name);
+            let cache_transaction = CacheWriteTransaction::new(&self.cache_dir)?;
+            let per_profile_cache_dir = cache_transaction
+                .output_root()
+                .join(&self.active_profile.name);
             std::fs::create_dir_all(&per_profile_cache_dir)?;
 
             let mut ctx = ImportContext {
                 asset_id: id,
                 source_path: path.to_string_lossy().to_string(),
-                cache_dir: self.cache_dir.to_string_lossy().to_string(),
+                cache_dir: cache_transaction
+                    .output_root()
+                    .to_string_lossy()
+                    .to_string(),
                 dependencies: Vec::new(),
                 asset_dir: Some(self.asset_dir.to_string_lossy().to_string()),
                 source_relative_path: Some(relative_path.clone()),
@@ -154,6 +159,21 @@ impl ImportPipeline {
 
             let source_key = AssetKey::project(&relative_path)
                 .map_err(|err| AssetRegistryError::InvalidAssetKey(err.to_string()))?;
+            let source_subasset_prefix = format!("{}#", source_key.as_str());
+            let prior_subasset_ids: HashSet<AssetId> = before_registry
+                .all_entries()
+                .iter()
+                .filter_map(|entry| {
+                    entry
+                        .key
+                        .as_ref()
+                        .is_some_and(|key| key.as_str().starts_with(&source_subasset_prefix))
+                        .then_some(entry.id)
+                })
+                .collect();
+            let mut emitted_ids = HashSet::new();
+            let mut staged_outputs = Vec::new();
+            let mut final_output_paths = HashSet::new();
             for output in result.outputs {
                 let output_path = match &output.subasset {
                     None => {
@@ -192,6 +212,15 @@ impl ImportPipeline {
                         output_path, output.output_path
                     )));
                 }
+                let staged_path = Path::new(&output.output_path).to_path_buf();
+                let final_path = cache_transaction.final_path(&staged_path)?;
+                if !final_output_paths.insert(final_path.clone()) {
+                    return Err(AssetRegistryError::Import(format!(
+                        "importer produced duplicate cache output {}",
+                        final_path.display()
+                    )));
+                }
+                staged_outputs.push((staged_path, final_path));
                 self.manifest.update(ManifestEntry {
                     asset_id: output.asset_id,
                     profile_name: self.active_profile.name.clone(),
@@ -199,7 +228,24 @@ impl ImportPipeline {
                     output_hash: output.output_hash,
                     dependencies: output.dependencies,
                 });
+                emitted_ids.insert(output.asset_id);
             }
+
+            cache_transaction.commit(&staged_outputs)?;
+
+            // Reconciliation is deliberately the final commit step: every new
+            // output above has been registered, written, and validated. If any
+            // output fails, the outer rollback restores the previous registry
+            // and manifest and this irreversible cache cleanup is never reached.
+            let stale_subasset_ids: HashSet<AssetId> = prior_subasset_ids
+                .difference(&emitted_ids)
+                .copied()
+                .collect();
+            for stale_id in &stale_subasset_ids {
+                let _ = self.registry.remove(*stale_id);
+                let _ = self.manifest.remove_asset(*stale_id);
+            }
+            remove_asset_cache_files(&self.cache_dir, &stale_subasset_ids);
 
             Ok(ImportOutcome {
                 asset_id: id,
@@ -212,7 +258,6 @@ impl ImportPipeline {
         if import_result.is_err() {
             self.registry = before_registry;
             self.manifest = before_manifest;
-            cleanup_new_cache_files(&self.cache_dir, &before_cache_files);
         }
 
         import_result

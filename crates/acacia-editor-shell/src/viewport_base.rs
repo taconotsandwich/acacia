@@ -4,12 +4,15 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use acacia_console::CommandResult;
+use acacia_core::AssetId;
 use acacia_editor_runtime::RuntimeUiCanvasSnapshot;
 use acacia_node::NodeFile;
 use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
-use crate::viewport_contract::{TransformValues, ViewportDebugStats, ViewportViewMode};
+use crate::viewport_contract::{
+    ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportViewMode,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GizmoTool {
@@ -65,6 +68,14 @@ impl ViewportRenderer {
 
     pub fn reload_runtime_world(&mut self, _world: &NodeFile) -> Result<(), String> {
         Ok(())
+    }
+
+    pub(crate) fn refresh_imported_assets(
+        &mut self,
+        _changed: &[AssetId],
+        _removed: &[AssetId],
+    ) -> ImportedAssetRefresh {
+        ImportedAssetRefresh::default()
     }
 
     pub fn loaded_world_bounds(&self) -> Option<([f32; 3], [f32; 3])> {

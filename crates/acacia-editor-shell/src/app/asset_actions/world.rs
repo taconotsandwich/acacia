@@ -324,9 +324,7 @@ pub(super) fn wire_asset_world_actions(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        asset_drag_id, asset_drag_payload, classify_world_asset_drop, WorldAssetDrop,
-    };
+    use super::{asset_drag_id, asset_drag_payload, classify_world_asset_drop, WorldAssetDrop};
     use acacia_editor::state::AssetEntry;
 
     #[test]
