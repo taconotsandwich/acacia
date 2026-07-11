@@ -25,7 +25,7 @@ impl CharacterMotionBuffer3D {
 
     pub fn drain(&mut self) -> Vec<(Entity, Vec3)> {
         let mut drained = Vec::with_capacity(self.motions.len());
-        drained.extend(self.motions.drain(..));
+        drained.append(&mut self.motions);
         drained
     }
 

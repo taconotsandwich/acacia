@@ -77,7 +77,7 @@ impl ForceBuffer3D {
 
     pub fn drain(&mut self) -> Vec<ForceEntry3D> {
         let mut drained = Vec::with_capacity(self.entries.len());
-        drained.extend(self.entries.drain(..));
+        drained.append(&mut self.entries);
         drained
     }
 

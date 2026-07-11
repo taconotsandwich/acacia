@@ -92,7 +92,7 @@ impl DebugDrawBuffer3D {
 
     pub fn drain(&mut self) -> Vec<DebugDrawCommand3D> {
         let mut drained = Vec::with_capacity(self.commands.len());
-        drained.extend(self.commands.drain(..));
+        drained.append(&mut self.commands);
         drained
     }
 
