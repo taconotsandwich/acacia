@@ -21,11 +21,15 @@
 
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::field_map::{array_insert_element, array_len, array_remove_element};
+use acacia_scripting_core::field_map::{
+    array_insert_element, array_len, array_remove_element, DynamicFieldKind,
+};
 use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields};
 use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, StatusCode};
 
-use super::array::{field_name_from_raw, resolve_attached_script};
+use super::array::{
+    field_name_from_raw, resolve_attached_script, validate_declared_sequence_field,
+};
 use super::ensure_dynamic_script_fields;
 
 /// The sentinel `index` that means "append at the current end" — the woven
@@ -83,6 +87,15 @@ pub unsafe extern "C" fn acacia_script_list_insert_element(
             Ok(tid) => tid,
             Err(status) => return status,
         };
+        if let Err(status) = validate_declared_sequence_field(
+            world,
+            tid.0,
+            &field_name,
+            Some(DynamicFieldKind::List),
+            Some(element_tag),
+        ) {
+            return status;
+        }
 
         let e = acacia_core::Entity::from(entity);
         let Some((encoding, bytes)) = world
@@ -170,6 +183,15 @@ pub unsafe extern "C" fn acacia_script_list_remove_element(
             Ok(tid) => tid,
             Err(status) => return status,
         };
+        if let Err(status) = validate_declared_sequence_field(
+            world,
+            tid.0,
+            &field_name,
+            Some(DynamicFieldKind::List),
+            Some(element_tag),
+        ) {
+            return status;
+        }
 
         let e = acacia_core::Entity::from(entity);
         let Some((encoding, bytes)) = world

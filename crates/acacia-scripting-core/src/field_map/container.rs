@@ -11,9 +11,9 @@ use super::dynamic_field::{dictionary_row, dynamic_toml_to_binary, null_toml_val
 use super::types::{
     DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
     DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16,
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
-    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
-    VERSION,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING,
+    DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2,
+    DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
 };
 
 pub(crate) const MAGIC: &[u8; 4] = b"ACSF";
@@ -97,13 +97,15 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
             let name = String::from_utf8(name_bytes)
                 .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
 
-            dynamic_fields.push(DynamicFieldEntry {
+            let field = DynamicFieldEntry {
                 kind,
                 element_tag: tags[0],
                 key_tag: tags[1],
                 value_tag: tags[2],
                 name,
-            });
+            };
+            validate_dynamic_field_tags(&field)?;
+            dynamic_fields.push(field);
         }
 
         let defaults_len = read_u32_le(&mut cursor)? as usize;
@@ -162,6 +164,83 @@ pub fn parse_field_map(data: &[u8]) -> io::Result<Vec<FieldBlobEntry>> {
     }
 
     Ok(entries)
+}
+
+fn validate_dynamic_field_tags(field: &DynamicFieldEntry) -> io::Result<()> {
+    let invalid = |reason: String| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("dynamic field {} {reason}", field.name),
+        )
+    };
+    let require_supported = |tag: u8, role: &str| {
+        is_supported_dynamic_scalar_tag(tag)
+            .then_some(())
+            .ok_or_else(|| invalid(format!("uses unsupported {role} tag {tag}")))
+    };
+    let require_unused = |tag: u8, role: &str| {
+        (tag == 0)
+            .then_some(())
+            .ok_or_else(|| invalid(format!("must set unused {role} tag to 0, found {tag}")))
+    };
+
+    match field.kind {
+        DynamicFieldKind::Scalar => {
+            require_unused(field.element_tag, "element")?;
+            require_unused(field.key_tag, "key")?;
+            require_supported(field.value_tag, "value")?;
+        }
+        DynamicFieldKind::Array | DynamicFieldKind::List => {
+            require_supported(field.element_tag, "element")?;
+            require_unused(field.key_tag, "key")?;
+            require_unused(field.value_tag, "value")?;
+        }
+        DynamicFieldKind::Dictionary => {
+            require_unused(field.element_tag, "element")?;
+            if !is_supported_dictionary_key_tag(field.key_tag) {
+                return Err(invalid(format!(
+                    "uses unsupported dictionary key tag {}",
+                    field.key_tag
+                )));
+            }
+            require_supported(field.value_tag, "value")?;
+        }
+        DynamicFieldKind::Set => {
+            require_supported(field.element_tag, "element")?;
+            require_unused(field.key_tag, "key")?;
+            require_unused(field.value_tag, "value")?;
+        }
+    }
+    Ok(())
+}
+
+fn is_supported_dynamic_scalar_tag(tag: u8) -> bool {
+    matches!(
+        tag,
+        DYNAMIC_TAG_F32
+            | DYNAMIC_TAG_I32
+            | DYNAMIC_TAG_BOOL
+            | DYNAMIC_TAG_F64
+            | DYNAMIC_TAG_I64
+            | DYNAMIC_TAG_I16
+            | DYNAMIC_TAG_U32
+            | DYNAMIC_TAG_U64
+            | DYNAMIC_TAG_VECTOR2
+            | DYNAMIC_TAG_VECTOR3
+            | DYNAMIC_TAG_VECTOR4
+            | DYNAMIC_TAG_QUATERNION
+            | DYNAMIC_TAG_U8
+            | DYNAMIC_TAG_STRING
+            | DYNAMIC_TAG_I8
+            | DYNAMIC_TAG_U16
+            | DYNAMIC_TAG_CHAR
+            | FIELD_TAG_ASSET_REF
+            | FIELD_TAG_NODE_REF
+    )
+}
+
+fn is_supported_dictionary_key_tag(tag: u8) -> bool {
+    is_supported_dynamic_scalar_tag(tag) && !matches!(tag, FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF)
 }
 
 fn has_native_declaration_default(field: &DynamicFieldEntry) -> bool {
@@ -450,6 +529,9 @@ fn json_scalar_to_toml(value: &JsonValue, tag: u8) -> io::Result<toml::Value> {
             .as_u64()
             .map(super::types::u64_to_toml)
             .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a u64")),
+        DYNAMIC_TAG_VECTOR2 => json_float_vector_to_toml(value, tag, 2),
+        DYNAMIC_TAG_VECTOR3 => json_float_vector_to_toml(value, tag, 3),
+        DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => json_float_vector_to_toml(value, tag, 4),
         DYNAMIC_TAG_U8 => unsigned_in_range::<u8>(value, tag),
         DYNAMIC_TAG_STRING => value
             .as_str()
@@ -470,6 +552,34 @@ fn json_scalar_to_toml(value: &JsonValue, tag: u8) -> io::Result<toml::Value> {
         }
         _ => Err(invalid_dynamic_scalar(tag, "uses an unsupported tag")),
     }
+}
+
+fn json_float_vector_to_toml(
+    value: &JsonValue,
+    tag: u8,
+    component_count: usize,
+) -> io::Result<toml::Value> {
+    let components = value
+        .as_array()
+        .filter(|components| components.len() == component_count)
+        .ok_or_else(|| {
+            invalid_dynamic_scalar(
+                tag,
+                &format!("must be an array of exactly {component_count} numbers"),
+            )
+        })?;
+    let mut values = Vec::with_capacity(component_count);
+    for component in components {
+        let component = component
+            .as_f64()
+            .map(|component| component as f32)
+            .filter(|component| component.is_finite())
+            .ok_or_else(|| {
+                invalid_dynamic_scalar(tag, "contains a component outside the finite f32 range")
+            })?;
+        values.push(toml::Value::Float(component as f64));
+    }
+    Ok(toml::Value::Array(values))
 }
 
 fn integer_in_range<T>(value: &JsonValue, tag: u8) -> io::Result<toml::Value>

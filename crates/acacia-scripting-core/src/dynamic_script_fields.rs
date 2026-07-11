@@ -564,7 +564,8 @@ fn encode_set_payload(
 mod tests {
     use super::*;
     use crate::field_map::{
-        DYNAMIC_TAG_BOOL, DYNAMIC_TAG_F32, DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, FIELD_TAG_NODE_REF,
+        DYNAMIC_TAG_BOOL, DYNAMIC_TAG_F32, DYNAMIC_TAG_I32, DYNAMIC_TAG_QUATERNION,
+        DYNAMIC_TAG_STRING, DYNAMIC_TAG_VECTOR2, FIELD_TAG_NODE_REF,
     };
 
     fn dictionary_i32(entries: &[(i32, i32)]) -> Vec<u8> {
@@ -773,6 +774,80 @@ mod tests {
             .dictionary_clear(7, "Lookup", DYNAMIC_TAG_I32, DYNAMIC_TAG_I32)
             .unwrap());
         assert_eq!(fields.get_version(7, "Lookup"), Some(cleared_version));
+    }
+
+    #[test]
+    fn vector_dictionary_mutations_use_managed_float_equality() {
+        fn vector2(x: f32, y: f32) -> Vec<u8> {
+            [x, y].into_iter().flat_map(f32::to_le_bytes).collect()
+        }
+
+        fn quaternion(x: f32, y: f32, z: f32, w: f32) -> Vec<u8> {
+            [x, y, z, w]
+                .into_iter()
+                .flat_map(f32::to_le_bytes)
+                .collect()
+        }
+
+        let negative_zero_key = vector2(-0.0, 2.0);
+        let positive_zero_key = vector2(0.0, 2.0);
+        let original = quaternion(0.1, 0.2, 0.3, 0.9);
+        let replacement = quaternion(9.0, 8.0, 7.0, 6.0);
+        let mut payload = 1i32.to_le_bytes().to_vec();
+        payload.extend_from_slice(&negative_zero_key);
+        payload.extend_from_slice(&original);
+
+        let mut fields = DynamicScriptFields::default();
+        fields.set(7, "Rotations".into(), DynamicFieldValue::binary(payload));
+        assert_eq!(
+            fields
+                .dictionary_upsert(
+                    7,
+                    "Rotations",
+                    DYNAMIC_TAG_VECTOR2,
+                    DYNAMIC_TAG_QUATERNION,
+                    &positive_zero_key,
+                    &replacement,
+                    false,
+                )
+                .unwrap(),
+            DictionaryUpsertOutcome::Replaced
+        );
+        assert_eq!(
+            fields
+                .dictionary_try_get(
+                    7,
+                    "Rotations",
+                    DYNAMIC_TAG_VECTOR2,
+                    DYNAMIC_TAG_QUATERNION,
+                    &negative_zero_key,
+                )
+                .unwrap(),
+            Some(replacement.clone())
+        );
+        assert!(fields
+            .dictionary_remove(
+                7,
+                "Rotations",
+                DYNAMIC_TAG_VECTOR2,
+                DYNAMIC_TAG_QUATERNION,
+                &positive_zero_key,
+            )
+            .unwrap());
+        assert_eq!(
+            fields
+                .dictionary_upsert(
+                    7,
+                    "Rotations",
+                    DYNAMIC_TAG_VECTOR2,
+                    DYNAMIC_TAG_QUATERNION,
+                    &positive_zero_key,
+                    &replacement,
+                    true,
+                )
+                .unwrap(),
+            DictionaryUpsertOutcome::Inserted
+        );
     }
 
     #[test]

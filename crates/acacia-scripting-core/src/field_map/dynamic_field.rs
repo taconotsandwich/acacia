@@ -13,8 +13,9 @@ use super::hash_collection::{build_hash_collection_index, HashCollectionSpec};
 use super::types::{
     toml_to_u64, u64_to_toml, DynamicFieldEntry, DynamicFieldKind, DYNAMIC_TAG_BOOL,
     DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32,
-    DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U32,
-    DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
+    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
+    DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
 };
 
 pub(crate) const NULL_MARKER_KEY: &str = "__acacia_null";
@@ -242,6 +243,9 @@ fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &toml::Value) -> Opti
             let v = toml_to_u64(value)?;
             out.extend_from_slice(&v.to_le_bytes());
         }
+        DYNAMIC_TAG_VECTOR2 => write_dynamic_float_vector(out, value, 2)?,
+        DYNAMIC_TAG_VECTOR3 => write_dynamic_float_vector(out, value, 3)?,
+        DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => write_dynamic_float_vector(out, value, 4)?,
         DYNAMIC_TAG_U8 => {
             let v = u8::try_from(value.as_integer()?).ok()?;
             out.push(v);
@@ -300,6 +304,9 @@ fn read_dynamic_scalar(cursor: &mut Cursor<&[u8]>, tag: u8) -> Option<toml::Valu
             let v = read_u64(cursor)?;
             Some(u64_to_toml(v))
         }
+        DYNAMIC_TAG_VECTOR2 => read_dynamic_float_vector(cursor, 2),
+        DYNAMIC_TAG_VECTOR3 => read_dynamic_float_vector(cursor, 3),
+        DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => read_dynamic_float_vector(cursor, 4),
         DYNAMIC_TAG_U8 => Some(toml::Value::Integer(read_u8(cursor)? as i64)),
         DYNAMIC_TAG_STRING => read_dynamic_string_value(cursor),
         DYNAMIC_TAG_I8 => Some(toml::Value::Integer(read_i8(cursor)? as i64)),
@@ -311,6 +318,35 @@ fn read_dynamic_scalar(cursor: &mut Cursor<&[u8]>, tag: u8) -> Option<toml::Valu
         FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => read_dynamic_ref(cursor),
         _ => None,
     }
+}
+
+fn write_dynamic_float_vector(
+    out: &mut Vec<u8>,
+    value: &toml::Value,
+    component_count: usize,
+) -> Option<()> {
+    let components = value
+        .as_array()
+        .filter(|components| components.len() == component_count)?;
+    for component in components {
+        let component = component
+            .as_float()
+            .or_else(|| component.as_integer().map(|value| value as f64))?
+            as f32;
+        out.extend_from_slice(&component.to_le_bytes());
+    }
+    Some(())
+}
+
+fn read_dynamic_float_vector(
+    cursor: &mut Cursor<&[u8]>,
+    component_count: usize,
+) -> Option<toml::Value> {
+    let mut components = Vec::with_capacity(component_count);
+    for _ in 0..component_count {
+        components.push(toml::Value::Float(read_f32(cursor)? as f64));
+    }
+    Some(toml::Value::Array(components))
 }
 
 /// Write one 16-byte world/asset reference element: the raw UUID bytes, or all

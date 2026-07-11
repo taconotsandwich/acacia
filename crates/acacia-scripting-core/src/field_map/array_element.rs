@@ -18,8 +18,9 @@ use std::ops::Range;
 
 use super::types::{
     DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16,
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
-    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING,
+    DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2,
+    DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
 };
 
 /// Fixed serialized width of one element with `tag`, or `None` when the element
@@ -31,6 +32,9 @@ pub fn element_fixed_size(tag: u8) -> Option<usize> {
         DYNAMIC_TAG_I16 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => Some(2),
         DYNAMIC_TAG_F32 | DYNAMIC_TAG_I32 | DYNAMIC_TAG_U32 => Some(4),
         DYNAMIC_TAG_F64 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_U64 => Some(8),
+        DYNAMIC_TAG_VECTOR2 => Some(8),
+        DYNAMIC_TAG_VECTOR3 => Some(12),
+        DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => Some(16),
         FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => Some(16),
         _ => None,
     }
@@ -241,6 +245,10 @@ mod tests {
         assert_eq!(element_fixed_size(DYNAMIC_TAG_I16), Some(2));
         assert_eq!(element_fixed_size(DYNAMIC_TAG_F32), Some(4));
         assert_eq!(element_fixed_size(DYNAMIC_TAG_U64), Some(8));
+        assert_eq!(element_fixed_size(DYNAMIC_TAG_VECTOR2), Some(8));
+        assert_eq!(element_fixed_size(DYNAMIC_TAG_VECTOR3), Some(12));
+        assert_eq!(element_fixed_size(DYNAMIC_TAG_VECTOR4), Some(16));
+        assert_eq!(element_fixed_size(DYNAMIC_TAG_QUATERNION), Some(16));
         assert_eq!(element_fixed_size(FIELD_TAG_ASSET_REF), Some(16));
         assert_eq!(element_fixed_size(FIELD_TAG_NODE_REF), Some(16));
         // The string tag is variable-width and unknown tags are unsized.
@@ -274,6 +282,42 @@ mod tests {
             array_get_element(&(-1i32).to_le_bytes(), DYNAMIC_TAG_I32, 0),
             None
         );
+    }
+
+    #[test]
+    fn vector3_elements_use_twelve_contiguous_bytes() {
+        let first = [1.0f32, 2.0, 3.0]
+            .into_iter()
+            .flat_map(f32::to_le_bytes)
+            .collect::<Vec<_>>();
+        let second = [-4.0f32, 5.5, 6.25]
+            .into_iter()
+            .flat_map(f32::to_le_bytes)
+            .collect::<Vec<_>>();
+        let mut payload = 2i32.to_le_bytes().to_vec();
+        payload.extend_from_slice(&first);
+        payload.extend_from_slice(&second);
+
+        assert_eq!(payload.len(), 4 + 2 * 12);
+        assert_eq!(
+            array_get_element(&payload, DYNAMIC_TAG_VECTOR3, 1),
+            Some(second.clone())
+        );
+
+        let replacement = [7.0f32, 8.0, 9.0]
+            .into_iter()
+            .flat_map(f32::to_le_bytes)
+            .collect::<Vec<_>>();
+        let updated = array_set_element(&payload, DYNAMIC_TAG_VECTOR3, 0, &replacement).unwrap();
+        assert_eq!(
+            array_get_element(&updated, DYNAMIC_TAG_VECTOR3, 0),
+            Some(replacement)
+        );
+        assert_eq!(
+            array_get_element(&updated, DYNAMIC_TAG_VECTOR3, 1),
+            Some(second)
+        );
+        assert!(array_set_element(&payload, DYNAMIC_TAG_VECTOR3, 0, &[0; 16]).is_none());
     }
 
     #[test]

@@ -6,7 +6,8 @@ use super::{
     blob_to_toml, dynamic_binary_to_toml, dynamic_toml_to_binary, load_field_map, parse_field_map,
     toml_to_blob, try_apply_toml_to_blob, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
     FieldBlobEntry, FieldEntry, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32,
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_I8, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U64,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
+    DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
     FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
 };
 
@@ -84,6 +85,34 @@ fn replace_single_entry_defaults(mut data: Vec<u8>, json: &str) -> Vec<u8> {
     data.truncate(defaults_start - 4);
     data.extend_from_slice(&(json.len() as u32).to_le_bytes());
     data.extend_from_slice(json.as_bytes());
+    data
+}
+
+fn build_single_dynamic_field_map(
+    field: &DynamicFieldEntry,
+    default: serde_json::Value,
+) -> Vec<u8> {
+    let mut data = Vec::new();
+    data.extend_from_slice(MAGIC);
+    data.extend_from_slice(&VERSION.to_le_bytes());
+    data.extend_from_slice(&1u16.to_le_bytes());
+    data.extend_from_slice(&0xD1A6u64.to_le_bytes());
+    data.extend_from_slice(&0u32.to_le_bytes());
+    data.extend_from_slice(&1u32.to_le_bytes());
+    data.extend_from_slice(&0u16.to_le_bytes());
+    data.extend_from_slice(&1u16.to_le_bytes());
+    data.push(field.kind as u8);
+    data.push(field.element_tag);
+    data.push(field.key_tag);
+    data.push(field.value_tag);
+    data.extend_from_slice(&(field.name.len() as u16).to_le_bytes());
+    data.extend_from_slice(field.name.as_bytes());
+
+    let mut defaults = serde_json::Map::new();
+    defaults.insert(field.name.clone(), default);
+    let defaults = serde_json::to_vec(&defaults).unwrap();
+    data.extend_from_slice(&(defaults.len() as u32).to_le_bytes());
+    data.extend_from_slice(&defaults);
     data
 }
 
@@ -185,6 +214,227 @@ fn parse_dynamic_fields() {
     let data = build_field_map_bin(std::slice::from_ref(&entry));
     let parsed = parse_field_map(&data).unwrap();
     assert_eq!(parsed, vec![entry]);
+}
+
+#[test]
+fn field_map_v3_parses_math_collection_declaration_defaults() {
+    assert_eq!(
+        VERSION, 3,
+        "math element tags do not change the record layout"
+    );
+    let mut default = 1i32.to_le_bytes().to_vec();
+    for component in [1.25f32, -2.5, 3.75] {
+        default.extend_from_slice(&component.to_le_bytes());
+    }
+    let entry = FieldBlobEntry {
+        type_id: 0x0A7A,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![DynamicFieldEntry {
+            kind: DynamicFieldKind::List,
+            element_tag: DYNAMIC_TAG_VECTOR3,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Positions".to_owned(),
+        }],
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "Positions".to_owned(),
+            bytes: default,
+        }],
+    };
+
+    let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
+    assert_eq!(parsed, vec![entry]);
+}
+
+#[test]
+fn field_map_rejects_malformed_math_collection_declaration_defaults() {
+    let entry = FieldBlobEntry {
+        type_id: 0x0A7B,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![DynamicFieldEntry {
+            kind: DynamicFieldKind::List,
+            element_tag: DYNAMIC_TAG_VECTOR3,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Positions".to_owned(),
+        }],
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![DynamicFieldDefault {
+            name: "Positions".to_owned(),
+            bytes: 0i32.to_le_bytes().to_vec(),
+        }],
+    };
+    let data = replace_single_entry_defaults(
+        build_field_map_bin(&[entry]),
+        r#"{"Positions":[[1.0,2.0]]}"#,
+    );
+
+    let error = parse_field_map(&data).unwrap_err();
+    assert!(error
+        .to_string()
+        .contains("dynamic scalar tag 9 must be an array of exactly 3 numbers"));
+}
+
+#[test]
+fn field_map_rejects_unsupported_dynamic_tags_before_null_or_empty_defaults() {
+    const UNSUPPORTED_TAG: u8 = 23;
+    let cases = [
+        (
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Scalar,
+                element_tag: 0,
+                key_tag: 0,
+                value_tag: UNSUPPORTED_TAG,
+                name: "Scalar".to_owned(),
+            },
+            serde_json::Value::Null,
+            "unsupported value tag 23",
+        ),
+        (
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Array,
+                element_tag: UNSUPPORTED_TAG,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Array".to_owned(),
+            },
+            serde_json::Value::Null,
+            "unsupported element tag 23",
+        ),
+        (
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::List,
+                element_tag: UNSUPPORTED_TAG,
+                key_tag: 0,
+                value_tag: 0,
+                name: "List".to_owned(),
+            },
+            serde_json::json!([]),
+            "unsupported element tag 23",
+        ),
+        (
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Dictionary,
+                element_tag: 0,
+                key_tag: UNSUPPORTED_TAG,
+                value_tag: DYNAMIC_TAG_I32,
+                name: "DictionaryKey".to_owned(),
+            },
+            serde_json::Value::Null,
+            "unsupported dictionary key tag 23",
+        ),
+        (
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Dictionary,
+                element_tag: 0,
+                key_tag: DYNAMIC_TAG_I32,
+                value_tag: UNSUPPORTED_TAG,
+                name: "DictionaryValue".to_owned(),
+            },
+            serde_json::json!([]),
+            "unsupported value tag 23",
+        ),
+        (
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Set,
+                element_tag: UNSUPPORTED_TAG,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Set".to_owned(),
+            },
+            serde_json::Value::Null,
+            "unsupported element tag 23",
+        ),
+    ];
+
+    for (field, default, expected) in cases {
+        let error = parse_field_map(&build_single_dynamic_field_map(&field, default)).unwrap_err();
+        assert!(
+            error.to_string().contains(expected),
+            "unexpected error for {}: {error}",
+            field.name
+        );
+    }
+}
+
+#[test]
+fn field_map_rejects_tags_in_roles_unused_by_the_dynamic_kind() {
+    let cases = [
+        DynamicFieldEntry {
+            kind: DynamicFieldKind::Scalar,
+            element_tag: DYNAMIC_TAG_I32,
+            key_tag: DYNAMIC_TAG_I32,
+            value_tag: DYNAMIC_TAG_STRING,
+            name: "Scalar".to_owned(),
+        },
+        DynamicFieldEntry {
+            kind: DynamicFieldKind::Array,
+            element_tag: DYNAMIC_TAG_VECTOR2,
+            key_tag: DYNAMIC_TAG_I32,
+            value_tag: DYNAMIC_TAG_I32,
+            name: "Array".to_owned(),
+        },
+        DynamicFieldEntry {
+            kind: DynamicFieldKind::List,
+            element_tag: DYNAMIC_TAG_VECTOR3,
+            key_tag: DYNAMIC_TAG_I32,
+            value_tag: DYNAMIC_TAG_I32,
+            name: "List".to_owned(),
+        },
+        DynamicFieldEntry {
+            kind: DynamicFieldKind::Dictionary,
+            element_tag: DYNAMIC_TAG_I32,
+            key_tag: DYNAMIC_TAG_VECTOR2,
+            value_tag: DYNAMIC_TAG_QUATERNION,
+            name: "Dictionary".to_owned(),
+        },
+        DynamicFieldEntry {
+            kind: DynamicFieldKind::Set,
+            element_tag: DYNAMIC_TAG_VECTOR4,
+            key_tag: DYNAMIC_TAG_I32,
+            value_tag: DYNAMIC_TAG_I32,
+            name: "Set".to_owned(),
+        },
+    ];
+
+    for field in cases {
+        let error = parse_field_map(&build_single_dynamic_field_map(
+            &field,
+            serde_json::Value::Null,
+        ))
+        .unwrap_err();
+        assert!(
+            error.to_string().contains("unused"),
+            "unexpected error for {}: {error}",
+            field.name
+        );
+    }
+}
+
+#[test]
+fn field_map_rejects_reference_tags_as_dictionary_keys() {
+    for key_tag in [FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF] {
+        let field = DynamicFieldEntry {
+            kind: DynamicFieldKind::Dictionary,
+            element_tag: 0,
+            key_tag,
+            value_tag: DYNAMIC_TAG_QUATERNION,
+            name: "References".to_owned(),
+        };
+        let error = parse_field_map(&build_single_dynamic_field_map(
+            &field,
+            serde_json::Value::Null,
+        ))
+        .unwrap_err();
+        assert!(error
+            .to_string()
+            .contains(&format!("unsupported dictionary key tag {key_tag}")));
+    }
 }
 
 #[test]
@@ -848,6 +1098,112 @@ fn dynamic_binary_toml_round_trip() {
     let restored = dynamic_binary_to_toml(&bytes, &field).unwrap();
 
     assert_eq!(restored, value);
+}
+
+#[test]
+fn dynamic_math_collections_round_trip_exact_nested_vectors() {
+    fn vector(components: &[f32]) -> toml::Value {
+        toml::Value::Array(
+            components
+                .iter()
+                .copied()
+                .map(f64::from)
+                .map(toml::Value::Float)
+                .collect(),
+        )
+    }
+
+    for (tag, value, width) in [
+        (DYNAMIC_TAG_VECTOR2, vector(&[1.25, -2.5]), 8),
+        (DYNAMIC_TAG_VECTOR3, vector(&[1.0, 2.0, 3.0]), 12),
+        (DYNAMIC_TAG_VECTOR4, vector(&[1.0, 2.0, 3.0, 4.0]), 16),
+        (DYNAMIC_TAG_QUATERNION, vector(&[0.1, 0.2, 0.3, 0.9]), 16),
+    ] {
+        let field = DynamicFieldEntry {
+            kind: DynamicFieldKind::List,
+            element_tag: tag,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Values".to_owned(),
+        };
+        let authored = toml::Value::Array(vec![value]);
+        let bytes = dynamic_toml_to_binary(&authored, &field).unwrap();
+        assert_eq!(bytes.len(), 4 + width);
+        assert_eq!(dynamic_binary_to_toml(&bytes, &field), Some(authored));
+    }
+}
+
+#[test]
+fn dynamic_math_values_require_exact_component_counts_and_payload_widths() {
+    let field = DynamicFieldEntry {
+        kind: DynamicFieldKind::List,
+        element_tag: DYNAMIC_TAG_VECTOR3,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Positions".to_owned(),
+    };
+    let too_short = toml::Value::Array(vec![toml::Value::Array(vec![
+        toml::Value::Float(1.0),
+        toml::Value::Float(2.0),
+    ])]);
+    assert_eq!(dynamic_toml_to_binary(&too_short, &field), None);
+
+    let mut truncated = 1i32.to_le_bytes().to_vec();
+    truncated.extend_from_slice(&[0; 8]);
+    assert_eq!(dynamic_binary_to_toml(&truncated, &field), None);
+}
+
+#[test]
+fn vector_dictionary_and_set_normalization_match_managed_equality() {
+    let vector =
+        |x: f64, y: f64| toml::Value::Array(vec![toml::Value::Float(x), toml::Value::Float(y)]);
+    let dictionary = DynamicFieldEntry {
+        kind: DynamicFieldKind::Dictionary,
+        element_tag: 0,
+        key_tag: DYNAMIC_TAG_VECTOR2,
+        value_tag: DYNAMIC_TAG_I32,
+        name: "Lookup".to_owned(),
+    };
+    let rows = toml::Value::Array(vec![
+        dictionary_row(vector(0.0, 2.0), toml::Value::Integer(10)),
+        dictionary_row(vector(-0.0, 2.0), toml::Value::Integer(20)),
+    ]);
+    let bytes = dynamic_toml_to_binary(&rows, &dictionary).unwrap();
+    assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 1);
+    let decoded = dynamic_binary_to_toml(&bytes, &dictionary).unwrap();
+    let decoded = decoded.as_array().unwrap();
+    assert_eq!(decoded.len(), 1);
+    assert_eq!(
+        decoded[0]
+            .as_table()
+            .and_then(|row| row.get("Value"))
+            .and_then(toml::Value::as_integer),
+        Some(20)
+    );
+
+    let set = DynamicFieldEntry {
+        kind: DynamicFieldKind::Set,
+        element_tag: DYNAMIC_TAG_QUATERNION,
+        key_tag: 0,
+        value_tag: 0,
+        name: "Rotations".to_owned(),
+    };
+    let rotations = toml::Value::Array(vec![
+        toml::Value::Array(
+            [0.1, 0.2, 0.3, 0.9]
+                .into_iter()
+                .map(toml::Value::Float)
+                .collect(),
+        ),
+        toml::Value::Array(
+            [-0.1, -0.2, -0.3, -0.9]
+                .into_iter()
+                .map(toml::Value::Float)
+                .collect(),
+        ),
+    ]);
+    let bytes = dynamic_toml_to_binary(&rotations, &set).unwrap();
+    assert_eq!(i32::from_le_bytes(bytes[..4].try_into().unwrap()), 2);
 }
 
 #[test]

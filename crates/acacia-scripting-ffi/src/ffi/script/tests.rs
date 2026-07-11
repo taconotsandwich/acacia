@@ -12,7 +12,8 @@ use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::field_map::{
     dynamic_binary_to_toml, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
     FieldBlobEntry, FieldEntry, FieldMapResource, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32,
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, FIELD_TAG_NODE_REF, VERSION,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_STRING, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
+    FIELD_TAG_NODE_REF, VERSION,
 };
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiGCHandle, FfiScriptTypeId, StatusCode};
@@ -3371,6 +3372,35 @@ fn i32_array_payload(values: &[i32]) -> Vec<u8> {
     payload
 }
 
+fn setup_sequence_world() -> World {
+    let mut world = setup_world();
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Array,
+                element_tag: DYNAMIC_TAG_I32,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Scores".to_owned(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::List,
+                element_tag: DYNAMIC_TAG_I32,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Values".to_owned(),
+            },
+        ],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    }]));
+    world
+}
+
 /// Store a raw dynamic-field payload the way the whole-array setter (or TOML
 /// seeding) would, so the element accessors can operate on it.
 fn seed_dynamic_payload(entity: FfiEntity, field: &str, payload: &[u8]) {
@@ -3445,7 +3475,7 @@ fn get_array_element(
 
 #[test]
 fn array_element_get_set_length_round_trip_for_attached_script() {
-    let mut world = setup_world();
+    let mut world = setup_sequence_world();
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -3512,7 +3542,7 @@ fn array_element_get_set_length_round_trip_for_attached_script() {
 
 #[test]
 fn array_length_is_negative_one_for_absent_or_null_array() {
-    let mut world = setup_world();
+    let mut world = setup_sequence_world();
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -3543,7 +3573,7 @@ fn array_length_is_negative_one_for_absent_or_null_array() {
 
 #[test]
 fn array_element_out_of_range_is_invalid_argument() {
-    let mut world = setup_world();
+    let mut world = setup_sequence_world();
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -3580,7 +3610,7 @@ fn array_element_out_of_range_is_invalid_argument() {
 
 #[test]
 fn array_element_access_requires_attached_script() {
-    let mut world = setup_world();
+    let mut world = setup_sequence_world();
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -3680,7 +3710,7 @@ fn list_remove(entity: FfiEntity, field: &str, index: i32) -> StatusCode {
 
 #[test]
 fn list_insert_grows_and_restamps() {
-    let mut world = setup_world();
+    let mut world = setup_sequence_world();
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -3728,7 +3758,7 @@ fn list_insert_grows_and_restamps() {
 
 #[test]
 fn list_remove_shrinks_and_restamps() {
-    let mut world = setup_world();
+    let mut world = setup_sequence_world();
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -3761,7 +3791,7 @@ fn list_remove_shrinks_and_restamps() {
 
 #[test]
 fn list_structural_ops_reject_null_and_out_of_range() {
-    let mut world = setup_world();
+    let mut world = setup_sequence_world();
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -3811,7 +3841,7 @@ fn list_structural_ops_are_per_entity_independent() {
     // entity's identically-seeded list untouched. A runtime clone is just another
     // entity with its own deep-copied DynamicScriptFields, so the same isolation
     // holds across a clone -- there is no shared managed backing list to alias.
-    let mut world = setup_world();
+    let mut world = setup_sequence_world();
     set_world_ptr(&mut world as *mut World);
 
     assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
@@ -3899,6 +3929,152 @@ fn attach_hydrates_toml_list_and_grows_it() {
         get_array_element(entity, "Values", 0, DYNAMIC_TAG_I32).1,
         2i32.to_le_bytes().to_vec()
     );
+
+    clear_world_ptr();
+}
+
+#[test]
+fn sequence_ffi_rejects_field_kind_and_math_element_tag_skew() {
+    fn vector_payload(values: &[f32]) -> Vec<u8> {
+        let mut payload = 1i32.to_le_bytes().to_vec();
+        for value in values {
+            payload.extend_from_slice(&value.to_le_bytes());
+        }
+        payload
+    }
+
+    let mut world = setup_world();
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: TYPE_ID.0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::List,
+                element_tag: DYNAMIC_TAG_VECTOR3,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Positions".to_owned(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Array,
+                element_tag: DYNAMIC_TAG_VECTOR3,
+                key_tag: 0,
+                value_tag: 0,
+                name: "FixedPositions".to_owned(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Dictionary,
+                element_tag: 0,
+                key_tag: DYNAMIC_TAG_VECTOR2,
+                value_tag: DYNAMIC_TAG_I32,
+                name: "Lookup".to_owned(),
+            },
+        ],
+        default_blob: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    }]));
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(register_type(TYPE_ID), StatusCode::Ok);
+    let entity = acacia_entity_create();
+    assert_eq!(
+        acacia_script_attach(entity, TYPE_ID, GC_HANDLE),
+        StatusCode::Ok
+    );
+
+    let vector3 = vector_payload(&[1.0, 2.0, 3.0]);
+    seed_dynamic_payload(entity, "Positions", &vector3);
+    seed_dynamic_payload(entity, "FixedPositions", &vector3);
+    assert_eq!(get_array_length(entity, "Positions"), (StatusCode::Ok, 1));
+
+    assert_eq!(
+        get_array_element(entity, "Positions", 0, DYNAMIC_TAG_VECTOR2).0,
+        StatusCode::InvalidArgument
+    );
+    let vector2 = [9.0f32, 8.0]
+        .into_iter()
+        .flat_map(f32::to_le_bytes)
+        .collect::<Vec<_>>();
+    let status = unsafe {
+        acacia_script_set_array_element(
+            entity,
+            TYPE_ID,
+            "Positions".as_ptr(),
+            "Positions".len() as i32,
+            0,
+            DYNAMIC_TAG_VECTOR2,
+            vector2.as_ptr(),
+            vector2.len() as i32,
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    let status = unsafe {
+        acacia_script_list_insert_element(
+            entity,
+            TYPE_ID,
+            "Positions".as_ptr(),
+            "Positions".len() as i32,
+            -1,
+            DYNAMIC_TAG_VECTOR2,
+            vector2.as_ptr(),
+            vector2.len() as i32,
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    let status = unsafe {
+        acacia_script_list_remove_element(
+            entity,
+            TYPE_ID,
+            "Positions".as_ptr(),
+            "Positions".len() as i32,
+            0,
+            DYNAMIC_TAG_VECTOR2,
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    let vector3_element = &vector3[4..];
+    let status = unsafe {
+        acacia_script_list_insert_element(
+            entity,
+            TYPE_ID,
+            "FixedPositions".as_ptr(),
+            "FixedPositions".len() as i32,
+            -1,
+            DYNAMIC_TAG_VECTOR3,
+            vector3_element.as_ptr(),
+            vector3_element.len() as i32,
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    let status = unsafe {
+        acacia_script_list_remove_element(
+            entity,
+            TYPE_ID,
+            "FixedPositions".as_ptr(),
+            "FixedPositions".len() as i32,
+            0,
+            DYNAMIC_TAG_VECTOR3,
+        )
+    };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(
+        get_array_length(entity, "Lookup"),
+        (StatusCode::InvalidArgument, i32::MIN)
+    );
+    assert_eq!(
+        get_array_length(entity, "Missing"),
+        (StatusCode::InvalidArgument, i32::MIN)
+    );
+
+    let stored = world
+        .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
+        .and_then(|fields| fields.get(TYPE_ID.0, "Positions"))
+        .expect("failed skew operations must leave the list payload present");
+    assert_eq!(stored.bytes, vector3);
 
     clear_world_ptr();
 }

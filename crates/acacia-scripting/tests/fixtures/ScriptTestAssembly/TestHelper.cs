@@ -116,6 +116,25 @@ public static class TestHelper
         return flags;
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "create_math_collection_script")]
+    public static ulong CreateMathCollectionScript()
+    {
+        EnsureGeneratedRuntime();
+        return MarshalHelper.Alloc(new MathCollectionScript());
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "reset_math_collection_script")]
+    public static void ResetMathCollectionScript()
+    {
+        MathCollectionScript.ResetObservations();
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "math_collection_script_observed")]
+    public static int MathCollectionScriptObserved()
+    {
+        return MathCollectionScript.ObservationFlags;
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "create_lookup_target")]
     public static ulong CreateLookupTarget()
     {

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -109,6 +110,9 @@ internal sealed class ScriptCollectionCodec<T>
         2 or 12 or 14 => 1,
         3 or 4 or 7 => 8,
         5 or 15 or 16 => 2,
+        8 => 8,
+        9 => 12,
+        10 or 11 => 16,
         AssetRefTag or NodeRefTag => 16,
         _ => throw new ArgumentOutOfRangeException(nameof(tag), tag, "Unsupported dynamic collection scalar tag."),
     };
@@ -123,6 +127,10 @@ internal sealed class ScriptCollectionCodec<T>
         5 => typeof(short),
         6 => typeof(uint),
         7 => typeof(ulong),
+        8 => typeof(Vector2),
+        9 => typeof(Vector3),
+        10 => typeof(Vector4),
+        11 => typeof(Quaternion),
         12 => typeof(byte),
         14 => typeof(sbyte),
         15 => typeof(ushort),

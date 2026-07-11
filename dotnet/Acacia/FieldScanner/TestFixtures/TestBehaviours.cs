@@ -56,6 +56,22 @@ public partial class DynamicScript : AcaciaScript
     public string NullLabel;
     public List<int> Scores = new() { 3, 5 };
     public List<int> NullScores;
+    public Vector2[] Vector2Array =
+    [
+        new Vector2(1.25f, -2.5f),
+        new Vector2(3.75f, 4.5f),
+    ];
+    public List<Vector3> Vector3List =
+    [
+        new Vector3(1f, 2f, 3f),
+        new Vector3(-4f, -5f, -6f),
+    ];
+    public Vector4[] Vector4Array = [new Vector4(1f, 2f, 3f, 4f)];
+    public List<Quaternion> QuaternionList =
+    [
+        new Quaternion(0f, 0.5f, 0f, 1f),
+        new Quaternion(1f, 0f, 0f, -0.5f),
+    ];
 }
 
 /// <summary>Script with an authored asset reference.</summary>

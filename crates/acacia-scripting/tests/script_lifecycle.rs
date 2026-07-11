@@ -232,6 +232,18 @@ fn retain_managed_pinvoke_exports() {
                 *mut i32,
             ) -> StatusCode,
     );
+    std::hint::black_box(
+        acacia_scripting::ffi::script::acacia_script_set_dynamic_field
+            as unsafe extern "C" fn(
+                FfiEntity,
+                acacia_scripting_core::FfiScriptTypeId,
+                *const u8,
+                i32,
+                u8,
+                *const u8,
+                i32,
+            ) -> StatusCode,
+    );
     // The woven single-dimension array element/length accessors that back
     // `arr[i]` / `arr[i] = v` / `arr.Length` on the managed hot path.
     std::hint::black_box(
@@ -1134,9 +1146,8 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     let entity = world.spawn();
     let world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
         .expect("ambient world must install");
-    let mask = CallbackMask(
-        CallbackMask::CB_START | CallbackMask::CB_UPDATE | CallbackMask::CB_DESTROY,
-    );
+    let mask =
+        CallbackMask(CallbackMask::CB_START | CallbackMask::CB_UPDATE | CallbackMask::CB_DESTROY);
     let register_status = unsafe {
         acacia_scripting::ffi::script::acacia_script_register_type(
             acacia_scripting::types::FfiScriptTypeId(type_id.0),
@@ -1164,6 +1175,193 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
         observed(),
         0b11_1111,
         "RMW observation bits are X, Y, unchanged Z, array value, single index evaluation, and caught RHS throw",
+    );
+
+    let _world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+        .expect("ambient world must reinstall for detach");
+    let detach_status = acacia_scripting::ffi::script::acacia_script_detach(
+        acacia_scripting::types::FfiEntity(entity_bits),
+        acacia_scripting::types::FfiScriptTypeId(type_id.0),
+    );
+    assert_eq!(detach_status, acacia_scripting::StatusCode::Ok);
+}
+
+#[test]
+fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
+    use acacia_scripting_core::field_map::{
+        DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource,
+        DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+    };
+    use acacia_scripting_core::DynamicScriptFields;
+
+    fn encode_vectors<const N: usize>(values: &[[f32; N]]) -> Vec<u8> {
+        let mut bytes = (values.len() as i32).to_le_bytes().to_vec();
+        for value in values {
+            for component in value {
+                bytes.extend_from_slice(&component.to_le_bytes());
+            }
+        }
+        bytes
+    }
+
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+
+    let dispatch_batch: acacia_scripting::dispatch::DispatchBatchFn = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ProxyDispatchBatch")
+                .expect("ProxyDispatchBatch must be resolvable"),
+        )
+    };
+    let on_destroy: acacia_scripting::dispatch::OnDestroyFn = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ProxyOnDestroy")
+                .expect("ProxyOnDestroy must be resolvable"),
+        )
+    };
+    let create: extern "C" fn() -> u64 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "CreateMathCollectionScript")
+                .expect("CreateMathCollectionScript must be resolvable"),
+        )
+    };
+    let reset: extern "C" fn() = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "ResetMathCollectionScript")
+                .expect("ResetMathCollectionScript must be resolvable"),
+        )
+    };
+    let observed: extern "C" fn() -> i32 = unsafe {
+        std::mem::transmute(
+            runtime
+                .get_function_pointer(&assembly_dll, helper_type, "MathCollectionScriptObserved")
+                .expect("MathCollectionScriptObserved must be resolvable"),
+        )
+    };
+
+    let mut world = World::new();
+    world.insert_resource(ScriptDispatcher {
+        dispatch_batch: Some(dispatch_batch),
+        on_destroy: Some(on_destroy),
+        ..ScriptDispatcher::new()
+    });
+    world.insert_resource(ScriptTypeMap::new());
+
+    let type_name = "ScriptTestAssembly.MathCollectionScript";
+    let type_id = managed_script_type_id(type_name);
+    let mut rotations_default = 1i32.to_le_bytes().to_vec();
+    for component in [0f32, 2f32] {
+        rotations_default.extend_from_slice(&component.to_le_bytes());
+    }
+    for component in [0.1f32, 0.2f32, 0.3f32, 0.9f32] {
+        rotations_default.extend_from_slice(&component.to_le_bytes());
+    }
+    world.insert_resource(FieldMapResource::from_entries(vec![FieldBlobEntry {
+        type_id: type_id.0,
+        blob_size: 0,
+        blob_alignment: 1,
+        fields: Vec::new(),
+        dynamic_fields: vec![
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Array,
+                element_tag: DYNAMIC_TAG_VECTOR2,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Points".to_string(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::List,
+                element_tag: DYNAMIC_TAG_VECTOR3,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Path".to_string(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Dictionary,
+                element_tag: 0,
+                key_tag: DYNAMIC_TAG_VECTOR2,
+                value_tag: DYNAMIC_TAG_QUATERNION,
+                name: "Rotations".to_string(),
+            },
+            DynamicFieldEntry {
+                kind: DynamicFieldKind::Set,
+                element_tag: DYNAMIC_TAG_VECTOR4,
+                key_tag: 0,
+                value_tag: 0,
+                name: "Seen".to_string(),
+            },
+        ],
+        default_blob: Vec::new(),
+        dynamic_defaults: vec![
+            DynamicFieldDefault {
+                name: "Points".to_string(),
+                bytes: encode_vectors(&[[1f32, 2f32], [3f32, 4f32]]),
+            },
+            DynamicFieldDefault {
+                name: "Path".to_string(),
+                bytes: encode_vectors(&[[5f32, 6f32, 7f32]]),
+            },
+            DynamicFieldDefault {
+                name: "Rotations".to_string(),
+                bytes: rotations_default,
+            },
+            DynamicFieldDefault {
+                name: "Seen".to_string(),
+                bytes: encode_vectors(&[[1f32, 2f32, 3f32, 4f32]]),
+            },
+        ],
+    }]));
+
+    let entity = world.spawn();
+    let world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+        .expect("ambient world must install");
+    let mask =
+        CallbackMask(CallbackMask::CB_START | CallbackMask::CB_UPDATE | CallbackMask::CB_DESTROY);
+    let register_status = unsafe {
+        acacia_scripting::ffi::script::acacia_script_register_type(
+            acacia_scripting::types::FfiScriptTypeId(type_id.0),
+            type_name.as_ptr(),
+            type_name.len() as i32,
+            mask.0,
+        )
+    };
+    assert_eq!(register_status, acacia_scripting::StatusCode::Ok);
+
+    reset();
+    let gc_handle = create();
+    assert_ne!(gc_handle, 0);
+    let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+    let attach_status = acacia_scripting::ffi::script::acacia_script_attach(
+        acacia_scripting::types::FfiEntity(entity_bits),
+        acacia_scripting::types::FfiScriptTypeId(type_id.0),
+        acacia_scripting::types::FfiGCHandle(gc_handle),
+    );
+    assert_eq!(attach_status, acacia_scripting::StatusCode::Ok);
+
+    drop(world_scope);
+    script_update(&mut world, 0.016);
+    let rotations = &world
+        .get_component::<DynamicScriptFields>(entity)
+        .expect("dynamic script fields must be present")
+        .get(type_id.0, "Rotations")
+        .expect("rotation dictionary must be present")
+        .bytes;
+    assert_eq!(rotations.len(), 4 + 8 + 16);
+    assert_eq!(
+        f32::from_le_bytes(rotations[12..16].try_into().unwrap()),
+        9f32,
+        "dictionary indexer assignment must replace the native quaternion value",
+    );
+    assert_eq!(
+        observed(),
+        0x7ff,
+        "math collection bits cover native defaults, signed-zero vector keys, direct replacement, persisted mutations, remove/add, and NaN set equality",
     );
 
     let _world_scope = acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)

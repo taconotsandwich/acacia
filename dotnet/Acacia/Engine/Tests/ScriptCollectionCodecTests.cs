@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Numerics;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -22,6 +23,10 @@ public sealed class ScriptCollectionCodecTests
         AssertRoundTrip(5, (short)-1234);
         AssertRoundTrip(6, 4_000_000_000U);
         AssertRoundTrip(7, 18_000_000_000UL);
+        AssertRoundTrip(8, new Vector2(1.25f, -2.5f));
+        AssertRoundTrip(9, new Vector3(1.25f, -2.5f, 3.75f));
+        AssertRoundTrip(10, new Vector4(1.25f, -2.5f, 3.75f, -4.5f));
+        AssertRoundTrip(11, new Quaternion(1.25f, -2.5f, 3.75f, -4.5f));
         AssertRoundTrip(12, (byte)250);
         AssertRoundTrip(14, (sbyte)-100);
         AssertRoundTrip(15, (ushort)60_000);
@@ -57,18 +62,45 @@ public sealed class ScriptCollectionCodecTests
         Assert.Equal(expected, codec.Decode(encoded));
     }
 
+    [Fact]
+    public void MathCodecs_UseContiguousLittleEndianFloatLanes()
+    {
+        Assert.Equal(
+            FloatBytes(1.0f, 2.0f),
+            ScriptCollectionCodec<Vector2>.CreateValue(8).Encode(new Vector2(1.0f, 2.0f)));
+        Assert.Equal(
+            FloatBytes(1.0f, 2.0f, 3.0f),
+            ScriptCollectionCodec<Vector3>.CreateValue(9).Encode(new Vector3(1.0f, 2.0f, 3.0f)));
+        Assert.Equal(
+            FloatBytes(1.0f, 2.0f, 3.0f, 4.0f),
+            ScriptCollectionCodec<Vector4>.CreateValue(10).Encode(new Vector4(1.0f, 2.0f, 3.0f, 4.0f)));
+        Assert.Equal(
+            FloatBytes(1.0f, 2.0f, 3.0f, 4.0f),
+            ScriptCollectionCodec<Quaternion>.CreateValue(11).Encode(
+                new Quaternion(1.0f, 2.0f, 3.0f, 4.0f)));
+    }
+
     [Theory]
-    [InlineData(8)]
-    [InlineData(9)]
-    [InlineData(10)]
-    [InlineData(11)]
     [InlineData(19)]
+    [InlineData(23)]
     public void ValueCodec_RejectsUnsupportedTags(byte tag)
         => Assert.Throws<ArgumentOutOfRangeException>(() => ScriptCollectionCodec<int>.CreateValue(tag));
 
     [Fact]
     public void ValueCodec_RejectsSameWidthTypeTagMismatch()
         => Assert.Throws<InvalidOperationException>(() => ScriptCollectionCodec<int>.CreateValue(0));
+
+    [Fact]
+    public void MathCodec_RejectsSameWidthTypeAndMalformedPayloads()
+    {
+        Assert.Throws<InvalidOperationException>(
+            () => ScriptCollectionCodec<Vector2>.CreateValue(3));
+        Assert.Throws<InvalidOperationException>(
+            () => ScriptCollectionCodec<Vector4>.CreateValue(11));
+
+        ScriptCollectionCodec<Vector3> codec = ScriptCollectionCodec<Vector3>.CreateValue(9);
+        Assert.Throws<InvalidOperationException>(() => codec.Decode(new byte[16]));
+    }
 
     [Fact]
     public void ComparerPolicy_AcceptsDefaultAndOrdinalOnly()
@@ -87,6 +119,18 @@ public sealed class ScriptCollectionCodecTests
     {
         ScriptCollectionCodec<T> codec = ScriptCollectionCodec<T>.CreateValue(tag);
         Assert.Equal(value, codec.Decode(codec.Encode(value)));
+    }
+
+    private static byte[] FloatBytes(params float[] values)
+    {
+        byte[] bytes = new byte[values.Length * sizeof(float)];
+        for (int i = 0; i < values.Length; i++)
+        {
+            BinaryPrimitives.WriteSingleLittleEndian(
+                bytes.AsSpan(i * sizeof(float), sizeof(float)),
+                values[i]);
+        }
+        return bytes;
     }
 
     private sealed class AlwaysEqualComparer<T> : IEqualityComparer<T>

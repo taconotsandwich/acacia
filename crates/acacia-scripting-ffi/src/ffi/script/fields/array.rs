@@ -22,13 +22,53 @@
 
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::field_map::{array_get_element, array_len, array_set_element};
+use acacia_scripting_core::field_map::{
+    array_get_element, array_len, array_set_element, DynamicFieldKind, FieldMapResource,
+};
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{DynamicFieldValue, DynamicScriptFields};
 use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, StatusCode};
 
 use super::ensure_dynamic_script_fields;
+
+/// Verify that the field baked into the managed sequence accessor still agrees
+/// with the runtime field map. Array element/length FFI is shared by arrays and
+/// lists, so `expected_kind == None` accepts either sequence kind; list-only
+/// structural operations pass `Some(List)`.
+pub(super) fn validate_declared_sequence_field(
+    world: &acacia_ecs::World,
+    type_id: u64,
+    field_name: &str,
+    expected_kind: Option<DynamicFieldKind>,
+    element_tag: Option<u8>,
+) -> Result<(), StatusCode> {
+    let Some(entry) = world
+        .get_resource::<FieldMapResource>()
+        .and_then(|map| map.get_by_id(type_id))
+    else {
+        set_last_error("script sequence field has no field-map entry");
+        return Err(StatusCode::InternalError);
+    };
+    let Some(field) = entry
+        .dynamic_fields
+        .iter()
+        .find(|field| field.name == field_name)
+    else {
+        set_last_error("script sequence field is absent from the field map");
+        return Err(StatusCode::InvalidArgument);
+    };
+
+    let kind_matches = expected_kind.map_or_else(
+        || matches!(field.kind, DynamicFieldKind::Array | DynamicFieldKind::List),
+        |kind| field.kind == kind,
+    );
+    if !kind_matches || element_tag.is_some_and(|tag| field.element_tag != tag) {
+        set_last_error("script sequence kind or element tag does not match the field map");
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(())
+}
 
 /// Decode the field name argument, which callers have already checked is a
 /// non-null pointer to `len` bytes. Shared with the sibling `list` structural FFI.
@@ -112,6 +152,10 @@ pub unsafe extern "C" fn acacia_script_get_array_length(
             Ok(tid) => tid,
             Err(status) => return status,
         };
+        if let Err(status) = validate_declared_sequence_field(world, tid.0, &field_name, None, None)
+        {
+            return status;
+        }
 
         let len = world
             .get_component::<DynamicScriptFields>(acacia_core::Entity::from(entity))
@@ -173,6 +217,11 @@ pub unsafe extern "C" fn acacia_script_get_array_element(
             Ok(tid) => tid,
             Err(status) => return status,
         };
+        if let Err(status) =
+            validate_declared_sequence_field(world, tid.0, &field_name, None, Some(element_tag))
+        {
+            return status;
+        }
 
         let e = acacia_core::Entity::from(entity);
         let Some(value) = world
@@ -285,6 +334,11 @@ pub unsafe extern "C" fn acacia_script_set_array_element(
             Ok(tid) => tid,
             Err(status) => return status,
         };
+        if let Err(status) =
+            validate_declared_sequence_field(world, tid.0, &field_name, None, Some(element_tag))
+        {
+            return status;
+        }
 
         let e = acacia_core::Entity::from(entity);
         let Some((encoding, bytes)) = world

@@ -131,7 +131,7 @@ pub struct FfiLight2D {
 }
 
 /// FFI-safe boolean (0 = false, non-zero = true).
-#[repr(C)]
+#[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiBool(pub u8);
 

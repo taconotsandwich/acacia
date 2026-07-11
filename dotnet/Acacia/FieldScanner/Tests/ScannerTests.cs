@@ -345,6 +345,10 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         Assert.Contains(dynamicFields, f => f == ("NullLabel", 0, 0, 0, 13));
         Assert.Contains(dynamicFields, f => f == ("Scores", 2, 1, 0, 0));
         Assert.Contains(dynamicFields, f => f == ("NullScores", 2, 1, 0, 0));
+        Assert.Contains(dynamicFields, f => f == ("Vector2Array", 1, 8, 0, 0));
+        Assert.Contains(dynamicFields, f => f == ("Vector3List", 2, 9, 0, 0));
+        Assert.Contains(dynamicFields, f => f == ("Vector4Array", 1, 10, 0, 0));
+        Assert.Contains(dynamicFields, f => f == ("QuaternionList", 2, 11, 0, 0));
     }
 
     [Fact]
@@ -424,6 +428,22 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         Assert.Equal(System.Text.Json.JsonValueKind.Null, defaults.GetProperty("NullLabel").ValueKind);
         Assert.Equal(new[] { 3, 5 }, defaults.GetProperty("Scores").EnumerateArray().Select(v => v.GetInt32()));
         Assert.Equal(System.Text.Json.JsonValueKind.Null, defaults.GetProperty("NullScores").ValueKind);
+        AssertMathCollectionDefault(
+            defaults,
+            "Vector2Array",
+            new[] { new[] { 1.25, -2.5 }, new[] { 3.75, 4.5 } });
+        AssertMathCollectionDefault(
+            defaults,
+            "Vector3List",
+            new[] { new[] { 1.0, 2.0, 3.0 }, new[] { -4.0, -5.0, -6.0 } });
+        AssertMathCollectionDefault(
+            defaults,
+            "Vector4Array",
+            new[] { new[] { 1.0, 2.0, 3.0, 4.0 } });
+        AssertMathCollectionDefault(
+            defaults,
+            "QuaternionList",
+            new[] { new[] { 0.0, 0.5, 0.0, 1.0 }, new[] { 1.0, 0.0, 0.0, -0.5 } });
     }
 
     [Fact]
@@ -596,6 +616,21 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         }
 
         throw new InvalidOperationException($"No field-map entry found for type ID {targetId}.");
+    }
+
+    private static void AssertMathCollectionDefault(
+        System.Text.Json.JsonElement defaults,
+        string fieldName,
+        IReadOnlyList<IReadOnlyList<double>> expected)
+    {
+        var actual = defaults.GetProperty(fieldName)
+            .EnumerateArray()
+            .Select(value => value.EnumerateArray().Select(component => component.GetDouble()).ToArray())
+            .ToArray();
+
+        Assert.Equal(expected.Count, actual.Length);
+        for (var i = 0; i < expected.Count; i++)
+            Assert.Equal(expected[i], actual[i]);
     }
 
     private static System.Text.Json.JsonElement FindDataType(

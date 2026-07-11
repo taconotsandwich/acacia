@@ -12,8 +12,9 @@ use std::ops::Range;
 
 use super::types::{
     DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I16,
-    DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
-    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING,
+    DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_U8, DYNAMIC_TAG_VECTOR2,
+    DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
 };
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -236,6 +237,9 @@ fn scalar_fixed_size(tag: u8) -> Result<Option<usize>, HashCollectionError> {
         DYNAMIC_TAG_I16 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => Some(2),
         DYNAMIC_TAG_F32 | DYNAMIC_TAG_I32 | DYNAMIC_TAG_U32 => Some(4),
         DYNAMIC_TAG_F64 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_U64 => Some(8),
+        DYNAMIC_TAG_VECTOR2 => Some(8),
+        DYNAMIC_TAG_VECTOR3 => Some(12),
+        DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => Some(16),
         FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => Some(16),
         DYNAMIC_TAG_STRING => None,
         _ => return Err(HashCollectionError::InvalidTag(tag)),
@@ -295,6 +299,9 @@ fn scalar_equal(tag: u8, left: &[u8], right: &[u8]) -> Result<bool, HashCollecti
     match tag {
         DYNAMIC_TAG_F32 => Ok(canonical_f32(left)? == canonical_f32(right)?),
         DYNAMIC_TAG_F64 => Ok(canonical_f64(left)? == canonical_f64(right)?),
+        DYNAMIC_TAG_VECTOR2 => vector_equal(left, right, 2),
+        DYNAMIC_TAG_VECTOR3 => vector_equal(left, right, 3),
+        DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => vector_equal(left, right, 4),
         DYNAMIC_TAG_BOOL => Ok((left[0] != 0) == (right[0] != 0)),
         DYNAMIC_TAG_STRING => {
             let left_null = string_payload(left)?.is_none();
@@ -318,6 +325,9 @@ fn scalar_hash(tag: u8, bytes: &[u8]) -> Result<u64, HashCollectionError> {
     match tag {
         DYNAMIC_TAG_F32 => hash_bytes(&mut hash, &canonical_f32(bytes)?.to_le_bytes()),
         DYNAMIC_TAG_F64 => hash_bytes(&mut hash, &canonical_f64(bytes)?.to_le_bytes()),
+        DYNAMIC_TAG_VECTOR2 => hash_vector(&mut hash, bytes, 2)?,
+        DYNAMIC_TAG_VECTOR3 => hash_vector(&mut hash, bytes, 3)?,
+        DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION => hash_vector(&mut hash, bytes, 4)?,
         DYNAMIC_TAG_BOOL => hash_byte(&mut hash, u8::from(bytes[0] != 0)),
         DYNAMIC_TAG_STRING => match string_payload(bytes)? {
             None => hash_byte(&mut hash, 0),
@@ -332,6 +342,38 @@ fn scalar_hash(tag: u8, bytes: &[u8]) -> Result<u64, HashCollectionError> {
         _ => return Err(HashCollectionError::InvalidTag(tag)),
     }
     Ok(hash)
+}
+
+fn vector_equal(
+    left: &[u8],
+    right: &[u8],
+    component_count: usize,
+) -> Result<bool, HashCollectionError> {
+    let expected_width = component_count * std::mem::size_of::<f32>();
+    if left.len() != expected_width || right.len() != expected_width {
+        return Err(HashCollectionError::MalformedPayload);
+    }
+    for (left, right) in left.chunks_exact(4).zip(right.chunks_exact(4)) {
+        if canonical_f32(left)? != canonical_f32(right)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn hash_vector(
+    hash: &mut u64,
+    bytes: &[u8],
+    component_count: usize,
+) -> Result<(), HashCollectionError> {
+    let expected_width = component_count * std::mem::size_of::<f32>();
+    if bytes.len() != expected_width {
+        return Err(HashCollectionError::MalformedPayload);
+    }
+    for component in bytes.chunks_exact(4) {
+        hash_bytes(hash, &canonical_f32(component)?.to_le_bytes());
+    }
+    Ok(())
 }
 
 fn canonical_f32(bytes: &[u8]) -> Result<u32, HashCollectionError> {
@@ -472,6 +514,66 @@ mod tests {
         assert_eq!(
             scalar_hash(DYNAMIC_TAG_F64, &first_nan).unwrap(),
             scalar_hash(DYNAMIC_TAG_F64, &second_nan).unwrap()
+        );
+    }
+
+    #[test]
+    fn managed_vector_equality_canonicalizes_each_float_component() {
+        fn encoded(components: &[u32]) -> Vec<u8> {
+            components
+                .iter()
+                .flat_map(|component| component.to_le_bytes())
+                .collect()
+        }
+
+        for (tag, component_count) in [
+            (DYNAMIC_TAG_VECTOR2, 2),
+            (DYNAMIC_TAG_VECTOR3, 3),
+            (DYNAMIC_TAG_VECTOR4, 4),
+            (DYNAMIC_TAG_QUATERNION, 4),
+        ] {
+            let mut left = vec![0.0f32.to_bits(), 0x7fc0_0001];
+            let mut right = vec![(-0.0f32).to_bits(), 0xffc0_1234];
+            while left.len() < component_count {
+                let component = left.len() as f32 + 0.25;
+                left.push(component.to_bits());
+                right.push(component.to_bits());
+            }
+            let left = encoded(&left);
+            let right = encoded(&right);
+
+            assert!(scalar_equal(tag, &left, &right).unwrap());
+            assert_eq!(
+                scalar_hash(tag, &left).unwrap(),
+                scalar_hash(tag, &right).unwrap()
+            );
+
+            let mut different = right.clone();
+            different[0..4].copy_from_slice(&1.0f32.to_le_bytes());
+            assert!(!scalar_equal(tag, &left, &different).unwrap());
+        }
+    }
+
+    #[test]
+    fn quaternion_collection_equality_is_component_not_rotation_equivalence() {
+        fn encoded(components: [f32; 4]) -> Vec<u8> {
+            components.into_iter().flat_map(f32::to_le_bytes).collect()
+        }
+
+        let quaternion = encoded([0.1, 0.2, 0.3, 0.9]);
+        let negated = encoded([-0.1, -0.2, -0.3, -0.9]);
+        assert!(!scalar_equal(DYNAMIC_TAG_QUATERNION, &quaternion, &negated).unwrap());
+    }
+
+    #[test]
+    fn vector_hashing_rejects_wrong_wire_widths() {
+        assert_eq!(
+            scalar_equal(DYNAMIC_TAG_VECTOR3, &[0; 16], &[0; 16]),
+            Err(HashCollectionError::MalformedPayload)
+        );
+        assert_eq!(
+            scalar_hash(DYNAMIC_TAG_VECTOR4, &[0; 12]),
+            Err(HashCollectionError::MalformedPayload)
         );
     }
 
