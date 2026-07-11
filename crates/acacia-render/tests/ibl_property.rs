@@ -134,7 +134,7 @@ fn brdf_lut_head_on_mirror_corner_has_unit_scale() {
     // (y=0). The texel center for x=size-1 is at NdotV ~= (255.5/256)
     // = 0.998, and roughness ~= 0.002.
     let size = BRDF_LUT_SIZE as usize;
-    let (scale, bias) = data[0 * size + (size - 1)];
+    let (scale, bias) = data[size - 1];
     assert!(
         scale > 0.9,
         "expected scale near 1 at head-on mirror corner, got {scale}"
@@ -161,7 +161,7 @@ fn brdf_lut_scale_decreases_with_roughness() {
     // Sample a representative middle column (mid-NdotV) so neither
     // grazing nor head-on dominates.
     let x = size / 2;
-    let scale_low_r = data[0 * size + x].0; // roughness ~= 0
+    let scale_low_r = data[x].0; // roughness ~= 0
     let scale_high_r = data[(size - 1) * size + x].0; // roughness ~= 1
     assert!(
         scale_low_r > scale_high_r,
