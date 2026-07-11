@@ -4,7 +4,9 @@ use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::node::{CompiledAnimationGraph, GraphNode, MotionMatchConfig};
 use crate::graph::parameter::ParameterLayout;
 use crate::montage::{BlendCurve, BlendParams, MontageLoader, MontageSection};
-use crate::morph::{MorphTarget, MorphTargetData, MorphTrack, MorphWeights};
+use crate::morph::{
+    scoped_morph_target_name, MorphTarget, MorphTargetData, MorphTrack, MorphWeights,
+};
 use crate::motion_matching::database::{
     MotionDatabase, MotionDatabaseLoader, PoseFeature, TrajectoryFeature,
 };
@@ -61,6 +63,19 @@ fn make_test_skeleton(bone_count: u16) -> Skeleton {
         rest_pose,
         vec![Mat4::IDENTITY; bone_count as usize],
     )
+}
+
+fn assert_mat4_approx_eq(actual: Mat4, expected: Mat4) {
+    for (actual, expected) in actual
+        .to_cols_array()
+        .into_iter()
+        .zip(expected.to_cols_array())
+    {
+        assert!(
+            (actual - expected).abs() < 1e-4,
+            "matrix mismatch: actual={actual:?}, expected={expected:?}"
+        );
+    }
 }
 
 fn make_simple_graph() -> CompiledAnimationGraph {
@@ -1196,6 +1211,717 @@ fn test_clear_root_motion_resets_previous_delta() {
 
     assert_eq!(delta.translation, Vec3::ZERO);
     assert_eq!(delta.rotation, Quat::IDENTITY);
+}
+
+#[test]
+fn missing_skin_clears_stale_skinned_renderer_output() {
+    let mut world = World::new();
+    world.register_component::<SkinRef>("SkinRef");
+    world.register_component::<SkinningData>("SkinningData");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
+    world.insert_resource(AssetServer::new());
+
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        SkinRef {
+            skin: Handle::new(AssetId::new()),
+        },
+    );
+    world.add_component(
+        entity,
+        SkinningData {
+            matrices: vec![Mat4::IDENTITY],
+        },
+    );
+    world.add_component(
+        entity,
+        SkinnedMeshRenderer {
+            skin_matrices: vec![Mat4::IDENTITY],
+            influences: vec![Default::default()],
+            ..Default::default()
+        },
+    );
+
+    let mut sync = sync_skinned_mesh_renderers.into_system();
+    sync.initialize(&mut world);
+    sync.run(&mut world);
+
+    let renderer = world.get_component::<SkinnedMeshRenderer>(entity).unwrap();
+    assert!(renderer.skin_matrices.is_empty());
+    assert!(renderer.influences.is_empty());
+}
+
+#[test]
+fn missing_morph_asset_clears_stale_skinned_morph_output() {
+    let mut world = World::new();
+    world.register_component::<MorphTargetRef>("MorphTargetRef");
+    world.register_component::<MorphWeights>("MorphWeights");
+    world.register_component::<MeshFilter>("MeshFilter3D");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
+    world.insert_resource(AssetServer::new());
+
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        MorphTargetRef {
+            morphs: Handle::new(AssetId::new()),
+        },
+    );
+    world.add_component(
+        entity,
+        MorphWeights {
+            weights: vec![("Smile".to_string(), 1.0)],
+        },
+    );
+    world.add_component(
+        entity,
+        MeshFilter {
+            mesh: Handle::new(AssetId::NIL),
+            lod_meshes: Vec::new(),
+        },
+    );
+    world.add_component(
+        entity,
+        SkinnedMeshRenderer {
+            morph_position_deltas: vec![[1.0, 0.0, 0.0]],
+            morph_normal_deltas: vec![[0.0, 1.0, 0.0]],
+            ..Default::default()
+        },
+    );
+
+    let mut sync = sync_morph_targets_to_render.into_system();
+    sync.initialize(&mut world);
+    sync.run(&mut world);
+
+    let renderer = world.get_component::<SkinnedMeshRenderer>(entity).unwrap();
+    assert!(renderer.morph_position_deltas.is_empty());
+    assert!(renderer.morph_normal_deltas.is_empty());
+}
+
+#[test]
+fn static_morph_override_replaces_and_destroys_previous_gpu_buffer() {
+    let mut app = App::new();
+    if acacia_gpu::GpuPlugin::try_build(&mut app).is_err() {
+        eprintln!("skipping morph buffer lifetime test: no adapter available");
+        return;
+    }
+    app.world
+        .register_component::<MorphTargetRef>("MorphTargetRef");
+    app.world.register_component::<MorphWeights>("MorphWeights");
+    app.world.register_component::<MeshFilter>("MeshFilter3D");
+    app.world.insert_resource(AssetServer::new());
+    app.world.insert_resource(MeshVertexOverrideStore::new());
+
+    let mesh = acacia_mesh::cube_mesh();
+    let vertex_count = mesh.vertex_count() as usize;
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        MorphTargetRef {
+            morphs: loaded_handle(
+                AssetId::new(),
+                MorphTargetData {
+                    vertex_count: vertex_count as u32,
+                    targets: vec![MorphTarget {
+                        name: "Smile".to_string(),
+                        position_deltas: vec![[0.1, 0.0, 0.0]; vertex_count],
+                        normal_deltas: vec![[0.0, 0.0, 0.0]; vertex_count],
+                    }],
+                },
+            ),
+        },
+    );
+    app.world.add_component(
+        entity,
+        MorphWeights {
+            weights: vec![("Smile".to_string(), 1.0)],
+        },
+    );
+    app.world.add_component(
+        entity,
+        MeshFilter {
+            mesh: loaded_handle(AssetId::new(), mesh),
+            lod_meshes: Vec::new(),
+        },
+    );
+
+    let mut sync = sync_morph_targets_to_render.into_system();
+    sync.initialize(&mut app.world);
+    sync.run(&mut app.world);
+    let first = app
+        .world
+        .resource::<MeshVertexOverrideStore>()
+        .get(entity)
+        .expect("first morph buffer should be published");
+    assert!(app.world.resource::<BufferStore>().get(first).is_ok());
+
+    sync.run(&mut app.world);
+    let second = app
+        .world
+        .resource::<MeshVertexOverrideStore>()
+        .get(entity)
+        .expect("replacement morph buffer should be published");
+    assert_ne!(first, second);
+    assert!(app.world.resource::<BufferStore>().get(first).is_err());
+    assert!(app.world.resource::<BufferStore>().get(second).is_ok());
+
+    app.world
+        .get_component_mut::<MorphWeights>(entity)
+        .unwrap()
+        .weights
+        .clear();
+    sync.run(&mut app.world);
+    assert!(app
+        .world
+        .resource::<MeshVertexOverrideStore>()
+        .get(entity)
+        .is_none());
+    assert!(app.world.resource::<BufferStore>().get(second).is_err());
+}
+
+#[test]
+fn transform_animation_targets_bind_to_their_own_instance_controller() {
+    let mut world = World::new();
+    world.register_component::<PoseOutput>("PoseOutput");
+    world.register_component::<Animator3D>("Animator3D");
+    world.register_component::<SkeletonRef>("SkeletonRef");
+    world.register_component::<SkinRef>("SkinRef");
+    world.register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<MorphWeights>("MorphWeights");
+    world.register_component::<MorphTargetRef>("MorphTargetRef");
+    world.register_component::<SkinningData>("SkinningData");
+    world.insert_resource(AnimationControllerOutputCache::default());
+
+    let skeleton = make_test_skeleton(1);
+
+    let controller_a = world.spawn();
+    world.add_component(
+        controller_a,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), skeleton.clone()),
+        },
+    );
+    world.add_component(
+        controller_a,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    world.add_component(
+        controller_a,
+        PoseOutput {
+            local_transforms: vec![BoneTransform {
+                translation: Vec3::new(10.0, 0.0, 0.0),
+                rotation: Quat::from_rotation_y(0.25),
+                scale: Vec3::splat(2.0),
+            }],
+        },
+    );
+    world.add_component(
+        controller_a,
+        MorphWeights {
+            weights: vec![("Smile".to_string(), 0.25)],
+        },
+    );
+    world.add_component(
+        controller_a,
+        SkinningData {
+            matrices: vec![Mat4::from_translation(Vec3::X)],
+        },
+    );
+
+    let controller_b = world.spawn();
+    world.add_component(
+        controller_b,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), skeleton),
+        },
+    );
+    world.add_component(
+        controller_b,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    world.add_component(
+        controller_b,
+        PoseOutput {
+            local_transforms: vec![BoneTransform {
+                translation: Vec3::new(20.0, 0.0, 0.0),
+                rotation: Quat::from_rotation_y(0.5),
+                scale: Vec3::splat(3.0),
+            }],
+        },
+    );
+    world.add_component(
+        controller_b,
+        MorphWeights {
+            weights: vec![("Smile".to_string(), 0.75)],
+        },
+    );
+    world.add_component(
+        controller_b,
+        SkinningData {
+            matrices: vec![Mat4::from_translation(Vec3::Y)],
+        },
+    );
+
+    let controller_unready = world.spawn();
+    world.add_component(controller_unready, Parent(controller_a));
+    world.add_component(
+        controller_unready,
+        SkeletonRef {
+            skeleton: Handle::new(AssetId::new()),
+        },
+    );
+    world.add_component(
+        controller_unready,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    world.add_component(
+        controller_unready,
+        PoseOutput {
+            local_transforms: vec![BoneTransform {
+                translation: Vec3::new(30.0, 0.0, 0.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            }],
+        },
+    );
+
+    let controller_disabled = world.spawn();
+    world.add_component(controller_disabled, Parent(controller_a));
+    world.add_component(
+        controller_disabled,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), make_test_skeleton(1)),
+        },
+    );
+    let mut disabled_animator = Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default());
+    disabled_animator.enabled = false;
+    world.add_component(controller_disabled, disabled_animator);
+    world.add_component(
+        controller_disabled,
+        PoseOutput {
+            local_transforms: vec![BoneTransform {
+                translation: Vec3::new(40.0, 0.0, 0.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            }],
+        },
+    );
+
+    let target_a = world.spawn();
+    world.add_component(target_a, Parent(controller_a));
+    world.add_component(
+        target_a,
+        TransformAnimationTarget3D {
+            bone_index: 0,
+            import_scale: 1.5,
+        },
+    );
+    world.add_component(target_a, LocalTransform3D::identity());
+    world.add_component(target_a, MorphWeights::default());
+    world.add_component(
+        target_a,
+        MorphTargetRef {
+            morphs: Handle::new(AssetId::NIL),
+        },
+    );
+    world.add_component(
+        target_a,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+    world.add_component(
+        target_a,
+        SkinRef {
+            skin: Handle::new(AssetId::NIL),
+        },
+    );
+
+    let target_b = world.spawn();
+    world.add_component(target_b, Parent(controller_b));
+    world.add_component(
+        target_b,
+        TransformAnimationTarget3D {
+            bone_index: 0,
+            import_scale: 1.0,
+        },
+    );
+
+    let target_unready = world.spawn();
+    world.add_component(target_unready, Parent(controller_unready));
+    world.add_component(
+        target_unready,
+        TransformAnimationTarget3D {
+            bone_index: 0,
+            import_scale: 1.0,
+        },
+    );
+
+    let target_disabled = world.spawn();
+    world.add_component(target_disabled, Parent(controller_disabled));
+    world.add_component(
+        target_disabled,
+        TransformAnimationTarget3D {
+            bone_index: 0,
+            import_scale: 1.0,
+        },
+    );
+    world.add_component(
+        target_disabled,
+        LocalTransform3D {
+            position: Vec3::new(6.0, 0.0, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(
+        target_disabled,
+        MorphWeights {
+            weights: vec![("Frozen".to_string(), 0.6)],
+        },
+    );
+    world.add_component(
+        target_disabled,
+        MorphTargetRef {
+            morphs: Handle::new(AssetId::NIL),
+        },
+    );
+    world.add_component(
+        target_disabled,
+        SkinningData {
+            matrices: vec![Mat4::from_translation(Vec3::NEG_Z)],
+        },
+    );
+    world.add_component(
+        target_disabled,
+        SkinRef {
+            skin: Handle::new(AssetId::NIL),
+        },
+    );
+    world.add_component(
+        target_unready,
+        LocalTransform3D {
+            position: Vec3::new(5.0, 0.0, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(
+        target_unready,
+        MorphWeights {
+            weights: vec![("Stale".to_string(), 1.0)],
+        },
+    );
+    world.add_component(
+        target_unready,
+        MorphTargetRef {
+            morphs: Handle::new(AssetId::NIL),
+        },
+    );
+    world.add_component(
+        target_unready,
+        SkinningData {
+            matrices: vec![Mat4::IDENTITY],
+        },
+    );
+    world.add_component(
+        target_unready,
+        SkinRef {
+            skin: Handle::new(AssetId::NIL),
+        },
+    );
+    world.add_component(target_b, LocalTransform3D::identity());
+    world.add_component(target_b, MorphWeights::default());
+    world.add_component(
+        target_b,
+        MorphTargetRef {
+            morphs: Handle::new(AssetId::NIL),
+        },
+    );
+    world.add_component(
+        target_b,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+    world.add_component(
+        target_b,
+        SkinRef {
+            skin: Handle::new(AssetId::NIL),
+        },
+    );
+
+    let target_manual = world.spawn();
+    world.add_component(
+        target_manual,
+        MorphWeights {
+            weights: vec![("Manual".to_string(), 0.4)],
+        },
+    );
+    world.add_component(
+        target_manual,
+        MorphTargetRef {
+            morphs: Handle::new(AssetId::NIL),
+        },
+    );
+    world.add_component(
+        target_manual,
+        SkinningData {
+            matrices: vec![Mat4::from_translation(Vec3::Z)],
+        },
+    );
+    world.add_component(
+        target_manual,
+        SkinRef {
+            skin: Handle::new(AssetId::NIL),
+        },
+    );
+
+    let mut collect = collect_animation_controller_outputs.into_system();
+    collect.initialize(&mut world);
+    collect.run(&mut world);
+
+    let mut apply = apply_transform_animation_targets.into_system();
+    apply.initialize(&mut world);
+    apply.run(&mut world);
+
+    assert_eq!(
+        world
+            .get_component::<LocalTransform3D>(target_a)
+            .unwrap()
+            .position,
+        Vec3::new(15.0, 0.0, 0.0)
+    );
+    assert_eq!(
+        world
+            .get_component::<LocalTransform3D>(target_a)
+            .unwrap()
+            .scale,
+        Vec3::splat(3.0)
+    );
+    assert_eq!(
+        world
+            .get_component::<LocalTransform3D>(target_b)
+            .unwrap()
+            .position,
+        Vec3::new(20.0, 0.0, 0.0)
+    );
+    assert_eq!(
+        world
+            .get_component::<MorphWeights>(target_a)
+            .unwrap()
+            .get_weight("Smile"),
+        0.25
+    );
+    assert_eq!(
+        world
+            .get_component::<MorphWeights>(target_b)
+            .unwrap()
+            .get_weight("Smile"),
+        0.75
+    );
+    let target_a_model =
+        local_transform_to_mat4(*world.get_component::<LocalTransform3D>(target_a).unwrap());
+    let target_a_skin = world
+        .get_component::<SkinningData>(target_a)
+        .unwrap()
+        .matrices[0];
+    assert_mat4_approx_eq(
+        target_a_model * target_a_skin,
+        Mat4::from_scale(Vec3::splat(1.5)) * Mat4::from_translation(Vec3::X),
+    );
+    let target_b_model =
+        local_transform_to_mat4(*world.get_component::<LocalTransform3D>(target_b).unwrap());
+    let target_b_skin = world
+        .get_component::<SkinningData>(target_b)
+        .unwrap()
+        .matrices[0];
+    assert_mat4_approx_eq(
+        target_b_model * target_b_skin,
+        Mat4::from_translation(Vec3::Y),
+    );
+    assert_eq!(
+        world
+            .get_component::<LocalTransform3D>(target_unready)
+            .unwrap()
+            .position,
+        Vec3::new(5.0, 0.0, 0.0)
+    );
+    assert_eq!(
+        world
+            .get_component::<LocalTransform3D>(target_disabled)
+            .unwrap()
+            .position,
+        Vec3::new(6.0, 0.0, 0.0)
+    );
+    assert!(world
+        .get_component::<MorphWeights>(target_unready)
+        .unwrap()
+        .weights
+        .is_empty());
+    assert!(world
+        .get_component::<SkinningData>(target_unready)
+        .unwrap()
+        .matrices
+        .is_empty());
+    assert_eq!(
+        world
+            .get_component::<MorphWeights>(target_disabled)
+            .unwrap()
+            .weights,
+        vec![("Frozen".to_string(), 0.6)]
+    );
+    assert_eq!(
+        world
+            .get_component::<SkinningData>(target_disabled)
+            .unwrap()
+            .matrices,
+        vec![Mat4::from_translation(Vec3::NEG_Z)]
+    );
+    assert_eq!(
+        world
+            .get_component::<MorphWeights>(target_manual)
+            .unwrap()
+            .weights,
+        vec![("Manual".to_string(), 0.4)]
+    );
+    assert_eq!(
+        world
+            .get_component::<SkinningData>(target_manual)
+            .unwrap()
+            .matrices,
+        vec![Mat4::from_translation(Vec3::Z)]
+    );
+}
+
+#[test]
+fn skinning_matrices_are_rebased_out_of_animated_mesh_ancestor_space() {
+    let mut world = World::new();
+    world.register_component::<PoseOutput>("PoseOutput");
+    world.register_component::<Animator3D>("Animator3D");
+    world.register_component::<SkeletonRef>("SkeletonRef");
+    world.register_component::<SkinRef>("SkinRef");
+    world.register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Parent>("Parent");
+    world.register_component::<MorphWeights>("MorphWeights");
+    world.register_component::<MorphTargetRef>("MorphTargetRef");
+    world.register_component::<SkinningData>("SkinningData");
+    world.insert_resource(AnimationControllerOutputCache::default());
+
+    let controller = world.spawn();
+    world.add_component(
+        controller,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), make_test_skeleton(1)),
+        },
+    );
+    world.add_component(
+        controller,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    world.add_component(
+        controller,
+        PoseOutput {
+            local_transforms: vec![BoneTransform {
+                translation: Vec3::new(4.0, 0.0, 0.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            }],
+        },
+    );
+    let controller_skin_matrix = Mat4::from_translation(Vec3::new(4.0, 2.0, 0.0));
+    world.add_component(
+        controller,
+        SkinningData {
+            matrices: vec![controller_skin_matrix],
+        },
+    );
+
+    let animated_ancestor = world.spawn();
+    world.add_component(animated_ancestor, Parent(controller));
+    world.add_component(
+        animated_ancestor,
+        TransformAnimationTarget3D {
+            bone_index: 0,
+            import_scale: 2.0,
+        },
+    );
+    world.add_component(animated_ancestor, LocalTransform3D::identity());
+
+    let mesh = world.spawn();
+    world.add_component(mesh, Parent(animated_ancestor));
+    world.add_component(
+        mesh,
+        LocalTransform3D {
+            position: Vec3::new(0.0, 0.0, 3.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(
+        mesh,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+    world.add_component(
+        mesh,
+        SkinRef {
+            skin: Handle::new(AssetId::NIL),
+        },
+    );
+
+    let mut collect = collect_animation_controller_outputs.into_system();
+    collect.initialize(&mut world);
+    collect.run(&mut world);
+
+    let mut apply = apply_transform_animation_targets.into_system();
+    apply.initialize(&mut world);
+    apply.run(&mut world);
+
+    let ancestor_model = local_transform_to_mat4(
+        *world
+            .get_component::<LocalTransform3D>(animated_ancestor)
+            .unwrap(),
+    );
+    let mesh_local =
+        local_transform_to_mat4(*world.get_component::<LocalTransform3D>(mesh).unwrap());
+    let copied_skin_matrix = world.get_component::<SkinningData>(mesh).unwrap().matrices[0];
+    let draw_result = ancestor_model * mesh_local * copied_skin_matrix;
+
+    assert_mat4_approx_eq(
+        draw_result,
+        Mat4::from_scale(Vec3::splat(2.0)) * controller_skin_matrix,
+    );
+    assert!(
+        (draw_result.transform_point3(Vec3::ZERO)
+            - (ancestor_model * mesh_local * controller_skin_matrix).transform_point3(Vec3::ZERO))
+        .length()
+            > 1.0,
+        "regression setup must distinguish rebased skinning from the double-applied result"
+    );
+}
+
+#[test]
+fn scoped_morph_weights_do_not_cross_animate_same_named_mesh_targets() {
+    let controller_weights = vec![
+        (scoped_morph_target_name(3, "Smile"), 0.25),
+        (scoped_morph_target_name(7, "Smile"), 0.75),
+        ("Global".to_string(), 0.5),
+    ];
+
+    assert_eq!(
+        morph_weights_for_target(&controller_weights, Some(3)),
+        vec![("Smile".to_string(), 0.25), ("Global".to_string(), 0.5)]
+    );
+    assert_eq!(
+        morph_weights_for_target(&controller_weights, Some(7)),
+        vec![("Smile".to_string(), 0.75), ("Global".to_string(), 0.5)]
+    );
 }
 
 #[test]
@@ -2481,6 +3207,107 @@ fn test_animation_evaluate_resolves_loaded_graph_from_asset_server() {
 }
 
 #[test]
+fn animation_evaluate_adopts_asset_server_skeleton_handle() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationPlugin);
+
+    let skeleton = make_test_skeleton(2);
+    let skeleton_id = AssetId::new();
+    let bytes = bincode::serialize(&skeleton).unwrap();
+    let loaded = app
+        .world
+        .resource_mut::<AssetServer>()
+        .load_from_bytes::<Skeleton>(skeleton_id, &bytes);
+    assert_eq!(loaded.state(), HandleState::Loaded);
+
+    let entity = app.world.spawn();
+    app.world.insert(
+        entity,
+        SkeletonRef {
+            skeleton: Handle::new(skeleton_id),
+        },
+    );
+    app.world.insert(
+        entity,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    app.world.insert(entity, PoseOutput::new(2));
+    app.world.insert(
+        entity,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+
+    app.run_once();
+
+    assert!(app
+        .world
+        .get::<SkeletonRef>(entity)
+        .unwrap()
+        .skeleton
+        .get()
+        .is_some());
+    assert_eq!(
+        app.world
+            .get::<PoseOutput>(entity)
+            .unwrap()
+            .local_transforms,
+        skeleton.rest_pose
+    );
+}
+
+#[test]
+fn animation_evaluate_clears_controller_outputs_when_skeleton_is_missing() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationPlugin);
+
+    let missing_skeleton = Handle::<Skeleton>::new(AssetId::new());
+    missing_skeleton.set_missing();
+    let entity = app.world.spawn();
+    app.world.insert(
+        entity,
+        SkeletonRef {
+            skeleton: missing_skeleton,
+        },
+    );
+    app.world.insert(
+        entity,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    app.world.insert(entity, PoseOutput::new(1));
+    app.world.insert(
+        entity,
+        SkinningData {
+            matrices: vec![Mat4::from_translation(Vec3::X)],
+        },
+    );
+    app.world.insert(
+        entity,
+        MorphWeights {
+            weights: vec![("Stale".to_string(), 1.0)],
+        },
+    );
+
+    app.run_once();
+
+    assert!(app
+        .world
+        .get::<SkinningData>(entity)
+        .unwrap()
+        .matrices
+        .is_empty());
+    assert!(app
+        .world
+        .get::<MorphWeights>(entity)
+        .unwrap()
+        .weights
+        .is_empty());
+}
+
+#[test]
 fn test_animation_evaluate_samples_loaded_clip_asset() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
@@ -2714,4 +3541,80 @@ fn test_animation_evaluate_missing_graph_falls_back_without_failed_handle() {
     assert!(server
         .get_handle::<CompiledAnimationGraph>(graph_id)
         .is_none());
+}
+
+#[test]
+fn missing_non_nil_graph_clears_stale_morph_weights_but_nil_graph_preserves_manual_weights() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationPlugin);
+
+    let skeleton = make_test_skeleton(1);
+    let missing_graph_id = AssetId::new();
+    let missing_graph = Handle::<CompiledAnimationGraph>::new(missing_graph_id);
+    missing_graph.set_missing();
+    let missing_entity = app.world.spawn();
+    app.world.insert(
+        missing_entity,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), skeleton.clone()),
+        },
+    );
+    let mut missing_animator = Animator3D::new(missing_graph_id, 0, &ParameterLayout::default());
+    missing_animator.set_graph_handle(missing_graph);
+    app.world.insert(missing_entity, missing_animator);
+    app.world.insert(missing_entity, PoseOutput::new(1));
+    app.world.insert(
+        missing_entity,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+    app.world.insert(
+        missing_entity,
+        MorphWeights {
+            weights: vec![("Stale".to_string(), 1.0)],
+        },
+    );
+
+    let manual_entity = app.world.spawn();
+    app.world.insert(
+        manual_entity,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), skeleton),
+        },
+    );
+    app.world.insert(
+        manual_entity,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    app.world.insert(manual_entity, PoseOutput::new(1));
+    app.world.insert(
+        manual_entity,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+    app.world.insert(
+        manual_entity,
+        MorphWeights {
+            weights: vec![("Manual".to_string(), 0.5)],
+        },
+    );
+
+    app.run_once();
+
+    assert!(app
+        .world
+        .get::<MorphWeights>(missing_entity)
+        .unwrap()
+        .weights
+        .is_empty());
+    assert_eq!(
+        app.world
+            .get::<MorphWeights>(manual_entity)
+            .unwrap()
+            .weights,
+        vec![("Manual".to_string(), 0.5)]
+    );
 }

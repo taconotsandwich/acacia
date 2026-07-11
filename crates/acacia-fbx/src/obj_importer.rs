@@ -25,8 +25,10 @@ use crate::settings::{obj_import_settings_path, ResolvedSettings};
 /// frontend, so it starts at `1`; bump on any change to the emitted asset shape.
 /// Bumped `1` -> `2` when the shared model emitter started writing the
 /// strict-v1 `dimension` key on generated nodes, so dimension-less cached
-/// fragments reimport.
-pub const OBJ_IMPORTER_VERSION: &str = "2";
+/// fragments reimport. Bumped to `3` when the shared ufbx frontend began
+/// preserving authored texture wrap modes as material samplers. Bumped to `4`
+/// for the shared frontend's combined-specular source selection.
+pub const OBJ_IMPORTER_VERSION: &str = "4";
 
 /// Imports Wavefront `.obj` models (with their `.mtl` material library) into the
 /// Acacia asset set.

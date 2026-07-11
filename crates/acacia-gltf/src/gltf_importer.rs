@@ -22,10 +22,12 @@ use crate::settings::{gltf_import_settings_path, normalize_texture_reference, Re
 /// Importer logic version for glTF, participating in the input fingerprint.
 /// Bumped `1` -> `2` at the full-import cutover (the earlier importer emitted a
 /// first-primitive geometry stub), so caches fingerprinted under the stub
-/// importer reimport instead of being served stale. Bumped `2` -> `3` when the
-/// shared model emitter started writing the strict-v1 `dimension` key on
-/// generated nodes, so dimension-less cached fragments reimport.
-pub const GLTF_IMPORTER_VERSION: &str = "3";
+/// importer reimport instead of being served stale. Bumped `2` -> `3` for
+/// strict-v1 generated-node dimensions, `3` -> `4` for root-owned animation
+/// controllers and ordinary-node transform targets, and `4` -> `5` when
+/// PBR-extension texture samplers began round-tripping per slot. Bumped to `6`
+/// for value-aware shared UV transforms and explicit combined-specular loss.
+pub const GLTF_IMPORTER_VERSION: &str = "6";
 
 /// Imports `.gltf` and `.glb` models (glTF 2.0, text and binary) into the
 /// Acacia asset set.

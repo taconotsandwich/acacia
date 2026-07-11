@@ -96,6 +96,15 @@ fn find_node<'a>(file: &'a NodeFile, name: &str) -> &'a acacia_node::NodeData {
         .unwrap_or_else(|| panic!("missing node {name}"))
 }
 
+fn contains_float(value: &toml::Value, expected: f64) -> bool {
+    match value {
+        toml::Value::Float(value) => (*value - expected).abs() < 1e-6,
+        toml::Value::Array(values) => values.iter().any(|value| contains_float(value, expected)),
+        toml::Value::Table(table) => table.values().any(|value| contains_float(value, expected)),
+        _ => false,
+    }
+}
+
 // -- GLB synthesis -----------------------------------------------------------
 
 /// Wrap a JSON string and binary buffer into a valid GLB container.
@@ -216,6 +225,168 @@ fn two_primitive_glb() -> Vec<u8> {
     glb(&json, &bin)
 }
 
+fn unskinned_translation_glb() -> Vec<u8> {
+    let mut bin = Vec::new();
+    for value in [0.0f32, 1.0] {
+        bin.extend_from_slice(&value.to_le_bytes());
+    }
+    let translation_offset = bin.len();
+    push_positions(&mut bin, &[[1.0, 2.0, 3.0], [5.0, 2.0, 3.0]]);
+    let json = format!(
+        r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],
+"nodes":[{{"name":"AnimatedNode","translation":[1.0,2.0,3.0],"scale":[2.0,3.0,4.0]}}],
+"animations":[{{"name":"Move","samplers":[{{"input":0,"output":1,"interpolation":"LINEAR"}}],
+"channels":[{{"sampler":0,"target":{{"node":0,"path":"translation"}}}}]}}],
+"accessors":[
+ {{"bufferView":0,"componentType":5126,"type":"SCALAR","count":2,"min":[0.0],"max":[1.0]}},
+ {{"bufferView":1,"componentType":5126,"type":"VEC3","count":2}}],
+"bufferViews":[
+ {{"buffer":0,"byteOffset":0,"byteLength":8}},
+ {{"buffer":0,"byteOffset":{translation_offset},"byteLength":24}}],
+"buffers":[{{"byteLength":{}}}]}}"#,
+        bin.len()
+    );
+    glb(&json, &bin)
+}
+
+#[cfg(feature = "mesh")]
+fn unskinned_morph_animation_glb() -> Vec<u8> {
+    let mut bin = Vec::new();
+    push_indices(&mut bin, &[0, 1, 2]);
+    pad_to_four(&mut bin);
+    let position_offset = bin.len();
+    push_positions(
+        &mut bin,
+        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+    );
+    let morph_offset = bin.len();
+    push_positions(
+        &mut bin,
+        &[[0.0, 0.0, 0.0], [0.2, 0.0, 0.0], [0.0, 0.2, 0.0]],
+    );
+    let time_offset = bin.len();
+    for value in [0.0f32, 1.0] {
+        bin.extend_from_slice(&value.to_le_bytes());
+    }
+    let weight_offset = bin.len();
+    for value in [0.0f32, 1.0] {
+        bin.extend_from_slice(&value.to_le_bytes());
+    }
+    let json = format!(
+        r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],
+"nodes":[{{"name":"MorphMesh","mesh":0}}],
+"meshes":[{{"weights":[0.0],"extras":{{"targetNames":["Smile"]}},"primitives":[{{
+"attributes":{{"POSITION":1}},"indices":0,"targets":[{{"POSITION":2}}]}}]}}],
+"animations":[{{"name":"Smile","samplers":[{{"input":3,"output":4,"interpolation":"LINEAR"}}],
+"channels":[{{"sampler":0,"target":{{"node":0,"path":"weights"}}}}]}}],
+"accessors":[
+ {{"bufferView":0,"componentType":5123,"type":"SCALAR","count":3}},
+ {{"bufferView":1,"componentType":5126,"type":"VEC3","count":3,"min":[0.0,0.0,0.0],"max":[1.0,1.0,0.0]}},
+ {{"bufferView":2,"componentType":5126,"type":"VEC3","count":3}},
+ {{"bufferView":3,"componentType":5126,"type":"SCALAR","count":2,"min":[0.0],"max":[1.0]}},
+ {{"bufferView":4,"componentType":5126,"type":"SCALAR","count":2}}],
+"bufferViews":[
+ {{"buffer":0,"byteOffset":0,"byteLength":6}},
+ {{"buffer":0,"byteOffset":{position_offset},"byteLength":36}},
+ {{"buffer":0,"byteOffset":{morph_offset},"byteLength":36}},
+ {{"buffer":0,"byteOffset":{time_offset},"byteLength":8}},
+ {{"buffer":0,"byteOffset":{weight_offset},"byteLength":8}}],
+"buffers":[{{"byteLength":{}}}]}}"#,
+        bin.len()
+    );
+    glb(&json, &bin)
+}
+
+fn animated_non_joint_ancestor_glb() -> Vec<u8> {
+    let mut bin = Vec::new();
+    for value in [0.0f32, 1.0] {
+        bin.extend_from_slice(&value.to_le_bytes());
+    }
+    let translation_offset = bin.len();
+    push_positions(&mut bin, &[[0.0, 0.0, 0.0], [2.0, 0.0, 0.0]]);
+    let json = format!(
+        r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],
+"nodes":[{{"name":"Armature","children":[1]}},{{"name":"Pivot","children":[2],"translation":[0.0,0.5,0.0]}},{{"name":"Joint","translation":[0.0,1.0,0.0]}}],
+"skins":[{{"joints":[2]}}],
+"animations":[{{"samplers":[{{"input":0,"output":1}}],
+"channels":[{{"sampler":0,"target":{{"node":0,"path":"translation"}}}}]}}],
+"accessors":[
+ {{"bufferView":0,"componentType":5126,"type":"SCALAR","count":2,"min":[0.0],"max":[1.0]}},
+ {{"bufferView":1,"componentType":5126,"type":"VEC3","count":2}}],
+"bufferViews":[
+ {{"buffer":0,"byteOffset":0,"byteLength":8}},
+ {{"buffer":0,"byteOffset":{translation_offset},"byteLength":24}}],
+"buffers":[{{"byteLength":{}}}]}}"#,
+        bin.len()
+    );
+    glb(&json, &bin)
+}
+
+fn out_of_scene_child_first_skin_glb() -> Vec<u8> {
+    glb(
+        r#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[2]}],
+"nodes":[{"name":"Parent","children":[1]},{"name":"Child"},{"name":"SceneRoot"}],
+"skins":[{"joints":[1,0]}]}"#,
+        &[],
+    )
+}
+
+#[cfg(feature = "mesh")]
+fn same_named_morphs_on_two_nodes_glb() -> Vec<u8> {
+    let mut bin = Vec::new();
+    push_indices(&mut bin, &[0, 1, 2]);
+    pad_to_four(&mut bin);
+    let position_offset = bin.len();
+    push_positions(
+        &mut bin,
+        &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+    );
+    let morph_offset = bin.len();
+    push_positions(
+        &mut bin,
+        &[[0.0, 0.0, 0.0], [0.2, 0.0, 0.0], [0.0, 0.2, 0.0]],
+    );
+    let time_offset = bin.len();
+    for value in [0.0f32, 1.0] {
+        bin.extend_from_slice(&value.to_le_bytes());
+    }
+    let weight_a_offset = bin.len();
+    for value in [0.0f32, 0.25] {
+        bin.extend_from_slice(&value.to_le_bytes());
+    }
+    let weight_b_offset = bin.len();
+    for value in [0.0f32, 0.75] {
+        bin.extend_from_slice(&value.to_le_bytes());
+    }
+    let json = format!(
+        r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0,1]}}],
+"nodes":[{{"name":"FaceA","mesh":0}},{{"name":"FaceB","mesh":1}}],
+"meshes":[
+ {{"extras":{{"targetNames":["Smile"]}},"primitives":[{{"attributes":{{"POSITION":1}},"indices":0,"targets":[{{"POSITION":2}}]}}]}},
+ {{"extras":{{"targetNames":["Smile"]}},"primitives":[{{"attributes":{{"POSITION":1}},"indices":0,"targets":[{{"POSITION":2}}]}}]}}],
+"animations":[{{"samplers":[{{"input":3,"output":4}},{{"input":3,"output":5}}],"channels":[
+ {{"sampler":0,"target":{{"node":0,"path":"weights"}}}},
+ {{"sampler":1,"target":{{"node":1,"path":"weights"}}}}]}}],
+"accessors":[
+ {{"bufferView":0,"componentType":5123,"type":"SCALAR","count":3}},
+ {{"bufferView":1,"componentType":5126,"type":"VEC3","count":3,"min":[0.0,0.0,0.0],"max":[1.0,1.0,0.0]}},
+ {{"bufferView":2,"componentType":5126,"type":"VEC3","count":3}},
+ {{"bufferView":3,"componentType":5126,"type":"SCALAR","count":2,"min":[0.0],"max":[1.0]}},
+ {{"bufferView":4,"componentType":5126,"type":"SCALAR","count":2}},
+ {{"bufferView":5,"componentType":5126,"type":"SCALAR","count":2}}],
+"bufferViews":[
+ {{"buffer":0,"byteOffset":0,"byteLength":6}},
+ {{"buffer":0,"byteOffset":{position_offset},"byteLength":36}},
+ {{"buffer":0,"byteOffset":{morph_offset},"byteLength":36}},
+ {{"buffer":0,"byteOffset":{time_offset},"byteLength":8}},
+ {{"buffer":0,"byteOffset":{weight_a_offset},"byteLength":8}},
+ {{"buffer":0,"byteOffset":{weight_b_offset},"byteLength":8}}],
+"buffers":[{{"byteLength":{}}}]}}"#,
+        bin.len()
+    );
+    glb(&json, &bin)
+}
+
 // -- feature-independent behavior --------------------------------------------
 
 #[test]
@@ -247,6 +418,102 @@ fn invalid_glb_is_rejected() {
     let path = source.path().join("bad.glb");
     fs::write(&path, b"this is not a glb file").unwrap();
     assert!(import_path(&path).is_err());
+}
+
+#[test]
+fn unskinned_node_animation_emits_controller_clip_and_target() {
+    use acacia_animation::{AnimationClip3D, Skeleton};
+
+    let imported = import_bytes("unskinned.glb", &unskinned_translation_glb());
+    let skeleton_output = imported
+        .result
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "Skeleton")
+        .expect("synthetic animation skeleton");
+    let skeleton: Skeleton =
+        bincode::deserialize(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
+    assert_eq!(skeleton.bone_count, 1);
+    assert_eq!(skeleton.bone_names, vec!["AnimatedNode"]);
+    assert_eq!(
+        skeleton.rest_pose[0].translation.to_array(),
+        [1.0, 2.0, 3.0]
+    );
+    assert_eq!(skeleton.rest_pose[0].scale.to_array(), [2.0, 3.0, 4.0]);
+
+    let clip: AnimationClip3D = bincode::deserialize(
+        &fs::read(&by_subasset(&imported.result, "animation/0.animclip").output_path).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(clip.tracks.len(), 1);
+    assert_eq!(clip.tracks[0].bone_index, 0);
+    assert!(clip.tracks[0].rotations.keyframes.is_empty());
+    assert!(clip.tracks[0].scales.keyframes.is_empty());
+
+    let file = node_file(by_subasset(&imported.result, "node.acacia"));
+    assert!(
+        !file.nodes[0].components.is_empty(),
+        "the generated root must own the controller stack"
+    );
+    assert!(
+        !find_node(&file, "AnimatedNode").components.is_empty(),
+        "the animated node must carry its transform target"
+    );
+}
+
+#[test]
+fn animated_scene_root_retains_nondefault_import_scale() {
+    let source = tempfile::tempdir().unwrap();
+    let path = source.path().join("scaled.glb");
+    fs::write(&path, unskinned_translation_glb()).unwrap();
+    fs::write(source.path().join("scaled.gltfimport"), "scale = 2.5\n").unwrap();
+
+    let imported = import_path(&path).unwrap();
+    let file = node_file(by_subasset(&imported.result, "node.acacia"));
+    let animated = find_node(&file, "AnimatedNode");
+    let transform = animated.transform_3d.as_ref().unwrap();
+    assert_eq!(transform.position, [2.5, 5.0, 7.5]);
+    assert_eq!(transform.scale, [5.0, 7.5, 10.0]);
+    assert!(animated
+        .components
+        .values()
+        .any(|value| contains_float(value, 2.5)));
+}
+
+#[test]
+fn animated_non_joint_ancestor_precedes_and_parents_skin_joint() {
+    use acacia_animation::Skeleton;
+
+    let imported = import_bytes("ancestor.glb", &animated_non_joint_ancestor_glb());
+    let skeleton_output = imported
+        .result
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "Skeleton")
+        .unwrap();
+    let skeleton: Skeleton =
+        bincode::deserialize(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
+    assert_eq!(skeleton.bone_names, vec!["Armature", "Pivot", "Joint"]);
+    assert_eq!(skeleton.parent_indices, vec![-1, 0, 1]);
+    assert!(skeleton.validate_parent_ordering());
+}
+
+#[test]
+fn out_of_scene_child_first_skin_keeps_parent_ordering() {
+    use acacia_animation::Skeleton;
+
+    let imported = import_bytes("child-first.glb", &out_of_scene_child_first_skin_glb());
+    let skeleton_output = imported
+        .result
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "Skeleton")
+        .unwrap();
+    let skeleton: Skeleton =
+        bincode::deserialize(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
+    assert_eq!(skeleton.bone_names, vec!["Parent", "Child"]);
+    assert_eq!(skeleton.parent_indices, vec![-1, 0]);
+    assert!(skeleton.validate_parent_ordering());
 }
 
 #[test]
@@ -453,5 +720,61 @@ mod mesh_feature {
             .outputs
             .iter()
             .any(|output| output.type_name == "AnimationClip3D"));
+    }
+
+    #[test]
+    fn unskinned_morph_animation_emits_controller_and_morph_track() {
+        use acacia_animation::{parse_scoped_morph_target_name, AnimationClip3D};
+
+        let imported = import_bytes("morph.glb", &unskinned_morph_animation_glb());
+        let skeleton: Skeleton = bincode::deserialize(
+            &fs::read(&by_subasset(&imported.result, "skeleton.acskeleton").output_path).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(skeleton.bone_count, 1);
+
+        let clip: AnimationClip3D = bincode::deserialize(
+            &fs::read(&by_subasset(&imported.result, "animation/0.animclip").output_path).unwrap(),
+        )
+        .unwrap();
+        assert!(clip.tracks.is_empty());
+        assert_eq!(clip.morph_tracks.len(), 1);
+        assert_eq!(
+            parse_scoped_morph_target_name(&clip.morph_tracks[0].target_name),
+            Some((0, "Smile"))
+        );
+        assert!(imported
+            .result
+            .outputs
+            .iter()
+            .any(|output| output.type_name == "MorphTargetData"));
+
+        let file = node_file(by_subasset(&imported.result, "node.acacia"));
+        assert!(!file.nodes[0].components.is_empty());
+        assert!(!find_node(&file, "MorphMesh").components.is_empty());
+    }
+
+    #[test]
+    fn same_named_morphs_on_two_nodes_emit_distinct_scopes() {
+        use acacia_animation::{parse_scoped_morph_target_name, AnimationClip3D};
+
+        let imported = import_bytes("two-faces.glb", &same_named_morphs_on_two_nodes_glb());
+        let clip: AnimationClip3D = bincode::deserialize(
+            &fs::read(&by_subasset(&imported.result, "animation/0.animclip").output_path).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(clip.morph_tracks.len(), 2);
+        let mut scopes: Vec<u16> = clip
+            .morph_tracks
+            .iter()
+            .map(|track| {
+                let (bone, name) = parse_scoped_morph_target_name(&track.target_name).unwrap();
+                assert_eq!(name, "Smile");
+                bone
+            })
+            .collect();
+        scopes.sort_unstable();
+        scopes.dedup();
+        assert_eq!(scopes.len(), 2);
     }
 }

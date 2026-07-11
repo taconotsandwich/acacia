@@ -131,7 +131,10 @@ pub struct PbrMaterial {
     pub lobe_flags: u32,
     /// Authored per-slot GPU samplers, indexed by PBR texture slot
     /// (0=base_color, 1=normal, 2=metallic_roughness, 3=occlusion, 4=emissive,
-    /// 5=alpha).
+    /// 5=alpha, 6=clearcoat, 7=clearcoat_roughness, 8=clearcoat_normal,
+    /// 9=sheen_color, 10=sheen_roughness, 11=specular, 12=transmission,
+    /// 13=thickness, 14=anisotropy). Loader normalization makes slots 11-14
+    /// identical because those four textures share one hardware sampler.
     pub samplers: [TextureSampler; PBR_TEXTURE_SLOT_COUNT],
 }
 
@@ -333,6 +336,7 @@ impl Material for PbrMaterial {
                 self.anisotropy_rotation,
             ],
         )
+        .with_texture_bindings(texture_bindings)
     }
     fn create_gpu_bind_group(
         &self,
@@ -652,12 +656,12 @@ impl PbrMaterial {
     ///
     /// 15 sampled textures + 12 samplers total. Slots 11-14 (specular,
     /// transmission, thickness, anisotropy) share the single sampler at binding
-    /// 26 to conserve the device's 16-samplers-per-stage budget; nothing authors
-    /// per-slot samplers for those maps, so they always resolve to the same
-    /// default (repeat + linear) sampler anyway. The forward transmissive pass
-    /// binds one more texture + sampler (the scene-color snapshot in its own
-    /// group), landing at exactly 16 sampled textures + 13 samplers for that
-    /// fragment stage.
+    /// 26 to conserve the device's 16-samplers-per-stage budget. When those
+    /// source textures author different samplers, the loader chooses the first
+    /// bound slot in stable slot order and normalizes all four to it. The
+    /// forward transmissive pass binds one more texture + sampler (the
+    /// scene-color snapshot in its own group), landing at exactly 16 sampled
+    /// textures + 13 samplers for that fragment stage.
     pub fn bind_group_layout(
         gpu: &GpuDevice,
         bind_groups: &mut BindGroupStore,
@@ -1166,10 +1170,9 @@ impl PbrMaterial {
                         binding: 25,
                         handle: thickness_tex,
                     },
-                    // Shared sampler for slots 11-14. Nothing authors per-slot
-                    // samplers for these maps, so samplers_per_slot[11..15] are
-                    // always the same cached default handle; binding slot 11's
-                    // is representative.
+                    // Shared sampler for slots 11-14. The loader normalizes
+                    // their authored definitions to one deterministic value,
+                    // so binding slot 11's resolved handle is representative.
                     BindGroupEntry::Sampler {
                         binding: 26,
                         handle: samplers_per_slot[11],

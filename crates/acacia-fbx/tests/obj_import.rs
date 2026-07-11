@@ -149,6 +149,22 @@ fn obj_materials_texture_and_inputs() {
         Some(texture.asset_id.to_string().as_str()),
         "red material must reference the emitted texture id"
     );
+    let sampler = red
+        .get("base_color_sampler")
+        .and_then(|value| value.as_table())
+        .expect("OBJ diffuse sampler");
+    assert_eq!(
+        sampler.get("wrap_u").and_then(|value| value.as_str()),
+        Some("repeat")
+    );
+    assert_eq!(
+        sampler.get("wrap_v").and_then(|value| value.as_str()),
+        Some("repeat")
+    );
+    assert_eq!(
+        sampler.get("mag").and_then(|value| value.as_str()),
+        Some("linear")
+    );
     assert!(
         !blue.contains_key("albedo_texture"),
         "the color-only material has no diffuse map"

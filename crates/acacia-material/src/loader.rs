@@ -142,6 +142,24 @@ struct PbrMaterialDef {
     emissive_sampler: TextureSampler,
     #[serde(default)]
     alpha_sampler: TextureSampler,
+    #[serde(default)]
+    clearcoat_sampler: TextureSampler,
+    #[serde(default)]
+    clearcoat_roughness_sampler: TextureSampler,
+    #[serde(default)]
+    clearcoat_normal_sampler: TextureSampler,
+    #[serde(default)]
+    sheen_color_sampler: TextureSampler,
+    #[serde(default)]
+    sheen_roughness_sampler: TextureSampler,
+    #[serde(default)]
+    specular_sampler: TextureSampler,
+    #[serde(default)]
+    transmission_sampler: TextureSampler,
+    #[serde(default)]
+    thickness_sampler: TextureSampler,
+    #[serde(default)]
+    anisotropy_sampler: TextureSampler,
 }
 
 #[derive(Deserialize)]
@@ -268,14 +286,32 @@ fn parse_texture_handle(
     value: Option<&str>,
     ctx: &mut LoadContext,
 ) -> Result<Option<Handle<Image>>, AssetError> {
-    let Some(uuid_str) = value else {
+    let id = parse_texture_asset_id(value)?;
+    Ok(texture_handle_from_id(id, ctx))
+}
+
+fn parse_texture_asset_id(value: Option<&str>) -> Result<Option<AssetId>, AssetError> {
+    let Some(value) = value else {
         return Ok(None);
     };
-    let id: AssetId = uuid_str
+    value
         .parse()
-        .map_err(|e: acacia_core::AssetIdParseError| AssetError::Deserialize(e.to_string()))?;
-    ctx.add_dependency(id);
-    Ok(Some(Handle::<Image>::new(id)))
+        .map(Some)
+        .map_err(|e: acacia_core::AssetIdParseError| AssetError::Deserialize(e.to_string()))
+}
+
+fn texture_handle_from_id(id: Option<AssetId>, ctx: &mut LoadContext) -> Option<Handle<Image>> {
+    id.map(|id| {
+        ctx.add_dependency(id);
+        Handle::<Image>::new(id)
+    })
+}
+
+fn distinct_specular_texture_ids(
+    factor: Option<AssetId>,
+    color: Option<AssetId>,
+) -> Option<(AssetId, AssetId)> {
+    factor.zip(color).filter(|(factor, color)| factor != color)
 }
 
 /// Loads `.acaciadata` files with header `type = "acacia.material.unlit"`
@@ -332,6 +368,10 @@ impl AssetLoader for PbrMaterialLoader {
 
         let clearcoat = def.clearcoat.clamp(0.0, 1.0);
         let clearcoat_texture = parse_texture_handle(def.clearcoat_texture.as_deref(), ctx)?;
+        let clearcoat_roughness_texture =
+            parse_texture_handle(def.clearcoat_roughness_texture.as_deref(), ctx)?;
+        let clearcoat_normal_texture =
+            parse_texture_handle(def.clearcoat_normal_texture.as_deref(), ctx)?;
         // A material "uses" clearcoat when the coat strength is non-zero or a
         // coat strength texture is bound; only then does it set the lobe flag
         // that promotes the opaque draw to the forward path. A coat-free
@@ -348,6 +388,8 @@ impl AssetLoader for PbrMaterialLoader {
             def.sheen_color[2].max(0.0),
         ];
         let sheen_color_texture = parse_texture_handle(def.sheen_color_texture.as_deref(), ctx)?;
+        let sheen_roughness_texture =
+            parse_texture_handle(def.sheen_roughness_texture.as_deref(), ctx)?;
         // A material "uses" sheen when any sheen color component is non-zero or a
         // sheen color texture is bound (a black tint with no texture contributes
         // nothing). Only then does it set the sheen lobe flag; a sheen-free
@@ -365,14 +407,23 @@ impl AssetLoader for PbrMaterialLoader {
             def.specular_color[1].max(0.0),
             def.specular_color[2].max(0.0),
         ];
-        // The engine binds one combined specular map (F0 tint RGB, strength A).
-        // Prefer the color texture when both emitter keys are authored; only
-        // the chosen texture becomes a load dependency.
-        let specular_texture = if def.specular_color_texture.is_some() {
-            parse_texture_handle(def.specular_color_texture.as_deref(), ctx)?
-        } else {
-            parse_texture_handle(def.specular_texture.as_deref(), ctx)?
-        };
+        let specular_factor_texture_id = parse_texture_asset_id(def.specular_texture.as_deref())?;
+        let specular_color_texture_id =
+            parse_texture_asset_id(def.specular_color_texture.as_deref())?;
+        if let Some((factor_texture, color_texture)) =
+            distinct_specular_texture_ids(specular_factor_texture_id, specular_color_texture_id)
+        {
+            tracing::warn!(
+                %factor_texture,
+                %color_texture,
+                "PBR material uses distinct specular factor and color textures; the combined \
+                 specular slot uses the color map's RGB and ignores the factor map's alpha"
+            );
+        }
+        let specular_texture = texture_handle_from_id(
+            specular_color_texture_id.or(specular_factor_texture_id),
+            ctx,
+        );
         // A material "uses" the specular lobe when any of its parameters is
         // non-neutral: a non-default IOR changes the base F0, and a specular
         // strength/tint away from (1.0, white) scales it. Neutral values leave
@@ -397,6 +448,8 @@ impl AssetLoader for PbrMaterialLoader {
             lobe_flags |= crate::material::MATERIAL_FLAG_TRANSMISSION;
         }
 
+        let thickness_texture = parse_texture_handle(def.thickness_texture.as_deref(), ctx)?;
+
         let anisotropy_strength = def.anisotropy_strength.clamp(-1.0, 1.0);
         let anisotropy_texture = parse_texture_handle(def.anisotropy_texture.as_deref(), ctx)?;
         // A material "uses" anisotropy when the (clamped) strength is non-zero
@@ -405,6 +458,46 @@ impl AssetLoader for PbrMaterialLoader {
         // material stays isotropic and keeps deferred G-buffer routing.
         if anisotropy_strength != 0.0 || anisotropy_texture.is_some() {
             lobe_flags |= crate::material::MATERIAL_FLAG_ANISOTROPY;
+        }
+
+        // Slots 11-14 share one hardware sampler. Select the first sampler for
+        // an actually-bound texture in stable GPU slot order and normalize all
+        // four CPU slots to that value so cache signatures and the bound handle
+        // agree. Importers diagnose divergent source samplers; hand-authored
+        // material files also get a runtime warning here.
+        let shared_samplers = [
+            ("specular", specular_texture.is_some(), def.specular_sampler),
+            (
+                "transmission",
+                transmission_texture.is_some(),
+                def.transmission_sampler,
+            ),
+            (
+                "thickness",
+                thickness_texture.is_some(),
+                def.thickness_sampler,
+            ),
+            (
+                "anisotropy",
+                anisotropy_texture.is_some(),
+                def.anisotropy_sampler,
+            ),
+        ];
+        let selected_shared_sampler = shared_samplers
+            .iter()
+            .find_map(|(_, bound, sampler)| bound.then_some(*sampler))
+            .unwrap_or_default();
+        let divergent_shared_slots = shared_samplers
+            .iter()
+            .filter_map(|(slot, bound, sampler)| {
+                (*bound && *sampler != selected_shared_sampler).then_some(*slot)
+            })
+            .collect::<Vec<_>>();
+        if !divergent_shared_slots.is_empty() {
+            tracing::warn!(
+                slots = %divergent_shared_slots.join(", "),
+                "PBR extension textures share one GPU sampler; using the first bound slot's sampler"
+            );
         }
 
         Ok(PbrMaterial {
@@ -433,21 +526,12 @@ impl AssetLoader for PbrMaterialLoader {
             clearcoat,
             clearcoat_roughness: def.clearcoat_roughness.clamp(0.0, 1.0),
             clearcoat_texture,
-            clearcoat_roughness_texture: parse_texture_handle(
-                def.clearcoat_roughness_texture.as_deref(),
-                ctx,
-            )?,
-            clearcoat_normal_texture: parse_texture_handle(
-                def.clearcoat_normal_texture.as_deref(),
-                ctx,
-            )?,
+            clearcoat_roughness_texture,
+            clearcoat_normal_texture,
             sheen_color,
             sheen_roughness: def.sheen_roughness.clamp(0.0, 1.0),
             sheen_color_texture,
-            sheen_roughness_texture: parse_texture_handle(
-                def.sheen_roughness_texture.as_deref(),
-                ctx,
-            )?,
+            sheen_roughness_texture,
             ior,
             specular,
             specular_color,
@@ -455,7 +539,7 @@ impl AssetLoader for PbrMaterialLoader {
             transmission,
             transmission_texture,
             thickness: def.thickness.max(0.0),
-            thickness_texture: parse_texture_handle(def.thickness_texture.as_deref(), ctx)?,
+            thickness_texture,
             attenuation_color: [
                 def.attenuation_color[0].max(0.0),
                 def.attenuation_color[1].max(0.0),
@@ -473,19 +557,15 @@ impl AssetLoader for PbrMaterialLoader {
                 def.occlusion_sampler,
                 def.emissive_sampler,
                 def.alpha_sampler,
-                // Extension lobe slots (clearcoat x3, sheen x2, specular,
-                // transmission, thickness, anisotropy) reuse the repeat+linear
-                // default sampler; the emitter does not author per-slot samplers
-                // for the extension lobes.
-                TextureSampler::default(),
-                TextureSampler::default(),
-                TextureSampler::default(),
-                TextureSampler::default(),
-                TextureSampler::default(),
-                TextureSampler::default(),
-                TextureSampler::default(),
-                TextureSampler::default(),
-                TextureSampler::default(),
+                def.clearcoat_sampler,
+                def.clearcoat_roughness_sampler,
+                def.clearcoat_normal_sampler,
+                def.sheen_color_sampler,
+                def.sheen_roughness_sampler,
+                selected_shared_sampler,
+                selected_shared_sampler,
+                selected_shared_sampler,
+                selected_shared_sampler,
             ],
         })
     }
@@ -592,6 +672,11 @@ base_color_sampler = { wrap_u = "repeat", wrap_v = "clamp", mag = "linear", min 
         let toml = br#"
 base_color_sampler = { wrap_u = "repeat", wrap_v = "clamp", mag = "linear", min = "linear", mip = "nearest" }
 normal_sampler = { wrap_u = "mirror", wrap_v = "mirror", mag = "nearest", min = "nearest", mip = "linear" }
+clearcoat_sampler = { wrap_u = "clamp", wrap_v = "mirror", mag = "nearest", min = "linear", mip = "nearest" }
+clearcoat_roughness_sampler = { wrap_u = "mirror", wrap_v = "repeat", mag = "linear", min = "nearest", mip = "linear" }
+clearcoat_normal_sampler = { wrap_u = "repeat", wrap_v = "clamp", mag = "nearest", min = "nearest", mip = "nearest" }
+sheen_color_sampler = { wrap_u = "clamp", wrap_v = "clamp", mag = "linear", min = "linear", mip = "nearest" }
+sheen_roughness_sampler = { wrap_u = "mirror", wrap_v = "repeat", mag = "nearest", min = "linear", mip = "linear" }
 "#;
         let mut ctx = LoadContext::new(AssetId::new());
         let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
@@ -603,6 +688,42 @@ normal_sampler = { wrap_u = "mirror", wrap_v = "mirror", mag = "nearest", min = 
         // Slots without an explicit sampler key keep the default.
         assert_eq!(mat.samplers[2], TextureSampler::default());
         assert_eq!(mat.samplers[5], TextureSampler::default());
+        assert_eq!(mat.samplers[6].wrap_u, SamplerWrap::Clamp);
+        assert_eq!(mat.samplers[6].wrap_v, SamplerWrap::Mirror);
+        assert_eq!(mat.samplers[6].mag, SamplerFilter::Nearest);
+        assert_eq!(mat.samplers[7].wrap_u, SamplerWrap::Mirror);
+        assert_eq!(mat.samplers[7].min, SamplerFilter::Nearest);
+        assert_eq!(mat.samplers[8].wrap_v, SamplerWrap::Clamp);
+        assert_eq!(mat.samplers[8].mip, SamplerFilter::Nearest);
+        assert_eq!(mat.samplers[9].wrap_u, SamplerWrap::Clamp);
+        assert_eq!(mat.samplers[9].wrap_v, SamplerWrap::Clamp);
+        assert_eq!(mat.samplers[10].wrap_u, SamplerWrap::Mirror);
+        assert_eq!(mat.samplers[10].mag, SamplerFilter::Nearest);
+    }
+
+    #[test]
+    fn pbr_shared_extension_sampler_uses_first_bound_slot() {
+        let toml = br#"
+transmission_texture = "550e8400-e29b-41d4-a716-446655440040"
+thickness_texture = "550e8400-e29b-41d4-a716-446655440041"
+anisotropy_texture = "550e8400-e29b-41d4-a716-446655440042"
+specular_sampler = { wrap_u = "repeat", wrap_v = "repeat", mag = "linear", min = "linear", mip = "linear" }
+transmission_sampler = { wrap_u = "clamp", wrap_v = "mirror", mag = "nearest", min = "linear", mip = "nearest" }
+thickness_sampler = { wrap_u = "mirror", wrap_v = "mirror", mag = "linear", min = "nearest", mip = "linear" }
+anisotropy_sampler = { wrap_u = "repeat", wrap_v = "clamp", mag = "linear", min = "linear", mip = "linear" }
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(toml, &mut ctx).unwrap();
+
+        let selected = mat.samplers[12];
+        assert_eq!(selected.wrap_u, SamplerWrap::Clamp);
+        assert_eq!(selected.wrap_v, SamplerWrap::Mirror);
+        assert_eq!(selected.mag, SamplerFilter::Nearest);
+        assert_eq!(selected.min, SamplerFilter::Linear);
+        assert_eq!(selected.mip, SamplerFilter::Nearest);
+        assert_eq!(mat.samplers[11], selected);
+        assert_eq!(mat.samplers[13], selected);
+        assert_eq!(mat.samplers[14], selected);
     }
 
     #[test]
@@ -941,11 +1062,6 @@ specular_color_texture = "550e8400-e29b-41d4-a716-446655440030"
 
     #[test]
     fn specular_texture_key_maps_to_combined_slot() {
-        // The emitter writes `specular_texture` (strength in A) and
-        // `specular_color_texture` (F0 tint in RGB) as one combined image
-        // under both keys. Either key alone binds the combined slot and sets
-        // the flag; when both are authored the color key wins and only one
-        // load dependency is recorded.
         let strength_only = br#"
 specular_texture = "550e8400-e29b-41d4-a716-446655440031"
 "#;
@@ -955,16 +1071,35 @@ specular_texture = "550e8400-e29b-41d4-a716-446655440031"
         assert_eq!(ctx.dependencies.len(), 1);
         assert_eq!(mat.lobe_flags, MATERIAL_FLAG_SPECULAR);
 
-        let both = br#"
+        let combined = br#"
+specular_texture = "550e8400-e29b-41d4-a716-446655440031"
+specular_color_texture = "550e8400-e29b-41d4-a716-446655440031"
+"#;
+        let mut ctx = LoadContext::new(AssetId::new());
+        let mat = PbrMaterialLoader.load(combined, &mut ctx).unwrap();
+        let combined_id: AssetId = "550e8400-e29b-41d4-a716-446655440031".parse().unwrap();
+        assert_eq!(mat.specular_texture.as_ref().unwrap().id(), combined_id);
+        assert_eq!(ctx.dependencies, vec![combined_id]);
+        assert_eq!(
+            distinct_specular_texture_ids(Some(combined_id), Some(combined_id)),
+            None
+        );
+
+        let distinct = br#"
 specular_texture = "550e8400-e29b-41d4-a716-446655440031"
 specular_color_texture = "550e8400-e29b-41d4-a716-446655440032"
 "#;
         let mut ctx = LoadContext::new(AssetId::new());
-        let mat = PbrMaterialLoader.load(both, &mut ctx).unwrap();
+        let mat = PbrMaterialLoader.load(distinct, &mut ctx).unwrap();
         assert!(mat.specular_texture.is_some());
         assert_eq!(ctx.dependencies.len(), 1);
+        let factor_id: AssetId = "550e8400-e29b-41d4-a716-446655440031".parse().unwrap();
         let color_id: AssetId = "550e8400-e29b-41d4-a716-446655440032".parse().unwrap();
         assert_eq!(ctx.dependencies[0], color_id);
+        assert_eq!(
+            distinct_specular_texture_ids(Some(factor_id), Some(color_id)),
+            Some((factor_id, color_id))
+        );
     }
 
     #[test]

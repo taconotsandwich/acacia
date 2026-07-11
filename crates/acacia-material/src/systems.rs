@@ -665,7 +665,13 @@ pub fn collect_draw_lists(
         skinned_gpu_store.cleanup_stale(&live_skinned_entities, &mut buffers);
     }
     model_bind_groups.cleanup_stale(&live_entities, &mut buffers, &mut bind_groups);
-    material_bind_groups.cleanup_stale(&live_materials, &mut buffers, &mut bind_groups);
+    material_bind_groups.cleanup_stale(
+        &live_materials,
+        material_store.as_deref(),
+        &mut buffers,
+        &mut bind_groups,
+        &mut textures,
+    );
     draw_lists.sort();
     if let Some(mut instance_buffer) = instance_buffer {
         draw_lists.rebuild_instance_buffer(&mut instance_buffer);
@@ -1339,7 +1345,13 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
     }
 
     model_bind_groups.cleanup_stale(&live_entities, &mut buffers, &mut bind_groups);
-    material_bind_groups.cleanup_stale(&live_materials, &mut buffers, &mut bind_groups);
+    material_bind_groups.cleanup_stale(
+        &live_materials,
+        Some(world.resource::<MaterialStore>()),
+        &mut buffers,
+        &mut bind_groups,
+        &mut textures,
+    );
     draw_lists.sort();
     if let Some(instances) = instance_buffer.as_mut() {
         draw_lists.rebuild_instance_buffer(instances);

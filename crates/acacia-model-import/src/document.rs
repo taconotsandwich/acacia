@@ -289,6 +289,15 @@ pub struct MaterialSamplers {
     pub occlusion: Option<TextureSampler>,
     pub emissive: Option<TextureSampler>,
     pub alpha: Option<TextureSampler>,
+    pub clearcoat: Option<TextureSampler>,
+    pub clearcoat_roughness: Option<TextureSampler>,
+    pub clearcoat_normal: Option<TextureSampler>,
+    pub sheen_color: Option<TextureSampler>,
+    pub sheen_roughness: Option<TextureSampler>,
+    pub specular: Option<TextureSampler>,
+    pub transmission: Option<TextureSampler>,
+    pub thickness: Option<TextureSampler>,
+    pub anisotropy: Option<TextureSampler>,
 }
 
 /// Texture sampling settings. Mirrors the shape and serialized spelling of
@@ -372,13 +381,22 @@ pub enum ColorSpace {
 }
 
 /// A shared skeleton. `rest_pose`, `parent_indices`, and
-/// `inverse_bind_matrices` are all indexed by bone.
+/// `inverse_bind_matrices` are all indexed by bone. `model_node_indices` keeps
+/// the optional scene-node counterpart for each bone so imported animation can
+/// drive ordinary node transforms as well as skinning.
 #[derive(Debug, Clone, Default)]
 pub struct ModelSkeleton {
     pub bone_names: Vec<String>,
     pub parent_indices: Vec<i16>,
     pub rest_pose: Vec<ModelBoneTransform>,
     pub inverse_bind_matrices: Vec<Mat4>,
+    /// Index into [`ModelDocument::nodes`] for bones represented in the emitted
+    /// node hierarchy. Synthetic controller-only bones use `None`.
+    pub model_node_indices: Vec<Option<usize>>,
+    /// Uniform conversion applied when a pose is copied back to the mapped
+    /// node transform. glTF scene roots use the import scale; other nodes use
+    /// `1.0`.
+    pub model_node_import_scales: Vec<f32>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -434,6 +452,9 @@ pub struct ModelBoneTrack {
 #[derive(Debug, Clone)]
 pub struct ModelMorphTrack {
     pub target_name: String,
+    /// Bone corresponding to the node whose morph weights this track drives.
+    /// `None` keeps legacy/global morph-track behavior.
+    pub target_bone_index: Option<u16>,
     pub weights: Vec<ModelKeyframe<f32>>,
     pub interpolation: ModelInterpolation,
 }

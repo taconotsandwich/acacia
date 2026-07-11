@@ -17,16 +17,17 @@ use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
 use acacia_model_import::{
-    CameraProjection, ColorSpace, MaterialCore, MaterialExt, MaterialPipeline, MaterialTextures,
-    ModelAnimation, ModelBoneTrack, ModelBoneTransform, ModelCamera, ModelDocument, ModelInfluence,
-    ModelInterpolation, ModelKeyframe, ModelLight, ModelMaterial, ModelMesh, ModelMorph,
-    ModelMorphTrack, ModelNode, ModelSkeleton, ModelSkin, ModelTexture, ModelTransform,
-    NodeAttachment, TextureBinding, TextureColorSpacePolicy, TextureSource,
+    CameraProjection, ColorSpace, MaterialCore, MaterialExt, MaterialPipeline, MaterialSamplers,
+    MaterialTextures, ModelAnimation, ModelBoneTrack, ModelBoneTransform, ModelCamera,
+    ModelDocument, ModelInfluence, ModelInterpolation, ModelKeyframe, ModelLight, ModelMaterial,
+    ModelMesh, ModelMorph, ModelMorphTrack, ModelNode, ModelSkeleton, ModelSkin, ModelTexture,
+    ModelTransform, NodeAttachment, SamplerWrap, TextureBinding, TextureColorSpacePolicy,
+    TextureSampler, TextureSource,
 };
 use glam::{Mat4, Quat, Vec3, Vec4};
 use ufbx::{
     BakeOpts, BlendChannel, BlendShape, Camera, Light, Material, MaterialMap, Mesh, Node, Scene,
-    Texture,
+    Texture, WrapMode,
 };
 
 use crate::settings::ResolvedSettings;
@@ -61,6 +62,7 @@ pub(crate) fn build_document(
     builder.build_materials();
     builder.build_skeleton();
     builder.build_nodes();
+    builder.bind_skeleton_nodes();
     builder.build_animations();
     builder.build_diagnostics();
     builder.doc
@@ -214,8 +216,40 @@ impl<'a> Builder<'a> {
             .as_ref()
             .and_then(|o| o.alpha_mode.clone())
             .unwrap_or_else(|| default_alpha_mode.to_string());
-        let tiling = over.as_ref().and_then(|o| o.tiling).unwrap_or([1.0, 1.0]);
-        let offset = over.as_ref().and_then(|o| o.offset).unwrap_or([0.0, 0.0]);
+        let uv_slots = [
+            ("base_color", &pbr.base_color),
+            ("normal", &pbr.normal_map),
+            ("metallic_roughness", &pbr.metalness),
+            ("occlusion", &pbr.ambient_occlusion),
+            ("emissive", &pbr.emission_color),
+            ("alpha", &pbr.opacity),
+            ("specular_factor", &pbr.specular_factor),
+            ("specular_color", &pbr.specular_color),
+            ("transmission", &pbr.transmission_factor),
+            ("clearcoat", &pbr.coat_factor),
+            ("clearcoat_roughness", &pbr.coat_roughness),
+            ("clearcoat_normal", &pbr.coat_normal),
+            ("sheen_color", &pbr.sheen_color),
+            ("sheen_roughness", &pbr.sheen_roughness),
+            ("anisotropy", &pbr.specular_anisotropy),
+        ];
+        let uv_transforms: Vec<_> = uv_slots
+            .iter()
+            .map(|(slot, map)| (*slot, self.read_material_uv_transform(&name, slot, map)))
+            .collect();
+        let (shared_uv_slot, base_uv) = uv_transforms
+            .iter()
+            .find_map(|(slot, transform)| (*transform).map(|transform| (*slot, transform)))
+            .unwrap_or(("base_color", MaterialUvTransform::default()));
+        let tiling = over
+            .as_ref()
+            .and_then(|o| o.tiling)
+            .unwrap_or(base_uv.tiling);
+        let offset = over
+            .as_ref()
+            .and_then(|o| o.offset)
+            .unwrap_or(base_uv.offset);
+        self.diagnose_uv_transform_divergence(&name, shared_uv_slot, base_uv, &uv_transforms);
 
         let core = match settings.pipeline {
             MaterialPipeline::Pbr => {
@@ -275,46 +309,61 @@ impl<'a> Builder<'a> {
         };
 
         let mut textures = MaterialTextures::default();
-        textures.albedo = self.resolve_slot(
+        let mut samplers = MaterialSamplers::default();
+        let (albedo, albedo_sampler) = self.resolve_slot(
             over.as_ref().and_then(|o| o.albedo_texture),
             &pbr.base_color,
             ColorSpace::Srgb,
         );
+        textures.albedo = albedo;
+        samplers.base_color = albedo_sampler;
         match settings.pipeline {
             MaterialPipeline::Pbr => {
-                textures.normal = self.resolve_slot(
+                let (normal, normal_sampler) = self.resolve_slot(
                     over.as_ref().and_then(|o| o.normal_texture),
                     &pbr.normal_map,
                     ColorSpace::Linear,
                 );
-                textures.metallic_roughness = self.resolve_slot(
+                textures.normal = normal;
+                samplers.normal = normal_sampler;
+                let (metallic_roughness, metallic_roughness_sampler) = self.resolve_slot(
                     over.as_ref().and_then(|o| o.metallic_roughness_texture),
                     &pbr.metalness,
                     ColorSpace::Linear,
                 );
-                textures.occlusion = self.resolve_slot(
+                textures.metallic_roughness = metallic_roughness;
+                samplers.metallic_roughness = metallic_roughness_sampler;
+                let (occlusion, occlusion_sampler) = self.resolve_slot(
                     over.as_ref().and_then(|o| o.occlusion_texture),
                     &pbr.ambient_occlusion,
                     ColorSpace::Linear,
                 );
-                textures.emissive = self.resolve_slot(
+                textures.occlusion = occlusion;
+                samplers.occlusion = occlusion_sampler;
+                let (emissive, emissive_sampler) = self.resolve_slot(
                     over.as_ref().and_then(|o| o.emissive_texture),
                     &pbr.emission_color,
                     ColorSpace::Srgb,
                 );
-                textures.alpha = self.resolve_slot(
+                textures.emissive = emissive;
+                samplers.emissive = emissive_sampler;
+                let (alpha, alpha_sampler) = self.resolve_slot(
                     over.as_ref().and_then(|o| o.alpha_texture),
                     &pbr.opacity,
                     ColorSpace::Linear,
                 );
+                textures.alpha = alpha;
+                samplers.alpha = alpha_sampler;
             }
             MaterialPipeline::Unlit => {}
             MaterialPipeline::Stylized => {
-                textures.normal = self.resolve_slot(
+                let (normal, normal_sampler) = self.resolve_slot(
                     over.as_ref().and_then(|o| o.normal_texture),
                     &pbr.normal_map,
                     ColorSpace::Linear,
                 );
+                textures.normal = normal;
+                samplers.normal = normal_sampler;
                 textures.shade = over
                     .as_ref()
                     .and_then(|o| o.shade_texture)
@@ -334,7 +383,13 @@ impl<'a> Builder<'a> {
             }
         }
 
-        let mut ext = MaterialExt::default();
+        let mut ext = MaterialExt {
+            samplers,
+            ..MaterialExt::default()
+        };
+        if base_uv.rotation != 0.0 {
+            ext.uv_rotation = Some(base_uv.rotation);
+        }
         ext.double_sided = match settings.pipeline {
             MaterialPipeline::Stylized => over.as_ref().and_then(|o| o.double_sided).or(Some(true)),
             _ => over.as_ref().and_then(|o| o.double_sided).or_else(|| {
@@ -365,10 +420,68 @@ impl<'a> Builder<'a> {
             if features.ior.enabled && pbr.specular_ior.has_value {
                 ext.ior = Some(pbr.specular_ior.value_vec4.x as f32);
             }
+            if features.specular.enabled {
+                if pbr.specular_factor.has_value {
+                    ext.specular = Some(pbr.specular_factor.value_vec4.x as f32);
+                }
+                if pbr.specular_color.has_value {
+                    let color = pbr.specular_color.value_vec4;
+                    ext.specular_color = Some([color.x as f32, color.y as f32, color.z as f32]);
+                }
+                let factor_source = material_map_texture_id(&pbr.specular_factor);
+                let color_source = material_map_texture_id(&pbr.specular_color);
+                let same_source = factor_source.is_some() && factor_source == color_source;
+                let (factor_texture, factor_sampler, color_texture, color_sampler) = if same_source
+                {
+                    let factor_sampler = pbr
+                        .specular_factor
+                        .texture
+                        .as_ref()
+                        .map(|texture| texture_sampler(texture.as_ref()));
+                    let (combined, color_sampler) =
+                        self.resolve_index(&pbr.specular_color, ColorSpace::Srgb);
+                    let factor_sampler = combined.and(factor_sampler);
+                    (combined, factor_sampler, combined, color_sampler)
+                } else {
+                    let (factor_texture, factor_sampler) =
+                        self.resolve_index(&pbr.specular_factor, ColorSpace::Linear);
+                    let (color_texture, color_sampler) =
+                        self.resolve_index(&pbr.specular_color, ColorSpace::Srgb);
+                    (factor_texture, factor_sampler, color_texture, color_sampler)
+                };
+                ext.specular_texture = factor_texture;
+                ext.specular_color_texture = color_texture;
+                ext.samplers.specular = if color_texture.is_some() {
+                    color_sampler
+                } else {
+                    factor_sampler
+                };
+                if factor_texture.is_some()
+                    && color_texture.is_some()
+                    && factor_sampler != color_sampler
+                {
+                    self.doc.diagnostics.push(format!(
+                        "material '{name}': FBX specular factor and color textures use different \
+                         samplers; Acacia's combined specular slot uses the color texture sampler"
+                    ));
+                }
+                if factor_source
+                    .zip(color_source)
+                    .is_some_and(|(factor, color)| factor != color)
+                {
+                    self.doc.diagnostics.push(format!(
+                        "material '{name}': FBX specular factor and color maps reference distinct \
+                         source textures; Acacia's combined specular slot uses the color map's \
+                         RGB and ignores the factor map's alpha"
+                    ));
+                }
+            }
             if features.transmission.enabled && pbr.transmission_factor.has_value {
                 ext.transmission = Some(pbr.transmission_factor.value_vec4.x as f32);
-                ext.transmission_texture =
+                let (texture, sampler) =
                     self.resolve_index(&pbr.transmission_factor, ColorSpace::Linear);
+                ext.transmission_texture = texture;
+                ext.samplers.transmission = sampler;
                 if pbr.transmission_color.has_value {
                     let c = pbr.transmission_color.value_vec4;
                     ext.attenuation_color = Some([c.x as f32, c.y as f32, c.z as f32]);
@@ -379,33 +492,53 @@ impl<'a> Builder<'a> {
             }
             if features.coat.enabled && pbr.coat_factor.has_value {
                 ext.clearcoat = Some(pbr.coat_factor.value_vec4.x as f32);
-                ext.clearcoat_texture = self.resolve_index(&pbr.coat_factor, ColorSpace::Linear);
+                let (texture, sampler) = self.resolve_index(&pbr.coat_factor, ColorSpace::Linear);
+                ext.clearcoat_texture = texture;
+                ext.samplers.clearcoat = sampler;
                 if pbr.coat_roughness.has_value {
                     ext.clearcoat_roughness = Some(pbr.coat_roughness.value_vec4.x as f32);
                 }
-                ext.clearcoat_roughness_texture =
+                let (texture, sampler) =
                     self.resolve_index(&pbr.coat_roughness, ColorSpace::Linear);
-                ext.clearcoat_normal_texture =
-                    self.resolve_index(&pbr.coat_normal, ColorSpace::Linear);
+                ext.clearcoat_roughness_texture = texture;
+                ext.samplers.clearcoat_roughness = sampler;
+                let (texture, sampler) = self.resolve_index(&pbr.coat_normal, ColorSpace::Linear);
+                ext.clearcoat_normal_texture = texture;
+                ext.samplers.clearcoat_normal = sampler;
             }
             if features.sheen.enabled && pbr.sheen_color.has_value {
                 let c = pbr.sheen_color.value_vec4;
                 ext.sheen_color = Some([c.x as f32, c.y as f32, c.z as f32]);
-                ext.sheen_color_texture = self.resolve_index(&pbr.sheen_color, ColorSpace::Srgb);
+                let (texture, sampler) = self.resolve_index(&pbr.sheen_color, ColorSpace::Srgb);
+                ext.sheen_color_texture = texture;
+                ext.samplers.sheen_color = sampler;
                 if pbr.sheen_roughness.has_value {
                     ext.sheen_roughness = Some(pbr.sheen_roughness.value_vec4.x as f32);
                 }
-                ext.sheen_roughness_texture =
+                let (texture, sampler) =
                     self.resolve_index(&pbr.sheen_roughness, ColorSpace::Linear);
+                ext.sheen_roughness_texture = texture;
+                ext.samplers.sheen_roughness = sampler;
             }
-            if pbr.specular_anisotropy.has_value && pbr.specular_anisotropy.value_vec4.x != 0.0 {
-                ext.anisotropy_strength = Some(pbr.specular_anisotropy.value_vec4.x as f32);
+            let (anisotropy_texture, anisotropy_sampler) =
+                self.resolve_index(&pbr.specular_anisotropy, ColorSpace::Linear);
+            if should_import_anisotropy(
+                pbr.specular_anisotropy.has_value,
+                anisotropy_texture.is_some(),
+            ) {
+                ext.anisotropy_strength = Some(if pbr.specular_anisotropy.has_value {
+                    pbr.specular_anisotropy.value_vec4.x as f32
+                } else {
+                    0.0
+                });
                 if pbr.specular_rotation.has_value {
                     ext.anisotropy_rotation = Some(pbr.specular_rotation.value_vec4.x as f32);
                 }
-                ext.anisotropy_texture =
-                    self.resolve_index(&pbr.specular_anisotropy, ColorSpace::Linear);
+                ext.anisotropy_texture = anisotropy_texture;
+                ext.samplers.anisotropy = anisotropy_sampler;
             }
+
+            self.diagnose_shared_extension_samplers(&name, &ext.samplers);
         }
 
         ModelMaterial {
@@ -421,22 +554,67 @@ impl<'a> Builder<'a> {
 
     // -- Textures --------------------------------------------------------
 
+    fn read_material_uv_transform(
+        &mut self,
+        material_name: &str,
+        slot: &str,
+        map: &MaterialMap,
+    ) -> Option<MaterialUvTransform> {
+        let texture = map.texture.as_ref()?;
+        match decompose_texture_uv_transform(texture.as_ref()) {
+            Ok(transform) => Some(transform),
+            Err(reason) => {
+                self.doc.diagnostics.push(format!(
+                    "material '{material_name}': FBX UV transform on the {slot} texture cannot \
+                     be represented by Acacia's shared tiling/rotation/offset: {reason}"
+                ));
+                None
+            }
+        }
+    }
+
+    fn diagnose_uv_transform_divergence(
+        &mut self,
+        material_name: &str,
+        shared_slot: &str,
+        base: MaterialUvTransform,
+        slots: &[(&str, Option<MaterialUvTransform>)],
+    ) {
+        for (slot, transform) in slots {
+            let Some(transform) = transform else {
+                continue;
+            };
+            if *slot != shared_slot && !transform.approx_eq(base) {
+                self.doc.diagnostics.push(format!(
+                    "material '{material_name}': FBX UV transform on the {slot} texture differs \
+                     from the selected {shared_slot} texture; Acacia applies the {shared_slot} \
+                     transform to all material slots"
+                ));
+            }
+        }
+    }
+
     fn resolve_slot(
         &mut self,
         override_id: Option<AssetId>,
         map: &MaterialMap,
         color_space: ColorSpace,
-    ) -> Option<TextureBinding> {
+    ) -> (Option<TextureBinding>, Option<TextureSampler>) {
         if let Some(id) = override_id {
-            return Some(self.bind_resolved(id));
+            return (Some(self.bind_resolved(id)), None);
         }
         self.bind_map_texture(map, color_space)
     }
 
-    fn resolve_index(&mut self, map: &MaterialMap, color_space: ColorSpace) -> Option<usize> {
-        match self.bind_map_texture(map, color_space) {
-            Some(TextureBinding::Texture(index)) => Some(index),
-            _ => None,
+    fn resolve_index(
+        &mut self,
+        map: &MaterialMap,
+        color_space: ColorSpace,
+    ) -> (Option<usize>, Option<TextureSampler>) {
+        let (binding, sampler) = self.bind_map_texture(map, color_space);
+        match binding {
+            Some(TextureBinding::Texture(index)) => (Some(index), sampler),
+            _ => (None, None),
         }
     }
 
@@ -444,40 +622,79 @@ impl<'a> Builder<'a> {
         &mut self,
         map: &MaterialMap,
         color_space: ColorSpace,
-    ) -> Option<TextureBinding> {
+    ) -> (Option<TextureBinding>, Option<TextureSampler>) {
         let settings = self.settings;
-        let tex_ref = map.texture.as_ref()?;
+        let Some(tex_ref) = map.texture.as_ref() else {
+            return (None, None);
+        };
         let texture: &Texture = tex_ref.as_ref();
+        let sampler = texture_sampler(texture);
         let reference = texture_reference(texture);
         if let Some(id) = settings.texture_asset_id(&reference) {
-            return Some(TextureBinding::Texture(self.intern_resolved(id)));
+            let index = self.intern_resolved(id);
+            self.doc.textures[index].sampler = Some(sampler);
+            return (Some(TextureBinding::Texture(index)), Some(sampler));
         }
         let effective = effective_color_space(settings, color_space);
         let element_id = texture.element.element_id;
         // ufbx embeds texture bytes for FBX; for OBJ the importer resolves and
         // reads the external image itself and supplies the bytes here.
         if !texture.content.is_empty() {
-            return Some(TextureBinding::Texture(self.intern_embedded(
+            let index = self.intern_embedded(
                 element_id,
                 texture.content.to_vec(),
                 file_name(&reference),
                 effective,
-            )));
+            );
+            self.doc.textures[index].sampler = Some(sampler);
+            return (Some(TextureBinding::Texture(index)), Some(sampler));
         }
         if let Some(external) = self.external_textures.get(&element_id) {
             let bytes = external.bytes.clone();
             let suggested_name = external.suggested_name.clone();
-            return Some(TextureBinding::Texture(self.intern_embedded(
-                element_id,
-                bytes,
-                suggested_name,
-                effective,
-            )));
+            let index = self.intern_embedded(element_id, bytes, suggested_name, effective);
+            self.doc.textures[index].sampler = Some(sampler);
+            return (Some(TextureBinding::Texture(index)), Some(sampler));
         }
         if !reference.is_empty() {
-            return Some(TextureBinding::Source(reference));
+            return (Some(TextureBinding::Source(reference)), Some(sampler));
         }
-        None
+        (None, None)
+    }
+
+    fn diagnose_shared_extension_samplers(
+        &mut self,
+        material_name: &str,
+        samplers: &MaterialSamplers,
+    ) {
+        let shared = [
+            ("specular", samplers.specular),
+            ("transmission", samplers.transmission),
+            ("thickness", samplers.thickness),
+            ("anisotropy", samplers.anisotropy),
+        ];
+        let Some((selected_slot, selected)) = shared
+            .iter()
+            .find_map(|(slot, sampler)| sampler.map(|sampler| (*slot, sampler)))
+        else {
+            return;
+        };
+        let divergent = shared
+            .iter()
+            .filter_map(|(slot, sampler)| {
+                sampler
+                    .filter(|sampler| *sampler != selected)
+                    .map(|_| *slot)
+            })
+            .collect::<Vec<_>>();
+        if !divergent.is_empty() {
+            self.doc.diagnostics.push(format!(
+                "material '{material_name}': extension texture samplers differ across the shared \
+                 specular/transmission/thickness/anisotropy GPU sampler binding; using the \
+                 {selected_slot} sampler for {}",
+                divergent.join(", ")
+            ));
+        }
     }
 
     fn bind_resolved(&mut self, id: AssetId) -> TextureBinding {
@@ -544,7 +761,27 @@ impl<'a> Builder<'a> {
                 is_bone.insert(bone.element.element_id);
             }
         }
-        if is_bone.is_empty() {
+        let (animated_nodes, has_morph_animation) = self.animation_target_nodes();
+        is_bone.extend(animated_nodes);
+        let seeds: Vec<u32> = is_bone.iter().copied().collect();
+        for seed in seeds {
+            let Some(node) = scene
+                .nodes
+                .iter()
+                .find(|node| node.element.element_id == seed)
+            else {
+                continue;
+            };
+            let mut current = node.parent.as_ref();
+            while let Some(parent) = current {
+                if parent.is_root {
+                    break;
+                }
+                is_bone.insert(parent.element.element_id);
+                current = parent.parent.as_ref();
+            }
+        }
+        if is_bone.is_empty() && !has_morph_animation {
             return;
         }
 
@@ -579,8 +816,99 @@ impl<'a> Builder<'a> {
             skeleton
                 .inverse_bind_matrices
                 .push(inverse_bind.get(&id).copied().unwrap_or(Mat4::IDENTITY));
+            skeleton.model_node_indices.push(None);
+            skeleton.model_node_import_scales.push(1.0);
+        }
+        if skeleton.bone_names.is_empty() && has_morph_animation {
+            skeleton.bone_names.push("ModelRoot".to_string());
+            skeleton.parent_indices.push(-1);
+            skeleton.rest_pose.push(ModelBoneTransform::default());
+            skeleton.inverse_bind_matrices.push(Mat4::IDENTITY);
+            skeleton.model_node_indices.push(None);
+            skeleton.model_node_import_scales.push(1.0);
         }
         self.doc.skeleton = Some(skeleton);
+    }
+
+    fn animation_target_nodes(&self) -> (HashSet<u32>, bool) {
+        let settings = self.settings;
+        if !settings.import_animations {
+            return (HashSet::new(), false);
+        }
+
+        let morph_channels: HashSet<u32> = if settings.import_morphs {
+            self.scene
+                .blend_channels
+                .iter()
+                .map(|channel| channel.element.element_id)
+                .collect()
+        } else {
+            HashSet::new()
+        };
+        let mut animated_nodes = HashSet::new();
+        let mut animated_morph_channels = HashSet::new();
+        for stack in &self.scene.anim_stacks {
+            let opts = BakeOpts {
+                resample_rate: settings.animation_sample_rate as f64,
+                ..Default::default()
+            };
+            let Ok(baked) = ufbx::bake_anim(self.scene, stack.anim.as_ref(), opts) else {
+                continue;
+            };
+            for node in &baked.nodes {
+                if !node.translation_keys.is_empty()
+                    || !node.rotation_keys.is_empty()
+                    || !node.scale_keys.is_empty()
+                {
+                    animated_nodes.insert(node.element_id);
+                }
+            }
+            for element in &baked.elements {
+                if morph_channels.contains(&element.element_id)
+                    && element.props.iter().any(|prop| !prop.keys.is_empty())
+                {
+                    animated_morph_channels.insert(element.element_id);
+                }
+            }
+        }
+        for mesh in &self.scene.meshes {
+            for deformer in &mesh.blend_deformers {
+                if !deformer
+                    .channels
+                    .iter()
+                    .any(|channel| animated_morph_channels.contains(&channel.element.element_id))
+                {
+                    continue;
+                }
+                animated_nodes.extend(
+                    mesh.element
+                        .instances
+                        .iter()
+                        .map(|node| node.element.element_id),
+                );
+            }
+        }
+        (animated_nodes, !animated_morph_channels.is_empty())
+    }
+
+    fn bind_skeleton_nodes(&mut self) {
+        let Some(skeleton) = self.doc.skeleton.as_mut() else {
+            return;
+        };
+        skeleton
+            .model_node_indices
+            .resize(skeleton.bone_names.len(), None);
+        skeleton
+            .model_node_import_scales
+            .resize(skeleton.bone_names.len(), 1.0);
+        for (&source_node, &bone) in &self.bone_index {
+            let Some(&model_node) = self.node_index.get(&source_node) else {
+                continue;
+            };
+            if let Some(slot) = skeleton.model_node_indices.get_mut(bone as usize) {
+                *slot = Some(model_node);
+            }
+        }
     }
 
     // -- Nodes -----------------------------------------------------------
@@ -892,6 +1220,32 @@ impl<'a> Builder<'a> {
                 channel_names.insert(channel.element.element_id, blend_channel_name(channel));
             }
         }
+        let mut channel_target_bones: HashMap<u32, Vec<u16>> = HashMap::new();
+        for mesh in &scene.meshes {
+            let mut target_bones: Vec<u16> = mesh
+                .element
+                .instances
+                .iter()
+                .filter_map(|node| self.bone_index.get(&node.element.element_id).copied())
+                .collect();
+            target_bones.sort_unstable();
+            target_bones.dedup();
+            if target_bones.is_empty() {
+                continue;
+            }
+            for deformer in &mesh.blend_deformers {
+                for channel in &deformer.channels {
+                    channel_target_bones
+                        .entry(channel.element.element_id)
+                        .or_default()
+                        .extend(target_bones.iter().copied());
+                }
+            }
+        }
+        for target_bones in channel_target_bones.values_mut() {
+            target_bones.sort_unstable();
+            target_bones.dedup();
+        }
 
         let stacks: Vec<&ufbx::AnimStack> = (&scene.anim_stacks).into_iter().collect();
         for stack in stacks {
@@ -955,20 +1309,38 @@ impl<'a> Builder<'a> {
                     let Some(prop) = prop else {
                         continue;
                     };
-                    morph_tracks.push(ModelMorphTrack {
-                        target_name: name.clone(),
-                        weights: prop
-                            .keys
-                            .iter()
-                            .map(|k| ModelKeyframe {
-                                time: k.time as f32,
-                                value: k.value.x as f32,
-                            })
-                            .collect(),
-                        interpolation: ModelInterpolation::Linear,
-                    });
+                    let weights: Vec<ModelKeyframe<f32>> = prop
+                        .keys
+                        .iter()
+                        .map(|k| ModelKeyframe {
+                            time: k.time as f32,
+                            value: k.value.x as f32,
+                        })
+                        .collect();
+                    let target_bones = channel_target_bones.get(&element.element_id);
+                    if let Some(target_bones) = target_bones.filter(|bones| !bones.is_empty()) {
+                        for &target_bone_index in target_bones {
+                            morph_tracks.push(ModelMorphTrack {
+                                target_name: name.clone(),
+                                target_bone_index: Some(target_bone_index),
+                                weights: weights.clone(),
+                                interpolation: ModelInterpolation::Linear,
+                            });
+                        }
+                    } else {
+                        morph_tracks.push(ModelMorphTrack {
+                            target_name: name.clone(),
+                            target_bone_index: None,
+                            weights,
+                            interpolation: ModelInterpolation::Linear,
+                        });
+                    }
                 }
-                morph_tracks.sort_by(|a, b| a.target_name.cmp(&b.target_name));
+                morph_tracks.sort_by(|a, b| {
+                    a.target_name
+                        .cmp(&b.target_name)
+                        .then(a.target_bone_index.cmp(&b.target_bone_index))
+                });
             }
 
             if bone_tracks.is_empty() && morph_tracks.is_empty() {
@@ -991,7 +1363,7 @@ impl<'a> Builder<'a> {
     fn build_diagnostics(&mut self) {
         let settings = self.settings;
         let scene = self.scene;
-        let mut diagnostics: Vec<String> = Vec::new();
+        let mut diagnostics = std::mem::take(&mut self.doc.diagnostics);
         for mesh in &scene.meshes {
             let name = mesh_diagnostic_name(mesh);
             let uv_layers = mesh.uv_sets.len();
@@ -1238,6 +1610,120 @@ fn quatf(q: ufbx::Quat) -> Quat {
     Quat::from_xyzw(q.x as f32, q.y as f32, q.z as f32, q.w as f32)
 }
 
+#[derive(Debug, Clone, Copy)]
+struct MaterialUvTransform {
+    tiling: [f32; 2],
+    offset: [f32; 2],
+    rotation: f32,
+}
+
+impl Default for MaterialUvTransform {
+    fn default() -> Self {
+        Self {
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+            rotation: 0.0,
+        }
+    }
+}
+
+impl MaterialUvTransform {
+    fn approx_eq(self, other: Self) -> bool {
+        const EPSILON: f32 = 1.0e-5;
+        self.tiling
+            .iter()
+            .zip(other.tiling)
+            .all(|(left, right)| (*left - right).abs() <= EPSILON)
+            && self
+                .offset
+                .iter()
+                .zip(other.offset)
+                .all(|(left, right)| (*left - right).abs() <= EPSILON)
+            && (self.rotation - other.rotation).abs() <= EPSILON
+    }
+}
+
+/// Decompose ufbx's documented UV-coordinate-to-normalized-texture matrix into
+/// the shader's `rotate(uv * tiling) + offset` representation. A general 3D UV
+/// rotation or shear cannot be represented by that shared 2D material transform
+/// and is rejected with a diagnostic instead of being approximated silently.
+fn decompose_texture_uv_transform(texture: &Texture) -> Result<MaterialUvTransform, &'static str> {
+    if !texture.has_uv_transform {
+        return Ok(MaterialUvTransform::default());
+    }
+    decompose_uv_to_texture_matrix(texture.uv_to_texture)
+}
+
+fn decompose_uv_to_texture_matrix(
+    matrix: ufbx::Matrix,
+) -> Result<MaterialUvTransform, &'static str> {
+    let values = [
+        matrix.m00, matrix.m10, matrix.m20, matrix.m01, matrix.m11, matrix.m21, matrix.m03,
+        matrix.m13,
+    ];
+    if values.iter().any(|value| !value.is_finite()) {
+        return Err("the UV-to-texture matrix contains non-finite values");
+    }
+    const EPSILON: f64 = 1.0e-8;
+    if matrix.m20.abs() > EPSILON || matrix.m21.abs() > EPSILON {
+        return Err("the transform rotates the UV plane into the third axis");
+    }
+
+    let a00 = matrix.m00;
+    let a10 = matrix.m10;
+    let a01 = matrix.m01;
+    let a11 = matrix.m11;
+    let scale_u = a00.hypot(a10);
+    let determinant = a00 * a11 - a01 * a10;
+    if scale_u <= EPSILON || determinant.abs() <= EPSILON {
+        return Err("the UV-to-texture matrix has a zero scale and is not invertible");
+    }
+    let scale_v = determinant / scale_u;
+    let cosine = a00 / scale_u;
+    let sine = a10 / scale_u;
+    let expected_a01 = -sine * scale_v;
+    let expected_a11 = cosine * scale_v;
+    let tolerance = 1.0e-6 * (1.0_f64 + a00.abs().max(a10.abs()).max(a01.abs()).max(a11.abs()));
+    if (a01 - expected_a01).abs() > tolerance || (a11 - expected_a11).abs() > tolerance {
+        return Err("the 2D transform contains shear outside rotation-times-axis-scale form");
+    }
+
+    Ok(MaterialUvTransform {
+        tiling: [scale_u as f32, scale_v as f32],
+        offset: [matrix.m03 as f32, matrix.m13 as f32],
+        rotation: sine.atan2(cosine) as f32,
+    })
+}
+
+fn texture_sampler(texture: &Texture) -> TextureSampler {
+    texture_sampler_from_wrap(texture.wrap_u, texture.wrap_v)
+}
+
+fn material_map_texture_id(map: &MaterialMap) -> Option<u32> {
+    map.texture
+        .as_ref()
+        .map(|texture| texture.element.element_id)
+}
+
+fn texture_sampler_from_wrap(wrap_u: WrapMode, wrap_v: WrapMode) -> TextureSampler {
+    TextureSampler {
+        wrap_u: sampler_wrap(wrap_u),
+        wrap_v: sampler_wrap(wrap_v),
+        ..TextureSampler::default()
+    }
+}
+
+fn sampler_wrap(wrap: WrapMode) -> SamplerWrap {
+    match wrap {
+        WrapMode::Repeat => SamplerWrap::Repeat,
+        WrapMode::Clamp => SamplerWrap::Clamp,
+    }
+}
+
+fn should_import_anisotropy(has_value: bool, has_texture: bool) -> bool {
+    has_value || has_texture
+}
+
 fn texture_reference(texture: &Texture) -> String {
     let relative = normalize_reference(texture.relative_filename.as_ref());
     if !relative.is_empty() {
@@ -1345,4 +1831,260 @@ fn is_supported_texture_reference(reference: &str) -> bool {
                 | "tiff"
         )
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_asset::ImportContext;
+    use acacia_model_import::{ModelImportSettings, SamplerFilter};
+
+    #[test]
+    fn ufbx_wrap_modes_map_to_model_sampler_with_linear_filtering() {
+        let sampler = texture_sampler_from_wrap(WrapMode::Clamp, WrapMode::Repeat);
+
+        assert_eq!(sampler.wrap_u, SamplerWrap::Clamp);
+        assert_eq!(sampler.wrap_v, SamplerWrap::Repeat);
+        assert_eq!(sampler.mag, SamplerFilter::Linear);
+        assert_eq!(sampler.min, SamplerFilter::Linear);
+        assert_eq!(sampler.mip, SamplerFilter::Linear);
+    }
+
+    #[test]
+    fn texture_only_anisotropy_is_preserved_without_authored_scalar() {
+        assert!(should_import_anisotropy(false, true));
+        assert!(should_import_anisotropy(true, false));
+        assert!(!should_import_anisotropy(false, false));
+    }
+
+    #[test]
+    fn uv_to_texture_matrix_decomposes_to_shared_material_transform() {
+        let rotation = 0.3_f64;
+        let (sine, cosine) = rotation.sin_cos();
+        let matrix = ufbx::Matrix {
+            m00: cosine * 2.0,
+            m10: sine * 2.0,
+            m01: -sine * -3.0,
+            m11: cosine * -3.0,
+            m22: 1.0,
+            m03: 0.25,
+            m13: -0.5,
+            ..Default::default()
+        };
+
+        let transform = decompose_uv_to_texture_matrix(matrix).expect("decompose UV transform");
+        assert!(transform.approx_eq(MaterialUvTransform {
+            tiling: [2.0, -3.0],
+            offset: [0.25, -0.5],
+            rotation: 0.3,
+        }));
+    }
+
+    #[test]
+    fn sheared_uv_to_texture_matrix_is_rejected() {
+        let matrix = ufbx::Matrix {
+            m00: 1.0,
+            m01: 0.5,
+            m11: 1.0,
+            m22: 1.0,
+            ..Default::default()
+        };
+
+        assert_eq!(
+            decompose_uv_to_texture_matrix(matrix).expect_err("reject shear"),
+            "the 2D transform contains shear outside rotation-times-axis-scale form"
+        );
+    }
+
+    #[test]
+    fn third_axis_uv_to_texture_matrix_is_rejected() {
+        let matrix = ufbx::Matrix {
+            m00: 1.0,
+            m11: 1.0,
+            m20: 0.25,
+            m22: 1.0,
+            ..Default::default()
+        };
+
+        assert_eq!(
+            decompose_uv_to_texture_matrix(matrix).expect_err("reject third-axis rotation"),
+            "the transform rotates the UV plane into the third axis"
+        );
+    }
+
+    #[test]
+    fn fbx_wrap_sampler_is_stored_on_texture_and_material_slot() {
+        let scene = ufbx::load_memory(
+            include_bytes!("../tests/fixtures/textured.fbx"),
+            ufbx::LoadOpts {
+                generate_missing_normals: true,
+                ..Default::default()
+            },
+        )
+        .expect("load textured fixture");
+        let ctx = ImportContext::new(
+            AssetId::new(),
+            "textured.fbx".to_string(),
+            std::env::temp_dir().to_string_lossy().into_owned(),
+        );
+        let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
+            .expect("resolve settings");
+        let mut external = ExternalTextures::new();
+        let texture_id = scene
+            .textures
+            .iter()
+            .next()
+            .expect("fixture texture")
+            .element
+            .element_id;
+        external.insert(
+            texture_id,
+            ExternalTexture {
+                bytes: vec![1],
+                suggested_name: Some("wood.png".to_string()),
+            },
+        );
+
+        let document = build_document(&scene, &settings, "fbx-test", &external);
+        let texture_sampler = document.textures[0].sampler.expect("texture sampler");
+        let material = &document.materials[0];
+        let material_sampler = material
+            .ext
+            .samplers
+            .base_color
+            .expect("material slot sampler");
+
+        assert_eq!(texture_sampler, material_sampler);
+        assert_eq!(material_sampler.wrap_u, SamplerWrap::Clamp);
+        assert_eq!(material_sampler.wrap_v, SamplerWrap::Repeat);
+        assert_eq!(material_sampler.mag, SamplerFilter::Linear);
+        assert_eq!(material_sampler.min, SamplerFilter::Linear);
+        assert_eq!(material_sampler.mip, SamplerFilter::Linear);
+        assert_eq!(material.ext.specular, Some(0.6));
+        assert_eq!(material.ext.specular_color, Some([0.9, 0.8, 0.7]));
+        assert!(material.ext.specular_texture.is_some());
+        assert!(material.ext.specular_color_texture.is_some());
+        assert_eq!(material.ext.samplers.specular, Some(material_sampler));
+        assert!(!document
+            .diagnostics
+            .iter()
+            .any(|line| line.contains("distinct source textures")));
+        assert!((material.tiling[0] - 0.5).abs() < 1.0e-5);
+        assert!((material.tiling[1] - 0.5).abs() < 1.0e-5);
+        assert!((material.offset[0] - -0.23325318).abs() < 1.0e-5);
+        assert!((material.offset[1] - -0.15400635).abs() < 1.0e-5);
+        assert!(
+            (material.ext.uv_rotation.expect("UV rotation") - -std::f32::consts::FRAC_PI_6).abs()
+                < 1.0e-5
+        );
+    }
+
+    #[test]
+    fn first_non_base_texture_supplies_shared_uv_transform() {
+        let source = include_str!("../tests/fixtures/textured.fbx").replace(
+            "C: \"OP\",600,400, \"DiffuseColor\"",
+            "C: \"OP\",600,400, \"NormalMap\"",
+        );
+        let scene = ufbx::load_memory(
+            source.as_bytes(),
+            ufbx::LoadOpts {
+                generate_missing_normals: true,
+                ..Default::default()
+            },
+        )
+        .expect("load normal-only textured fixture");
+        let ctx = ImportContext::new(
+            AssetId::new(),
+            "normal-textured.fbx".to_string(),
+            std::env::temp_dir().to_string_lossy().into_owned(),
+        );
+        let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
+            .expect("resolve settings");
+        let mut external = ExternalTextures::new();
+        let texture_id = scene
+            .textures
+            .iter()
+            .next()
+            .expect("fixture texture")
+            .element
+            .element_id;
+        external.insert(
+            texture_id,
+            ExternalTexture {
+                bytes: vec![1],
+                suggested_name: Some("normal.png".to_string()),
+            },
+        );
+
+        let document = build_document(&scene, &settings, "fbx-test", &external);
+        let material = &document.materials[0];
+
+        assert!(material.textures.albedo.is_none());
+        assert!(material.textures.normal.is_some());
+        assert!((material.tiling[0] - 0.5).abs() < 1.0e-5);
+        assert!((material.tiling[1] - 0.5).abs() < 1.0e-5);
+        assert!((material.offset[0] - -0.23325318).abs() < 1.0e-5);
+        assert!((material.offset[1] - -0.15400635).abs() < 1.0e-5);
+        assert!(
+            (material.ext.uv_rotation.expect("UV rotation") - -std::f32::consts::FRAC_PI_6).abs()
+                < 1.0e-5
+        );
+    }
+
+    #[test]
+    fn distinct_fbx_specular_sources_report_combined_slot_data_loss() {
+        let source = include_str!("../tests/fixtures/textured.fbx").replace(
+            "\n}\n\nConnections:  {",
+            r#"
+	Texture: 601, "Texture::SpecularColor", "" {
+		Type: "TextureVideoClip"
+		Version: 202
+		TextureName: "Texture::SpecularColor"
+		FileName: "textures/specular-color.png"
+		RelativeFilename: "textures/specular-color.png"
+		Texture_Alpha_Source: "None"
+		Cropping: 0,0,0,0
+	}
+}
+
+Connections:  {"#,
+        );
+        let source = source.replace(
+            "C: \"OP\",600,400, \"SpecularColor\"",
+            "C: \"OP\",601,400, \"SpecularColor\"",
+        );
+        let scene = ufbx::load_memory(
+            source.as_bytes(),
+            ufbx::LoadOpts {
+                generate_missing_normals: true,
+                ..Default::default()
+            },
+        )
+        .expect("load distinct-specular fixture");
+        let ctx = ImportContext::new(
+            AssetId::new(),
+            "distinct-specular.fbx".to_string(),
+            std::env::temp_dir().to_string_lossy().into_owned(),
+        );
+        let settings = ResolvedSettings::resolve(&ModelImportSettings::default(), &ctx, "FBX")
+            .expect("resolve settings");
+        let mut external = ExternalTextures::new();
+        for texture in &scene.textures {
+            external.insert(
+                texture.element.element_id,
+                ExternalTexture {
+                    bytes: vec![1],
+                    suggested_name: file_name(&texture_reference(texture)),
+                },
+            );
+        }
+
+        let document = build_document(&scene, &settings, "fbx-test", &external);
+
+        assert!(document.diagnostics.iter().any(|line| {
+            line.contains("CubeTextured")
+                && line.contains("distinct source textures")
+                && line.contains("ignores the factor map's alpha")
+        }));
+    }
 }

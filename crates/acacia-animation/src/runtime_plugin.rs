@@ -6,6 +6,7 @@ use acacia_reflect::RemovalPolicy;
 use crate::clip::AnimationClip3DLoader;
 use crate::components::{
     Animator3D, PoseOutput, RagdollMapping, SkeletonRef, SkinRef, SocketAttachment,
+    TransformAnimationTarget3D,
 };
 use crate::graph::descriptor::AnimationGraphLoader;
 use crate::graph::node::MirrorMappingLoader;
@@ -29,6 +30,8 @@ impl Plugin for AnimationRuntimePlugin {
         app.world.register_component::<SkinRef>("SkinRef");
         let animator_type = app.world.register_component::<Animator3D>("Animator3D");
         app.world.register_component::<PoseOutput>("PoseOutput");
+        app.world
+            .register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");
         app.world.register_component::<SkinningData>("SkinningData");
         app.world
             .register_component::<GlobalTransform3D>("GlobalTransform3D");

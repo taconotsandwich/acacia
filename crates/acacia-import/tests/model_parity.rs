@@ -346,20 +346,30 @@ fn component_sets_match_per_node() {
         );
     }
 
-    // Body carries the full skinned + morph component stack; the empties carry
-    // none. (Ten components: mesh filter + renderer, five skinning components,
-    // skinned renderer, morph ref + weights.)
+    // The generated root owns the shared controller state. Body keeps only the
+    // render-side skin/morph consumers, while skeleton nodes carry one hidden
+    // transform-animation target each.
+    assert_eq!(
+        component_keys(&fbx.node_file.nodes[0]).len(),
+        5,
+        "generated root should carry the shared animation controller stack"
+    );
     assert_eq!(
         component_keys(node_by_name(&fbx.node_file, "Body")).len(),
-        10,
-        "Body should carry the full skinned+morph component stack"
+        7,
+        "Body should carry the render-side skinned+morph consumer stack"
     );
-    for empty in ["Rig", "Bone0", "Bone1", "Marker"] {
-        assert!(
-            component_keys(node_by_name(&fbx.node_file, empty)).is_empty(),
-            "{empty} should be a plain empty with no components"
+    for target in ["Rig", "Bone0", "Bone1"] {
+        assert_eq!(
+            component_keys(node_by_name(&fbx.node_file, target)).len(),
+            1,
+            "{target} should carry one transform-animation target"
         );
     }
+    assert!(
+        component_keys(node_by_name(&fbx.node_file, "Marker")).is_empty(),
+        "Marker should be a plain empty with no components"
+    );
 }
 
 /// The skeleton -- joint count, joint names, and parent hierarchy -- is
@@ -373,9 +383,9 @@ fn skeleton_joint_count_names_and_hierarchy_match() {
     assert_eq!(fbx.skeleton.parent_indices, gltf.skeleton.parent_indices);
 
     // The concrete truth both frontends must reach.
-    assert_eq!(fbx.skeleton.bone_count, 2);
-    assert_eq!(fbx.skeleton.bone_names, vec!["Bone0", "Bone1"]);
-    assert_eq!(fbx.skeleton.parent_indices, vec![-1, 0]);
+    assert_eq!(fbx.skeleton.bone_count, 3);
+    assert_eq!(fbx.skeleton.bone_names, vec!["Rig", "Bone0", "Bone1"]);
+    assert_eq!(fbx.skeleton.parent_indices, vec![-1, 0, 1]);
 }
 
 /// Both frontends emit the same number of clips with matching durations.

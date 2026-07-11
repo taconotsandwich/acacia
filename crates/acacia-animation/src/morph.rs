@@ -4,6 +4,18 @@ use serde::{Deserialize, Serialize};
 
 use crate::curve::AnimationCurve;
 
+const SCOPED_MORPH_PREFIX: &str = "__acacia_node_morph/";
+
+pub fn scoped_morph_target_name(bone_index: u16, target_name: &str) -> String {
+    format!("{SCOPED_MORPH_PREFIX}{bone_index}/{target_name}")
+}
+
+pub fn parse_scoped_morph_target_name(name: &str) -> Option<(u16, &str)> {
+    let scoped = name.strip_prefix(SCOPED_MORPH_PREFIX)?;
+    let (bone, target) = scoped.split_once('/')?;
+    Some((bone.parse().ok()?, target))
+}
+
 /// A single morph target describing vertex displacements.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MorphTarget {

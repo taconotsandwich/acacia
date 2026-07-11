@@ -240,6 +240,26 @@ impl MaterialTextureBindings {
     pub fn base_ready(self) -> bool {
         self.ready_mask & PBR_TEXTURE_BASE_COLOR != 0
     }
+
+    pub fn texture_handles(self) -> [TextureHandle; PBR_TEXTURE_SLOT_COUNT] {
+        [
+            self.base,
+            self.normal,
+            self.metallic_roughness,
+            self.occlusion,
+            self.emissive,
+            self.alpha,
+            self.clearcoat,
+            self.clearcoat_roughness,
+            self.clearcoat_normal,
+            self.sheen_color,
+            self.sheen_roughness,
+            self.specular,
+            self.transmission,
+            self.thickness,
+            self.anisotropy,
+        ]
+    }
 }
 
 /// Explicit render-pass participation bitset for a material.
@@ -354,6 +374,14 @@ pub struct MaterialGpuSignature {
     pub texture_version: u64,
     pub texture_ready_mask: u32,
     pub texture_versions: [u64; PBR_TEXTURE_SLOT_COUNT],
+    /// Resolved GPU texture handles for every material texture slot. This
+    /// catches same-ID material edits that switch an extension slot to another
+    /// already-uploaded texture without changing scalar material values.
+    pub texture_handles: [u64; PBR_TEXTURE_SLOT_COUNT],
+    /// Resolved sampler handles for every material texture slot. Slots 11-14
+    /// share one GPU binding and are normalized to slot 11 so the signature
+    /// tracks the sampler state the bind group actually uses.
+    pub sampler_handles: [u64; PBR_TEXTURE_SLOT_COUNT],
     // Change-detection payload of the material's scalar parameters. PBR fills
     // all 16 texture/color/tiling/offset scalars, `uv_rotation`, the two
     // clearcoat scalars (coat strength + coat roughness), the four sheen
@@ -443,8 +471,34 @@ impl MaterialGpuSignature {
             texture_version,
             texture_ready_mask,
             texture_versions,
+            texture_handles: [0; PBR_TEXTURE_SLOT_COUNT],
+            sampler_handles: [0; PBR_TEXTURE_SLOT_COUNT],
             values: packed,
         }
+    }
+
+    pub fn with_texture_handles(
+        mut self,
+        textures: [TextureHandle; PBR_TEXTURE_SLOT_COUNT],
+    ) -> Self {
+        self.texture_handles = textures.map(TextureHandle::to_bits);
+        self
+    }
+
+    pub fn with_sampler_handles(
+        mut self,
+        samplers: [SamplerHandle; PBR_TEXTURE_SLOT_COUNT],
+    ) -> Self {
+        self.sampler_handles = samplers.map(SamplerHandle::to_bits);
+        for slot in 12..PBR_TEXTURE_SLOT_COUNT {
+            self.sampler_handles[slot] = self.sampler_handles[11];
+        }
+        self
+    }
+
+    pub fn with_texture_bindings(self, bindings: &MaterialTextureBindings) -> Self {
+        self.with_texture_handles(bindings.texture_handles())
+            .with_sampler_handles(bindings.samplers)
     }
 }
 
@@ -586,6 +640,7 @@ pub trait Material: Send + Sync + 'static {
         texture_bindings: &MaterialTextureBindings,
     ) -> MaterialGpuSignature {
         self.gpu_signature(texture_bindings.base_ready(), texture_bindings.versions[0])
+            .with_texture_bindings(texture_bindings)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -673,6 +728,12 @@ impl MaterialStore {
 
     pub fn material(&self, id: MaterialId) -> Option<&dyn Material> {
         self.materials.get(&id).map(Box::as_ref)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (MaterialId, &dyn Material)> {
+        self.materials
+            .iter()
+            .map(|(id, material)| (*id, material.as_ref()))
     }
 
     /// Type-erased mutable access to a stored material. Used to drive a

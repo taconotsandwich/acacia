@@ -347,6 +347,19 @@ fn write_samplers(doc: &mut DocumentMut, samplers: &MaterialSamplers) {
     write_sampler(doc, "occlusion_sampler", samplers.occlusion);
     write_sampler(doc, "emissive_sampler", samplers.emissive);
     write_sampler(doc, "alpha_sampler", samplers.alpha);
+    write_sampler(doc, "clearcoat_sampler", samplers.clearcoat);
+    write_sampler(
+        doc,
+        "clearcoat_roughness_sampler",
+        samplers.clearcoat_roughness,
+    );
+    write_sampler(doc, "clearcoat_normal_sampler", samplers.clearcoat_normal);
+    write_sampler(doc, "sheen_color_sampler", samplers.sheen_color);
+    write_sampler(doc, "sheen_roughness_sampler", samplers.sheen_roughness);
+    write_sampler(doc, "specular_sampler", samplers.specular);
+    write_sampler(doc, "transmission_sampler", samplers.transmission);
+    write_sampler(doc, "thickness_sampler", samplers.thickness);
+    write_sampler(doc, "anisotropy_sampler", samplers.anisotropy);
 }
 
 fn write_sampler(doc: &mut DocumentMut, key: &str, sampler: Option<TextureSampler>) {
@@ -440,6 +453,13 @@ mod tests {
                         min: SamplerFilter::Linear,
                         mip: SamplerFilter::Nearest,
                     }),
+                    clearcoat: Some(TextureSampler {
+                        wrap_u: SamplerWrap::Mirror,
+                        wrap_v: SamplerWrap::Clamp,
+                        mag: SamplerFilter::Linear,
+                        min: SamplerFilter::Nearest,
+                        mip: SamplerFilter::Linear,
+                    }),
                     ..MaterialSamplers::default()
                 },
                 ..MaterialExt::default()
@@ -483,5 +503,18 @@ mod tests {
         );
         assert_eq!(sampler.get("mag").and_then(|v| v.as_str()), Some("nearest"));
         assert_eq!(sampler.get("min").and_then(|v| v.as_str()), Some("linear"));
+
+        let clearcoat_sampler = parsed
+            .get("clearcoat_sampler")
+            .and_then(|v| v.as_table())
+            .expect("clearcoat_sampler inline table");
+        assert_eq!(
+            clearcoat_sampler.get("wrap_u").and_then(|v| v.as_str()),
+            Some("mirror")
+        );
+        assert_eq!(
+            clearcoat_sampler.get("min").and_then(|v| v.as_str()),
+            Some("nearest")
+        );
     }
 }

@@ -306,7 +306,7 @@ impl AnimationClip3D {
     /// and written to `output.transforms[bone_index]`. Bones without a
     /// corresponding track are left unchanged, allowing callers to pre-fill the
     /// buffer with a rest pose or a previous layer's output.
-    pub fn sample(&self, time: f32, _skeleton: &Skeleton, output: &mut PoseBuffer) {
+    pub fn sample(&self, time: f32, skeleton: &Skeleton, output: &mut PoseBuffer) {
         let t = self.wrap_time(time);
 
         for track in &self.tracks {
@@ -315,10 +315,22 @@ impl AnimationClip3D {
                 continue;
             }
 
-            output.transforms[idx] = BoneTransform {
-                translation: track.translations.sample(t),
-                rotation: track.rotations.sample(t),
-                scale: track.scales.sample(t),
+            let transform = &mut output.transforms[idx];
+            let rest = skeleton.rest_pose.get(idx).copied().unwrap_or(*transform);
+            transform.translation = if track.translations.keyframes.is_empty() {
+                rest.translation
+            } else {
+                track.translations.sample(t)
+            };
+            transform.rotation = if track.rotations.keyframes.is_empty() {
+                rest.rotation
+            } else {
+                track.rotations.sample(t)
+            };
+            transform.scale = if track.scales.keyframes.is_empty() {
+                rest.scale
+            } else {
+                track.scales.sample(t)
             };
         }
     }
@@ -452,6 +464,44 @@ mod tests {
 
         // Bone 2 should also be untouched (identity from rest pose).
         assert!((output.transforms[2].translation.x - 0.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn sample_partial_trs_track_preserves_rest_pose_components() {
+        let mut skel = make_skeleton(1);
+        let rest_rotation = Quat::from_rotation_y(0.75);
+        let rest_scale = Vec3::new(2.0, 3.0, 4.0);
+        skel.rest_pose[0] = BoneTransform {
+            translation: Vec3::new(1.0, 2.0, 3.0),
+            rotation: rest_rotation,
+            scale: rest_scale,
+        };
+        let mut output = PoseBuffer::new(1);
+        output.transforms[0] = BoneTransform {
+            translation: Vec3::splat(99.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        };
+
+        let mut clip = make_clip(1.0, LoopMode::Once);
+        clip.tracks.push(BoneTrack {
+            bone_index: 0,
+            translations: AnimationCurve::new(
+                vec![
+                    kf(0.0, Vec3::new(1.0, 2.0, 3.0)),
+                    kf(1.0, Vec3::new(5.0, 2.0, 3.0)),
+                ],
+                InterpolationMode::Linear,
+            ),
+            rotations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+            scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+        });
+
+        clip.sample(0.5, &skel, &mut output);
+
+        assert_eq!(output.transforms[0].translation, Vec3::new(3.0, 2.0, 3.0));
+        assert_eq!(output.transforms[0].rotation, rest_rotation);
+        assert_eq!(output.transforms[0].scale, rest_scale);
     }
 
     #[test]

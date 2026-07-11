@@ -80,7 +80,9 @@ use crate::draw::{
     BindlessDraw, DefaultMaterialBindGroups, DrawLists, GpuDrivenDraw, MaterialBindGroupStore,
     MultiBatchDraw,
 };
-use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind, MaterialStore};
+use crate::material::{
+    AlphaMode, MaterialPassMask, MaterialPipelineKind, MaterialStore, TextureSampler,
+};
 use crate::unlit::UnlitMaterial;
 
 /// Production toggle for routing the live unlit forward pass through the
@@ -616,6 +618,18 @@ fn is_gpu_driven_alpha_mode(material: &UnlitMaterial) -> bool {
     )
 }
 
+/// True when the bindless pipeline reproduces every authored property of this
+/// material. It has one repeat+linear sampler for the whole texture array, its
+/// per-material params do not carry UV rotation or runtime textures, and its
+/// raster state always culls back faces. Authored deviations stay on the legacy
+/// path, which binds the complete material state.
+fn is_bindless_material_compatible(material: &UnlitMaterial) -> bool {
+    material.base_color_sampler == TextureSampler::default()
+        && material.uv_rotation == 0.0
+        && !material.double_sided
+        && material.albedo_runtime_texture.is_none()
+}
+
 /// Read-only LOD-aware lookup of the GPU mesh `collect_draw_lists` already
 /// uploaded for this entity this frame. Mirrors `resolve_lod_gpu_mesh`'s
 /// selection (LOD slot, then primary fallback) without mutating the store.
@@ -663,9 +677,13 @@ fn cached_lod_gpu_mesh(
 /// `has_texture = 0`), and no per-entity vertex override. The per-material
 /// `base_color` / `tiling` / `offset` / `alpha_cutoff` are reproduced exactly
 /// via the group-5 `MaterialParams` storage buffer, so they no longer gate
-/// eligibility. Visible unlit draws that fail this test (e.g. a blend material,
-/// a non-`PositionNormalUv` mesh, an unloaded albedo, or a skinned override)
-/// are reported back in [`UnlitBatches::ineligible`] and stay on the legacy path.
+/// eligibility. Because bindless uses one shared sampler and does not carry UV
+/// rotation or runtime textures and always culls back faces, those settings
+/// must remain at their defaults. Visible unlit draws that fail this test (e.g.
+/// a blend material, an authored sampler or rotation, a runtime texture, a
+/// double-sided material, a non-`PositionNormalUv` mesh, an unloaded albedo, or
+/// a skinned override) are reported back in [`UnlitBatches::ineligible`] and
+/// stay on the legacy path.
 ///
 /// Runs after `collect_draw_lists` / `extract_instance_buffer` (it is exclusive,
 /// so it observes their output) and before the render graph is built. It
@@ -852,12 +870,13 @@ fn clear_gpu_driven_unlit_resources(world: &mut World) {
 /// Considered draws are opaque OR alpha-cutoff unlit (both render on the
 /// GPU-driven pipeline; see [`is_gpu_driven_alpha_mode`]). Blend draws are not
 /// considered here -- they go through the transparent pass. Ineligible
-/// considered draws (skinned, unloaded albedo, or a non-`PositionNormalUv`
-/// mesh) are simply not pushed; they keep their command in `draw_lists.unlit`
-/// and render via the legacy loop, so eligible (GPU-driven) and ineligible
-/// (legacy) unlit draws coexist this frame. Per-material colour / tiling /
-/// offset / cutoff are captured into [`UnlitBatchInput::params`] and reproduced
-/// exactly by the bindless fragment, so they no longer gate eligibility.
+/// considered draws (skinned, unloaded albedo, authored non-default sampling,
+/// or a non-`PositionNormalUv` mesh) are simply not pushed; they keep their
+/// command in `draw_lists.unlit` and render via the legacy loop, so eligible
+/// (GPU-driven) and ineligible (legacy) unlit draws coexist this frame.
+/// Per-material colour / tiling / offset / cutoff are captured into
+/// [`UnlitBatchInput::params`] and reproduced exactly by the bindless fragment,
+/// so they no longer gate eligibility.
 fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool) {
     let visibility = world.resource::<VisibilityBitset>();
     let material_store = world.resource::<MaterialStore>();
@@ -896,6 +915,9 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
         any_unlit = true;
 
         let eligible = || -> Option<UnlitBatchInput> {
+            if !is_bindless_material_compatible(unlit) {
+                return None;
+            }
             let transform = world.get_component::<GlobalTransform3D>(entity)?;
             let mesh_filter = world.get_component::<MeshFilter>(entity)?;
             // Skinned entities draw with a per-entity vertex override; never
@@ -980,6 +1002,56 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_unlit_material_is_bindless_compatible() {
+        assert!(is_bindless_material_compatible(&UnlitMaterial::default()));
+    }
+
+    #[test]
+    fn uv_rotation_is_not_bindless_compatible() {
+        let material = UnlitMaterial {
+            uv_rotation: std::f32::consts::FRAC_PI_2,
+            ..Default::default()
+        };
+
+        assert!(!is_bindless_material_compatible(&material));
+    }
+
+    #[test]
+    fn authored_sampler_is_not_bindless_compatible() {
+        let material = UnlitMaterial {
+            base_color_sampler: TextureSampler {
+                wrap_v: crate::material::SamplerWrap::Clamp,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+
+        assert!(!is_bindless_material_compatible(&material));
+    }
+
+    #[test]
+    fn double_sided_material_is_not_bindless_compatible() {
+        let material = UnlitMaterial {
+            double_sided: true,
+            ..Default::default()
+        };
+
+        assert!(!is_bindless_material_compatible(&material));
+    }
+
+    #[test]
+    fn runtime_texture_is_not_bindless_compatible() {
+        let material = UnlitMaterial {
+            albedo_runtime_texture: Some(
+                acacia_gpu::Handle::<acacia_gpu::RuntimeTexture>::PLACEHOLDER,
+            ),
+            ..Default::default()
+        };
+
+        assert!(!is_bindless_material_compatible(&material));
+    }
 
     #[test]
     fn dedup_index_assigns_dense_first_appearance_indices() {

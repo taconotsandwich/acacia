@@ -34,6 +34,10 @@ use serde_json::Value;
 
 use crate::settings::ResolvedSettings;
 
+type MaterialUvTransform = ([f32; 2], f32, [f32; 2]);
+
+const IDENTITY_MATERIAL_UV_TRANSFORM: MaterialUvTransform = ([0.0, 0.0], 0.0, [1.0, 1.0]);
+
 /// One image resolved by the importer. The bytes are the *raw* encoded image
 /// (PNG/JPEG/...) exactly as authored -- never decoded -- so the emitter's
 /// texture encoder can transcode from the original source.
@@ -60,6 +64,7 @@ pub(crate) fn build_document(
     builder.build_materials();
     builder.build_skeleton();
     builder.build_nodes();
+    builder.bind_skeleton_nodes();
     builder.build_animations();
     builder.build_diagnostics();
     builder.doc
@@ -177,15 +182,87 @@ impl<'a> Builder<'a> {
             .and_then(|o| o.alpha_mode.clone())
             .unwrap_or_else(|| gltf_alpha_mode(material));
 
-        // KHR_texture_transform is applied once per material, sourced from the
-        // base-color slot. Divergent transforms on other slots are diagnosed.
-        let base_transform = pbr
-            .base_color_texture()
+        let base_texture = pbr.base_color_texture();
+        let base_transform = base_texture
+            .as_ref()
             .and_then(|info| info.texture_transform())
             .map(|tt| (tt.offset(), tt.rotation(), tt.scale()));
-        let (tt_offset, tt_rotation, tt_scale) =
-            base_transform.unwrap_or(([0.0, 0.0], 0.0, [1.0, 1.0]));
-        self.diagnose_texture_transform(&name, material, base_transform);
+        let normal_texture = material.normal_texture();
+        let metallic_roughness_texture = pbr.metallic_roughness_texture();
+        let occlusion_texture = material.occlusion_texture();
+        let emissive_texture = material.emissive_texture();
+        let core_transforms = [
+            (
+                "normal",
+                normal_texture.is_some()
+                    || over
+                        .as_ref()
+                        .and_then(|settings| settings.normal_texture)
+                        .is_some(),
+                normal_texture.as_ref().and_then(|info| {
+                    info.extension_value("KHR_texture_transform")
+                        .map(parse_raw_texture_transform)
+                }),
+            ),
+            (
+                "metallic_roughness",
+                metallic_roughness_texture.is_some()
+                    || over
+                        .as_ref()
+                        .and_then(|settings| settings.metallic_roughness_texture)
+                        .is_some(),
+                metallic_roughness_texture
+                    .as_ref()
+                    .and_then(|info| info.texture_transform())
+                    .map(|tt| (tt.offset(), tt.rotation(), tt.scale())),
+            ),
+            (
+                "occlusion",
+                occlusion_texture.is_some()
+                    || over
+                        .as_ref()
+                        .and_then(|settings| settings.occlusion_texture)
+                        .is_some(),
+                occlusion_texture.as_ref().and_then(|info| {
+                    info.extension_value("KHR_texture_transform")
+                        .map(parse_raw_texture_transform)
+                }),
+            ),
+            (
+                "emissive",
+                emissive_texture.is_some()
+                    || over
+                        .as_ref()
+                        .and_then(|settings| settings.emissive_texture)
+                        .is_some(),
+                emissive_texture
+                    .as_ref()
+                    .and_then(|info| info.texture_transform())
+                    .map(|tt| (tt.offset(), tt.rotation(), tt.scale())),
+            ),
+        ];
+        let has_base_texture = base_texture.is_some()
+            || over
+                .as_ref()
+                .and_then(|settings| settings.albedo_texture)
+                .is_some();
+        let (transform_source, selected_transform) = if has_base_texture {
+            ("base-color", base_transform)
+        } else {
+            core_transforms
+                .iter()
+                .find(|(_, present, _)| *present)
+                .map(|(slot, _, transform)| (*slot, *transform))
+                .unwrap_or(("base-color", None))
+        };
+        let shared_uv_transform = selected_transform.unwrap_or(IDENTITY_MATERIAL_UV_TRANSFORM);
+        let (tt_offset, tt_rotation, tt_scale) = shared_uv_transform;
+        self.diagnose_texture_transform(
+            &name,
+            transform_source,
+            selected_transform,
+            &core_transforms,
+        );
         let tiling = over.as_ref().and_then(|o| o.tiling).unwrap_or(tt_scale);
         let offset = over.as_ref().and_then(|o| o.offset).unwrap_or(tt_offset);
 
@@ -340,7 +417,7 @@ impl<'a> Builder<'a> {
                     .and_then(|o| o.emissive_strength)
                     .unwrap_or_else(|| material.emissive_strength().unwrap_or(1.0)),
             );
-            self.apply_pbr_extensions(material, &mut ext);
+            self.apply_pbr_extensions(&name, material, shared_uv_transform, &mut ext);
         }
 
         ModelMaterial {
@@ -370,27 +447,84 @@ impl<'a> Builder<'a> {
 
     /// Read the typed KHR PBR extensions (ior/specular/transmission/volume) and
     /// the raw-JSON clearcoat/sheen/anisotropy extensions into [`MaterialExt`].
-    fn apply_pbr_extensions(&mut self, material: &gltf::Material<'a>, ext: &mut MaterialExt) {
+    fn apply_pbr_extensions(
+        &mut self,
+        material_name: &str,
+        material: &gltf::Material<'a>,
+        shared_uv_transform: MaterialUvTransform,
+        ext: &mut MaterialExt,
+    ) {
         if let Some(ior) = material.ior() {
             ext.ior = Some(ior);
         }
         if let Some(specular) = material.specular() {
             ext.specular = Some(specular.specular_factor());
             ext.specular_color = Some(specular.specular_color_factor());
-            ext.specular_texture =
-                self.intern_info(specular.specular_texture(), ColorSpace::Linear);
-            ext.specular_color_texture =
-                self.intern_info(specular.specular_color_texture(), ColorSpace::Srgb);
+            let factor_info = specular.specular_texture();
+            let color_info = specular.specular_color_texture();
+            let factor_source = factor_info.as_ref().map(|info| info.texture().index());
+            let color_source = color_info.as_ref().map(|info| info.texture().index());
+            let same_source = factor_source.is_some() && factor_source == color_source;
+            let (specular_texture, specular_sampler, color_texture, color_sampler) = if same_source
+            {
+                let factor_sampler = factor_info
+                    .as_ref()
+                    .map(|info| gltf_sampler_to_model(&info.texture().sampler()));
+                let (combined, color_sampler) =
+                    self.intern_info_with_sampler(color_info, ColorSpace::Srgb);
+                let factor_sampler = combined.and(factor_sampler);
+                (combined, factor_sampler, combined, color_sampler)
+            } else {
+                let (factor_texture, factor_sampler) =
+                    self.intern_info_with_sampler(factor_info, ColorSpace::Linear);
+                let (color_texture, color_sampler) =
+                    self.intern_info_with_sampler(color_info, ColorSpace::Srgb);
+                (factor_texture, factor_sampler, color_texture, color_sampler)
+            };
+            ext.specular_texture = specular_texture;
+            ext.specular_color_texture = color_texture;
+            // The renderer has one combined specular map. The material loader
+            // prefers the color texture when both source maps are present, so
+            // carry the sampler for that same chosen texture.
+            ext.samplers.specular = if color_texture.is_some() {
+                color_sampler
+            } else {
+                specular_sampler
+            };
+            if specular_texture.is_some()
+                && color_texture.is_some()
+                && specular_sampler != color_sampler
+            {
+                self.diagnostics.push(format!(
+                    "material '{material_name}': KHR_materials_specular factor and color textures \
+                     use different samplers; Acacia's combined specular slot uses the color \
+                     texture sampler"
+                ));
+            }
+            if factor_source
+                .zip(color_source)
+                .is_some_and(|(factor, color)| factor != color)
+            {
+                self.diagnostics.push(format!(
+                    "material '{material_name}': KHR_materials_specular factor and color maps \
+                     reference distinct source textures; Acacia's combined specular slot uses \
+                     the color map's RGB and ignores the factor map's alpha"
+                ));
+            }
         }
         if let Some(transmission) = material.transmission() {
             ext.transmission = Some(transmission.transmission_factor());
-            ext.transmission_texture =
-                self.intern_info(transmission.transmission_texture(), ColorSpace::Linear);
+            let (texture, sampler) = self
+                .intern_info_with_sampler(transmission.transmission_texture(), ColorSpace::Linear);
+            ext.transmission_texture = texture;
+            ext.samplers.transmission = sampler;
         }
         if let Some(volume) = material.volume() {
             ext.thickness = Some(volume.thickness_factor());
-            ext.thickness_texture =
-                self.intern_info(volume.thickness_texture(), ColorSpace::Linear);
+            let (texture, sampler) =
+                self.intern_info_with_sampler(volume.thickness_texture(), ColorSpace::Linear);
+            ext.thickness_texture = texture;
+            ext.samplers.thickness = sampler;
             ext.attenuation_color = Some(volume.attenuation_color());
             ext.attenuation_distance = Some(volume.attenuation_distance());
         }
@@ -403,11 +537,18 @@ impl<'a> Builder<'a> {
         {
             ext.clearcoat = Some(cc.factor);
             ext.clearcoat_roughness = Some(cc.roughness);
-            ext.clearcoat_texture = self.intern_texture_at(cc.texture, ColorSpace::Linear);
-            ext.clearcoat_roughness_texture =
-                self.intern_texture_at(cc.roughness_texture, ColorSpace::Linear);
-            ext.clearcoat_normal_texture =
-                self.intern_texture_at(cc.normal_texture, ColorSpace::Linear);
+            let (texture, sampler) =
+                self.intern_texture_at_with_sampler(cc.texture, ColorSpace::Linear);
+            ext.clearcoat_texture = texture;
+            ext.samplers.clearcoat = sampler;
+            let (texture, sampler) =
+                self.intern_texture_at_with_sampler(cc.roughness_texture, ColorSpace::Linear);
+            ext.clearcoat_roughness_texture = texture;
+            ext.samplers.clearcoat_roughness = sampler;
+            let (texture, sampler) =
+                self.intern_texture_at_with_sampler(cc.normal_texture, ColorSpace::Linear);
+            ext.clearcoat_normal_texture = texture;
+            ext.samplers.clearcoat_normal = sampler;
         }
         if let Some(sheen) = material
             .extension_value("KHR_materials_sheen")
@@ -415,51 +556,144 @@ impl<'a> Builder<'a> {
         {
             ext.sheen_color = Some(sheen.color);
             ext.sheen_roughness = Some(sheen.roughness);
-            ext.sheen_color_texture = self.intern_texture_at(sheen.color_texture, ColorSpace::Srgb);
-            ext.sheen_roughness_texture =
-                self.intern_texture_at(sheen.roughness_texture, ColorSpace::Linear);
+            let (texture, sampler) =
+                self.intern_texture_at_with_sampler(sheen.color_texture, ColorSpace::Srgb);
+            ext.sheen_color_texture = texture;
+            ext.samplers.sheen_color = sampler;
+            let (texture, sampler) =
+                self.intern_texture_at_with_sampler(sheen.roughness_texture, ColorSpace::Linear);
+            ext.sheen_roughness_texture = texture;
+            ext.samplers.sheen_roughness = sampler;
         }
         if let Some(aniso) = material
             .extension_value("KHR_materials_anisotropy")
             .map(parse_anisotropy)
         {
-            if aniso.strength != 0.0 {
+            let (texture, sampler) =
+                self.intern_texture_at_with_sampler(aniso.texture, ColorSpace::Linear);
+            if aniso.strength != 0.0 || texture.is_some() {
                 ext.anisotropy_strength = Some(aniso.strength);
                 ext.anisotropy_rotation = Some(aniso.rotation);
-                ext.anisotropy_texture = self.intern_texture_at(aniso.texture, ColorSpace::Linear);
+                ext.anisotropy_texture = texture;
+                ext.samplers.anisotropy = sampler;
             }
         }
+
+        self.diagnose_shared_extension_samplers(material_name, &ext.samplers);
+        self.diagnose_extension_texture_transforms(material_name, material, shared_uv_transform);
     }
 
     fn diagnose_texture_transform(
         &mut self,
         material_name: &str,
-        material: &gltf::Material<'a>,
-        base: Option<([f32; 2], f32, [f32; 2])>,
+        selected_slot: &str,
+        selected: Option<MaterialUvTransform>,
+        slots: &[(&str, bool, Option<MaterialUvTransform>)],
     ) {
-        let others = [
+        let selected = selected.unwrap_or(IDENTITY_MATERIAL_UV_TRANSFORM);
+        for (slot, present, transform) in slots {
+            if !*present || *slot == selected_slot {
+                continue;
+            }
+            let transform = (*transform).unwrap_or(IDENTITY_MATERIAL_UV_TRANSFORM);
+            if transform == selected {
+                continue;
+            }
+            let source = if selected_slot == "base-color" {
+                "the base-color slot".to_string()
+            } else {
+                format!(
+                    "the {selected_slot} slot selected because no base-color texture is authored"
+                )
+            };
+            self.diagnostics.push(format!(
+                "material '{material_name}': KHR_texture_transform on the {slot} slot differs \
+                 from {source}; Acacia applies a single transform per material"
+            ));
+        }
+    }
+
+    fn diagnose_extension_texture_transforms(
+        &mut self,
+        material_name: &str,
+        material: &gltf::Material<'a>,
+        shared_uv_transform: MaterialUvTransform,
+    ) {
+        let typed_slots = [
             (
-                "metallic_roughness",
+                "KHR_materials_specular.specularTexture",
                 material
-                    .pbr_metallic_roughness()
-                    .metallic_roughness_texture()
-                    .and_then(|info| info.texture_transform()),
+                    .specular()
+                    .and_then(|specular| specular.specular_texture()),
             ),
             (
-                "emissive",
+                "KHR_materials_specular.specularColorTexture",
                 material
-                    .emissive_texture()
-                    .and_then(|info| info.texture_transform()),
+                    .specular()
+                    .and_then(|specular| specular.specular_color_texture()),
+            ),
+            (
+                "KHR_materials_transmission.transmissionTexture",
+                material
+                    .transmission()
+                    .and_then(|transmission| transmission.transmission_texture()),
+            ),
+            (
+                "KHR_materials_volume.thicknessTexture",
+                material
+                    .volume()
+                    .and_then(|volume| volume.thickness_texture()),
             ),
         ];
-        for (slot, transform) in others {
-            let Some(tt) = transform else { continue };
-            let tuple = (tt.offset(), tt.rotation(), tt.scale());
-            if base != Some(tuple) {
+        for (slot, info) in typed_slots {
+            let Some(info) = info else {
+                continue;
+            };
+            let transform = info
+                .texture_transform()
+                .map(|transform| (transform.offset(), transform.rotation(), transform.scale()))
+                .unwrap_or(IDENTITY_MATERIAL_UV_TRANSFORM);
+            if transform == shared_uv_transform {
+                continue;
+            }
+            self.diagnostics.push(format!(
+                "material '{material_name}': {slot} uses a UV transform that differs from \
+                 Acacia's selected shared material transform; extension texture slots cannot be \
+                 transformed independently"
+            ));
+        }
+
+        for (extension, slots) in [
+            (
+                "KHR_materials_clearcoat",
+                &[
+                    "clearcoatTexture",
+                    "clearcoatRoughnessTexture",
+                    "clearcoatNormalTexture",
+                ][..],
+            ),
+            (
+                "KHR_materials_sheen",
+                &["sheenColorTexture", "sheenRoughnessTexture"][..],
+            ),
+            ("KHR_materials_anisotropy", &["anisotropyTexture"][..]),
+        ] {
+            let Some(value) = material.extension_value(extension) else {
+                continue;
+            };
+            for slot in slots {
+                let Some(texture_info) = value.get(slot) else {
+                    continue;
+                };
+                let transform = raw_texture_info_transform(texture_info)
+                    .unwrap_or(IDENTITY_MATERIAL_UV_TRANSFORM);
+                if transform == shared_uv_transform {
+                    continue;
+                }
                 self.diagnostics.push(format!(
-                    "material '{material_name}': KHR_texture_transform on the {slot} slot differs \
-                     from the base-color slot; Acacia applies a single transform per material \
-                     (the base-color transform)"
+                    "material '{material_name}': {extension}.{slot} uses a UV transform that \
+                     differs from Acacia's selected shared material transform; extension texture \
+                     slots cannot be transformed independently"
                 ));
             }
         }
@@ -485,29 +719,74 @@ impl<'a> Builder<'a> {
         (None, None)
     }
 
-    fn intern_info(
+    fn intern_info_with_sampler(
         &mut self,
         info: Option<gltf::texture::Info<'a>>,
         color_space: ColorSpace,
-    ) -> Option<usize> {
-        let texture = info?.texture();
-        match self.intern_texture(&texture, color_space) {
+    ) -> (Option<usize>, Option<TextureSampler>) {
+        let Some(texture) = info.map(|info| info.texture()) else {
+            return (None, None);
+        };
+        let sampler = gltf_sampler_to_model(&texture.sampler());
+        let index = match self.intern_texture(&texture, color_space) {
             Some(TextureBinding::Texture(index)) => Some(index),
             _ => None,
-        }
+        };
+        (index, index.map(|_| sampler))
     }
 
-    fn intern_texture_at(
+    fn intern_texture_at_with_sampler(
         &mut self,
         index: Option<usize>,
         color_space: ColorSpace,
-    ) -> Option<usize> {
-        let index = index?;
+    ) -> (Option<usize>, Option<TextureSampler>) {
+        let Some(index) = index else {
+            return (None, None);
+        };
         let document = self.document;
-        let texture = document.textures().nth(index)?;
-        match self.intern_texture(&texture, color_space) {
+        let Some(texture) = document.textures().nth(index) else {
+            return (None, None);
+        };
+        let sampler = gltf_sampler_to_model(&texture.sampler());
+        let index = match self.intern_texture(&texture, color_space) {
             Some(TextureBinding::Texture(index)) => Some(index),
             _ => None,
+        };
+        (index, index.map(|_| sampler))
+    }
+
+    fn diagnose_shared_extension_samplers(
+        &mut self,
+        material_name: &str,
+        samplers: &MaterialSamplers,
+    ) {
+        let shared = [
+            ("specular", samplers.specular),
+            ("transmission", samplers.transmission),
+            ("thickness", samplers.thickness),
+            ("anisotropy", samplers.anisotropy),
+        ];
+        let Some((selected_slot, selected)) = shared
+            .iter()
+            .find_map(|(slot, sampler)| sampler.map(|sampler| (*slot, sampler)))
+        else {
+            return;
+        };
+        let divergent = shared
+            .iter()
+            .filter_map(|(slot, sampler)| {
+                sampler
+                    .filter(|sampler| *sampler != selected)
+                    .map(|_| *slot)
+            })
+            .collect::<Vec<_>>();
+        if !divergent.is_empty() {
+            self.diagnostics.push(format!(
+                "material '{material_name}': extension texture samplers differ across the shared \
+                 specular/transmission/thickness/anisotropy GPU sampler binding; using the \
+                 {selected_slot} sampler for {}",
+                divergent.join(", ")
+            ));
         }
     }
 
@@ -604,9 +883,7 @@ impl<'a> Builder<'a> {
         let document = self.document;
         let buffers = self.buffers;
         let skins: Vec<gltf::Skin<'a>> = document.skins().collect();
-        if skins.is_empty() {
-            return;
-        }
+        let animated_nodes = self.animation_target_nodes();
 
         // Collect every joint node across all skins with its inverse-bind
         // matrix (first skin that references a joint wins).
@@ -625,23 +902,36 @@ impl<'a> Builder<'a> {
                 ibm_by_node.entry(joint).or_insert(ibm);
             }
         }
-        if joint_set.is_empty() {
+        let mut skeleton_nodes: HashSet<usize> = joint_set
+            .iter()
+            .copied()
+            .chain(animated_nodes.iter().copied())
+            .collect();
+        let seeds: Vec<usize> = skeleton_nodes.iter().copied().collect();
+        for seed in seeds {
+            let mut current = self.node_parent.get(&seed).copied();
+            while let Some(parent) = current {
+                skeleton_nodes.insert(parent);
+                current = self.node_parent.get(&parent).copied();
+            }
+        }
+        if skeleton_nodes.is_empty() {
             return;
         }
 
         // Assign bone indices in scene DFS order so parents precede children,
-        // then append any joints that are not reachable from a scene.
+        // then append any skeleton nodes that are not reachable from a scene.
         let mut skeleton = ModelSkeleton::default();
         let order = self.scene_order.clone();
         for node_idx in order {
-            if joint_set.contains(&node_idx) {
+            if skeleton_nodes.contains(&node_idx) {
                 self.push_bone(node_idx, &mut skeleton, &ibm_by_node);
             }
         }
-        for skin in &skins {
-            for joint in skin.joints() {
-                self.push_bone(joint.index(), &mut skeleton, &ibm_by_node);
-            }
+        let mut remaining: Vec<usize> = skeleton_nodes.into_iter().collect();
+        remaining.sort_by_key(|node_idx| (self.node_depth(*node_idx), *node_idx));
+        for node_idx in remaining {
+            self.push_bone(node_idx, &mut skeleton, &ibm_by_node);
         }
         self.doc.skeleton = Some(skeleton);
     }
@@ -672,6 +962,14 @@ impl<'a> Builder<'a> {
                 .copied()
                 .unwrap_or(Mat4::IDENTITY),
         );
+        skeleton.model_node_indices.push(None);
+        skeleton
+            .model_node_import_scales
+            .push(if self.node_parent.contains_key(&node_idx) {
+                1.0
+            } else {
+                self.settings.scale
+            });
     }
 
     fn nearest_bone_parent(&self, node_idx: usize) -> i16 {
@@ -683,6 +981,60 @@ impl<'a> Builder<'a> {
             current = self.node_parent.get(&parent).copied();
         }
         -1
+    }
+
+    fn node_depth(&self, node_idx: usize) -> usize {
+        let mut depth = 0;
+        let mut current = self.node_parent.get(&node_idx).copied();
+        while let Some(parent) = current {
+            depth += 1;
+            if depth > self.node_parent.len() {
+                break;
+            }
+            current = self.node_parent.get(&parent).copied();
+        }
+        depth
+    }
+
+    fn animation_target_nodes(&self) -> HashSet<usize> {
+        if !self.settings.import_animations {
+            return HashSet::new();
+        }
+
+        let mut animated_nodes = HashSet::new();
+        for animation in self.document.animations() {
+            for channel in animation.channels() {
+                let property = channel.target().property();
+                if matches!(
+                    property,
+                    Property::Translation | Property::Rotation | Property::Scale
+                ) || (self.settings.import_morphs && property == Property::MorphTargetWeights)
+                {
+                    animated_nodes.insert(channel.target().node().index());
+                }
+            }
+        }
+        animated_nodes
+    }
+
+    fn bind_skeleton_nodes(&mut self) {
+        let Some(skeleton) = self.doc.skeleton.as_mut() else {
+            return;
+        };
+        skeleton
+            .model_node_indices
+            .resize(skeleton.bone_names.len(), None);
+        skeleton
+            .model_node_import_scales
+            .resize(skeleton.bone_names.len(), 1.0);
+        for (&source_node, &bone) in &self.bone_index {
+            let Some(&model_node) = self.node_index.get(&source_node) else {
+                continue;
+            };
+            if let Some(slot) = skeleton.model_node_indices.get_mut(bone as usize) {
+                *slot = Some(model_node);
+            }
+        }
     }
 
     // -- Nodes -----------------------------------------------------------
@@ -1079,9 +1431,20 @@ impl<'a> Builder<'a> {
             let mut morph_tracks: Vec<ModelMorphTrack> = Vec::new();
             for accum in &morph_accums {
                 let names = self.morph_names_for_node(accum.node_idx);
-                finalize_morph_tracks(accum, &names, sample_rate, cubic_mode, &mut morph_tracks);
+                finalize_morph_tracks(
+                    accum,
+                    &names,
+                    self.bone_index.get(&accum.node_idx).copied(),
+                    sample_rate,
+                    cubic_mode,
+                    &mut morph_tracks,
+                );
             }
-            morph_tracks.sort_by(|a, b| a.target_name.cmp(&b.target_name));
+            morph_tracks.sort_by(|a, b| {
+                a.target_name
+                    .cmp(&b.target_name)
+                    .then_with(|| a.target_bone_index.cmp(&b.target_bone_index))
+            });
 
             if bone_tracks.is_empty() && morph_tracks.is_empty() {
                 continue;
@@ -1357,6 +1720,7 @@ fn finalize_bone_track(
 fn finalize_morph_tracks(
     accum: &MorphAccum,
     names: &[String],
+    target_bone_index: Option<u16>,
     rate: f32,
     mode: CubicSplineMode,
     out: &mut Vec<ModelMorphTrack>,
@@ -1419,6 +1783,7 @@ fn finalize_morph_tracks(
         };
         out.push(ModelMorphTrack {
             target_name: name,
+            target_bone_index,
             weights,
             interpolation,
         });
@@ -1748,6 +2113,35 @@ fn json_vec3(value: &Value, key: &str, default: [f32; 3]) -> [f32; 3] {
             ]
         })
         .unwrap_or(default)
+}
+
+fn json_vec2(value: &Value, key: &str, default: [f32; 2]) -> [f32; 2] {
+    value
+        .get(key)
+        .and_then(Value::as_array)
+        .filter(|values| values.len() >= 2)
+        .map(|values| {
+            [
+                values[0].as_f64().unwrap_or(default[0] as f64) as f32,
+                values[1].as_f64().unwrap_or(default[1] as f64) as f32,
+            ]
+        })
+        .unwrap_or(default)
+}
+
+fn parse_raw_texture_transform(value: &Value) -> MaterialUvTransform {
+    (
+        json_vec2(value, "offset", [0.0, 0.0]),
+        json_f32(value, "rotation", 0.0),
+        json_vec2(value, "scale", [1.0, 1.0]),
+    )
+}
+
+fn raw_texture_info_transform(texture_info: &Value) -> Option<MaterialUvTransform> {
+    texture_info
+        .get("extensions")?
+        .get("KHR_texture_transform")
+        .map(parse_raw_texture_transform)
 }
 
 fn json_texture_index(value: &Value, key: &str) -> Option<usize> {
@@ -2142,6 +2536,205 @@ mod tests {
     }
 
     #[test]
+    fn texture_transform_falls_back_to_normal_without_a_base_texture() {
+        let doc = document(
+            r#"{
+                "asset": {"version": "2.0"},
+                "extensionsUsed": ["KHR_texture_transform"],
+                "images": [{"uri": "normal.png"}, {"uri": "occlusion.png"}],
+                "textures": [{"source": 0}, {"source": 1}],
+                "materials": [{
+                    "name": "Fallback",
+                    "normalTexture": {
+                        "index": 0,
+                        "extensions": {"KHR_texture_transform": {
+                            "offset": [0.2, 0.3], "rotation": 0.5, "scale": [2.0, 3.0]
+                        }}
+                    },
+                    "occlusionTexture": {
+                        "index": 1,
+                        "extensions": {"KHR_texture_transform": {"scale": [4.0, 5.0]}}
+                    }
+                }]
+            }"#,
+        );
+        let settings = resolved(ModelImportSettings::default());
+        let images = vec![embedded_image(), embedded_image()];
+        let model = build_document(&doc, &[], &images, &settings);
+
+        let material = &model.materials[0];
+        assert_eq!(material.tiling, [2.0, 3.0]);
+        assert_eq!(material.offset, [0.2, 0.3]);
+        assert_eq!(material.ext.uv_rotation, Some(0.5));
+        assert!(model.diagnostics.iter().any(|line| {
+            line.contains("occlusion")
+                && line.contains("normal slot selected because no base-color texture is authored")
+        }));
+    }
+
+    #[test]
+    fn explicit_identity_base_texture_blocks_core_transform_fallback() {
+        let doc = document(
+            r#"{
+                "asset": {"version": "2.0"},
+                "extensionsUsed": ["KHR_texture_transform"],
+                "images": [{"uri": "base.png"}, {"uri": "normal.png"}],
+                "textures": [{"source": 0}, {"source": 1}],
+                "materials": [{
+                    "name": "IdentityBase",
+                    "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}},
+                    "normalTexture": {
+                        "index": 1,
+                        "extensions": {"KHR_texture_transform": {"scale": [3.0, 3.0]}}
+                    }
+                }]
+            }"#,
+        );
+        let settings = resolved(ModelImportSettings::default());
+        let images = vec![embedded_image(), embedded_image()];
+        let model = build_document(&doc, &[], &images, &settings);
+
+        assert_eq!(model.materials[0].tiling, [1.0, 1.0]);
+        assert_eq!(model.materials[0].offset, [0.0, 0.0]);
+        assert!(model.diagnostics.iter().any(|line| {
+            line.contains("normal") && line.contains("differs from the base-color slot")
+        }));
+    }
+
+    #[test]
+    fn first_authored_identity_core_texture_blocks_later_transform_fallback() {
+        let doc = document(
+            r#"{
+                "asset": {"version": "2.0"},
+                "extensionsUsed": ["KHR_texture_transform"],
+                "images": [{"uri": "normal.png"}, {"uri": "mr.png"}],
+                "textures": [{"source": 0}, {"source": 1}],
+                "materials": [{
+                    "name": "IdentityNormal",
+                    "normalTexture": {"index": 0},
+                    "pbrMetallicRoughness": {
+                        "metallicRoughnessTexture": {
+                            "index": 1,
+                            "extensions": {"KHR_texture_transform": {"scale": [4.0, 4.0]}}
+                        }
+                    }
+                }]
+            }"#,
+        );
+        let settings = resolved(ModelImportSettings::default());
+        let images = vec![embedded_image(), embedded_image()];
+        let model = build_document(&doc, &[], &images, &settings);
+
+        assert_eq!(model.materials[0].tiling, [1.0, 1.0]);
+        assert!(model.diagnostics.iter().any(|line| {
+            line.contains("metallic_roughness")
+                && line.contains("normal slot selected because no base-color texture is authored")
+        }));
+    }
+
+    #[test]
+    fn distinct_specular_sources_warn_while_one_combined_source_does_not() {
+        let distinct = document(
+            r#"{
+                "asset": {"version": "2.0"},
+                "extensionsUsed": ["KHR_materials_specular"],
+                "images": [{"uri": "factor.png"}, {"uri": "color.png"}],
+                "textures": [{"source": 0}, {"source": 1}],
+                "materials": [{
+                    "name": "Distinct",
+                    "extensions": {"KHR_materials_specular": {
+                        "specularTexture": {"index": 0},
+                        "specularColorTexture": {"index": 1}
+                    }}
+                }]
+            }"#,
+        );
+        let settings = resolved(ModelImportSettings::default());
+        let distinct_model = build_document(
+            &distinct,
+            &[],
+            &[embedded_image(), embedded_image()],
+            &settings,
+        );
+        assert!(distinct_model.diagnostics.iter().any(|line| {
+            line.contains("Distinct")
+                && line.contains("distinct source textures")
+                && line.contains("ignores the factor map's alpha")
+        }));
+
+        let combined = document(
+            r#"{
+                "asset": {"version": "2.0"},
+                "extensionsUsed": ["KHR_materials_specular"],
+                "images": [{"uri": "combined.png"}],
+                "textures": [{"source": 0}],
+                "materials": [{
+                    "name": "Combined",
+                    "extensions": {"KHR_materials_specular": {
+                        "specularTexture": {"index": 0},
+                        "specularColorTexture": {"index": 0}
+                    }}
+                }]
+            }"#,
+        );
+        let combined_model = build_document(&combined, &[], &[embedded_image()], &settings);
+        let ext = &combined_model.materials[0].ext;
+        assert_eq!(ext.specular_texture, ext.specular_color_texture);
+        assert_eq!(combined_model.textures[0].color_space, ColorSpace::Srgb);
+        assert!(!combined_model.diagnostics.iter().any(|line| {
+            line.contains("Combined")
+                && (line.contains("distinct source textures")
+                    || line.contains("both linear and sRGB"))
+        }));
+    }
+
+    #[test]
+    fn raw_extension_texture_transform_reports_shared_transform_limit() {
+        let doc = document(
+            r#"{
+                "asset": {"version": "2.0"},
+                "extensionsUsed": [
+                    "KHR_materials_clearcoat",
+                    "KHR_materials_transmission",
+                    "KHR_texture_transform"
+                ],
+                "images": [{"uri": "coat.png"}, {"uri": "transmission.png"}],
+                "textures": [{"source": 0}, {"source": 1}],
+                "materials": [{
+                    "name": "CoatTransform",
+                    "extensions": {
+                        "KHR_materials_clearcoat": {
+                            "clearcoatFactor": 1.0,
+                            "clearcoatTexture": {
+                                "index": 0,
+                                "extensions": {"KHR_texture_transform": {"scale": [2.0, 2.0]}}
+                            }
+                        },
+                        "KHR_materials_transmission": {
+                            "transmissionFactor": 1.0,
+                            "transmissionTexture": {
+                                "index": 1,
+                                "extensions": {"KHR_texture_transform": {"offset": [0.2, 0.3]}}
+                            }
+                        }
+                    }
+                }]
+            }"#,
+        );
+        let settings = resolved(ModelImportSettings::default());
+        let model = build_document(&doc, &[], &[embedded_image(), embedded_image()], &settings);
+
+        assert!(model.diagnostics.iter().any(|line| {
+            line.contains("KHR_materials_clearcoat.clearcoatTexture")
+                && line.contains("cannot be transformed independently")
+        }));
+        assert!(model.diagnostics.iter().any(|line| {
+            line.contains("KHR_materials_transmission.transmissionTexture")
+                && line.contains("cannot be transformed independently")
+        }));
+    }
+
+    #[test]
     fn raw_json_material_extensions_are_parsed() {
         let doc = document(
             r#"{
@@ -2171,6 +2764,143 @@ mod tests {
         assert_eq!(ext.sheen_roughness, Some(0.5));
         assert_eq!(ext.anisotropy_strength, Some(0.4));
         assert_eq!(ext.anisotropy_rotation, Some(1.2));
+    }
+
+    #[test]
+    fn clearcoat_and_sheen_texture_samplers_are_preserved_per_slot() {
+        let doc = document(
+            r#"{
+                "asset": {"version": "2.0"},
+                "extensionsUsed": ["KHR_materials_clearcoat", "KHR_materials_sheen"],
+                "images": [
+                    {"uri": "cc.png"}, {"uri": "ccr.png"}, {"uri": "ccn.png"},
+                    {"uri": "sheen.png"}, {"uri": "sheen-r.png"}
+                ],
+                "samplers": [
+                    {"wrapS": 33071, "wrapT": 10497, "magFilter": 9728, "minFilter": 9984},
+                    {"wrapS": 33648, "wrapT": 33071, "magFilter": 9729, "minFilter": 9987},
+                    {"wrapS": 10497, "wrapT": 33648, "magFilter": 9728, "minFilter": 9986},
+                    {"wrapS": 33071, "wrapT": 33071, "magFilter": 9729, "minFilter": 9985},
+                    {"wrapS": 33648, "wrapT": 10497, "magFilter": 9728, "minFilter": 9987}
+                ],
+                "textures": [
+                    {"source": 0, "sampler": 0}, {"source": 1, "sampler": 1},
+                    {"source": 2, "sampler": 2}, {"source": 3, "sampler": 3},
+                    {"source": 4, "sampler": 4}
+                ],
+                "materials": [{
+                    "name": "Layered",
+                    "extensions": {
+                        "KHR_materials_clearcoat": {
+                            "clearcoatFactor": 1.0,
+                            "clearcoatTexture": {"index": 0},
+                            "clearcoatRoughnessTexture": {"index": 1},
+                            "clearcoatNormalTexture": {"index": 2}
+                        },
+                        "KHR_materials_sheen": {
+                            "sheenColorFactor": [1.0, 1.0, 1.0],
+                            "sheenColorTexture": {"index": 3},
+                            "sheenRoughnessTexture": {"index": 4}
+                        }
+                    }
+                }]
+            }"#,
+        );
+        let settings = resolved(ModelImportSettings::default());
+        let images = (0..5).map(|_| embedded_image()).collect::<Vec<_>>();
+        let model = build_document(&doc, &[], &images, &settings);
+
+        let samplers = &model.materials[0].ext.samplers;
+        let clearcoat = samplers.clearcoat.expect("clearcoat sampler");
+        assert_eq!(clearcoat.wrap_u, SamplerWrap::Clamp);
+        assert_eq!(clearcoat.wrap_v, SamplerWrap::Repeat);
+        assert_eq!(clearcoat.mag, SamplerFilter::Nearest);
+        assert_eq!(clearcoat.min, SamplerFilter::Nearest);
+        assert_eq!(clearcoat.mip, SamplerFilter::Nearest);
+
+        let clearcoat_roughness = samplers
+            .clearcoat_roughness
+            .expect("clearcoat roughness sampler");
+        assert_eq!(clearcoat_roughness.wrap_u, SamplerWrap::Mirror);
+        assert_eq!(clearcoat_roughness.wrap_v, SamplerWrap::Clamp);
+        assert_eq!(clearcoat_roughness.mag, SamplerFilter::Linear);
+        assert_eq!(clearcoat_roughness.mip, SamplerFilter::Linear);
+
+        let clearcoat_normal = samplers.clearcoat_normal.expect("clearcoat normal sampler");
+        assert_eq!(clearcoat_normal.wrap_v, SamplerWrap::Mirror);
+        assert_eq!(clearcoat_normal.mag, SamplerFilter::Nearest);
+        assert_eq!(clearcoat_normal.min, SamplerFilter::Nearest);
+        assert_eq!(clearcoat_normal.mip, SamplerFilter::Linear);
+
+        let sheen_color = samplers.sheen_color.expect("sheen color sampler");
+        assert_eq!(sheen_color.wrap_u, SamplerWrap::Clamp);
+        assert_eq!(sheen_color.wrap_v, SamplerWrap::Clamp);
+        assert_eq!(sheen_color.mip, SamplerFilter::Nearest);
+
+        let sheen_roughness = samplers.sheen_roughness.expect("sheen roughness sampler");
+        assert_eq!(sheen_roughness.wrap_u, SamplerWrap::Mirror);
+        assert_eq!(sheen_roughness.wrap_v, SamplerWrap::Repeat);
+        assert_eq!(sheen_roughness.mag, SamplerFilter::Nearest);
+        assert_eq!(sheen_roughness.mip, SamplerFilter::Linear);
+    }
+
+    #[test]
+    fn shared_extension_sampler_divergence_is_diagnosed_and_anisotropy_texture_survives_zero_strength(
+    ) {
+        let doc = document(
+            r#"{
+                "asset": {"version": "2.0"},
+                "extensionsUsed": ["KHR_materials_transmission", "KHR_materials_anisotropy"],
+                "images": [{"uri": "transmission.png"}, {"uri": "anisotropy.png"}],
+                "samplers": [
+                    {"wrapS": 33071, "wrapT": 33071},
+                    {"wrapS": 33648, "wrapT": 33648}
+                ],
+                "textures": [
+                    {"source": 0, "sampler": 0},
+                    {"source": 1, "sampler": 1}
+                ],
+                "materials": [{
+                    "name": "SharedSampler",
+                    "extensions": {
+                        "KHR_materials_transmission": {
+                            "transmissionFactor": 0.5,
+                            "transmissionTexture": {"index": 0}
+                        },
+                        "KHR_materials_anisotropy": {
+                            "anisotropyStrength": 0.0,
+                            "anisotropyTexture": {"index": 1}
+                        }
+                    }
+                }]
+            }"#,
+        );
+        let settings = resolved(ModelImportSettings::default());
+        let images = vec![embedded_image(), embedded_image()];
+        let model = build_document(&doc, &[], &images, &settings);
+
+        let ext = &model.materials[0].ext;
+        assert_eq!(ext.anisotropy_strength, Some(0.0));
+        assert!(ext.anisotropy_texture.is_some());
+        assert_eq!(
+            ext.samplers
+                .transmission
+                .expect("transmission sampler")
+                .wrap_u,
+            SamplerWrap::Clamp
+        );
+        assert_eq!(
+            ext.samplers.anisotropy.expect("anisotropy sampler").wrap_u,
+            SamplerWrap::Mirror
+        );
+        assert!(
+            model.diagnostics.iter().any(|line| {
+                line.contains("SharedSampler")
+                    && line.contains("shared specular/transmission/thickness/anisotropy")
+            }),
+            "expected a shared-sampler diagnostic, got: {:?}",
+            model.diagnostics
+        );
     }
 
     #[test]

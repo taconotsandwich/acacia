@@ -4,9 +4,10 @@ use acacia_ecs::Phase;
 use crate::runtime_plugin::AnimationRuntimePlugin;
 use crate::socket::SocketAttachmentCache;
 use crate::systems::{
-    animation_evaluate, animation_transform_propagate, collect_socket_attachment_sources,
-    root_motion_apply, sync_morph_targets_to_render, sync_skinned_mesh_renderers,
-    update_socket_attachments,
+    animation_evaluate, animation_transform_propagate, apply_transform_animation_targets,
+    collect_animation_controller_outputs, collect_socket_attachment_sources, root_motion_apply,
+    sync_morph_targets_to_render, sync_skinned_mesh_renderers, update_socket_attachments,
+    AnimationControllerOutputCache,
 };
 
 pub struct AnimationPlugin;
@@ -17,11 +18,28 @@ impl Plugin for AnimationPlugin {
         if app.world.get_resource::<SocketAttachmentCache>().is_none() {
             app.add_resource(SocketAttachmentCache::default());
         }
+        if app
+            .world
+            .get_resource::<AnimationControllerOutputCache>()
+            .is_none()
+        {
+            app.add_resource(AnimationControllerOutputCache::default());
+        }
 
         // Scripts write animator parameters through LateUpdate; animation then
         // resolves final poses and render-visible transforms in PreRender.
         app.schedule
             .add_system_to_set(Phase::PreRender, "AnimEvaluate", animation_evaluate);
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "AnimationControllerOutputs",
+            collect_animation_controller_outputs,
+        );
+        app.schedule.add_system_to_set(
+            Phase::PreRender,
+            "AnimationTransformTargets",
+            apply_transform_animation_targets,
+        );
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "AnimationSkinningToRender",
@@ -58,6 +76,31 @@ impl Plugin for AnimationPlugin {
         // System ordering.
         app.schedule
             .configure_set_order(Phase::PreRender, "AnimEvaluate", "RootMotionApply");
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "AnimEvaluate",
+            "AnimationControllerOutputs",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "AnimationControllerOutputs",
+            "AnimationTransformTargets",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "AnimationTransformTargets",
+            "RootMotionApply",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "AnimationTransformTargets",
+            "AnimationSkinningToRender",
+        );
+        app.schedule.configure_set_order(
+            Phase::PreRender,
+            "AnimationTransformTargets",
+            "AnimationMorphTargetsToRender",
+        );
         app.schedule.configure_set_order(
             Phase::PreRender,
             "AnimationSkinningToRender",

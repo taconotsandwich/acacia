@@ -121,18 +121,18 @@ fn obj_mtl_and_sidecar_edits_trigger_reimport() {
 fn importer_versions_are_bumped_and_participate_in_fingerprint() {
     assert_eq!(
         FbxImporter.version(),
-        "3",
-        "FBX version bumped at the node dimension-key fix"
+        "6",
+        "FBX version bumped for combined-specular source handling"
     );
     assert_eq!(
         GltfImporter.version(),
-        "3",
-        "glTF version bumped at the node dimension-key fix"
+        "6",
+        "glTF version bumped for shared UV and combined-specular handling"
     );
     assert_eq!(
         ObjImporter.version(),
-        "2",
-        "OBJ version bumped at the node dimension-key fix"
+        "4",
+        "OBJ version bumped with the shared combined-specular frontend"
     );
 
     // Two fingerprints over the same source differ only by importer version,

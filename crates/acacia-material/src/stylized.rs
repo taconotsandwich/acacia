@@ -134,6 +134,7 @@ impl Material for StylizedMaterial {
                 self.outline_color[3],
             ],
         )
+        .with_texture_bindings(texture_bindings)
     }
 
     fn create_gpu_bind_group_with_textures(

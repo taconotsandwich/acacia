@@ -5,7 +5,7 @@ use acacia_core::{AssetId, ComponentTypeId};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
-use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef};
+use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef, TransformAnimationTarget3D};
 use crate::graph::node::CompiledAnimationGraph;
 use crate::graph::parameter::ParameterLayout;
 use crate::morph::{MorphTargetData, MorphTargetRef, MorphWeights};
@@ -20,6 +20,7 @@ pub fn register_animation_node_descriptors(registry: &mut NodeComponentRegistry)
     register_animator3d_descriptor(registry);
     register_pose_output_descriptor(registry);
     register_skinning_data_descriptor(registry);
+    register_transform_animation_target_3d_descriptor(registry);
 }
 
 pub fn register_skeleton_ref_descriptor(registry: &mut NodeComponentRegistry) {
@@ -327,6 +328,62 @@ pub fn register_skinning_data_descriptor(registry: &mut NodeComponentRegistry) {
     ));
 }
 
+pub fn register_transform_animation_target_3d_descriptor(registry: &mut NodeComponentRegistry) {
+    let schema_name: &'static str = "TransformAnimationTarget3D";
+    let type_id = ComponentTypeId::of::<TransformAnimationTarget3D>();
+
+    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
+        let component = world.get_component::<TransformAnimationTarget3D>(entity)?;
+        let mut table = toml::map::Map::new();
+        table.insert(
+            "BoneIndex".to_string(),
+            toml::Value::Integer(component.bone_index as i64),
+        );
+        table.insert(
+            "ImportScale".to_string(),
+            toml::Value::Float(component.import_scale as f64),
+        );
+        Some(toml::Value::Table(table))
+    });
+
+    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
+        let table = table_value(schema_name, value)?;
+        let bone_index = integer_field(schema_name, table, "BoneIndex", 0, u16::MAX as i64)? as u16;
+        let import_scale = f32_field(schema_name, table, "ImportScale", 1.0)?;
+        world.add_component(
+            entity,
+            TransformAnimationTarget3D {
+                bone_index,
+                import_scale,
+            },
+        );
+        Ok(())
+    });
+
+    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+        schema_name,
+        animation_descriptor(
+            "TransformAnimationTarget3D",
+            "Transform Animation Target 3D",
+            desc::ComponentClassification::hidden_serializable(),
+            vec![
+                field("BoneIndex", "Bone Index", desc::FieldType::U32),
+                field("ImportScale", "Import Scale", desc::FieldType::F32),
+            ],
+        ),
+        type_id,
+        serialize_fn,
+        deserialize_fn,
+        Some(Arc::new(|| {
+            let mut table = toml::map::Map::new();
+            table.insert("BoneIndex".to_string(), toml::Value::Integer(0));
+            table.insert("ImportScale".to_string(), toml::Value::Float(1.0));
+            toml::Value::Table(table)
+        })),
+        Vec::new(),
+    ));
+}
+
 fn animation_descriptor(
     name: &'static str,
     display_name: &'static str,
@@ -339,8 +396,7 @@ fn animation_descriptor(
         display_name,
         desc::ComponentCategory::Animation,
         classification,
-        // The 3D skeletal-animation rig (Animator3D, skeleton/skin/morph refs,
-        // pose output) lives on a 3D skinned-mesh node.
+        // These components drive or consume 3D transforms and render data.
         desc::ComponentDimension::Requires3D,
     );
     descriptor.fields = fields;
@@ -505,6 +561,7 @@ mod tests {
         world.register_component::<Animator3D>("Animator3D");
         world.register_component::<PoseOutput>("PoseOutput");
         world.register_component::<SkinningData>("SkinningData");
+        world.register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");
 
         let mut registry = NodeComponentRegistry::new();
         register_animation_node_descriptors(&mut registry);
@@ -544,6 +601,13 @@ mod tests {
         let skinning_descriptor = registry.get_by_name("SkinningData").unwrap();
         (skinning_descriptor.deserialize_fn)(&mut world, entity, &bone_count_table(3)).unwrap();
 
+        let target_descriptor = registry.get_by_name("TransformAnimationTarget3D").unwrap();
+        let mut target_table = toml::map::Map::new();
+        target_table.insert("BoneIndex".to_string(), toml::Value::Integer(2));
+        target_table.insert("ImportScale".to_string(), toml::Value::Float(3.0));
+        (target_descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(target_table))
+            .unwrap();
+
         assert_eq!(
             world
                 .get_component::<SkeletonRef>(entity)
@@ -576,6 +640,20 @@ mod tests {
                 .matrices
                 .len(),
             3
+        );
+        assert_eq!(
+            world
+                .get_component::<TransformAnimationTarget3D>(entity)
+                .unwrap()
+                .bone_index,
+            2
+        );
+        assert_eq!(
+            world
+                .get_component::<TransformAnimationTarget3D>(entity)
+                .unwrap()
+                .import_scale,
+            3.0
         );
     }
 }

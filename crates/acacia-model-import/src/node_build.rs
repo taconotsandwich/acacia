@@ -42,12 +42,13 @@ pub(crate) fn build_node_file(
             .nodes
             .iter()
             .all(|node| matches!(node.attachment, NodeAttachment::None))
+        && animation_binding.is_none()
     {
         return Ok(None);
     }
 
     let root_id = stable_node_uuid(asset_id, "root");
-    let mut nodes = vec![NodeData {
+    let mut root = NodeData {
         id: root_id,
         name: source_name.to_string(),
         order: 0,
@@ -62,7 +63,28 @@ pub(crate) fn build_node_file(
         refs: Default::default(),
         instance: None,
         overrides: None,
-    }];
+    };
+    if let Some(animation) = animation_binding {
+        add_animation_controller_components(&mut root.components, animation)?;
+    }
+    let mut nodes = vec![root];
+
+    let animation_targets: HashMap<usize, (u16, f32)> = doc
+        .skeleton
+        .as_ref()
+        .into_iter()
+        .flat_map(|skeleton| skeleton.model_node_indices.iter().enumerate())
+        .filter_map(|(bone, node)| {
+            let bone = u16::try_from(bone).ok()?;
+            let import_scale = doc
+                .skeleton
+                .as_ref()
+                .and_then(|skeleton| skeleton.model_node_import_scales.get(bone as usize))
+                .copied()
+                .unwrap_or(1.0);
+            node.map(|node| (node, (bone, import_scale)))
+        })
+        .collect();
 
     for (order, model) in doc.nodes.iter().enumerate() {
         let parent = model
@@ -105,6 +127,9 @@ pub(crate) fn build_node_file(
             NodeAttachment::Camera(camera) => add_camera_component(&mut node.components, camera)?,
             NodeAttachment::Light(light) => add_light_component(&mut node.components, light)?,
             NodeAttachment::None => {}
+        }
+        if let Some(&(bone_index, import_scale)) = animation_targets.get(&order) {
+            add_transform_animation_target(&mut node.components, bone_index, import_scale)?;
         }
         nodes.push(node);
     }
@@ -190,7 +215,7 @@ fn add_render_components(
     components.insert(renderer_component, renderer_payload);
 
     if let (Some(skin_id), Some(animation)) = (skin_id, animation_binding) {
-        add_animation_components(components, skin_id, animation)?;
+        add_skin_animation_components(components, skin_id, animation)?;
     }
     if let Some(morph_id) = morph_id {
         let (morph_component, morph_payload) = stable_component_payload(
@@ -303,9 +328,8 @@ fn vec3_value(value: [f32; 3]) -> toml::Value {
     ])
 }
 
-fn add_animation_components(
+fn add_animation_controller_components(
     components: &mut toml::Table,
-    skin_id: AssetId,
     animation: AnimationNodeBinding,
 ) -> Result<(), AssetRegistryError> {
     let (skeleton_component, skeleton_payload) = stable_component_payload(
@@ -342,6 +366,25 @@ fn add_animation_components(
     )?;
     components.insert(skinning_component, skinning_payload);
 
+    let (weights_component, weights_payload) =
+        stable_component_payload("acacia.animation.MorphWeights", &[])?;
+    components.insert(weights_component, weights_payload);
+
+    Ok(())
+}
+
+fn add_skin_animation_components(
+    components: &mut toml::Table,
+    skin_id: AssetId,
+    animation: AnimationNodeBinding,
+) -> Result<(), AssetRegistryError> {
+    let bone_count = toml::Value::Integer(animation.bone_count as i64);
+    let (skinning_component, skinning_payload) = stable_component_payload(
+        "acacia.animation.SkinningData",
+        &[("BoneCount", bone_count)],
+    )?;
+    components.insert(skinning_component, skinning_payload);
+
     let (skin_ref_component, skin_ref_payload) = stable_component_payload(
         "acacia.animation.SkinRef",
         &[("Skin", toml::Value::String(skin_id.to_string()))],
@@ -351,6 +394,22 @@ fn add_animation_components(
     let (skinned_renderer_component, skinned_renderer_payload) =
         stable_component_payload("acacia.render3d.SkinnedMeshRenderer", &[])?;
     components.insert(skinned_renderer_component, skinned_renderer_payload);
+    Ok(())
+}
+
+fn add_transform_animation_target(
+    components: &mut toml::Table,
+    bone_index: u16,
+    import_scale: f32,
+) -> Result<(), AssetRegistryError> {
+    let (component, payload) = stable_component_payload(
+        "acacia.animation.TransformAnimationTarget3D",
+        &[
+            ("BoneIndex", toml::Value::Integer(bone_index as i64)),
+            ("ImportScale", toml::Value::Float(import_scale as f64)),
+        ],
+    )?;
+    components.insert(component, payload);
     Ok(())
 }
 

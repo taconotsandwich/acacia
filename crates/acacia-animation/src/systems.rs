@@ -13,17 +13,19 @@ use acacia_mesh::{Mesh, VertexFormat};
 use acacia_render::{
     MeshFilter, MeshVertexOverrideStore, SkinInfluence as RenderSkinInfluence, SkinnedMeshRenderer,
 };
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 
 use crate::clip::AnimationClip3D;
-use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef, SocketAttachment};
+use crate::components::{
+    Animator3D, PoseOutput, SkeletonRef, SkinRef, SocketAttachment, TransformAnimationTarget3D,
+};
 use crate::graph::eval::{
     evaluate_detailed_with_instance, ActiveMontageSample, EvalContext, PhysicsWorld3D,
     SampledClipRange,
 };
 use crate::graph::node::CompiledAnimationGraph;
 use crate::montage::Montage;
-use crate::morph::{MorphTargetData, MorphTargetRef, MorphWeights};
+use crate::morph::{parse_scoped_morph_target_name, MorphTargetData, MorphTargetRef, MorphWeights};
 use crate::motion_matching::async_query::MotionMatchAsyncQueries;
 use crate::motion_matching::lod::MotionMatchLodConfig;
 use crate::pose::PoseArena;
@@ -55,7 +57,7 @@ pub struct AnimationEvalTargets<'a> {
 
 type AnimationEvaluateItem<'a> = (
     Entity,
-    &'a SkeletonRef,
+    &'a mut SkeletonRef,
     &'a mut Animator3D,
     &'a mut PoseOutput,
     &'a mut SkinningData,
@@ -63,6 +65,37 @@ type AnimationEvaluateItem<'a> = (
     Option<&'a GlobalTransform3D>,
     Option<&'a mut RootMotionDelta>,
 );
+
+type AnimationControllerItem<'a> = (
+    Entity,
+    &'a SkeletonRef,
+    &'a Animator3D,
+    &'a PoseOutput,
+    Option<&'a MorphWeights>,
+    Option<&'a SkinningData>,
+);
+type MorphAnimationConsumerItem<'a> = (Entity, &'a mut MorphWeights, &'a MorphTargetRef);
+type SkinningAnimationConsumerItem<'a> = (Entity, &'a mut SkinningData, &'a SkinRef);
+type AnimationParentItem<'a> = (Entity, &'a Parent);
+type AnimationTargetLookupItem<'a> = (Entity, &'a TransformAnimationTarget3D);
+type AnimationLocalTransformLookupItem<'a> = (Entity, &'a LocalTransform3D);
+type TransformAnimationTargetApplyItem<'a> = (
+    Entity,
+    &'a TransformAnimationTarget3D,
+    &'a mut LocalTransform3D,
+);
+
+#[derive(Default)]
+pub struct AnimationControllerOutputCache {
+    controllers: HashMap<Entity, AnimationControllerSnapshot>,
+    controller_boundaries: HashSet<Entity>,
+    unready_controller_boundaries: HashSet<Entity>,
+    parents: HashMap<Entity, Entity>,
+    targets: HashMap<Entity, TransformAnimationTarget3D>,
+    local_transforms: HashMap<Entity, LocalTransform3D>,
+}
+
+impl acacia_core::Resource for AnimationControllerOutputCache {}
 
 type RootMotionApplyItem<'a> = (
     Entity,
@@ -121,6 +154,14 @@ struct SocketSourceTransformSnapshot {
     global: Option<GlobalTransform3D>,
     parent: Option<Entity>,
     socket: Option<SocketAttachment>,
+}
+
+#[derive(Clone)]
+struct AnimationControllerSnapshot {
+    pose: Vec<BoneTransform>,
+    morph_weights: Option<Vec<(String, f32)>>,
+    skinning_matrices: Option<Vec<Mat4>>,
+    import_scale: f32,
 }
 
 // ---------------------------------------------------------------------------
@@ -514,8 +555,22 @@ pub fn animation_evaluate(
             continue;
         }
 
-        // Resolve the skeleton asset handle. Skip if not yet loaded.
+        let skeleton_id = skeleton_ref.skeleton.id();
+        if skeleton_ref.skeleton.get().is_none() && skeleton_id != AssetId::NIL {
+            if let Some(handle) = server.get_handle::<Skeleton>(skeleton_id) {
+                skeleton_ref.skeleton = handle;
+            } else if skeleton_ref.skeleton.state() == HandleState::NotLoaded
+                && server.has_catalog_entry(skeleton_id)
+            {
+                skeleton_ref.skeleton = server.load::<Skeleton>(skeleton_id);
+            }
+        }
+
         let Some(skeleton_arc) = skeleton_ref.skeleton.get() else {
+            skinning.matrices.clear();
+            if let Some(weights) = morph_weights {
+                weights.weights.clear();
+            }
             clear_root_motion(&mut root_motion);
             continue;
         };
@@ -523,6 +578,16 @@ pub fn animation_evaluate(
 
         let Some(graph) = resolve_graph_asset(&server, animator) else {
             write_rest_pose(skeleton, pose_output, skinning);
+            if animator.graph_instance.graph_id() != AssetId::NIL
+                && matches!(
+                    animator.graph_instance.graph.state(),
+                    HandleState::Missing | HandleState::Failed
+                )
+            {
+                if let Some(weights) = morph_weights {
+                    weights.weights.clear();
+                }
+            }
             clear_root_motion(&mut root_motion);
             continue;
         };
@@ -553,6 +618,262 @@ pub fn animation_evaluate(
     }
 }
 
+pub fn collect_animation_controller_outputs(
+    controllers: Query<AnimationControllerItem<'_>>,
+    parents: Query<AnimationParentItem<'_>>,
+    targets: Query<AnimationTargetLookupItem<'_>>,
+    local_transforms: Query<AnimationLocalTransformLookupItem<'_>>,
+    mut cache: ResMut<AnimationControllerOutputCache>,
+) {
+    cache.controllers.clear();
+    cache.controller_boundaries.clear();
+    cache.unready_controller_boundaries.clear();
+    cache.parents.clear();
+    cache.targets.clear();
+    cache.local_transforms.clear();
+    for (entity, parent) in parents.iter() {
+        cache.parents.insert(entity, parent.0);
+    }
+    for (entity, target) in targets.iter() {
+        cache.targets.insert(entity, *target);
+    }
+    for (entity, local) in local_transforms.iter() {
+        cache.local_transforms.insert(entity, *local);
+    }
+    for (entity, skeleton_ref, animator, pose, morph_weights, skinning) in controllers.iter() {
+        cache.controller_boundaries.insert(entity);
+        if !animator.enabled {
+            continue;
+        }
+        if skeleton_ref.skeleton.get().is_none() {
+            cache.unready_controller_boundaries.insert(entity);
+            continue;
+        }
+        cache.controllers.insert(
+            entity,
+            AnimationControllerSnapshot {
+                pose: pose.local_transforms.clone(),
+                morph_weights: morph_weights.map(|weights| weights.weights.clone()),
+                skinning_matrices: skinning.map(|data| data.matrices.clone()),
+                import_scale: 1.0,
+            },
+        );
+    }
+
+    let controller_import_scales: Vec<(Entity, f32)> = cache
+        .targets
+        .iter()
+        .filter(|(_, target)| (target.import_scale - 1.0).abs() > f32::EPSILON)
+        .filter_map(|(&entity, target)| {
+            nearest_animation_controller_entity(entity, &cache)
+                .map(|controller| (controller, target.import_scale))
+        })
+        .collect();
+    for (controller, import_scale) in controller_import_scales {
+        if let Some(snapshot) = cache.controllers.get_mut(&controller) {
+            snapshot.import_scale = import_scale;
+        }
+    }
+}
+
+pub fn apply_transform_animation_targets(
+    mut transforms: Query<TransformAnimationTargetApplyItem<'_>>,
+    mut morph_consumers: Query<MorphAnimationConsumerItem<'_>>,
+    mut skinning_consumers: Query<SkinningAnimationConsumerItem<'_>>,
+    cache: Res<AnimationControllerOutputCache>,
+) {
+    for (entity, target, local) in transforms.iter_mut() {
+        let Some(controller) = nearest_animation_controller(entity, &cache) else {
+            continue;
+        };
+        let Some(transform) = controller.pose.get(target.bone_index as usize) else {
+            continue;
+        };
+        local.position = transform.translation * target.import_scale;
+        local.rotation = transform.rotation;
+        local.scale = transform.scale * target.import_scale;
+    }
+
+    for (entity, weights, _morph_ref) in morph_consumers.iter_mut() {
+        let Some(controller) = nearest_animation_controller(entity, &cache) else {
+            if has_unready_animation_controller_boundary(entity, &cache) {
+                weights.weights.clear();
+            }
+            continue;
+        };
+        let Some(controller_weights) = controller.morph_weights.as_ref() else {
+            weights.weights.clear();
+            continue;
+        };
+        let target_bone = nearest_animation_target_bone(entity, &cache);
+        weights.weights = morph_weights_for_target(controller_weights, target_bone);
+    }
+
+    for (entity, data, _skin_ref) in skinning_consumers.iter_mut() {
+        let Some((controller_entity, controller)) =
+            nearest_animation_controller_entry(entity, &cache)
+        else {
+            if has_unready_animation_controller_boundary(entity, &cache) {
+                data.matrices.clear();
+            }
+            continue;
+        };
+        let Some(controller_matrices) = controller.skinning_matrices.as_ref() else {
+            data.matrices.clear();
+            continue;
+        };
+        let Some(mesh_model) =
+            controller_relative_model_matrix(entity, controller_entity, controller, &cache)
+        else {
+            data.matrices.clone_from(controller_matrices);
+            continue;
+        };
+        let determinant = mesh_model.determinant();
+        if !determinant.is_finite() || determinant.abs() <= f32::EPSILON {
+            data.matrices.clone_from(controller_matrices);
+            continue;
+        }
+        let import_conversion = Mat4::from_scale(Vec3::splat(controller.import_scale));
+        let mesh_rebase = mesh_model.inverse() * import_conversion;
+        data.matrices.clear();
+        data.matrices.extend(
+            controller_matrices
+                .iter()
+                .map(|matrix| mesh_rebase * *matrix),
+        );
+    }
+}
+
+fn controller_relative_model_matrix(
+    entity: Entity,
+    controller_entity: Entity,
+    controller: &AnimationControllerSnapshot,
+    cache: &AnimationControllerOutputCache,
+) -> Option<Mat4> {
+    let mut chain = Vec::new();
+    let mut current = entity;
+    let mut depth = 0usize;
+    while current != controller_entity {
+        chain.push(current);
+        current = *cache.parents.get(&current)?;
+        depth += 1;
+        if depth > cache.parents.len() {
+            return None;
+        }
+    }
+
+    let mut model = Mat4::IDENTITY;
+    for entity in chain.into_iter().rev() {
+        let local = if let Some(target) = cache.targets.get(&entity) {
+            let pose = controller.pose.get(target.bone_index as usize)?;
+            Mat4::from_scale_rotation_translation(
+                pose.scale * target.import_scale,
+                pose.rotation,
+                pose.translation * target.import_scale,
+            )
+        } else {
+            local_transform_to_mat4(*cache.local_transforms.get(&entity)?)
+        };
+        model *= local;
+    }
+    Some(model)
+}
+
+fn morph_weights_for_target(
+    controller_weights: &[(String, f32)],
+    target_bone: Option<u16>,
+) -> Vec<(String, f32)> {
+    controller_weights
+        .iter()
+        .filter_map(
+            |(name, weight)| match parse_scoped_morph_target_name(name) {
+                Some((bone, name)) if Some(bone) == target_bone => {
+                    Some((name.to_string(), *weight))
+                }
+                Some(_) => None,
+                None => Some((name.clone(), *weight)),
+            },
+        )
+        .collect()
+}
+
+fn nearest_animation_target_bone(
+    entity: Entity,
+    cache: &AnimationControllerOutputCache,
+) -> Option<u16> {
+    let mut current = Some(entity);
+    let mut depth = 0usize;
+    while let Some(candidate) = current {
+        if let Some(target) = cache.targets.get(&candidate) {
+            return Some(target.bone_index);
+        }
+        if cache.controller_boundaries.contains(&candidate) {
+            return None;
+        }
+        current = cache.parents.get(&candidate).copied();
+        depth += 1;
+        if depth > cache.parents.len() {
+            return None;
+        }
+    }
+    None
+}
+
+fn nearest_animation_controller<'a>(
+    entity: Entity,
+    cache: &'a AnimationControllerOutputCache,
+) -> Option<&'a AnimationControllerSnapshot> {
+    nearest_animation_controller_entry(entity, cache).map(|(_, controller)| controller)
+}
+
+fn nearest_animation_controller_entity(
+    entity: Entity,
+    cache: &AnimationControllerOutputCache,
+) -> Option<Entity> {
+    nearest_animation_controller_entry(entity, cache).map(|(entity, _)| entity)
+}
+
+fn nearest_animation_controller_entry<'a>(
+    entity: Entity,
+    cache: &'a AnimationControllerOutputCache,
+) -> Option<(Entity, &'a AnimationControllerSnapshot)> {
+    let mut current = cache.parents.get(&entity).copied();
+    let mut depth = 0usize;
+    while let Some(ancestor) = current {
+        if let Some(controller) = cache.controllers.get(&ancestor) {
+            return Some((ancestor, controller));
+        }
+        if cache.controller_boundaries.contains(&ancestor) {
+            return None;
+        }
+        current = cache.parents.get(&ancestor).copied();
+        depth += 1;
+        if depth > cache.parents.len() {
+            return None;
+        }
+    }
+    None
+}
+
+fn has_unready_animation_controller_boundary(
+    entity: Entity,
+    cache: &AnimationControllerOutputCache,
+) -> bool {
+    let mut current = cache.parents.get(&entity).copied();
+    let mut depth = 0usize;
+    while let Some(ancestor) = current {
+        if cache.controller_boundaries.contains(&ancestor) {
+            return cache.unready_controller_boundaries.contains(&ancestor);
+        }
+        current = cache.parents.get(&ancestor).copied();
+        depth += 1;
+        if depth > cache.parents.len() {
+            return false;
+        }
+    }
+    false
+}
+
 /// Copy evaluated animation skinning into render-visible skinned mesh data.
 ///
 /// `SkinningData` is produced by animation evaluation; `SkinRef` supplies the
@@ -581,6 +902,8 @@ pub fn sync_skinned_mesh_renderers(
         }
 
         let Some(skin) = skin_ref.skin.get() else {
+            renderer.influences.clear();
+            renderer.skin_matrices.clear();
             continue;
         };
         renderer.skin_matrices = skinning.matrices.clone();
@@ -610,13 +933,12 @@ pub fn sync_morph_targets_to_render(
     for (entity, morph_ref, weights, mesh_filter, skinned_renderer) in query.iter_mut() {
         let morph_id = morph_ref.morphs.id();
         if morph_id == AssetId::NIL || weights.is_empty() {
-            if let Some(renderer) = skinned_renderer {
-                renderer.morph_position_deltas.clear();
-                renderer.morph_normal_deltas.clear();
-            }
-            if let Some(overrides) = vertex_overrides.as_deref_mut() {
-                overrides.remove(entity);
-            }
+            clear_morph_output(
+                entity,
+                skinned_renderer,
+                vertex_overrides.as_deref_mut(),
+                buffers.as_deref_mut(),
+            );
             continue;
         }
 
@@ -630,6 +952,12 @@ pub fn sync_morph_targets_to_render(
             }
         }
         let Some(morphs) = morph_ref.morphs.get() else {
+            clear_morph_output(
+                entity,
+                skinned_renderer,
+                vertex_overrides.as_deref_mut(),
+                buffers.as_deref_mut(),
+            );
             continue;
         };
 
@@ -637,10 +965,21 @@ pub fn sync_morph_targets_to_render(
         let Some((position_deltas, normal_deltas)) =
             accumulate_morph_deltas(&morphs, weights, vertex_count)
         else {
+            clear_morph_output(
+                entity,
+                skinned_renderer,
+                vertex_overrides.as_deref_mut(),
+                buffers.as_deref_mut(),
+            );
             continue;
         };
 
         if let Some(renderer) = skinned_renderer {
+            destroy_morph_vertex_override(
+                entity,
+                vertex_overrides.as_deref_mut(),
+                buffers.as_deref_mut(),
+            );
             renderer.morph_position_deltas = position_deltas;
             renderer.morph_normal_deltas = normal_deltas;
             continue;
@@ -657,20 +996,39 @@ pub fn sync_morph_targets_to_render(
             }
         }
         let Some(mesh) = mesh_filter.mesh.get() else {
+            destroy_morph_vertex_override(
+                entity,
+                vertex_overrides.as_deref_mut(),
+                buffers.as_deref_mut(),
+            );
             continue;
         };
         let Some(vertex_bytes) =
             build_morphed_vertex_bytes(&mesh, &position_deltas, &normal_deltas)
         else {
+            destroy_morph_vertex_override(
+                entity,
+                vertex_overrides.as_deref_mut(),
+                buffers.as_deref_mut(),
+            );
             continue;
         };
-        let (Some(gpu), Some(buffers), Some(overrides)) = (
-            gpu.as_deref(),
-            buffers.as_deref_mut(),
-            vertex_overrides.as_deref_mut(),
-        ) else {
+        if gpu.is_none() || buffers.is_none() || vertex_overrides.is_none() {
+            destroy_morph_vertex_override(
+                entity,
+                vertex_overrides.as_deref_mut(),
+                buffers.as_deref_mut(),
+            );
             continue;
-        };
+        }
+        let gpu = gpu.as_deref().expect("GPU checked above");
+        let buffers = buffers.as_deref_mut().expect("buffer store checked above");
+        let overrides = vertex_overrides
+            .as_deref_mut()
+            .expect("vertex overrides checked above");
+        if let Some(previous) = overrides.remove(entity) {
+            let _ = buffers.destroy(previous);
+        }
         let handle = buffers.create_init(
             gpu,
             "morphed_mesh_vertices",
@@ -678,6 +1036,32 @@ pub fn sync_morph_targets_to_render(
             BufferUsages::VERTEX,
         );
         overrides.insert(entity, handle);
+    }
+}
+
+fn clear_morph_output(
+    entity: Entity,
+    renderer: Option<&mut SkinnedMeshRenderer>,
+    overrides: Option<&mut MeshVertexOverrideStore>,
+    buffers: Option<&mut BufferStore>,
+) {
+    if let Some(renderer) = renderer {
+        renderer.morph_position_deltas.clear();
+        renderer.morph_normal_deltas.clear();
+    }
+    destroy_morph_vertex_override(entity, overrides, buffers);
+}
+
+fn destroy_morph_vertex_override(
+    entity: Entity,
+    overrides: Option<&mut MeshVertexOverrideStore>,
+    buffers: Option<&mut BufferStore>,
+) {
+    let Some(handle) = overrides.and_then(|overrides| overrides.remove(entity)) else {
+        return;
+    };
+    if let Some(buffers) = buffers {
+        let _ = buffers.destroy(handle);
     }
 }
 

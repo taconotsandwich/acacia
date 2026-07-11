@@ -53,7 +53,7 @@ pub mod node_descriptors;
 #[cfg(feature = "runtime")]
 pub use clip::{AnimationClip3D, BoneTrack, LoopMode};
 #[cfg(feature = "runtime")]
-pub use components::{Animator3D, SkinRef};
+pub use components::{Animator3D, SkinRef, TransformAnimationTarget3D};
 pub use curve::{AnimationCurve, InterpolationMode, Keyframe};
 #[cfg(feature = "runtime")]
 pub use graph::parameter::{AnimationParameters, ParameterLayout};
@@ -61,7 +61,8 @@ pub use graph::parameter::{AnimationParameters, ParameterLayout};
 pub use montage::MontageHandle;
 #[cfg(feature = "runtime")]
 pub use morph::{
-    MorphTarget, MorphTargetData, MorphTargetLoader, MorphTargetRef, MorphTrack, MorphWeights,
+    parse_scoped_morph_target_name, scoped_morph_target_name, MorphTarget, MorphTargetData,
+    MorphTargetLoader, MorphTargetRef, MorphTrack, MorphWeights,
 };
 #[cfg(feature = "runtime-render")]
 pub use plugin::AnimationPlugin;

@@ -19,11 +19,11 @@ use glam::{Mat4, Vec3};
 
 use crate::material::{
     AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialPipelineKind,
-    MaterialTextureBindings, PBR_TEXTURE_ANISOTROPY, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_CLEARCOAT,
-    PBR_TEXTURE_CLEARCOAT_NORMAL, PBR_TEXTURE_CLEARCOAT_ROUGHNESS, PBR_TEXTURE_EMISSIVE,
-    PBR_TEXTURE_METALLIC_ROUGHNESS, PBR_TEXTURE_NORMAL, PBR_TEXTURE_OCCLUSION,
-    PBR_TEXTURE_SHEEN_COLOR, PBR_TEXTURE_SHEEN_ROUGHNESS, PBR_TEXTURE_SLOT_COUNT,
-    PBR_TEXTURE_SPECULAR, PBR_TEXTURE_THICKNESS, PBR_TEXTURE_TRANSMISSION,
+    MaterialStore, MaterialTextureBindings, PBR_TEXTURE_ANISOTROPY, PBR_TEXTURE_BASE_COLOR,
+    PBR_TEXTURE_CLEARCOAT, PBR_TEXTURE_CLEARCOAT_NORMAL, PBR_TEXTURE_CLEARCOAT_ROUGHNESS,
+    PBR_TEXTURE_EMISSIVE, PBR_TEXTURE_METALLIC_ROUGHNESS, PBR_TEXTURE_NORMAL,
+    PBR_TEXTURE_OCCLUSION, PBR_TEXTURE_SHEEN_COLOR, PBR_TEXTURE_SHEEN_ROUGHNESS,
+    PBR_TEXTURE_SLOT_COUNT, PBR_TEXTURE_SPECULAR, PBR_TEXTURE_THICKNESS, PBR_TEXTURE_TRANSMISSION,
 };
 use crate::sort_key::SortKey;
 
@@ -238,10 +238,8 @@ impl MaterialBindGroupStore {
         );
         let signature = material.gpu_signature_for_textures(&texture_bindings);
 
-        if let Some(entry) = self.entries.get(&material_id) {
-            if entry.signature == signature {
-                return Some(entry.bind_group);
-            }
+        if let Some(bind_group) = self.cached_bind_group(material_id, &signature) {
+            return Some(bind_group);
         }
 
         if let Some(entry) = self.entries.remove(&material_id) {
@@ -268,6 +266,17 @@ impl MaterialBindGroupStore {
             },
         );
         Some(bind_group)
+    }
+
+    fn cached_bind_group(
+        &self,
+        material_id: MaterialId,
+        signature: &MaterialGpuSignature,
+    ) -> Option<BindGroupHandle> {
+        self.entries
+            .get(&material_id)
+            .filter(|entry| entry.signature == *signature)
+            .map(|entry| entry.bind_group)
     }
 
     fn resolve_material_textures(
@@ -485,8 +494,10 @@ impl MaterialBindGroupStore {
     pub fn cleanup_stale(
         &mut self,
         live_materials: &HashSet<MaterialId>,
+        material_store: Option<&MaterialStore>,
         buffers: &mut BufferStore,
         bind_groups: &mut BindGroupStore,
+        texture_store: &mut TextureStore,
     ) -> usize {
         let stale = self
             .entries
@@ -499,6 +510,33 @@ impl MaterialBindGroupStore {
             if let Some(entry) = self.entries.remove(&material) {
                 let _ = buffers.destroy(entry.buffer);
                 let _ = bind_groups.destroy_group(entry.bind_group);
+            }
+        }
+
+        if let Some(material_store) = material_store {
+            let mut live_textures = HashMap::new();
+            for (_, material) in material_store.iter() {
+                for handle in material_texture_handles(material).into_iter().flatten() {
+                    let Some(image) = handle.get() else {
+                        continue;
+                    };
+                    let Some(signature) = texture_signature(&image) else {
+                        continue;
+                    };
+                    live_textures.insert(handle.id(), signature);
+                }
+            }
+            let stale_textures: Vec<AssetId> = self
+                .textures
+                .iter()
+                .filter_map(|(id, entry)| {
+                    (live_textures.get(id) != Some(&entry.signature)).then_some(*id)
+                })
+                .collect();
+            for id in stale_textures {
+                if let Some(entry) = self.textures.remove(&id) {
+                    let _ = texture_store.destroy(entry.texture);
+                }
             }
         }
         count
@@ -575,6 +613,28 @@ impl MaterialBindGroupStore {
         };
         (texture, true, base_texture.to_bits())
     }
+}
+
+fn material_texture_handles(
+    material: &dyn Material,
+) -> [Option<&Handle<Image>>; PBR_TEXTURE_SLOT_COUNT] {
+    [
+        material.base_texture(),
+        material.normal_texture(),
+        material.metallic_roughness_texture(),
+        material.occlusion_texture(),
+        material.emissive_texture(),
+        material.alpha_texture(),
+        material.clearcoat_texture(),
+        material.clearcoat_roughness_texture(),
+        material.clearcoat_normal_texture(),
+        material.sheen_color_texture(),
+        material.sheen_roughness_texture(),
+        material.specular_texture(),
+        material.transmission_texture(),
+        material.thickness_texture(),
+        material.anisotropy_texture(),
+    ]
 }
 
 impl Default for MaterialBindGroupStore {
@@ -1033,6 +1093,176 @@ pub fn create_model_bind_group(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_group() {
+        let first_sampler = unsafe { SamplerHandle::from_bits(1_u64 << 32) };
+        let second_sampler = unsafe { SamplerHandle::from_bits((1_u64 << 32) | 1) };
+        let initial_samplers = [first_sampler; PBR_TEXTURE_SLOT_COUNT];
+        let initial_signature = MaterialGpuSignature::new(
+            MaterialPipelineKind::Pbr,
+            AlphaMode::Opaque,
+            None,
+            None,
+            false,
+            0,
+            &[],
+        )
+        .with_sampler_handles(initial_samplers);
+
+        let material_id = MaterialId(AssetId::new());
+        let bind_group = BindGroupHandle::PLACEHOLDER;
+        let mut store = MaterialBindGroupStore::new();
+        store.entries.insert(
+            material_id,
+            MaterialBindGroupEntry {
+                buffer: BufferHandle::PLACEHOLDER,
+                bind_group,
+                signature: initial_signature,
+            },
+        );
+        assert_eq!(
+            store.cached_bind_group(material_id, &initial_signature),
+            Some(bind_group)
+        );
+
+        let mut changed_samplers = initial_samplers;
+        changed_samplers[6] = second_sampler;
+        let changed_signature = MaterialGpuSignature::new(
+            MaterialPipelineKind::Pbr,
+            AlphaMode::Opaque,
+            None,
+            None,
+            false,
+            0,
+            &[],
+        )
+        .with_sampler_handles(changed_samplers);
+        assert_eq!(
+            store.cached_bind_group(material_id, &changed_signature),
+            None,
+            "a sampler-only material reload must rebuild the bind group"
+        );
+
+        let mut unused_shared_slot_change = initial_samplers;
+        unused_shared_slot_change[12] = second_sampler;
+        let normalized_signature = MaterialGpuSignature::new(
+            MaterialPipelineKind::Pbr,
+            AlphaMode::Opaque,
+            None,
+            None,
+            false,
+            0,
+            &[],
+        )
+        .with_sampler_handles(unused_shared_slot_change);
+        assert_eq!(
+            initial_signature, normalized_signature,
+            "shared slots 11-14 must use slot 11's effective sampler identity"
+        );
+
+        let first_texture = unsafe { TextureHandle::from_bits(1_u64 << 32) };
+        let second_texture = unsafe { TextureHandle::from_bits((1_u64 << 32) | 1) };
+        let initial_texture_signature =
+            initial_signature.with_texture_handles([first_texture; PBR_TEXTURE_SLOT_COUNT]);
+        store
+            .entries
+            .get_mut(&material_id)
+            .expect("cached material")
+            .signature = initial_texture_signature;
+        assert_eq!(
+            store.cached_bind_group(material_id, &initial_texture_signature),
+            Some(bind_group)
+        );
+
+        let mut changed_textures = [first_texture; PBR_TEXTURE_SLOT_COUNT];
+        changed_textures[6] = second_texture;
+        let changed_texture_signature = initial_signature.with_texture_handles(changed_textures);
+        assert_eq!(
+            store.cached_bind_group(material_id, &changed_texture_signature),
+            None,
+            "an extension-texture-only material reload must rebuild the bind group"
+        );
+    }
+
+    #[test]
+    fn cleanup_stale_uses_all_current_material_image_signatures() {
+        let missing_texture_id = AssetId::new();
+        let changed_texture_id = AssetId::new();
+        let changed_image = Handle::new(changed_texture_id);
+        changed_image.set_loading();
+        assert!(changed_image.set_loaded(Image {
+            width: 1,
+            height: 1,
+            format: ImageFormat::Rgba8,
+            data: vec![255, 255, 255, 255],
+            mips: Vec::new(),
+        }));
+        let current_signature = texture_signature(&changed_image.get().unwrap()).unwrap();
+        let material_id = MaterialId(AssetId::new());
+        let mut materials = MaterialStore::new();
+        materials.insert(
+            material_id,
+            crate::pbr::PbrMaterial {
+                albedo_texture: Some(Handle::new(missing_texture_id)),
+                normal_texture: Some(changed_image),
+                ..Default::default()
+            },
+        );
+
+        let mut store = MaterialBindGroupStore::new();
+        store.textures.insert(
+            missing_texture_id,
+            MaterialTextureEntry {
+                texture: TextureHandle::PLACEHOLDER,
+                signature: MaterialTextureSignature {
+                    width: 1,
+                    height: 1,
+                    format: 0,
+                    data_hash: 1,
+                },
+                version: 1,
+            },
+        );
+        store.textures.insert(
+            changed_texture_id,
+            MaterialTextureEntry {
+                texture: TextureHandle::PLACEHOLDER,
+                signature: MaterialTextureSignature {
+                    data_hash: current_signature.data_hash.wrapping_add(1),
+                    ..current_signature
+                },
+                version: 2,
+            },
+        );
+
+        store.cleanup_stale(
+            &HashSet::new(),
+            Some(&materials),
+            &mut BufferStore::new(),
+            &mut BindGroupStore::new(),
+            &mut TextureStore::new(),
+        );
+
+        assert!(store.textures.is_empty());
+
+        store.textures.insert(
+            changed_texture_id,
+            MaterialTextureEntry {
+                texture: TextureHandle::PLACEHOLDER,
+                signature: current_signature,
+                version: 3,
+            },
+        );
+        store.cleanup_stale(
+            &HashSet::new(),
+            Some(&materials),
+            &mut BufferStore::new(),
+            &mut BindGroupStore::new(),
+            &mut TextureStore::new(),
+        );
+        assert!(store.textures.contains_key(&changed_texture_id));
+    }
 
     #[test]
     fn draw_lists_clear() {

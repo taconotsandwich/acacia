@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 
 use acacia_animation::Skin;
+use acacia_api_desc::DescriptorKey;
 use acacia_asset::{ImportContext, ImportOutput, ImportResult};
 use acacia_core::AssetId;
 use acacia_model_import::{
@@ -99,6 +100,8 @@ fn rigged_document() -> ModelDocument {
         parent_indices: vec![-1, 0],
         rest_pose: vec![ModelBoneTransform::default(); 2],
         inverse_bind_matrices: vec![Mat4::IDENTITY; 2],
+        model_node_indices: vec![Some(0), None],
+        model_node_import_scales: vec![1.0; 2],
     };
 
     let skin = ModelSkin {
@@ -299,7 +302,7 @@ fn lod_ids_derive_from_each_mesh_own_id() {
             output
                 .subasset
                 .as_deref()
-                .is_some_and(|label| label.starts_with("lod/"))
+                .is_some_and(|label| label.starts_with("lod/") || label.contains("/lod/"))
         })
         .collect();
     assert!(
@@ -310,25 +313,21 @@ fn lod_ids_derive_from_each_mesh_own_id() {
     let mesh0_base = asset_id;
     let mesh1_base = AssetId::subasset(asset_id, "mesh/1.mesh");
 
-    // Every LOD id derives from its owning mesh's own asset id via
-    // subasset(base, "lod/{j}"), never from a shared context namespace.
-    for output in &lod_outputs {
-        let label = output.subasset.as_deref().unwrap();
-        let from_mesh0 = AssetId::subasset(mesh0_base, label);
-        let from_mesh1 = AssetId::subasset(mesh1_base, label);
-        assert!(
-            output.asset_id == from_mesh0 || output.asset_id == from_mesh1,
-            "lod id {} not derived from either mesh base id",
-            output.asset_id
-        );
-        assert_ne!(from_mesh0, from_mesh1);
-    }
-
     // Both meshes' lod/0 ids are present and distinct, proving per-mesh
-    // derivation rather than a single shared LOD namespace.
+    // derivation rather than a single shared LOD namespace. Their registry
+    // fragments are also distinct, so ImportPipeline can register both.
     let ids: Vec<AssetId> = lod_outputs.iter().map(|output| output.asset_id).collect();
     assert!(ids.contains(&AssetId::subasset(mesh0_base, "lod/0")));
     assert!(ids.contains(&AssetId::subasset(mesh1_base, "lod/0")));
+    let registry_fragments: Vec<&str> = lod_outputs
+        .iter()
+        .filter_map(|output| output.subasset.as_deref())
+        .collect();
+    assert!(registry_fragments.contains(&"lod/0"));
+    assert!(registry_fragments.contains(&"mesh/1.mesh/lod/0"));
+    let unique_registry_fragments: std::collections::HashSet<&str> =
+        registry_fragments.iter().copied().collect();
+    assert_eq!(unique_registry_fragments.len(), registry_fragments.len());
 
     // The base mesh outputs list their LOD ids as dependencies.
     let mesh0_out = &result.outputs[0];
@@ -422,6 +421,24 @@ fn node_file_parses_with_hierarchy_and_component_refs() {
     assert!(file.nodes[1..]
         .iter()
         .all(|node| node.parent == Some(root.id)));
+
+    let component_id = |key: &str| DescriptorKey::new(key).unwrap().descriptor_id().to_string();
+    assert!(root
+        .components
+        .contains_key(&component_id("acacia.animation.Animator3D")));
+    assert!(root
+        .components
+        .contains_key(&component_id("acacia.animation.PoseOutput")));
+    assert!(root
+        .components
+        .contains_key(&component_id("acacia.animation.SkeletonRef")));
+    let mesh_a = file.nodes.iter().find(|node| node.name == "MeshA").unwrap();
+    assert!(mesh_a
+        .components
+        .contains_key(&component_id("acacia.animation.TransformAnimationTarget3D")));
+    assert!(!mesh_a
+        .components
+        .contains_key(&component_id("acacia.animation.Animator3D")));
 
     // The generated node references its mesh, material, skeleton, skin, graph,
     // and morph assets (collected by the emitter as node dependencies).

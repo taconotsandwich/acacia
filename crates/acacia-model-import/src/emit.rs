@@ -11,8 +11,8 @@ use std::path::Path;
 
 use acacia_animation::graph::descriptor::encode_clip_graph_descriptor;
 use acacia_animation::{
-    AnimationClip3D, AnimationCurve, BoneTrack, BoneTransform, InterpolationMode, Keyframe,
-    LoopMode, MorphTrack, Skeleton,
+    scoped_morph_target_name, AnimationClip3D, AnimationCurve, BoneTrack, BoneTransform,
+    InterpolationMode, Keyframe, LoopMode, MorphTrack, Skeleton,
 };
 use acacia_asset::{hash_bytes, AssetRegistryError, ImportContext, ImportOutput, ImportResult};
 use acacia_core::AssetId;
@@ -128,12 +128,20 @@ pub fn emit_model(
             for (level_index, level) in levels.iter().enumerate() {
                 // LOD ids derive from the owning mesh's asset id so every mesh
                 // (not just the primary) gets a distinct LOD namespace.
-                let fragment = format!("lod/{level_index}");
-                let lod_id = AssetId::subasset(asset_id, &fragment);
+                let id_fragment = format!("lod/{level_index}");
+                let lod_id = AssetId::subasset(asset_id, &id_fragment);
+                // Registry keys are source-relative rather than parent-id-
+                // relative, so non-primary meshes need their mesh fragment in
+                // the key to avoid every mesh colliding at `#lod/{j}`.
+                let registry_fragment = if index == 0 {
+                    id_fragment
+                } else {
+                    format!("mesh/{index}.mesh/lod/{level_index}")
+                };
                 lod_outputs.push(write_output(
                     ctx,
                     lod_id,
-                    Some(fragment),
+                    Some(registry_fragment),
                     "Mesh",
                     &encode_mesh(&level.mesh),
                     Vec::new(),
@@ -466,7 +474,10 @@ fn build_bone_track(track: &ModelBoneTrack) -> BoneTrack {
 
 fn build_morph_track(track: &ModelMorphTrack) -> MorphTrack {
     MorphTrack {
-        target_name: track.target_name.clone(),
+        target_name: track.target_bone_index.map_or_else(
+            || track.target_name.clone(),
+            |bone| scoped_morph_target_name(bone, &track.target_name),
+        ),
         weights: AnimationCurve::new(
             keyframes(&track.weights),
             interpolation_mode(track.interpolation),

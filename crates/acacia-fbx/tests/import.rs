@@ -268,6 +268,43 @@ fn skinned_two_clips_and_graph_wiring() {
     assert_eq!(graph.dependencies[1], clip0);
 }
 
+#[test]
+fn unskinned_node_animation_emits_controller_clip_and_target() {
+    use acacia_animation::{AnimationClip3D, Skeleton};
+
+    let Imported { result, _cache, .. } = import_fixture("unskinned_animated.fbx");
+    let skeleton_output = result
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "Skeleton")
+        .expect("synthetic animation skeleton");
+    let skeleton: Skeleton =
+        bincode::deserialize(&fs::read(&skeleton_output.output_path).unwrap()).unwrap();
+    assert_eq!(skeleton.bone_count, 1);
+    assert_eq!(skeleton.bone_names, vec!["AnimatedNode"]);
+    assert_close(&skeleton.rest_pose[0].scale.to_array(), &[2.0, 3.0, 4.0]);
+
+    let clip_output = result
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "AnimationClip3D")
+        .expect("node animation clip");
+    let clip: AnimationClip3D =
+        bincode::deserialize(&fs::read(&clip_output.output_path).unwrap()).unwrap();
+    assert_eq!(clip.tracks.len(), 1);
+    assert_eq!(clip.tracks[0].bone_index, 0);
+
+    let file = node_file(by_subasset(&result, "node.acacia"));
+    assert!(
+        !file.nodes[0].components.is_empty(),
+        "the generated root must own the controller stack"
+    );
+    assert!(
+        !find_node(&file, "AnimatedNode").components.is_empty(),
+        "the animated node must carry its transform target"
+    );
+}
+
 // -- dirty-tracking: external textures feed the input fingerprint ------------
 
 /// Import `source`, returning the emitted result together with the input files
@@ -294,6 +331,44 @@ fn stage_textured_fbx() -> (TempDir, PathBuf, PathBuf) {
     let texture = textures.join("wood.png");
     fs::copy(fixtures_dir().join("red_diffuse.png"), &texture).unwrap();
     (dir, model, texture)
+}
+
+#[test]
+fn fbx_texture_wrap_modes_are_emitted_as_material_sampler() {
+    let (_dir, model, _texture) = stage_textured_fbx();
+    let Imported { result, _cache, .. } = import_path(&model);
+    let tables = material_tables(&result);
+    assert_eq!(tables.len(), 1);
+    let sampler = tables[0]
+        .get("base_color_sampler")
+        .and_then(|value| value.as_table())
+        .expect("base_color_sampler table");
+
+    assert_eq!(
+        sampler.get("wrap_u").and_then(|value| value.as_str()),
+        Some("clamp")
+    );
+    assert_eq!(
+        sampler.get("wrap_v").and_then(|value| value.as_str()),
+        Some("repeat")
+    );
+    assert_eq!(
+        sampler.get("mag").and_then(|value| value.as_str()),
+        Some("linear")
+    );
+    assert_eq!(
+        sampler.get("min").and_then(|value| value.as_str()),
+        Some("linear")
+    );
+    assert_eq!(
+        sampler.get("mip").and_then(|value| value.as_str()),
+        Some("linear")
+    );
+    assert!((scalar(&tables[0], "specular") - 0.6).abs() < EPS);
+    assert_close(&floats(&tables[0], "specular_color"), &[0.9, 0.8, 0.7]);
+    assert_close(&floats(&tables[0], "tiling"), &[0.5, 0.5]);
+    assert_close(&floats(&tables[0], "offset"), &[-0.23325318, -0.15400635]);
+    assert!((scalar(&tables[0], "uv_rotation") + std::f32::consts::FRAC_PI_6).abs() < EPS);
 }
 
 /// The external texture an FBX references is registered as an import input, and

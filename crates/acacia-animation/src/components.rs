@@ -51,6 +51,22 @@ impl PoseOutput {
 }
 
 // ---------------------------------------------------------------------------
+// TransformAnimationTarget3D
+// ---------------------------------------------------------------------------
+
+/// Binds an ordinary 3D node transform to one bone in the nearest ancestor
+/// animation controller's [`PoseOutput`].
+///
+/// Controller lookup is intentionally hierarchy-relative instead of storing a
+/// runtime entity id. Instantiating the same imported model more than once
+/// therefore binds every target to the controller in its own instance.
+#[derive(Debug, Clone, Copy, PartialEq, Component)]
+pub struct TransformAnimationTarget3D {
+    pub bone_index: u16,
+    pub import_scale: f32,
+}
+
+// ---------------------------------------------------------------------------
 // Animator3D
 // ---------------------------------------------------------------------------
 

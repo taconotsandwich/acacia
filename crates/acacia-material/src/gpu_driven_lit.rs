@@ -40,11 +40,12 @@
 //!
 //! Eligibility per draw: an opaque OR cutoff [`LitMaterial`] (blend goes to the
 //! transparent pass), a `PositionNormalUv` mesh (enforced in the shared
-//! builder), a fully-uploaded albedo (or no texture, `has_texture = 0`), no
-//! per-entity vertex override (skinned draws excluded), and the adapter must
-//! advertise the bindless features (the lit GPU-driven path is bindless-only --
-//! per-material `base_color` / `shininess` / tiling / offset / cutoff can only be
-//! reproduced byte-identically via the group-6 `MaterialParams`).
+//! builder), a fully-uploaded asset albedo (or no texture, `has_texture = 0`),
+//! no runtime texture, no per-entity vertex override (skinned draws excluded),
+//! and the adapter must advertise the bindless features (the lit GPU-driven path
+//! is bindless-only -- per-material `base_color` / `shininess` / tiling / offset
+//! / cutoff can only be reproduced byte-identically via the group-6
+//! `MaterialParams`).
 
 use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::{BindGroupHandle, BufferStore, GpuDevice, TextureStore};
@@ -264,6 +265,13 @@ fn is_gpu_driven_alpha_mode(material: &LitMaterial) -> bool {
         material.alpha_mode,
         AlphaMode::Opaque | AlphaMode::Cutoff(_)
     )
+}
+
+/// True when the bindless params and texture array reproduce this material.
+/// Live runtime textures are bound only by the legacy material path and are not
+/// represented in the bindless registry.
+fn is_bindless_material_compatible(material: &LitMaterial) -> bool {
+    material.albedo_runtime_texture.is_none()
 }
 
 /// True when the [`RenderPipeline`] has the Forward+ lighting feature enabled.
@@ -487,10 +495,11 @@ fn clear_gpu_driven_lit_resources(world: &mut World) {
 /// `(inputs, entity_indices, any_lit)`.
 ///
 /// Considered draws are opaque OR alpha-cutoff lit. Blend draws go through the
-/// transparent pass. Ineligible considered draws (skinned, unloaded albedo, or a
-/// non-`PositionNormalUv` mesh) are simply not pushed; they keep their command in
-/// `draw_lists.lit` and render via the legacy lit loop, so eligible (GPU-driven)
-/// and ineligible (legacy) lit draws coexist this frame.
+/// transparent pass. Ineligible considered draws (skinned, runtime-textured,
+/// unloaded albedo, or a non-`PositionNormalUv` mesh) are simply not pushed;
+/// they keep their command in `draw_lists.lit` and render via the legacy lit
+/// loop, so eligible (GPU-driven) and ineligible (legacy) lit draws coexist this
+/// frame.
 fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool) {
     let visibility = world.resource::<VisibilityBitset>();
     let material_store = world.resource::<MaterialStore>();
@@ -527,6 +536,9 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
         any_lit = true;
 
         let eligible = || -> Option<UnlitBatchInput> {
+            if !is_bindless_material_compatible(lit) {
+                return None;
+            }
             let transform = world.get_component::<GlobalTransform3D>(entity)?;
             let mesh_filter = world.get_component::<MeshFilter>(entity)?;
             // Skinned entities draw with a per-entity vertex override; never
@@ -604,6 +616,23 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_lit_material_is_bindless_compatible() {
+        assert!(is_bindless_material_compatible(&LitMaterial::default()));
+    }
+
+    #[test]
+    fn runtime_texture_is_not_bindless_compatible() {
+        let material = LitMaterial {
+            albedo_runtime_texture: Some(
+                acacia_gpu::Handle::<acacia_gpu::RuntimeTexture>::PLACEHOLDER,
+            ),
+            ..Default::default()
+        };
+
+        assert!(!is_bindless_material_compatible(&material));
+    }
 
     #[test]
     fn lit_alpha_modes_opaque_and_cutoff_are_gpu_driven() {
