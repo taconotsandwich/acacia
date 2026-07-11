@@ -51,7 +51,6 @@
 //! expected to be accessed concurrently.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
 
 use acacia_core::{Entity, Resource};
 use acacia_ecs::World;
@@ -59,11 +58,11 @@ use glam::Vec3;
 
 use crate::core::net::ConnectionId;
 use crate::interest::grid::SpatialGrid;
-use crate::interest::relevancy::{NetworkRelevancy, TeamId};
+use crate::interest::relevancy::{NetworkRelevancy, RelevancyPredicate, TeamId};
 
 fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
     let mut drained = Vec::with_capacity(source.len());
-    drained.extend(source.drain(..));
+    drained.append(source);
     drained
 }
 
@@ -216,7 +215,7 @@ impl RelevancyRules {
 /// caller to invoke once a non-aliasing `&World` is available.
 pub(crate) enum StaticRuleOutcome {
     Decided(bool),
-    Pending(Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync>),
+    Pending(RelevancyPredicate),
 }
 
 // ---------------------------------------------------------------------------
@@ -562,7 +561,7 @@ impl InterestTracker {
 struct PendingCustom {
     conn: ConnectionId,
     entity: Entity,
-    predicate: Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync>,
+    predicate: RelevancyPredicate,
 }
 
 /// Phase 1 output: per-connection new relevancy sets, plus the `Custom`
@@ -732,8 +731,7 @@ mod tests {
         tracker.track_entity(e, Vec3::new(5.0, 0.0, 0.0));
 
         // Predicate: always false ("behind wall").
-        let behind_wall: Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync> =
-            Arc::new(|_world, _entity, _conn| false);
+        let behind_wall: RelevancyPredicate = Arc::new(|_world, _entity, _conn| false);
         tracker
             .rules_mut()
             .set_entity_override(e, NetworkRelevancy::Custom(behind_wall));
@@ -876,11 +874,10 @@ mod tests {
         let observed = Arc::new(AtomicUsize::new(0));
         let pm = phase_marker.clone();
         let obs = observed.clone();
-        let predicate: Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync> =
-            Arc::new(move |_world, _e, _c| {
-                obs.store(pm.load(Ordering::SeqCst), Ordering::SeqCst);
-                true
-            });
+        let predicate: RelevancyPredicate = Arc::new(move |_world, _e, _c| {
+            obs.store(pm.load(Ordering::SeqCst), Ordering::SeqCst);
+            true
+        });
         tracker
             .rules_mut()
             .set_entity_override(e, NetworkRelevancy::Custom(predicate));
@@ -942,14 +939,13 @@ mod tests {
         tracker.set_view_origin(c, Vec3::ZERO);
         tracker.track_entity(e, Vec3::new(2.0, 0.0, 0.0));
 
-        let predicate: Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync> =
-            Arc::new(move |world, _entity, _conn| {
-                // The predicate is `true` only if the world contains the
-                // spawned entity. If the restructure passed an empty world
-                // by mistake, this would return `false` and the entity
-                // would not spawn.
-                world.is_alive(world_entity)
-            });
+        let predicate: RelevancyPredicate = Arc::new(move |world, _entity, _conn| {
+            // The predicate is `true` only if the world contains the
+            // spawned entity. If the restructure passed an empty world
+            // by mistake, this would return `false` and the entity
+            // would not spawn.
+            world.is_alive(world_entity)
+        });
         tracker
             .rules_mut()
             .set_entity_override(e, NetworkRelevancy::Custom(predicate));

@@ -45,6 +45,8 @@ use crate::interpolation::systems::{
 };
 use crate::replication::plugin::Replicated;
 
+type BufferInstaller = Box<dyn FnOnce(&mut App) + Send>;
+
 /// Plugin builder. Add via `app.add_plugin(plugin)` after `NetPlugin`.
 ///
 /// Default [`InterpolationConfig`] is the spec defaults (`delay = 1`,
@@ -54,7 +56,7 @@ pub struct InterpolationPlugin {
     types: Mutex<Vec<InterpolatedTypeRecord>>,
     /// Pending [`SnapshotBuffer`] inserters. Each one captures a
     /// concrete `T` and installs the resource on `build`.
-    buffer_installers: Mutex<Vec<Box<dyn FnOnce(&mut App) + Send>>>,
+    buffer_installers: Mutex<Vec<BufferInstaller>>,
 }
 
 impl InterpolationPlugin {
@@ -122,7 +124,7 @@ impl Plugin for InterpolationPlugin {
         app.add_resource(registry);
 
         // Type-specific buffer resources.
-        let installers: Vec<Box<dyn FnOnce(&mut App) + Send>> = self
+        let installers: Vec<BufferInstaller> = self
             .buffer_installers
             .lock()
             .expect("InterpolationPlugin buffer poisoned")

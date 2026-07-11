@@ -39,13 +39,14 @@ impl Component for NetworkOwner {
 /// - [`Independent`](Self::Independent): transform is predicted
 ///   independently of any parent (e.g. the player's input frame). This is
 ///   the default when no parent-driven hierarchy applies.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum NetworkAuthorityScope {
     /// This entity's transform drives the hierarchy.
     Parent,
     /// Transform is inherited from parent; do not predict locally.
     Child,
     /// Transform is predicted independently (e.g. player input frame).
+    #[default]
     Independent,
 }
 
@@ -54,12 +55,6 @@ impl NetworkAuthorityScope {
     /// Used by prediction/replication systems to skip transform writes.
     pub fn skip_transform_prediction(self) -> bool {
         matches!(self, NetworkAuthorityScope::Child)
-    }
-}
-
-impl Default for NetworkAuthorityScope {
-    fn default() -> Self {
-        Self::Independent
     }
 }
 

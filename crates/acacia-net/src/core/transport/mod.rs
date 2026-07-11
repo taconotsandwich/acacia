@@ -265,21 +265,24 @@ pub(crate) struct EndpointFactory {
 
 enum EndpointChoice {
     #[cfg(feature = "quic")]
-    Quic {
-        server: Option<quinn::ServerConfig>,
-        server_identity: Option<quic::QuicServerIdentity>,
-        client: Option<quinn::ClientConfig>,
-        client_trust: Option<quic::QuicClientTrust>,
-        server_authenticator: Option<std::sync::Arc<dyn AuthHandler>>,
-        client_credentials: Option<NetworkCredentials>,
-        insecure_client: bool,
-    },
+    Quic(Box<QuicEndpointChoice>),
     Loopback {
         fabric: loopback::LoopbackFabric,
         local: SocketAddr,
         faults: Option<loopback::LoopbackFaults>,
     },
     Unconfigured,
+}
+
+#[cfg(feature = "quic")]
+struct QuicEndpointChoice {
+    server: Option<quinn::ServerConfig>,
+    server_identity: Option<quic::QuicServerIdentity>,
+    client: Option<quinn::ClientConfig>,
+    client_trust: Option<quic::QuicClientTrust>,
+    server_authenticator: Option<std::sync::Arc<dyn AuthHandler>>,
+    client_credentials: Option<NetworkCredentials>,
+    insecure_client: bool,
 }
 
 impl EndpointFactory {
@@ -290,15 +293,17 @@ impl EndpointFactory {
         let choice = match choice {
             None => EndpointChoice::Unconfigured,
             #[cfg(feature = "quic")]
-            Some(TransportChoice::Quic(config)) => EndpointChoice::Quic {
-                server: None,
-                server_identity: config.server_identity,
-                client: None,
-                client_trust: config.client_trust,
-                server_authenticator: config.server_authenticator,
-                client_credentials: config.client_credentials,
-                insecure_client: false,
-            },
+            Some(TransportChoice::Quic(config)) => {
+                EndpointChoice::Quic(Box::new(QuicEndpointChoice {
+                    server: None,
+                    server_identity: config.server_identity,
+                    client: None,
+                    client_trust: config.client_trust,
+                    server_authenticator: config.server_authenticator,
+                    client_credentials: config.client_credentials,
+                    insecure_client: false,
+                }))
+            }
             Some(TransportChoice::Loopback { fabric, local }) => EndpointChoice::Loopback {
                 fabric,
                 local,
@@ -345,17 +350,10 @@ impl EndpointFactory {
     ) -> Result<ActiveTransport, TransportError> {
         match &mut self.choice {
             #[cfg(feature = "quic")]
-            EndpointChoice::Quic {
-                server,
-                server_identity,
-                client,
-                client_trust,
-                server_authenticator,
-                client_credentials,
-                insecure_client,
-            } => match mode {
+            EndpointChoice::Quic(config) => match mode {
                 EndpointMode::Server => {
-                    let authenticator = server_authenticator
+                    let authenticator = config
+                        .server_authenticator
                         .clone()
                         .or_else(|| self.auth.clone())
                         .ok_or_else(|| {
@@ -363,13 +361,13 @@ impl EndpointFactory {
                                 "QUIC server authenticator required; configure an explicit join-ticket verifier".into(),
                             )
                         })?;
-                    let transport = match server.clone() {
+                    let transport = match config.server.clone() {
                         Some(config) => quic::QuicTransport::listen_with_config(
                             addr,
                             config,
                             authenticator.clone(),
                         )?,
-                        None => match server_identity.as_ref() {
+                        None => match config.server_identity.as_ref() {
                             Some(identity) => quic::QuicTransport::listen_with_identity_and_auth(
                                 addr,
                                 identity,
@@ -385,25 +383,25 @@ impl EndpointFactory {
                     Ok(ActiveTransport::Quic(transport))
                 }
                 EndpointMode::Client => {
-                    let credentials = client_credentials.clone().ok_or_else(|| {
+                    let credentials = config.client_credentials.clone().ok_or_else(|| {
                         TransportError::Other(
                             "QUIC client credentials required; configure an explicit join ticket"
                                 .into(),
                         )
                     })?;
-                    let transport = if let Some(config) = client.clone() {
+                    let transport = if let Some(client) = config.client.clone() {
                         quic::QuicTransport::client_with_config_and_credentials_for_peer(
-                            config,
+                            client,
                             addr,
                             credentials,
                         )?
-                    } else if let Some(trust) = client_trust.as_ref() {
+                    } else if let Some(trust) = config.client_trust.as_ref() {
                         quic::QuicTransport::client_with_trust_and_credentials_for_peer(
                             trust,
                             addr,
                             credentials,
                         )?
-                    } else if *insecure_client {
+                    } else if config.insecure_client {
                         #[cfg(any(test, feature = "insecure-skip-verify"))]
                         {
                             quic::QuicTransport::client_with_insecure_verifier_and_credentials_for_peer(

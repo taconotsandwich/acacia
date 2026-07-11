@@ -291,6 +291,8 @@ where
 // Server-side input receiver (W4.5 B5)
 // ---------------------------------------------------------------------------
 
+type ServerInputCallback<I> = dyn FnMut(ConnectionId, &I) + Send + Sync;
+
 /// Pluggable handler invoked once per drained `InputEnvelope<I>` on the
 /// server. Game code stores its own handler as a resource and the
 /// `net_input_recv` system calls it for every input that arrives.
@@ -299,7 +301,7 @@ where
 /// with a closure that applies the input into the authoritative
 /// simulation, optionally consulting `ValidatorRegistry` for clamping.
 pub struct ServerInputHandler<I> {
-    handler: Arc<Mutex<dyn FnMut(crate::core::net::ConnectionId, &I) + Send + Sync>>,
+    handler: Arc<Mutex<ServerInputCallback<I>>>,
 }
 
 impl<I> ServerInputHandler<I> {
@@ -452,6 +454,8 @@ mod tests {
     use crate::prediction::buffer::InputBuffer;
     use crate::prediction::predicted::Predicted;
 
+    type SnapshotInboxHandle = Arc<Mutex<VecDeque<NetIncoming<ServerSnapshot<PlayerState>>>>>;
+
     // ---- Test fixture --------------------------------------------------
 
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -491,10 +495,7 @@ mod tests {
 
     /// Push a synthetic incoming snapshot into the supplied inbox handle.
     /// Mirrors what the runtime's decoder closure does on real receive.
-    fn push_snapshot(
-        handle: &Arc<Mutex<VecDeque<NetIncoming<ServerSnapshot<PlayerState>>>>>,
-        snap: ServerSnapshot<PlayerState>,
-    ) {
+    fn push_snapshot(handle: &SnapshotInboxHandle, snap: ServerSnapshot<PlayerState>) {
         let mut q = handle.lock().expect("inbox poisoned");
         q.push_back(NetIncoming {
             from: ConnectionId(0),
@@ -505,12 +506,7 @@ mod tests {
 
     /// Build a fresh `App` with prediction resources hand-installed (no
     /// `NetPlugin` -- we control all wire I/O via the inbox handle).
-    fn make_app(
-        initial: PlayerState,
-    ) -> (
-        App,
-        Arc<Mutex<VecDeque<NetIncoming<ServerSnapshot<PlayerState>>>>>,
-    ) {
+    fn make_app(initial: PlayerState) -> (App, SnapshotInboxHandle) {
         let mut app = App::new();
         app.add_resource(PredictedState::<PlayerState>::new(initial));
         app.add_resource(InputBuffer::<PlayerInput>::with_capacity(64));
@@ -581,7 +577,7 @@ mod tests {
         // FixedUpdate steps -- delta=0 -- don't panic; we skip them via
         // delta=0 anyway).
         let (mut app, handle) = make_app(PlayerState { x: 0 });
-        let inputs_arc = Arc::new(Mutex::new(inputs.iter().copied().collect::<Vec<_>>()));
+        let inputs_arc = Arc::new(Mutex::new(inputs.to_vec()));
         let inputs_arc_cloned = inputs_arc.clone();
         set_producer(&mut app, move || {
             let mut v = inputs_arc_cloned.lock().expect("inputs lock");
@@ -651,7 +647,7 @@ mod tests {
         // Forward sim 6 inputs: dx = [10, 10, 10, 10, 10, 10] -> x = 60.
         let inputs = [10i32; 6];
         let (mut app, handle) = make_app(PlayerState { x: 0 });
-        let inputs_arc = Arc::new(Mutex::new(inputs.iter().copied().collect::<Vec<_>>()));
+        let inputs_arc = Arc::new(Mutex::new(inputs.to_vec()));
         let inputs_arc_cloned = inputs_arc.clone();
         set_producer(&mut app, move || {
             let mut v = inputs_arc_cloned.lock().expect("inputs lock");

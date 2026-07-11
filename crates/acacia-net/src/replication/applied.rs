@@ -40,7 +40,7 @@ use crate::replication::wire::ReplicationMessage;
 
 fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
     let mut drained = Vec::with_capacity(source.len());
-    drained.extend(source.drain(..));
+    drained.append(source);
     drained
 }
 

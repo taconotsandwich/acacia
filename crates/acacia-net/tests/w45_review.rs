@@ -24,6 +24,7 @@ use acacia_net::authority::{net_authority_handle_disconnect, register_default_va
 use acacia_net::core::net::NetEvent;
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
+use acacia_net::interest::relevancy::RelevancyPredicate;
 use acacia_net::interest::{InterestConfig, InterestTracker, NetworkRelevancy, TeamId};
 use acacia_net::replication::{ReplicationAcks, ReplicationPlugin};
 use acacia_net::{
@@ -90,8 +91,7 @@ fn custom_predicate_outside_radius_is_evaluated() {
     tracker.track_entity(e, Vec3::new(1000.0, 0.0, 0.0));
 
     // A Custom predicate that returns true regardless of distance.
-    let always_visible: Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync> =
-        Arc::new(|_world, _entity, _conn| true);
+    let always_visible: RelevancyPredicate = Arc::new(|_world, _entity, _conn| true);
     tracker
         .rules_mut()
         .set_entity_override(e, NetworkRelevancy::Custom(always_visible));
@@ -119,8 +119,7 @@ fn custom_predicate_outside_radius_false_means_invisible() {
     tracker.add_client(c);
     tracker.set_view_origin(c, Vec3::ZERO);
     tracker.track_entity(e, Vec3::new(1000.0, 0.0, 0.0));
-    let never_visible: Arc<dyn Fn(&World, Entity, ConnectionId) -> bool + Send + Sync> =
-        Arc::new(|_world, _entity, _conn| false);
+    let never_visible: RelevancyPredicate = Arc::new(|_world, _entity, _conn| false);
     tracker
         .rules_mut()
         .set_entity_override(e, NetworkRelevancy::Custom(never_visible));

@@ -45,8 +45,7 @@ fn replication_wire_rejects_oversize_vec_header() {
     let _ = MAX_APPLICATION_PAYLOAD_BYTES;
 
     let err = decode_bounded::<ReplicationMessage>(&bytes)
-        .err()
-        .expect("crafted oversize Vec header must fail to deserialize");
+        .expect_err("crafted oversize Vec header must fail to deserialize");
     // The error should surface as a Codec error; the exact bincode message
     // varies by version, so we don't pin a string -- the contract is that
     // the decode errors out instead of allocating 1e6 entries.
