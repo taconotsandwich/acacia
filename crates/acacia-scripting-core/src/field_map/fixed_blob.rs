@@ -2,7 +2,10 @@
 //! `type_tag` selects a fixed-size little-endian slot in the blob and the
 //! matching TOML value type. Out-of-range offsets are skipped.
 
-use super::types::{toml_to_u64, u64_to_toml, FieldEntry, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF};
+use super::types::{
+    toml_to_u64, u64_to_toml, FieldEntry, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_I8, DYNAMIC_TAG_U16,
+    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+};
 
 /// Serialize a field blob to a TOML table using field metadata.
 /// Each field is written as a named TOML key with the appropriate value type.
@@ -131,6 +134,21 @@ pub fn blob_to_toml(blob: &[u8], fields: &[FieldEntry]) -> toml::Table {
                 // u8 (byte, distinct from bool)
                 if offset < blob.len() {
                     toml::Value::Integer(blob[offset] as i64)
+                } else {
+                    continue;
+                }
+            }
+            DYNAMIC_TAG_I8 => {
+                if offset < blob.len() {
+                    toml::Value::Integer(i8::from_le_bytes([blob[offset]]) as i64)
+                } else {
+                    continue;
+                }
+            }
+            DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => {
+                if offset + 2 <= blob.len() {
+                    let value = u16::from_le_bytes(blob[offset..offset + 2].try_into().unwrap());
+                    toml::Value::Integer(value as i64)
                 } else {
                     continue;
                 }
@@ -302,6 +320,24 @@ pub fn apply_toml_to_blob(table: &toml::Table, fields: &[FieldEntry], blob: &mut
                     }
                 }
             }
+            DYNAMIC_TAG_I8 => {
+                if let Some(value) = value.as_integer() {
+                    if let Ok(value) = i8::try_from(value) {
+                        if offset < blob.len() {
+                            blob[offset] = value.to_le_bytes()[0];
+                        }
+                    }
+                }
+            }
+            DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => {
+                if let Some(value) = value.as_integer() {
+                    if let Ok(value) = u16::try_from(value) {
+                        if offset + 2 <= blob.len() {
+                            blob[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
+                        }
+                    }
+                }
+            }
             // Asset refs and node/component refs share the 16-byte UUID layout.
             FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => {
                 if offset + 16 <= blob.len() {
@@ -393,6 +429,20 @@ pub fn try_apply_toml_to_blob(
                     .and_then(|value| u8::try_from(value).ok())
                     .ok_or_else(|| field_error(field, "must be a u8"))?;
                 write_strict(blob, offset, &[value], field)?;
+            }
+            DYNAMIC_TAG_I8 => {
+                let value = value
+                    .as_integer()
+                    .and_then(|value| i8::try_from(value).ok())
+                    .ok_or_else(|| field_error(field, "must be an i8"))?;
+                write_strict(blob, offset, &value.to_le_bytes(), field)?;
+            }
+            DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => {
+                let value = value
+                    .as_integer()
+                    .and_then(|value| u16::try_from(value).ok())
+                    .ok_or_else(|| field_error(field, "must be a u16"))?;
+                write_strict(blob, offset, &value.to_le_bytes(), field)?;
             }
             FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => {
                 let value = value

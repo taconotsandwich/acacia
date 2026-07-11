@@ -197,7 +197,7 @@ public class Tier1FieldWeaveTests
             var fullName = typeElement.GetProperty("fullName").GetString()!;
             var fixedFields = typeElement.GetProperty("fixedFields").EnumerateArray().ToList();
 
-            // Every fixed field is woven now — value tags 0..12 and the reference
+            // Every fixed field is woven now — value tags 0..12/14..16 and the reference
             // slots (17/18) alike — so the repr(C) layout is reproduced over all of
             // them, and every one must line up with a stamped woven offset.
             int offset = 0;

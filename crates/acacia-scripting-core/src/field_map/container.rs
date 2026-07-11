@@ -250,6 +250,20 @@ fn encode_fixed_defaults(
                     .ok_or_else(|| invalid_default(field, "must be a u8"))?;
                 write_fixed(&mut blob, offset, &[value], field)?;
             }
+            DYNAMIC_TAG_I8 => {
+                let value = value
+                    .as_i64()
+                    .and_then(|value| i8::try_from(value).ok())
+                    .ok_or_else(|| invalid_default(field, "must be an i8"))?;
+                write_fixed(&mut blob, offset, &value.to_le_bytes(), field)?;
+            }
+            DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => {
+                let value = value
+                    .as_u64()
+                    .and_then(|value| u16::try_from(value).ok())
+                    .ok_or_else(|| invalid_default(field, "must be a u16"))?;
+                write_fixed(&mut blob, offset, &value.to_le_bytes(), field)?;
+            }
             FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => {
                 if value.is_null() {
                     write_fixed(&mut blob, offset, &[0; 16], field)?;

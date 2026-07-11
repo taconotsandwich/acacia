@@ -4,9 +4,10 @@ use super::container::MAGIC;
 use super::dynamic_field::{is_null_toml_value, null_toml_value};
 use super::{
     blob_to_toml, dynamic_binary_to_toml, dynamic_toml_to_binary, load_field_map, parse_field_map,
-    toml_to_blob, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry,
-    FieldEntry, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I32,
-    DYNAMIC_TAG_STRING, DYNAMIC_TAG_U64, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
+    toml_to_blob, try_apply_toml_to_blob, DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind,
+    FieldBlobEntry, FieldEntry, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32,
+    DYNAMIC_TAG_I32, DYNAMIC_TAG_I8, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16, DYNAMIC_TAG_U64,
+    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, VERSION,
 };
 
 fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
@@ -676,6 +677,65 @@ fn blob_toml_round_trip() {
     let restored = toml_to_blob(&table, &fields, 12);
 
     assert_eq!(original[0..9], restored[0..9]);
+}
+
+#[test]
+fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
+    let fields = vec![
+        FieldEntry {
+            type_tag: DYNAMIC_TAG_I8,
+            ecs_offset: 0,
+            name: "Bias".to_owned(),
+        },
+        FieldEntry {
+            type_tag: DYNAMIC_TAG_U16,
+            ecs_offset: 2,
+            name: "Capacity".to_owned(),
+        },
+        FieldEntry {
+            type_tag: DYNAMIC_TAG_CHAR,
+            ecs_offset: 4,
+            name: "Marker".to_owned(),
+        },
+    ];
+    let mut default_blob = vec![0u8; 6];
+    default_blob[0] = (-7i8).to_le_bytes()[0];
+    default_blob[2..4].copy_from_slice(&65000u16.to_le_bytes());
+    default_blob[4..6].copy_from_slice(&937u16.to_le_bytes());
+    let entry = FieldBlobEntry {
+        type_id: 0xE17E,
+        blob_size: 6,
+        blob_alignment: 2,
+        fields,
+        dynamic_fields: Vec::new(),
+        default_blob,
+        dynamic_defaults: Vec::new(),
+    };
+
+    let parsed = parse_field_map(&build_field_map_bin(std::slice::from_ref(&entry))).unwrap();
+    assert_eq!(parsed, vec![entry.clone()]);
+
+    let table = blob_to_toml(&entry.default_blob, &entry.fields);
+    assert_eq!(table["Bias"].as_integer(), Some(-7));
+    assert_eq!(table["Capacity"].as_integer(), Some(65000));
+    assert_eq!(table["Marker"].as_integer(), Some(937));
+    assert_eq!(
+        toml_to_blob(&table, &entry.fields, entry.blob_size as usize),
+        entry.default_blob
+    );
+    let mut strict_blob = vec![0u8; entry.blob_size as usize];
+    try_apply_toml_to_blob(&table, &entry.fields, &mut strict_blob).unwrap();
+    assert_eq!(strict_blob, entry.default_blob);
+
+    let mut invalid = table;
+    invalid.insert("Bias".to_owned(), toml::Value::Integer(128));
+    assert!(try_apply_toml_to_blob(
+        &invalid,
+        &entry.fields,
+        &mut vec![0u8; entry.blob_size as usize]
+    )
+    .unwrap_err()
+    .contains("must be an i8"));
 }
 
 #[test]

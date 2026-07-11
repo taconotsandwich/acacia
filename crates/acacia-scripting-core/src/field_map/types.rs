@@ -8,8 +8,8 @@ use std::io;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldEntry {
     /// Type tag (0=f32, 1=i32, 2=bool/u8, 3=f64, 4=i64, 5=i16, 6=u32, 7=u64,
-    /// 8=vec2, 9=vec3, 10=vec4, 11=quat, 12=u8, 17=asset ref UUID bytes,
-    /// 18=node/component ref UUID bytes).
+    /// 8=vec2, 9=vec3, 10=vec4, 11=quat, 12=u8, 14=i8, 15=u16,
+    /// 16=char/u16, 17=asset ref UUID bytes, 18=node/component ref UUID bytes).
     pub type_tag: u8,
     /// Byte offset of this field within the blob.
     pub ecs_offset: u16,
