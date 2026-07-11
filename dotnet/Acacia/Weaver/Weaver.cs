@@ -17,7 +17,7 @@ public static class Weaver
     /// an engine that loads a stale-woven assembly can detect the mismatch via the
     /// <see cref="MarkerPass.MarkerFullName"/> marker.
     /// </summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>
     /// The ordered pass list for a compile-time weave of an assembly the source
@@ -87,6 +87,15 @@ public static class Weaver
         // target over an unchanged intermediate assembly.
         if (MarkerPass.TryGetVersion(assembly, out var existingVersion))
         {
+            if (existingVersion != Version)
+            {
+                throw new WeaverException(
+                    $"target assembly '{module.Assembly.Name.Name}' carries " +
+                    $"{MarkerPass.MarkerFullName} version {existingVersion}, but this weaver requires " +
+                    $"version {Version}. Rebuild from an unweaved original so the current weaver can " +
+                    "validate and rewrite the complete assembly.");
+            }
+
             return new WeaveResult(
                 WeaveOutcome.AlreadyWoven, existingVersion,
                 System.Array.Empty<string>(), System.Array.Empty<string>());

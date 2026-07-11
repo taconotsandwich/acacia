@@ -27,27 +27,21 @@ public abstract class ImportedScriptBase : AcaciaScript, IUpdate
 
 /// <summary>
 /// Full-surface concrete script: several callbacks, an execution order, a
-/// required component, disallow-multiple, and serialized fields (the surface the
-/// import weaver loudly reports it cannot sync yet).
+/// required component, and disallow-multiple. It is intentionally fieldless:
+/// import weaving may register fieldless scripts, while focused tests inject a
+/// serialized field into a staged copy to exercise the fail-closed boundary.
 /// </summary>
 [ExecutionOrder(42)]
 [RequireComponent(typeof(SampleRequiredComponent))]
 [DisallowMultipleComponent]
 public sealed class ImportedPlayerController : AcaciaScript, IStart, IUpdate, IOnDestroy
 {
-    [SerializeField]
-    private int _health;
-
-    public float Speed;
-
     public void Start()
     {
-        _health = 100;
     }
 
     public void Update()
     {
-        _health += (int)Speed;
     }
 
     public void OnDestroy()

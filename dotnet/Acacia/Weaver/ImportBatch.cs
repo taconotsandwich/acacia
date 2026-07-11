@@ -13,8 +13,9 @@ namespace Acacia.Weaver;
 /// <param name="Candidates">
 /// Prebuilt reference DLLs to consider (MSBuild <c>@(ReferencePath)</c> after a
 /// coarse pre-filter). The batch itself applies the authoritative
-/// qualification: references the engine, not the engine, has no facade yet,
-/// contains <c>AcaciaScript</c> subclasses, and is not already woven.
+/// qualification: references the engine, is not the engine, contains
+/// <c>AcaciaScript</c> subclasses, and is not already woven by this exact
+/// weaver version. An existing facade does not skip validation.
 /// </param>
 /// <param name="ReferencePaths">
 /// The full <c>@(ReferencePath)</c> set, seeding the Cecil resolver so the base
@@ -22,8 +23,10 @@ namespace Acacia.Weaver;
 /// </param>
 /// <param name="CacheDir">
 /// Per-project intermediate cache directory (under <c>obj</c>). Each qualifying
-/// original is woven into <c>{CacheDir}/{contentHash}/{fileName}</c>; the
-/// original is never mutated.
+/// original is woven into
+/// <c>{CacheDir}/v{Weaver.Version}-{contentHash}/{fileName}</c>; the original is
+/// never mutated. Versioning the identity prevents an older facade-only weave
+/// from masquerading as a current cache hit.
 /// </param>
 /// <param name="OriginalsOut">Plan file listing the originals that were retargeted.</param>
 /// <param name="WovensOut">Plan file listing the parallel woven copies.</param>
@@ -38,8 +41,8 @@ public sealed record ImportBatchOptions(
 /// Weaves every qualifying prebuilt game-library reference into a per-project
 /// content-addressed cache and writes the retarget plan the MSBuild import
 /// target consumes. Idempotent and incremental: an unchanged original hashes to
-/// the same cache path, and a cache entry that already carries the weave marker
-/// is reused without re-weaving.
+/// the same versioned cache path, and a cache entry carrying the exact current
+/// weave marker is reused without re-weaving.
 /// </summary>
 /// <remarks>
 /// This is where a prebuilt reference is rewritten IL-in/IL-out. IL rewriting
@@ -70,11 +73,12 @@ public static class ImportBatch
                 continue;
             }
 
-            string hash = ContentHash(candidate);
-            string wovenDir = Path.Combine(options.CacheDir, hash);
+            string cacheIdentity = $"v{Weaver.Version}-{ContentHash(candidate)}";
+            string wovenDir = Path.Combine(options.CacheDir, cacheIdentity);
             string wovenPath = Path.Combine(wovenDir, Path.GetFileName(candidate));
 
-            bool cacheHit = File.Exists(wovenPath) && Weaver.Inspect(wovenPath) is not null;
+            bool cacheHit = File.Exists(wovenPath) &&
+                Weaver.Inspect(wovenPath) == Weaver.Version;
             if (!cacheHit)
             {
                 Directory.CreateDirectory(wovenDir);
@@ -124,11 +128,6 @@ public static class ImportBatch
         };
 
         using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(path, readerParameters);
-        if (MarkerPass.IsWoven(assembly))
-        {
-            return false;
-        }
-
         ModuleDefinition module = assembly.MainModule;
         if (ImportFacadePass.IsEngineAssembly(module))
         {
@@ -138,11 +137,25 @@ public static class ImportBatch
         {
             return false;
         }
-        if (ImportFacadePass.ContainsFacade(module))
+        if (ImportFacadePass.EnumerateScripts(module).Count == 0)
         {
             return false;
         }
-        return ImportFacadePass.EnumerateScripts(module).Count > 0;
+
+        if (MarkerPass.TryGetVersion(assembly, out int markerVersion))
+        {
+            if (markerVersion == Weaver.Version)
+            {
+                return false;
+            }
+
+            throw new WeaverException(
+                $"import candidate '{assembly.Name.Name}' carries " +
+                $"{MarkerPass.MarkerFullName} version {markerVersion}, but this import weaver requires " +
+                $"version {Weaver.Version}. Supply the original unweaved DLL so it can be fully " +
+                "qualified and validated.");
+        }
+        return true;
     }
 
     private static string ContentHash(string path)

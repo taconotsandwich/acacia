@@ -35,13 +35,11 @@ namespace Acacia.Weaver.Passes;
 /// generator equivalents forward to assembly-local generated
 /// <c>DataRegistration</c> / <c>ScriptSync</c> / <c>GeneratedScriptSerializer</c>
 /// types built from cross-assembly field maps that a later stage introduces
-/// (the FieldScanner does not yet merge maps across assemblies). Rather than
-/// silently drop that surface, the pass raises a loud
-/// <see cref="WeaveContext.Diagnostics"/> warning when the imported assembly
-/// actually ships serialized fields or data assets, so the gap is visible in
-/// every build log. Scripts still register and run; only serialized-field ECS
-/// sync / hot-reload persistence and data-asset registration wait on the later
-/// stage.
+/// (the FieldScanner does not yet merge maps across assemblies). Imported
+/// scripts with serialized fields therefore fail with ACACIAIMPORT001 before
+/// any facade or marker is emitted: registering them without ECS-backed field
+/// storage would silently corrupt their authored and hot-reload state. Fieldless
+/// scripts still register normally. Data assets remain a warning-only gap.
 /// </para>
 /// <para>
 /// Import-weaving rewrites the assembly and therefore invalidates any strong-name
@@ -127,14 +125,21 @@ public sealed class ImportFacadePass : IWeaverPass
     {
         ModuleDefinition module = context.Module;
 
-        // A source-built assembly already has the facade; never emit a second.
-        if (ContainsFacade(module))
+        var scripts = EnumerateScripts(module);
+        if (scripts.Count == 0)
         {
             return false;
         }
 
-        var scripts = EnumerateScripts(module);
-        if (scripts.Count == 0)
+        // Validation must precede the existing-facade fast path. Otherwise an
+        // unmarked script-bearing DLL could carry a synthesized/source-generated
+        // facade and bypass the import safety checks entirely.
+        ThrowIfUnsupportedSerializedFields(module, scripts);
+
+        // A source-built assembly already has the facade; never emit a second.
+        // Fieldless assemblies still reach the marker pass, so the batch can
+        // safely retarget and cache the validated copy.
+        if (ContainsFacade(module))
         {
             return false;
         }
@@ -159,12 +164,12 @@ public sealed class ImportFacadePass : IWeaverPass
         if (models.Count == 0)
         {
             // Every script was unconstructable; there is nothing to register.
-            EmitGapDiagnostics(context, module, models, skippedNoCtor);
+            EmitGapDiagnostics(context, module, skippedNoCtor);
             return false;
         }
 
         EmitFacade(module, api, models);
-        EmitGapDiagnostics(context, module, models, skippedNoCtor);
+        EmitGapDiagnostics(context, module, skippedNoCtor);
         return true;
     }
 
@@ -203,11 +208,9 @@ public sealed class ImportFacadePass : IWeaverPass
             }
         }
 
-        var serializedFields = CollectSerializedFieldNames(script);
-
         return new ScriptModel(
             script, ctor, fullName, typeId, mask, executionOrder, disallowMultiple,
-            requiredComponents, serializedFields);
+            requiredComponents);
     }
 
     private void EmitFacade(ModuleDefinition module, ScriptRuntimeApi api, List<ScriptModel> models)
@@ -346,7 +349,7 @@ public sealed class ImportFacadePass : IWeaverPass
     }
 
     private void EmitGapDiagnostics(
-        WeaveContext context, ModuleDefinition module, List<ScriptModel> models, List<string> skippedNoCtor)
+        WeaveContext context, ModuleDefinition module, List<string> skippedNoCtor)
     {
         string assemblyName = module.Assembly.Name.Name;
 
@@ -359,20 +362,6 @@ public sealed class ImportFacadePass : IWeaverPass
                 "and rebuild the library.");
         }
 
-        var scriptsWithSerializedFields = models
-            .Where(m => m.SerializedFieldNames.Count > 0)
-            .ToList();
-        if (scriptsWithSerializedFields.Count > 0)
-        {
-            int fieldCount = scriptsWithSerializedFields.Sum(m => m.SerializedFieldNames.Count);
-            context.Diagnostics.Add(
-                $"Acacia.Weaver : warning ACACIAIMPORT001 : imported assembly '{assemblyName}' ships " +
-                $"{fieldCount} serialized field(s) across {scriptsWithSerializedFields.Count} script(s); " +
-                "these scripts register and run, but their fields do NOT yet sync to the ECS blob or " +
-                "survive hot-reload because cross-assembly field maps are not synthesized at import. " +
-                "Rebuild the library from source inside an Acacia project for full field support.");
-        }
-
         if (ContainsDataAssets(module))
         {
             context.Diagnostics.Add(
@@ -380,6 +369,35 @@ public sealed class ImportFacadePass : IWeaverPass
                 "AcaciaData subclasses; data-asset registration is NOT synthesized at import, so those " +
                 "data types will not load until the library is rebuilt from source inside an Acacia project.");
         }
+    }
+
+    private static void ThrowIfUnsupportedSerializedFields(
+        ModuleDefinition module, IReadOnlyList<TypeDefinition> scripts)
+    {
+        var affected = new List<string>();
+        int fieldCount = 0;
+        foreach (TypeDefinition script in scripts)
+        {
+            List<string> fields = CollectSerializedFieldNames(script);
+            fieldCount += fields.Count;
+            foreach (string field in fields)
+            {
+                affected.Add($"{script.FullName}.{field}");
+            }
+        }
+
+        if (fieldCount == 0)
+        {
+            return;
+        }
+
+        throw new WeaverException(
+            $"Acacia.Weaver : error ACACIAIMPORT001 : imported assembly " +
+            $"'{module.Assembly.Name.Name}' ships {fieldCount} serialized field(s) that import " +
+            "weaving cannot yet move into authoritative ECS storage: " +
+            $"{string.Join(", ", affected)}. The build is stopped rather than registering " +
+            "scripts with facade-only field support. Rebuild the library from source inside an " +
+            "Acacia project, or remove serialized fields until full prebuilt field weaving is available.");
     }
 
     private static TypeDefinition ResolveScriptRuntime(ModuleDefinition module)
@@ -538,8 +556,7 @@ public sealed class ImportFacadePass : IWeaverPass
     {
         public ScriptModel(
             TypeDefinition type, MethodDefinition ctor, string fullName, ulong typeId, byte callbackMask,
-            int executionOrder, bool disallowMultiple, List<ulong> requiredComponents,
-            List<string> serializedFieldNames)
+            int executionOrder, bool disallowMultiple, List<ulong> requiredComponents)
         {
             Type = type;
             Ctor = ctor;
@@ -549,7 +566,6 @@ public sealed class ImportFacadePass : IWeaverPass
             ExecutionOrder = executionOrder;
             DisallowMultiple = disallowMultiple;
             RequiredComponents = requiredComponents;
-            SerializedFieldNames = serializedFieldNames;
         }
 
         public TypeDefinition Type { get; }
@@ -560,7 +576,6 @@ public sealed class ImportFacadePass : IWeaverPass
         public int ExecutionOrder { get; }
         public bool DisallowMultiple { get; }
         public List<ulong> RequiredComponents { get; }
-        public List<string> SerializedFieldNames { get; }
     }
 
     // Imported references to the engine's ScriptRuntime registration API plus the
