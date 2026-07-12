@@ -54,6 +54,7 @@ pub fn edit_ui_document_stylesheet_field_journaled(
 
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
+            transaction_id: crate::EditorTransactionId::new(),
             label,
             project_dir,
             before_registry_toml: registry_toml.clone(),
@@ -66,13 +67,14 @@ pub fn edit_ui_document_stylesheet_field_journaled(
     write_project_file_atomically(&stylesheet_file, &after_bytes)?;
     let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
 
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
         asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited UI stylesheet {href}.{field}."), "ui");
 
     Ok(AssetFilesystemOperation {
+        transaction_id,
         label,
         project_dir,
         before_registry_toml: registry_toml.clone(),
@@ -259,9 +261,11 @@ pub fn set_ui_document_style_property_journaled(
         }
     }
 
-    if !rewrites.is_empty() {
+    let transaction_id = if rewrites.is_empty() {
+        crate::EditorTransactionId::new()
+    } else {
         let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
-        state.replace_assets_undoable(
+        let transaction_id = state.record_asset_filesystem_edit(
             label.clone(),
             asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
         );
@@ -269,9 +273,11 @@ pub fn set_ui_document_style_property_journaled(
             format!("Set UI style {element_id}.{property} in {edited_source_label}."),
             "ui",
         );
-    }
+        transaction_id
+    };
 
     Ok(AssetFilesystemOperation {
+        transaction_id,
         label,
         project_dir,
         before_registry_toml: registry_toml.clone(),

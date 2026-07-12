@@ -22,6 +22,37 @@ pub(in crate::host) const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Authoring.Lighting.BakeProbes",
     #[cfg(feature = "editor-package-acacia-render")]
     "Acacia.Editor.Authoring.ShaderGraph.Compile",
+    #[cfg(all(
+        feature = "editor-package-acacia-graph",
+        feature = "editor-package-acacia-render"
+    ))]
+    "Acacia.Editor.Authoring.Graph.CreateShaderGraph",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "Acacia.Editor.Authoring.Graph.Open",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "Acacia.Editor.Authoring.Graph.Reload",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "Acacia.Editor.Authoring.Graph.Close",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "Acacia.Editor.Authoring.Graph.Snapshot",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "Acacia.Editor.Authoring.Graph.Select",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "Acacia.Editor.Authoring.Graph.CreateNode",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "Acacia.Editor.Authoring.Graph.MoveNode",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "Acacia.Editor.Authoring.Graph.DeleteSelection",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "Acacia.Editor.Authoring.Graph.ConnectPorts",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "Acacia.Editor.Authoring.Graph.DisconnectEdge",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "Acacia.Editor.Authoring.Graph.SetNodeProperty",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "Acacia.Editor.Authoring.Graph.SetViewport",
+    #[cfg(feature = "editor-package-acacia-graph")]
+    "Acacia.Editor.Authoring.Graph.FrameSelection",
     "Acacia.Editor.EditorApplication.SaveCurrentWorld",
     "Acacia.Editor.EditorApplication.SaveAll",
     "Acacia.Editor.EditorApplication.RepaintAll",

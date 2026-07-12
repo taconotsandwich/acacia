@@ -1902,6 +1902,26 @@ fn host_routes_ui_document_template_insert_and_undo() {
     assert!(markup.contains("class=\"acacia-ui-image\""));
     assert!(markup.contains(".acacia-ui-image"));
 
+    let inserted_custom = host.dispatch(
+        EditorHostRequest::value("Acacia.Editor.UI.UIDocuments.InsertElementTemplate")
+            .with_argument("asset", asset_id.clone().into())
+            .with_argument("parent", "panel-root".into())
+            .with_argument("template", "custom-widget".into()),
+    );
+    assert!(inserted_custom.is_success());
+    assert_eq!(
+        inserted_custom.value.unwrap().as_str(),
+        Some("custom-widget")
+    );
+    let markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
+    assert!(markup.contains(
+        "<custom-widget data-acacia-id=\"custom-widget\" id=\"custom-widget\"></custom-widget>"
+    ));
+
+    let undone = host.dispatch(EditorHostRequest::command(
+        "Acacia.Editor.Undo.EditorUndo.Undo",
+    ));
+    assert!(undone.is_success());
     let undone = host.dispatch(EditorHostRequest::command(
         "Acacia.Editor.Undo.EditorUndo.Undo",
     ));
@@ -1913,6 +1933,7 @@ fn host_routes_ui_document_template_insert_and_undo() {
     let undone_markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
     assert!(!undone_markup.contains("data-acacia-id=\"button-2\""));
     assert!(!undone_markup.contains("data-acacia-id=\"image\""));
+    assert!(!undone_markup.contains("data-acacia-id=\"custom-widget\""));
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]

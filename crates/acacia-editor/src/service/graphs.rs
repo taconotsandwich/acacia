@@ -1,0 +1,1840 @@
+use std::collections::BTreeMap;
+
+use acacia_api_desc::DescriptorKey;
+#[cfg(feature = "editor-package-acacia-render")]
+use acacia_graph::GraphPort;
+use acacia_graph::{
+    descriptor, CoalesceKey, EdgeId, GraphCommand, GraphEdge, GraphElementId, GraphEndpoint,
+    GraphNode, GraphTransaction, GraphTransactionError, GraphValue, NodeId, PortCapacity,
+    PortDirection, PortId,
+};
+
+use super::{
+    project, EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorService,
+};
+use crate::graph_authoring::{
+    GraphAuthoringError, GraphEditOutcome, GraphEditorSession, GraphEditorSnapshot,
+    GraphImportState, GraphNodeCreateOption,
+};
+use crate::state::AssetLifecycleState;
+use crate::EditorHistoryReplay;
+
+const GRAPH_REFRESH_HINTS: &[EditorRefreshHint] = &[
+    EditorRefreshHint::Assets,
+    EditorRefreshHint::Inspector,
+    EditorRefreshHint::Console,
+    EditorRefreshHint::History,
+];
+
+impl EditorService {
+    /// Snapshot the currently open authored Graph, if the selected asset is a
+    /// `type = "Graph"` source. The snapshot is a clone so render projections
+    /// cannot mutate editor authoring state behind the transaction boundary.
+    pub fn graph_snapshot(&self) -> Option<GraphEditorSnapshot> {
+        self.graph_session
+            .as_ref()
+            .map(GraphEditorSession::snapshot)
+    }
+
+    /// Domain-owned node palette for the open Graph. Unknown domains expose
+    /// kinds already present in the document until their package installs a
+    /// richer schema provider; the shell never hard-codes domain descriptors.
+    pub fn graph_node_create_options(&self) -> Vec<GraphNodeCreateOption> {
+        let Some(session) = self.graph_session.as_ref() else {
+            return Vec::new();
+        };
+        let graph = session.source().graph();
+        if graph.domain.key.as_str() == "acacia.shader" {
+            return shader_graph_create_options();
+        }
+        let mut options = BTreeMap::<String, GraphNodeCreateOption>::new();
+        for node in &graph.nodes {
+            let kind = node.kind.key.to_string();
+            options.entry(kind.clone()).or_insert_with(|| {
+                GraphNodeCreateOption::new(
+                    kind,
+                    descriptor_display_label(node.kind.key.as_str()),
+                    "Graph",
+                )
+            });
+        }
+        options.into_values().collect()
+    }
+
+    /// Select and open a Graph source. Ordinary runtime assets cannot be opened
+    /// through this route even when they were compiled from a Graph.
+    pub fn open_graph_asset(&mut self, asset_id: &str) -> EditorCommandResult {
+        self.state.select_asset(asset_id);
+        match self.open_graph_session(asset_id, false) {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Opened Graph asset {asset_id}."),
+                "graph",
+                GRAPH_REFRESH_HINTS.to_vec(),
+            ),
+            Err(error) => self.report_graph_error("Open Graph failed", error),
+        }
+    }
+
+    /// Reload the selected Graph from disk. This is the explicit recovery path
+    /// after an external-source conflict and deliberately keeps only transient
+    /// view state, never an obsolete authored model.
+    pub fn reload_graph_asset(&mut self) -> EditorCommandResult {
+        let Some(asset_id) = self
+            .graph_session
+            .as_ref()
+            .map(|session| session.asset_id().to_string())
+        else {
+            return self
+                .report_graph_error("Reload Graph failed", GraphAuthoringError::NoOpenGraph);
+        };
+        match self.open_graph_session(&asset_id, true) {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Reloaded Graph asset {asset_id}."),
+                "graph",
+                GRAPH_REFRESH_HINTS.to_vec(),
+            ),
+            Err(error) => self.report_graph_error("Reload Graph failed", error),
+        }
+    }
+
+    /// Synchronize the editor Graph session with the selected asset. Selecting
+    /// a non-Graph asset closes the authoring session; it does not expose a
+    /// mutation API for compiled runtime assets.
+    pub fn sync_selected_graph(&mut self) -> EditorCommandResult {
+        let selected = self.state.snapshot().selected_asset_id;
+        match self.sync_graph_for_selected_asset(&selected) {
+            Ok(true) => EditorCommandResult::succeeded(
+                format!("Synchronized Graph asset {selected}."),
+                "graph",
+                GRAPH_REFRESH_HINTS.to_vec(),
+            ),
+            Ok(false) => EditorCommandResult::no_op(
+                "The selected asset is not an authored Graph.",
+                "graph",
+                GRAPH_REFRESH_HINTS.to_vec(),
+            ),
+            Err(error) => self.report_graph_error("Graph synchronization failed", error),
+        }
+    }
+
+    pub fn close_graph_asset(&mut self) -> EditorCommandResult {
+        let had_session = self.graph_session.take().is_some();
+        if had_session {
+            EditorCommandResult::succeeded(
+                "Closed Graph asset.",
+                "graph",
+                GRAPH_REFRESH_HINTS.to_vec(),
+            )
+        } else {
+            EditorCommandResult::no_op(
+                "No Graph asset is open.",
+                "graph",
+                GRAPH_REFRESH_HINTS.to_vec(),
+            )
+        }
+    }
+
+    /// Apply a batch as one Graph transaction and one exact-byte editor history
+    /// entry. UI gestures should accumulate preview motion locally and commit a
+    /// single batch on pointer release.
+    pub fn apply_graph_commands(
+        &mut self,
+        label: impl Into<String>,
+        commands: Vec<GraphCommand>,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let label = label.into();
+        if label.trim().is_empty() {
+            return (
+                self.report_graph_error(
+                    "Graph edit failed",
+                    GraphAuthoringError::InvalidEdit(
+                        "transaction label cannot be empty".to_string(),
+                    ),
+                ),
+                None,
+            );
+        }
+
+        let Some(session) = self.graph_session.as_ref() else {
+            return (
+                self.report_graph_error("Graph edit failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        let asset_id = session.asset_id();
+        let source_path = session.source_path().to_path_buf();
+        let source_bytes = session.source().source_bytes().to_vec();
+        let revision = session.revision();
+        let document = session.source().graph().clone();
+
+        let mut transaction =
+            match GraphTransaction::begin(&document, revision, label, CoalesceKey::none()) {
+                Ok(transaction) => transaction,
+                Err(error) => {
+                    return (
+                        self.report_graph_error("Graph edit failed", error.into()),
+                        None,
+                    )
+                }
+            };
+        let command_outcomes = match transaction.apply_all(commands) {
+            Ok(outcomes) => outcomes,
+            Err(error) => {
+                return (
+                    self.report_graph_error("Graph edit failed", error.into()),
+                    None,
+                )
+            }
+        };
+        let commit = match transaction.commit() {
+            Ok(commit) => commit,
+            Err(GraphTransactionError::NoChanges) => {
+                return (
+                    EditorCommandResult::no_op(
+                        "Graph edit made no changes.",
+                        "graph",
+                        GRAPH_REFRESH_HINTS.to_vec(),
+                    ),
+                    None,
+                )
+            }
+            Err(error) => {
+                return (
+                    self.report_graph_error("Graph edit failed", error.into()),
+                    None,
+                )
+            }
+        };
+
+        let committed = match project::commit_graph_edit_journaled(
+            &mut self.state,
+            asset_id,
+            &source_path,
+            &source_bytes,
+            commit.transaction,
+            commit.label.clone(),
+            commit.after(),
+        ) {
+            Ok(committed) => committed,
+            Err(error) => return (self.report_graph_error("Graph edit failed", error), None),
+        };
+
+        let transaction_id = committed.operation.transaction_id;
+        let import_state = committed.import_state.clone();
+        self.asset_journal.push(committed.operation);
+        if let Some(session) = self.graph_session.as_mut() {
+            session.replace_source(
+                source_path,
+                committed.source,
+                commit.revision_after,
+                import_state.clone(),
+            );
+        }
+        let outcome = GraphEditOutcome::from_command_outcomes(
+            transaction_id,
+            commit.revision_after,
+            &command_outcomes,
+            import_state.clone(),
+        );
+
+        let message = match &import_state {
+            GraphImportState::Failed(error) => {
+                let message = format!(
+                    "Saved Graph source, but runtime import failed; any last-good artifact was retained: {error}"
+                );
+                self.state.report_warn(&message, "graph");
+                message
+            }
+            GraphImportState::Imported | GraphImportState::NotAttempted => {
+                format!("Committed Graph edit {}.", commit.label)
+            }
+        };
+        (
+            EditorCommandResult::succeeded(message, "graph", GRAPH_REFRESH_HINTS.to_vec()),
+            Some(outcome),
+        )
+    }
+
+    pub fn move_graph_nodes(
+        &mut self,
+        label: impl Into<String>,
+        positions: BTreeMap<NodeId, [f32; 2]>,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        self.apply_graph_commands(label, vec![GraphCommand::MoveNodes { positions }])
+    }
+
+    pub fn delete_graph_elements(
+        &mut self,
+        elements: Vec<GraphElementId>,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        self.apply_graph_commands(
+            "Delete Graph elements",
+            vec![GraphCommand::DeleteElements { elements }],
+        )
+    }
+
+    pub fn set_graph_node_property(
+        &mut self,
+        node: NodeId,
+        property: DescriptorKey,
+        value: Option<GraphValue>,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        self.apply_graph_commands(
+            "Set Graph node property",
+            vec![GraphCommand::SetNodeProperty {
+                node,
+                property,
+                value,
+            }],
+        )
+    }
+
+    /// Parse a control value according to the property's existing GraphValue
+    /// variant, then commit it through the normal authored transaction. This is
+    /// the explicit bridge used by arbitrary HTML controls; DOM state is never
+    /// treated as source-of-truth or serialized implicitly.
+    pub fn set_graph_node_property_by_text(
+        &mut self,
+        node: &str,
+        property: &str,
+        value: &str,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let node = match node.parse::<NodeId>() {
+            Ok(node) => node,
+            Err(_) => {
+                return (
+                    self.report_graph_error(
+                        "Graph property edit failed",
+                        GraphAuthoringError::InvalidElementId(node.to_string()),
+                    ),
+                    None,
+                )
+            }
+        };
+        let property = match DescriptorKey::new(property) {
+            Ok(property) => property,
+            Err(error) => {
+                return (
+                    self.report_graph_error(
+                        "Graph property edit failed",
+                        GraphAuthoringError::InvalidEdit(error.to_string()),
+                    ),
+                    None,
+                )
+            }
+        };
+        let Some(session) = self.graph_session.as_ref() else {
+            return (
+                self.report_graph_error(
+                    "Graph property edit failed",
+                    GraphAuthoringError::NoOpenGraph,
+                ),
+                None,
+            );
+        };
+        let Some(node_model) = session.source().graph().node(node) else {
+            return (
+                self.report_graph_error(
+                    "Graph property edit failed",
+                    GraphAuthoringError::InvalidElementId(node.to_string()),
+                ),
+                None,
+            );
+        };
+        let Some(current) = node_model.properties.get(&property) else {
+            return (
+                self.report_graph_error(
+                    "Graph property edit failed",
+                    GraphAuthoringError::InvalidEdit(format!(
+                        "node {node} has no authored property '{property}'"
+                    )),
+                ),
+                None,
+            );
+        };
+        let parsed = match parse_graph_value_text(current, value) {
+            Ok(value) => value,
+            Err(error) => {
+                return (
+                    self.report_graph_error("Graph property edit failed", error),
+                    None,
+                )
+            }
+        };
+        self.set_graph_node_property(node, property, Some(parsed))
+    }
+
+    pub fn connect_graph_edge(
+        &mut self,
+        edge: GraphEdge,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        self.apply_graph_commands("Connect Graph edge", vec![GraphCommand::Connect { edge }])
+    }
+
+    pub fn set_graph_viewport(&mut self, pan: [f32; 2], zoom: f32) -> EditorCommandResult {
+        if !pan.into_iter().all(f32::is_finite) || !zoom.is_finite() || zoom <= 0.0 {
+            return self.report_graph_error(
+                "Graph viewport update failed",
+                GraphAuthoringError::InvalidEdit(
+                    "viewport pan and zoom must be finite, and zoom must be positive".to_string(),
+                ),
+            );
+        }
+        let Some(session) = self.graph_session.as_mut() else {
+            return self.report_graph_error(
+                "Graph viewport update failed",
+                GraphAuthoringError::NoOpenGraph,
+            );
+        };
+        session.view_mut().set_viewport(pan, zoom);
+        EditorCommandResult::succeeded(
+            "Graph viewport updated.",
+            "graph",
+            vec![EditorRefreshHint::Assets],
+        )
+    }
+
+    pub fn select_graph_element(
+        &mut self,
+        element: Option<GraphElementId>,
+        additive: bool,
+    ) -> EditorCommandResult {
+        let Some(session) = self.graph_session.as_mut() else {
+            return self
+                .report_graph_error("Graph selection failed", GraphAuthoringError::NoOpenGraph);
+        };
+        if let Some(element) = element {
+            if !session.contains_element(element) {
+                return self.report_graph_error(
+                    "Graph selection failed",
+                    GraphAuthoringError::InvalidElementId(element.uuid().to_string()),
+                );
+            }
+        }
+        session.view_mut().set_selection(element, additive);
+        EditorCommandResult::succeeded(
+            "Graph selection updated.",
+            "graph",
+            vec![EditorRefreshHint::Inspector, EditorRefreshHint::Assets],
+        )
+    }
+
+    /// String adapter for shell/host surfaces. Stable IDs remain typed as soon
+    /// as they cross the service boundary.
+    pub fn select_graph_element_by_id(
+        &mut self,
+        kind: &str,
+        id: &str,
+        additive: bool,
+    ) -> EditorCommandResult {
+        let element = if id.is_empty() {
+            None
+        } else {
+            match parse_element_id(kind, id) {
+                Ok(element) => Some(element),
+                Err(error) => return self.report_graph_error("Graph selection failed", error),
+            }
+        };
+        self.select_graph_element(element, additive)
+    }
+
+    pub fn delete_selected_graph_elements(
+        &mut self,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let Some(session) = self.graph_session.as_ref() else {
+            return (
+                self.report_graph_error("Graph delete failed", GraphAuthoringError::NoOpenGraph),
+                None,
+            );
+        };
+        let elements = session
+            .snapshot()
+            .view
+            .selection
+            .into_iter()
+            .collect::<Vec<_>>();
+        if elements.is_empty() {
+            return (
+                EditorCommandResult::no_op(
+                    "No Graph elements are selected.",
+                    "graph",
+                    GRAPH_REFRESH_HINTS.to_vec(),
+                ),
+                None,
+            );
+        }
+        self.delete_graph_elements(elements)
+    }
+
+    pub fn create_graph_node(
+        &mut self,
+        kind: &str,
+        x: f32,
+        y: f32,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        if !x.is_finite() || !y.is_finite() {
+            return (
+                self.report_graph_error(
+                    "Graph node create failed",
+                    GraphAuthoringError::InvalidEdit(
+                        "node position must contain finite values".to_string(),
+                    ),
+                ),
+                None,
+            );
+        }
+        let Some(session) = self.graph_session.as_ref() else {
+            return (
+                self.report_graph_error(
+                    "Graph node create failed",
+                    GraphAuthoringError::NoOpenGraph,
+                ),
+                None,
+            );
+        };
+        let document = session.source().graph();
+        let node = match node_for_domain(document.domain.key.as_str(), kind, [x, y]) {
+            Ok(node) => node,
+            Err(error) => {
+                return (
+                    self.report_graph_error("Graph node create failed", error),
+                    None,
+                )
+            }
+        };
+        let created_id = node.id;
+        let result = self.apply_graph_commands(
+            format!("Create Graph node {kind}"),
+            vec![GraphCommand::CreateNode { node }],
+        );
+        if result.0.is_success() {
+            let _ = self.select_graph_element(Some(GraphElementId::Node(created_id)), false);
+        }
+        result
+    }
+
+    pub fn move_graph_node(
+        &mut self,
+        id: &str,
+        x: f32,
+        y: f32,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let node = match id.parse::<NodeId>() {
+            Ok(node) => node,
+            Err(_) => {
+                return (
+                    self.report_graph_error(
+                        "Graph node move failed",
+                        GraphAuthoringError::InvalidElementId(id.to_string()),
+                    ),
+                    None,
+                )
+            }
+        };
+        if !x.is_finite() || !y.is_finite() {
+            return (
+                self.report_graph_error(
+                    "Graph node move failed",
+                    GraphAuthoringError::InvalidEdit(
+                        "node position must contain finite values".to_string(),
+                    ),
+                ),
+                None,
+            );
+        }
+        self.move_graph_nodes(
+            format!("Move Graph node {node}"),
+            BTreeMap::from([(node, [x, y])]),
+        )
+    }
+
+    pub fn connect_graph_ports(
+        &mut self,
+        from: &str,
+        to: &str,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let from = match from.parse::<PortId>() {
+            Ok(port) => port,
+            Err(_) => {
+                return (
+                    self.report_graph_error(
+                        "Graph connection failed",
+                        GraphAuthoringError::InvalidElementId(from.to_string()),
+                    ),
+                    None,
+                )
+            }
+        };
+        let to = match to.parse::<PortId>() {
+            Ok(port) => port,
+            Err(_) => {
+                return (
+                    self.report_graph_error(
+                        "Graph connection failed",
+                        GraphAuthoringError::InvalidElementId(to.to_string()),
+                    ),
+                    None,
+                )
+            }
+        };
+        let Some(session) = self.graph_session.as_ref() else {
+            return (
+                self.report_graph_error(
+                    "Graph connection failed",
+                    GraphAuthoringError::NoOpenGraph,
+                ),
+                None,
+            );
+        };
+        let graph = session.source().graph();
+        let Some((from_node, from_port)) = graph.port(from) else {
+            return (
+                self.report_graph_error(
+                    "Graph connection failed",
+                    GraphAuthoringError::InvalidElementId(from.to_string()),
+                ),
+                None,
+            );
+        };
+        let Some((to_node, to_port)) = graph.port(to) else {
+            return (
+                self.report_graph_error(
+                    "Graph connection failed",
+                    GraphAuthoringError::InvalidElementId(to.to_string()),
+                ),
+                None,
+            );
+        };
+        let (output_node, output_port, input_node, input_port) =
+            match (from_port.direction, to_port.direction) {
+                (PortDirection::Output, PortDirection::Input) => {
+                    (from_node.id, from_port, to_node.id, to_port)
+                }
+                (PortDirection::Input, PortDirection::Output) => {
+                    (to_node.id, to_port, from_node.id, from_port)
+                }
+                _ => {
+                    return (
+                        self.report_graph_error(
+                            "Graph connection failed",
+                            GraphAuthoringError::InvalidEdit(
+                                "a connection requires one input and one output port".to_string(),
+                            ),
+                        ),
+                        None,
+                    )
+                }
+            };
+        if output_port.data_type != input_port.data_type {
+            return (
+                self.report_graph_error(
+                    "Graph connection failed",
+                    GraphAuthoringError::InvalidEdit(format!(
+                        "port types '{}' and '{}' are not compatible",
+                        output_port.data_type.key, input_port.data_type.key
+                    )),
+                ),
+                None,
+            );
+        }
+        let edge_kind = graph
+            .edges
+            .first()
+            .map(|edge| edge.kind.clone())
+            .unwrap_or_else(|| {
+                let key = if graph.domain.key.as_str() == "acacia.shader" {
+                    "acacia.shader.edge.value".to_string()
+                } else {
+                    format!("{}.edge.value", graph.domain.key)
+                };
+                descriptor(&key).expect("derived Graph edge descriptor is valid")
+            });
+        let edge = GraphEdge {
+            id: EdgeId::new(),
+            kind: edge_kind,
+            from: GraphEndpoint {
+                node: output_node,
+                port: Some(output_port.id),
+            },
+            to: GraphEndpoint {
+                node: input_node,
+                port: Some(input_port.id),
+            },
+            order: None,
+            properties: Default::default(),
+            extensions: Default::default(),
+        };
+        let command = if input_port.capacity == PortCapacity::Single {
+            GraphCommand::ReplaceConnection { edge }
+        } else {
+            GraphCommand::Connect { edge }
+        };
+        self.apply_graph_commands("Connect Graph ports", vec![command])
+    }
+
+    pub fn disconnect_graph_edge(
+        &mut self,
+        id: &str,
+    ) -> (EditorCommandResult, Option<GraphEditOutcome>) {
+        let edge = match id.parse::<EdgeId>() {
+            Ok(edge) => edge,
+            Err(_) => {
+                return (
+                    self.report_graph_error(
+                        "Graph disconnect failed",
+                        GraphAuthoringError::InvalidElementId(id.to_string()),
+                    ),
+                    None,
+                )
+            }
+        };
+        self.apply_graph_commands(
+            "Disconnect Graph edge",
+            vec![GraphCommand::Disconnect { edge }],
+        )
+    }
+
+    pub fn frame_graph_selection(&mut self) -> EditorCommandResult {
+        self.frame_graph_selection_in_viewport([1000.0, 700.0], [0.0, 0.0])
+    }
+
+    /// Frame the current selection in the concrete projection surface used by
+    /// an editor host. `projection_origin` converts authored graph coordinates
+    /// into the HTML surface coordinate system; both values are transient view
+    /// facts and never enter Graph source or undo history.
+    pub fn frame_graph_selection_in_viewport(
+        &mut self,
+        viewport_size: [f32; 2],
+        projection_origin: [f32; 2],
+    ) -> EditorCommandResult {
+        if !viewport_size.into_iter().all(f32::is_finite)
+            || !projection_origin.into_iter().all(f32::is_finite)
+            || viewport_size.into_iter().any(|extent| extent <= 0.0)
+        {
+            return self.report_graph_error(
+                "Frame Graph selection failed",
+                GraphAuthoringError::InvalidEdit(
+                    "frame viewport size must be positive and all frame coordinates must be finite"
+                        .to_string(),
+                ),
+            );
+        }
+        let Some(session) = self.graph_session.as_mut() else {
+            return self.report_graph_error(
+                "Frame Graph selection failed",
+                GraphAuthoringError::NoOpenGraph,
+            );
+        };
+        let snapshot = session.snapshot();
+        let bounds = graph_selection_bounds(&snapshot.document, &snapshot.view.selection);
+        let Some([min_x, min_y, max_x, max_y]) = bounds else {
+            return EditorCommandResult::no_op(
+                "The Graph has no frameable elements.",
+                "graph",
+                vec![EditorRefreshHint::Assets],
+            );
+        };
+        let width = (max_x - min_x).max(1.0);
+        let height = (max_y - min_y).max(1.0);
+        let padding = 48.0_f32.min(viewport_size[0].min(viewport_size[1]) * 0.2);
+        let available_width = (viewport_size[0] - padding * 2.0).max(1.0);
+        let available_height = (viewport_size[1] - padding * 2.0).max(1.0);
+        let zoom = (available_width / width)
+            .min(available_height / height)
+            .clamp(0.2, 4.0);
+        let center = [
+            (min_x + max_x) * 0.5 + projection_origin[0],
+            (min_y + max_y) * 0.5 + projection_origin[1],
+        ];
+        let pan = [
+            viewport_size[0] * 0.5 - center[0] * zoom,
+            viewport_size[1] * 0.5 - center[1] * zoom,
+        ];
+        session.view_mut().set_viewport(pan, zoom);
+        EditorCommandResult::succeeded(
+            "Framed Graph selection.",
+            "graph",
+            vec![EditorRefreshHint::Assets],
+        )
+    }
+
+    #[cfg(feature = "editor-package-acacia-render")]
+    pub fn create_shader_graph(&mut self, name: &str) -> (EditorCommandResult, Option<String>) {
+        match project::create_shader_graph_asset(&mut self.state, name) {
+            Ok((path, asset_id)) => {
+                let asset_id = asset_id.to_string();
+                self.state.select_asset(&asset_id);
+                match self.open_graph_session(&asset_id, false) {
+                    Ok(()) => (
+                        EditorCommandResult::succeeded(
+                            format!("Created Shader Graph asset {path}."),
+                            "graph",
+                            GRAPH_REFRESH_HINTS.to_vec(),
+                        ),
+                        Some(asset_id),
+                    ),
+                    Err(error) => (
+                        self.report_graph_error("Open Shader Graph failed", error),
+                        None,
+                    ),
+                }
+            }
+            Err(error) => (
+                self.report_graph_error("Shader Graph create failed", error),
+                None,
+            ),
+        }
+    }
+
+    pub(super) fn sync_graph_for_selected_asset(
+        &mut self,
+        asset_id: &str,
+    ) -> Result<bool, GraphAuthoringError> {
+        let is_graph = self.state.assets().iter().any(|asset| {
+            asset.id == asset_id
+                && asset.data_type_name.as_deref() == Some(acacia_graph::GRAPH_SOURCE_TYPE)
+        });
+        if !is_graph {
+            self.graph_session = None;
+            return Ok(false);
+        }
+        self.open_graph_session(asset_id, true)?;
+        Ok(true)
+    }
+
+    pub(super) fn clear_graph_session(&mut self) {
+        self.graph_session = None;
+    }
+
+    /// Keep an open Graph aligned with registry refreshes, moves, renames, and
+    /// deletes. Invalid externally edited bytes leave the previous snapshot in
+    /// place and surface a warning; the next authored commit will still fail
+    /// its exact-byte conflict check until the user explicitly reloads or fixes
+    /// the source.
+    pub(super) fn sync_graph_session_after_assets_changed(&mut self) {
+        let selected = self.state.snapshot().selected_asset_id;
+        if let Err(error) = self.sync_graph_for_selected_asset(&selected) {
+            self.state.report_warn(
+                format!("Graph session could not synchronize after asset refresh: {error}"),
+                "graph",
+            );
+        }
+    }
+
+    pub(super) fn reload_graph_after_history_replay(
+        &mut self,
+        replay: Option<&EditorHistoryReplay>,
+    ) {
+        let Some(replay) = replay else {
+            return;
+        };
+        let Some(session) = self.graph_session.as_ref() else {
+            let selected = self.state.snapshot().selected_asset_id;
+            let selected_id = selected.parse().ok();
+            if selected_id.is_some_and(|id| replay.affected_asset_ids.contains(&id)) {
+                if let Err(error) = self.sync_graph_for_selected_asset(&selected) {
+                    self.state.report_warn(
+                        format!("Graph session could not reopen after history replay: {error}"),
+                        "graph",
+                    );
+                }
+            }
+            return;
+        };
+        let asset_id = session.asset_id();
+        let source_path = session.source_path().to_path_buf();
+        let affected = replay.affected_asset_ids.contains(&asset_id)
+            || replay.affected_paths.contains(&source_path);
+        if !affected {
+            return;
+        }
+        if let Err(error) = self.open_graph_session(&asset_id.to_string(), true) {
+            self.graph_session = None;
+            self.state.report_warn(
+                format!("Graph session closed after history replay: {error}"),
+                "graph",
+            );
+        }
+    }
+
+    fn open_graph_session(
+        &mut self,
+        asset_id: &str,
+        preserve_view: bool,
+    ) -> Result<(), GraphAuthoringError> {
+        let (id, source_path, source) = project::open_graph_asset_source(&self.state, asset_id)?;
+        let import_state = self
+            .state
+            .assets()
+            .iter()
+            .find(|asset| asset.id == asset_id)
+            .map(|asset| match asset.lifecycle_state {
+                AssetLifecycleState::Imported => GraphImportState::Imported,
+                AssetLifecycleState::Registered
+                | AssetLifecycleState::ImportStale
+                | AssetLifecycleState::SourceMissing => GraphImportState::NotAttempted,
+            })
+            .unwrap_or(GraphImportState::NotAttempted);
+        let existing = self.graph_session.take();
+        self.graph_session = Some(match existing {
+            Some(mut session) if preserve_view && session.asset_id() == id => {
+                let revision = session.revision().saturating_add(1);
+                let import_state =
+                    if session.source_hash() == acacia_asset::hash_bytes(source.source_bytes()) {
+                        session.import_state().clone()
+                    } else {
+                        import_state
+                    };
+                session.replace_source(source_path, source, revision, import_state);
+                session
+            }
+            _ => GraphEditorSession::new(id, source_path, source, import_state),
+        });
+        Ok(())
+    }
+
+    fn report_graph_error(
+        &mut self,
+        prefix: &str,
+        error: GraphAuthoringError,
+    ) -> EditorCommandResult {
+        let kind = match &error {
+            GraphAuthoringError::Project(error) => super::project_error_kind(error),
+            GraphAuthoringError::Io(_) => EditorCommandErrorKind::Io,
+            GraphAuthoringError::NoOpenGraph => EditorCommandErrorKind::State,
+            GraphAuthoringError::ExternalSourceChange(_)
+            | GraphAuthoringError::NotGraphAsset(_) => EditorCommandErrorKind::Asset,
+            GraphAuthoringError::Source(_)
+            | GraphAuthoringError::SourceApply(_)
+            | GraphAuthoringError::Transaction(_)
+            | GraphAuthoringError::InvalidAssetId(_)
+            | GraphAuthoringError::InvalidElementId(_)
+            | GraphAuthoringError::InvalidEdit(_) => EditorCommandErrorKind::Validation,
+        };
+        let message = format!("{prefix}: {error}");
+        self.state.report_error(&message, "graph");
+        EditorCommandResult::failed(message, "graph", kind, GRAPH_REFRESH_HINTS.to_vec())
+    }
+}
+
+#[cfg(feature = "editor-package-acacia-render")]
+fn shader_graph_create_options() -> Vec<GraphNodeCreateOption> {
+    [
+        ("constant-float", "Float", "Constants"),
+        ("constant-vec2", "Vector 2", "Constants"),
+        ("constant-vec3", "Vector 3", "Constants"),
+        ("constant-vec4", "Vector 4", "Constants"),
+        ("constant-color", "Color", "Constants"),
+        ("add", "Add", "Math"),
+        ("subtract", "Subtract", "Math"),
+        ("multiply", "Multiply", "Math"),
+        ("divide", "Divide", "Math"),
+        ("vertex-uv", "Vertex UV", "Input"),
+        ("sample-texture-2d", "Sample Texture 2D", "Texture"),
+        ("output-unlit", "Unlit Output", "Output"),
+        ("output-pbr", "PBR Output", "Output"),
+    ]
+    .into_iter()
+    .map(|(kind, label, category)| GraphNodeCreateOption::new(kind, label, category))
+    .collect()
+}
+
+#[cfg(not(feature = "editor-package-acacia-render"))]
+fn shader_graph_create_options() -> Vec<GraphNodeCreateOption> {
+    Vec::new()
+}
+
+fn descriptor_display_label(key: &str) -> String {
+    let tail = key.rsplit('.').next().unwrap_or(key);
+    let mut label = String::new();
+    for (index, word) in tail
+        .split(['_', '-'])
+        .filter(|word| !word.is_empty())
+        .enumerate()
+    {
+        if index > 0 {
+            label.push(' ');
+        }
+        let mut characters = word.chars();
+        if let Some(first) = characters.next() {
+            label.extend(first.to_uppercase());
+            label.extend(characters);
+        }
+    }
+    if label.is_empty() {
+        key.to_string()
+    } else {
+        label
+    }
+}
+
+fn parse_element_id(kind: &str, id: &str) -> Result<GraphElementId, GraphAuthoringError> {
+    let invalid = || GraphAuthoringError::InvalidElementId(format!("{kind}:{id}"));
+    match kind.trim().to_ascii_lowercase().as_str() {
+        "node" => id.parse().map(GraphElementId::Node).map_err(|_| invalid()),
+        "port" => id.parse().map(GraphElementId::Port).map_err(|_| invalid()),
+        "edge" | "wire" => id.parse().map(GraphElementId::Edge).map_err(|_| invalid()),
+        "variable" => id
+            .parse()
+            .map(GraphElementId::Variable)
+            .map_err(|_| invalid()),
+        "group" => id.parse().map(GraphElementId::Group).map_err(|_| invalid()),
+        "note" => id.parse().map(GraphElementId::Note).map_err(|_| invalid()),
+        _ => Err(invalid()),
+    }
+}
+
+fn parse_graph_value_text(
+    current: &GraphValue,
+    text: &str,
+) -> Result<GraphValue, GraphAuthoringError> {
+    let invalid = |expected: &str| {
+        GraphAuthoringError::InvalidEdit(format!("'{text}' is not a valid {expected}"))
+    };
+    let parsed = match current {
+        GraphValue::Bool(_) => GraphValue::Bool(match text.trim().to_ascii_lowercase().as_str() {
+            "true" | "1" | "on" | "yes" => true,
+            "false" | "0" | "off" | "no" => false,
+            _ => return Err(invalid("boolean")),
+        }),
+        GraphValue::I64(_) => GraphValue::I64(text.trim().parse().map_err(|_| invalid("i64"))?),
+        GraphValue::U64(_) => GraphValue::U64(text.trim().parse().map_err(|_| invalid("u64"))?),
+        GraphValue::F64(_) => {
+            GraphValue::F64(text.trim().parse().map_err(|_| invalid("finite number"))?)
+        }
+        GraphValue::String(_) => GraphValue::String(text.to_string()),
+        GraphValue::Enum(_) => GraphValue::Enum(
+            DescriptorKey::new(text.trim()).map_err(|_| invalid("descriptor key"))?,
+        ),
+        GraphValue::Flags(_) => GraphValue::Flags(
+            text.split(',')
+                .map(str::trim)
+                .filter(|item| !item.is_empty())
+                .map(|item| DescriptorKey::new(item).map_err(|_| invalid("descriptor key list")))
+                .collect::<Result<Vec<_>, _>>()?,
+        ),
+        GraphValue::Vec2(_) => GraphValue::Vec2(parse_number_array::<2>(text)?),
+        GraphValue::Vec3(_) => GraphValue::Vec3(parse_number_array::<3>(text)?),
+        GraphValue::Vec4(_) => GraphValue::Vec4(parse_number_array::<4>(text)?),
+        GraphValue::Color(_) => GraphValue::Color(parse_number_array::<4>(text)?),
+        GraphValue::Rect(_) => GraphValue::Rect(parse_number_array::<4>(text)?),
+        GraphValue::Asset(asset) => GraphValue::Asset(acacia_graph::GraphAssetValue {
+            asset: text.trim().parse().map_err(|_| invalid("asset UUID"))?,
+            expected: asset.expected.clone(),
+        }),
+        GraphValue::Graph(_) => {
+            GraphValue::Graph(text.trim().parse().map_err(|_| invalid("Graph UUID"))?)
+        }
+        GraphValue::Node(_) => {
+            GraphValue::Node(text.trim().parse().map_err(|_| invalid("node UUID"))?)
+        }
+        GraphValue::Variable(_) => {
+            GraphValue::Variable(text.trim().parse().map_err(|_| invalid("variable UUID"))?)
+        }
+        GraphValue::Opaque(_) => {
+            let table = toml::from_str::<toml::Table>(&format!("value = {text}"))
+                .map_err(|_| invalid("TOML value"))?;
+            GraphValue::Opaque(
+                table
+                    .get("value")
+                    .cloned()
+                    .ok_or_else(|| invalid("TOML value"))?,
+            )
+        }
+        GraphValue::List(_) | GraphValue::Map(_) => {
+            return Err(GraphAuthoringError::InvalidEdit(
+                "list and map properties require a structured Graph editor control".to_string(),
+            ))
+        }
+    };
+    if !parsed.is_finite() {
+        return Err(invalid("finite value"));
+    }
+    Ok(parsed)
+}
+
+fn parse_number_array<const N: usize>(text: &str) -> Result<[f64; N], GraphAuthoringError> {
+    let trimmed = text.trim().trim_start_matches('[').trim_end_matches(']');
+    let values = trimmed
+        .split(',')
+        .map(str::trim)
+        .filter(|item| !item.is_empty())
+        .map(|item| item.parse::<f64>())
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| {
+            GraphAuthoringError::InvalidEdit(format!(
+                "'{text}' is not a comma-separated {N}-component number"
+            ))
+        })?;
+    values.try_into().map_err(|values: Vec<f64>| {
+        GraphAuthoringError::InvalidEdit(format!(
+            "'{text}' has {} components; expected {N}",
+            values.len()
+        ))
+    })
+}
+
+fn node_for_domain(
+    domain: &str,
+    kind: &str,
+    position: [f32; 2],
+) -> Result<GraphNode, GraphAuthoringError> {
+    if kind.trim().is_empty() {
+        return Err(GraphAuthoringError::InvalidEdit(
+            "node kind cannot be empty".to_string(),
+        ));
+    }
+    if domain == "acacia.shader" {
+        #[cfg(feature = "editor-package-acacia-render")]
+        return shader_graph_node(kind, position);
+        #[cfg(not(feature = "editor-package-acacia-render"))]
+        return Err(GraphAuthoringError::InvalidEdit(
+            "Shader Graph node creation requires the acacia-render package".to_string(),
+        ));
+    }
+    let kind = descriptor(kind).map_err(|error| {
+        GraphAuthoringError::InvalidEdit(format!(
+            "'{kind}' is not a valid node descriptor key: {error}"
+        ))
+    })?;
+    Ok(GraphNode {
+        id: NodeId::new(),
+        kind,
+        kind_version: 1,
+        position,
+        authored_size: None,
+        parent: None,
+        properties: Default::default(),
+        ports: Vec::new(),
+        extensions: Default::default(),
+    })
+}
+
+#[cfg(feature = "editor-package-acacia-render")]
+fn shader_graph_node(
+    requested_kind: &str,
+    position: [f32; 2],
+) -> Result<GraphNode, GraphAuthoringError> {
+    use acacia_shader::ShaderGraphDescriptorKeys as Keys;
+
+    let kind = match requested_kind {
+        "constant-float" | Keys::NODE_CONSTANT_FLOAT => Keys::NODE_CONSTANT_FLOAT,
+        "constant-vec2" | Keys::NODE_CONSTANT_VEC2 => Keys::NODE_CONSTANT_VEC2,
+        "constant-vec3" | Keys::NODE_CONSTANT_VEC3 => Keys::NODE_CONSTANT_VEC3,
+        "constant-vec4" | Keys::NODE_CONSTANT_VEC4 => Keys::NODE_CONSTANT_VEC4,
+        "constant-color" | Keys::NODE_CONSTANT_COLOR => Keys::NODE_CONSTANT_COLOR,
+        "add" | Keys::NODE_ADD => Keys::NODE_ADD,
+        "subtract" | Keys::NODE_SUBTRACT => Keys::NODE_SUBTRACT,
+        "multiply" | Keys::NODE_MULTIPLY => Keys::NODE_MULTIPLY,
+        "divide" | Keys::NODE_DIVIDE => Keys::NODE_DIVIDE,
+        "vertex-uv" | Keys::NODE_VERTEX_UV => Keys::NODE_VERTEX_UV,
+        "sample-texture-2d" | Keys::NODE_SAMPLE_TEXTURE_2D => Keys::NODE_SAMPLE_TEXTURE_2D,
+        "output-unlit" | Keys::NODE_OUTPUT_UNLIT => Keys::NODE_OUTPUT_UNLIT,
+        "output-pbr" | Keys::NODE_OUTPUT_PBR => Keys::NODE_OUTPUT_PBR,
+        "parameter" | Keys::NODE_PARAMETER => {
+            return Err(GraphAuthoringError::InvalidEdit(
+                "create a parameter variable before creating its parameter node".to_string(),
+            ))
+        }
+        _ => {
+            return Err(GraphAuthoringError::InvalidEdit(format!(
+                "unsupported Shader Graph node kind '{requested_kind}'"
+            )))
+        }
+    };
+
+    let mut node = GraphNode {
+        id: NodeId::new(),
+        kind: graph_descriptor(kind),
+        kind_version: 1,
+        position,
+        authored_size: None,
+        parent: None,
+        properties: Default::default(),
+        ports: Vec::new(),
+        extensions: Default::default(),
+    };
+    let value_property = graph_descriptor(Keys::PROPERTY_VALUE).key;
+    match kind {
+        Keys::NODE_CONSTANT_FLOAT => {
+            node.properties.insert(value_property, GraphValue::F64(0.0));
+            node.ports.push(shader_port(
+                Keys::PORT_CONSTANT_FLOAT_VALUE,
+                PortDirection::Output,
+                Keys::TYPE_FLOAT,
+                0,
+            ));
+        }
+        Keys::NODE_CONSTANT_VEC2 => {
+            node.properties
+                .insert(value_property, GraphValue::Vec2([0.0, 0.0]));
+            node.ports.push(shader_port(
+                Keys::PORT_CONSTANT_VEC2_VALUE,
+                PortDirection::Output,
+                Keys::TYPE_VEC2,
+                0,
+            ));
+        }
+        Keys::NODE_CONSTANT_VEC3 => {
+            node.properties
+                .insert(value_property, GraphValue::Vec3([0.0, 0.0, 0.0]));
+            node.ports.push(shader_port(
+                Keys::PORT_CONSTANT_VEC3_VALUE,
+                PortDirection::Output,
+                Keys::TYPE_VEC3,
+                0,
+            ));
+        }
+        Keys::NODE_CONSTANT_VEC4 => {
+            node.properties
+                .insert(value_property, GraphValue::Vec4([0.0, 0.0, 0.0, 0.0]));
+            node.ports.push(shader_port(
+                Keys::PORT_CONSTANT_VEC4_VALUE,
+                PortDirection::Output,
+                Keys::TYPE_VEC4,
+                0,
+            ));
+        }
+        Keys::NODE_CONSTANT_COLOR => {
+            node.properties
+                .insert(value_property, GraphValue::Color([1.0, 1.0, 1.0, 1.0]));
+            node.ports.push(shader_port(
+                Keys::PORT_CONSTANT_COLOR_VALUE,
+                PortDirection::Output,
+                Keys::TYPE_COLOR,
+                0,
+            ));
+        }
+        Keys::NODE_ADD | Keys::NODE_SUBTRACT | Keys::NODE_MULTIPLY | Keys::NODE_DIVIDE => {
+            node.ports.extend([
+                shader_port(
+                    Keys::PORT_ARITHMETIC_A,
+                    PortDirection::Input,
+                    Keys::TYPE_FLOAT,
+                    0,
+                ),
+                shader_port(
+                    Keys::PORT_ARITHMETIC_B,
+                    PortDirection::Input,
+                    Keys::TYPE_FLOAT,
+                    1,
+                ),
+                shader_port(
+                    Keys::PORT_ARITHMETIC_RESULT,
+                    PortDirection::Output,
+                    Keys::TYPE_FLOAT,
+                    2,
+                ),
+            ]);
+        }
+        Keys::NODE_VERTEX_UV => node.ports.push(shader_port(
+            Keys::PORT_VERTEX_UV_VALUE,
+            PortDirection::Output,
+            Keys::TYPE_VEC2,
+            0,
+        )),
+        Keys::NODE_SAMPLE_TEXTURE_2D => node.ports.extend([
+            shader_port(
+                Keys::PORT_SAMPLE_TEXTURE,
+                PortDirection::Input,
+                Keys::TYPE_TEXTURE_2D,
+                0,
+            ),
+            shader_port(
+                Keys::PORT_SAMPLE_UV,
+                PortDirection::Input,
+                Keys::TYPE_VEC2,
+                1,
+            ),
+            shader_port(
+                Keys::PORT_SAMPLE_COLOR,
+                PortDirection::Output,
+                Keys::TYPE_COLOR,
+                2,
+            ),
+        ]),
+        Keys::NODE_OUTPUT_UNLIT => node.ports.extend([
+            shader_port(
+                Keys::PORT_UNLIT_COLOR,
+                PortDirection::Input,
+                Keys::TYPE_COLOR,
+                0,
+            ),
+            shader_port(
+                Keys::PORT_UNLIT_ALPHA,
+                PortDirection::Input,
+                Keys::TYPE_FLOAT,
+                1,
+            ),
+        ]),
+        Keys::NODE_OUTPUT_PBR => node.ports.extend([
+            shader_port(
+                Keys::PORT_PBR_ALBEDO,
+                PortDirection::Input,
+                Keys::TYPE_COLOR,
+                0,
+            ),
+            shader_port(
+                Keys::PORT_PBR_NORMAL,
+                PortDirection::Input,
+                Keys::TYPE_VEC3,
+                1,
+            ),
+            shader_port(
+                Keys::PORT_PBR_METALLIC,
+                PortDirection::Input,
+                Keys::TYPE_FLOAT,
+                2,
+            ),
+            shader_port(
+                Keys::PORT_PBR_ROUGHNESS,
+                PortDirection::Input,
+                Keys::TYPE_FLOAT,
+                3,
+            ),
+            shader_port(
+                Keys::PORT_PBR_EMISSION,
+                PortDirection::Input,
+                Keys::TYPE_COLOR,
+                4,
+            ),
+            shader_port(Keys::PORT_PBR_AO, PortDirection::Input, Keys::TYPE_FLOAT, 5),
+            shader_port(
+                Keys::PORT_PBR_ALPHA,
+                PortDirection::Input,
+                Keys::TYPE_FLOAT,
+                6,
+            ),
+        ]),
+        _ => unreachable!("Shader Graph node kind was matched above"),
+    }
+    Ok(node)
+}
+
+#[cfg(feature = "editor-package-acacia-render")]
+fn shader_port(
+    definition: &str,
+    direction: PortDirection,
+    data_type: &str,
+    order: i32,
+) -> GraphPort {
+    GraphPort {
+        id: PortId::new(),
+        definition: graph_descriptor(definition),
+        direction,
+        data_type: graph_descriptor(data_type),
+        capacity: match direction {
+            PortDirection::Input => PortCapacity::Single,
+            PortDirection::Output => PortCapacity::Multi,
+        },
+        default_value: None,
+        order,
+        extensions: Default::default(),
+    }
+}
+
+#[cfg(feature = "editor-package-acacia-render")]
+fn graph_descriptor(key: &str) -> acacia_graph::DescriptorRef {
+    descriptor(key).expect("static Shader Graph descriptor is valid")
+}
+
+fn graph_selection_bounds(
+    graph: &acacia_graph::GraphDocument,
+    selection: &std::collections::BTreeSet<GraphElementId>,
+) -> Option<[f32; 4]> {
+    let mut bounds: Option<[f32; 4]> = None;
+    let include = |bounds: &mut Option<[f32; 4]>, rect: [f32; 4]| {
+        let [x, y, width, height] = rect;
+        let candidate = [x, y, x + width.max(1.0), y + height.max(1.0)];
+        *bounds = Some(match *bounds {
+            Some(current) => [
+                current[0].min(candidate[0]),
+                current[1].min(candidate[1]),
+                current[2].max(candidate[2]),
+                current[3].max(candidate[3]),
+            ],
+            None => candidate,
+        });
+    };
+    let node_rect = |node: &GraphNode| {
+        let size = node.authored_size.unwrap_or([220.0, 128.0]);
+        [node.position[0], node.position[1], size[0], size[1]]
+    };
+
+    if selection.is_empty() {
+        for node in &graph.nodes {
+            include(&mut bounds, node_rect(node));
+        }
+        for group in &graph.groups {
+            include(&mut bounds, group.bounds);
+        }
+        for note in &graph.notes {
+            include(
+                &mut bounds,
+                [
+                    note.position[0],
+                    note.position[1],
+                    note.size[0],
+                    note.size[1],
+                ],
+            );
+        }
+        return bounds;
+    }
+
+    for element in selection {
+        match *element {
+            GraphElementId::Node(id) => {
+                if let Some(node) = graph.node(id) {
+                    include(&mut bounds, node_rect(node));
+                }
+            }
+            GraphElementId::Port(id) => {
+                if let Some((node, _)) = graph.port(id) {
+                    include(&mut bounds, node_rect(node));
+                }
+            }
+            GraphElementId::Edge(id) => {
+                if let Some(edge) = graph.edges.iter().find(|edge| edge.id == id) {
+                    for node_id in [edge.from.node, edge.to.node] {
+                        if let Some(node) = graph.node(node_id) {
+                            include(&mut bounds, node_rect(node));
+                        }
+                    }
+                }
+            }
+            GraphElementId::Group(id) => {
+                if let Some(group) = graph.groups.iter().find(|group| group.id == id) {
+                    include(&mut bounds, group.bounds);
+                }
+            }
+            GraphElementId::Note(id) => {
+                if let Some(note) = graph.notes.iter().find(|note| note.id == id) {
+                    include(
+                        &mut bounds,
+                        [
+                            note.position[0],
+                            note.position[1],
+                            note.size[0],
+                            note.size[1],
+                        ],
+                    );
+                }
+            }
+            GraphElementId::Variable(_) => {}
+        }
+    }
+    bounds
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::path::PathBuf;
+
+    use acacia_graph::{
+        descriptor, GraphDocument, GraphElementId, GraphId, GraphNode, GraphSourceDocument, NodeId,
+    };
+
+    use super::*;
+    use crate::service::EditorCommandStatus;
+
+    struct GraphFixture {
+        _temp: tempfile::TempDir,
+        service: EditorService,
+        asset_id: String,
+        source_file: PathBuf,
+        node_id: NodeId,
+        original_bytes: Vec<u8>,
+    }
+
+    fn graph_fixture() -> GraphFixture {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+        let source_file = project_dir.join("assets/graphs/test.acaciadata");
+        std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
+
+        let node_id = NodeId::new();
+        let mut document =
+            GraphDocument::new(GraphId::new(), descriptor("test.editor.graph").unwrap(), 1);
+        let mut node = GraphNode {
+            id: node_id,
+            kind: descriptor("test.editor.node").unwrap(),
+            kind_version: 1,
+            position: [12.0, 24.0],
+            authored_size: None,
+            parent: None,
+            properties: Default::default(),
+            ports: Vec::new(),
+            extensions: Default::default(),
+        };
+        node.properties.insert(
+            descriptor("test.editor.property").unwrap().key,
+            GraphValue::F64(0.25),
+        );
+        document.nodes.push(node);
+        let canonical = GraphSourceDocument::from_graph(document).unwrap();
+        let source = String::from_utf8(canonical.source_bytes().to_vec())
+            .unwrap()
+            .replacen(
+                "type = \"Graph\"\n",
+                "type = \"Graph\"\n# editor session sentinel: preserve exactly\n",
+                1,
+            );
+        std::fs::write(&source_file, source.as_bytes()).unwrap();
+        let original_bytes = std::fs::read(&source_file).unwrap();
+        GraphSourceDocument::parse(&original_bytes).unwrap();
+
+        let refreshed = service.refresh_assets();
+        assert_eq!(refreshed.status, EditorCommandStatus::Succeeded);
+        let asset_id = service
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/graphs/test.acaciadata")
+            .unwrap()
+            .id
+            .clone();
+        let selected = service.select_asset(&asset_id);
+        assert_eq!(selected.status, EditorCommandStatus::Succeeded);
+        assert!(service.graph_snapshot().is_some());
+
+        GraphFixture {
+            _temp: temp,
+            service,
+            asset_id,
+            source_file,
+            node_id,
+            original_bytes,
+        }
+    }
+
+    #[test]
+    fn graph_frame_uses_projection_coordinates_without_authoring_a_change() {
+        let mut fixture = graph_fixture();
+        fixture
+            .service
+            .select_graph_element(Some(GraphElementId::Node(fixture.node_id)), false);
+        let source_before = std::fs::read(&fixture.source_file).unwrap();
+        let history_before = fixture.service.snapshot().undo_label;
+        let viewport = [640.0, 360.0];
+        let projection_origin = [228.0, 216.0];
+
+        let result = fixture
+            .service
+            .frame_graph_selection_in_viewport(viewport, projection_origin);
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        let snapshot = fixture.service.graph_snapshot().unwrap();
+        let node = snapshot.document.node(fixture.node_id).unwrap();
+        let size = node.authored_size.unwrap_or([220.0, 128.0]);
+        let projected_center = [
+            node.position[0] + size[0] * 0.5 + projection_origin[0],
+            node.position[1] + size[1] * 0.5 + projection_origin[1],
+        ];
+        let screen_center = [
+            snapshot.view.pan[0] + projected_center[0] * snapshot.view.zoom,
+            snapshot.view.pan[1] + projected_center[1] * snapshot.view.zoom,
+        ];
+        assert!((screen_center[0] - viewport[0] * 0.5).abs() < 0.001);
+        assert!((screen_center[1] - viewport[1] * 0.5).abs() < 0.001);
+        assert_eq!(std::fs::read(&fixture.source_file).unwrap(), source_before);
+        assert_eq!(fixture.service.snapshot().undo_label, history_before);
+    }
+
+    #[test]
+    fn graph_edit_journals_exact_bytes_and_reloads_undo_redo_session() {
+        let mut fixture = graph_fixture();
+        fixture
+            .service
+            .select_graph_element(Some(GraphElementId::Node(fixture.node_id)), false);
+        fixture.service.set_graph_viewport([80.0, -32.0], 1.5);
+
+        let mut positions = BTreeMap::new();
+        positions.insert(fixture.node_id, [300.0, 140.0]);
+        let (result, outcome) = fixture
+            .service
+            .move_graph_nodes("Move test Graph node", positions);
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        let outcome = outcome.unwrap();
+        assert!(matches!(outcome.import_state, GraphImportState::Failed(_)));
+        let edited_bytes = std::fs::read(&fixture.source_file).unwrap();
+        assert_ne!(edited_bytes, fixture.original_bytes);
+        assert!(String::from_utf8_lossy(&edited_bytes)
+            .contains("# editor session sentinel: preserve exactly"));
+        let edited = fixture.service.graph_snapshot().unwrap();
+        assert_eq!(
+            edited.document.node(fixture.node_id).unwrap().position,
+            [300.0, 140.0]
+        );
+        assert_eq!(edited.view.pan, [80.0, -32.0]);
+        assert_eq!(edited.view.zoom, 1.5);
+        assert!(edited
+            .view
+            .selection
+            .contains(&GraphElementId::Node(fixture.node_id)));
+
+        let undone = fixture.service.undo();
+        assert_eq!(undone.status, EditorCommandStatus::Succeeded);
+        let replay = undone.history_replay.unwrap();
+        assert_eq!(replay.transaction_id, outcome.transaction_id);
+        assert_eq!(
+            replay.affected_asset_ids,
+            vec![fixture.asset_id.parse().unwrap()]
+        );
+        assert!(replay.affected_paths.contains(&fixture.source_file));
+        assert_eq!(
+            std::fs::read(&fixture.source_file).unwrap(),
+            fixture.original_bytes
+        );
+        let restored = fixture.service.graph_snapshot().unwrap();
+        assert_eq!(
+            restored.document.node(fixture.node_id).unwrap().position,
+            [12.0, 24.0]
+        );
+        assert_eq!(restored.view.pan, [80.0, -32.0]);
+        assert!(restored
+            .view
+            .selection
+            .contains(&GraphElementId::Node(fixture.node_id)));
+
+        let redone = fixture.service.redo();
+        assert_eq!(redone.status, EditorCommandStatus::Succeeded);
+        assert_eq!(
+            redone.history_replay.unwrap().transaction_id,
+            outcome.transaction_id
+        );
+        assert_eq!(std::fs::read(&fixture.source_file).unwrap(), edited_bytes);
+        assert_eq!(
+            fixture
+                .service
+                .graph_snapshot()
+                .unwrap()
+                .document
+                .node(fixture.node_id)
+                .unwrap()
+                .position,
+            [300.0, 140.0]
+        );
+    }
+
+    #[test]
+    fn graph_edit_detects_external_source_change_and_reload_preserves_view() {
+        let mut fixture = graph_fixture();
+        fixture
+            .service
+            .select_graph_element(Some(GraphElementId::Node(fixture.node_id)), false);
+        fixture.service.set_graph_viewport([16.0, 48.0], 0.75);
+        let old_snapshot = fixture.service.graph_snapshot().unwrap();
+
+        let mut externally_changed = fixture.original_bytes.clone();
+        externally_changed.extend_from_slice(b"\n# changed outside the Graph editor\n");
+        std::fs::write(&fixture.source_file, &externally_changed).unwrap();
+
+        let mut positions = BTreeMap::new();
+        positions.insert(fixture.node_id, [999.0, 999.0]);
+        let (result, outcome) = fixture
+            .service
+            .move_graph_nodes("Move after conflict", positions);
+        assert_eq!(result.status, EditorCommandStatus::Failed);
+        assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Asset));
+        assert!(result
+            .message
+            .contains("changed outside this editor session"));
+        assert!(outcome.is_none());
+        assert_eq!(
+            std::fs::read(&fixture.source_file).unwrap(),
+            externally_changed
+        );
+        assert_eq!(
+            fixture.service.graph_snapshot().unwrap().source_hash,
+            old_snapshot.source_hash
+        );
+
+        let reloaded = fixture.service.reload_graph_asset();
+        assert_eq!(reloaded.status, EditorCommandStatus::Succeeded);
+        let snapshot = fixture.service.graph_snapshot().unwrap();
+        assert_eq!(
+            snapshot.source_hash,
+            acacia_asset::hash_bytes(&externally_changed)
+        );
+        assert_eq!(snapshot.view.pan, [16.0, 48.0]);
+        assert_eq!(snapshot.view.zoom, 0.75);
+        assert!(snapshot
+            .view
+            .selection
+            .contains(&GraphElementId::Node(fixture.node_id)));
+    }
+
+    #[test]
+    fn deleting_selected_graph_element_prunes_transient_selection() {
+        let mut fixture = graph_fixture();
+        fixture
+            .service
+            .select_graph_element(Some(GraphElementId::Node(fixture.node_id)), false);
+
+        let (result, _) = fixture
+            .service
+            .delete_graph_elements(vec![GraphElementId::Node(fixture.node_id)]);
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        let snapshot = fixture.service.graph_snapshot().unwrap();
+        assert!(snapshot.document.nodes.is_empty());
+        assert!(snapshot.view.selection.is_empty());
+        assert!(snapshot.view.primary.is_none());
+    }
+
+    #[test]
+    fn html_control_property_text_is_typed_and_transactional() {
+        let mut fixture = graph_fixture();
+
+        let (result, outcome) = fixture.service.set_graph_node_property_by_text(
+            &fixture.node_id.to_string(),
+            "test.editor.property",
+            "0.75",
+        );
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert!(outcome.is_some());
+        assert_eq!(
+            fixture
+                .service
+                .graph_snapshot()
+                .unwrap()
+                .document
+                .node(fixture.node_id)
+                .unwrap()
+                .properties
+                .get(&DescriptorKey::new("test.editor.property").unwrap()),
+            Some(&GraphValue::F64(0.75))
+        );
+
+        let invalid = fixture.service.set_graph_node_property_by_text(
+            &fixture.node_id.to_string(),
+            "test.editor.property",
+            "NaN",
+        );
+        assert_eq!(invalid.0.status, EditorCommandStatus::Failed);
+        assert_eq!(
+            fixture
+                .service
+                .graph_snapshot()
+                .unwrap()
+                .document
+                .node(fixture.node_id)
+                .unwrap()
+                .properties
+                .get(&DescriptorKey::new("test.editor.property").unwrap()),
+            Some(&GraphValue::F64(0.75))
+        );
+    }
+
+    #[cfg(feature = "editor-package-acacia-render")]
+    #[test]
+    fn shader_graph_creation_seeds_compilable_unlit_nodes() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+        let manifest_path = project_dir.join("acacia.toml");
+        let mut manifest = std::fs::read_to_string(&manifest_path)
+            .unwrap()
+            .parse::<toml_edit::DocumentMut>()
+            .unwrap();
+        manifest["engine"]["packages"]["enabled"]
+            .as_array_mut()
+            .unwrap()
+            .push("acacia-graph");
+        std::fs::write(&manifest_path, manifest.to_string()).unwrap();
+
+        let (result, asset_id) = service.create_shader_graph("First Shader");
+
+        assert_eq!(
+            result.status,
+            EditorCommandStatus::Succeeded,
+            "{}",
+            result.message
+        );
+        assert!(asset_id.is_some());
+        let snapshot = service.graph_snapshot().unwrap();
+        assert_eq!(snapshot.document.domain.key.as_str(), "acacia.shader");
+        assert_eq!(snapshot.document.nodes.len(), 2);
+        assert_eq!(snapshot.document.edges.len(), 1);
+        assert_eq!(snapshot.import_state, GraphImportState::Imported);
+        assert!(snapshot.source_path.ends_with("First Shader.acaciadata"));
+        let create_options = service.graph_node_create_options();
+        assert!(create_options.iter().any(|option| {
+            option.kind == "constant-color"
+                && option.label == "Color"
+                && option.category == "Constants"
+        }));
+        assert!(create_options
+            .iter()
+            .any(|option| option.kind == "sample-texture-2d"));
+
+        let (created, outcome) = service.create_graph_node("constant-color", 128.0, 320.0);
+        assert_eq!(
+            created.status,
+            EditorCommandStatus::Succeeded,
+            "{}",
+            created.message
+        );
+        let created_node = outcome
+            .unwrap()
+            .created
+            .into_iter()
+            .find_map(|element| match element {
+                GraphElementId::Node(id) => Some(id),
+                _ => None,
+            })
+            .unwrap();
+        let snapshot = service.graph_snapshot().unwrap();
+        let created_port = snapshot.document.node(created_node).unwrap().ports[0].id;
+        let output_port = snapshot
+            .document
+            .nodes
+            .iter()
+            .find(|node| node.kind.key.as_str() == "acacia.shader.node.output.unlit")
+            .unwrap()
+            .ports
+            .iter()
+            .find(|port| port.definition.key.as_str() == "acacia.shader.port.unlit.color")
+            .unwrap()
+            .id;
+
+        let (connected, _) =
+            service.connect_graph_ports(&created_port.to_string(), &output_port.to_string());
+        assert_eq!(
+            connected.status,
+            EditorCommandStatus::Succeeded,
+            "{}",
+            connected.message
+        );
+        let snapshot = service.graph_snapshot().unwrap();
+        assert_eq!(snapshot.document.edges.len(), 1);
+        assert_eq!(snapshot.document.edges[0].from.node, created_node);
+
+        let edge = snapshot.document.edges[0].id;
+        let (disconnected, _) = service.disconnect_graph_edge(&edge.to_string());
+        assert_eq!(
+            disconnected.status,
+            EditorCommandStatus::Succeeded,
+            "{}",
+            disconnected.message
+        );
+        assert!(service.graph_snapshot().unwrap().document.edges.is_empty());
+
+        // A domain compile failure does not roll authored source back. The
+        // importer keeps the preceding valid Shader artifact as last-good.
+        let (authored, outcome) = service.create_graph_node("output-unlit", 640.0, 320.0);
+        assert_eq!(authored.status, EditorCommandStatus::Succeeded);
+        assert!(matches!(
+            outcome.unwrap().import_state,
+            GraphImportState::Failed(_)
+        ));
+        let snapshot = service.graph_snapshot().unwrap();
+        assert_eq!(snapshot.document.nodes.len(), 4);
+        assert!(matches!(snapshot.import_state, GraphImportState::Failed(_)));
+    }
+}

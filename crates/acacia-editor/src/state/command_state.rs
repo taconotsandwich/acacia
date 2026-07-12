@@ -1,6 +1,8 @@
 use acacia_node::NodeSettings;
 use uuid::Uuid;
 
+use crate::EditorTransactionId;
+
 use super::tool::EditorTool;
 use super::{AssetEntry, EditorState, Node};
 
@@ -59,6 +61,14 @@ impl CommandHistory {
     pub(super) fn redo_label(&self) -> Option<&str> {
         self.redo_stack.last().map(EditorCommand::label)
     }
+
+    pub(super) fn undo_transaction_id(&self) -> Option<EditorTransactionId> {
+        self.undo_stack.last().map(EditorCommand::transaction_id)
+    }
+
+    pub(super) fn redo_transaction_id(&self) -> Option<EditorTransactionId> {
+        self.redo_stack.last().map(EditorCommand::transaction_id)
+    }
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -90,6 +100,7 @@ impl SelectionState {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum EditorCommand {
     Selection {
+        transaction_id: EditorTransactionId,
         label: String,
         before: SelectionState,
         before_status: String,
@@ -97,29 +108,45 @@ pub(super) enum EditorCommand {
         after_status: String,
     },
     Tool {
+        transaction_id: EditorTransactionId,
         label: String,
         before: EditorTool,
         after: EditorTool,
     },
     World {
+        transaction_id: EditorTransactionId,
         label: String,
         before: WorldState,
         after: WorldState,
     },
     Assets {
+        transaction_id: EditorTransactionId,
         label: String,
         before: AssetState,
         after: AssetState,
     },
     /// A project-settings file edit. The undo/redo of the *file bytes* lives in
-    /// the service's settings journal (keyed off this command's `label`); the
+    /// the service's settings journal (keyed off this command's transaction id); the
     /// command itself carries no in-memory state because the settings inspector
-    /// re-reads the file on every refresh. It exists only to record the label in
+    /// re-reads the file on every refresh. It exists to keep that transaction in
     /// the engine command history so undo/redo reach the file journal in order.
-    Settings { label: String },
+    Settings {
+        transaction_id: EditorTransactionId,
+        label: String,
+    },
 }
 
 impl EditorCommand {
+    pub(super) fn transaction_id(&self) -> EditorTransactionId {
+        match self {
+            Self::Selection { transaction_id, .. }
+            | Self::Tool { transaction_id, .. }
+            | Self::World { transaction_id, .. }
+            | Self::Assets { transaction_id, .. }
+            | Self::Settings { transaction_id, .. } => *transaction_id,
+        }
+    }
+
     pub(super) fn label(&self) -> &str {
         match self {
             Self::Selection { label, .. }

@@ -111,6 +111,7 @@ impl EditorState {
         after.viewport_status = format!("Edited {label_name} {component}.");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit {label_name} {component}.{field}"),
             before: self.current_world_state(),
             after,
@@ -249,6 +250,7 @@ impl EditorState {
         after.nodes[index] = next_node;
         after.viewport_status = format!("Edited {label_name} {component}.");
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit {label_name} {component}.{path}"),
             before: self.current_world_state(),
             after,

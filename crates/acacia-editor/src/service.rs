@@ -20,6 +20,9 @@ mod build;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "service/css_assets.rs"]
 mod css_assets;
+#[cfg(feature = "editor-package-acacia-graph")]
+#[path = "service/graphs.rs"]
+mod graphs;
 #[path = "service/jobs.rs"]
 mod jobs;
 #[path = "service/journals.rs"]
@@ -88,6 +91,7 @@ pub struct EditorCommandResult {
     pub source: String,
     pub error_kind: Option<EditorCommandErrorKind>,
     pub refresh_hints: Vec<EditorRefreshHint>,
+    pub history_replay: Option<crate::EditorHistoryReplay>,
 }
 
 impl EditorCommandResult {
@@ -102,6 +106,7 @@ impl EditorCommandResult {
             source: source.into(),
             error_kind: None,
             refresh_hints,
+            history_replay: None,
         }
     }
 
@@ -117,6 +122,7 @@ impl EditorCommandResult {
             source: source.into(),
             error_kind: Some(error_kind),
             refresh_hints,
+            history_replay: None,
         }
     }
 
@@ -131,17 +137,25 @@ impl EditorCommandResult {
             source: source.into(),
             error_kind: None,
             refresh_hints,
+            history_replay: None,
         }
     }
 
     pub fn is_success(&self) -> bool {
         self.status == EditorCommandStatus::Succeeded
     }
+
+    pub fn with_history_replay(mut self, replay: Option<crate::EditorHistoryReplay>) -> Self {
+        self.history_replay = replay;
+        self
+    }
 }
 
 #[derive(Debug)]
 pub struct EditorService {
     state: EditorState,
+    #[cfg(feature = "editor-package-acacia-graph")]
+    graph_session: Option<crate::graph_authoring::GraphEditorSession>,
     jobs: Vec<EditorJobSnapshot>,
     job_operations: Vec<(EditorJobId, EditorJobOperation)>,
     asset_journal: AssetOperationJournal,
@@ -165,6 +179,8 @@ impl Default for EditorService {
     fn default() -> Self {
         Self {
             state: EditorState::default(),
+            #[cfg(feature = "editor-package-acacia-graph")]
+            graph_session: None,
             jobs: Vec::new(),
             job_operations: Vec::new(),
             asset_journal: AssetOperationJournal::default(),

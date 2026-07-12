@@ -1,7 +1,16 @@
 use super::{route_arg, route_descriptor};
 use crate::host::EditorHostValue;
 
+#[cfg(feature = "editor-package-acacia-graph")]
+#[path = "authoring/graph.rs"]
+mod graph;
+
 pub(super) fn descriptor(route: &str) -> Option<EditorHostValue> {
+    #[cfg(feature = "editor-package-acacia-graph")]
+    if let Some(descriptor) = graph::descriptor(route) {
+        return Some(descriptor);
+    }
+
     let descriptor = match route {
 
         #[cfg(any(

@@ -189,6 +189,7 @@ impl EditorState {
         after.viewport_status = format!("Created node: {node_name}");
 
         self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Create {node_name}"),
             before: self.current_world_state(),
             after,

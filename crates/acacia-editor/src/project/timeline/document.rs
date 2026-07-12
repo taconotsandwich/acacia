@@ -62,6 +62,7 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
     let after_bytes = document.to_string().into_bytes();
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
+            transaction_id: crate::EditorTransactionId::new(),
             label: format!("Edit timeline {asset_id}.{field_key}"),
             project_dir,
             before_registry_toml: registry.to_toml()?,
@@ -73,13 +74,14 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
 
     write_project_file_atomically(&source_file, &after_bytes)?;
     let registry_toml = registry.to_toml()?;
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         format!("Edit timeline {asset_id}.{field_key}"),
         asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Edited timeline {asset_id}.{field_key}."), "assets");
 
     Ok(AssetFilesystemOperation {
+        transaction_id,
         label: format!("Edit timeline {asset_id}.{field_key}"),
         project_dir,
         before_registry_toml: registry_toml.clone(),
@@ -250,6 +252,7 @@ pub(super) fn edit_timeline_document_journaled(
     let registry_toml = registry.to_toml()?;
     if after_bytes == before_bytes {
         return Ok(AssetFilesystemOperation {
+            transaction_id: crate::EditorTransactionId::new(),
             label,
             project_dir,
             before_registry_toml: registry_toml.clone(),
@@ -260,13 +263,14 @@ pub(super) fn edit_timeline_document_journaled(
     }
 
     write_project_file_atomically(&source_file, &after_bytes)?;
-    state.replace_assets_undoable(
+    let transaction_id = state.record_asset_filesystem_edit(
         label.clone(),
         asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("{label}."), "timeline");
 
     Ok(AssetFilesystemOperation {
+        transaction_id,
         label,
         project_dir,
         before_registry_toml: registry_toml.clone(),

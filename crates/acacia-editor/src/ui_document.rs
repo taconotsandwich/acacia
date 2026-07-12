@@ -45,7 +45,10 @@ pub use style::{
     stylesheet_rules, UiEmbeddedStyleBlock, UiResolvedStyleProperty, UiStyleSourceKind,
     UiStylesheetDeclaration, UiStylesheetRule, UiStylesheetSource,
 };
-pub use templates::{insert_ui_element_template, UiElementTemplate};
+pub use templates::{
+    insert_ui_element_template, insert_ui_element_template_with_registry, UiElementTemplate,
+    UiElementTemplateDescriptor, UiElementTemplateRegistry,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum UiDocumentError {
@@ -69,6 +72,10 @@ pub enum UiDocumentError {
     UnsupportedField(String),
     #[error("unsupported UI element template '{0}'")]
     UnsupportedTemplate(String),
+    #[error("UI element template/tag name '{0}' is invalid")]
+    InvalidTemplateName(String),
+    #[error("UI element template descriptor '{0}' is already registered")]
+    TemplateConflict(String),
     #[error("stylesheet rule {0} does not exist")]
     MissingStylesheetRule(usize),
     #[error("stylesheet declaration {declaration} does not exist in rule {rule}")]
@@ -471,9 +478,10 @@ mod tests {
     use super::{
         add_missing_authoring_ids, css_selector_for_element, edit_stylesheet_field,
         edit_ui_element_field, embedded_style_blocks, insert_ui_element_template,
-        linked_stylesheet_hrefs, outline_rows, parse_ui_document, render_ui_element,
-        resolve_element_style_properties, set_stylesheet_property, stylesheet_rules,
-        UiStyleSourceKind, UiStylesheetSource,
+        insert_ui_element_template_with_registry, linked_stylesheet_hrefs, outline_rows,
+        parse_ui_document, render_ui_element, resolve_element_style_properties,
+        set_stylesheet_property, stylesheet_rules, UiElementTemplateDescriptor,
+        UiElementTemplateRegistry, UiStyleSourceKind, UiStylesheetSource,
     };
 
     const MARKUP: &str = r#"<html>
@@ -882,10 +890,56 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unknown_template_key() {
-        let err = insert_ui_element_template(MARKUP, "panel", "carousel")
+    fn inserts_every_valid_html_or_custom_element_as_a_generic_template() {
+        for tag in ["section", "article", "nav", "details", "custom-widget"] {
+            let (edited, inserted_id) = insert_ui_element_template(MARKUP, "panel", tag).unwrap();
+            assert_eq!(inserted_id, tag);
+            assert!(edited.contains(&format!("<{tag} data-acacia-id=\"{tag}\" id=\"{tag}\"")));
+            let rows = outline_rows(&parse_ui_document(&edited).unwrap());
+            let inserted = rows
+                .iter()
+                .find(|row| row.id == tag)
+                .expect("generic element appears in the authoring outline");
+            assert_eq!(inserted.tag, tag);
+            assert!(inserted.classes.is_empty());
+        }
+    }
+
+    #[test]
+    fn package_descriptor_registry_supplies_defaults_without_new_dom_types() {
+        let mut registry = UiElementTemplateRegistry::with_builtins();
+        registry
+            .register(
+                UiElementTemplateDescriptor::new("shader-preview", "figure")
+                    .unwrap()
+                    .with_class("shader-preview")
+                    .with_text("Preview")
+                    .with_css(".shader-preview { width: 180px; height: 96px; }"),
+            )
+            .unwrap();
+        let (edited, inserted_id) =
+            insert_ui_element_template_with_registry(MARKUP, "panel", "shader-preview", &registry)
+                .unwrap();
+
+        assert_eq!(inserted_id, "shader-preview");
+        assert!(edited.contains("<figure data-acacia-id=\"shader-preview\""));
+        assert!(edited.contains("class=\"shader-preview\""));
+        assert!(edited.contains(">Preview</figure>"));
+        assert!(edited.contains(".shader-preview { width: 180px; height: 96px; }"));
+    }
+
+    #[test]
+    fn rejects_invalid_generic_tag_names_and_descriptor_conflicts() {
+        let error = insert_ui_element_template(MARKUP, "panel", "bad tag")
             .unwrap_err()
             .to_string();
-        assert!(err.contains("unsupported UI element template"));
+        assert!(error.contains("name 'bad tag' is invalid"));
+
+        let mut registry = UiElementTemplateRegistry::with_builtins();
+        let error = registry
+            .register(UiElementTemplateDescriptor::new("button", "button").unwrap())
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("already registered"));
     }
 }

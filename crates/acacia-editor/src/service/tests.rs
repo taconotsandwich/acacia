@@ -475,6 +475,99 @@ fn service_undo_redo_restores_renamed_asset_files() {
     assert!(!project_dir.join("assets/custom/player.txt").exists());
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
+#[test]
+fn asset_journal_matches_transaction_id_not_duplicate_label() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let css_file = project_dir.join("assets/ui/theme.css");
+    std::fs::create_dir_all(css_file.parent().unwrap()).unwrap();
+    std::fs::write(&css_file, ".panel { color: white; }\n").unwrap();
+    service.refresh_assets();
+    let asset_id = service
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/ui/theme.css")
+        .unwrap()
+        .id
+        .clone();
+
+    let first = project::edit_css_stylesheet_field_journaled(
+        &mut service.state,
+        &asset_id,
+        "decl:0:0",
+        "#aaa",
+    )
+    .unwrap();
+    let second = project::edit_css_stylesheet_field_journaled(
+        &mut service.state,
+        &asset_id,
+        "decl:0:0",
+        "#bbb",
+    )
+    .unwrap();
+    assert_eq!(first.label, second.label);
+    assert_ne!(first.transaction_id, second.transaction_id);
+    assert_eq!(
+        service.state.next_undo_transaction_id(),
+        Some(second.transaction_id)
+    );
+
+    // Simulate a missing latest filesystem entry. Label matching would replay
+    // `first` here because the labels are identical; id matching must refuse it.
+    let mut journal = AssetOperationJournal::default();
+    journal.push(first);
+    assert!(journal
+        .undo_if_matches(Some(second.transaction_id))
+        .unwrap()
+        .is_none());
+    assert!(std::fs::read_to_string(&css_file).unwrap().contains("#bbb"));
+}
+
+#[cfg(feature = "editor-package-acacia-ui")]
+#[test]
+fn asset_undo_returns_replay_metadata_for_document_reload() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut service, _) = EditorService::create_project(&project_dir, None).unwrap();
+    let css_file = project_dir.join("assets/ui/theme.css");
+    std::fs::create_dir_all(css_file.parent().unwrap()).unwrap();
+    std::fs::write(&css_file, ".panel { color: white; }\n").unwrap();
+    service.refresh_assets();
+    let asset_id = service
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/ui/theme.css")
+        .unwrap()
+        .id
+        .clone();
+
+    let edited = service.set_css_stylesheet_field(&asset_id, "decl:0:0", "#aaa");
+    assert_eq!(edited.status, EditorCommandStatus::Succeeded);
+
+    let undone = service.undo();
+    let replay = undone.history_replay.unwrap();
+    assert_eq!(
+        replay.label,
+        format!("Edit CSS stylesheet {asset_id}.decl:0:0")
+    );
+    assert_eq!(replay.affected_asset_ids, vec![asset_id.parse().unwrap()]);
+    assert!(replay.affected_paths.contains(&css_file));
+    assert!(std::fs::read_to_string(&css_file)
+        .unwrap()
+        .contains("white"));
+
+    let redone = service.redo();
+    let redo_replay = redone.history_replay.unwrap();
+    assert_eq!(redo_replay.transaction_id, replay.transaction_id);
+    assert_eq!(redo_replay.affected_asset_ids, replay.affected_asset_ids);
+    assert_eq!(redo_replay.affected_paths, replay.affected_paths);
+    assert!(std::fs::read_to_string(&css_file).unwrap().contains("#aaa"));
+}
+
 #[cfg(feature = "editor-package-acacia-timeline")]
 #[test]
 fn service_undo_redo_timeline_track_and_clip_edits() {
@@ -1245,6 +1338,9 @@ fn service_set_project_setting_writes_and_undo_restores() {
 
     let undone = service.undo();
     assert_eq!(undone.status, EditorCommandStatus::Succeeded);
+    let replay = undone.history_replay.as_ref().unwrap();
+    assert!(replay.affected_asset_ids.is_empty());
+    assert_eq!(replay.affected_paths, vec![path.clone()]);
     assert_eq!(std::fs::read(&path).unwrap(), before);
 
     // Redo re-applies the edit.

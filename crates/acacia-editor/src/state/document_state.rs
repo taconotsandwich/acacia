@@ -352,14 +352,53 @@ impl EditorState {
     }
 
     pub fn set_assets_dirty(&mut self, assets: Vec<AssetEntry>) {
-        self.replace_assets_undoable("Update assets", assets);
+        let _ = self.replace_assets_undoable("Update assets", assets);
     }
 
-    pub fn replace_assets_undoable(&mut self, label: impl Into<String>, assets: Vec<AssetEntry>) {
+    pub fn replace_assets_undoable(
+        &mut self,
+        label: impl Into<String>,
+        assets: Vec<AssetEntry>,
+    ) -> Option<crate::EditorTransactionId> {
         if self.assets == assets {
-            return;
+            return None;
         }
 
+        let transaction_id = crate::EditorTransactionId::new();
+        self.record_asset_state_in_transaction(transaction_id, label.into(), assets);
+        Some(transaction_id)
+    }
+
+    /// Record an asset filesystem mutation even when reimporting it leaves the
+    /// registry-derived [`AssetEntry`] rows unchanged. File bytes still need an
+    /// engine-history command so the filesystem journal can undo them.
+    pub fn record_asset_filesystem_edit(
+        &mut self,
+        label: impl Into<String>,
+        assets: Vec<AssetEntry>,
+    ) -> crate::EditorTransactionId {
+        let transaction_id = crate::EditorTransactionId::new();
+        self.record_asset_filesystem_edit_in_transaction(transaction_id, label, assets);
+        transaction_id
+    }
+
+    /// Transaction-aware form used when a higher-level authoring session owns
+    /// the id for the whole edit gesture.
+    pub fn record_asset_filesystem_edit_in_transaction(
+        &mut self,
+        transaction_id: crate::EditorTransactionId,
+        label: impl Into<String>,
+        assets: Vec<AssetEntry>,
+    ) {
+        self.record_asset_state_in_transaction(transaction_id, label.into(), assets);
+    }
+
+    fn record_asset_state_in_transaction(
+        &mut self,
+        transaction_id: crate::EditorTransactionId,
+        label: String,
+        assets: Vec<AssetEntry>,
+    ) {
         let mut after = self.current_asset_state();
         after.assets = assets;
         if !after.selection.asset_id.is_empty()
@@ -373,7 +412,8 @@ impl EditorState {
         }
 
         self.execute_command(EditorCommand::Assets {
-            label: label.into(),
+            transaction_id,
+            label,
             before: self.current_asset_state(),
             after,
         });
@@ -381,11 +421,22 @@ impl EditorState {
 
     /// Record a project-settings file edit in the command history so undo/redo
     /// reach the service's settings journal in order. The file bytes were already
-    /// written by the caller; this only stamps `label` into the history (the
-    /// command has no in-memory state to apply, so `execute_command`'s redo is a
-    /// no-op).
-    pub fn record_settings_edit(&mut self, label: impl Into<String>) {
+    /// written by the caller; this stamps a transaction id and display label into
+    /// history. The command has no in-memory state to apply, so
+    /// `execute_command`'s redo is a no-op.
+    pub fn record_settings_edit(&mut self, label: impl Into<String>) -> crate::EditorTransactionId {
+        let transaction_id = crate::EditorTransactionId::new();
+        self.record_settings_edit_in_transaction(transaction_id, label);
+        transaction_id
+    }
+
+    pub fn record_settings_edit_in_transaction(
+        &mut self,
+        transaction_id: crate::EditorTransactionId,
+        label: impl Into<String>,
+    ) {
         self.execute_command(EditorCommand::Settings {
+            transaction_id,
             label: label.into(),
         });
     }
