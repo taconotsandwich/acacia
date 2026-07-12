@@ -91,7 +91,8 @@ pub use gpu_upload::{ui_gpu_upload_system, ui_gpu_upload_with_device};
 #[cfg(test)]
 use input::canvas_pointer_position;
 pub use input::{
-    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window, ui_input_system,
+    canvas_position_from_window, dispatch_ui_canvas_input, hit_test_canvas_at,
+    hit_test_canvas_from_window, ui_input_system, UiCanvasInputFrame, UiTextEditKeys,
 };
 pub use layout::ui_layout_system;
 use layout::{

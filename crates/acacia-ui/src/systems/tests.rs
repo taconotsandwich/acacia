@@ -1683,6 +1683,431 @@ pub(super) fn canvas(world: &World, entity: acacia_core::Entity) -> &UICanvasSta
         .unwrap()
 }
 
+fn dispatch_canvas_frame(
+    world: &mut World,
+    entity: acacia_core::Entity,
+    frame: &UiCanvasInputFrame,
+) {
+    let mut events = world.remove_resource::<UiEventQueue>().unwrap();
+    {
+        let state = world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(entity)
+            .unwrap();
+        dispatch_ui_canvas_input(entity, state, frame, &mut events, 0.0);
+    }
+    world.insert_resource(events);
+}
+
+fn canvas_pointer_frame(
+    position: [f32; 2],
+    pointer_held: bool,
+    pointer_down: Option<u8>,
+    pointer_up: Option<u8>,
+) -> UiCanvasInputFrame {
+    UiCanvasInputFrame {
+        pointer_held,
+        pointer_down,
+        pointer_up,
+        ..UiCanvasInputFrame::at(position)
+    }
+}
+
+type UiEventFacts = (UiEventType, u32, [f32; 2], [f32; 2], u8);
+
+fn input_event_facts(world: &World) -> Vec<UiEventFacts> {
+    world
+        .resource::<UiEventQueue>()
+        .events
+        .iter()
+        .map(|event| {
+            (
+                event.event_type,
+                event.dom_index,
+                event.position,
+                event.delta,
+                event.button,
+            )
+        })
+        .collect()
+}
+
+fn assert_canvas_input_parity(
+    adapter_world: &World,
+    adapter_entity: acacia_core::Entity,
+    direct_world: &World,
+    direct_entity: acacia_core::Entity,
+) {
+    let adapter = canvas(adapter_world, adapter_entity);
+    let direct = canvas(direct_world, direct_entity);
+    assert_eq!(adapter.hovered_node, direct.hovered_node);
+    assert_eq!(adapter.pressed_node, direct.pressed_node);
+    assert_eq!(adapter.focused_node, direct.focused_node);
+    assert_eq!(adapter.caret, direct.caret);
+    assert_eq!(adapter.dom.nodes.len(), direct.dom.nodes.len());
+    for (adapter_node, direct_node) in adapter.dom.nodes.iter().zip(&direct.dom.nodes) {
+        assert_eq!(adapter_node.attributes, direct_node.attributes);
+        assert_eq!(adapter_node.text_content, direct_node.text_content);
+        assert_eq!(adapter_node.pseudo_state, direct_node.pseudo_state);
+        assert_eq!(adapter_node.scroll_offset, direct_node.scroll_offset);
+        assert_eq!(adapter_node.computed_style, direct_node.computed_style);
+    }
+    assert_eq!(
+        input_event_facts(adapter_world),
+        input_event_facts(direct_world)
+    );
+}
+
+fn parity_pointer_frame(
+    adapter_world: &mut World,
+    adapter_entity: acacia_core::Entity,
+    direct_world: &mut World,
+    direct_entity: acacia_core::Entity,
+    position: [f32; 2],
+    buttons: &[&str],
+    direct_frame: UiCanvasInputFrame,
+) {
+    pointer_frame(adapter_world, position, buttons);
+    dispatch_canvas_frame(direct_world, direct_entity, &direct_frame);
+    assert_canvas_input_parity(adapter_world, adapter_entity, direct_world, direct_entity);
+}
+
+#[test]
+fn canvas_input_dispatch_parity_hover_capture_click_and_pseudo_states() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+button { width: 50px; height: 30px; }
+#a:hover { background-color: red; }
+#a:active { background-color: blue; }
+</style></head><body><button id="a"></button><button id="b"></button></body></html>"#;
+    let (mut adapter, adapter_entity) = input_canvas(doc, 200, 100);
+    let (mut direct, direct_entity) = input_canvas(doc, 200, 100);
+    let a = node_index(&adapter, adapter_entity, "#a");
+    let b = node_index(&adapter, adapter_entity, "#b");
+
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [10.0, 10.0],
+        &[],
+        canvas_pointer_frame([10.0, 10.0], false, None, None),
+    );
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [10.0, 10.0],
+        &["Left"],
+        canvas_pointer_frame([10.0, 10.0], true, Some(0), None),
+    );
+    assert!(canvas(&direct, direct_entity)
+        .dom
+        .node(a)
+        .pseudo_state
+        .contains(acacia_ui_style::PseudoState::HOVER | acacia_ui_style::PseudoState::ACTIVE));
+
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [75.0, 10.0],
+        &["Left"],
+        canvas_pointer_frame([75.0, 10.0], true, None, None),
+    );
+    assert_eq!(canvas(&direct, direct_entity).pressed_node, Some(a));
+    assert!(canvas(&direct, direct_entity)
+        .dom
+        .node(a)
+        .pseudo_state
+        .contains(acacia_ui_style::PseudoState::ACTIVE));
+    assert!(canvas(&direct, direct_entity)
+        .dom
+        .node(b)
+        .pseudo_state
+        .contains(acacia_ui_style::PseudoState::HOVER));
+
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [75.0, 10.0],
+        &[],
+        canvas_pointer_frame([75.0, 10.0], false, None, Some(0)),
+    );
+    assert!(input_event_facts(&direct)
+        .iter()
+        .any(|event| { event.0 == UiEventType::PointerUp && event.1 == a }));
+    assert!(!input_event_facts(&direct)
+        .iter()
+        .any(|event| event.0 == UiEventType::Click && event.1 == a));
+
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [75.0, 10.0],
+        &["Left"],
+        canvas_pointer_frame([75.0, 10.0], true, Some(0), None),
+    );
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [75.0, 10.0],
+        &[],
+        canvas_pointer_frame([75.0, 10.0], false, None, Some(0)),
+    );
+    assert!(input_event_facts(&direct)
+        .iter()
+        .any(|event| event.0 == UiEventType::Click && event.1 == b));
+}
+
+#[test]
+fn canvas_input_dispatch_parity_disabled_control_and_toggle() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+toggle { width: 30px; height: 30px; }
+</style></head><body><toggle id="disabled" disabled="true"></toggle><toggle id="enabled"></toggle></body></html>"#;
+    let (mut adapter, adapter_entity) = input_canvas(doc, 120, 60);
+    let (mut direct, direct_entity) = input_canvas(doc, 120, 60);
+    let disabled = node_index(&direct, direct_entity, "#disabled");
+    let enabled = node_index(&direct, direct_entity, "#enabled");
+
+    for (buttons, frame) in [
+        (
+            &["Left"][..],
+            canvas_pointer_frame([15.0, 15.0], true, Some(0), None),
+        ),
+        (
+            &[][..],
+            canvas_pointer_frame([15.0, 15.0], false, None, Some(0)),
+        ),
+    ] {
+        parity_pointer_frame(
+            &mut adapter,
+            adapter_entity,
+            &mut direct,
+            direct_entity,
+            [15.0, 15.0],
+            buttons,
+            frame,
+        );
+    }
+    assert!(!canvas(&direct, direct_entity)
+        .dom
+        .node(disabled)
+        .is_checked());
+    assert!(input_event_facts(&direct).iter().all(|event| {
+        event.1 != disabled
+            || !matches!(
+                event.0,
+                UiEventType::PointerDown | UiEventType::PointerUp | UiEventType::Click
+            )
+    }));
+
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [45.0, 15.0],
+        &["Left"],
+        canvas_pointer_frame([45.0, 15.0], true, Some(0), None),
+    );
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [45.0, 15.0],
+        &[],
+        canvas_pointer_frame([45.0, 15.0], false, None, Some(0)),
+    );
+    assert!(canvas(&direct, direct_entity)
+        .dom
+        .node(enabled)
+        .is_checked());
+}
+
+#[test]
+fn canvas_input_dispatch_parity_slider_drag() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#s { width: 100px; height: 20px; }
+</style></head><body><slider id="s" min="10" max="20"></slider></body></html>"#;
+    let (mut adapter, adapter_entity) = input_canvas(doc, 200, 80);
+    let (mut direct, direct_entity) = input_canvas(doc, 200, 80);
+    let slider = node_index(&direct, direct_entity, "#s");
+
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [25.0, 10.0],
+        &["Left"],
+        canvas_pointer_frame([25.0, 10.0], true, Some(0), None),
+    );
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [150.0, 10.0],
+        &["Left"],
+        canvas_pointer_frame([150.0, 10.0], true, None, None),
+    );
+    assert_eq!(
+        canvas(&direct, direct_entity)
+            .dom
+            .node(slider)
+            .attribute("value"),
+        Some("20")
+    );
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [150.0, 10.0],
+        &[],
+        canvas_pointer_frame([150.0, 10.0], false, None, Some(0)),
+    );
+    assert!(input_event_facts(&direct)
+        .iter()
+        .any(|event| { event.0 == UiEventType::PointerUp && event.1 == slider }));
+    assert!(!input_event_facts(&direct)
+        .iter()
+        .any(|event| event.0 == UiEventType::Click && event.1 == slider));
+}
+
+#[test]
+fn canvas_input_dispatch_parity_text_focus_and_edit() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#f { width: 160px; height: 28px; }
+#other { width: 40px; height: 28px; }
+</style></head><body><input id="f"></input><panel id="other"></panel></body></html>"#;
+    let (mut adapter, adapter_entity) = input_canvas(doc, 300, 100);
+    let (mut direct, direct_entity) = input_canvas(doc, 300, 100);
+    let input = node_index(&direct, direct_entity, "#f");
+
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [20.0, 14.0],
+        &["Left"],
+        canvas_pointer_frame([20.0, 14.0], true, Some(0), None),
+    );
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [20.0, 14.0],
+        &[],
+        canvas_pointer_frame([20.0, 14.0], false, None, Some(0)),
+    );
+    assert!(canvas(&direct, direct_entity)
+        .dom
+        .node(input)
+        .pseudo_state
+        .contains(acacia_ui_style::PseudoState::FOCUS));
+
+    type_frame(&mut adapter, [20.0, 14.0], "hi");
+    dispatch_canvas_frame(
+        &mut direct,
+        direct_entity,
+        &UiCanvasInputFrame {
+            committed_text: "hi".to_owned(),
+            ..UiCanvasInputFrame::at([20.0, 14.0])
+        },
+    );
+    assert_canvas_input_parity(&adapter, adapter_entity, &direct, direct_entity);
+
+    key_frame(&mut adapter, [20.0, 14.0], &["ArrowLeft", "Backspace"]);
+    dispatch_canvas_frame(
+        &mut direct,
+        direct_entity,
+        &UiCanvasInputFrame {
+            edit_keys: UiTextEditKeys {
+                left: true,
+                backspace: true,
+                ..UiTextEditKeys::default()
+            },
+            ..UiCanvasInputFrame::at([20.0, 14.0])
+        },
+    );
+    assert_canvas_input_parity(&adapter, adapter_entity, &direct, direct_entity);
+    assert_eq!(
+        canvas(&direct, direct_entity)
+            .dom
+            .node(input)
+            .text_content
+            .as_deref(),
+        Some("i")
+    );
+    assert_eq!(canvas(&direct, direct_entity).caret, 0);
+
+    parity_pointer_frame(
+        &mut adapter,
+        adapter_entity,
+        &mut direct,
+        direct_entity,
+        [180.0, 14.0],
+        &["Left"],
+        canvas_pointer_frame([180.0, 14.0], true, Some(0), None),
+    );
+    assert_eq!(canvas(&direct, direct_entity).focused_node, None);
+}
+
+#[test]
+fn canvas_input_dispatch_parity_scroll() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+#scroll { width: 100px; height: 40px; overflow: scroll; display: flex; flex-direction: column; }
+#content { width: 100px; height: 160px; flex-shrink: 0; }
+</style></head><body><div id="scroll"><div id="content"></div></div></body></html>"#;
+    let (mut adapter, adapter_entity) = input_canvas(doc, 200, 100);
+    let (mut direct, direct_entity) = input_canvas(doc, 200, 100);
+    let scroll = node_index(&direct, direct_entity, "#scroll");
+
+    {
+        let input = adapter.resource_mut::<acacia_input::InputResource>();
+        input.drive_pointer([10.0, 10.0], &[] as &[&str]);
+        input.raw_state.mouse.scroll_delta = [0.0, 2.0];
+    }
+    ui_input_system(&mut adapter);
+    dispatch_canvas_frame(
+        &mut direct,
+        direct_entity,
+        &UiCanvasInputFrame {
+            wheel_delta: [0.0, 2.0],
+            ..UiCanvasInputFrame::at([10.0, 10.0])
+        },
+    );
+    assert_canvas_input_parity(&adapter, adapter_entity, &direct, direct_entity);
+    assert!(
+        canvas(&direct, direct_entity)
+            .dom
+            .node(scroll)
+            .scroll_offset[1]
+            > 0.0
+    );
+    assert!(input_event_facts(&direct).iter().any(|event| {
+        event.0 == UiEventType::Scroll && event.1 == scroll && event.3 == [0.0, 2.0]
+    }));
+}
+
 const TOGGLE_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #t { width: 20px; height: 20px; }

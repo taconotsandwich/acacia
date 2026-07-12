@@ -24,7 +24,10 @@ pub use presentation::{
     action_id_for_node, set_presentation_class, set_presentation_style, set_presentation_text,
     ui_action_id, UiPresentationStyleProperty,
 };
-pub use systems::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
+pub use systems::{
+    canvas_position_from_window, dispatch_ui_canvas_input, hit_test_canvas_at,
+    hit_test_canvas_from_window, UiCanvasInputFrame, UiTextEditKeys,
+};
 
 #[cfg(test)]
 mod tests;

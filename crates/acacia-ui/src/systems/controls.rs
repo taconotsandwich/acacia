@@ -193,8 +193,8 @@ pub(super) fn set_slider_value_from_pointer(state: &mut UICanvasState, idx: u32,
 
 /// Which editing keys fired this frame. Printable characters arrive separately
 /// as committed text (winit's `TextInput`), never through these flags.
-#[derive(Default, Clone, Copy, Debug)]
-pub(super) struct TextEditKeys {
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UiTextEditKeys {
     pub backspace: bool,
     pub delete: bool,
     pub left: bool,
@@ -203,9 +203,9 @@ pub(super) struct TextEditKeys {
     pub end: bool,
 }
 
-impl TextEditKeys {
+impl UiTextEditKeys {
     /// Whether any edit key fired this frame.
-    pub(super) fn any(&self) -> bool {
+    pub(crate) fn any(&self) -> bool {
         self.backspace || self.delete || self.left || self.right || self.home || self.end
     }
 }
@@ -219,7 +219,7 @@ pub(super) fn apply_text_edit(
     text: &str,
     caret: usize,
     typed: &str,
-    keys: TextEditKeys,
+    keys: UiTextEditKeys,
 ) -> (String, usize) {
     let mut chars: Vec<char> = text.chars().collect();
     let mut caret = caret.min(chars.len());
@@ -478,14 +478,14 @@ mod tests {
 
     #[test]
     fn text_edit_inserts_typed_characters_at_caret() {
-        let (text, caret) = apply_text_edit("ac", 1, "b", TextEditKeys::default());
+        let (text, caret) = apply_text_edit("ac", 1, "b", UiTextEditKeys::default());
         assert_eq!(text, "abc");
         assert_eq!(caret, 2);
     }
 
     #[test]
     fn text_edit_ignores_control_characters() {
-        let keys = TextEditKeys::default();
+        let keys = UiTextEditKeys::default();
         let (text, caret) = apply_text_edit("", 0, "\u{8}\t\r\n", keys);
         assert_eq!(text, "");
         assert_eq!(caret, 0);
@@ -493,7 +493,7 @@ mod tests {
 
     #[test]
     fn text_edit_backspace_removes_before_caret() {
-        let keys = TextEditKeys {
+        let keys = UiTextEditKeys {
             backspace: true,
             ..Default::default()
         };
@@ -504,7 +504,7 @@ mod tests {
 
     #[test]
     fn text_edit_delete_removes_at_caret() {
-        let keys = TextEditKeys {
+        let keys = UiTextEditKeys {
             delete: true,
             ..Default::default()
         };
@@ -515,22 +515,22 @@ mod tests {
 
     #[test]
     fn text_edit_navigation_moves_caret_only() {
-        let left = TextEditKeys {
+        let left = UiTextEditKeys {
             left: true,
             ..Default::default()
         };
         assert_eq!(apply_text_edit("abc", 2, "", left), ("abc".to_owned(), 1));
-        let right = TextEditKeys {
+        let right = UiTextEditKeys {
             right: true,
             ..Default::default()
         };
         assert_eq!(apply_text_edit("abc", 1, "", right), ("abc".to_owned(), 2));
-        let home = TextEditKeys {
+        let home = UiTextEditKeys {
             home: true,
             ..Default::default()
         };
         assert_eq!(apply_text_edit("abc", 3, "", home), ("abc".to_owned(), 0));
-        let end = TextEditKeys {
+        let end = UiTextEditKeys {
             end: true,
             ..Default::default()
         };
@@ -539,12 +539,12 @@ mod tests {
 
     #[test]
     fn text_edit_navigation_clamps_at_bounds() {
-        let left = TextEditKeys {
+        let left = UiTextEditKeys {
             left: true,
             ..Default::default()
         };
         assert_eq!(apply_text_edit("abc", 0, "", left).1, 0);
-        let right = TextEditKeys {
+        let right = UiTextEditKeys {
             right: true,
             ..Default::default()
         };
